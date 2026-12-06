@@ -41,6 +41,10 @@ type Action struct {
 	Name string
 	// Timeout is the action's "timeoutMs", or DefaultActionTimeout.
 	Timeout time.Duration
+	// Idempotent is the action's "idempotent": calling it twice with the
+	// same id and input has the same effect as once. It decides whether an
+	// attempt that may have run is retried (ADR-0013 §3).
+	Idempotent bool
 }
 
 // Manifest is one checked manifest version. Document is its canonical form
@@ -126,7 +130,8 @@ type manifestDocument struct {
 }
 
 type actionDocument struct {
-	TimeoutMs *int64 `json:"timeoutMs"`
+	TimeoutMs  *int64 `json:"timeoutMs"`
+	Idempotent bool   `json:"idempotent"`
 }
 
 // Action returns the action the manifest declares under name.
@@ -147,7 +152,7 @@ func actions(m map[string]actionDocument) []Action {
 		if d.TimeoutMs != nil {
 			timeout = time.Duration(*d.TimeoutMs) * time.Millisecond
 		}
-		out = append(out, Action{Name: name, Timeout: timeout})
+		out = append(out, Action{Name: name, Timeout: timeout, Idempotent: d.Idempotent})
 	}
 	slices.SortFunc(out, func(a, b Action) int { return strings.Compare(a.Name, b.Name) })
 	return out

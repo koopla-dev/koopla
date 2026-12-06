@@ -13,8 +13,20 @@ type App struct {
 	// Current is the version the app published last, which is not always
 	// the highest: an app that rolls back serves the older version.
 	Current Version
-	// LastSeen is the last publish or heartbeat, in UTC.
+	// LastSeen is the last contact, in UTC: a publish, a heartbeat, an
+	// event or an answered call.
 	LastSeen time.Time
+	// UnreachedAt is when the last attempt that didn't reach the app
+	// started: one that was unreachable or timed out. It is zero when no
+	// attempt ever missed it (ADR-0013 §5).
+	UnreachedAt time.Time
+}
+
+// Unreachable reports whether the hub's last attempt to the app didn't reach
+// it, and the hub hasn't heard from the app since that attempt started. The
+// dispatcher holds the app's retries while it is (ADR-0013 §5).
+func (a App) Unreachable() bool {
+	return a.UnreachedAt.After(a.LastSeen)
 }
 
 // Online reports whether the app was seen less than PresenceTimeout before

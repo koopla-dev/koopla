@@ -68,9 +68,28 @@ func TestCallOutcomes(t *testing.T) {
 func TestNewCallID(t *testing.T) {
 	t.Parallel()
 
-	got := domain.NewCallID([8]byte{0x8f, 0x01, 0, 1, 2, 3, 4, 5})
-	if diff := cmp.Diff(domain.CallID("call_8f01000102030405"), got); diff != "" {
+	got := domain.NewCallID([domain.CallIDBytes]byte{0x8f, 0x01, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0xff})
+	if diff := cmp.Diff(domain.CallID("call_8f01000102030405060708090a0b0cff"), got); diff != "" {
 		t.Errorf("NewCallID mismatch (-want +got):\n%s", diff)
+	}
+	if len(got) != 37 {
+		t.Errorf("len(NewCallID) = %d, want 37 (ADR-0013 §6)", len(got))
+	}
+	// The id is valid in a request, as call.schema.json's $defs/id says.
+	request := `{"jsonrpc":"2.0","id":"` + string(got) + `","method":"create_invoice","params":{},"meta":{"attempt":1}}`
+	if err := validate.Call([]byte(request)); err != nil {
+		t.Errorf("a request with the new id is invalid: %v", err)
+	}
+}
+
+func TestCallOutcomeUnreached(t *testing.T) {
+	t.Parallel()
+
+	for _, o := range domain.CallOutcomes() {
+		want := o == domain.CallUnreachable || o == domain.CallTimeout
+		if got := o.Unreached(); got != want {
+			t.Errorf("%s.Unreached() = %t, want %t", o, got, want)
+		}
 	}
 }
 
