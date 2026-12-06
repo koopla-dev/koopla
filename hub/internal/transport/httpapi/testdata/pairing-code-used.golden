@@ -1,0 +1,17 @@
+200 OK
+Content-Type: application/json
+
+{
+  "id": "pc_35be322d094f9d15",
+  "scopes": [
+    "actions:serve",
+    "contracts:publish",
+    "events:publish"
+  ],
+  "createdAt": "2026-12-06T15:20:15.091Z",
+  "expiresAt": "2026-12-06T15:30:15.091Z",
+  "status": "used",
+  "usedAt": "2026-12-06T15:21:15.091Z",
+  "app": "notes",
+  "tokenId": "tok_f13ee6ed54ea2aae"
+}

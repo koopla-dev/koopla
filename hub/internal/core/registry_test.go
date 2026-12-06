@@ -17,11 +17,14 @@ import (
 
 var t0 = time.Date(2026, 12, 6, 15, 20, 15, 91_000_000, time.UTC)
 
+// operator passes every check. Registry does not look its token up.
+var operator = domain.Principal{Kind: domain.PrincipalOperator, Token: "tok_0000000000000000"}
+
 func TestPublishCreates(t *testing.T) {
 	t.Parallel()
 	reg, clock := newRegistry(t)
 
-	got, err := reg.Publish(t.Context(), manifest("1.2.0", "create_invoice"))
+	got, err := reg.Publish(t.Context(), operator, manifest("1.2.0", "create_invoice"))
 	if err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
@@ -41,7 +44,7 @@ func TestPublishIdenticalRepublish(t *testing.T) {
 	first := mustPublish(t, reg, manifest("1.2.0", "create_invoice"))
 	clock.Advance(time.Minute)
 	// The same document with other whitespace and key order is the same version.
-	again, err := reg.Publish(ctx, []byte(`{
+	again, err := reg.Publish(ctx, operator, []byte(`{
 		"version": "1.2.0", "app": "invoicer", "koopla": "0.1",
 		"transport": {"url": "https://invoicer.example/koopla", "kind": "http"},
 		"actions": {"create_invoice": {"input": {"type": "object"}, "output": {"type": "object"}}}
@@ -56,7 +59,7 @@ func TestPublishIdenticalRepublish(t *testing.T) {
 		t.Errorf("the stored record changed (-first +again):\n%s", diff)
 	}
 
-	status, err := reg.App(ctx, "invoicer")
+	status, err := reg.App(ctx, operator, "invoicer")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +74,7 @@ func TestPublishVersionConflict(t *testing.T) {
 	ctx := t.Context()
 
 	mustPublish(t, reg, manifest("1.2.0", "create_invoice"))
-	_, err := reg.Publish(ctx, manifest("1.2.0", "create_invoice", "void_invoice"))
+	_, err := reg.Publish(ctx, operator, manifest("1.2.0", "create_invoice", "void_invoice"))
 
 	var conflict *domain.VersionConflictError
 	if !errors.As(err, &conflict) {
@@ -80,7 +83,7 @@ func TestPublishVersionConflict(t *testing.T) {
 	if *conflict != (domain.VersionConflictError{App: "invoicer", Version: "1.2.0"}) {
 		t.Errorf("VersionConflictError = %+v", *conflict)
 	}
-	m, err := reg.Manifest(ctx, "invoicer", "1.2.0")
+	m, err := reg.Manifest(ctx, operator, "invoicer", "1.2.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,18 +97,18 @@ func TestPublishInvalid(t *testing.T) {
 	reg, _ := newRegistry(t)
 	ctx := t.Context()
 
-	_, err := reg.Publish(ctx, []byte(`{"koopla":"0.1","app":"Invoicer","version":"1.0.0","transport":{"kind":"websocket"}}`))
+	_, err := reg.Publish(ctx, operator, []byte(`{"koopla":"0.1","app":"Invoicer","version":"1.0.0","transport":{"kind":"websocket"}}`))
 	var invalid *domain.InvalidManifestError
 	if !errors.As(err, &invalid) {
 		t.Errorf("Publish(invalid) error = %v, want *domain.InvalidManifestError", err)
 	}
 
-	_, err = reg.Publish(ctx, []byte(`not json`))
+	_, err = reg.Publish(ctx, operator, []byte(`not json`))
 	if !errors.Is(err, domain.ErrNotJSON) {
 		t.Errorf("Publish(not JSON) error = %v, want domain.ErrNotJSON", err)
 	}
 
-	apps, err := reg.Apps(ctx)
+	apps, err := reg.Apps(ctx, operator)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +129,7 @@ func TestTwoVersionsCanBothBeFetched(t *testing.T) {
 		"1.0.0": {"create_invoice"},
 		"1.1.0": {"create_invoice", "void_invoice"},
 	} {
-		m, err := reg.Manifest(ctx, "invoicer", version)
+		m, err := reg.Manifest(ctx, operator, "invoicer", version)
 		if err != nil {
 			t.Errorf("Manifest(%s): %v", version, err)
 			continue
@@ -148,7 +151,7 @@ func TestCurrentFollowsLastPublish(t *testing.T) {
 	clock.Advance(time.Second)
 	mustPublish(t, reg, manifest("1.1.0")) // a rollback: republish the older version
 
-	status, err := reg.App(ctx, "invoicer")
+	status, err := reg.App(ctx, operator, "invoicer")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +171,7 @@ func TestManifestsOrder(t *testing.T) {
 		mustPublish(t, reg, manifest(v))
 		clock.Advance(time.Second)
 	}
-	records, err := reg.Manifests(t.Context(), "invoicer")
+	records, err := reg.Manifests(t.Context(), operator, "invoicer")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +194,7 @@ func TestPresence(t *testing.T) {
 	mustPublish(t, reg, manifest("1.0.0"))
 	online := func() bool {
 		t.Helper()
-		status, err := reg.App(ctx, "invoicer")
+		status, err := reg.App(ctx, operator, "invoicer")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -205,14 +208,14 @@ func TestPresence(t *testing.T) {
 	if online() {
 		t.Errorf("online %s after the publish", domain.PresenceTimeout)
 	}
-	if err := reg.Heartbeat(ctx, "invoicer"); err != nil {
+	if err := reg.Heartbeat(ctx, operator, "invoicer"); err != nil {
 		t.Fatalf("Heartbeat: %v", err)
 	}
 	if !online() {
 		t.Error("offline right after a heartbeat")
 	}
 
-	apps, err := reg.Apps(ctx)
+	apps, err := reg.Apps(ctx, operator)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,17 +233,17 @@ func TestNotFound(t *testing.T) {
 	appMissing := domain.NotFoundError{App: "nope"}
 	versionMissing := domain.NotFoundError{App: "invoicer", Version: "9.9.9"}
 
-	_, err := reg.App(ctx, "nope")
+	_, err := reg.App(ctx, operator, "nope")
 	wantNotFound(t, "App", err, appMissing)
-	wantNotFound(t, "Heartbeat", reg.Heartbeat(ctx, "nope"), appMissing)
-	_, err = reg.Manifests(ctx, "nope")
+	wantNotFound(t, "Heartbeat", reg.Heartbeat(ctx, operator, "nope"), appMissing)
+	_, err = reg.Manifests(ctx, operator, "nope")
 	wantNotFound(t, "Manifests", err, appMissing)
-	_, err = reg.Manifest(ctx, "nope", "1.0.0")
+	_, err = reg.Manifest(ctx, operator, "nope", "1.0.0")
 	wantNotFound(t, "Manifest of an unknown app", err, appMissing)
-	_, err = reg.Manifest(ctx, "invoicer", "9.9.9")
+	_, err = reg.Manifest(ctx, operator, "invoicer", "9.9.9")
 	wantNotFound(t, "Manifest of an unknown version", err, versionMissing)
 	// The version is looked up as exact text, not parsed.
-	_, err = reg.Manifest(ctx, "invoicer", "1.0.0+x")
+	_, err = reg.Manifest(ctx, operator, "invoicer", "1.0.0+x")
 	wantNotFound(t, "Manifest with other build metadata", err, domain.NotFoundError{App: "invoicer", Version: "1.0.0+x"})
 }
 
@@ -254,11 +257,11 @@ func TestConcurrentPublishes(t *testing.T) {
 	errs := make(chan error, 2*n)
 	for i := range n {
 		wg.Go(func() {
-			_, err := reg.Publish(ctx, manifest(fmt.Sprintf("1.%d.0", i)))
+			_, err := reg.Publish(ctx, operator, manifest(fmt.Sprintf("1.%d.0", i)))
 			errs <- err
 		})
 		wg.Go(func() {
-			_, err := reg.Apps(ctx)
+			_, err := reg.Apps(ctx, operator)
 			errs <- err
 		})
 	}
@@ -269,7 +272,7 @@ func TestConcurrentPublishes(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	records, err := reg.Manifests(ctx, "invoicer")
+	records, err := reg.Manifests(ctx, operator, "invoicer")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +330,7 @@ func manifest(version string, actions ...string) []byte {
 
 func mustPublish(t *testing.T, reg *core.Registry, doc []byte) core.Published {
 	t.Helper()
-	p, err := reg.Publish(t.Context(), doc)
+	p, err := reg.Publish(t.Context(), operator, doc)
 	if err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
@@ -345,5 +348,72 @@ func wantNotFound(t *testing.T, call string, err error, want domain.NotFoundErro
 	}
 	if *notFound != want {
 		t.Errorf("%s: NotFoundError = %+v, want %+v", call, *notFound, want)
+	}
+}
+
+func TestRegistryAuthorises(t *testing.T) {
+	t.Parallel()
+	reg, _ := newRegistry(t)
+	ctx := t.Context()
+	mustPublish(t, reg, manifest("1.0.0", "create_invoice"))
+
+	app := func(id domain.AppID, scopes ...domain.Scope) domain.Principal {
+		return domain.Principal{Kind: domain.PrincipalApp, App: id, Scopes: scopes, Token: "tok_1"}
+	}
+	all := []domain.Scope{domain.ScopeContractsPublish, domain.ScopeActionsServe, domain.ScopeEventsPublish}
+	invoicer := app("invoicer", all...)
+
+	publishes := []struct {
+		name string
+		who  domain.Principal
+		doc  []byte
+		want domain.ForbiddenError
+	}{
+		{"without contracts:publish", app("invoicer", domain.ScopeActionsServe), manifest("1.1.0", "create_invoice"), domain.ForbiddenError{Scope: domain.ScopeContractsPublish}},
+		{"without contracts:publish, even an invalid manifest", app("invoicer"), []byte(`not json`), domain.ForbiddenError{Scope: domain.ScopeContractsPublish}},
+		{"another app's manifest", app("crm", all...), manifest("1.1.0"), domain.ForbiddenError{App: "invoicer"}},
+		{"actions without actions:serve", app("invoicer", domain.ScopeContractsPublish), manifest("1.1.0", "create_invoice"), domain.ForbiddenError{Scope: domain.ScopeActionsServe}},
+		{"no principal", domain.Principal{}, manifest("1.1.0"), domain.ForbiddenError{Scope: domain.ScopeContractsPublish}},
+	}
+	for _, tt := range publishes {
+		_, err := reg.Publish(ctx, tt.who, tt.doc)
+		var forbidden *domain.ForbiddenError
+		if !errors.As(err, &forbidden) || *forbidden != tt.want {
+			t.Errorf("Publish %s: error = %v, want %+v", tt.name, err, tt.want)
+		}
+	}
+	if _, err := reg.Publish(ctx, invoicer, manifest("1.1.0", "create_invoice")); err != nil {
+		t.Errorf("Publish by the app itself: %v", err)
+	}
+	// A manifest that declares nothing needs only contracts:publish.
+	if _, err := reg.Publish(ctx, app("invoicer", domain.ScopeContractsPublish), manifest("1.2.0")); err != nil {
+		t.Errorf("Publish of a bare manifest with contracts:publish: %v", err)
+	}
+
+	// Heartbeats need a token for the app, and no scope.
+	if err := reg.Heartbeat(ctx, app("invoicer"), "invoicer"); err != nil {
+		t.Errorf("Heartbeat by the app with no scopes: %v", err)
+	}
+	var forbidden *domain.ForbiddenError
+	if err := reg.Heartbeat(ctx, app("crm", all...), "invoicer"); !errors.As(err, &forbidden) || forbidden.App != "invoicer" {
+		t.Errorf("Heartbeat for another app: error = %v, want ForbiddenError{App: invoicer}", err)
+	}
+
+	// Only the operator reads the registry.
+	reads := map[string]func(domain.Principal) error{
+		"Apps":      func(w domain.Principal) error { _, err := reg.Apps(ctx, w); return err },
+		"App":       func(w domain.Principal) error { _, err := reg.App(ctx, w, "invoicer"); return err },
+		"Manifests": func(w domain.Principal) error { _, err := reg.Manifests(ctx, w, "invoicer"); return err },
+		"Manifest":  func(w domain.Principal) error { _, err := reg.Manifest(ctx, w, "invoicer", "1.0.0"); return err },
+	}
+	for name, read := range reads {
+		for _, who := range []domain.Principal{invoicer, {}} {
+			if err := read(who); !errors.As(err, &forbidden) || *forbidden != (domain.ForbiddenError{}) {
+				t.Errorf("%s by %+v: error = %v, want ForbiddenError{} (operator only)", name, who, err)
+			}
+		}
+		if err := read(operator); err != nil {
+			t.Errorf("%s by the operator: %v", name, err)
+		}
 	}
 }

@@ -1,0 +1,10 @@
+403 Forbidden
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/cross-origin",
+  "title": "Cross-origin request refused",
+  "status": 403,
+  "detail": "The hub takes writes from browsers on its own origin only.",
+  "code": "cross_origin"
+}

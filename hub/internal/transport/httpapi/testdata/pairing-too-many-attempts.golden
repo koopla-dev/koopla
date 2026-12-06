@@ -1,0 +1,11 @@
+429 Too Many Requests
+Content-Type: application/problem+json
+Retry-After: 5
+
+{
+  "type": "https://koopla.dev/docs/errors/too-many-attempts",
+  "title": "Too many pairing attempts",
+  "status": 429,
+  "detail": "The hub refuses pairing for now after too many wrong codes. Try again in 5 seconds.",
+  "code": "too_many_attempts"
+}

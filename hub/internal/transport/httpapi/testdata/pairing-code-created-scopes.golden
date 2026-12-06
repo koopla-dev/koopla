@@ -1,0 +1,15 @@
+201 Created
+Content-Type: application/json
+Location: /api/v1/pairing-codes/pc_35be322d094f9d15
+
+{
+  "id": "pc_35be322d094f9d15",
+  "code": "KPL-2FJ-VFY",
+  "scopes": [
+    "actions:call:notes",
+    "events:publish"
+  ],
+  "createdAt": "2026-12-06T15:20:15.091Z",
+  "expiresAt": "2026-12-06T15:30:15.091Z",
+  "status": "active"
+}
