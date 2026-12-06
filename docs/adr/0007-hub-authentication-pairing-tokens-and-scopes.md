@@ -31,7 +31,7 @@ This ADR decides:
 - the typed errors
 - what happens to the registry endpoints
 
-It does not decide how the hub authenticates the calls it sends to apps. Spec §7 leaves that to a later draft, and BORG-395 decides it.
+It does not decide how the hub authenticates the calls it sends to apps. Spec §7 leaves that to a later draft, and [ADR-0009 §8](0009-hub-calls-to-apps.md#8-signed-calls-borg-444) decides it.
 
 ## Decision
 
@@ -257,7 +257,7 @@ flowchart LR
   - Revoked tokens stay stored for the audit log (BORG-411) but are never listed.
 - **"Stops working immediately".** Every request authenticates against the store: one lookup by hash on the read pool, with no cache. Any request that starts after the revoke commits gets `401`. Requests already in progress finish.
 - **Long-lived connections**, such as the dashboard's event stream (BORG-403) and WebSockets (P4), re-authenticate at least every 5 seconds and close when that fails. That also covers a reset made by another process.
-- **The hub's calls to the app.** BORG-395 sends a call only to an app that still has an active token with `actions:serve`. Revoking an app's last token therefore also stops the hub from sending it calls. An app that has never paired, such as one only the operator published, gets no calls. P2's MCP apps (BORG-414) settle how they are allowed calls.
+- **The hub's calls to the app.** BORG-395 sends a call only to an app that still has an active token with `actions:serve`. Revoking an app's last token therefore also stops the hub from sending it calls. An app that has never paired, such as one only the operator published, gets no calls. P2's MCP apps (BORG-414) settle how they are allowed calls. [ADR-0009 §5](0009-hub-calls-to-apps.md#5-who-may-send-a-call-and-who-may-receive-one) decides who may send a call.
 - **`lastUsedAt`.** `Authenticate` writes it only when the stored value is more than a minute old. That is at most one write per token per minute, not one per request, which is precise enough for the artboard's "just now" and "2 min ago".
 
 ### 8. Errors
@@ -424,7 +424,7 @@ BORG-394 adds nothing to `spec/`. Only Go reads these bodies, so golden tests pi
 - **BORG-398 (the SDK)** only sends `Authorization: Bearer $KOOPLA_TOKEN` and branches on `unauthenticated` and `forbidden`. If it lands first, it moves the problem shape and the publish bodies, and BORG-401 adds the pairing bodies.
 - **BORG-438 (dashboard Settings)** moves the pairing-code and token bodies it reads.
 
-If BORG-395 needs something from pairing to authenticate the hub's calls to an app, such as a key the app verifies calls with, it adds a member to the pairing response. That is an additive change.
+If BORG-395 needs something from pairing to authenticate the hub's calls to an app, such as a key the app verifies calls with, it adds a member to the pairing response. That is an additive change. It turned out not to need one: apps read the hub's public key with their own token ([ADR-0009 §8](0009-hub-calls-to-apps.md#8-signed-calls-borg-444)).
 
 ## Options considered
 
@@ -472,4 +472,4 @@ If BORG-395 needs something from pairing to authenticate the hub's calls to an a
   - Someone flooding the pairing endpoint can delay pairing by up to a minute at a time.
 - **`actions:call:<app>` can be granted and listed, but nothing checks it** until an app can call another app directly.
 - **Storage grows** by two tables and one migration, and the store port by the methods ADR-0005 §4 anticipated.
-- **The older ADRs point here:** ADR-0005 §3, §6, §7 and §8. ADR-0001's "Next ADRs" now records that apps' authentication to the hub is decided here. How the hub authenticates its calls to apps stays with the call transport (BORG-395).
+- **The older ADRs point here:** ADR-0005 §3, §6, §7 and §8. ADR-0001's "Next ADRs" now records that apps' authentication to the hub is decided here. How the hub authenticates its calls to apps is decided by the call transport, in [ADR-0009](0009-hub-calls-to-apps.md).
