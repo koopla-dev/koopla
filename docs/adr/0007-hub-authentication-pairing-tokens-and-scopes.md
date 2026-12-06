@@ -115,7 +115,7 @@ sequenceDiagram
   CLI->>CLI: write KOOPLA_TOKEN to .env.local
 ```
 
-**Creating a code.** `POST /api/v1/pairing-codes` (operator) takes `{}` or `{ "scopes": [...] }`. Without `scopes`, a code grants the default set: `actions:serve`, `events:publish` and `contracts:publish`. The answer is `201` with `Location`:
+**Creating a code.** `POST /api/v1/pairing-codes` (operator) takes `{}` or `{ "scopes": [...] }`. Without `scopes`, or with an empty list, a code grants the default set: `actions:serve`, `events:publish` and `contracts:publish`. The answer is `201` with `Location`:
 
 ```json
 {
@@ -327,13 +327,13 @@ func (a *Access) ResetOperator(ctx context.Context) (secret string, err error)
 func (a *Access) SignIn(ctx context.Context, who domain.Principal) (secret string, expires time.Time, err error)
 func (a *Access) SignOut(ctx context.Context, who domain.Principal) error
 func (a *Access) CreatePairingCode(ctx context.Context, who domain.Principal, scopes []string) (CreatedCode, error)
-func (a *Access) PairingCode(ctx context.Context, who domain.Principal, id domain.PairingCodeID) (domain.PairingCode, error)
+func (a *Access) PairingCode(ctx context.Context, who domain.Principal, id domain.PairingCodeID) (CodeStatus, error)
 func (a *Access) Pair(ctx context.Context, code string, doc []byte) (Paired, error)
 func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Token, error)
 func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error
 ```
 
-`Pair` and `Registry.Publish` share one unexported publish step that runs inside a `Tx`.
+`Pair` and `Registry.Publish` share one unexported publish step that runs inside a `Tx`. `CodeStatus` pairs a code with its `status` on the hub's clock, as `AppStatus` does for presence, so the transport needs no clock.
 
 - **The store port** grows as ADR-0005 §4 foresaw. Lookups that find nothing return the matching not-found error from §8.
 
