@@ -3,6 +3,7 @@
 // of next, express, drizzle-orm and @koopla/sdk resolve to real types.
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -80,6 +81,32 @@ export function editPackage(
   const pkg = JSON.parse(read(app, "package.json")) as Record<string, unknown>;
   change(pkg);
   write(app, "package.json", `${JSON.stringify(pkg, null, 2)}\n`);
+}
+
+const SDK_TYPES = fileURLToPath(
+  new URL("../../node_modules/@koopla/sdk/dist/index.d.ts", import.meta.url),
+);
+
+/**
+ * Makes an app depend on @koopla/sdk, and on more packages if given. The SDK
+ * finder reads the SDK's types from sdk-js/dist: without them it finds
+ * nothing, so this fails loudly instead.
+ */
+export function addSdk(
+  app: string,
+  more: Readonly<Record<string, string>> = {},
+): void {
+  if (!existsSync(SDK_TYPES))
+    throw new Error(
+      "@koopla/sdk has no types in sdk-js/dist: run make build-sdk first.",
+    );
+  editPackage(app, (pkg) => {
+    pkg["dependencies"] = {
+      ...(pkg["dependencies"] as object),
+      "@koopla/sdk": "^0.1.0",
+      ...more,
+    };
+  });
 }
 
 /** Runs koopla init in an app, with no terminal, and returns its exit code. */

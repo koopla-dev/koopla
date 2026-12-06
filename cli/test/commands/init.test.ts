@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { init } from "../../src/commands/init/index.js";
 import { checkDocument } from "../../src/manifest/index.js";
 import {
+  addSdk,
   cleanApps,
   copyApp,
   edit,
@@ -72,12 +73,7 @@ async function initialised(
   const app = copyApp(fixture);
   expect(await runInit(app, ["--yes", "--no-install", ...argv])).toBe(0);
   // As if the SDK had been added.
-  editPackage(app, (pkg) => {
-    pkg["dependencies"] = {
-      ...(pkg["dependencies"] as object),
-      "@koopla/sdk": "^0.1.0",
-    };
-  });
+  addSdk(app);
   return app;
 }
 
@@ -158,13 +154,7 @@ describe("koopla init: first runs", () => {
 
   it("manifest-mismatch: the code declares one action through the SDK", async () => {
     const template = copyApp("next-shop");
-    editPackage(template, (pkg) => {
-      pkg["dependencies"] = {
-        ...(pkg["dependencies"] as object),
-        "@koopla/sdk": "^0.1.0",
-        zod: "^4.0.0",
-      };
-    });
+    addSdk(template, { zod: "^4.0.0" });
     write(
       template,
       "lib/koopla.ts",

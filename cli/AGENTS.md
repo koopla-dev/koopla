@@ -7,7 +7,7 @@
 Run from the repo root.
 
 ```sh
-make build-spec                          # first: the conformance tests import @koopla/spec from its dist/
+make build-spec build-sdk                # first: the tests import @koopla/spec and the fixture apps @koopla/sdk from their dist/
 pnpm exec tsc -b cli                     # typechecks and builds to cli/dist
 node cli/dist/main.js --version          # runs the built CLI
 pnpm --filter @koopla/cli test           # unit and snapshot tests; writes snapshot files that don't exist yet

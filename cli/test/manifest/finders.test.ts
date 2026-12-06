@@ -9,7 +9,7 @@ import {
   readProject,
   type Found,
 } from "../../src/manifest/index.js";
-import { cleanApps, copyApp, editPackage, write } from "../support/apps.js";
+import { addSdk, cleanApps, copyApp, write } from "../support/apps.js";
 
 afterAll(cleanApps);
 // Each run builds a TypeScript program over a real app: seconds, not ms.
@@ -37,13 +37,7 @@ const summary = (found: Found) => ({
 /** next-shop with @koopla/sdk and zod as dependencies. */
 function withSdk(): string {
   const app = copyApp("next-shop");
-  editPackage(app, (pkg) => {
-    pkg["dependencies"] = {
-      ...(pkg["dependencies"] as object),
-      "@koopla/sdk": "^0.1.0",
-      zod: "^4.0.0",
-    };
-  });
+  addSdk(app, { zod: "^4.0.0" });
   return app;
 }
 
