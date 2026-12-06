@@ -65,6 +65,10 @@ describe("the pairing card", () => {
   });
 
   it("creates a code, keeps focus on the button and announces it", async () => {
+    // Only Date is fake, and it stands still: the answer and the render fall
+    // in the same second, so the countdown reads 10:00 however slow the run.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 6, 15, 20, 15));
     const user = userEvent.setup();
     await open();
     await createCode(user);
