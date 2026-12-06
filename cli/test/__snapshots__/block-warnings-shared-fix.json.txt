@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "warnings": [
+    {
+      "code": "W-MANIFEST-STALE",
+      "at": "/actions/refund_order",
+      "message": "koopla.json keeps refund_order, and init can't find its code. Remove it with koopla init, or restore its code.",
+      "name": "refund_order"
+    },
+    {
+      "code": "W-MANIFEST-STALE",
+      "at": "/events/order.shipped",
+      "message": "koopla.json keeps order.shipped, and init can't find its code. Remove it with koopla init, or restore its code.",
+      "name": "order.shipped"
+    }
+  ],
+  "next": []
+}
+
+[exit 0]

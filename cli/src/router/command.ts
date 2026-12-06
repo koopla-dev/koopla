@@ -98,6 +98,11 @@ export interface Context<F extends FlagSpecs> {
   readonly version: string;
   /** Runs a program, such as the package manager. */
   readonly exec: Exec;
+  /**
+   * --yes was given. Prompts answer it themselves: a command reads it only
+   * where --yes's answer isn't the interactive default (ADR-0014 §5).
+   */
+  readonly yes: boolean;
 }
 
 export interface CommandSpec<F extends FlagSpecs, R extends Result> {

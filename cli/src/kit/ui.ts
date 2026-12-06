@@ -130,6 +130,11 @@ export interface Ui<FlagName extends string = string> {
    * all of them. Each warning's own fix is still in its JSON message.
    */
   warnUnder(warnings: readonly Warning[], fix: Text): void;
+  /**
+   * Warnings of one kind, one line each at indent 0, then one fix line for
+   * all of them. Each warning's own fix is still in its JSON message.
+   */
+  warnAll(warnings: readonly Warning[], fix: Text): void;
   next(steps: readonly NextStep[]): void;
 
   // Progress, on stderr.
@@ -337,6 +342,11 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       warnings.push(...list);
       if (out.look && list.length > 0)
         out.print(warningLines(list, fix, out.look, true));
+    },
+    warnAll(list, fix) {
+      warnings.push(...list);
+      if (out.look && list.length > 0)
+        out.print(warningLines(list, fix, out.look));
     },
     next(steps) {
       if (nextSteps.length > 0) throw new Error("next() called twice");

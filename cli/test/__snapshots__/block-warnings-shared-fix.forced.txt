@@ -1,0 +1,11 @@
+--- stdout
+
+{g}✓{/} {w}koopla.json{/} is up to date
+
+{y}!{/} koopla.json keeps {w}refund_order{/}, and init can't find its code
+{y}!{/} koopla.json keeps {w}order.shipped{/}, and init can't find its code
+    Remove them with {g}koopla init{/}, or restore their code.
+--- stderr
+(nothing)
+
+[exit 0]
