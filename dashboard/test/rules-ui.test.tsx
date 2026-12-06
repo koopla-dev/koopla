@@ -119,21 +119,21 @@ describe("Overview", () => {
     ).toBe("None yet");
   });
 
-  it("shows the Rules panel: failing first, then busiest, at most 5", async () => {
+  it("shows the Rules panel: failing, then offline target, then busiest, at most 5", async () => {
     await renderDashboard({ apps, traffic, tokens: [], rules });
     const panel = screen.getByRole("region", { name: "Rules" });
     expect(
       within(panel)
         .getByRole("link", { name: "View all 6" })
         .getAttribute("href"),
-    ).toBe("/rules");
+    ).toBe("/apps?view=lanes");
     const rows = within(panel).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([
       "receipt-on-paidfailinginvoicer.invoice.paid → mailer.send_receipt41/min",
-      "invoice-on-ordershop.order.paid → invoicer.create_invoice12/min",
-      "welcome-mailshop.customer.created → mailer.send_welcome3/min",
       "notes-to-crmshop.customer.created → crm.upsert_contact<1/min",
       "invoice-to-crminvoicer.invoice.created → crm.log_activity0/min",
+      "invoice-on-ordershop.order.paid → invoicer.create_invoice12/min",
+      "welcome-mailshop.customer.created → mailer.send_welcome3/min",
     ]);
   });
 

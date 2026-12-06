@@ -72,10 +72,18 @@ export function busiestFirst(a: RuleView, b: RuleView): number {
   );
 }
 
-/** Failing rules first, then busiest. */
+const PROBLEM_RANK: Record<RuleState, number> = {
+  failing: 0,
+  offline: 1,
+  ok: 2,
+};
+
+/**
+ * Failing rules first, then rules whose target is offline, then busiest, so
+ * the panel shows what Needs attention names.
+ */
 export function problemsFirst(a: RuleView, b: RuleView): number {
-  const failing = (r: RuleView) => (r.state === "failing" ? 0 : 1);
-  return failing(a) - failing(b) || busiestFirst(a, b);
+  return PROBLEM_RANK[a.state] - PROBLEM_RANK[b.state] || busiestFirst(a, b);
 }
 
 /**

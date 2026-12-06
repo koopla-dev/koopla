@@ -7,9 +7,9 @@ const SHOWN = 5;
 
 /**
  * Overview's Rules panel (Dashboard.dc.html bottom row): failing rules
- * first, then the busiest. In P1 rules come from git, so the canvas's
- * on/off toggles are left out, and each rule shows its calls per minute
- * where the canvas counts runs today.
+ * first, then rules whose target is offline, then the busiest. In P1 rules
+ * come from git, so the canvas's on/off toggles are left out, and each rule
+ * shows its calls per minute where the canvas counts runs today.
  */
 export function RulesPanel({ rules }: { rules: readonly RuleView[] }) {
   const shown = [...rules].sort(problemsFirst).slice(0, SHOWN);
@@ -23,8 +23,10 @@ export function RulesPanel({ rules }: { rules: readonly RuleView[] }) {
           Rules
         </h2>
         {rules.length > 0 && (
+          // Rule lanes lists every rule until the Rules page (BORG-412).
           <Link
-            to="/rules"
+            to="/apps"
+            search={{ view: "lanes" }}
             className="focus-ring rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
           >
             View all {count(rules.length)}

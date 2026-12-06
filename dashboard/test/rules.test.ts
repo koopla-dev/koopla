@@ -6,6 +6,7 @@ import {
   joinRules,
   lastCallText,
   neighbours,
+  problemsFirst,
   rulesOf,
   type RuleView,
 } from "../src/features/apps/rules.js";
@@ -100,6 +101,19 @@ describe("joinRules", () => {
 
   it("marks a rule whose target is offline, unless it is failing", () => {
     expect(byId("notes-to-crm").state).toBe("offline");
+  });
+});
+
+describe("problemsFirst", () => {
+  it("puts failing rules first, then rules whose target is offline, then the busiest", () => {
+    expect([...joined].sort(problemsFirst).map((r) => r.id)).toEqual([
+      "invoice-to-budget",
+      "notes-to-crm",
+      "invoice-on-order",
+      "retry-receipt",
+      "receipt-on-paid",
+      "self-sync",
+    ]);
   });
 });
 
