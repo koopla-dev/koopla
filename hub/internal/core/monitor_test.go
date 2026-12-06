@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -58,7 +59,7 @@ func newMonitor(t *testing.T) monitorEnv {
 	feed := core.NewFeed()
 	var logs bytes.Buffer
 	return monitorEnv{
-		reg:     core.NewRegistry(store, feed, c.Now),
+		reg:     core.NewRegistry(store, feed, c.Now, func() {}),
 		monitor: core.NewMonitor(store, feed, c.Now, slog.New(slog.NewTextHandler(&logs, nil))),
 		store:   store,
 		clock:   c,
@@ -102,6 +103,48 @@ func TestMonitorPublishesPresenceFlips(t *testing.T) {
 	}
 	if diff := cmp.Diff([]core.Topic{core.TopicApps}, env.check(t)); diff != "" {
 		t.Errorf("the check after a heartbeat (-want +got):\n%s", diff)
+	}
+}
+
+// TestMonitorPublishesTrafficForAnHourAndAMinute checks that every check
+// publishes TopicTraffic while the newest call started less than 61 minutes
+// ago, and none on an empty log or after that (ADR-0012 §2).
+func TestMonitorPublishesTrafficForAnHourAndAMinute(t *testing.T) {
+	t.Parallel()
+	env := newMonitor(t)
+
+	if got := env.check(t); got != nil {
+		t.Errorf("a check on an empty log published %v", got)
+	}
+	called := env.clock.Now()
+	err := env.store.Update(t.Context(), func(tx core.Tx) error {
+		return tx.AddCallRecord(t.Context(), domain.CallRecord{
+			ID: "call_1", Attempt: 1, App: "nope", Action: "a", StartedAt: called,
+			Outcome: domain.CallRefused, Reason: domain.RefusedAppNotFound, Params: []byte(`{}`),
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	traffic := []core.Topic{core.TopicTraffic}
+	for _, after := range []time.Duration{0, 5 * time.Second, time.Hour, 61*time.Minute - time.Millisecond} {
+		env.clock.Set(called.Add(after))
+		if diff := cmp.Diff(traffic, env.check(t)); diff != "" {
+			t.Errorf("the check %s after the call (-want +got):\n%s", after, diff)
+		}
+	}
+	for _, after := range []time.Duration{61 * time.Minute, 2 * time.Hour} {
+		env.clock.Set(called.Add(after))
+		if got := env.check(t); got != nil {
+			t.Errorf("the check %s after the call published %v, want nothing: the hour has rolled out", after, got)
+		}
+	}
+
+	env.store.fail.Store(true)
+	env.clock.Set(called)
+	if got := env.check(t); slices.Contains(got, core.TopicTraffic) {
+		t.Errorf("a check that can't read the store published %v", got)
 	}
 }
 

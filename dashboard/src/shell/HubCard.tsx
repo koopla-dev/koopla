@@ -1,6 +1,7 @@
 import { useHubStatus } from "../live/live.js";
 import { Dot, type DotTone } from "../ui/Dot.js";
-import { hoursMinutes } from "./time.js";
+import { versionText } from "../ui/version.js";
+import { hoursMinutes } from "../ui/time.js";
 
 interface CardState {
   tone: DotTone;
@@ -15,9 +16,6 @@ export function initial(name: string): string {
   const first = name.charAt(0);
   return /\p{L}/u.test(first) ? first.toUpperCase() : "#";
 }
-
-/** "v0.1.0" for a release, the bare version otherwise ("dev"). */
-const versionText = (v: string) => (/^\d/.test(v) ? `v${v}` : v);
 
 /**
  * The hub card: its name and health (spec §2). A plain group, not a button:

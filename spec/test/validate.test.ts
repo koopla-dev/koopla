@@ -7,8 +7,10 @@ import {
   actionInput,
   actionOutput,
   checkCall,
+  checkHubAPI,
   checkManifest,
   eventPayload,
+  UnknownDefinitionError,
   UnknownSchemaError,
   type CheckedManifest,
 } from "../src/validate.js";
@@ -107,5 +109,41 @@ describe("checkCall", () => {
     expect(
       checkCall({ jsonrpc: "2.0", id: "call_1", result: null, error: {} }),
     ).toContainEqual(expect.objectContaining({ code: "schema", at: "/error" }));
+  });
+});
+
+describe("checkHubAPI", () => {
+  const app = {
+    app: "budget",
+    group: "Finance",
+    firstSeenAt: "2026-12-01T09:12:44.218Z",
+    transport: { kind: "http", url: "https://budget.example/koopla" },
+    presence: { status: "online", lastSeenAt: "2026-12-06T15:20:15.091Z" },
+    current: {
+      app: "budget",
+      version: "3.0.2",
+      digest: `sha256:${"0".repeat(64)}`,
+      publishedAt: "2026-12-01T09:12:44.218Z",
+      actions: 1,
+      events: 0,
+    },
+  };
+
+  it("accepts a body that matches its definition", () => {
+    expect(checkHubAPI("AppList", { apps: [app] })).toEqual([]);
+    expect(
+      checkHubAPI("StreamMessage", { type: "invalidate", topics: ["traffic"] }),
+    ).toEqual([]);
+  });
+
+  it("reports where a body breaks its definition", () => {
+    expect(checkHubAPI("App", { ...app, group: "" })).toContainEqual(
+      expect.objectContaining({ code: "schema", at: "/group" }),
+    );
+  });
+
+  it("throws for a definition that doesn't exist", () => {
+    expect(() => checkHubAPI("Nope", {})).toThrow(UnknownDefinitionError);
+    expect(() => checkHubAPI("toString", {})).toThrow(UnknownDefinitionError);
   });
 });

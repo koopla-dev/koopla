@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -241,14 +242,15 @@ func TestMatch(t *testing.T) {
 	t.Parallel()
 
 	r := parseRule(t, "r.yaml", quickstart)
-	e := domain.EventRecord{ID: "evt_1", RuleSet: 3, Payload: []byte(`{"customer":{"email":"a@b"},"total":2,"currency":"EUR"}`)}
+	received := time.Date(2026, 12, 6, 15, 20, 15, 0, time.UTC)
+	e := domain.EventRecord{ID: "evt_1", RuleSet: 3, ReceivedAt: received, Payload: []byte(`{"customer":{"email":"a@b"},"total":2,"currency":"EUR"}`)}
 	got, err := domain.Match(context.Background(), r, e, "call_1")
 	if err != nil {
 		t.Fatalf("Match: %v", err)
 	}
 	want := domain.Delivery{
-		Event: "evt_1", Rule: "invoice-on-order", RuleSet: 3, Call: "call_1",
-		Params: []byte(`{"amount":2,"billTo":"a@b","currency":"EUR"}`), State: domain.DeliveryPending,
+		Event: "evt_1", Rule: "invoice-on-order", RuleSet: 3, Call: "call_1", App: "invoicer",
+		Params: []byte(`{"amount":2,"billTo":"a@b","currency":"EUR"}`), State: domain.DeliveryPending, DueAt: received,
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Match (-want +got):\n%s", diff)
@@ -260,17 +262,8 @@ func TestMatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Match: %v", err)
 	}
-	if got.State != domain.DeliveryDone || got.Params != nil || len(got.Problems) != 1 || got.Problems[0].Code != validate.CodeMappingError {
-		t.Errorf("Match of a failing map = %+v, want done with a mapping_error", got)
-	}
-}
-
-func TestNextStateIsDoneAfterOneAttempt(t *testing.T) {
-	t.Parallel()
-
-	for _, o := range domain.CallOutcomes() {
-		if got := domain.NextState(domain.Delivery{State: domain.DeliveryPending}, domain.CallRecord{Outcome: o}); got != domain.DeliveryDone {
-			t.Errorf("NextState after %s = %s, want done", o, got)
-		}
+	if got.State != domain.DeliveryFailed || got.Reason != domain.FailMappingError || !got.DueAt.IsZero() ||
+		got.Params != nil || len(got.Problems) != 1 || got.Problems[0].Code != validate.CodeMappingError {
+		t.Errorf("Match of a failing map = %+v, want failed with a mapping_error", got)
 	}
 }

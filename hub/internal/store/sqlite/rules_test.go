@@ -152,9 +152,13 @@ func TestEventRoundTrip(t *testing.T) {
 		ReceivedAt: t0, Payload: []byte(`{"total":129.9,"currency":"EUR"}`), RuleSet: 1,
 	}
 	deliveries := []domain.Delivery{
-		{Event: matched.ID, Rule: "a", RuleSet: 1, Call: "call_000000000000000a", Params: []byte(`{"amount":129.9}`), State: domain.DeliveryPending},
 		{
-			Event: matched.ID, Rule: "b", RuleSet: 1, Call: "call_000000000000000b", State: domain.DeliveryDone,
+			Event: matched.ID, Rule: "a", RuleSet: 1, Call: "call_000000000000000a", App: "invoicer",
+			Params: []byte(`{"amount":129.9}`), State: domain.DeliveryPending, DueAt: t0,
+		},
+		{
+			Event: matched.ID, Rule: "b", RuleSet: 1, Call: "call_000000000000000b", App: "invoicer",
+			State: domain.DeliveryFailed, Reason: domain.FailMappingError,
 			Problems: []validate.Problem{{Code: validate.CodeMappingError, At: "/map/amount", Message: "T2002"}},
 		},
 	}
@@ -215,59 +219,6 @@ func TestEventRoundTrip(t *testing.T) {
 	}
 }
 
-func TestPendingDeliveries(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := open(t, filepath.Join(t.TempDir(), "hub.db"))
-	seedRules(t, store)
-
-	// Three events, added newest first, each matching a and b.
-	err := store.Update(ctx, func(tx core.Tx) error {
-		for i := 3; i >= 1; i-- {
-			e := domain.EventRecord{
-				ID: domain.EventID(fmt.Sprintf("evt_%026d", i)), App: "shop", Event: "order.paid",
-				Version: shopVersion(t), ReceivedAt: t0, Payload: []byte(`{}`), RuleSet: 1,
-			}
-			var ds []domain.Delivery
-			for _, r := range []domain.RuleID{"b", "a"} {
-				ds = append(ds, domain.Delivery{
-					Event: e.ID, Rule: r, RuleSet: 1, Call: domain.CallID(fmt.Sprintf("call_%d%s", i, r)),
-					Params: []byte(`{}`), State: domain.DeliveryPending,
-				})
-			}
-			if err := tx.AddEvent(ctx, e, ds); err != nil {
-				return err
-			}
-		}
-		return tx.SetDeliveryState(ctx, "call_1a", domain.DeliveryDone)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	pending := func(limit int) []domain.CallID {
-		t.Helper()
-		var out []domain.CallID
-		err := store.View(ctx, func(tx core.ReadTx) error {
-			ds, err := tx.PendingDeliveries(ctx, limit)
-			for _, d := range ds {
-				out = append(out, d.Call)
-			}
-			return err
-		})
-		if err != nil {
-			t.Fatalf("PendingDeliveries: %v", err)
-		}
-		return out
-	}
-	if diff := gocmp.Diff([]domain.CallID{"call_1b", "call_2a", "call_2b"}, pending(3)); diff != "" {
-		t.Errorf("PendingDeliveries(3), oldest event first (-want +got):\n%s", diff)
-	}
-	if got := pending(10); len(got) != 5 {
-		t.Errorf("PendingDeliveries(10) = %v, want the 5 not done", got)
-	}
-}
-
 func TestDeleteEventsKeepsPending(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -275,7 +226,7 @@ func TestDeleteEventsKeepsPending(t *testing.T) {
 	seedRules(t, store)
 
 	// 12 old events, one a millisecond: the odd ones have a pending
-	// delivery. And one that arrives at the cut-off.
+	// delivery, and 10 a sending one. And one that arrives at the cut-off.
 	cutoff := t0.Add(time.Hour)
 	id := func(i int) domain.EventID { return domain.EventID(fmt.Sprintf("evt_%026d", i)) }
 	err := store.Update(ctx, func(tx core.Tx) error {
@@ -288,13 +239,15 @@ func TestDeleteEventsKeepsPending(t *testing.T) {
 				ID: id(i), App: "shop", Event: "order.paid", Version: shopVersion(t),
 				ReceivedAt: received, Payload: []byte(`{}`), RuleSet: 1,
 			}
-			state := domain.DeliveryDone
-			if i%2 == 1 {
-				state = domain.DeliveryPending
-			}
 			d := domain.Delivery{
-				Event: e.ID, Rule: "a", RuleSet: 1, Call: domain.CallID(fmt.Sprintf("call_%016d", i)),
-				Params: []byte(`{}`), State: state,
+				Event: e.ID, Rule: "a", RuleSet: 1, Call: domain.CallID(fmt.Sprintf("call_%016d", i)), App: "shop",
+				Params: []byte(`{}`), State: domain.DeliveryDelivered, Attempts: 1,
+			}
+			switch {
+			case i%2 == 1:
+				d.State, d.Attempts, d.DueAt = domain.DeliveryPending, 0, received
+			case i == 10:
+				d.State = domain.DeliverySending
 			}
 			if err := tx.AddEvent(ctx, e, []domain.Delivery{d}); err != nil {
 				return err
@@ -330,7 +283,7 @@ func TestDeleteEventsKeepsPending(t *testing.T) {
 		}
 		return out
 	}
-	// The 4 oldest events without a pending delivery go first.
+	// The 4 oldest events without a pending or sending delivery go first.
 	if diff := gocmp.Diff([]int{1, 3, 5, 7, 8, 9, 10, 11, 12}, kept()); diff != "" {
 		t.Errorf("after one delete, kept (-want +got):\n%s", diff)
 	}
@@ -338,13 +291,16 @@ func TestDeleteEventsKeepsPending(t *testing.T) {
 	if err := store.Update(ctx, func(tx core.Tx) error { return tx.DeleteEvents(ctx, cutoff, 10) }); err != nil {
 		t.Fatal(err)
 	}
-	if diff := gocmp.Diff([]int{1, 3, 5, 7, 9, 11, 12}, kept()); diff != "" {
+	if diff := gocmp.Diff([]int{1, 3, 5, 7, 9, 10, 11, 12}, kept()); diff != "" {
 		t.Errorf("after two deletes, kept (-want +got):\n%s", diff)
 	}
 	// Their deliveries went with them: the call ids are free again.
 	err = store.Update(ctx, func(tx core.Tx) error {
 		e := domain.EventRecord{ID: "evt_x", App: "shop", Event: "order.paid", Version: shopVersion(t), ReceivedAt: t0, Payload: []byte(`{}`), RuleSet: 1}
-		return tx.AddEvent(ctx, e, []domain.Delivery{{Event: e.ID, Rule: "a", RuleSet: 1, Call: "call_0000000000000000", Params: []byte(`{}`), State: domain.DeliveryPending}})
+		return tx.AddEvent(ctx, e, []domain.Delivery{{
+			Event: e.ID, Rule: "a", RuleSet: 1, Call: "call_0000000000000000", App: "shop", Params: []byte(`{}`),
+			State: domain.DeliveryPending, DueAt: t0,
+		}})
 	})
 	if err != nil {
 		t.Errorf("a deleted delivery's call id: %v, want it free", err)
@@ -361,7 +317,10 @@ func TestEventConstraints(t *testing.T) {
 		ID: "evt_1", App: "shop", Event: "order.paid", Version: shopVersion(t),
 		ReceivedAt: t0, Payload: []byte(`{}`), RuleSet: 1,
 	}
-	okDelivery := domain.Delivery{Event: "evt_1", Rule: "a", RuleSet: 1, Call: "call_1", Params: []byte(`{}`), State: domain.DeliveryPending}
+	okDelivery := domain.Delivery{
+		Event: "evt_1", Rule: "a", RuleSet: 1, Call: "call_1", App: "shop", Params: []byte(`{}`),
+		State: domain.DeliveryPending, DueAt: t0,
+	}
 	if err := store.Update(ctx, func(tx core.Tx) error { return tx.AddEvent(ctx, ok, []domain.Delivery{okDelivery}) }); err != nil {
 		t.Fatalf("AddEvent: %v", err)
 	}
@@ -378,9 +337,32 @@ func TestEventConstraints(t *testing.T) {
 		{"a rule not in the revision", func(_ *domain.EventRecord, d *domain.Delivery) { d.Rule = "c" }},
 		{"a call id used twice", func(_ *domain.EventRecord, d *domain.Delivery) { d.Call = "call_1" }},
 		{"no params and no problems", func(_ *domain.EventRecord, d *domain.Delivery) { d.Params = nil }},
-		{"params and problems", func(_ *domain.EventRecord, d *domain.Delivery) { d.Problems, d.State = problem, domain.DeliveryDone }},
+		{"params and problems", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.Problems, d.State, d.DueAt, d.Reason = problem, domain.DeliveryFailed, time.Time{}, domain.FailMappingError
+		}},
 		{"pending with problems", func(_ *domain.EventRecord, d *domain.Delivery) { d.Params, d.Problems = nil, problem }},
-		{"an unknown state", func(_ *domain.EventRecord, d *domain.Delivery) { d.State = "lost" }},
+		{"problems failing for another reason", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.Params, d.Problems, d.State, d.DueAt, d.Reason = nil, problem, domain.DeliveryFailed, time.Time{}, domain.FailExpired
+		}},
+		{"an unknown state", func(_ *domain.EventRecord, d *domain.Delivery) { d.State = "done" }},
+		{"an unknown reason", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.State, d.DueAt, d.Reason = domain.DeliveryFailed, time.Time{}, "lost"
+		}},
+		{"pending with no due time", func(_ *domain.EventRecord, d *domain.Delivery) { d.DueAt = time.Time{} }},
+		{"sending with a due time", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.State, d.Attempts = domain.DeliverySending, 1
+		}},
+		{"failed with no reason", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.State, d.DueAt, d.Attempts = domain.DeliveryFailed, time.Time{}, 1
+		}},
+		{"pending with a reason", func(_ *domain.EventRecord, d *domain.Delivery) { d.Reason = domain.FailExpired }},
+		{"delivered with no attempt", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.State, d.DueAt = domain.DeliveryDelivered, time.Time{}
+		}},
+		{"sending with no attempt", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.State, d.DueAt = domain.DeliverySending, time.Time{}
+		}},
+		{"negative attempts", func(_ *domain.EventRecord, d *domain.Delivery) { d.Attempts = -1 }},
 	} {
 		e, d := ok, okDelivery
 		e.ID, d.Event, d.Call = "evt_2", "evt_2", "call_2"

@@ -79,25 +79,65 @@ func TestPair(t *testing.T) {
 	}
 }
 
-// TestPairPublishesApps checks that a pairing tells the feed that the app
-// list changed, after it commits, as a publish does (ADR-0008 §3).
-func TestPairPublishesApps(t *testing.T) {
+// TestAccessPublishesTopics checks that each use case that changes a list
+// tells the feed after it commits, and that a refused one tells it nothing
+// (ADR-0008 §3).
+func TestAccessPublishesTopics(t *testing.T) {
 	t.Parallel()
 	h := newHub(t)
-	sub := h.feed.Subscribe(t.Context())
+	ctx := t.Context()
+	sub := h.feed.Subscribe(ctx)
+	topics := func(t *testing.T, after string, want ...core.Topic) {
+		t.Helper()
+		got := sub.Take()
+		if len(want) == 0 && len(got) == 0 {
+			return
+		}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("after %s, topics (-want +got):\n%s", after, diff)
+		}
+	}
 
-	if _, err := h.access.Pair(t.Context(), "KPL-NOT-ACO", manifest("1.0.0")); err == nil {
+	code := h.code(t)
+	topics(t, "creating a code", core.TopicPairingCodes)
+
+	if _, err := h.access.Pair(ctx, "KPL-NOT-ACO", manifest("1.0.0")); err == nil {
 		t.Fatal("Pair with an unknown code succeeded")
 	}
-	if got := sub.Take(); len(got) != 0 {
-		t.Errorf("after a refused pairing, topics = %v, want none", got)
-	}
-	if _, err := h.access.Pair(t.Context(), h.code(t), manifest("1.0.0")); err != nil {
+	topics(t, "a refused pairing")
+
+	paired, err := h.access.Pair(ctx, code, manifest("1.0.0"))
+	if err != nil {
 		t.Fatalf("Pair: %v", err)
 	}
-	if diff := cmp.Diff([]core.Topic{core.TopicApps}, sub.Take()); diff != "" {
-		t.Errorf("after a pairing, topics (-want +got):\n%s", diff)
+	topics(t, "a pairing", core.TopicApps, core.TopicPairingCodes, core.TopicTokens)
+
+	// The first use writes lastUsedAt, which the token list shows. Uses within
+	// a minute write nothing, so they publish nothing.
+	if _, err := h.access.Authenticate(ctx, paired.Secret); err != nil {
+		t.Fatal(err)
 	}
+	topics(t, "the token's first use", core.TopicTokens)
+	if _, err := h.access.Authenticate(ctx, paired.Secret); err != nil {
+		t.Fatal(err)
+	}
+	topics(t, "a second use within a minute")
+
+	// The operator's own token is not in the list.
+	h.clock.Advance(2 * time.Minute)
+	if _, err := h.access.Authenticate(ctx, h.secret); err != nil {
+		t.Fatal(err)
+	}
+	topics(t, "the operator token's use")
+
+	if err := h.access.RevokeToken(ctx, h.operator, paired.Token.ID); err != nil {
+		t.Fatal(err)
+	}
+	topics(t, "revoking", core.TopicTokens)
+	if err := h.access.RevokeToken(ctx, h.operator, paired.Token.ID); err != nil {
+		t.Fatal(err)
+	}
+	topics(t, "revoking again, which changes nothing")
 }
 
 func TestPairRejectsDeadCodes(t *testing.T) {
@@ -603,7 +643,7 @@ func newHub(t *testing.T) *hub {
 	c := &clock{now: t0}
 	feed := core.NewFeed()
 	h := &hub{
-		registry: core.NewRegistry(store, feed, c.Now),
+		registry: core.NewRegistry(store, feed, c.Now, func() {}),
 		access:   core.NewAccess(store, feed, c.Now, &counterRandom{}),
 		feed:     feed,
 		clock:    c,

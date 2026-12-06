@@ -11,19 +11,22 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The response bodies of ADR-0005 §7 and ADR-0008 §3–4. Each is a definition
-// in spec/hub-api.schema.json; the golden tests pin them and check each one
-// against the schema.
+// The response bodies of ADR-0005 §7, ADR-0008 §3–4 and ADR-0012 §1, §3.
+// Each is a definition in spec/hub-api.schema.json; the golden tests pin
+// them and check each one against the schema.
 
 type appList struct {
 	Apps []appBody `json:"apps"`
 }
 
 type appBody struct {
-	App       string          `json:"app"`
-	Transport transportBody   `json:"transport"`
-	Presence  presenceBody    `json:"presence"`
-	Current   manifestSummary `json:"current"`
+	App string `json:"app"`
+	// Group is the current manifest's, left out when it has none.
+	Group       string          `json:"group,omitempty"`
+	FirstSeenAt string          `json:"firstSeenAt"`
+	Transport   transportBody   `json:"transport"`
+	Presence    presenceBody    `json:"presence"`
+	Current     manifestSummary `json:"current"`
 }
 
 type transportBody struct {
@@ -176,6 +179,39 @@ func optionalTimestamp(t time.Time) *string {
 	return &s
 }
 
+// trafficBody is the body of GET /api/v1/traffic (ADR-0012 §1).
+type trafficBody struct {
+	At   string           `json:"at"`
+	Hub  hubTrafficBody   `json:"hub"`
+	Apps []appTrafficBody `json:"apps"`
+}
+
+type hubTrafficBody struct {
+	CallsPerMinute float64    `json:"callsPerMinute"`
+	LastHour       seriesBody `json:"lastHour"`
+}
+
+type appTrafficBody struct {
+	App            string     `json:"app"`
+	CallsPerMinute float64    `json:"callsPerMinute"`
+	LastHour       seriesBody `json:"lastHour"`
+	FailingCalls   int        `json:"failingCalls"`
+	// LastFailure and LastCallAt are null when there is none.
+	LastFailure *callFailureBody `json:"lastFailure"`
+	LastCallAt  *string          `json:"lastCallAt"`
+}
+
+type seriesBody struct {
+	BucketSeconds int   `json:"bucketSeconds"`
+	Counts        []int `json:"counts"`
+}
+
+type callFailureBody struct {
+	Action  string `json:"action"`
+	Outcome string `json:"outcome"`
+	At      string `json:"at"`
+}
+
 // The messages of GET /api/v1/stream.
 
 type hubMessage struct {
@@ -210,11 +246,45 @@ func app(s core.AppStatus) appBody {
 		presence = "online"
 	}
 	return appBody{
-		App:       string(s.App.ID),
-		Transport: transportBody{Kind: string(s.Current.Transport.Kind), URL: s.Current.Transport.URL},
-		Presence:  presenceBody{Status: presence, LastSeenAt: timestamp(s.App.LastSeen)},
-		Current:   summary(s.Current),
+		App:         string(s.App.ID),
+		Group:       s.Current.Group,
+		FirstSeenAt: timestamp(s.App.FirstSeen),
+		Transport:   transportBody{Kind: string(s.Current.Transport.Kind), URL: s.Current.Transport.URL},
+		Presence:    presenceBody{Status: presence, LastSeenAt: timestamp(s.App.LastSeen)},
+		Current:     summary(s.Current),
 	}
+}
+
+func traffic(t domain.Traffic) trafficBody {
+	out := trafficBody{
+		At: timestamp(t.At),
+		Hub: hubTrafficBody{
+			CallsPerMinute: t.Hub.CallsPerMinute,
+			LastHour:       series(t.Hub.LastHour),
+		},
+		Apps: make([]appTrafficBody, 0, len(t.Apps)),
+	}
+	for _, a := range t.Apps {
+		body := appTrafficBody{
+			App:            string(a.App),
+			CallsPerMinute: a.CallsPerMinute,
+			LastHour:       series(a.LastHour),
+			FailingCalls:   a.FailingCalls,
+		}
+		if f := a.LastFailure; f != nil {
+			body.LastFailure = &callFailureBody{Action: f.Action, Outcome: string(f.Outcome), At: timestamp(f.StartedAt)}
+		}
+		if !a.LastCallAt.IsZero() {
+			last := timestamp(a.LastCallAt)
+			body.LastCallAt = &last
+		}
+		out.Apps = append(out.Apps, body)
+	}
+	return out
+}
+
+func series(s domain.Series) seriesBody {
+	return seriesBody{BucketSeconds: int(s.Bucket / time.Second), Counts: s.Counts}
 }
 
 func summary(m domain.ManifestRecord) manifestSummary {
@@ -252,8 +322,10 @@ func writeBody(w http.ResponseWriter, status int, contentType string, body any) 
 	_, _ = w.Write(buf.Bytes()) // the client went away; nothing left to tell it
 }
 
-// The bodies of ADR-0007 §4 and §9. BORG-401 moves the pairing bodies into
-// spec/, and BORG-438 the code and token bodies (ADR-0007 §12).
+// The bodies of ADR-0007 §4 and §9. pairingCodeBody is PairingCode, and
+// tokenList and tokenBody are TokenList and Token, in hub-api.schema.json
+// (BORG-438). BORG-401 moves the pairing exchange's body into spec/
+// (ADR-0007 §12).
 
 type pairingCodeBody struct {
 	ID string `json:"id"`

@@ -634,7 +634,7 @@ A mapping case:
 
 ### 11. What later issues add
 
-**BORG-397 (retries, idempotency, the offline queue)** works on deliveries:
+**BORG-397 (retries, idempotency, the offline queue)** works on deliveries. [ADR-0013](0013-delivery-retries-idempotency-and-the-offline-queue.md) decides it, and replaces the delivery states, `NextState`, `PendingDeliveries` and `SetDeliveryState` from §7 and §8:
 
 - It replaces `domain.NextState`, which decides from an attempt's record whether a delivery is done, waits for another attempt, or is dead. The rule's `retry` is already stored for it.
 - It adds the states and columns it needs, such as `next_attempt_at` and the attempt number, in a new migration.

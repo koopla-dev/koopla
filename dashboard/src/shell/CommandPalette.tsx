@@ -131,14 +131,31 @@ export function CommandPalette({ pages, onClose }: CommandPaletteProps) {
       void navigate({ to: "/apps", search: { q } });
       return "navigated" as const;
     };
+    const toApp = (id: string) => () => {
+      void navigate({ to: "/apps/$id", params: { id } });
+      return "navigated" as const;
+    };
 
-    const pageRows: Option[] = pages.map((p) => ({
-      kind: "option",
-      key: `page-${p.to}`,
-      label: p.label,
-      lead: <Icon name={p.icon} size={16} />,
-      run: toPage(p.to),
-    }));
+    const pageRows: Option[] = [
+      ...pages.map((p): Option => ({
+        kind: "option",
+        key: `page-${p.to}`,
+        label: p.label,
+        lead: <Icon name={p.icon} size={16} />,
+        run: toPage(p.to),
+      })),
+      // Opens the pairing panel on Apps (BORG-404 spec §4).
+      {
+        kind: "option",
+        key: "pair",
+        label: "Pair an app",
+        lead: <Icon name="apps" size={16} />,
+        run: () => {
+          void navigate({ to: "/apps", search: { pair: true } });
+          return "navigated" as const;
+        },
+      },
+    ];
 
     const appRows: Row[] = [];
     if (signedOut) {
@@ -194,7 +211,7 @@ export function CommandPalette({ pages, onClose }: CommandPaletteProps) {
           lead: (
             <Dot tone={a.presence.status === "online" ? "live" : "offline"} />
           ),
-          run: toApps(a.app),
+          run: toApp(a.app),
         }));
       const matches = filter(all, q);
       const limit = q === "" ? MAX_BROWSE : MAX_MATCHES;

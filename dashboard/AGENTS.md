@@ -1,6 +1,6 @@
 # dashboard/: guide for coding agents
 
-`@koopla/dashboard`: the hub's web UI, in React, Vite and Tailwind 4. AGPL-3.0, private, and shipped inside the hub binary. Today it has the shell (sidebar, hub card, navigation, reconnect banner, ⌘K palette, light and dark themes) with a placeholder for every page, built to the BORG-403 shell spec, and sign-in: while signed out, main shows the sign-in panel in place of the page (BORG-445 spec).
+`@koopla/dashboard`: the hub's web UI, in React, Vite and Tailwind 4. AGPL-3.0, private, and shipped inside the hub binary. Today it has the shell (sidebar, hub card, navigation, reconnect banner, ⌘K palette, light and dark themes), built to the BORG-403 shell spec; sign-in: while signed out, main shows the sign-in panel in place of the page (BORG-445 spec); Settings › Pairing and tokens (BORG-438); and Overview and Apps (BORG-404 spec, [ADR-0012](../docs/adr/0012-dashboard-read-model-traffic-groups-pairing.md)). Every other page is a placeholder.
 
 ## Commands
 
@@ -10,7 +10,7 @@ Run from the repo root.
 pnpm --filter @koopla/dashboard dev      # Vite dev server; /api goes to a hub on 127.0.0.1:7400
 pnpm --filter @koopla/dashboard build    # builds to dashboard/dist
 pnpm --filter @koopla/dashboard test     # Vitest with jsdom, Testing Library and axe
-pnpm --filter @koopla/dashboard e2e      # builds the hub, drives it in Chrome, writes screenshots and dashboard/e2e-output/report.md
+pnpm --filter @koopla/dashboard e2e      # builds the hub, drives it in Chrome, writes screenshots, side-by-sides and dashboard/e2e-output/report.md
 pnpm exec tsc -b dashboard
 pnpm exec eslint --max-warnings 0 dashboard    # includes react-hooks and jsx-a11y strict
 pnpm exec prettier --check dashboard
@@ -21,13 +21,15 @@ make check                               # before you push
 
 - It knows nothing about the hub's code and talks to the hub over HTTP only. The hub embeds `dist/` ([ADR-0001 §6](../docs/adr/0001-monorepo-layout-and-toolchain.md#6-how-the-dashboard-is-embedded)). No other package imports the dashboard.
 - Every colour, size, space, radius, shadow and motion value comes from `@koopla/design`, through the generated `@koopla/design/tailwind.css` that `src/styles/index.css` imports. Use token utilities such as `bg-bg-surface` or `p-12`. ESLint (better-tailwindcss) rejects unknown classes, arbitrary values such as `p-[13px]`, and durations, opacities and `/NN` modifiers that aren't tokens ([ADR-0002 §4](../docs/adr/0002-design-tokens.md#4-how-each-consumer-uses-the-tokens)). Sizes that aren't tokens are named once in `src/styles/theme.css` (ADR-0008 §7).
-- Folders: `api/` (HTTP and queries), `live/` (the stream and connection status), `theme/`, `ui/` (pieces with no data), `shell/` (the frame around every page), `pages/<page>/`. ESLint's `no-restricted-imports` enforces ADR-0008's import rules; a page never imports another page.
-- Routes are in `src/routes.tsx`, one per entry in `PAGES`. A page renders inside `Shell`, starts with one `h1`, and gets focus on navigation.
+- Folders: `api/` (HTTP and queries), `live/` (the stream and connection status), `theme/`, `ui/` (pieces with no data), `features/<feature>/` (data-reading pieces more than one page uses: `apps/` for health, grouping and the joined app view, `pairing/` for the pairing card that Settings, Overview and Apps show), `shell/` (the frame around every page), `pages/<page>/`. ESLint's `no-restricted-imports` enforces ADR-0008's and ADR-0012 §8's import rules: a feature never imports another feature or a page, and a page never imports another page.
+- An app's health comes from one function, `features/apps/health.ts` (spec §1). Every view (chips, clusters, list, table, Needs attention) ranks and colours apps through it.
+- Routes are in `src/routes.tsx`, one per entry in `PAGES`. A page renders inside `Shell`, starts with one `h1`, and gets focus on navigation. A page's sections are its child routes: `/settings` redirects to `/settings/pairing`.
 - [ADR-0008](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md) sets how the hub serves the build, the live stream, the folder layout and its import rules, routing and data fetching, the light theme, and where sizes that aren't tokens live. Read it before you add code.
 - The target is WCAG 2.1 AA. Each page's design spec from the Designer covers its states (empty, loading, error, long or odd data) and keyboard use.
-- Tests query by role and accessible name with Testing Library. `test/render.tsx` renders the whole dashboard at a path with a fake connection and app list.
+- Tests query by role and accessible name with Testing Library. `test/render.tsx` renders the whole dashboard at a path with a fake connection and app list; its `api` option answers other requests, such as `test/hub-api.ts`'s fake of the pairing and token endpoints.
 - Sign-in trades the operator token for the session cookie (`createSession`, ADR-0007 §3); the token never outlives that request. `live/` owns whether the dashboard is signed in: the stream's `401` or `403`, and any API `401`, set the `signedOut` phase.
-- `pnpm e2e` starts each theme in a fresh browser and signs in through the panel. It needs Google Chrome installed; set `CHROME` to another binary or `SKIP_BUILD=1` to reuse `bin/koopla-hub`. It runs locally only, not in CI. Its output is ignored by git.
+- Writes go through `api/client.ts` (`postJSON`, `deleteResource`) and are plain functions in `api/queries.ts`. After a write the page waits for the stream's `invalidate`, or invalidates the topic itself when the answer says the list changed. A `401` from a write signs out like any other.
+- `pnpm e2e` starts each theme in a fresh browser and signs in through the panel. It needs Google Chrome installed; set `CHROME` to another binary or `SKIP_BUILD=1` to reuse `bin/koopla-hub`. It runs locally only, not in CI. Its output is ignored by git. Overview and Apps run against fixture hubs (`e2e/fixtures.ts`: 8 apps, 60 in 6 groups, long data, empty) that `page.route` serves over the real signed-in hub; `test/fixtures.test.ts` checks every fixture body against `hub-api.schema.json`. Pairing from Apps runs on the real hub, so Used arrives through the stream.
 
 ## Designs
 

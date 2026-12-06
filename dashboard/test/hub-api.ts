@@ -1,0 +1,130 @@
+// A fake of the hub's pairing and token endpoints (ADR-0007 §9), for the
+// Settings tests. Each test sets its state, and reads the requests it got.
+import type { PairingCode, Problem, Token } from "@koopla/spec/types";
+
+export function token(
+  app: string,
+  patch: Partial<Token> = {},
+  n = app.length,
+): Token {
+  const hex = n.toString(16).padStart(4, "0");
+  return {
+    id: `tok_${hex}${"0".repeat(12)}`,
+    app,
+    prefix: `kpl_live_${hex}`,
+    scopes: ["actions:serve", "contracts:publish", "events:publish"],
+    createdAt: "2026-11-12T09:00:00.000Z",
+    lastUsedAt: null,
+    ...patch,
+  };
+}
+
+const problem = (status: number, code: string, detail: string) =>
+  new Response(
+    JSON.stringify({
+      type: `https://koopla.dev/docs/errors/${code}`,
+      title: code,
+      status,
+      detail,
+      code,
+    } satisfies Problem),
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );
+
+type Answer = Response | Error | "never";
+
+export class FakeHubApi {
+  tokens: Token[] = [];
+  /** Overrides GET /api/v1/tokens. */
+  tokensAnswer: Answer | undefined;
+  /** What POST /api/v1/pairing-codes answers next. */
+  createAnswer: Answer | undefined;
+  /** What DELETE /api/v1/tokens/{id} answers next. */
+  revokeAnswer: Answer | undefined;
+  /** Each code's status, as GET /api/v1/pairing-codes/{id} returns it. */
+  readonly codes = new Map<string, PairingCode>();
+  readonly requests: string[] = [];
+  private created = 0;
+
+  readonly handle = (url: string, init?: RequestInit): Promise<Response> => {
+    const method = init?.method ?? "GET";
+    this.requests.push(`${method} ${url}`);
+    const answer = (a: Answer | undefined, fallback: () => Response) => {
+      if (a === "never") return new Promise<Response>(() => undefined);
+      if (a instanceof Error) return Promise.reject(a);
+      // A clone, so a retry can read the body again.
+      return Promise.resolve(a?.clone() ?? fallback());
+    };
+
+    if (method === "GET" && url === "/api/v1/tokens")
+      return answer(this.tokensAnswer, () =>
+        Response.json({ tokens: this.tokens }),
+      );
+
+    if (method === "POST" && url === "/api/v1/pairing-codes") {
+      const next = this.createAnswer;
+      this.createAnswer = undefined;
+      return answer(next, () => {
+        this.created++;
+        const body = this.newCode(this.created);
+        const status: PairingCode = { ...body };
+        delete status.code;
+        this.codes.set(body.id, status);
+        return Response.json(body, { status: 201 });
+      });
+    }
+
+    const code = /^\/api\/v1\/pairing-codes\/(.+)$/.exec(url)?.[1];
+    if (method === "GET" && code !== undefined) {
+      const status = this.codes.get(code);
+      return Promise.resolve(
+        status
+          ? Response.json(status)
+          : problem(404, "pairing_code_not_found", "No such code."),
+      );
+    }
+
+    const id = /^\/api\/v1\/tokens\/(.+)$/.exec(url)?.[1];
+    if (method === "DELETE" && id !== undefined) {
+      const next = this.revokeAnswer;
+      this.revokeAnswer = undefined;
+      return answer(next, () => {
+        this.tokens = this.tokens.filter((t) => t.id !== id);
+        return new Response(null, { status: 204 });
+      });
+    }
+
+    return Promise.resolve(problem(404, "not_found", `No ${method} ${url}.`));
+  };
+
+  /** A code created now, on the hub's clock, with 10 minutes to live. */
+  private newCode(n: number): PairingCode & { code: string } {
+    const created = Date.now();
+    return {
+      id: `pc_${n.toString(16).padStart(16, "0")}`,
+      code:
+        n === 1
+          ? "KPL-7Q4-M2X"
+          : `KPL-${"ABC".charAt(n % 3)}2${"DEF".charAt(n % 3)}-HJK`,
+      scopes: ["actions:serve", "contracts:publish", "events:publish"],
+      createdAt: new Date(created).toISOString(),
+      expiresAt: new Date(created + 600_000).toISOString(),
+      status: "active",
+    };
+  }
+
+  /** Marks a code used by app, as a pairing does. */
+  use(id: string, app: string, usedAt: string): void {
+    const code = this.codes.get(id);
+    if (!code) throw new Error(`no code ${id}`);
+    this.codes.set(id, {
+      ...code,
+      status: "used",
+      usedAt,
+      app,
+      tokenId: token(app).id,
+    });
+  }
+}
+
+export { problem };

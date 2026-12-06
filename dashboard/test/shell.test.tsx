@@ -99,7 +99,6 @@ describe("the nav", () => {
 
 describe("each page", () => {
   it.each([
-    ["/", "Overview"],
     ["/rules", "Rules"],
     ["/audit", "Audit log"],
   ])("%s is a placeholder titled for the hub", async (path, title) => {
@@ -243,9 +242,12 @@ describe("the reconnect banner", () => {
         /What you see may be out of date\. Last update 14:27:46\./,
       ),
     ).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe(
-      "Lost connection to hub.local.",
-    );
+    // Overview's pairing card keeps an empty alert for its errors.
+    const alerts = screen
+      .getAllByRole("alert")
+      .map((a) => a.textContent)
+      .filter((t) => t !== "");
+    expect(alerts).toEqual(["Lost connection to hub.local."]);
     expect(screen.getByRole("button", { name: "Retry now" })).toBeTruthy();
   });
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -300,6 +301,12 @@ func (c *clock) Advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
+func (c *clock) Set(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = t
+}
+
 func newRegistry(t *testing.T) (*core.Registry, *clock) {
 	t.Helper()
 	reg, c, _ := newRegistryWithFeed(t)
@@ -319,7 +326,7 @@ func newRegistryWithFeed(t *testing.T) (*core.Registry, *clock, *core.Feed) {
 	})
 	c := &clock{now: t0}
 	feed := core.NewFeed()
-	return core.NewRegistry(store, feed, c.Now), c, feed
+	return core.NewRegistry(store, feed, c.Now, func() {}), c, feed
 }
 
 // manifest returns a version of the invoicer app's manifest with the given
@@ -471,5 +478,50 @@ func publish(reg *core.Registry, doc []byte) func() error {
 	return func() error {
 		_, err := reg.Publish(context.Background(), operator, doc)
 		return err
+	}
+}
+
+// TestRegistryWakesOnReconnect: a heartbeat or a publish wakes the
+// dispatcher when the app was unreachable, and only then (ADR-0013 §5).
+func TestRegistryWakesOnReconnect(t *testing.T) {
+	t.Parallel()
+	h := newCallsHub(t)
+	invoicer := h.pairInvoicer(t).Principal()
+	var wakes atomic.Int64
+	reg := core.NewRegistry(h.store, core.NewFeed(), h.clock.Now, func() { wakes.Add(1) })
+	h.caller.reply(0, func(domain.CallRequest) (domain.Answer, error) {
+		return domain.Answer{}, &domain.UnreachableError{}
+	})
+	miss := func() {
+		t.Helper()
+		h.clock.Advance(time.Second)
+		h.call(t, createInvoice(domain.CallMeta{}))
+		h.clock.Advance(time.Second)
+	}
+
+	if err := reg.Heartbeat(t.Context(), invoicer, "invoicer"); err != nil {
+		t.Fatal(err)
+	}
+	if n := wakes.Load(); n != 0 {
+		t.Errorf("a reachable app's heartbeat woke the dispatcher %d times, want 0", n)
+	}
+
+	miss()
+	if err := reg.Heartbeat(t.Context(), invoicer, "invoicer"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Heartbeat(t.Context(), invoicer, "invoicer"); err != nil {
+		t.Fatal(err)
+	}
+	if n := wakes.Load(); n != 1 {
+		t.Errorf("after a missed attempt, two heartbeats woke it %d times, want 1", n)
+	}
+
+	miss()
+	if _, err := reg.Publish(t.Context(), h.operator, invoicerManifest("1.2.0", "http")); err != nil {
+		t.Fatal(err)
+	}
+	if n := wakes.Load(); n != 2 {
+		t.Errorf("after a missed attempt, a publish woke it %d times in all, want 2", n)
 	}
 }

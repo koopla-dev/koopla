@@ -59,8 +59,8 @@ type ActionAddress struct {
 
 func (a ActionAddress) String() string { return string(a.App) + "." + a.Action }
 
-// Retry is a rule's "retry". The hub stores it, and BORG-397 gives it
-// meaning: until then every delivery gets one attempt.
+// Retry is a rule's "retry": how many attempts a delivery gets, the first
+// included, and how long the hub waits between them (ADR-0013 §4).
 type Retry struct {
 	Attempts int
 	Backoff  string

@@ -60,13 +60,15 @@ func TestPublishMatchesRules(t *testing.T) {
 		t.Fatalf("deliveries = %+v, want one for each rule on order.paid", ds)
 	}
 	failed, pending := ds[0], ds[1]
-	if failed.Rule != "big-orders" || failed.State != domain.DeliveryDone || failed.Params != nil ||
-		len(failed.Problems) != 1 || failed.Problems[0].Code != validate.CodeMappingError || failed.Problems[0].At != "/map/amount" {
-		t.Errorf("big-orders delivery = %+v, want done with a mapping_error at /map/amount", failed)
+	if failed.Rule != "big-orders" || failed.State != domain.DeliveryFailed || failed.Reason != domain.FailMappingError ||
+		failed.Params != nil || len(failed.Problems) != 1 || failed.Problems[0].Code != validate.CodeMappingError ||
+		failed.Problems[0].At != "/map/amount" {
+		t.Errorf("big-orders delivery = %+v, want failed with a mapping_error at /map/amount", failed)
 	}
 	want := domain.Delivery{
-		Event: receipt.ID, Rule: "invoice-on-order", RuleSet: 1, Call: pending.Call,
+		Event: receipt.ID, Rule: "invoice-on-order", RuleSet: 1, Call: pending.Call, App: "invoicer",
 		Params: []byte(`{"amount":129.9,"billTo":"ana@example.com","currency":"EUR"}`), State: domain.DeliveryPending,
+		DueAt: e.ReceivedAt,
 	}
 	if diff := cmp.Diff(want, pending); diff != "" {
 		t.Errorf("invoice-on-order delivery (-want +got):\n%s", diff)
@@ -240,11 +242,11 @@ func (h *ruleHub) pending(t *testing.T) []domain.Delivery {
 	var out []domain.Delivery
 	err := h.store.View(t.Context(), func(tx core.ReadTx) error {
 		var err error
-		out, err = tx.PendingDeliveries(t.Context(), 100)
+		out, err = tx.DueDeliveries(t.Context(), h.clock.Now(), 100)
 		return err
 	})
 	if err != nil {
-		t.Fatalf("PendingDeliveries: %v", err)
+		t.Fatalf("DueDeliveries: %v", err)
 	}
 	return out
 }

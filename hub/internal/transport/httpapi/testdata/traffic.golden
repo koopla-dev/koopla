@@ -1,0 +1,152 @@
+200 OK
+Content-Type: application/json
+
+{
+  "at": "2026-12-06T17:20:15.091Z",
+  "hub": {
+    "callsPerMinute": 1.2,
+    "lastHour": {
+      "bucketSeconds": 60,
+      "counts": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        2,
+        0,
+        1,
+        3
+      ]
+    }
+  },
+  "apps": [
+    {
+      "app": "budget",
+      "callsPerMinute": 0,
+      "lastHour": {
+        "bucketSeconds": 300,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "failingCalls": 0,
+      "lastFailure": null,
+      "lastCallAt": null
+    },
+    {
+      "app": "invoicer",
+      "callsPerMinute": 1,
+      "lastHour": {
+        "bucketSeconds": 300,
+        "counts": [
+          1,
+          0,
+          1,
+          1,
+          1,
+          0,
+          1,
+          1,
+          0,
+          1,
+          1,
+          5
+        ]
+      },
+      "failingCalls": 1,
+      "lastFailure": {
+        "action": "create_invoice",
+        "outcome": "output_invalid",
+        "at": "2026-12-06T17:17:14.591Z"
+      },
+      "lastCallAt": "2026-12-06T17:19:45.091Z"
+    },
+    {
+      "app": "notes",
+      "callsPerMinute": 0,
+      "lastHour": {
+        "bucketSeconds": 300,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "failingCalls": 0,
+      "lastFailure": null,
+      "lastCallAt": null
+    }
+  ]
+}

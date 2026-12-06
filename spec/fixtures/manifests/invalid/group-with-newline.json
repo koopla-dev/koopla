@@ -1,0 +1,17 @@
+{
+  "description": "A group has no control characters (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/group"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "group": "Fin\nance",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

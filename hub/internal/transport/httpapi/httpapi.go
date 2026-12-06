@@ -3,8 +3,8 @@
 // (ADR-0005 §7), pair apps, manage their tokens and sign the dashboard in
 // (ADR-0007 §9), read the hub's name and health, follow changes on a
 // Server-Sent Events stream (ADR-0008 §3, §4), read the keys the hub signs
-// its calls with (ADR-0009 §8), publish events, and read, plan and apply the
-// rule set (ADR-0010 §9).
+// its calls with (ADR-0009 §8), publish events, read, plan and apply the
+// rule set (ADR-0010 §9), and read the apps' traffic (ADR-0012 §1).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -50,6 +50,7 @@ type Config struct {
 	Access   *core.Access
 	Events   *core.Events
 	Rules    *core.Rules
+	Traffic  *core.Traffic
 	// Feed tells open streams what changed.
 	Feed *core.Feed
 	// Monitor holds the hub's health.
@@ -70,6 +71,7 @@ type api struct {
 	access        *core.Access
 	events        *core.Events
 	rules         *core.Rules
+	traffic       *core.Traffic
 	feed          *core.Feed
 	monitor       *core.Monitor
 	name, version string
@@ -91,6 +93,7 @@ func New(cfg Config) http.Handler {
 		access:    cfg.Access,
 		events:    cfg.Events,
 		rules:     cfg.Rules,
+		traffic:   cfg.Traffic,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
 		name:      cfg.Name,
@@ -118,6 +121,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/apps/{app}", a.authenticated(a.app))
 	mux.Handle("GET /api/v1/apps/{app}/manifests", a.authenticated(a.manifests))
 	mux.Handle("GET /api/v1/apps/{app}/manifests/{version}", a.authenticated(a.manifest))
+	mux.Handle("GET /api/v1/traffic", a.authenticated(a.readTraffic))
 	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
 	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
 	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))
@@ -297,6 +301,15 @@ func (a *api) manifest(w http.ResponseWriter, r *http.Request, who domain.Princi
 		return
 	}
 	writeJSON(w, http.StatusOK, manifestDetail{manifestSummary: summary(m), Manifest: m.Document})
+}
+
+func (a *api) readTraffic(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	t, err := a.traffic.Read(r.Context(), who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, traffic(t))
 }
 
 func (a *api) createPairingCode(w http.ResponseWriter, r *http.Request, who domain.Principal) {

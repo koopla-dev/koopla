@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 	"time"
 
@@ -25,8 +26,9 @@ type Events struct {
 }
 
 // NewEvents returns Events on store. now and random are as for NewAccess.
-// wake is called after an event with a pending delivery is stored; cmd
-// passes Dispatcher.Notify. It must not block.
+// wake is called after an event with a pending delivery is stored, or one
+// that makes its unreachable app reachable again (ADR-0013 §5); cmd passes
+// Dispatcher.Notify. It must not block.
 func NewEvents(store Store, now func() time.Time, random io.Reader, wake func()) *Events {
 	return &Events{
 		store:     store,
@@ -115,14 +117,12 @@ func (e *Events) Publish(ctx context.Context, who domain.Principal, app domain.A
 		}
 	}
 
-	if err := e.record(ctx, rec, deliveries); err != nil {
+	released, err := e.record(ctx, rec, deliveries)
+	if err != nil {
 		return EventReceipt{}, err
 	}
-	for _, d := range deliveries {
-		if d.State == domain.DeliveryPending {
-			e.wake()
-			break
-		}
+	if released || slices.ContainsFunc(deliveries, func(d domain.Delivery) bool { return d.State == domain.DeliveryPending }) {
+		e.wake()
 	}
 	if rec.Problems != nil {
 		return EventReceipt{}, &domain.InvalidEventError{ID: rec.ID, Problems: rec.Problems}
@@ -169,7 +169,7 @@ func (e *Events) drawIDs(rec *domain.EventRecord, n int) ([]domain.CallID, error
 	rec.ID = domain.NewEventID(rec.ReceivedAt, b)
 	calls := make([]domain.CallID, n)
 	for i := range calls {
-		var c [domain.IDBytes]byte
+		var c [domain.CallIDBytes]byte
 		if _, err := io.ReadFull(e.random, c[:]); err != nil {
 			return nil, fmt.Errorf("read random bytes: %w", err)
 		}
@@ -180,9 +180,10 @@ func (e *Events) drawIDs(rec *domain.EventRecord, n int) ([]domain.CallID, error
 
 // record stores the event and its deliveries, deletes up to pruneLimit
 // events past retention, and marks the app as seen. It reads the app again,
-// so it never undoes a publish made meanwhile.
-func (e *Events) record(ctx context.Context, rec domain.EventRecord, deliveries []domain.Delivery) error {
-	return e.store.Update(ctx, func(tx Tx) error {
+// so it never undoes a publish made meanwhile. released reports whether
+// that made the app reachable again.
+func (e *Events) record(ctx context.Context, rec domain.EventRecord, deliveries []domain.Delivery) (released bool, err error) {
+	err = e.store.Update(ctx, func(tx Tx) error {
 		if err := tx.AddEvent(ctx, rec, deliveries); err != nil {
 			return err
 		}
@@ -193,9 +194,12 @@ func (e *Events) record(ctx context.Context, rec domain.EventRecord, deliveries 
 		if err != nil || !rec.ReceivedAt.After(app.LastSeen) {
 			return err
 		}
-		app.LastSeen = rec.ReceivedAt
-		return tx.PutApp(ctx, app)
+		updated := app
+		updated.LastSeen = rec.ReceivedAt
+		released = app.Unreachable() && !updated.Unreachable()
+		return tx.PutApp(ctx, updated)
 	})
+	return released, err
 }
 
 // ruleSets caches one compiled rule set, the newest revision it has seen,

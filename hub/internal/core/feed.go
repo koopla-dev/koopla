@@ -16,6 +16,14 @@ const (
 	TopicHub Topic = "hub"
 	// TopicRules means the active rule set changed (ADR-0010 §6).
 	TopicRules Topic = "rules"
+	// TopicTraffic means the traffic may have changed: the Monitor publishes
+	// it every check while there were calls in the last hour (ADR-0012 §2).
+	TopicTraffic Topic = "traffic"
+	// TopicTokens means the app token list changed: a pairing added a token,
+	// one was revoked, or a token's lastUsedAt moved.
+	TopicTokens Topic = "tokens"
+	// TopicPairingCodes means a pairing code was created or used.
+	TopicPairingCodes Topic = "pairing-codes"
 )
 
 // Feed fans changes out to subscribers, in memory. Use cases publish after

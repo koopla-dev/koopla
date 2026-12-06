@@ -71,8 +71,8 @@ func TestCallOK(t *testing.T) {
 
 	rec := h.call(t, createInvoice(domain.CallMeta{Rule: "invoice-on-order", Event: "evt_01J8Z3"}))
 
-	if !strings.HasPrefix(string(rec.ID), "call_") || len(rec.ID) != len("call_")+16 {
-		t.Errorf("ID = %q, want call_ and 16 hex characters", rec.ID)
+	if !strings.HasPrefix(string(rec.ID), "call_") || len(rec.ID) != len("call_")+32 {
+		t.Errorf("ID = %q, want call_ and 32 hex characters", rec.ID)
 	}
 	want := domain.CallRecord{
 		ID: rec.ID, Attempt: 1, App: "invoicer", Action: "create_invoice", Version: version(t, "1.2.0"),
@@ -548,6 +548,130 @@ func TestCallPresence(t *testing.T) {
 	}
 }
 
+// TestCallMarksTheAppUnreached: an attempt that is unreachable or times out
+// sets the app's UnreachedAt to its start, and no other outcome does
+// (ADR-0013 §5).
+func TestCallMarksTheAppUnreached(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		action    string
+		reply     func(ctx context.Context, req domain.CallRequest) (domain.Answer, error)
+		unreached bool
+	}{
+		{"ok", "create_invoice", func(_ context.Context, req domain.CallRequest) (domain.Answer, error) {
+			return answer(req.ID, `"result":{"id":"INV-1","status":"sent"}`), nil
+		}, false},
+		{"app_error", "create_invoice", func(_ context.Context, req domain.CallRequest) (domain.Answer, error) {
+			a := answer(req.ID, `"error":{"code":-32603,"message":"boom"}`)
+			a.Error = &domain.AppError{Code: -32603, Message: "boom"}
+			return a, nil
+		}, false},
+		{"bad_response", "create_invoice", func(context.Context, domain.CallRequest) (domain.Answer, error) {
+			return domain.Answer{}, &domain.BadResponseError{HTTPStatus: 200, Reason: "wrong id"}
+		}, false},
+		{"unreachable", "create_invoice", func(context.Context, domain.CallRequest) (domain.Answer, error) {
+			return domain.Answer{}, &domain.UnreachableError{HTTPStatus: 502}
+		}, true},
+		{"timeout", "slow", func(ctx context.Context, _ domain.CallRequest) (domain.Answer, error) {
+			<-ctx.Done()
+			return domain.Answer{}, ctx.Err()
+		}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h := newCallsHub(t)
+			h.pairInvoicer(t)
+			h.clock.Advance(time.Hour)
+			h.caller.serveWith(tt.reply)
+
+			req := createInvoice(domain.CallMeta{})
+			if tt.action == "slow" {
+				req.Action, req.Params = "slow", []byte(`{}`)
+			}
+			rec := h.call(t, req)
+
+			status, err := h.registry.App(t.Context(), h.operator, "invoicer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want time.Time
+			if tt.unreached {
+				want = rec.StartedAt
+			}
+			if !status.App.UnreachedAt.Equal(want) || status.App.Unreachable() != tt.unreached {
+				t.Errorf("UnreachedAt = %s, Unreachable = %t; want %s, %t",
+					status.App.UnreachedAt, status.App.Unreachable(), want, tt.unreached)
+			}
+		})
+	}
+}
+
+// TestCallNeverMovesUnreachedAtBack: an attempt that started before the
+// app's UnreachedAt leaves it.
+func TestCallNeverMovesUnreachedAtBack(t *testing.T) {
+	t.Parallel()
+	h := newCallsHub(t)
+	h.pairInvoicer(t)
+	later := h.clock.Now().Add(time.Hour)
+	err := h.store.Update(t.Context(), func(tx core.Tx) error {
+		app, err := tx.App(t.Context(), "invoicer")
+		if err != nil {
+			return err
+		}
+		app.UnreachedAt = later
+		return tx.PutApp(t.Context(), app)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.caller.reply(0, func(domain.CallRequest) (domain.Answer, error) {
+		return domain.Answer{}, &domain.UnreachableError{}
+	})
+
+	h.call(t, createInvoice(domain.CallMeta{}))
+
+	status, err := h.registry.App(t.Context(), h.operator, "invoicer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.App.UnreachedAt.Equal(later) {
+		t.Errorf("UnreachedAt = %s, want %s: it only moves forward", status.App.UnreachedAt, later)
+	}
+}
+
+// TestCallErrNotSent: an error before the request goes out matches
+// domain.ErrNotSent, and one after it doesn't (ADR-0013 §7).
+func TestCallErrNotSent(t *testing.T) {
+	t.Parallel()
+	h := newCallsHub(t)
+	h.pairInvoicer(t)
+
+	app := domain.Principal{Kind: domain.PrincipalApp, App: "shop"}
+	if _, err := h.calls.Call(t.Context(), app, createInvoice(domain.CallMeta{})); !errors.Is(err, domain.ErrNotSent) {
+		t.Errorf("a forbidden call: %v, want ErrNotSent", err)
+	}
+	if _, err := h.calls.Call(t.Context(), h.operator, createInvoice(domain.CallMeta{Attempt: 2})); !errors.Is(err, domain.ErrNotSent) ||
+		!errors.Is(err, domain.ErrInvalidCallRequest) {
+		t.Errorf("an invalid request: %v, want ErrNotSent and ErrInvalidCallRequest", err)
+	}
+
+	bug := errors.New("a bug in the caller")
+	h.caller.reply(0, func(domain.CallRequest) (domain.Answer, error) { return domain.Answer{}, bug })
+	if _, err := h.calls.Call(t.Context(), h.operator, createInvoice(domain.CallMeta{})); !errors.Is(err, bug) || errors.Is(err, domain.ErrNotSent) {
+		t.Errorf("a caller that failed after sending: %v, want its error without ErrNotSent", err)
+	}
+
+	failing := &faultyStore{Store: h.store}
+	failing.failView.Store(true)
+	calls := core.NewCalls(failing, map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger())
+	if _, err := calls.Call(t.Context(), h.operator, createInvoice(domain.CallMeta{})); !errors.Is(err, errStoreDown) || !errors.Is(err, domain.ErrNotSent) {
+		t.Errorf("a store that fails before sending: %v, want its error and ErrNotSent", err)
+	}
+}
+
 func TestCallRetentionDeletesTenAtATime(t *testing.T) {
 	t.Parallel()
 	h := newCallsHub(t)
@@ -681,7 +805,7 @@ func newCallsHub(t *testing.T) *callsHub {
 	h := &callsHub{hub: &hub{clock: &clock{now: t0}}, store: store, log: &syncBuffer{}}
 	feed := core.NewFeed()
 	t.Cleanup(feed.Close)
-	h.registry = core.NewRegistry(store, feed, h.clock.Now)
+	h.registry = core.NewRegistry(store, feed, h.clock.Now, func() {})
 	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{})
 	h.caller = &fakeCaller{clock: h.clock}
 	logger := slog.New(slog.NewTextHandler(h.log, nil))
@@ -698,6 +822,11 @@ func newCallsHub(t *testing.T) *callsHub {
 
 // pairInvoicer pairs invoicer 1.2.0 with the default scopes, so it can
 // serve.
+// logger returns a logger that writes to h.log.
+func (h *callsHub) logger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(h.log, nil))
+}
+
 func (h *callsHub) pairInvoicer(t *testing.T) domain.Token {
 	t.Helper()
 	return h.pair(t, domain.DefaultScopes(), invoicerManifest("1.2.0", "http"))
@@ -760,6 +889,7 @@ type fakeCaller struct {
 	mu    sync.Mutex
 	took  time.Duration
 	fn    func(req domain.CallRequest) (domain.Answer, error)
+	serve func(ctx context.Context, req domain.CallRequest) (domain.Answer, error)
 	sent  []domain.CallRequest
 	to    []domain.Transport
 	until time.Time
@@ -772,14 +902,25 @@ func (f *fakeCaller) reply(took time.Duration, fn func(req domain.CallRequest) (
 	f.took, f.fn = took, fn
 }
 
+// serveWith answers with fn, which sees the call's context, in place of
+// reply's.
+func (f *fakeCaller) serveWith(fn func(ctx context.Context, req domain.CallRequest) (domain.Answer, error)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.serve = fn
+}
+
 func (f *fakeCaller) Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error) {
 	f.mu.Lock()
 	f.sent = append(f.sent, req)
 	f.to = append(f.to, to)
 	f.until, f.has = ctx.Deadline()
-	took, fn := f.took, f.fn
+	took, fn, serve := f.took, f.fn, f.serve
 	f.mu.Unlock()
 
+	if serve != nil {
+		return serve(ctx, req)
+	}
 	f.clock.Advance(took)
 	if f.block {
 		_, _ = fn(req)

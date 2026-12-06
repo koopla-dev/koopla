@@ -6,9 +6,15 @@
  */
 export type Timestamp = string;
 /**
+ * The scopes a token or pairing code grants, sorted and without duplicates. Each is area:verb, or area:verb:app for one that names another app.
+ *
+ * @minItems 1
+ */
+export type Scopes = string[];
+/**
  * A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.
  */
-export type Topic = "apps" | "rules";
+export type Topic = "apps" | "rules" | "tokens" | "pairing-codes" | "traffic";
 /**
  * The JSON object in one data: line of GET /api/v1/stream. Clients ignore types they don't know.
  */
@@ -72,6 +78,14 @@ export interface ManifestList {
 export interface App {
   app: string;
   /**
+   * The current manifest's group (README §2), as written. Left out when the manifest has none.
+   */
+  group?: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  firstSeenAt: string;
+  /**
    * How the hub reaches the app, from its current manifest.
    */
   transport: {
@@ -92,6 +106,61 @@ export interface App {
  */
 export interface AppList {
   apps: App[];
+}
+/**
+ * One app's calls, from the hub's call log. Its lastHour has 12 buckets of 300 seconds.
+ */
+export interface AppTraffic {
+  app: string;
+  /**
+   * Attempts that started in the last 5 minutes, divided by 5. Not rounded.
+   */
+  callsPerMinute: number;
+  lastHour: Series;
+  /**
+   * Calls whose latest attempt started in the last 15 minutes and did not end ok. A call counts once.
+   */
+  failingCalls: number;
+  /**
+   * The newest of those attempts, or null when failingCalls is 0.
+   */
+  lastFailure: CallFailure | null;
+  /**
+   * When the app's newest attempt in the log started, or null when the log, which keeps 7 days, has none.
+   */
+  lastCallAt: Timestamp | null;
+}
+/**
+ * Attempts counted per bucket over the last hour, oldest first. The last bucket ends at the Traffic body's at.
+ */
+export interface Series {
+  /**
+   * How long each bucket is: 60 for the hub, 300 for an app.
+   */
+  bucketSeconds: number;
+  counts: number[];
+}
+/**
+ * The newest failing attempt of an app's calls.
+ */
+export interface CallFailure {
+  action: string;
+  /**
+   * How the attempt ended: any outcome of README §7 but ok.
+   */
+  outcome:
+    | "app_error"
+    | "output_invalid"
+    | "bad_response"
+    | "timeout"
+    | "interrupted"
+    | "unreachable"
+    | "input_invalid"
+    | "refused";
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  at: string;
 }
 /**
  * An RFC 9457 problem details object. Clients branch on code, never on the text.
@@ -286,6 +355,75 @@ export interface ActiveRule {
   definition: {
     [k: string]: unknown;
   };
+}
+/**
+ * An app's token, as GET /api/v1/tokens lists it. The secret itself is never shown again after pairing: prefix is its kind and first 4 hex characters.
+ */
+export interface Token {
+  id: string;
+  /**
+   * The app the token acts for.
+   */
+  app: string;
+  /**
+   * The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a.
+   */
+  prefix: string;
+  scopes: Scopes;
+  createdAt: Timestamp;
+  /**
+   * When the token last authenticated a request, to the minute; null until it has.
+   */
+  lastUsedAt: Timestamp | null;
+}
+/**
+ * GET /api/v1/tokens: the active app tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.
+ */
+export interface TokenList {
+  tokens: Token[];
+}
+/**
+ * GET /api/v1/traffic: the calls of every app and of the whole hub, computed from the call log at at. Every window ends at at.
+ */
+export interface Traffic {
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  at: string;
+  /**
+   * Every attempt in the log, including calls to apps the hub doesn't know. Its lastHour has 60 buckets of 60 seconds.
+   */
+  hub: {
+    /**
+     * Attempts that started in the last 5 minutes, divided by 5. Not rounded.
+     */
+    callsPerMinute: number;
+    lastHour: Series;
+  };
+  /**
+   * Every registered app, ordered by id.
+   */
+  apps: AppTraffic[];
+}
+/**
+ * POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token. It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. A used code names the app it paired and the token it created.
+ */
+export interface PairingCode {
+  id: string;
+  /**
+   * The code itself, such as KPL-7Q4-M2X.
+   */
+  code?: string;
+  scopes: Scopes;
+  createdAt: Timestamp;
+  expiresAt: Timestamp;
+  /**
+   * On the hub's clock when it answered. A used code stays used after it expires.
+   */
+  status: "active" | "used" | "expired";
+  usedAt?: Timestamp;
+  app?: string;
+  tokenId?: string;
 }
 /**
  * Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.

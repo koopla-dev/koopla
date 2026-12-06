@@ -28,7 +28,7 @@ Earlier ADRs left these parts to this one:
 Later issues build on this one:
 
 - **BORG-396** (rules) is the first caller. Every call it makes carries `meta.rule` and `meta.event`. [ADR-0010](0010-events-and-rules.md) decides how.
-- **BORG-397** (retries, offline queue) sends a call again with the next `attempt`. It decides from each attempt's outcome whether to retry.
+- **BORG-397** (retries, offline queue) sends a call again with the next `attempt`. It decides from each attempt's outcome whether to retry. [ADR-0013](0013-delivery-retries-idempotency-and-the-offline-queue.md) decides how, and adds two things to `Call`: it marks an app unreached (§5 there) and wraps errors from before sending in `ErrNotSent` (§7 there).
 - **BORG-398** (the SDK) serves actions over HTTPS, so it needs the request format and the signature check.
 - **BORG-405** (Events page) reads the call log. It shows status, duration, the mapped input and the response. On the Events artboard, a failed call reads "output breaks contract v3.1.0 · attempt 1 of 5".
 - **BORG-444** signs calls (§8). It was split from BORG-395 because only the SDK needs it, so BORG-396 doesn't wait for it.

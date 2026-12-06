@@ -5,7 +5,9 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FakeHubApi, problem, token } from "./hub-api.js";
 import { app, renderDashboard, signedOut } from "./render.js";
+import { anApp, iso, MIN, NOW, someTraffic, trafficOf } from "./data.js";
 
 Element.prototype.scrollIntoView = vi.fn();
 
@@ -43,6 +45,39 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
     expect(await violations()).toEqual([]);
   });
 
+  it.each([
+    ["Overview at 8 apps", "/", 8],
+    ["Overview at 12 apps in groups", "/", 12],
+    ["Overview with no apps", "/", 0],
+    ["Apps, Focus", "/apps", 8],
+    ["Apps, Table with pairing open", "/apps?view=table&pair=true", 12],
+  ])("has no violations on %s", async (_, path, n) => {
+    document.documentElement.dataset["theme"] = theme;
+    const apps = Array.from({ length: n }, (_, i) =>
+      anApp(`app-${String(i)}`, {
+        ...(n > 8 && { group: i % 2 ? "Finance" : "Sales" }),
+        ...(i === 1 && {
+          presence: { status: "offline" as const, lastSeenAt: iso(NOW - MIN) },
+        }),
+      }),
+    );
+    await renderDashboard({
+      path,
+      apps,
+      traffic: trafficOf(
+        apps.map((a, i) =>
+          someTraffic(a.app, { failingCalls: i === 2 ? 2 : 0 }),
+        ),
+      ),
+      tokens: apps.map((a) =>
+        token(a.app, {
+          scopes: ["events:publish", "actions:serve", "calls:read"],
+        }),
+      ),
+    });
+    expect(await violations()).toEqual([]);
+  });
+
   it("has no violations on the not-found page", async () => {
     document.documentElement.dataset["theme"] = theme;
     await renderDashboard({ path: "/nope" });
@@ -63,5 +98,58 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
     const { live } = await renderDashboard();
     live.set({ phase: "signedOut", sessionEnded: true });
     expect(await violations()).toEqual([]);
+  });
+
+  describe("on Settings › Pairing and tokens", () => {
+    const settings = async (hub: FakeHubApi) => {
+      document.documentElement.dataset["theme"] = theme;
+      await renderDashboard({ path: "/settings/pairing", api: hub.handle });
+    };
+
+    it("has no violations with no code and a token list", async () => {
+      const hub = new FakeHubApi();
+      hub.tokens = [token("invoicer"), token("notes", {}, 2)];
+      await settings(hub);
+      await screen.findByText("invoicer");
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations with an active code", async () => {
+      const user = userEvent.setup();
+      const hub = new FakeHubApi();
+      hub.tokens = [token("invoicer")];
+      await settings(hub);
+      await user.click(
+        screen.getByRole("button", { name: "Create pairing code" }),
+      );
+      await screen.findByText("KPL-7Q4-M2X");
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations with the confirmation row open", async () => {
+      const user = userEvent.setup();
+      const hub = new FakeHubApi();
+      hub.tokens = [token("invoicer")];
+      await settings(hub);
+      await user.click(
+        await screen.findByRole("button", { name: /^Revoke token for/ }),
+      );
+      await screen.findByRole("button", { name: "Cancel" });
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations with no tokens", async () => {
+      await settings(new FakeHubApi());
+      await screen.findByText("No apps paired yet");
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations when the list fails", async () => {
+      const hub = new FakeHubApi();
+      hub.tokensAnswer = problem(403, "forbidden", "Only the operator.");
+      await settings(hub);
+      await screen.findByText("Couldn't load app tokens.");
+      expect(await violations()).toEqual([]);
+    });
   });
 });

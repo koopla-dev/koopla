@@ -41,13 +41,20 @@ type Action struct {
 	Name string
 	// Timeout is the action's "timeoutMs", or DefaultActionTimeout.
 	Timeout time.Duration
+	// Idempotent is the action's "idempotent": calling it twice with the
+	// same id and input has the same effect as once. It decides whether an
+	// attempt that may have run is retried (ADR-0013 §3).
+	Idempotent bool
 }
 
 // Manifest is one checked manifest version. Document is its canonical form
 // and Digest identifies that form.
 type Manifest struct {
-	App       AppID
-	Version   Version
+	App     AppID
+	Version Version
+	// Group is the manifest's "group", a label for people, or empty when it
+	// has none (ADR-0012 §4).
+	Group     string
 	Transport Transport
 	Actions   []Action // sorted by name
 	Events    []string // names, sorted
@@ -104,6 +111,7 @@ func DecodeManifest(document []byte) (Manifest, error) {
 	return Manifest{
 		App:       AppID(d.App),
 		Version:   version,
+		Group:     d.Group,
 		Transport: Transport{Kind: kind, URL: d.Transport.URL},
 		Actions:   actions(d.Actions),
 		Events:    names(d.Events),
@@ -117,6 +125,7 @@ func DecodeManifest(document []byte) (Manifest, error) {
 type manifestDocument struct {
 	App       string `json:"app"`
 	Version   string `json:"version"`
+	Group     string `json:"group"`
 	Transport struct {
 		Kind string `json:"kind"`
 		URL  string `json:"url"`
@@ -126,7 +135,8 @@ type manifestDocument struct {
 }
 
 type actionDocument struct {
-	TimeoutMs *int64 `json:"timeoutMs"`
+	TimeoutMs  *int64 `json:"timeoutMs"`
+	Idempotent bool   `json:"idempotent"`
 }
 
 // Action returns the action the manifest declares under name.
@@ -147,7 +157,7 @@ func actions(m map[string]actionDocument) []Action {
 		if d.TimeoutMs != nil {
 			timeout = time.Duration(*d.TimeoutMs) * time.Millisecond
 		}
-		out = append(out, Action{Name: name, Timeout: timeout})
+		out = append(out, Action{Name: name, Timeout: timeout, Idempotent: d.Idempotent})
 	}
 	slices.SortFunc(out, func(a, b Action) int { return strings.Compare(a.Name, b.Name) })
 	return out

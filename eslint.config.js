@@ -227,7 +227,9 @@ function dashboardFolders() {
     theme: [],
     ui: [],
     shell: ["api", "live", "theme", "ui"],
-    pages: ["api", "live", "ui"],
+    // ADR-0012 §8: data-reading code that more than one page needs.
+    features: ["api", "live", "ui"],
+    pages: ["api", "live", "ui", "features"],
   };
   const folders = Object.keys(allowed);
   return folders.map((folder) => {
@@ -248,6 +250,12 @@ function dashboardFolders() {
       patterns.push({
         regex: "^@koopla/spec(?!/types$)",
         message: "api/ imports only @koopla/spec/types (ADR-0008 §6).",
+      });
+    }
+    if (folder === "features") {
+      patterns.push({
+        regex: "^\\.\\./(?!\\.\\./)",
+        message: "A feature never imports another feature (ADR-0012 §8).",
       });
     }
     if (folder === "pages") {
