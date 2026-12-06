@@ -175,7 +175,7 @@ sequenceDiagram
 }
 ```
 
-`token` is the token resource that `GET /api/v1/tokens` lists, and `manifest` is ADR-0005's `ManifestSummary`.
+`token` is the token resource that `GET /api/v1/tokens` lists, and `manifest` is ADR-0005's `ManifestSummary`. [ADR-0016 §4](0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md#4-the-exchange-and-the-contract-check) adds `hub`, the hub's name, and `rules`, the check of the rules that use the app.
 
 **Why the manifest travels with the code:**
 

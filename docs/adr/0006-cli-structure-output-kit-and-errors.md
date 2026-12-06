@@ -263,6 +263,7 @@ export interface Context<F extends FlagSpecs> {
   readonly now: () => number;
   readonly signal: AbortSignal; // aborted on Ctrl-C or SIGTERM
   readonly exec: Exec; // runs a program, such as the package manager (ADR-0014 §7)
+  readonly fetch: Fetch; // the WHATWG fetch, handed only to the hub client (ADR-0016 §1)
   readonly version: string; // the CLI's version, such as for a generated file's "new text from koopla 0.2.0"
 }
 
@@ -291,6 +292,7 @@ export interface Host {
   readonly now: () => number;
   readonly signal: AbortSignal;
   readonly exec: Exec; // node:child_process in main.ts; scripted by the fake host (ADR-0014 §7)
+  readonly fetch: Fetch; // globalThis.fetch in main.ts; answered by URL by the fake host (ADR-0016 §1)
 }
 
 // cli/src/cli.ts
