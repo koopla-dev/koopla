@@ -11,3 +11,6 @@ coverage/
 .DS_Store
 # The hub's default database (--db), with its WAL files
 koopla-hub.db*
+
+# The local e2e script output (dashboard/e2e/run.ts).
+dashboard/e2e-output/

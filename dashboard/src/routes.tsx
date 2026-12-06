@@ -1,0 +1,88 @@
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  type RouterHistory,
+} from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { AppsPage } from "./pages/apps/AppsPage.js";
+import { AuditPage } from "./pages/audit/AuditPage.js";
+import { ContractsPage } from "./pages/contracts/ContractsPage.js";
+import { EventsPage } from "./pages/events/EventsPage.js";
+import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
+import { OverviewPage } from "./pages/overview/OverviewPage.js";
+import { RulesPage } from "./pages/rules/RulesPage.js";
+import { SettingsPage } from "./pages/settings/SettingsPage.js";
+import type { ShellPage } from "./shell/pages.js";
+import { Shell } from "./shell/Shell.js";
+
+/**
+ * Every page, in nav order. It feeds the nav, the palette's Pages group and
+ * the document title (ADR-0008 §6). The icons are Dashboard.dc.html's NAV.
+ */
+export const PAGES = [
+  { to: "/", label: "Overview", icon: "overview" },
+  { to: "/apps", label: "Apps", icon: "apps", count: "apps" },
+  { to: "/rules", label: "Rules", icon: "rules" },
+  { to: "/events", label: "Events", icon: "events" },
+  { to: "/contracts", label: "Contracts", icon: "contracts" },
+  { to: "/audit", label: "Audit log", icon: "audit" },
+  { to: "/settings", label: "Settings", icon: "settings" },
+] as const satisfies readonly ShellPage[];
+
+// The return type is written out: ShellPage's paths come from this router,
+// so inferring it from PAGES would make the types circular.
+function Root(): ReactNode {
+  return (
+    <Shell pages={PAGES}>
+      <Outlet />
+    </Shell>
+  );
+}
+
+const rootRoute = createRootRoute({
+  component: Root,
+  notFoundComponent: NotFoundPage,
+});
+
+/** /apps?q= filters the list; the palette's "See all" link sets it. */
+export interface AppsSearch {
+  q?: string;
+}
+
+const page = <const TPath extends string>(
+  path: TPath,
+  component: () => ReactNode,
+) => createRoute({ getParentRoute: () => rootRoute, path, component });
+
+const appsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/apps",
+  component: AppsPage,
+  validateSearch: (search: Record<string, unknown>): AppsSearch =>
+    typeof search["q"] === "string" && search["q"] !== ""
+      ? { q: search["q"] }
+      : {},
+});
+
+const routeTree = rootRoute.addChildren([
+  page("/", OverviewPage),
+  appsRoute,
+  page("/rules", RulesPage),
+  page("/events", EventsPage),
+  page("/contracts", ContractsPage),
+  page("/audit", AuditPage),
+  page("/settings", SettingsPage),
+]);
+
+/** The router. Tests pass a memory history. */
+export function newRouter(history?: RouterHistory) {
+  return createRouter({ routeTree, ...(history && { history }) });
+}
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: ReturnType<typeof newRouter>;
+  }
+}

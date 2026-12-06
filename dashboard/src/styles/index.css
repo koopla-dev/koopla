@@ -1,0 +1,14 @@
+/* Tailwind, then the design tokens, which remove Tailwind's own scales
+ * (ADR-0008 §7), then the dashboard's theme layer. */
+@import "tailwindcss";
+@import "@koopla/design/tailwind.css";
+@import "./theme.css";
+
+/* Geist and Geist Mono at the three weights the tokens use, bundled with the
+ * build: the dashboard never calls another host (ADR-0008 §9). */
+@import "@fontsource/geist/400.css";
+@import "@fontsource/geist/500.css";
+@import "@fontsource/geist/600.css";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/500.css";
+@import "@fontsource/geist-mono/600.css";

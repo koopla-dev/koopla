@@ -1,0 +1,136 @@
+// Renders the whole dashboard, routes and shell, on a memory history with a
+// fake connection and a query cache the test fills.
+import type { App, Hub } from "@koopla/spec/types";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act, render, screen } from "@testing-library/react";
+import type { AnyRouter } from "@tanstack/react-router";
+import type { QueryClient } from "@tanstack/react-query";
+import { vi, type Mock } from "vitest";
+import { newQueryClient, queryKeys } from "../src/api/queries.js";
+import type { HubStatus } from "../src/live/connection.js";
+import { LiveProvider, type Live } from "../src/live/live.js";
+import { newRouter } from "../src/routes.js";
+
+export const hub: Hub = {
+  name: "hub.local",
+  version: "0.1.0",
+  health: { status: "ok", checks: [{ name: "store", status: "ok" }] },
+};
+
+export const online: HubStatus = {
+  phase: "online",
+  hub,
+  downSince: undefined,
+  lastReceivedAt: Date.UTC(2026, 11, 6, 14, 27, 46),
+  nextAttemptAt: undefined,
+  attempting: false,
+  browserOffline: false,
+  restored: false,
+};
+
+/** A connection whose status the test sets. */
+export class FakeLive implements Live {
+  private status: HubStatus;
+  private readonly listeners = new Set<() => void>();
+  readonly retryNow: Mock<() => void> = vi.fn();
+
+  constructor(status: HubStatus) {
+    this.status = status;
+  }
+
+  getStatus = (): HubStatus => this.status;
+
+  subscribe = (l: () => void): (() => void) => {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  };
+
+  set(patch: Partial<HubStatus>): void {
+    act(() => {
+      this.status = { ...this.status, ...patch };
+      for (const l of this.listeners) l();
+    });
+  }
+}
+
+/** An app as GET /api/v1/apps lists it. */
+export function app(
+  id: string,
+  kind: App["transport"]["kind"] = "http",
+  status: "online" | "offline" = "online",
+): App {
+  return {
+    app: id,
+    transport: { kind },
+    presence: { status, lastSeenAt: "2026-12-06T14:27:00.000Z" },
+    current: {
+      app: id,
+      version: "1.0.0",
+      digest: "sha256:0",
+      publishedAt: "2026-12-06T14:00:00.000Z",
+      actions: 1,
+      events: 1,
+    },
+  };
+}
+
+interface Options {
+  path?: string;
+  status?: Partial<HubStatus>;
+  /** The app list, or "loading" to leave it loading, or an Error to fail. */
+  apps?: App[] | Error | "loading";
+}
+
+interface Rendered {
+  container: HTMLElement;
+  unmount: () => void;
+  live: FakeLive;
+  router: AnyRouter;
+  queryClient: QueryClient;
+  fetch: Mock<() => Promise<Response>>;
+}
+
+/** Renders the dashboard at path and waits for the page's heading. */
+export async function renderDashboard({
+  path = "/",
+  status,
+  apps = [],
+}: Options = {}): Promise<Rendered> {
+  const live = new FakeLive({ ...online, ...status });
+  const queryClient = newQueryClient();
+  // Nothing here talks to a hub: a list the test didn't fill stays loading,
+  // or fails when asked to.
+  const fetch = vi.fn((): Promise<Response> =>
+    apps instanceof Error
+      ? Promise.resolve(
+          new Response(
+            JSON.stringify({ code: "internal", title: "x", status: 500 }),
+            {
+              status: 500,
+              headers: { "Content-Type": "application/problem+json" },
+            },
+          ),
+        )
+      : new Promise<Response>(() => undefined),
+  );
+  vi.stubGlobal("fetch", fetch);
+  if (Array.isArray(apps)) queryClient.setQueryData(queryKeys.apps, apps);
+  const router = newRouter(createMemoryHistory({ initialEntries: [path] }));
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <LiveProvider live={live}>
+        <RouterProvider router={router} />
+      </LiveProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("heading", { level: 1 });
+  return {
+    container: view.container,
+    unmount: view.unmount,
+    live,
+    router,
+    queryClient,
+    fetch,
+  };
+}

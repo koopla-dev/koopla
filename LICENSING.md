@@ -11,3 +11,9 @@ Koopla uses a different licence per folder, set in [ADR-0001 §7](docs/adr/0001-
 | Everything else (root config, `scripts/`, `docs/`, `.github/`) | AGPL-3.0-only | Covered by the root [`LICENSE`](LICENSE).                                 |
 
 Code may depend only on code under the same licence or a more permissive one. AGPL code may use Apache-2.0 or MIT code; Apache-2.0 and MIT code never import AGPL code.
+
+## Bundled third-party assets
+
+| Asset                                                                      | Where                                    | Licence                                                                                               |
+| -------------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Geist and Geist Mono fonts (`@fontsource/geist`, `@fontsource/geist-mono`) | the dashboard build, embedded in the hub | SIL Open Font License 1.1. The build ships the licence as `licenses/geist-OFL.txt` next to the fonts. |

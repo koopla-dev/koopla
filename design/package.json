@@ -7,17 +7,24 @@
   "license": "MIT",
   "exports": {
     "./package.json": "./package.json",
-    "./tokens.json": "./tokens.json"
+    "./tokens.json": "./tokens.json",
+    "./tokens.light.json": "./tokens.light.json",
+    "./tailwind.css": "./tailwind.css"
   },
   "files": [
-    "tokens.json"
+    "tokens.json",
+    "tokens.light.json",
+    "tailwind.css"
   ],
   "scripts": {
+    "generate": "node scripts/tailwind.ts",
     "render": "node render.js",
     "test": "vitest run --dir test"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
+    "prettier": "3.10.2",
+    "tailwindcss": "4.3.5",
     "vitest": "5.1.2"
   }
 }

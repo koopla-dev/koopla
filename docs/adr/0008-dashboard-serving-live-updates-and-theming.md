@@ -301,7 +301,7 @@ dashboard/src/
 | `motion.duration.<key>`     | `--duration-<key>`, for the theme layer's animations | `duration-200`, which Tailwind writes as `200ms`                              |
 
 - `bg-bg-surface` repeats the group on purpose. `bg.hover`, `border.hover` and `accent.hover` would otherwise collide, and the full path makes a misused role easy to spot in review (`text-border-hover`).
-- `--opacity-*`, and the size namespaces in the theme layer below, are not in Tailwind's table of documented namespaces. Tailwind 4.3.5 reads them, and `no-unregistered-classes` (below) fails if an upgrade stops it.
+- `--opacity-*`, and the size namespaces in the theme layer below, are not in Tailwind's table of documented namespaces. Tailwind 4.3.5 reads them, and `no-unknown-classes` (below) fails if an upgrade stops it.
 - **Opacity modifiers name the canvas's hex alpha.** `/AA` is 66.7%, and `/40` is `opacity.40`, which is 25.1%, not 40%.
 - The test also compiles one utility per token with Tailwind's `compile()` and fails if any produces no CSS.
 
@@ -315,7 +315,7 @@ dashboard/src/
 
 **Guards.** `eslint-plugin-better-tailwindcss` (MIT, supports ESLint 10 and Tailwind 4) runs on the dashboard, with its entry point set to `src/styles/index.css`:
 
-- `no-unregistered-classes`: a class that produces no CSS fails. That catches typos, and classes whose token was removed from the canvas, which would otherwise disappear silently.
+- `no-unknown-classes`: a class that produces no CSS fails. That catches typos, and classes whose token was removed from the canvas, which would otherwise disappear silently.
 - `no-restricted-classes`: arbitrary values (`[…]` and `(…)`) fail. So do bare-value utilities whose value is not a token key: `duration-*`, `delay-*`, `opacity-*` and `/NN` opacity modifiers. `eslint.config.js` builds these patterns from `@koopla/design/tokens.json`.
 
 This is the lint rule that ADR-0002 §4 said review would stand in for.
