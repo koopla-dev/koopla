@@ -17,7 +17,7 @@ What we decide here becomes the pattern for the issues that follow:
 - **Postgres** comes later, behind the same port as SQLite.
 - **The P3 release** cross-compiles one static binary for macOS, Linux and Windows.
 
-This ADR does not decide authentication or scopes (BORG-394), how the hub sends JSON-RPC calls to apps (BORG-395), or the dashboard's live event stream (BORG-403).
+This ADR does not decide authentication or scopes (BORG-394, decided in [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md)), how the hub sends JSON-RPC calls to apps (BORG-395), or the dashboard's live event stream (BORG-403).
 
 ## Decision
 
@@ -209,7 +209,7 @@ Callers branch on these with `errors.As` or `errors.Is`. Messages are for people
 - `*InvalidManifestError` unwraps to the checker's error, so the conformance runner sees the problems (ADR-0004 §4).
 - A 500 response says only that something went wrong. The details go to the log (`log/slog`), never to the client.
 - An unsupported `koopla` version needs no special case. The checker reports a `schema` problem at `/koopla` whose message names the accepted value (`value must be '0.1'`). That meets README §2: the hub says which versions it supports.
-- BORG-394 adds `unauthenticated` (401) and `forbidden` (403). It also adds the check that a token may publish only its own app's manifest. That check belongs in `core`, because it is a rule about apps. The transport only authenticates.
+- BORG-394 adds `unauthenticated` (401) and `forbidden` (403). It also adds the check that a token may publish only its own app's manifest. That check belongs in `core`, because it is a rule about apps. The transport only authenticates. [ADR-0007 §6 and §8](0007-hub-authentication-pairing-tokens-and-scopes.md#6-layering-transport-authenticates-core-authorises) decide them, and give every `Registry` method a `who domain.Principal` argument.
 
 ### 7. The HTTP API
 
@@ -289,7 +289,7 @@ Until then, this section is the contract, and golden tests in `httpapi` hold the
 
 `cmd/koopla-hub` takes:
 
-- `--listen`, default `127.0.0.1:7400`. The port matches the CLI and docs designs. Until BORG-394 adds tokens, the API has no authentication, so by default the hub listens on loopback only.
+- `--listen`, default `127.0.0.1:7400`. The port matches the CLI and docs designs. The default stays on loopback now that [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md) adds tokens, because the hub doesn't terminate TLS.
 - `--db`, default `koopla-hub.db` in the working directory
 - `--version`, as today
 
@@ -341,7 +341,7 @@ That covers every invalid manifest fixture through the real request path, which 
 - An app's versions are immutable. An app that changes its manifest without bumping the version gets a 409 that says what to do. That keeps P2's contract checks sound.
 - The hub builds with `CGO_ENABLED=0`. `modernc.org/sqlite` is slower than cgo SQLite, which doesn't matter at the scale the designs show.
 - A hub database written by a newer binary can't be opened by an older one. Downgrading means restoring a copy from before the upgrade. Taking that copy automatically before migrating is left to the P3 release work.
-- Until BORG-394, anything that can reach the hub's address can publish a manifest. The loopback default limits that to the local machine.
+- Until BORG-394, anything that can reach the hub's address can publish a manifest. The loopback default limits that to the local machine. [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md) puts a credential in front of every endpoint.
 - The API's bodies are pinned by Go golden tests, not yet by a schema in `spec/`. The first TypeScript client moves them there (§7).
 - Spec 0.1 manifests have no display name, so the dashboard shows the app id. A display name would be a spec change.
 - [ADR-0001](0001-monorepo-layout-and-toolchain.md) §2 now lists `transport/httpapi`, and its "Next ADRs" points here for hub core and storage.
