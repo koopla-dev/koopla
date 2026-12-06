@@ -209,14 +209,14 @@ Its order follows the board, with the parts it doesn't draw added below the payl
    - for an earlier day, "received Dec 5, 19:03:11"
 2. **Delivery timeline,** with the board's dots and lines. Sub lines are mono 11.5px.
 
-   | Step                         | Title                | Sub line                                                        | Dot                                                            |
-   | ---------------------------- | -------------------- | --------------------------------------------------------------- | -------------------------------------------------------------- |
-   | Received, valid              | "Received from shop" | "19:03:11.214 · schema ✓"                                       | `accent.fg`, filled                                            |
-   | Received, broke its contract | "Received from shop" | "19:03:11.214 · schema ✗ v1.2.0", in `status.danger`            | `status.danger`, filled                                        |
-   | Matched                      | "Matched 2 rules"    | the rule ids, each a filter button                              | `accent.fg`, filled                                            |
-   | Matched none                 | "Matched no rule"    | "No active rule listens for shop.order.paid"                    | `text.subtle`, hollow                                          |
-   | Not routed (invalid)         | "Not routed"         | "The payload breaks shop's contract v1.2.0", in `status.danger` | `status.danger`, filled                                        |
-   | A call, one per delivery     | `{app}.{action}`     | from the table below                                            | as its pill's colour; hollow while sending, queued or retrying |
+   | Step                         | Title                | Sub line                                                                                                                                              | Dot                                                            |
+   | ---------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+   | Received, valid              | "Received from shop" | "19:03:11.214 · schema ✓"                                                                                                                             | `accent.fg`, filled                                            |
+   | Received, broke its contract | "Received from shop" | "19:03:11.214 · schema ✗ v1.2.0", in `status.danger`                                                                                                  | `status.danger`, filled                                        |
+   | Matched                      | "Matched 2 rules"    | the rule ids, each a filter button                                                                                                                    | `accent.fg`, filled                                            |
+   | Matched none                 | "Matched no rule"    | "No active rule listens for shop.order.paid"                                                                                                          | `text.subtle`, hollow                                          |
+   | Not routed (invalid)         | "Not routed"         | "The payload breaks shop's contract v1.2.0", in `status.danger`, then the event's `problems` as the danger list "Map problems" uses (`path: message`) | `status.danger`, filled                                        |
+   | A call, one per delivery     | `{app}.{action}`     | from the table below                                                                                                                                  | as its pill's colour; hollow while sending, queued or retrying |
 
    The call step's sub line:
 
