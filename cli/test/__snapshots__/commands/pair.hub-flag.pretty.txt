@@ -1,0 +1,19 @@
+
+  {w}Pair{/} {w}shop{/} with a hub
+
+{g}›{/} Hub address {d}(from --hub){/} {b}https://hub.acme.internal{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
+{g}✓{/} {w}2{/} rules use shop{d} · all compatible{/}
+
+{g}✓{/} token saved to {w}.env.local{/} {d}as{/} {d}KOOPLA_TOKEN{/} {d}and{/} {d}KOOPLA_HUB · already{/} {d}in{/}
+  {d}.gitignore{/}
+
+  {g}✓{/} {w}shop{/} is paired with {w}hub.local{/}
+    {d}scopes{/}      actions:serve · contracts:publish · events:publish
+    {d}dashboard{/}   {b}https://hub.acme.internal/apps/shop{/}
+
+{d}The SDK connects when your app starts, so restart it if it's running.{/}
+
+[exit 0]

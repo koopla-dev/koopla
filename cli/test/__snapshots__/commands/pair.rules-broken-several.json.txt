@@ -1,0 +1,140 @@
+{
+  "ok": false,
+  "app": "shop",
+  "version": "2.4.1",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "published": {
+    "actions": 3,
+    "events": 2
+  },
+  "rules": {
+    "using": 5,
+    "compatible": 2,
+    "broken": [
+      {
+        "rule": "invoice-on-order",
+        "on": "shop.order.paid",
+        "call": "invoicer.create_invoice",
+        "problems": [
+          {
+            "code": "source_not_found",
+            "at": "/map/billTo",
+            "message": "reads customer.billing, which order.paid doesn't declare"
+          },
+          {
+            "code": "type_mismatch",
+            "at": "/map/total",
+            "message": "total is a string, and create_invoice wants a number"
+          }
+        ]
+      },
+      {
+        "rule": "mail-on-refund",
+        "on": "shop.refund.created",
+        "call": "mailer.send_email",
+        "problems": [
+          {
+            "code": "event_not_found",
+            "at": "/on",
+            "message": "the app declares no event \"refund.created\""
+          }
+        ]
+      },
+      {
+        "rule": "restock",
+        "on": "warehouse.item.returned",
+        "call": "shop.restock",
+        "problems": [
+          {
+            "code": "action_not_found",
+            "at": "/call",
+            "message": "the app declares no action \"restock\""
+          }
+        ]
+      }
+    ]
+  },
+  "token": {
+    "id": "tok_5d1c0b7e9a2f4c11",
+    "prefix": "kpl_live_3f9a",
+    "scopes": [
+      "actions:serve",
+      "contracts:publish",
+      "events:publish"
+    ]
+  },
+  "env_file": {
+    "path": ".env.local",
+    "change": "created",
+    "variables": [
+      "KOOPLA_TOKEN"
+    ],
+    "replaced": null
+  },
+  "gitignore": {
+    "path": ".gitignore",
+    "change": "unchanged"
+  },
+  "dashboard": "http://localhost:7400/apps/shop",
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "shop@2.4.1 breaks 3 of the 5 rules that use it",
+    "why": "shop is paired, but the hub still runs the rules, so their calls may fail.",
+    "try": [
+      {
+        "label": "make shop's contract fit the rules again, and bump its version"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible",
+    "problems": [
+      {
+        "rule": "invoice-on-order",
+        "on": "shop.order.paid",
+        "call": "invoicer.create_invoice",
+        "problems": [
+          {
+            "code": "source_not_found",
+            "at": "/map/billTo",
+            "message": "reads customer.billing, which order.paid doesn't declare"
+          },
+          {
+            "code": "type_mismatch",
+            "at": "/map/total",
+            "message": "total is a string, and create_invoice wants a number"
+          }
+        ]
+      },
+      {
+        "rule": "mail-on-refund",
+        "on": "shop.refund.created",
+        "call": "mailer.send_email",
+        "problems": [
+          {
+            "code": "event_not_found",
+            "at": "/on",
+            "message": "the app declares no event \"refund.created\""
+          }
+        ]
+      },
+      {
+        "rule": "restock",
+        "on": "warehouse.item.returned",
+        "call": "shop.restock",
+        "problems": [
+          {
+            "code": "action_not_found",
+            "at": "/call",
+            "message": "the app declares no action \"restock\""
+          }
+        ]
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error Can't reach a hub at https://hub.acme.internal
+      why: Nothing is listening on port 443. KOOPLA_HUB points here.
+      try: check the address in KOOPLA_HUB
+      try: or use the local hub: npx koopla pair --hub http://localhost:7400
+      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
+
+[exit 3]

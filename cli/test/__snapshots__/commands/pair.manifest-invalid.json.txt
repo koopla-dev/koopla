@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-INVALID",
+    "message": "The hub refused koopla.json",
+    "why": "The code isn't spent.",
+    "try": [
+      {
+        "label": "fix it, then",
+        "command": "koopla pair --code KPL-7Q4-M2X"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-invalid",
+    "problems": [
+      {
+        "code": "schema",
+        "at": "/actions/refund_order/input",
+        "message": "must be a schema"
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

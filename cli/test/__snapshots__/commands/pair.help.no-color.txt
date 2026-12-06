@@ -1,0 +1,21 @@
+--- stdout
+  koopla pair, Connect this app to a hub
+
+  Usage
+    koopla pair [flags]
+
+  Options
+        --hub <url>      The hub's address, instead of looking for one
+        --code <code>    The pairing code from Settings › Pairing
+
+  Global options
+        --json           Print one JSON object on stdout
+        --no-color       Print words instead of symbols and colour
+    -y, --yes            Answer yes, or the default, to every question
+    -h, --help           Show this help
+
+  Docs https://koopla.dev/docs/cli/pair
+--- stderr
+(nothing)
+
+[exit 0]

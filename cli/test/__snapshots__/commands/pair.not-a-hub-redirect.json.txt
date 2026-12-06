@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-NOT-A-HUB",
+    "message": "http://localhost:7400 isn't a Koopla hub",
+    "why": "It redirects to http://localhost:7400/login, and pair doesn't follow redirects.",
+    "try": [
+      {
+        "label": "use the hub's address",
+        "command": "koopla pair --hub http://localhost:7400"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/not-a-hub",
+    "hub": "http://localhost:7400",
+    "redirect": "http://localhost:7400/login"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

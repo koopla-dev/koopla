@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error http://localhost:7400 isn't a Koopla hub
+      why: It answered 200 where a hub asks for a token.
+      try: use the hub's address: npx koopla pair --hub http://localhost:7400
+      code: E-NOT-A-HUB  docs: https://koopla.dev/docs/errors/not-a-hub
+
+[exit 1]

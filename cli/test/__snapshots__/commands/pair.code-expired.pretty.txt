@@ -1,0 +1,15 @@
+
+  {w}Pair{/} {w}shop{/} with a hub
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+
+  {r}✕{/} {w}KPL-7Q4-M2X has expired{/}
+    {d}A code lasts 10 minutes.{/}
+
+    {w}Try{/}
+    {d}·{/} get a new one in Settings › Pairing, then: {g}npx koopla pair{/}
+
+  {d}E-PAIRING-CODE-EXPIRED · koopla.dev/docs/errors/pairing-code-expired{/}
+
+[exit 1]

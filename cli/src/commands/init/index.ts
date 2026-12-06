@@ -79,9 +79,9 @@ import {
 import {
   FrameworkUnsupportedError,
   InstallFailedError,
-  ManifestInvalidError,
-  ManifestYamlError,
   NoPackageJsonError,
+  unreadableManifest,
+  yamlManifest,
 } from "./errors.js";
 import { addCommand, lastLines, SDK } from "./install.js";
 
@@ -532,7 +532,7 @@ async function readExisting(
 ): Promise<Existing | undefined> {
   if (!(await hasManifestFile(root))) {
     const read = await readManifest(root);
-    if (read.kind === "yaml") throw new ManifestYamlError(read.file);
+    if (read.kind === "yaml") throw yamlManifest(read.file);
     return undefined;
   }
   const read = await ui.step("Reading koopla.json", () => readManifest(root));
@@ -540,10 +540,10 @@ async function readExisting(
     case "missing":
       return undefined;
     case "yaml":
-      throw new ManifestYamlError(read.file);
+      throw yamlManifest(read.file);
     case "not-json":
     case "invalid":
-      throw new ManifestInvalidError(read);
+      throw unreadableManifest(read);
     case "found": {
       const { document } = read;
       const counts = countsOf(document);

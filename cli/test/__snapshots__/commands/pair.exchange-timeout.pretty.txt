@@ -1,0 +1,16 @@
+
+  {w}Pair{/} {w}shop{/} with a hub
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+
+  {r}✕{/} {w}Can't reach a hub at http://localhost:7400{/}
+    {d}localhost didn't answer in time. The code may be spent.{/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}npx koopla pair{/}
+    {d}·{/} if the code is spent, get a new one in Settings › Pairing
+
+  {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}
+
+[exit 3]

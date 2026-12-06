@@ -36,13 +36,16 @@ cli/src/
 │   └── errors.ts       the hub's problems → CliErrors (§8)
 └── commands/pair/
     ├── index.ts        the defineCommand: the session, in the order of §7
+    ├── copy.ts         what pair says, built from facts (the Designer's spec)
     ├── errors.ts       pair's own CliErrors (§8)
-    ├── env-file.ts     reads .env.local, plans the change (pure) and writes it atomically (§5)
-    └── gitignore.ts    asks git whether .env.local is ignored, and plans the .gitignore change (§6)
+    ├── env-file.ts     reads .env.local and plans the change (§5). Pure
+    ├── gitignore.ts    asks git whether .env.local is ignored, and plans the .gitignore change (§6)
+    └── files.ts        checks that a file can be written, and writes it atomically (§5, §7)
 ```
 
 - **Imports point inward:** `commands/pair` → `hub`, `manifest` and the kit. `hub` → the kit, `@koopla/spec/types` and `@koopla/spec/validate`. `hub` never imports `commands` or `manifest`. BORG-402 (`rules apply`) reuses `HubClient` with an operator token.
-- **`ManifestInvalidError` and `ManifestYamlError` move** from `commands/init/errors.ts` to `manifest/errors.ts`, so `init` and `pair` throw the same errors.
+- **`ManifestInvalidError` and `ManifestYamlError` move** from `commands/init/errors.ts` to `manifest/errors.ts`, so `init` and `pair` throw the same errors. Each command passes its own copy: why the file matters to it and what to try.
+- **The hub's `manifest_invalid`** comes out of `HubClient` as `ManifestRefusedError`, a plain `Error` with the problems, because `hub` doesn't import `manifest`. `pair` turns it into `ManifestInvalidError` with its copy and the code to retry with.
 - **`Host` and `Context` gain `fetch`,** the WHATWG `fetch` signature, as ADR-0014 added `exec`. `main.ts` passes `globalThis.fetch`. The fake host answers by URL, and can fail with each network error or hang until the request is aborted. ADR-0006 §4 is updated in this PR.
 - **ESLint:** the `fetch` global is restricted in `cli/src/` except `main.ts`, and calling a `.fetch(…)` method is restricted outside `hub/`. Commands hand `ctx.fetch` to `HubClient` and never call it.
 

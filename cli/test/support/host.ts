@@ -3,7 +3,7 @@
 // signal.
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
-import type { ExecResult } from "../../src/router/index.js";
+import type { ExecResult, Fetch } from "../../src/router/index.js";
 
 export interface Write {
   readonly stream: "stdout" | "stderr";
@@ -22,6 +22,8 @@ export interface FakeOptions {
   readonly cwd?: string;
   /** What each program run exits with: exit 0 and no output by default. */
   readonly exec?: (command: string, args: readonly string[]) => ExecResult;
+  /** Answers HTTP requests: test/support/hub.ts scripts a hub. */
+  readonly fetch?: Fetch;
 }
 
 export interface ExecCall {
@@ -85,6 +87,9 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
         options.exec?.(command, args) ?? { exitCode: 0, output: "" },
       );
     },
+    fetch:
+      options.fetch ??
+      ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
     now: () => 0,
     signal: controller.signal,
     text: (name) =>

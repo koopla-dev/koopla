@@ -87,6 +87,7 @@ const host: Host = {
   now: () => Date.now(),
   signal: controller.signal,
   exec,
+  fetch: (url, init) => fetch(url, init),
 };
 
 process.exitCode = await run(process.argv.slice(2), packageVersion(), host);

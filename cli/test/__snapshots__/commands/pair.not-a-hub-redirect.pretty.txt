@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}http://localhost:7400 isn't a Koopla hub{/}
+    {d}It{/} {d}redirects{/} {d}to{/} {d}http://localhost:7400/login,{/} {d}and{/} {d}pair{/} {d}doesn't{/} {d}follow{/}
+    {d}redirects.{/}
+
+    {w}Try{/}
+    {d}·{/} use the hub's address: {g}npx koopla pair --hub http://localhost:7400{/}
+
+  {d}E-NOT-A-HUB · koopla.dev/docs/errors/not-a-hub{/}
+
+[exit 1]

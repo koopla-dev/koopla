@@ -21,8 +21,10 @@ export type {
   ErrorParts,
   JsonObject,
   JsonValue,
+  ListGroup,
   Try,
   Unreachable,
+  UnreachableContext,
 } from "./errors.js";
 export { detectModes } from "./mode.js";
 export type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";

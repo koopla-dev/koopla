@@ -98,7 +98,12 @@ export function lineLines(
   details: readonly Text[],
   look: Look,
   at = 0,
-  spaced = false,
+  spaced: boolean | "joined" = false,
+  /**
+   * Details that are needed to act: they wrap with the body instead of being
+   * dropped when the line is too wide. "joined" implies it.
+   */
+  keep = false,
 ): string[] {
   const items = [...itemsOf(text)];
   const trailing: Text[] = [];
@@ -114,13 +119,35 @@ export function lineLines(
     const last = items.at(-1);
     return typeof last === "object" && last.role === "subject";
   })();
+  const gap =
+    spaced === "joined"
+      ? [piece(" ")]
+      : endsWithSubject || spaced
+        ? [piece("  ")]
+        : [separator(look)];
+  const detailPieces = all.map((d) => piecesOf(d, look, dim(look)));
+  if ((keep || spaced === "joined") && detailPieces.length > 0) {
+    // Needed to act, so part of the body: it wraps, and is never dropped.
+    const kept = detailPieces.flatMap((d, i) => [
+      ...(i > 0 ? [separator(look)] : []),
+      ...d,
+    ]);
+    return fit(
+      {
+        lead,
+        hang: widthOf(lead),
+        body: [...piecesOf(items, look), ...gap, ...kept],
+      },
+      look,
+    );
+  }
   return fit(
     {
       lead,
       hang: widthOf(lead),
       body: piecesOf(items, look),
-      details: all.map((d) => piecesOf(d, look, dim(look))),
-      gap: endsWithSubject || spaced ? [piece("  ")] : [separator(look)],
+      details: detailPieces,
+      gap,
     },
     look,
   );
@@ -349,6 +376,15 @@ export function errorLines(error: CliError, look: Look): string[] {
       ...error.list.map((item) =>
         sub("-", piecesOf(item, look)).replace("-: ", "- "),
       ),
+      ...error.groups.flatMap((group) => [
+        sub("-", piecesOf(group.title, look)).replace("-: ", "- "),
+        ...group.items.map((item) =>
+          paintPieces(
+            [indent(WORD_COLUMN + 2), piece("- "), ...piecesOf(item, look)],
+            look,
+          ),
+        ),
+      ]),
       ...error.output.map((line) => sub("out", piecesOf(line, look))),
       ...error.tries.map((attempt) =>
         sub("try", tryPieces(attempt.label, attempt.command, look)),
@@ -400,6 +436,22 @@ export function errorLines(error: CliError, look: Look): string[] {
     lines.push(
       ...fit({ lead: bullet, hang: 6, body: piecesOf(item, look) }, look),
     );
+  }
+  // Each group: its title at indent 4, its items as bullets, a blank line
+  // between groups.
+  for (const group of error.groups) {
+    lines.push(
+      "",
+      ...fit(
+        { lead: [indent(4)], hang: 4, body: piecesOf(group.title, look) },
+        look,
+      ),
+    );
+    for (const item of group.items) {
+      lines.push(
+        ...fit({ lead: bullet, hang: 6, body: piecesOf(item, look) }, look),
+      );
+    }
   }
   if (error.output.length > 0) lines.push("");
   for (const line of error.output) {

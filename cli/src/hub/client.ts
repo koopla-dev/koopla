@@ -1,0 +1,245 @@
+// HubClient: one fetch per call, with a timeout over the whole request
+// (ADR-0016 §3). The only code that turns a network failure into
+// HubUnreachableError. Nothing is retried.
+import type { Pairing, PairingRequest, Problem } from "@koopla/spec/types";
+import { checkHubAPI } from "@koopla/spec/validate";
+import {
+  CancelledError,
+  HubUnreachableError,
+  type CliError,
+  type Unreachable,
+  type UnreachableContext,
+} from "../kit/index.js";
+import type { Fetch } from "../router/index.js";
+import { HubError, NotAHubError, pairingError } from "./errors.js";
+
+/** The timeouts of ADR-0016 §3, in milliseconds. */
+export const TIMEOUTS = {
+  /** The probe of http://localhost:7400. */
+  localProbe: 1000,
+  /** The probe of an address from a flag, the environment or an answer. */
+  probe: 5000,
+  /** POST /api/v1/pairings. */
+  exchange: 30_000,
+} as const;
+
+export interface ClientOptions {
+  readonly fetch: Fetch;
+  /** The run's signal: Ctrl-C aborts the request and ends in CancelledError. */
+  readonly signal: AbortSignal;
+  /** The koopla command using the client, for errors' copy: "pair". */
+  readonly command: string;
+}
+
+export interface RequestOptions {
+  readonly timeout: number;
+  /** What the command says about an address that doesn't answer. */
+  readonly unreachable?: (reason: Unreachable) => UnreachableContext;
+}
+
+/** What pair knows when it sends a code. */
+export interface Exchange {
+  readonly request: PairingRequest;
+  /** The code in its canonical form, for errors: KPL-7Q4-M2X. */
+  readonly code: string;
+  readonly app: string;
+  readonly version: string;
+}
+
+export class HubClient {
+  constructor(
+    /** The normalised address, such as http://localhost:7400. */
+    readonly hub: string,
+    private readonly options: ClientOptions,
+  ) {}
+
+  /**
+   * Checks that a Koopla hub answers: GET /api/v1/hub with no credential
+   * must be a 401 unauthenticated problem (ADR-0016 §2). Fails with
+   * HubUnreachableError or NotAHubError.
+   */
+  async probe(options: RequestOptions): Promise<void> {
+    const response = await this.send("/api/v1/hub", { method: "GET" }, options);
+    const redirect = redirectOf(response, this.hub);
+    if (redirect !== undefined)
+      throw new NotAHubError(
+        this.hub,
+        { kind: "redirect", to: redirect },
+        this.options.command,
+      );
+    const body = await this.read(response, options);
+    if (
+      response.status !== 401 ||
+      problemOf(body)?.code !== "unauthenticated"
+    ) {
+      throw new NotAHubError(
+        this.hub,
+        { kind: "status", status: response.status },
+        this.options.command,
+      );
+    }
+  }
+
+  /**
+   * Trades a pairing code for an app token, publishing the manifest
+   * (ADR-0007 §4). Fails with the CliErrors of hub/errors.ts, or with
+   * ManifestRefusedError when the hub refuses the manifest.
+   */
+  async pair(exchange: Exchange, options: RequestOptions): Promise<Pairing> {
+    const response = await this.send(
+      "/api/v1/pairings",
+      { method: "POST", body: JSON.stringify(exchange.request) },
+      options,
+    );
+    const failed = (code: string, detail: string): HubError =>
+      new HubError(
+        `The hub couldn't pair ${exchange.app}`,
+        { code, detail },
+        this.options.command,
+      );
+    const redirect = redirectOf(response, this.hub);
+    if (redirect !== undefined)
+      throw new NotAHubError(
+        this.hub,
+        { kind: "redirect", to: redirect },
+        this.options.command,
+      );
+    const body = await this.read(response, options);
+    if (response.status === 201) {
+      if (checkHubAPI("Pairing", body).length > 0)
+        throw failed(
+          "response_invalid",
+          "Its answer isn't a pairing koopla can read, so the token can't be saved.",
+        );
+      return body as Pairing;
+    }
+    const problem = problemOf(body);
+    if (problem === undefined)
+      throw failed(
+        `http_${String(response.status)}`,
+        `It answered ${String(response.status)} without a problem.`,
+      );
+    throw pairingError(problem, {
+      hub: this.hub,
+      code: exchange.code,
+      app: exchange.app,
+      version: exchange.version,
+      retryAfter: retryAfterOf(response),
+    });
+  }
+
+  private async send(
+    path: string,
+    init: { readonly method: "GET" | "POST"; readonly body?: string },
+    options: RequestOptions,
+  ): Promise<Response> {
+    const signal = AbortSignal.any([
+      this.options.signal,
+      AbortSignal.timeout(options.timeout),
+    ]);
+    try {
+      return await this.options.fetch(`${this.hub}${path}`, {
+        method: init.method,
+        headers: {
+          accept: "application/json",
+          ...(init.body === undefined
+            ? {}
+            : { "content-type": "application/json" }),
+        },
+        ...(init.body === undefined ? {} : { body: init.body }),
+        redirect: "manual",
+        signal,
+      });
+    } catch (error) {
+      throw this.failure(error, options);
+    }
+  }
+
+  /** The body as JSON, or undefined when it isn't JSON. */
+  private async read(
+    response: Response,
+    options: RequestOptions,
+  ): Promise<unknown> {
+    let text: string;
+    try {
+      text = await response.text();
+    } catch (error) {
+      throw this.failure(error, options);
+    }
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** A request that failed: cancelled, timed out, or never answered. */
+  private failure(
+    error: unknown,
+    options: RequestOptions,
+  ): CliError | CancelledError {
+    const { signal } = this.options;
+    if (signal.aborted)
+      return new CancelledError(
+        signal.reason === "SIGTERM" ? "SIGTERM" : "SIGINT",
+      );
+    const reason = unreachableOf(error);
+    return new HubUnreachableError(
+      this.hub,
+      reason,
+      options.unreachable?.(reason),
+      { cause: error },
+    );
+  }
+}
+
+/** Where a 3xx points, resolved against the hub. */
+function redirectOf(response: Response, hub: string): string | undefined {
+  if (response.status < 300 || response.status > 399) return undefined;
+  const location = response.headers.get("location");
+  if (location === null) return `a ${String(response.status)} with no location`;
+  return URL.parse(location, `${hub}/`)?.href ?? location;
+}
+
+function problemOf(body: unknown): Problem | undefined {
+  return checkHubAPI("Problem", body).length === 0
+    ? (body as Problem)
+    : undefined;
+}
+
+function retryAfterOf(response: Response): number | undefined {
+  const value = Number(response.headers.get("retry-after") ?? "");
+  return Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+const DNS = new Set(["ENOTFOUND", "EAI_AGAIN", "EAI_FAIL", "EAI_NONAME"]);
+const TIMEOUT = new Set([
+  "ETIMEDOUT",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+]);
+const TLS = /^(?:ERR_TLS_|ERR_SSL_|CERT_|UNABLE_TO_|DEPTH_ZERO_|SELF_SIGNED_)/u;
+
+/**
+ * Why a request got no answer, from what fetch rejected with: a
+ * TimeoutError, or a TypeError whose cause has a system error code.
+ */
+export function unreachableOf(error: unknown): Unreachable {
+  if (error instanceof Error && error.name === "TimeoutError") return "timeout";
+  const code = codeOf(error instanceof Error ? error.cause : undefined);
+  if (code === undefined) return "refused";
+  if (DNS.has(code)) return "dns";
+  if (TIMEOUT.has(code)) return "timeout";
+  if (TLS.test(code) || code === "EPROTO") return "tls";
+  return "refused";
+}
+
+function codeOf(cause: unknown): string | undefined {
+  if (typeof cause !== "object" || cause === null) return undefined;
+  if ("code" in cause && typeof cause.code === "string") return cause.code;
+  // Several addresses, such as ::1 and 127.0.0.1 for localhost.
+  if ("errors" in cause && Array.isArray(cause.errors))
+    return codeOf(cause.errors[0]);
+  return undefined;
+}

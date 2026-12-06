@@ -27,8 +27,9 @@
   Your code doesn't serve these yet. {b}AGENTS.md{/} tells your coding tool how.
 
 {g}┃{/} {w}Next{/}
-{g}┃{/} {d}1{/}  Add the SDK     {g}pnpm add @koopla/sdk{/}
-{g}┃{/} {d}2{/}  Run a hub       {g}docker run -p 7400:7400 koopla/hub{/}
+{g}┃{/} {d}1{/}  Add the SDK       {g}pnpm add @koopla/sdk{/}
+{g}┃{/} {d}2{/}  Run a hub         {g}docker run -p 7400:7400 koopla/hub{/}
+{g}┃{/} {d}3{/}  Pair this app     {g}npx koopla pair{/}
 
 {d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}
 

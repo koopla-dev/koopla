@@ -1,0 +1,9 @@
+
+  {r}✕{/} {w}--hub{/} {w}isn't a hub address{/}{d} · use http:// or https://, with no query{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

@@ -1,0 +1,14 @@
+
+  {w}Pair{/} {w}shop{/} with a hub
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}https://hub.acme.internal{/}
+
+  {r}✕{/} {w}Can't reach a hub at https://hub.acme.internal{/}
+    {d}Nothing is listening on port 443.{/}
+
+    {w}Try{/}
+    {d}·{/} check that a hub runs at that address
+
+  {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}
+
+[exit 3]

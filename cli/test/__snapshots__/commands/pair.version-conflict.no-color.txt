@@ -1,0 +1,12 @@
+--- stdout
+  Pair shop with a hub
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error The hub already has shop@2.4.1, and it's different
+      why: A published version can't change. The code isn't spent.
+      try: bump version in koopla.json, then: npx koopla pair --code KPL-7Q4-M2X
+      code: E-VERSION-CONFLICT  docs: https://koopla.dev/docs/errors/version-conflict
+
+[exit 1]

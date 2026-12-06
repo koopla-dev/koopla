@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-INVALID",
+    "message": "koopla.json isn't a valid manifest",
+    "why": "pair publishes this app's koopla.json, so it has to be valid. Nothing was sent.",
+    "try": [
+      {
+        "label": "fix it, then",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-invalid",
+    "problems": [
+      {
+        "code": "schema",
+        "at": "/version",
+        "message": "must match pattern \"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$\""
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -270,7 +270,9 @@ export interface Context<F extends FlagSpecs> {
 export function done<R extends Result>(result: R): Outcome<R>; // exit 0
 export function failed<R extends Result>(
   result: R,
-  error: { code: ErrorCode; message: Text }, // a check found problems: "4 breaking changes"
+  // a check found problems: "4 breaking changes", or a CliError when the
+  // check explains itself with an error block, as a broken rule does (ADR-0016 §4)
+  failure: { code: ErrorCode; message: Text } | CliError,
 ): Outcome<R>; // exit with the code's exit code, 1 for every check
 ```
 
@@ -407,7 +409,7 @@ export class CancelledError extends Error {} // a signal: exit 130 or 143, print
 - `ok` comes first, and is `false` exactly when the exit code isn't 0. Then `error` is present too.
 - Next comes the command's `Result`, with snake_case field names in the order the command builds them. `Result` is a JSON object whose type forbids the keys `ok`, `error`, `warnings` and `next`. Each command exports its `Result` type, which is public API from P3: adding a field is fine, renaming or removing one is breaking.
 - `warnings` and `next` are always present, possibly empty. A warning is `{ code, at?, message, ...details }`. `next` holds command lines, with `koopla` commands in their canonical form.
-- `error`, when present, is `{ code, message, why?, try: [{ label, command? }], docs, ...details }`. A `failed` outcome gives only `code`, `message` and `docs`, beside its `Result`. A thrown error gives the rest, and there is no `Result`.
+- `error`, when present, is `{ code, message, why?, try: [{ label, command? }], docs, ...details }`. A `failed` outcome gives only `code`, `message` and `docs`, beside its `Result`, unless it failed with a `CliError`: then it gives the whole error, beside its `Result`, and a terminal shows the error block after the command's output. A thrown error gives the rest, and there is no `Result`.
 - Text is plain in JSON: spans become their text, with no styles. Values are never escaped, wrapped or shortened beyond what JSON requires. Secrets, such as tokens, are never printed in any mode.
 - The object is written once, when the command ends, as `JSON.stringify(object, null, 2)` and a newline.
 - On SIGINT or SIGTERM nothing is written, in JSON as everywhere else.

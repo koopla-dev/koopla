@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-NEEDS-ANSWER",
+    "message": "Can't ask: Hub address",
+    "why": "There's no terminal to ask in.",
+    "try": [
+      {
+        "label": "answer it with",
+        "command": "--hub <value>"
+      },
+      {
+        "label": "take the default with",
+        "command": "--yes"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/needs-answer",
+    "flag": "--hub"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

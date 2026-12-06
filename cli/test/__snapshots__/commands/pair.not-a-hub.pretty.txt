@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}http://localhost:7400 isn't a Koopla hub{/}
+    {d}It answered 200 where a hub asks for a token.{/}
+
+    {w}Try{/}
+    {d}·{/} use the hub's address: {g}npx koopla pair --hub http://localhost:7400{/}
+
+  {d}E-NOT-A-HUB · koopla.dev/docs/errors/not-a-hub{/}
+
+[exit 1]

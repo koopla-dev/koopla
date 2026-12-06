@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--code isn't a pairing code, codes look like KPL-7Q4-M2X",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--code"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

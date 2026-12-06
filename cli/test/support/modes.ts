@@ -25,6 +25,8 @@ export interface Invocation {
   /** A fresh working directory for each mode, such as a fixture app's copy. */
   readonly cwd?: () => string;
   readonly exec?: FakeOptions["exec"];
+  /** A fresh fetch for each mode, such as a scripted hub's. */
+  readonly fetch?: () => NonNullable<FakeOptions["fetch"]>;
   readonly answers?: readonly string[];
   readonly columns?: number;
   readonly env?: Readonly<Record<string, string>>;
@@ -58,6 +60,7 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
       : { answers: invocation.answers }),
     ...(invocation.cwd === undefined ? {} : { cwd: invocation.cwd() }),
     ...(invocation.exec === undefined ? {} : { exec: invocation.exec }),
+    ...(invocation.fetch === undefined ? {} : { fetch: invocation.fetch() }),
   };
   return fakeHost(options);
 }

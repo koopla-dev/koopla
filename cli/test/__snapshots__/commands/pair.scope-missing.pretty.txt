@@ -1,0 +1,15 @@
+
+  {w}Pair{/} {w}shop{/} with a hub
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+
+  {r}✕{/} {w}This code doesn't grant events:publish{/}
+    {d}shop's koopla.json needs it. A token keeps its scopes for life.{/}
+
+    {w}Try{/}
+    {d}·{/} create a code that grants it in Settings › Pairing, then: {g}npx koopla pair{/}
+
+  {d}E-SCOPE-MISSING · koopla.dev/docs/errors/scope-missing{/}
+
+[exit 1]

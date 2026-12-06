@@ -1,0 +1,13 @@
+--- stdout
+  Pair shop with a hub
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error The hub refused koopla.json
+      why: The code isn't spent.
+      - /actions/refund_order/input  must be a schema
+      try: fix it, then: npx koopla pair --code KPL-7Q4-M2X
+      code: E-MANIFEST-INVALID  docs: https://koopla.dev/docs/errors/manifest-invalid
+
+[exit 1]

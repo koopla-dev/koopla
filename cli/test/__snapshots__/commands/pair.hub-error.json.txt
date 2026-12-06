@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-ERROR",
+    "message": "The hub couldn't pair shop",
+    "why": "The hub could not complete the request. (internal)",
+    "try": [
+      {
+        "label": "run it again",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-error",
+    "problem": {
+      "code": "internal",
+      "detail": "The hub could not complete the request."
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

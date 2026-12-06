@@ -1,0 +1,183 @@
+// A scripted hub for pair's tests (ADR-0016 §9): a fetch that answers by
+// URL, or fails as fetch fails. Every body it answers with is checked against
+// hub-api.schema.json, so the script can't drift from the spec.
+import type { BrokenRule, Pairing, Problem } from "@koopla/spec/types";
+import { checkHubAPI } from "@koopla/spec/validate";
+import type { Unreachable } from "../../src/kit/index.js";
+import type { Fetch } from "../../src/router/index.js";
+
+/** An answer: a response, a network failure, or no answer until aborted. */
+export type Answer =
+  | {
+      readonly status: number;
+      readonly body?: unknown;
+      readonly headers?: Readonly<Record<string, string>>;
+    }
+  | { readonly fail: Unreachable }
+  | { readonly hang: true };
+
+export interface Request {
+  readonly url: string;
+  readonly method: string;
+  readonly body: unknown;
+  readonly redirect: RequestInit["redirect"];
+}
+
+export type Route = Answer | ((request: Request) => Answer);
+
+/** The secret the scripted hub hands out: prefix kpl_live_3f9a. */
+export const SECRET = `kpl_live_3f9a${"2c".repeat(30)}`;
+export const OLD_SECRET = `kpl_live_9c1e${"7b".repeat(30)}`;
+export const SCOPES = ["actions:serve", "contracts:publish", "events:publish"];
+
+/** GET /api/v1/hub as a hub answers it without a credential. */
+export const HUB: Answer = {
+  status: 401,
+  body: problem(401, "unauthenticated", "Send a token."),
+};
+
+export function problem(
+  status: number,
+  code: string,
+  detail: string,
+  more: Partial<Problem> = {},
+): Problem {
+  return {
+    type: `https://koopla.dev/docs/errors/${code.replaceAll("_", "-")}`,
+    title: code,
+    status,
+    detail,
+    code,
+    ...more,
+  };
+}
+
+/** A 201 for the manifest sent, with the rules report given. */
+export function paired(
+  options: {
+    readonly using?: number;
+    readonly broken?: readonly BrokenRule[];
+    readonly name?: string;
+    readonly scopes?: readonly string[];
+  } = {},
+): (request: Request) => Answer {
+  return (request) => {
+    const manifest = (request.body as { manifest: Record<string, unknown> })
+      .manifest;
+    const size = (key: string): number =>
+      Object.keys(manifest[key] ?? {}).length;
+    const body: Pairing = {
+      secret: SECRET,
+      token: {
+        id: "tok_5d1c0b7e9a2f4c11",
+        app: String(manifest["app"]),
+        prefix: "kpl_live_3f9a",
+        scopes: [...(options.scopes ?? SCOPES)],
+        createdAt: "2026-12-06T15:21:40.502Z",
+        lastUsedAt: null,
+      },
+      manifest: {
+        app: String(manifest["app"]),
+        version: String(manifest["version"]),
+        digest: `sha256:${"0".repeat(64)}`,
+        publishedAt: "2026-12-06T15:21:40.502Z",
+        actions: size("actions"),
+        events: size("events"),
+      },
+      hub: { name: options.name ?? "hub.local" },
+      rules: {
+        using: options.using ?? 0,
+        broken: [...(options.broken ?? [])],
+      },
+    };
+    return { status: 201, body };
+  };
+}
+
+export interface ScriptedHub {
+  readonly fetch: Fetch;
+  readonly requests: Request[];
+}
+
+/** A fetch that answers each URL from routes; any other URL is refused. */
+export function scriptedHub(
+  routes: Readonly<Record<string, Route>>,
+): ScriptedHub {
+  const requests: Request[] = [];
+  const fetch: Fetch = async (url, init) => {
+    const request: Request = {
+      url,
+      method: init.method ?? "GET",
+      body:
+        typeof init.body === "string"
+          ? (JSON.parse(init.body) as unknown)
+          : undefined,
+      redirect: init.redirect,
+    };
+    requests.push(request);
+    const route = routes[url] ?? { fail: "refused" };
+    const answer = typeof route === "function" ? route(request) : route;
+    if ("hang" in answer) {
+      return new Promise((_, reject) => {
+        const signal = init.signal;
+        signal?.addEventListener("abort", () => {
+          // fetch rejects with the signal's reason, whatever it is.
+          reject(signal.reason as Error);
+        });
+      });
+    }
+    if ("fail" in answer) throw failure(answer.fail);
+    checked(url, answer);
+    const body =
+      answer.body === undefined
+        ? ""
+        : typeof answer.body === "string"
+          ? answer.body
+          : JSON.stringify(answer.body);
+    return new Response(answer.status === 204 ? null : body, {
+      status: answer.status,
+      headers: {
+        "content-type":
+          answer.status >= 400
+            ? "application/problem+json"
+            : "application/json",
+        ...answer.headers,
+      },
+    });
+  };
+  return { fetch, requests };
+}
+
+/** Checks a scripted body against the schema, as the hub's tests do. */
+function checked(
+  url: string,
+  answer: { status: number; body?: unknown },
+): void {
+  if (typeof answer.body !== "object") return;
+  const def =
+    url.endsWith("/api/v1/pairings") && answer.status === 201
+      ? "Pairing"
+      : answer.status >= 400
+        ? "Problem"
+        : undefined;
+  if (def === undefined) return;
+  const problems = checkHubAPI(def, answer.body);
+  if (problems.length > 0)
+    throw new Error(
+      `scripted ${def} for ${url} breaks the schema: ${JSON.stringify(problems)}`,
+    );
+}
+
+/** What fetch rejects with when nothing answers. */
+export function failure(reason: Unreachable): Error {
+  if (reason === "timeout")
+    return new DOMException("The operation timed out.", "TimeoutError");
+  const code = {
+    refused: "ECONNREFUSED",
+    dns: "ENOTFOUND",
+    tls: "ERR_TLS_CERT_ALTNAME_INVALID",
+  }[reason];
+  return new TypeError("fetch failed", {
+    cause: Object.assign(new Error(code), { code }),
+  });
+}

@@ -105,7 +105,8 @@ export const separator = (look: Look): Piece =>
 
 /**
  * The pieces of a Text. Plain strings take the base colour. A detail span
- * that follows a subject, a type or another detail gets the kit's separator, so
+ * that follows a subject, a type, another detail or a word gets the kit's
+ * separator, so
  * [t.detail("3 actions"), t.detail("2 events")] reads "3 actions · 2 events",
  * or "3 actions, 2 events" in plain mode.
  */
@@ -122,11 +123,14 @@ export function piecesOf(
       const styled = look.color && item.trim() !== "" ? base : null;
       pieces.push(piece(escapeData(item), styled, false));
     } else {
+      // So does one that follows words with no space before it:
+      // ["isn't a hub address", t.detail("use https://")].
       const follows =
-        typeof previous === "object" &&
-        (previous.role === "detail" ||
-          previous.role === "subject" ||
-          previous.role === "type");
+        (typeof previous === "object" &&
+          (previous.role === "detail" ||
+            previous.role === "subject" ||
+            previous.role === "type")) ||
+        (typeof previous === "string" && /[\p{L}\p{N}]$/u.test(previous));
       if (item.role === "detail" && follows) pieces.push(separator(look));
       const rendered = spanPiece(item, look);
       // A symbol with no colour of its own, like →, takes the text's colour.

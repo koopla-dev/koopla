@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-FILE-UNWRITABLE",
+    "message": "Can't write .env.local, and the code is spent",
+    "why": "The new token kpl_live_3f9a exists, but isn't saved anywhere.",
+    "try": [
+      {
+        "label": "revoke kpl_live_3f9a in Settings › Pairing"
+      },
+      {
+        "label": "fix the file, then pair with a new code",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/file-unwritable",
+    "file": ".env.local",
+    "spent": true,
+    "token_prefix": "kpl_live_3f9a"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

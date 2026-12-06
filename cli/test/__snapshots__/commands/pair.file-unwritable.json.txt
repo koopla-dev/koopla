@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-FILE-UNWRITABLE",
+    "message": "Can't write .env.local",
+    "why": "It's a folder. The code isn't spent.",
+    "try": [
+      {
+        "label": "fix its permissions, then",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/file-unwritable",
+    "file": ".env.local",
+    "spent": false,
+    "reason": "folder"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

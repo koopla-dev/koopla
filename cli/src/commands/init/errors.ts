@@ -1,13 +1,11 @@
 // init's errors (ADR-0014 §8), one class per code, with the copy of spec
 // cli-init §8. Each builds its copy from facts.
-import type { Problem } from "@koopla/spec/validate";
+import { CliError, shellQuote, t } from "../../kit/index.js";
 import {
-  CliError,
-  shellQuote,
-  t,
-  type ErrorParts,
-  type Text,
-} from "../../kit/index.js";
+  ManifestInvalidError,
+  ManifestYamlError,
+  type Unreadable,
+} from "../../manifest/index.js";
 
 export class NoPackageJsonError extends CliError {
   readonly code = "E-NO-PACKAGE-JSON";
@@ -61,89 +59,49 @@ export class FrameworkUnsupportedError extends CliError {
   }
 }
 
-export type Unreadable =
-  | { readonly kind: "invalid"; readonly problems: readonly Problem[] }
-  | {
-      readonly kind: "not-json";
-      readonly line: number;
-      readonly column: number;
-      readonly message: string;
-    };
-
-export class ManifestInvalidError extends CliError {
-  readonly code = "E-MANIFEST-INVALID";
-  constructor(unreadable: Unreadable) {
-    super(invalidParts(unreadable));
-  }
-}
-
-function invalidParts(unreadable: Unreadable): ErrorParts {
-  const why =
-    "init only merges into a koopla.json it can read. Nothing was changed.";
+/** init's copy for a koopla.json it can't read (spec cli-init §8). */
+export function unreadableManifest(
+  unreadable: Unreadable,
+): ManifestInvalidError {
   const again = {
     label: "fix it and run init again",
     command: t.koopla("init"),
   };
-  if (unreadable.kind === "not-json") {
-    const { line, column, message } = unreadable;
-    return {
-      title: "koopla.json isn't valid JSON",
-      why,
-      list: [`line ${String(line)}, column ${String(column)}  ${message}`],
-      tries: [
-        again,
-        {
-          label: "or start over",
-          command: {
-            ...t.koopla("init"),
-            before: "mv koopla.json koopla.old.json",
-          },
-        },
-      ],
-      details: { line, column, parse_error: message },
-    };
-  }
-  const width = Math.max(...unreadable.problems.map((p) => p.at.length));
-  return {
-    title: "koopla.json isn't a valid manifest",
-    why,
-    list: unreadable.problems.map(
-      (problem): Text => `${problem.at.padEnd(width)}  ${problem.message}`,
-    ),
+  return new ManifestInvalidError(unreadable, {
+    why: "init only merges into a koopla.json it can read. Nothing was changed.",
     tries: [again],
-    // The checker's problems, unchanged (ADR-0006 §5).
-    details: {
-      problems: unreadable.problems.map((problem) => ({
-        code: problem.code,
-        at: problem.at,
-        message: problem.message,
-      })),
-    },
-  };
+    notJson: [
+      again,
+      {
+        label: "or start over",
+        command: {
+          ...t.koopla("init"),
+          before: "mv koopla.json koopla.old.json",
+        },
+      },
+    ],
+  });
 }
 
-export class ManifestYamlError extends CliError {
-  readonly code = "E-MANIFEST-YAML";
-  constructor(file: string) {
-    super({
-      title: `This app has ${file}, and init writes koopla.json`,
-      why: "The SDK reads koopla.json only, so init won't write a second manifest.",
-      tries: [
-        {
-          label: "convert it to koopla.json, then run",
-          command: t.koopla("init"),
+/** init's copy for an app with koopla.yaml (spec cli-init §8). */
+export function yamlManifest(file: string): ManifestYamlError {
+  return new ManifestYamlError(file, {
+    title: `This app has ${file}, and init writes koopla.json`,
+    why: "The SDK reads koopla.json only, so init won't write a second manifest.",
+    tries: [
+      {
+        label: "convert it to koopla.json, then run",
+        command: t.koopla("init"),
+      },
+      {
+        label: "or start over",
+        command: {
+          ...t.koopla("init"),
+          before: `mv ${file} koopla.old${file.slice(file.lastIndexOf("."))}`,
         },
-        {
-          label: "or start over",
-          command: {
-            ...t.koopla("init"),
-            before: `mv ${file} koopla.old${file.slice(file.lastIndexOf("."))}`,
-          },
-        },
-      ],
-      details: { file },
-    });
-  }
+      },
+    ],
+  });
 }
 
 export class InstallFailedError extends CliError {

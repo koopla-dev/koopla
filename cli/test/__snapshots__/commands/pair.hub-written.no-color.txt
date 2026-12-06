@@ -1,0 +1,19 @@
+--- stdout
+  Pair shop with a hub
+
+ok    Code accepted, single use, now spent
+ok    Published shop@2.4.1  3 actions, 2 events
+ok    2 rules use shop, all compatible
+
+ok    token saved to .env.local as KOOPLA_TOKEN and KOOPLA_HUB, already in .gitignore
+
+  ok    shop is paired with hub.local
+    scopes      actions:serve · contracts:publish · events:publish
+    dashboard   https://acme.dev/koopla/apps/shop
+
+The SDK connects when your app starts, so restart it if it's running.
+--- stderr
+ask   Hub address (from --hub) https://acme.dev/koopla
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+[exit 0]

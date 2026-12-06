@@ -8,6 +8,7 @@ export type {
   Exec,
   ExecResult,
   Failure,
+  Fetch,
   FlagSpec,
   FlagSpecs,
   FlagValues,
