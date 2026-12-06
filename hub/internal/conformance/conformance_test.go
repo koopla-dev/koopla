@@ -9,7 +9,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -61,12 +60,22 @@ func (p publisher) publish(doc []byte) (err error) {
 		}
 	}()
 	now := func() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
-	access := core.NewAccess(store, now, rand.Reader)
+	feed := core.NewFeed()
+	log := slog.New(slog.DiscardHandler)
+	access := core.NewAccess(store, feed, now, rand.Reader)
 	token, _, err := access.EnsureOperator(ctx)
 	if err != nil {
 		return err
 	}
-	api := httpapi.New(core.NewRegistry(store, now), access, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	api := httpapi.New(httpapi.Config{
+		Registry: core.NewRegistry(store, feed, now),
+		Access:   access,
+		Feed:     feed,
+		Monitor:  core.NewMonitor(store, feed, now, log),
+		Name:     "conformance",
+		Version:  "dev",
+		Log:      log,
+	})
 
 	rec := serve(ctx, api, token, http.MethodPost, "/api/v1/manifests", doc)
 	switch rec.Code {

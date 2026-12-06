@@ -57,7 +57,16 @@ func TestRunDefaults(t *testing.T) {
 
 	var stderr bytes.Buffer
 	run(t.Context(), []string{"--help"}, io.Discard, &stderr)
-	for _, want := range []string{`-listen string`, `(default "127.0.0.1:7400")`, `-db string`, `(default "koopla-hub.db")`, `-reset-operator-token`} {
+	host, err := os.Hostname()
+	if err != nil {
+		host = "koopla-hub"
+	}
+	for _, want := range []string{
+		`-listen string`, `(default "127.0.0.1:7400")`,
+		`-db string`, `(default "koopla-hub.db")`,
+		`-name string`, `(default "` + host + `")`,
+		`-reset-operator-token`,
+	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("--help does not show %s:\n%s", want, stderr.String())
 		}
@@ -65,8 +74,9 @@ func TestRunDefaults(t *testing.T) {
 }
 
 // TestRunServes starts the hub on a free port, publishes a manifest with the
-// operator token it printed, reads it back, and stops the hub as SIGTERM
-// would.
+// operator token it printed, reads it back, checks the dashboard and the API
+// are mounted apart, and stops the hub as SIGTERM would while a stream is
+// open.
 func TestRunServes(t *testing.T) {
 	t.Parallel()
 
@@ -77,14 +87,34 @@ func TestRunServes(t *testing.T) {
 	}
 
 	manifest := `{"koopla":"0.1","app":"notes","version":"0.1.0","transport":{"kind":"websocket"}}`
-	if code := request(t, http.MethodPost, h.base+"/api/v1/manifests", h.token, manifest); code != http.StatusCreated {
+	if code := h.request(t, http.MethodPost, "/api/v1/manifests", h.token, manifest); code != http.StatusCreated {
 		t.Errorf("publish: %d, want 201", code)
 	}
-	if code := request(t, http.MethodGet, h.base+"/api/v1/apps/notes/manifests/0.1.0", h.token, ""); code != http.StatusOK {
+	if code := h.request(t, http.MethodGet, "/api/v1/apps/notes/manifests/0.1.0", h.token, ""); code != http.StatusOK {
 		t.Errorf("read back: %d, want 200", code)
 	}
-	if code := request(t, http.MethodGet, h.base+"/api/v1/apps", "", ""); code != http.StatusUnauthorized {
+	if code := h.request(t, http.MethodGet, "/api/v1/apps", "", ""); code != http.StatusUnauthorized {
 		t.Errorf("read without a token: %d, want 401", code)
+	}
+
+	// An unknown API route keeps its JSON problem; it never reaches the
+	// dashboard.
+	if status, header, _ := h.fetch(t, "/api/nope", h.token); status != http.StatusNotFound || header.Get("Content-Type") != "application/problem+json" {
+		t.Errorf("GET /api/nope: %d %s, want the not_found problem", status, header.Get("Content-Type"))
+	}
+	// A page is the dashboard's, built or not, and needs no token.
+	if status, header, _ := h.fetch(t, "/apps", ""); header.Get("Content-Security-Policy") == "" {
+		t.Errorf("GET /apps: %d without the dashboard's headers", status)
+	}
+	if _, _, body := h.fetch(t, "/api/v1/hub", h.token); !strings.Contains(body, `"name":"hub.test"`) || !strings.Contains(body, `"status":"ok"`) {
+		t.Errorf("GET /api/v1/hub: %s, want the --name and a healthy store", body)
+	}
+
+	// Shutdown must not wait for an open stream.
+	stream := h.open(t, "/api/v1/stream", h.token)
+	defer func() { _ = stream.Body.Close() }()
+	if first, err := bufio.NewReader(stream.Body).ReadString('\n'); err != nil || !strings.HasPrefix(first, `data: {"type":"hub"`) {
+		t.Fatalf("the stream's first line: %q, %v", first, err)
 	}
 
 	h.stop(t)
@@ -113,8 +143,8 @@ func TestOperatorToken(t *testing.T) {
 	if second.token != "" || strings.Contains(second.stderr.String(), "kpl_op_") {
 		t.Errorf("the second start printed a token:\n%s", second.stderr.String())
 	}
-	apps := second.base + "/api/v1/apps"
-	if code := request(t, http.MethodGet, apps, first.token, ""); code != http.StatusOK {
+	const apps = "/api/v1/apps"
+	if code := second.request(t, http.MethodGet, apps, first.token, ""); code != http.StatusOK {
 		t.Fatalf("the first token on the second start: %d, want 200", code)
 	}
 
@@ -126,10 +156,10 @@ func TestOperatorToken(t *testing.T) {
 	if fresh == nil || fresh[1] == first.token {
 		t.Fatalf("--reset-operator-token printed no new token:\n%s", stderr.String())
 	}
-	if code := request(t, http.MethodGet, apps, first.token, ""); code != http.StatusUnauthorized {
+	if code := second.request(t, http.MethodGet, apps, first.token, ""); code != http.StatusUnauthorized {
 		t.Errorf("the old token on the running hub after the reset: %d, want 401", code)
 	}
-	if code := request(t, http.MethodGet, apps, fresh[1], ""); code != http.StatusOK {
+	if code := second.request(t, http.MethodGet, apps, fresh[1], ""); code != http.StatusOK {
 		t.Errorf("the new token on the running hub: %d, want 200", code)
 	}
 }
@@ -142,6 +172,7 @@ var (
 // runningHub is a hub started by run in this process.
 type runningHub struct {
 	base   string
+	client *http.Client  // its own, so stop can close its idle connections
 	token  string        // the operator token it printed, if any
 	stderr *bytes.Buffer // what it wrote before it listened
 	cancel context.CancelFunc
@@ -153,9 +184,14 @@ func start(t *testing.T, db string) *runningHub {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	logs, logw := io.Pipe()
-	h := &runningHub{stderr: &bytes.Buffer{}, cancel: cancel, exit: make(chan int, 1)}
+	h := &runningHub{
+		client: &http.Client{Transport: &http.Transport{}},
+		stderr: &bytes.Buffer{},
+		cancel: cancel,
+		exit:   make(chan int, 1),
+	}
 	go func() {
-		h.exit <- run(ctx, []string{"--listen", "127.0.0.1:0", "--db", db}, io.Discard, logw)
+		h.exit <- run(ctx, []string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, io.Discard, logw)
 		_ = logw.Close()
 	}()
 
@@ -177,17 +213,21 @@ func start(t *testing.T, db string) *runningHub {
 	return h
 }
 
-// stop cancels the hub's context and waits for a clean exit.
+// stop closes the client's idle connections, cancels the hub's context and
+// waits for a clean exit. An idle connection the hub has never read a request
+// on would hold Shutdown for Go's 5-second grace period, so it is closed
+// first, and the limit is well below that.
 func (h *runningHub) stop(t *testing.T) {
 	t.Helper()
+	h.client.CloseIdleConnections()
 	h.cancel()
 	select {
 	case code := <-h.exit:
 		if code != 0 {
 			t.Errorf("run returned %d after shutdown, want 0", code)
 		}
-	case <-time.After(shutdownTimeout + 5*time.Second):
-		t.Fatal("the hub did not shut down")
+	case <-time.After(2 * time.Second):
+		t.Fatal("the hub did not shut down promptly with a stream open")
 	}
 }
 
@@ -214,9 +254,10 @@ func TestRunRefusesBadDatabase(t *testing.T) {
 	}
 }
 
-func request(t *testing.T, method, url, token, body string) int {
+// request sends a request to the hub and returns the status.
+func (h *runningHub) request(t *testing.T, method, path, token, body string) int {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader(body))
+	req, err := http.NewRequestWithContext(t.Context(), method, h.base+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,10 +267,39 @@ func request(t *testing.T, method, url, token, body string) int {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := h.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	return resp.StatusCode
+}
+
+// fetch GETs path and reads the whole response.
+func (h *runningHub) fetch(t *testing.T, path, token string) (status int, header http.Header, body string) {
+	t.Helper()
+	resp := h.open(t, path, token)
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, resp.Header, string(raw)
+}
+
+// open GETs path and returns the response, its body still being written.
+func (h *runningHub) open(t *testing.T, path, token string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, h.base+path, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
 }

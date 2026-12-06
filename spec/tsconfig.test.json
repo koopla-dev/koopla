@@ -6,6 +6,10 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["test"],
-  "references": [{ "path": "./tsconfig.lib.json" }]
+  "include": ["test", "scripts"],
+  "references": [
+    {
+      "path": "./tsconfig.lib.json"
+    }
+  ]
 }

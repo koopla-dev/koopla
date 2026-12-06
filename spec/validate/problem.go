@@ -61,6 +61,10 @@ var ErrNotJSON = errors.New("not valid JSON")
 // action output or event payload of the manifest.
 var ErrUnknownSchema = errors.New("no such schema in the manifest")
 
+// ErrUnknownDefinition is returned when HubAPI is asked for a body that
+// hub-api.schema.json does not define.
+var ErrUnknownDefinition = errors.New("no such definition in hub-api.schema.json")
+
 // invalid returns nil for no problems, and otherwise an *InvalidError with the
 // problems sorted and without duplicates, so the output is stable.
 func invalid(problems []Problem) error {

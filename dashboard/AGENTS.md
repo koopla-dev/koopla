@@ -7,7 +7,7 @@
 Run from the repo root.
 
 ```sh
-pnpm --filter @koopla/dashboard dev      # Vite dev server
+pnpm --filter @koopla/dashboard dev      # Vite dev server; /api goes to a hub on 127.0.0.1:7400
 pnpm --filter @koopla/dashboard build    # builds to dashboard/dist
 pnpm --filter @koopla/dashboard test     # Vitest with jsdom and Testing Library
 pnpm exec tsc -b dashboard

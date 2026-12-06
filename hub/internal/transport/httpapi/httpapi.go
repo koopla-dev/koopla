@@ -1,10 +1,11 @@
 // Package httpapi is the hub's own HTTP API under /api/v1: publish a
 // manifest, send a heartbeat, read apps and their manifest versions
-// (ADR-0005 §7), and pair apps, manage their tokens and sign the dashboard in
-// (ADR-0007 §9).
+// (ADR-0005 §7), pair apps, manage their tokens and sign the dashboard in
+// (ADR-0007 §9), read the hub's name and health, and follow changes on a
+// Server-Sent Events stream (ADR-0008 §3, §4).
 //
-// Bodies are JSON with camelCase members. Errors are RFC 9457 problem
-// details with a stable "code".
+// Bodies are JSON with camelCase members, described by hub-api.schema.json
+// in spec/. Errors are RFC 9457 problem details with a stable "code".
 //
 // The package authenticates and never authorises: it turns the request's
 // credential into a domain.Principal and hands it to core, whose use cases
@@ -12,6 +13,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -20,6 +22,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
 	"github.com/koopla-dev/koopla/hub/internal/domain"
@@ -31,10 +34,33 @@ const maxBody = 1 << 20
 // sessionCookie holds a dashboard session's secret.
 const sessionCookie = "koopla_session"
 
+// defaultKeepAlive is how often an idle stream sends a comment.
+const defaultKeepAlive = 15 * time.Second
+
+// Config is what the API serves.
+type Config struct {
+	Registry *core.Registry
+	Access   *core.Access
+	// Feed tells open streams what changed.
+	Feed *core.Feed
+	// Monitor holds the hub's health.
+	Monitor *core.Monitor
+	// Name and Version are the hub's, as GET /api/v1/hub reports them.
+	Name, Version string
+	// KeepAlive is how often an idle stream sends a comment. Zero means 15
+	// seconds.
+	KeepAlive time.Duration
+	Log       *slog.Logger
+}
+
 type api struct {
-	registry *core.Registry
-	access   *core.Access
-	log      *slog.Logger
+	registry      *core.Registry
+	access        *core.Access
+	feed          *core.Feed
+	monitor       *core.Monitor
+	name, version string
+	keepAlive     time.Duration
+	log           *slog.Logger
 }
 
 // New returns the API's handler. Mount it at "/api/": it answers every path
@@ -44,14 +70,25 @@ type api struct {
 // The handler refuses cross-origin writes from browsers with a cross_origin
 // problem (http.CrossOriginProtection). It never logs a credential or a
 // request body.
-func New(registry *core.Registry, access *core.Access, log *slog.Logger) http.Handler {
-	a := &api{registry: registry, access: access, log: log}
+func New(cfg Config) http.Handler {
+	a := &api{
+		registry:  cfg.Registry,
+		access:    cfg.Access,
+		feed:      cfg.Feed,
+		monitor:   cfg.Monitor,
+		name:      cfg.Name,
+		version:   cfg.Version,
+		keepAlive: cmp.Or(cfg.KeepAlive, defaultKeepAlive),
+		log:       cfg.Log,
+	}
 	mux := http.NewServeMux()
 
 	// The only public route: the pairing code in the body is the credential.
 	// Adding a public route means updating ADR-0007 §6.
 	mux.HandleFunc("POST /api/v1/pairings", a.pair)
 
+	mux.Handle("GET /api/v1/hub", a.authenticated(a.hub))
+	mux.Handle("GET /api/v1/stream", a.authenticated(a.stream))
 	mux.Handle("POST /api/v1/manifests", a.authenticated(a.publish))
 	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
 	mux.Handle("GET /api/v1/apps", a.authenticated(a.apps))
@@ -286,6 +323,25 @@ func (a *api) signOut(w http.ResponseWriter, r *http.Request, who domain.Princip
 		})
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) hub(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	body, err := a.hubBody(who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+// hubBody is the hub's name, version and health, which only the operator
+// reads.
+func (a *api) hubBody(who domain.Principal) (hubBody, error) {
+	health, err := a.monitor.Health(who)
+	if err != nil {
+		return hubBody{}, err
+	}
+	return hub(a.name, a.version, health), nil
 }
 
 func (a *api) notFound(w http.ResponseWriter, r *http.Request, _ domain.Principal) {

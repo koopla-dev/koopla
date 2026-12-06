@@ -26,6 +26,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/store/sqlite"
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 	"github.com/koopla-dev/koopla/spec"
+	"github.com/koopla-dev/koopla/spec/validate"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files in testdata/")
@@ -71,9 +72,10 @@ func TestGolden(t *testing.T) {
 		name  string
 		setup []string // manifests published first, a minute apart
 		req   request
+		body  string // the hub-api.schema.json definition of a 2xx body
 	}{
-		{name: "publish-created", req: post("/api/v1/manifests", invoicer)},
-		{name: "publish-republish", setup: []string{invoicer}, req: post("/api/v1/manifests", invoicer)},
+		{name: "publish-created", req: post("/api/v1/manifests", invoicer), body: "ManifestSummary"},
+		{name: "publish-republish", setup: []string{invoicer}, req: post("/api/v1/manifests", invoicer), body: "ManifestSummary"},
 		{name: "publish-version-conflict", setup: []string{invoicer}, req: post("/api/v1/manifests", invoicerChanged)},
 		{name: "publish-manifest-invalid", req: post("/api/v1/manifests", invalid)},
 		{name: "publish-not-json", req: post("/api/v1/manifests", `{"koopla":`)},
@@ -82,15 +84,16 @@ func TestGolden(t *testing.T) {
 		{name: "heartbeat", setup: []string{invoicer}, req: post("/api/v1/apps/invoicer/heartbeat", "")},
 		{name: "heartbeat-app-not-found", req: post("/api/v1/apps/nope/heartbeat", "")},
 		{name: "heartbeat-unsupported-media-type", setup: []string{invoicer}, req: request{method: http.MethodPost, path: "/api/v1/apps/invoicer/heartbeat"}},
-		{name: "apps-empty", req: get("/api/v1/apps")},
-		{name: "apps", setup: []string{notes, invoicer}, req: get("/api/v1/apps")},
-		{name: "app", setup: []string{invoicer, invoicer110}, req: get("/api/v1/apps/invoicer")},
+		{name: "apps-empty", req: get("/api/v1/apps"), body: "AppList"},
+		{name: "apps", setup: []string{notes, invoicer}, req: get("/api/v1/apps"), body: "AppList"},
+		{name: "app", setup: []string{invoicer, invoicer110}, req: get("/api/v1/apps/invoicer"), body: "App"},
 		{name: "app-not-found", req: get("/api/v1/apps/nope")},
-		{name: "manifests", setup: []string{invoicer, invoicer110}, req: get("/api/v1/apps/invoicer/manifests")},
+		{name: "manifests", setup: []string{invoicer, invoicer110}, req: get("/api/v1/apps/invoicer/manifests"), body: "ManifestList"},
 		{name: "manifests-app-not-found", req: get("/api/v1/apps/nope/manifests")},
-		{name: "manifest", setup: []string{notes}, req: get("/api/v1/apps/notes/manifests/0.1.0")},
+		{name: "manifest", setup: []string{notes}, req: get("/api/v1/apps/notes/manifests/0.1.0"), body: "ManifestDetail"},
 		{name: "manifest-app-not-found", req: get("/api/v1/apps/nope/manifests/1.0.0")},
 		{name: "manifest-not-found", setup: []string{invoicer}, req: get("/api/v1/apps/invoicer/manifests/9.9.9")},
+		{name: "hub", req: get("/api/v1/hub"), body: "Hub"},
 		{name: "not-found", req: get("/api/v1/nope")},
 		{name: "not-found-method", req: request{method: http.MethodDelete, path: "/api/v1/apps"}},
 	}
@@ -104,7 +107,7 @@ func TestGolden(t *testing.T) {
 				e.clock.Advance(time.Minute)
 			}
 
-			checkGolden(t, tt.name, e.do(tt.req.as(e.operator)))
+			checkGolden(t, tt.name, tt.body, e.do(tt.req.as(e.operator)))
 		})
 	}
 }
@@ -115,16 +118,22 @@ func TestGoldenInternal(t *testing.T) {
 	t.Parallel()
 
 	var logs bytes.Buffer
+	feed := core.NewFeed()
 	now := func() time.Time { return t0 }
-	handler := httpapi.New(
-		core.NewRegistry(failingStore{}, now),
-		core.NewAccess(failingStore{}, now, &counterRandom{}),
-		slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
-	)
+	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	handler := httpapi.New(httpapi.Config{
+		Registry: core.NewRegistry(failingStore{}, feed, now),
+		Access:   core.NewAccess(failingStore{}, feed, now, &counterRandom{}),
+		Feed:     feed,
+		Monitor:  core.NewMonitor(failingStore{}, feed, now, log),
+		Name:     "hub.local",
+		Version:  "0.1.0",
+		Log:      log,
+	})
 
 	const secret = "kpl_op_0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab"
 	rec := do(handler, get("/api/v1/apps").as(secret))
-	checkGolden(t, "internal", rec)
+	checkGolden(t, "internal", "", rec)
 	if strings.Contains(rec.Body.String(), "disk on fire") {
 		t.Error("the response leaks the internal error")
 	}
@@ -182,14 +191,24 @@ func TestTwoVersionsCanBothBeFetched(t *testing.T) {
 }
 
 // env is the API on a fresh SQLite store with a fake clock, deterministic
-// random bytes and a bootstrapped operator.
+// random bytes, a bootstrapped operator, and its feed and monitor.
 type env struct {
 	handler  http.Handler
 	clock    *clock
 	operator string // the operator token
+	access   *core.Access
+	feed     *core.Feed
+	monitor  *core.Monitor
 }
 
 func newEnv(t *testing.T) *env {
+	t.Helper()
+	return newEnvWith(t, nil)
+}
+
+// newEnvWith is newEnv, with wrap, if set, wrapping the store the monitor
+// reads.
+func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	t.Helper()
 	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	if err != nil {
@@ -201,17 +220,30 @@ func newEnv(t *testing.T) *env {
 		}
 	})
 	c := &clock{now: t0}
-	access := core.NewAccess(store, c.Now, &counterRandom{})
+	feed := core.NewFeed()
+	access := core.NewAccess(store, feed, c.Now, &counterRandom{})
 	operator, _, err := access.EnsureOperator(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(testWriter{t}, nil))
-	return &env{
-		handler:  httpapi.New(core.NewRegistry(store, c.Now), access, log),
-		clock:    c,
-		operator: operator,
+	var monitored core.Store = store
+	if wrap != nil {
+		monitored = wrap(store)
 	}
+	monitor := core.NewMonitor(monitored, feed, c.Now, log)
+	monitor.Check(t.Context())
+	handler := httpapi.New(httpapi.Config{
+		Registry:  core.NewRegistry(store, feed, c.Now),
+		Access:    access,
+		Feed:      feed,
+		Monitor:   monitor,
+		Name:      "hub.local",
+		Version:   "0.1.0",
+		KeepAlive: time.Hour,
+		Log:       log,
+	})
+	return &env{handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor}
 }
 
 func (e *env) do(r request) *httptest.ResponseRecorder { return do(e.handler, r) }
@@ -251,10 +283,18 @@ func newRequest(r request) *http.Request {
 	return req
 }
 
+// notInSpec marks a response that only its golden file pins: the
+// authentication bodies and problems, which move into spec/ with their first
+// TypeScript reader (ADR-0007 §12).
+const notInSpec = "-"
+
 // checkGolden compares the response with testdata/<name>.golden: the status,
-// the headers clients rely on, and the body, indented for review.
-func checkGolden(t *testing.T, name string, rec *httptest.ResponseRecorder) {
+// the headers clients rely on, and the body, indented for review. It also
+// checks the body against hub-api.schema.json: a problem against Problem, any
+// other body against the definition named def.
+func checkGolden(t *testing.T, name, def string, rec *httptest.ResponseRecorder) {
 	t.Helper()
+	checkBody(t, def, rec)
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d %s\n", rec.Code, http.StatusText(rec.Code))
@@ -287,6 +327,24 @@ func checkGolden(t *testing.T, name string, rec *httptest.ResponseRecorder) {
 	}
 	if diff := cmp.Diff(string(want), got); diff != "" {
 		t.Errorf("%s mismatch (-want +got):\n%s", path, diff)
+	}
+}
+
+func checkBody(t *testing.T, def string, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if def == notInSpec {
+		return
+	}
+	if rec.Header().Get("Content-Type") == "application/problem+json" {
+		def = "Problem"
+	}
+	switch {
+	case def != "":
+		if err := validate.HubAPI(def, rec.Body.Bytes()); err != nil {
+			t.Errorf("the body is not a %s: %v\n%s", def, err, rec.Body)
+		}
+	case rec.Body.Len() > 0:
+		t.Errorf("a %d body has no schema definition to check:\n%s", rec.Code, rec.Body)
 	}
 }
 

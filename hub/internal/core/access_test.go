@@ -79,6 +79,27 @@ func TestPair(t *testing.T) {
 	}
 }
 
+// TestPairPublishesApps checks that a pairing tells the feed that the app
+// list changed, after it commits, as a publish does (ADR-0008 §3).
+func TestPairPublishesApps(t *testing.T) {
+	t.Parallel()
+	h := newHub(t)
+	sub := h.feed.Subscribe(t.Context())
+
+	if _, err := h.access.Pair(t.Context(), "KPL-NOT-ACO", manifest("1.0.0")); err == nil {
+		t.Fatal("Pair with an unknown code succeeded")
+	}
+	if got := sub.Take(); len(got) != 0 {
+		t.Errorf("after a refused pairing, topics = %v, want none", got)
+	}
+	if _, err := h.access.Pair(t.Context(), h.code(t), manifest("1.0.0")); err != nil {
+		t.Fatalf("Pair: %v", err)
+	}
+	if diff := cmp.Diff([]core.Topic{core.TopicApps}, sub.Take()); diff != "" {
+		t.Errorf("after a pairing, topics (-want +got):\n%s", diff)
+	}
+}
+
 func TestPairRejectsDeadCodes(t *testing.T) {
 	t.Parallel()
 
@@ -562,6 +583,7 @@ func TestPairFailuresThatDoNotSpendAttempts(t *testing.T) {
 type hub struct {
 	registry *core.Registry
 	access   *core.Access
+	feed     *core.Feed
 	clock    *clock
 	secret   string // the operator token
 	operator domain.Principal
@@ -579,9 +601,11 @@ func newHub(t *testing.T) *hub {
 		}
 	})
 	c := &clock{now: t0}
+	feed := core.NewFeed()
 	h := &hub{
-		registry: core.NewRegistry(store, c.Now),
-		access:   core.NewAccess(store, c.Now, &counterRandom{}),
+		registry: core.NewRegistry(store, feed, c.Now),
+		access:   core.NewAccess(store, feed, c.Now, &counterRandom{}),
+		feed:     feed,
 		clock:    c,
 	}
 	var created bool

@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -301,6 +302,12 @@ func (c *clock) Advance(d time.Duration) {
 
 func newRegistry(t *testing.T) (*core.Registry, *clock) {
 	t.Helper()
+	reg, c, _ := newRegistryWithFeed(t)
+	return reg, c
+}
+
+func newRegistryWithFeed(t *testing.T) (*core.Registry, *clock, *core.Feed) {
+	t.Helper()
 	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -311,7 +318,8 @@ func newRegistry(t *testing.T) (*core.Registry, *clock) {
 		}
 	})
 	c := &clock{now: t0}
-	return core.NewRegistry(store, c.Now), c
+	feed := core.NewFeed()
+	return core.NewRegistry(store, feed, c.Now), c, feed
 }
 
 // manifest returns a version of the invoicer app's manifest with the given
@@ -415,5 +423,45 @@ func TestRegistryAuthorises(t *testing.T) {
 		if err := read(operator); err != nil {
 			t.Errorf("%s by the operator: %v", name, err)
 		}
+	}
+}
+
+// TestPublishPublishesApps checks that a publish tells the feed about apps
+// only when the app list changes, after it commits (ADR-0008 §3).
+func TestPublishPublishesApps(t *testing.T) {
+	t.Parallel()
+	reg, clock, feed := newRegistryWithFeed(t)
+	ctx := t.Context()
+	sub := feed.Subscribe(ctx)
+
+	steps := []struct {
+		name string
+		do   func() error
+		want []core.Topic
+	}{
+		{name: "a new app", do: publish(reg, manifest("1.2.0", "create_invoice")), want: []core.Topic{core.TopicApps}},
+		{name: "an identical republish", do: publish(reg, manifest("1.2.0", "create_invoice"))},
+		{name: "a heartbeat", do: func() error { return reg.Heartbeat(ctx, operator, "invoicer") }},
+		{name: "a refused version", do: publish(reg, manifest("1.2.0", "create_invoice", "void_invoice"))},
+		{name: "a new version", do: publish(reg, manifest("1.3.0", "create_invoice")), want: []core.Topic{core.TopicApps}},
+		{name: "a rollback to a stored version", do: publish(reg, manifest("1.2.0", "create_invoice")), want: []core.Topic{core.TopicApps}},
+	}
+	for _, step := range steps {
+		clock.Advance(time.Second)
+		_ = step.do() // the refused version fails; the feed is what is checked
+		got := sub.Take()
+		if len(got) == 0 {
+			got = nil
+		}
+		if diff := cmp.Diff(step.want, got); diff != "" {
+			t.Errorf("after %s, topics (-want +got):\n%s", step.name, diff)
+		}
+	}
+}
+
+func publish(reg *core.Registry, doc []byte) func() error {
+	return func() error {
+		_, err := reg.Publish(context.Background(), operator, doc)
+		return err
 	}
 }

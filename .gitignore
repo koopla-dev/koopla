@@ -1,5 +1,10 @@
 node_modules/
 dist/
+# The hub embeds the dashboard's build from here (ADR-0001 §6). make build
+# fills it; only .gitkeep is committed, so Go builds without a dashboard.
+!hub/internal/dashboard/dist/
+hub/internal/dashboard/dist/*
+!hub/internal/dashboard/dist/.gitkeep
 bin/
 *.tsbuildinfo
 coverage/

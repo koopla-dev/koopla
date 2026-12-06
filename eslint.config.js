@@ -40,6 +40,9 @@ const printThroughKit = {
 
 export default defineConfig(
   globalIgnores(["**/dist/", "**/coverage/"]),
+  // Generated from the schemas by spec/scripts/types.ts (ADR-0003 §4). A test
+  // keeps them in step; they are not edited by hand.
+  globalIgnores(["spec/src/types/"]),
 
   eslint.configs.recommended,
   comments.recommended,

@@ -22,17 +22,19 @@ const lastUsedPrecision = time.Minute
 // (ADR-0007).
 type Access struct {
 	store    Store
+	feed     *Feed
 	now      func() time.Time
 	random   io.Reader
 	randomMu sync.Mutex
 	attempts *attempts
 }
 
-// NewAccess returns an Access on store. now is the hub's clock, as for
-// NewRegistry. random is the source of every secret and id: crypto/rand in
-// the hub, fixed bytes in tests.
-func NewAccess(store Store, now func() time.Time, random io.Reader) *Access {
-	return &Access{store: store, now: now, random: random, attempts: newAttempts()}
+// NewAccess returns an Access on store. A pairing that changes the app list
+// publishes TopicApps on feed, as Registry.Publish does. now is the hub's
+// clock, as for NewRegistry. random is the source of every secret and id:
+// crypto/rand in the hub, fixed bytes in tests.
+func NewAccess(store Store, feed *Feed, now func() time.Time, random io.Reader) *Access {
+	return &Access{store: store, feed: feed, now: now, random: random, attempts: newAttempts()}
 }
 
 // CreatedCode is a new pairing code. Code is its text, such as
@@ -378,7 +380,11 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	now := token.CreatedAt
 	token.App = m.App
 
-	var out Paired
+	var (
+		out       Paired
+		published Published
+		changed   bool
+	)
 	err = a.store.Update(ctx, func(tx Tx) error {
 		c, err := tx.PairingCodeByHash(ctx, domain.HashSecret(normalized))
 		var notFound *domain.PairingCodeNotFoundError
@@ -399,7 +405,7 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 		if err := token.Principal().AuthorizePublish(m); err != nil {
 			return err
 		}
-		published, err := publish(ctx, tx, m, now)
+		published, changed, err = publish(ctx, tx, m, now)
 		if err != nil {
 			return err
 		}
@@ -415,6 +421,9 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	})
 	if err != nil {
 		return Paired{}, err
+	}
+	if changed {
+		a.feed.Publish(TopicApps)
 	}
 	return out, nil
 }

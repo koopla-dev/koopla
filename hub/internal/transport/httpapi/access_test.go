@@ -166,7 +166,7 @@ func TestGoldenAccess(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
-			checkGolden(t, tt.name, e.do(tt.req(t, e)))
+			checkGolden(t, tt.name, notInSpec, e.do(tt.req(t, e)))
 		})
 	}
 }
@@ -383,14 +383,23 @@ func TestSecretsNeverLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &clock{now: t0}
-	access := core.NewAccess(store, c.Now, &counterRandom{})
+	feed := core.NewFeed()
+	access := core.NewAccess(store, feed, c.Now, &counterRandom{})
 	operator, _, err := access.EnsureOperator(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	e := &env{handler: httpapi.New(core.NewRegistry(store, c.Now), access, log), clock: c, operator: operator}
+	e := &env{handler: httpapi.New(httpapi.Config{
+		Registry: core.NewRegistry(store, feed, c.Now),
+		Access:   access,
+		Feed:     feed,
+		Monitor:  core.NewMonitor(store, feed, c.Now, log),
+		Name:     "hub.local",
+		Version:  "0.1.0",
+		Log:      log,
+	}), clock: c, operator: operator}
 
 	notes := string(fixture(t, "manifests/valid/minimal.json"))
 	code, _ := e.createCode(t)

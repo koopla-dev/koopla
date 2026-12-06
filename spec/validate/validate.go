@@ -1,5 +1,6 @@
 // Package validate checks Koopla documents against the spec: manifests,
-// calls, and values against a manifest's own schemas (ADR-0004 §4).
+// calls, values against a manifest's own schemas (ADR-0004 §4), and the
+// bodies of the hub's API (ADR-0008 §5).
 //
 // It is the only Go code that uses the JSON Schema validator. Every problem
 // it reports has a code and a JSON Pointer, normalised by the rules of
@@ -21,6 +22,7 @@ import (
 const (
 	manifestSchemaID = "https://koopla.dev/spec/0.1/manifest.schema.json"
 	callSchemaID     = "https://koopla.dev/spec/0.1/call.schema.json"
+	hubAPISchemaID   = "https://koopla.dev/spec/0.1/hub-api.schema.json"
 	// manifestResource is the URL a manifest's schemas are compiled under, so
 	// "#/schemas/Invoice" resolves against the manifest (ADR-0003 §3).
 	manifestResource = "koopla:manifest"
@@ -43,6 +45,26 @@ var specSchemas = sync.OnceValue(func() compiledSpec {
 })
 
 type compiledSpec struct{ manifest, call *jsonschema.Schema }
+
+// hubAPISchemas compiles every body that hub-api.schema.json defines, by its
+// name in $defs. Like specSchemas, a failure is a bug in spec/.
+var hubAPISchemas = sync.OnceValue(func() map[string]*jsonschema.Schema {
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(spec.HubAPISchema))
+	if err != nil {
+		panic(fmt.Sprintf("validate: embedded %s: %v", hubAPISchemaID, err))
+	}
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource(hubAPISchemaID, doc); err != nil {
+		panic(fmt.Sprintf("validate: embedded %s: %v", hubAPISchemaID, err))
+	}
+	root, _ := doc.(map[string]any)
+	defs, _ := root["$defs"].(map[string]any)
+	out := make(map[string]*jsonschema.Schema, len(defs))
+	for name := range defs {
+		out[name] = c.MustCompile(hubAPISchemaID + "#" + jsonpointer.New("$defs", name))
+	}
+	return out
+})
 
 // Manifest checks a manifest against manifest.schema.json and the two checks
 // of README §5. It returns an *InvalidError listing every problem, an error
@@ -72,6 +94,22 @@ func Call(data []byte) error {
 		return err
 	}
 	return invalid(schemaProblems(specSchemas().call.Validate(doc)))
+}
+
+// HubAPI checks one body of the hub's API, or one message of its live stream,
+// against the definition named def in hub-api.schema.json, such as "Hub" or
+// "StreamMessage". It returns nil, an *InvalidError, an error wrapping
+// ErrNotJSON, or one wrapping ErrUnknownDefinition.
+func HubAPI(def string, doc []byte) error {
+	sch, ok := hubAPISchemas()[def]
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrUnknownDefinition, def)
+	}
+	v, err := decode(doc)
+	if err != nil {
+		return err
+	}
+	return invalid(schemaProblems(sch.Validate(v)))
 }
 
 // CheckedManifest is a manifest that passed every check, with the schemas of

@@ -22,6 +22,12 @@ var ManifestSchema []byte
 //go:embed call.schema.json
 var CallSchema []byte
 
+// HubAPISchema is hub-api.schema.json: the bodies of the hub's own API under
+// /api/v1 and the messages of its live stream, one per entry in $defs.
+//
+//go:embed hub-api.schema.json
+var HubAPISchema []byte
+
 //go:embed fixtures
 var fixtures embed.FS
 
