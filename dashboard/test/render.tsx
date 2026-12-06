@@ -127,8 +127,8 @@ export async function renderDashboard({
     (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
       session && input === "/api/v1/session" && init?.method === "POST"
         ? session()
-        : api && input !== "/api/v1/apps"
-          ? api(String(input), init)
+        : api && typeof input === "string" && input !== "/api/v1/apps"
+          ? api(input, init)
           : apps instanceof Error
             ? Promise.resolve(
                 new Response(

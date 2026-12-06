@@ -85,7 +85,7 @@ export function ConfirmRow({
         </div>
         <div
           role="alert"
-          className="mt-8 text-12 text-status-danger empty:hidden"
+          className="mt-8 text-12 text-status-danger empty:sr-only"
         >
           {error}
         </div>

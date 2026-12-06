@@ -3,6 +3,7 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/api/errors.js";
 import { queryKeys } from "../src/api/queries.js";
 import { FakeHubApi, problem, token } from "./hub-api.js";
 import { renderDashboard } from "./render.js";
@@ -515,5 +516,47 @@ describe("the token table", () => {
     const name = within(table()).getByText(long);
     expect(name.className).toContain("truncate");
     expect(name.getAttribute("title")).toBe(long);
+  });
+});
+
+describe("a 401 from a write", () => {
+  // The shell's connection signs out on a mutation's 401 (connectToHub,
+  // test/live.test.tsx). The fake connection here does the same, so this
+  // checks that both writes fail through the mutation cache and that the
+  // page gives way to the sign-in panel.
+  const openSigningOut = async () => {
+    const rendered = await open();
+    rendered.queryClient.getMutationCache().subscribe((event) => {
+      if (
+        event.type === "updated" &&
+        event.action.type === "error" &&
+        event.action.error instanceof ApiError &&
+        event.action.error.status === 401
+      )
+        rendered.live.set({ phase: "signedOut", sessionEnded: true });
+    });
+    return rendered;
+  };
+
+  it("on Create pairing code shows the sign-in panel", async () => {
+    const user = userEvent.setup();
+    hub.createAnswer = problem(401, "unauthenticated", "Sign in again.");
+    await openSigningOut();
+    await user.click(createButton());
+    await screen.findByLabelText("Operator token");
+    expect(screen.queryByRole("region", { name: "Pair a new app" })).toBeNull();
+  });
+
+  it("on Revoke token shows the sign-in panel", async () => {
+    const user = userEvent.setup();
+    hub.tokens = [token("invoicer")];
+    hub.revokeAnswer = problem(401, "unauthenticated", "Sign in again.");
+    await openSigningOut();
+    await user.click(
+      await screen.findByRole("button", { name: /^Revoke token for/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Revoke token" }));
+    await screen.findByLabelText("Operator token");
+    expect(screen.queryByRole("table", { name: "App tokens" })).toBeNull();
   });
 });

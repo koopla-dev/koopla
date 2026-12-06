@@ -218,7 +218,10 @@ export function PairCard({ announce, buttonRef }: PairCardProps) {
           >
             {buttonLabel}
           </button>
-          <div role="alert" className="text-12 text-status-danger empty:hidden">
+          <div
+            role="alert"
+            className="text-12 text-status-danger empty:sr-only"
+          >
             {error}
           </div>
         </div>
