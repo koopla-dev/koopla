@@ -218,8 +218,8 @@ Before the exchange, `pair` asks git in the app root, through `ctx.exec`:
 
 1. Read `koopla.json` and apply `KOOPLA_APP_URL` (§4).
 2. Check the files: git's answers (§6), and that `.env.local` and `.gitignore` can be written. An existing one must be a regular, writable file, and otherwise the folder must be writable. If not, `E-FILE-UNWRITABLE`.
-3. Print the header, "Pair shop with a hub".
-4. Find the hub, and ask "Hub address" (§2).
+3. Find the hub (§2). Nothing answering ends the run here, before the header, as on the help board.
+4. Print the header, "Pair shop with a hub", and ask "Hub address" (§2).
 5. Ask "Pairing code", answered by `--code`.
 6. Exchange the code (§4).
 7. Write `.gitignore`, then `.env.local`, so the token never lands in a file git would pick up.

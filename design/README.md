@@ -62,10 +62,11 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 
 ### Specs beyond the boards
 
-| Screen                                                                        | Spec                         | Built in |
-| ----------------------------------------------------------------------------- | ---------------------------- | -------- |
-| Dashboard sign-in and the signed-out hub card                                 | `specs/dashboard-sign-in.md` | BORG-445 |
-| `koopla init`: later runs, the plan, `--dry-run`, errors, warnings, AGENTS.md | `specs/cli-init.md`          | BORG-400 |
+| Screen                                                                              | Spec                         | Built in |
+| ----------------------------------------------------------------------------------- | ---------------------------- | -------- |
+| Dashboard sign-in and the signed-out hub card                                       | `specs/dashboard-sign-in.md` | BORG-445 |
+| `koopla init`: later runs, the plan, `--dry-run`, errors, warnings, AGENTS.md       | `specs/cli-init.md`          | BORG-400 |
+| `koopla pair`: where the hub was found, a broken rule, re-pairing, warnings, errors | `specs/cli-pair.md`          | BORG-401 |
 
 ### Reading an artboard
 
@@ -125,6 +126,9 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Site: Docs: the "Add the SDK" sample never says where the hub's calls arrive. An app also needs one line that serves them: `export const POST = app.fetch` in a Next.js route, or `server.post("/koopla", expressHandler(app))` in Express ([ADR-0011 §5](../docs/adr/0011-js-sdk-public-api.md#5-serving-calls-the-core-and-the-adapters)). Show it per framework when the docs site is built in P3, and add it on the canvas.
 - `koopla init` and CLI style guide: a schema gap reads `set to string for now, edit it in koopla.json`. Init leaves a gap open (`{}`) instead of guessing a type ([ADR-0014 §4](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md#4-json-schema-from-typescript-types)), so the copy is now `is any` with the source file as the detail, and one fix line in default fg: `It accepts any value for now. Type it in code or set it in koopla.json.` ([`specs/cli-init.md`](specs/cli-init.md) §4). The style guide's sample becomes `is any · accepts any value for now`, and its "Instead of / Write" row `reason is any, accepts any value for now`. Fix both boards.
 - `koopla init`: `Found 14 routes and 3 server actions` sits above a list of 4. The line counts what the list offers, so the `next-shop` fixture prints `Found 3 routes and 1 server action`. The Next block's `Watch it live  npx koopla dev` names a P4 command: a Next step shows only once its command exists, as help does. `added @koopla/sdk · 1 dependency` shows the duration instead. Fix the board, and add the later-run plan from `specs/cli-init.md` §6.
+- `koopla pair`: design note 1 says pair "only asks for an address when it finds nothing". Both sessions do the opposite: the pair board asks to confirm a hub it found, and the help board stops with `E-HUB-UNREACHABLE` when it finds none. The CLI builds the sessions ([ADR-0016 §2](../docs/adr/0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md#2-finding-the-hub)). Change the note to "pair looks at KOOPLA_HUB and localhost first, and offers the hub it finds. When nothing answers, it says how to start one."
+- `koopla pair`: the closing line's `Run npx koopla dev to watch traffic` names a P4 command. Until BORG-423 registers `dev`, the line is `The SDK connects when your app starts, so restart it if it's running.` ([`specs/cli-pair.md`](specs/cli-pair.md) §1). Add the restart hint to the board's line too: a running app reads its environment only at start.
+- `koopla pair`: the paired block starts with a green `●`, which means live or online ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §1). The app isn't online until it next starts, so BORG-401 uses `✓`. The board's two scopes are sample data: a default code grants three, and the CLI prints the token's. `Published shop@2.4.1 · 3 actions` uses the style guide's two-space gap instead (`Published shop@2.4.1  3 actions`). Fix the board, and add the states in `specs/cli-pair.md`: a broken rule, re-pairing, the warnings and the errors.
 - CLI boards: commands to copy show `npx koopla` on some boards and `koopla` on others. The CLI picks the prefix from how it was launched ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §8), so either is right on a board.
 - Dashboard: no light theme. The dashboard has one, designed in the BORG-403 shell spec and kept in `tokens.light.json`. Add it to the canvas, then give `tokens.light.json` a canvas test like `tokens.json`'s.
 - Dashboard: no command palette (⌘K). BORG-403 builds it from the shell spec §4. Add a board for its empty, typing, no-results and long-name states.
