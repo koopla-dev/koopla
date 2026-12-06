@@ -113,6 +113,10 @@
         "$value": "#A8321F",
         "$description": "A text, dot and border colour in light. A page that fills with danger adds color.status.danger-fill."
       },
+      "danger-fill": {
+        "$value": "#FF8A7A",
+        "$description": "The same coral as dark, with text.on-accent on it, as accent.default is the same lime."
+      },
       "warning": {
         "$value": "#7A5000"
       },

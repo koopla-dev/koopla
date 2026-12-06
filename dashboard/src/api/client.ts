@@ -16,6 +16,24 @@ export async function getJSON<T>(
   return (await response.json()) as T;
 }
 
+/** POSTs a JSON body and returns the JSON answer. */
+export async function postJSON<T>(path: string, body: unknown): Promise<T> {
+  const response = await send(path, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return (await response.json()) as T;
+}
+
+/** DELETEs a resource. The hub answers 204, with no body. */
+export async function deleteResource(path: string): Promise<void> {
+  await send(path, {
+    method: "DELETE",
+    headers: { Accept: "application/json" },
+  });
+}
+
 /**
  * Signs in: trades the operator token for an HttpOnly session cookie, so no
  * script keeps the token (ADR-0007 §3). Resolves on 204.

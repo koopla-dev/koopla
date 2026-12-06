@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSession, getJSON } from "../src/api/client.js";
+import {
+  createSession,
+  deleteResource,
+  getJSON,
+  postJSON,
+} from "../src/api/client.js";
 import { ApiError, NetworkError } from "../src/api/errors.js";
 import { newQueryClient } from "../src/api/queries.js";
 
@@ -51,6 +56,65 @@ describe("getJSON", () => {
       vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
     );
     await expect(getJSON("/api/v1/apps")).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe("postJSON and deleteResource", () => {
+  it("POSTs JSON and returns the answer", async () => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(Response.json({ id: "pc_1" }, { status: 201 })),
+    );
+    vi.stubGlobal("fetch", fetch);
+    await expect(postJSON("/api/v1/pairing-codes", {})).resolves.toEqual({
+      id: "pc_1",
+    });
+    expect(fetch).toHaveBeenCalledWith("/api/v1/pairing-codes", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+  });
+
+  it("DELETEs with no body and accepts a 204", async () => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(new Response(null, { status: 204 })),
+    );
+    vi.stubGlobal("fetch", fetch);
+    await expect(
+      deleteResource("/api/v1/tokens/tok_1"),
+    ).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledWith("/api/v1/tokens/tok_1", {
+      method: "DELETE",
+      headers: { Accept: "application/json" },
+    });
+  });
+
+  it("turn problems and failed requests into typed errors", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify(problem), {
+            status: 404,
+            headers: { "Content-Type": "application/problem+json" },
+          }),
+        ),
+      ),
+    );
+    await expect(deleteResource("/api/v1/tokens/x")).rejects.toMatchObject({
+      status: 404,
+      code: "app_not_found",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    await expect(postJSON("/api/v1/pairing-codes", {})).rejects.toBeInstanceOf(
+      NetworkError,
+    );
   });
 });
 

@@ -6,9 +6,15 @@
  */
 export type Timestamp = string;
 /**
+ * The scopes a token or pairing code grants, sorted and without duplicates. Each is area:verb, or area:verb:app for one that names another app.
+ *
+ * @minItems 1
+ */
+export type Scopes = string[];
+/**
  * A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.
  */
-export type Topic = "apps" | "rules";
+export type Topic = "apps" | "rules" | "tokens" | "pairing-codes";
 /**
  * The JSON object in one data: line of GET /api/v1/stream. Clients ignore types they don't know.
  */
@@ -286,6 +292,52 @@ export interface ActiveRule {
   definition: {
     [k: string]: unknown;
   };
+}
+/**
+ * An app's token, as GET /api/v1/tokens lists it. The secret itself is never shown again after pairing: prefix is its kind and first 4 hex characters.
+ */
+export interface Token {
+  id: string;
+  /**
+   * The app the token acts for.
+   */
+  app: string;
+  /**
+   * The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a.
+   */
+  prefix: string;
+  scopes: Scopes;
+  createdAt: Timestamp;
+  /**
+   * When the token last authenticated a request, to the minute; null until it has.
+   */
+  lastUsedAt: Timestamp | null;
+}
+/**
+ * GET /api/v1/tokens: the active app tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.
+ */
+export interface TokenList {
+  tokens: Token[];
+}
+/**
+ * POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token. It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. A used code names the app it paired and the token it created.
+ */
+export interface PairingCode {
+  id: string;
+  /**
+   * The code itself, such as KPL-7Q4-M2X.
+   */
+  code?: string;
+  scopes: Scopes;
+  createdAt: Timestamp;
+  expiresAt: Timestamp;
+  /**
+   * On the hub's clock when it answered. A used code stays used after it expires.
+   */
+  status: "active" | "used" | "expired";
+  usedAt?: Timestamp;
+  app?: string;
+  tokenId?: string;
 }
 /**
  * Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.

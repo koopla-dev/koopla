@@ -131,6 +131,50 @@ class Hub {
     this.token = token[1];
   }
 
+  /** Calls the API with the operator token, or with another token. */
+  async api(
+    method: string,
+    path: string,
+    body?: unknown,
+    token = this.token,
+  ): Promise<Response> {
+    return fetch(`${this.base}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  }
+
+  /** Creates a code and exchanges it as koopla pair does; returns the token. */
+  async pair(manifest: unknown): Promise<{ secret: string; id: string }> {
+    const created = (await (
+      await this.api("POST", "/api/v1/pairing-codes", {})
+    ).json()) as { code: string };
+    return this.exchange(created.code, manifest);
+  }
+
+  /** POST /api/v1/pairings, which needs no credential. */
+  async exchange(
+    code: string,
+    manifest: unknown,
+  ): Promise<{ secret: string; id: string }> {
+    const res = await fetch(`${this.base}/api/v1/pairings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, manifest }),
+    });
+    if (res.status !== 201)
+      throw new Error(`pair: ${String(res.status)} ${await res.text()}`);
+    const body = (await res.json()) as {
+      secret: string;
+      token: { id: string };
+    };
+    return { secret: body.secret, id: body.token.id };
+  }
+
   async publish(manifest: unknown): Promise<void> {
     const res = await fetch(`${this.base}/api/v1/manifests`, {
       method: "POST",
@@ -193,11 +237,28 @@ interface AxeResult {
   violations: { id: string; impact: string; nodes: { target: string[] }[] }[];
 }
 
+/**
+ * The Settings code box's KPL-•••-••• placeholder: aria-hidden and
+ * decorative, so exempt from contrast (BORG-438 spec §6, WCAG 1.4.3
+ * "incidental"). The report names it on every run.
+ */
+const DECORATIVE = [
+  'section[aria-labelledby="pair-heading"] p[aria-hidden="true"]',
+];
+
 /** axe-core on the whole page, colour contrast included. */
 async function axe(page: Page, label: string): Promise<number> {
   await page.evaluate(axeSource);
-  const result = await page.evaluate(() =>
-    (window as unknown as { axe: { run: () => Promise<AxeResult> } }).axe.run(),
+  const result = await page.evaluate(
+    (exclude) =>
+      (
+        window as unknown as {
+          axe: {
+            run: (context: unknown, options: unknown) => Promise<AxeResult>;
+          };
+        }
+      ).axe.run({ exclude: exclude.map((e) => [e]) }, {}),
+    DECORATIVE,
   );
   const found = result.violations.map(
     (v) =>
@@ -271,6 +332,208 @@ async function measure(page: Page, theme: string): Promise<number> {
   return off;
 }
 
+/**
+ * Settings › Pairing and tokens (BORG-438 spec §7): every state next to the
+ * artboard, axe on each, the two "Done when" checks against the real hub,
+ * and the keyboard walkthrough. Returns the number of axe violations.
+ */
+async function settings(
+  page: Page,
+  context: BrowserContext,
+  hub: Hub,
+  theme: string,
+  later: unknown,
+  shopSecret: string,
+): Promise<number> {
+  note(`\n### Settings, ${theme}`);
+  note(`  axe skips the decorative placeholder: ${DECORATIVE.join(", ")}`);
+  let violations = 0;
+  const card = page.getByRole("region", { name: "Pair a new app" });
+  const table = page.getByRole("table", { name: "App tokens" });
+  const create = card.getByRole("button", {
+    name: /^(Create pairing code|New code)$/,
+  });
+
+  await page.goto(`${hub.base}/settings`);
+  await table.getByText("forms").waitFor();
+  note(`  /settings opens ${page.url().replace(hub.base, "")}`);
+  await page.evaluate(() => document.fonts.ready);
+  await shot(page, `settings-no-code-${theme}`);
+  violations += await axe(page, `settings no code ${theme}`);
+
+  await create.click();
+  await card
+    .getByText(/^KPL-[A-Z2-9]{3}-/)
+    .first()
+    .waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, `settings-active-${theme}`);
+  violations += await axe(page, `settings active code ${theme}`);
+  await sideBySide(
+    context,
+    `settings-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, active code and 6 tokens`,
+      join(out, `settings-active-${theme}.png`),
+    ],
+    [
+      "Artboard (dark only)",
+      join(root, "design/artboards/dashboard/settings.png"),
+    ],
+  );
+  if (theme !== "dark") return violations;
+
+  // The table keeps its semantics in Chrome with grid rows.
+  const headers = await table.getByRole("columnheader").allTextContents();
+  const rows = await table.getByRole("row").count();
+  note(
+    `  table in Chrome: ${String(rows)} rows, headers ${JSON.stringify(headers)}`,
+  );
+
+  note(
+    "\n#### Done when: a code from the dashboard pairs, and the list shows it",
+  );
+  const code =
+    (await card
+      .getByText(/^KPL-[A-Z2-9]{3}-/)
+      .first()
+      .textContent()) ?? "";
+  await hub.exchange(code, later);
+  await card.getByText(/Used by field-notes at/).waitFor({ timeout: 5_000 });
+  await table
+    .getByText("field-notes", { exact: true })
+    .waitFor({ timeout: 5_000 });
+  note(
+    `  exchanged ${code} through POST /api/v1/pairings: the card says used and the list shows field-notes, with no reload`,
+  );
+  await shot(page, `settings-used-${theme}`);
+
+  note("\n#### Done when: a revoked token fails its next request");
+  const before = await hub.api(
+    "GET",
+    "/api/v1/call-keys",
+    undefined,
+    shopSecret,
+  );
+  note(`  a request with shop's token before: ${String(before.status)}`);
+  await table.getByRole("button", { name: /^Revoke token for shop/ }).click();
+  await page.getByRole("button", { name: "Cancel" }).waitFor();
+  await shot(page, `settings-confirm-${theme}`);
+  violations += await axe(page, `settings confirmation row ${theme}`);
+  note(`  confirmation open, focus ${await focused(page)}`);
+  await page.getByRole("button", { name: "Revoke token", exact: true }).click();
+  await table.getByText("Revoked just now").waitFor();
+  await page.waitForTimeout(300);
+  note(`  revoked, focus ${await focused(page)}`);
+  await shot(page, `settings-revoked-${theme}`);
+  violations += await axe(page, `settings revoked row ${theme}`);
+  const after = await hub.api(
+    "GET",
+    "/api/v1/call-keys",
+    undefined,
+    shopSecret,
+  );
+  note(
+    `  the next request with it: ${String(after.status)}${after.status === 401 ? "" : " ✗"}`,
+  );
+  if (after.status !== 401) violations++;
+
+  note("\n#### Expired, with the browser's clock moved on");
+  const clockPage = await context.newPage();
+  await clockPage.clock.install();
+  await clockPage.goto(`${hub.base}/settings/pairing`);
+  const clockCard = clockPage.getByRole("region", { name: "Pair a new app" });
+  await clockCard.getByRole("button", { name: "Create pairing code" }).click();
+  await clockCard
+    .getByText(/^KPL-[A-Z2-9]{3}-/)
+    .first()
+    .waitFor();
+  await clockPage.clock.runFor(9 * 60_000 + 1_000);
+  await clockCard.getByText("0:59").waitFor();
+  note(
+    `  at 0:59 the live region says "${(await clockPage.getByRole("status").last().textContent()) ?? ""}"`,
+  );
+  await clockPage.clock.runFor(60_000);
+  await clockCard.getByText("Expired. Create a new code.").waitFor();
+  await clockPage.evaluate(() => document.fonts.ready);
+  // The card only: ten fake minutes also drop the stream, and the banner's
+  // entrance animation stays paused on the fake clock.
+  await clockCard.screenshot({
+    path: join(out, `settings-expired-${theme}.png`),
+  });
+  note(`  screenshot settings-expired-${theme}.png`);
+  await clockPage.close();
+
+  note("\n#### Empty, error and loading, with the token list stubbed");
+  const stub = async (name: string, answer: Parameters<Page["route"]>[1]) => {
+    await page.route("**/api/v1/tokens", answer);
+    await page.reload();
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await page.waitForTimeout(name === "error" ? 1_800 : 500);
+    await page.evaluate(() => document.fonts.ready);
+    await shot(page, `settings-${name}-${theme}`);
+    if (name !== "loading")
+      violations += await axe(page, `settings ${name} ${theme}`);
+    await page.unroute("**/api/v1/tokens");
+  };
+  await stub("empty", (route) => route.fulfill({ json: { tokens: [] } }));
+  await stub("error", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/problem+json",
+      body: JSON.stringify({
+        type: "https://koopla.dev/docs/errors/internal",
+        title: "Internal error",
+        status: 500,
+        detail: "The database can't be read.",
+        code: "internal",
+      }),
+    }),
+  );
+  await stub("loading", () => undefined);
+
+  note("\n#### 390px wide");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${hub.base}/settings/pairing`);
+  await table.getByText("invoicer").first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({
+    path: join(out, `settings-390-${theme}.png`),
+    fullPage: true,
+  });
+  note(`  screenshot settings-390-${theme}.png`);
+  violations += await axe(page, `settings 390px ${theme}`);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const scroll = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    const ok = scroll <= width;
+    if (!ok) violations++;
+    note(
+      `  reflow at ${String(width)}px: page is ${String(scroll)}px wide${ok ? "" : " ✗"}`,
+    );
+  }
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+
+  note("\n#### Keyboard walkthrough");
+  await page.goto(`${hub.base}/settings/pairing`);
+  await table.getByText("invoicer").first().waitFor();
+  await create.click();
+  await card
+    .getByText(/^KPL-[A-Z2-9]{3}-/)
+    .first()
+    .waitFor();
+  note(`  after Create pairing code, focus ${await focused(page)}`);
+  await page.getByRole("link", { name: "Pairing and tokens" }).focus();
+  note(`  start → ${await focused(page)}`);
+  for (let i = 0; i < 7; i++) {
+    await page.keyboard.press("Tab");
+    note(`  Tab → ${await focused(page)}`);
+  }
+  return violations;
+}
+
 async function main() {
   if (process.env["SKIP_BUILD"] === undefined) {
     const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
@@ -296,6 +559,24 @@ async function main() {
     await hub.publish(fixture(name));
   }
   await hub.publish({ ...fixture("minimal.json"), app: LONG_APP });
+
+  // Six tokens, as on the Settings artboard: invoicer is paired twice, as
+  // from a second machine, and one token has been used.
+  const paired = [];
+  for (const name of [
+    "invoicer.json",
+    "invoicer.json",
+    "shop.json",
+    "minimal.json",
+    "mcp-server.json",
+    "forms.json",
+  ]) {
+    paired.push(await hub.pair(fixture(name)));
+  }
+  const shopToken = paired[2];
+  if (shopToken === undefined) throw new Error("no shop token");
+  await hub.api("GET", "/api/v1/call-keys", undefined, shopToken.secret);
+  const later = { ...fixture("minimal.json"), app: "field-notes" };
 
   const browser = await chromium.launch({ executablePath: findChrome() });
   let violations = 0;
@@ -404,6 +685,15 @@ async function main() {
         await page.goto(`${hub.base}/`);
         await page.getByRole("heading", { level: 1 }).waitFor();
       }
+
+      violations += await settings(
+        page,
+        context,
+        hub,
+        theme,
+        later,
+        shopToken.secret,
+      );
 
       note("\n### Palette");
       await page.keyboard.press(paletteKey);

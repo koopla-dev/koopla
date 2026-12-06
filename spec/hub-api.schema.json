@@ -521,9 +521,135 @@
         }
       }
     },
+    "Scopes": {
+      "description": "The scopes a token or pairing code grants, sorted and without duplicates. Each is area:verb, or area:verb:app for one that names another app.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]+:[a-z]+(:[^:\\s]+)?$"
+      }
+    },
+    "Token": {
+      "description": "An app's token, as GET /api/v1/tokens lists it. The secret itself is never shown again after pairing: prefix is its kind and first 4 hex characters.",
+      "type": "object",
+      "required": ["id", "app", "prefix", "scopes", "createdAt", "lastUsedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^tok_[0-9a-f]{16}$"
+        },
+        "app": {
+          "description": "The app the token acts for.",
+          "type": "string"
+        },
+        "prefix": {
+          "description": "The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a.",
+          "type": "string",
+          "pattern": "^kpl_[a-z]+_[0-9a-f]{4}$"
+        },
+        "scopes": {
+          "$ref": "#/$defs/Scopes"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "lastUsedAt": {
+          "description": "When the token last authenticated a request, to the minute; null until it has.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "TokenList": {
+      "description": "GET /api/v1/tokens: the active app tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.",
+      "type": "object",
+      "required": ["tokens"],
+      "additionalProperties": false,
+      "properties": {
+        "tokens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Token"
+          }
+        }
+      }
+    },
+    "PairingCode": {
+      "description": "POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token. It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. A used code names the app it paired and the token it created.",
+      "type": "object",
+      "required": ["id", "scopes", "createdAt", "expiresAt", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^pc_[0-9a-f]{16}$"
+        },
+        "code": {
+          "description": "The code itself, such as KPL-7Q4-M2X.",
+          "type": "string",
+          "pattern": "^KPL-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{3}-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{3}$"
+        },
+        "scopes": {
+          "$ref": "#/$defs/Scopes"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "status": {
+          "description": "On the hub's clock when it answered. A used code stays used after it expires.",
+          "enum": ["active", "used", "expired"]
+        },
+        "usedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "app": {
+          "type": "string"
+        },
+        "tokenId": {
+          "$ref": "#/$defs/Token/properties/id"
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "used"
+          }
+        }
+      },
+      "then": {
+        "required": ["usedAt", "app", "tokenId"]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["usedAt"]
+            },
+            {
+              "required": ["app"]
+            },
+            {
+              "required": ["tokenId"]
+            }
+          ]
+        }
+      }
+    },
     "Topic": {
       "description": "A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.",
-      "enum": ["apps", "rules"]
+      "enum": ["apps", "rules", "tokens", "pairing-codes"]
     },
     "HubMessage": {
       "description": "Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.",
