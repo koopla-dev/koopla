@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { appsQuery } from "../api/queries.js";
+import { useHubStatus } from "../live/live.js";
 import { useTheme, type ThemeChoice } from "../theme/theme.js";
 import { Dot } from "../ui/Dot.js";
 import { Icon } from "../ui/Icon.js";
@@ -111,7 +112,8 @@ interface CommandPaletteProps {
  */
 export function CommandPalette({ pages, onClose }: CommandPaletteProps) {
   const navigate = useNavigate();
-  const apps = useQuery(appsQuery);
+  const signedOut = useHubStatus().phase === "signedOut";
+  const apps = useQuery({ ...appsQuery, enabled: !signedOut });
   const [theme, setTheme] = useTheme();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -139,7 +141,13 @@ export function CommandPalette({ pages, onClose }: CommandPaletteProps) {
     }));
 
     const appRows: Row[] = [];
-    if (apps.isPending) {
+    if (signedOut) {
+      appRows.push({
+        kind: "note",
+        key: "apps-signed-out",
+        content: "Sign in to search apps and rules.",
+      });
+    } else if (apps.isPending) {
       appRows.push({
         kind: "note",
         key: "apps-loading",
@@ -220,7 +228,7 @@ export function CommandPalette({ pages, onClose }: CommandPaletteProps) {
       { key: "theme", label: "Theme", rows: filter(themeRows, q) },
     ];
     return out.filter((g) => g.rows.length > 0);
-  }, [pages, apps, q, query, theme, setTheme, navigate]);
+  }, [pages, apps, signedOut, q, query, theme, setTheme, navigate]);
 
   const options = groups.flatMap((g) =>
     g.rows.filter((r): r is Option => r.kind === "option"),

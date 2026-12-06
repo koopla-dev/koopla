@@ -5,7 +5,8 @@ import { Dot } from "../ui/Dot.js";
 import { Icon } from "../ui/Icon.js";
 import { hoursMinutesSeconds } from "./time.js";
 
-type BannerState = "hidden" | "reconnecting" | "lost" | "offline" | "restored";
+type BannerState =
+  "hidden" | "reconnecting" | "lost" | "offline" | "restored" | "signedOut";
 
 export function bannerState(status: HubStatus): BannerState {
   if (status.browserOffline) return "offline";
@@ -16,8 +17,10 @@ export function bannerState(status: HubStatus): BannerState {
       return "lost";
     case "online":
       return status.restored ? "restored" : "hidden";
+    case "signedOut":
+      // A first visit is not an ending: only a session that ended says so.
+      return status.sessionEnded ? "signedOut" : "hidden";
     case "connecting":
-    case "unauthorized":
       return "hidden";
   }
 }
@@ -33,6 +36,8 @@ function announcement(state: BannerState, hub: string): string {
       return "You're offline";
     case "restored":
       return "Back online";
+    case "signedOut":
+      return `Signed out of ${hub}`;
     case "hidden":
       return "";
   }
@@ -60,7 +65,8 @@ function NextTry({ at }: { at: number }) {
 /**
  * The reconnect banner (spec §3): the first child of main, above the page
  * header. It never takes focus. One polite live region announces only its
- * changes of state; the countdown is hidden from screen readers.
+ * changes of state; the countdown is hidden from screen readers. The same
+ * slot says when a session ended (BORG-445 sign-in spec §4).
  */
 export function ReconnectBanner() {
   const status = useHubStatus();
@@ -129,6 +135,14 @@ export function ReconnectBanner() {
           </span>
           <Text title="You're offline.">
             Koopla reconnects when your network is back.
+          </Text>
+        </Banner>
+      )}
+      {state === "signedOut" && (
+        <Banner tone="neutral">
+          <Text title={`Signed out of ${hub}.`}>
+            Your session ended or the operator token was reset. Sign in to pick
+            up where you left off.
           </Text>
         </Banner>
       )}

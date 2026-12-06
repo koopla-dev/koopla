@@ -38,6 +38,10 @@ const sessionCookie = "koopla_session"
 // defaultKeepAlive is how often an idle stream sends a comment.
 const defaultKeepAlive = 15 * time.Second
 
+// defaultReauthenticate is how often an open stream checks that its
+// credential still works (ADR-0007 §7: at least every 5 seconds).
+const defaultReauthenticate = 5 * time.Second
+
 // Config is what the API serves.
 type Config struct {
 	Registry *core.Registry
@@ -51,7 +55,10 @@ type Config struct {
 	// KeepAlive is how often an idle stream sends a comment. Zero means 15
 	// seconds.
 	KeepAlive time.Duration
-	Log       *slog.Logger
+	// Reauthenticate is how often an open stream checks its credential, and
+	// closes once it stops working. Zero means 5 seconds.
+	Reauthenticate time.Duration
+	Log            *slog.Logger
 }
 
 type api struct {
@@ -61,6 +68,7 @@ type api struct {
 	monitor       *core.Monitor
 	name, version string
 	keepAlive     time.Duration
+	reauth        time.Duration
 	log           *slog.Logger
 }
 
@@ -80,6 +88,7 @@ func New(cfg Config) http.Handler {
 		name:      cfg.Name,
 		version:   cfg.Version,
 		keepAlive: cmp.Or(cfg.KeepAlive, defaultKeepAlive),
+		reauth:    cmp.Or(cfg.Reauthenticate, defaultReauthenticate),
 		log:       cfg.Log,
 	}
 	mux := http.NewServeMux()

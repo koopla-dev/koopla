@@ -27,6 +27,15 @@ export const online: HubStatus = {
   attempting: false,
   browserOffline: false,
   restored: false,
+  settled: true,
+  sessionEnded: false,
+};
+
+/** A fresh browser: the hub refused the first attempt. */
+export const signedOut: Partial<HubStatus> = {
+  phase: "signedOut",
+  hub: undefined,
+  lastReceivedAt: undefined,
 };
 
 /** A connection whose status the test sets. */
@@ -34,6 +43,11 @@ export class FakeLive implements Live {
   private status: HubStatus;
   private readonly listeners = new Set<() => void>();
   readonly retryNow: Mock<() => void> = vi.fn();
+  readonly recheck: Mock<() => void> = vi.fn();
+  /** Signing in connects again, as the real connection does. */
+  readonly signedIn: Mock<() => void> = vi.fn(() => {
+    this.set({ phase: "connecting", sessionEnded: false });
+  });
 
   constructor(status: HubStatus) {
     this.status = status;
@@ -80,6 +94,8 @@ interface Options {
   status?: Partial<HubStatus>;
   /** The app list, or "loading" to leave it loading, or an Error to fail. */
   apps?: App[] | Error | "loading";
+  /** How POST /api/v1/session answers. Unset, it never answers. */
+  session?: () => Promise<Response>;
 }
 
 interface Rendered {
@@ -88,31 +104,37 @@ interface Rendered {
   live: FakeLive;
   router: AnyRouter;
   queryClient: QueryClient;
-  fetch: Mock<() => Promise<Response>>;
+  fetch: Mock<
+    (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+  >;
 }
 
-/** Renders the dashboard at path and waits for the page's heading. */
+/** Renders the dashboard at path and waits for the page's heading, if any. */
 export async function renderDashboard({
   path = "/",
   status,
   apps = [],
+  session,
 }: Options = {}): Promise<Rendered> {
   const live = new FakeLive({ ...online, ...status });
   const queryClient = newQueryClient();
   // Nothing here talks to a hub: a list the test didn't fill stays loading,
   // or fails when asked to.
-  const fetch = vi.fn((): Promise<Response> =>
-    apps instanceof Error
-      ? Promise.resolve(
-          new Response(
-            JSON.stringify({ code: "internal", title: "x", status: 500 }),
-            {
-              status: 500,
-              headers: { "Content-Type": "application/problem+json" },
-            },
-          ),
-        )
-      : new Promise<Response>(() => undefined),
+  const fetch = vi.fn(
+    (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+      session && input === "/api/v1/session" && init?.method === "POST"
+        ? session()
+        : apps instanceof Error
+          ? Promise.resolve(
+              new Response(
+                JSON.stringify({ code: "internal", title: "x", status: 500 }),
+                {
+                  status: 500,
+                  headers: { "Content-Type": "application/problem+json" },
+                },
+              ),
+            )
+          : new Promise<Response>(() => undefined),
   );
   vi.stubGlobal("fetch", fetch);
   if (Array.isArray(apps)) queryClient.setQueryData(queryKeys.apps, apps);
@@ -124,7 +146,9 @@ export async function renderDashboard({
       </LiveProvider>
     </QueryClientProvider>,
   );
-  await screen.findByRole("heading", { level: 1 });
+  // Main stays empty until the first attempt settles.
+  if (status?.settled !== false)
+    await screen.findByRole("heading", { level: 1 });
   return {
     container: view.container,
     unmount: view.unmount,

@@ -1,6 +1,6 @@
 # dashboard/: guide for coding agents
 
-`@koopla/dashboard`: the hub's web UI, in React, Vite and Tailwind 4. AGPL-3.0, private, and shipped inside the hub binary. Today it has the shell (sidebar, hub card, navigation, reconnect banner, ⌘K palette, light and dark themes) with a placeholder for every page, built to the BORG-403 shell spec.
+`@koopla/dashboard`: the hub's web UI, in React, Vite and Tailwind 4. AGPL-3.0, private, and shipped inside the hub binary. Today it has the shell (sidebar, hub card, navigation, reconnect banner, ⌘K palette, light and dark themes) with a placeholder for every page, built to the BORG-403 shell spec, and sign-in: while signed out, main shows the sign-in panel in place of the page (BORG-445 spec).
 
 ## Commands
 
@@ -26,7 +26,8 @@ make check                               # before you push
 - [ADR-0008](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md) sets how the hub serves the build, the live stream, the folder layout and its import rules, routing and data fetching, the light theme, and where sizes that aren't tokens live. Read it before you add code.
 - The target is WCAG 2.1 AA. Each page's design spec from the Designer covers its states (empty, loading, error, long or odd data) and keyboard use.
 - Tests query by role and accessible name with Testing Library. `test/render.tsx` renders the whole dashboard at a path with a fake connection and app list.
-- `pnpm e2e` needs Google Chrome installed; set `CHROME` to another binary or `SKIP_BUILD=1` to reuse `bin/koopla-hub`. It runs locally only, not in CI. Its output is ignored by git.
+- Sign-in trades the operator token for the session cookie (`createSession`, ADR-0007 §3); the token never outlives that request. `live/` owns whether the dashboard is signed in: the stream's `401` or `403`, and any API `401`, set the `signedOut` phase.
+- `pnpm e2e` starts each theme in a fresh browser and signs in through the panel. It needs Google Chrome installed; set `CHROME` to another binary or `SKIP_BUILD=1` to reuse `bin/koopla-hub`. It runs locally only, not in CI. Its output is ignored by git.
 
 ## Designs
 
@@ -46,3 +47,9 @@ Tokens: `design/tokens.json`. Each PNG shows its artboard's first state. Tabs, f
 | Settings                | `design/artboards/dashboard/settings.png`               | `design/source/Settings.dc.html`              |
 | Settings, Members       | `design/artboards/dashboard/settings-members.png`       | `design/source/SettingsMembers.dc.html`       |
 | Settings, Notifications | `design/artboards/dashboard/settings-notifications.png` | `design/source/SettingsNotifications.dc.html` |
+
+Screens without a board are specified in `design/specs/` ("Specs without a board" in [`design/README.md`](../design/README.md)):
+
+| Screen                              | Spec                                |
+| ----------------------------------- | ----------------------------------- |
+| Sign-in and the signed-out hub card | `design/specs/dashboard-sign-in.md` |

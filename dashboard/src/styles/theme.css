@@ -11,6 +11,7 @@
   --width-sidebar: 220px; /* Dashboard.dc.html aside; spec §1 */
   --width-search: 210px; /* Dashboard.dc.html header search; spec §4 */
   --width-palette: 560px; /* spec §4 */
+  --width-sign-in: 480px; /* BORG-445 sign-in spec §3 */
   --height-field: 38px; /* Dashboard.dc.html header search and buttons */
   --height-control: 30px; /* Dashboard.dc.html Pause; spec §3 Retry */
   --height-palette-input: 48px; /* spec §4 input row */
@@ -105,6 +106,28 @@
     color-mix(in srgb, var(--color-base-black) var(--opacity-30), transparent),
     color-mix(in srgb, var(--color-base-black) var(--opacity-AA), transparent)
   );
+}
+
+/* The canvas's .btn motion on primary buttons (Settings.dc.html, BORG-445
+ * sign-in spec §3): lifts 1px on hover and presses on click. No movement
+ * under reduced motion. */
+@utility btn-lift {
+  transition:
+    transform var(--duration-150),
+    filter var(--duration-200);
+  &:hover:enabled {
+    transform: translateY(-1px);
+    filter: brightness(1.1);
+  }
+  &:active:enabled {
+    transform: translateY(1px) scale(0.98);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:hover:enabled,
+    &:active:enabled {
+      transform: none;
+    }
+  }
 }
 
 /* The current nav item's tint disappears under forced colours (spec §6). */

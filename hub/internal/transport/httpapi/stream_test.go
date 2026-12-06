@@ -203,6 +203,42 @@ func TestStreamEndsWhenTheFeedCloses(t *testing.T) {
 	}
 }
 
+// TestStreamEndsWhenTheCredentialStopsWorking checks ADR-0007 §7: an open
+// stream re-authenticates and closes once its credential is revoked, here by
+// a reset of the operator token, so the dashboard goes back to sign-in.
+func TestStreamEndsWhenTheCredentialStopsWorking(t *testing.T) {
+	t.Parallel()
+	env := newEnv(t)
+	handler := httpapi.New(httpapi.Config{
+		Registry:       core.NewRegistry(failingStore{}, env.feed, env.clock.Now),
+		Access:         env.access,
+		Feed:           env.feed,
+		Monitor:        env.monitor,
+		Name:           "hub.local",
+		Version:        "0.1.0",
+		KeepAlive:      time.Hour,
+		Reauthenticate: 10 * time.Millisecond,
+		Log:            slog.New(slog.DiscardHandler),
+	})
+	s := openStream(t, handler, env.operator)
+	s.data()
+
+	// A stream whose credential still works stays open.
+	stillOpen := time.After(50 * time.Millisecond)
+	select {
+	case line, ok := <-s.lines:
+		t.Fatalf("got %q (open %t) while the credential works, want nothing", line, ok)
+	case <-stillOpen:
+	}
+
+	if _, err := env.access.ResetOperator(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.line(); got != "" {
+		t.Errorf("got %q after the reset, want the end of the stream", got)
+	}
+}
+
 func TestStreamOnlyAnswersGet(t *testing.T) {
 	t.Parallel()
 	env := newEnv(t)
