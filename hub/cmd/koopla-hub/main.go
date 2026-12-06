@@ -1,8 +1,9 @@
 // Command koopla-hub runs the Koopla hub.
 //
 // It is the one package that wires the hub's adapters together (ADR-0001 §2,
-// ADR-0005 §8): it opens the store, which runs its migrations, builds the
-// registry and serves the HTTP API until SIGINT or SIGTERM.
+// ADR-0005 §8, ADR-0007 §1): it opens the store, which runs its migrations,
+// builds the registry, the feed and the health monitor, and serves the HTTP
+// API under /api/ and the dashboard at / until SIGINT or SIGTERM.
 package main
 
 import (
@@ -16,10 +17,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
+	"github.com/koopla-dev/koopla/hub/internal/dashboard"
 	"github.com/koopla-dev/koopla/hub/internal/store/sqlite"
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 )
@@ -27,8 +30,18 @@ import (
 // version is set at release time with -ldflags "-X main.version=...".
 var version = "dev"
 
-// shutdownTimeout is how long in-flight requests get to finish on shutdown.
-const shutdownTimeout = 10 * time.Second
+const (
+	// shutdownTimeout is how long in-flight requests get to finish on
+	// shutdown.
+	shutdownTimeout = 10 * time.Second
+	// checkEvery is how often the monitor checks health and presence.
+	checkEvery = 5 * time.Second
+)
+
+// config is what the flags set.
+type config struct {
+	listen, dbPath, name string
+}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -47,6 +60,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// authentication.
 	listen := flags.String("listen", "127.0.0.1:7400", "the address the hub serves its API on")
 	dbPath := flags.String("db", "koopla-hub.db", "the SQLite database file; created when missing")
+	name := flags.String("name", defaultName(), "the hub's name, as the dashboard shows it")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -66,37 +80,68 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 
 	log := slog.New(slog.NewTextHandler(stderr, nil))
-	if err := serve(ctx, log, *listen, *dbPath); err != nil {
+	if err := serve(ctx, log, config{listen: *listen, dbPath: *dbPath, name: *name}); err != nil {
 		log.Error("koopla-hub stopped", "error", err)
 		return 1
 	}
 	return 0
 }
 
-func serve(ctx context.Context, log *slog.Logger, listen, dbPath string) (err error) {
-	store, err := sqlite.Open(ctx, dbPath)
+// defaultName is the machine's host name, or koopla-hub if it can't be read.
+func defaultName() string {
+	if host, err := os.Hostname(); err == nil && host != "" {
+		return host
+	}
+	return "koopla-hub"
+}
+
+func serve(ctx context.Context, log *slog.Logger, cfg config) (err error) {
+	store, err := sqlite.Open(ctx, cfg.dbPath)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, store.Close()) }()
 
 	now := func() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+	feed := core.NewFeed()
+	monitor := core.NewMonitor(store, feed, now, log)
+	monitor.Check(ctx)
+	monitorCtx, stopMonitor := context.WithCancel(ctx)
+	var monitoring sync.WaitGroup
+	monitoring.Go(func() { monitor.Run(monitorCtx, checkEvery) })
+	// The monitor reads the store, so it stops before the store closes.
+	defer func() {
+		stopMonitor()
+		monitoring.Wait()
+	}()
+
 	mux := http.NewServeMux()
-	mux.Handle("/api/", httpapi.New(core.NewRegistry(store, now), log))
+	mux.Handle("/api/", httpapi.New(httpapi.Config{
+		Registry: core.NewRegistry(store, feed, now),
+		Feed:     feed,
+		Monitor:  monitor,
+		Name:     cfg.name,
+		Version:  version,
+		Log:      log,
+	}))
+	mux.Handle("/", dashboard.New(dashboard.Files()))
 
 	var lc net.ListenConfig
-	ln, err := lc.Listen(ctx, "tcp", listen)
+	ln, err := lc.Listen(ctx, "tcp", cfg.listen)
 	if err != nil {
 		return err
 	}
+	// No WriteTimeout: it would cut the stream (ADR-0007 §3).
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
+	// Shutdown waits for open requests, and a stream never ends by itself.
+	srv.RegisterOnShutdown(feed.Close)
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
-	log.Info("koopla-hub listening", "version", version, "addr", ln.Addr().String(), "db", dbPath)
+	log.Info("koopla-hub listening", "version", version, "addr", ln.Addr().String(), "db", cfg.dbPath, "name", cfg.name)
 
 	select {
 	case err := <-served:

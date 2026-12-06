@@ -1,0 +1,16 @@
+200 OK
+Content-Type: application/json
+
+{
+  "name": "hub.local",
+  "version": "0.1.0",
+  "health": {
+    "status": "ok",
+    "checks": [
+      {
+        "name": "store",
+        "status": "ok"
+      }
+    ]
+  }
+}

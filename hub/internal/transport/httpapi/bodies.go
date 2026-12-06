@@ -10,8 +10,9 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The response bodies of ADR-0005 §7. Golden tests pin them until they move
-// into a JSON Schema in spec/ (BORG-398 or BORG-401).
+// The response bodies of ADR-0005 §7 and ADR-0007 §3–4. Each is a definition
+// in spec/hub-api.schema.json; the golden tests pin them and check each one
+// against the schema.
 
 type appList struct {
 	Apps []appBody `json:"apps"`
@@ -51,6 +52,52 @@ type manifestDetail struct {
 	manifestSummary
 	// Manifest is the canonical document, sent as it is stored.
 	Manifest json.RawMessage `json:"manifest"`
+}
+
+type hubBody struct {
+	Name    string     `json:"name"`
+	Version string     `json:"version"`
+	Health  healthBody `json:"health"`
+}
+
+type healthBody struct {
+	Status string      `json:"status"` // "ok" or "degraded"
+	Checks []checkBody `json:"checks"`
+}
+
+type checkBody struct {
+	Name   string `json:"name"`
+	Status string `json:"status"` // "ok" or "failing"
+	Detail string `json:"detail,omitempty"`
+	Since  string `json:"since,omitempty"`
+}
+
+// The messages of GET /api/v1/stream.
+
+type hubMessage struct {
+	Type string  `json:"type"` // "hub"
+	Hub  hubBody `json:"hub"`
+}
+
+type invalidateMessage struct {
+	Type   string   `json:"type"` // "invalidate"
+	Topics []string `json:"topics"`
+}
+
+func hub(name, version string, h core.Health) hubBody {
+	status := "ok"
+	if h.Degraded() {
+		status = "degraded"
+	}
+	checks := make([]checkBody, 0, len(h.Checks))
+	for _, c := range h.Checks {
+		body := checkBody{Name: c.Name, Status: "ok"}
+		if c.Failing {
+			body.Status, body.Detail, body.Since = "failing", c.Detail, timestamp(c.Since)
+		}
+		checks = append(checks, body)
+	}
+	return hubBody{Name: name, Version: version, Health: healthBody{Status: status, Checks: checks}}
 }
 
 func app(s core.AppStatus) appBody {

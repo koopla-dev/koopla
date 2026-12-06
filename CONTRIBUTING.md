@@ -20,7 +20,7 @@ On Windows, use WSL.
 | ------------------ | ------------------------------------------------------------------- |
 | `make`             | `install`, `build`, `test` and `conformance`: builds and tests all  |
 | `make install`     | `pnpm install --frozen-lockfile`                                    |
-| `make build`       | `tsc -b`, the dashboard build, `go build` and `bin/koopla-hub`      |
+| `make build`       | `tsc -b`, the dashboard build, `go build`, the hub with it embedded |
 | `make test`        | Unit tests for every package, without conformance                   |
 | `make conformance` | The conformance suites, which run against `spec/fixtures`           |
 | `make lint`        | golangci-lint, `tsc -b`, ESLint, Prettier and `check-todos.sh`      |

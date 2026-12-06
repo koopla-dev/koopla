@@ -57,7 +57,15 @@ func TestRunDefaults(t *testing.T) {
 
 	var stderr bytes.Buffer
 	run(t.Context(), []string{"--help"}, io.Discard, &stderr)
-	for _, want := range []string{`-listen string`, `(default "127.0.0.1:7400")`, `-db string`, `(default "koopla-hub.db")`} {
+	host, err := os.Hostname()
+	if err != nil {
+		host = "koopla-hub"
+	}
+	for _, want := range []string{
+		`-listen string`, `(default "127.0.0.1:7400")`,
+		`-db string`, `(default "koopla-hub.db")`,
+		`-name string`, `(default "` + host + `")`,
+	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("--help does not show %s:\n%s", want, stderr.String())
 		}
@@ -65,7 +73,8 @@ func TestRunDefaults(t *testing.T) {
 }
 
 // TestRunServes starts the hub on a free port, publishes a manifest, reads
-// it back, and stops the hub as SIGTERM would.
+// it back, checks the dashboard and the API are mounted apart, and stops the
+// hub as SIGTERM would while a stream is open.
 func TestRunServes(t *testing.T) {
 	t.Parallel()
 
@@ -75,7 +84,7 @@ func TestRunServes(t *testing.T) {
 	logs, logw := io.Pipe()
 	exit := make(chan int, 1)
 	go func() {
-		exit <- run(ctx, []string{"--listen", "127.0.0.1:0", "--db", db}, io.Discard, logw)
+		exit <- run(ctx, []string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, io.Discard, logw)
 		_ = logw.Close()
 	}()
 
@@ -99,14 +108,34 @@ func TestRunServes(t *testing.T) {
 		t.Errorf("read back: %d, want 200", code)
 	}
 
+	// An unknown API route keeps its JSON problem; it never reaches the
+	// dashboard.
+	if status, header, _ := fetch(t, base+"/api/nope"); status != http.StatusNotFound || header.Get("Content-Type") != "application/problem+json" {
+		t.Errorf("GET /api/nope: %d %s, want the not_found problem", status, header.Get("Content-Type"))
+	}
+	// A page is the dashboard's, built or not.
+	if status, header, _ := fetch(t, base+"/apps"); header.Get("Content-Security-Policy") == "" {
+		t.Errorf("GET /apps: %d without the dashboard's headers", status)
+	}
+	if _, _, body := fetch(t, base+"/api/v1/hub"); !strings.Contains(body, `"name":"hub.test"`) || !strings.Contains(body, `"status":"ok"`) {
+		t.Errorf("GET /api/v1/hub: %s, want the --name and a healthy store", body)
+	}
+
+	// Shutdown must not wait for an open stream.
+	stream := openStream(t, base+"/api/v1/stream")
+	defer func() { _ = stream.Close() }()
+	if first, err := bufio.NewReader(stream).ReadString('\n'); err != nil || !strings.HasPrefix(first, `data: {"type":"hub"`) {
+		t.Fatalf("the stream's first line: %q, %v", first, err)
+	}
+
 	cancel()
 	select {
 	case code := <-exit:
 		if code != 0 {
 			t.Errorf("run returned %d after shutdown, want 0", code)
 		}
-	case <-time.After(shutdownTimeout + 5*time.Second):
-		t.Fatal("the hub did not shut down")
+	case <-time.After(shutdownTimeout / 2):
+		t.Fatal("the hub did not shut down promptly with a stream open")
 	}
 	if _, err := os.Stat(db); err != nil {
 		t.Errorf("the database file: %v", err)
@@ -145,4 +174,35 @@ func request(t *testing.T, method, url, body string) int {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	return resp.StatusCode
+}
+
+// fetch GETs url and reads the whole response.
+func fetch(t *testing.T, url string) (status int, header http.Header, body string) {
+	t.Helper()
+	resp := openRequest(t, url)
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, resp.Header, string(raw)
+}
+
+// openStream GETs url and returns the body, still being written.
+func openStream(t *testing.T, url string) io.ReadCloser {
+	t.Helper()
+	return openRequest(t, url).Body
+}
+
+func openRequest(t *testing.T, url string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
 }

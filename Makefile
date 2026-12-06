@@ -17,10 +17,16 @@ all: install build test conformance
 install:
 	pnpm install --frozen-lockfile
 
-## build: typecheck and build every package, plus the hub binary in bin/.
+# The hub embeds the dashboard's build from here (ADR-0001 §6).
+DASHBOARD_EMBED := hub/internal/dashboard/dist
+
+## build: typecheck and build every package, plus the hub binary in bin/ with the dashboard embedded.
 build:
 	pnpm exec tsc -b
 	pnpm --filter @koopla/dashboard build
+	rm -rf $(DASHBOARD_EMBED)
+	cp -R dashboard/dist $(DASHBOARD_EMBED)
+	touch $(DASHBOARD_EMBED)/.gitkeep
 	go build ./...
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
 
@@ -67,5 +73,6 @@ check: lint all
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist
+	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist $(DASHBOARD_EMBED)
+	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

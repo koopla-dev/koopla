@@ -15,6 +15,7 @@ Run from the repo root.
 
 ```sh
 make build-spec                           # tsc -b spec: builds dist/, which the SDK and CLI conformance tests import
+pnpm --filter @koopla/spec generate       # regenerate src/types/ after changing a schema
 go test -race -shuffle=on ./spec/...      # Go unit and conformance tests
 pnpm --filter @koopla/spec test           # TS unit tests
 pnpm --filter @koopla/spec conformance    # TS conformance tests
@@ -29,11 +30,12 @@ make check                                # before you push
 - It imports nothing else in the repo, and every implementation depends on it. A change here reaches the hub, SDK and CLI in the same PR.
 - Apache-2.0, so it never imports AGPL code.
 - The JSON Schema validators stay inside the checker: `santhosh-tekuri/jsonschema` only in `validate/` (depguard), Ajv only in `src/`.
+- `src/types/` is generated from the schemas by `scripts/types.ts` and exported as `@koopla/spec/types` ([ADR-0003 §4](../docs/adr/0003-spec-layout-versioning-and-consumption.md#4-how-packages-use-the-spec)). Never edit it: change the schema and run `generate`. `test/types.test.ts` fails when it is stale.
 - The runner (`conformance/`, `@koopla/spec/conformance`) is test support. Production code imports the checker; only tests import the runner (depguard, ESLint).
 
 ## Changing the contract
 
-- A contract change is one PR that keeps the schema, the README prose, the fixtures and both checkers in agreement. A new error code also goes into the code tables in ADR-0004 §1 and `fixtures/README.md`.
+- A contract change is one PR that keeps the schema, the README prose, the fixtures, both checkers and the generated types in agreement. A new error code also goes into the code tables in ADR-0004 §1 and `fixtures/README.md`.
 - The Go and TypeScript checkers report the same `code` and `at` for every fixture. Run both conformance suites.
 - Every `json` block in `README.md` follows a `<!-- fixture: <path> -->` comment and equals that fixture; `spec_test.go` checks it.
 - Spec 0.1 is a draft and changes in place until the P3 release ([ADR-0003 §2](../docs/adr/0003-spec-layout-versioning-and-consumption.md#2-versioning)).

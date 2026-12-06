@@ -15,13 +15,15 @@ import (
 // Registry registers apps and keeps every manifest version they publish.
 type Registry struct {
 	store Store
+	feed  *Feed
 	now   func() time.Time
 }
 
-// NewRegistry returns a registry on store. now is the hub's clock; it returns
-// UTC truncated to milliseconds.
-func NewRegistry(store Store, now func() time.Time) *Registry {
-	return &Registry{store: store, now: now}
+// NewRegistry returns a registry on store that publishes changes to the app
+// list on feed. now is the hub's clock; it returns UTC truncated to
+// milliseconds.
+func NewRegistry(store Store, feed *Feed, now func() time.Time) *Registry {
+	return &Registry{store: store, feed: feed, now: now}
 }
 
 // Published is the outcome of a publish.
@@ -39,7 +41,9 @@ type AppStatus struct {
 }
 
 // Publish checks a manifest and stores it as a new version of its app. The
-// app becomes current at that version and is marked as seen.
+// app becomes current at that version and is marked as seen. When that
+// created a record or changed the app's current version, it publishes
+// TopicApps after the commit.
 //
 // Republishing a stored version with the same digest changes no record. With
 // a different digest it fails with a *domain.VersionConflictError. An invalid
@@ -53,10 +57,23 @@ func (r *Registry) Publish(ctx context.Context, doc []byte) (Published, error) {
 	}
 	now := r.now()
 
-	var out Published
+	var (
+		out     Published
+		changed bool
+	)
 	err = r.store.Update(ctx, func(tx Tx) error {
-		stored, err := tx.Manifest(ctx, m.App, m.Version.String())
+		app, err := tx.App(ctx, m.App)
 		var notFound *domain.NotFoundError
+		switch {
+		case err == nil:
+			changed = app.Current.String() != m.Version.String()
+		case errors.As(err, &notFound):
+			changed = true
+		default:
+			return err
+		}
+
+		stored, err := tx.Manifest(ctx, m.App, m.Version.String())
 		switch {
 		case err == nil:
 			if stored.Digest != m.Digest {
@@ -76,11 +93,15 @@ func (r *Registry) Publish(ctx context.Context, doc []byte) (Published, error) {
 	if err != nil {
 		return Published{}, err
 	}
+	if changed || out.Created {
+		r.feed.Publish(TopicApps)
+	}
 	return out, nil
 }
 
-// Heartbeat marks an app as seen. It fails with a *domain.NotFoundError for
-// an app that never published.
+// Heartbeat marks an app as seen. It publishes nothing: the Monitor notices
+// when that brings an app back online (ADR-0007 §3). It fails with a
+// *domain.NotFoundError for an app that never published.
 func (r *Registry) Heartbeat(ctx context.Context, id domain.AppID) error {
 	now := r.now()
 	return r.store.Update(ctx, func(tx Tx) error {

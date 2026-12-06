@@ -1,0 +1,18 @@
+200 OK
+Content-Type: application/json
+
+{
+  "name": "hub.local",
+  "version": "0.1.0",
+  "health": {
+    "status": "degraded",
+    "checks": [
+      {
+        "name": "store",
+        "status": "failing",
+        "detail": "The database can't be read.",
+        "since": "2026-12-06T15:20:15.091Z"
+      }
+    ]
+  }
+}

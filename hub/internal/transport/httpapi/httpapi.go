@@ -1,18 +1,21 @@
 // Package httpapi is the hub's own HTTP API under /api/v1: publish a
-// manifest, send a heartbeat, and read apps and their manifest versions
-// (ADR-0005 §7).
+// manifest, send a heartbeat, read apps and their manifest versions
+// (ADR-0005 §7), read the hub's name and health, and follow changes on a
+// Server-Sent Events stream (ADR-0007 §3, §4).
 //
-// Bodies are JSON with camelCase members. Errors are RFC 9457 problem
-// details with a stable "code".
+// Bodies are JSON with camelCase members, described by hub-api.schema.json
+// in spec/. Errors are RFC 9457 problem details with a stable "code".
 package httpapi
 
 import (
+	"cmp"
 	"errors"
 	"io"
 	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
 	"github.com/koopla-dev/koopla/hub/internal/domain"
@@ -21,16 +24,48 @@ import (
 // maxBody is the largest request body the API reads.
 const maxBody = 1 << 20
 
+// defaultKeepAlive is how often an idle stream sends a comment.
+const defaultKeepAlive = 15 * time.Second
+
+// Config is what the API serves.
+type Config struct {
+	Registry *core.Registry
+	// Feed tells open streams what changed.
+	Feed *core.Feed
+	// Monitor holds the hub's health.
+	Monitor *core.Monitor
+	// Name and Version are the hub's, as GET /api/v1/hub reports them.
+	Name, Version string
+	// KeepAlive is how often an idle stream sends a comment. Zero means 15
+	// seconds.
+	KeepAlive time.Duration
+	Log       *slog.Logger
+}
+
 type api struct {
-	registry *core.Registry
-	log      *slog.Logger
+	registry      *core.Registry
+	feed          *core.Feed
+	monitor       *core.Monitor
+	name, version string
+	keepAlive     time.Duration
+	log           *slog.Logger
 }
 
 // New returns the API's handler. Mount it at "/api/": it answers every path
 // under /api/, and unknown ones with a not_found problem.
-func New(registry *core.Registry, log *slog.Logger) http.Handler {
-	a := &api{registry: registry, log: log}
+func New(cfg Config) http.Handler {
+	a := &api{
+		registry:  cfg.Registry,
+		feed:      cfg.Feed,
+		monitor:   cfg.Monitor,
+		name:      cfg.Name,
+		version:   cfg.Version,
+		keepAlive: cmp.Or(cfg.KeepAlive, defaultKeepAlive),
+		log:       cfg.Log,
+	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/hub", a.hub)
+	mux.HandleFunc("GET /api/v1/stream", a.stream)
 	mux.HandleFunc("POST /api/v1/manifests", a.publish)
 	mux.HandleFunc("POST /api/v1/apps/{app}/heartbeat", a.heartbeat)
 	mux.HandleFunc("GET /api/v1/apps", a.apps)
@@ -112,6 +147,14 @@ func (a *api) manifest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, manifestDetail{manifestSummary: summary(m), Manifest: m.Document})
+}
+
+func (a *api) hub(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, a.hubBody())
+}
+
+func (a *api) hubBody() hubBody {
+	return hub(a.name, a.version, a.monitor.Health())
 }
 
 func (a *api) notFound(w http.ResponseWriter, r *http.Request) {

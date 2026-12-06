@@ -15,6 +15,7 @@ The key words **MUST**, **MUST NOT**, **SHOULD** and **MAY** in this document ar
 5. [Schemas](#5-schemas)
 6. [Versioning and compatibility](#6-versioning-and-compatibility)
 7. [Transport](#7-transport)
+8. [The hub's API](#8-the-hubs-api)
 
 - A. [JSON Schema for manifests](#a-json-schema-for-manifests)
 
@@ -249,6 +250,21 @@ The same call would fail again after -32700, -32600, -32601 or -32602, so the hu
 
 MCP apps are called through MCP's own `tools/call`, not through these messages. Spec 0.1 fixes the messages; a later draft adds how they travel over HTTPS and WebSocket, including authentication.
 
+## 8. The hub's API
+
+A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, such as its dashboard and the `koopla` CLI. It is JSON, and every error is an RFC 9457 problem with a stable `code`. [`hub-api.schema.json`](hub-api.schema.json) defines each body under `$defs`:
+
+| Definition                                          | Body of                                            |
+| --------------------------------------------------- | -------------------------------------------------- |
+| `ManifestSummary`                                   | `POST /api/v1/manifests`                           |
+| `AppList`, `App`                                    | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`       |
+| `ManifestList`, `ManifestDetail`                    | `GET /api/v1/apps/{app}/manifests[/{version}]`     |
+| `Hub`                                               | `GET /api/v1/hub`: the hub's name, version, health |
+| `StreamMessage` (`HubMessage`, `InvalidateMessage`) | each `data:` line of `GET /api/v1/stream`          |
+| `Problem`                                           | every error                                        |
+
+`GET /api/v1/stream` is a Server-Sent Events stream that says what changed, never the data itself. It sends a `hub` message first on every connection and again whenever the hub's health changes. After a change that alters what a list endpoint returns, it sends `invalidate` with the changed collections, its `topics`. The stream keeps no backlog, so a client refetches what it shows on every `hub` message. Clients **MUST** ignore message types and topics they don't know: new ones are added without a new version.
+
 ## A. JSON Schema for manifests
 
 Validate a manifest locally before you publish it:
@@ -263,6 +279,7 @@ The schemas are in this folder:
 
 - [`manifest.schema.json`](manifest.schema.json), `$id` `https://koopla.dev/spec/0.1/manifest.schema.json`
 - [`call.schema.json`](call.schema.json), `$id` `https://koopla.dev/spec/0.1/call.schema.json`, for the messages in [§7](#7-transport)
+- [`hub-api.schema.json`](hub-api.schema.json), `$id` `https://koopla.dev/spec/0.1/hub-api.schema.json`, for the hub's API in [§8](#8-the-hubs-api)
 
 Add `"$schema": "https://koopla.dev/spec/0.1/manifest.schema.json"` to the top of `koopla.json` for completion and checks in your editor; the hub ignores it like any other unknown top-level field. Any JSON Schema 2020-12 validator that supports `$dynamicRef` can use the schemas. They cover everything in this document except the two checks at the end of [§5](#5-schemas).
 
