@@ -39,7 +39,7 @@ export function contrast(a: string, b: string): number {
 }
 
 const TEXT = 4.5;
-const NON_TEXT = 3; // focus rings and state dots (WCAG 1.4.11)
+const NON_TEXT = 3; // focus rings, state dots and field borders (WCAG 1.4.11)
 
 /**
  * Pairs that must contrast in both themes: a foreground on each background
@@ -78,6 +78,12 @@ const PAIRS: { fg: string; on: string[]; min: number; use: string }[] = [
     on: ["bg.surface", "bg.control"],
     min: NON_TEXT,
     use: "state dot",
+  },
+  {
+    fg: "border.field",
+    on: ["bg.canvas", "bg.surface", "bg.raised"],
+    min: NON_TEXT,
+    use: "field boundary",
   },
 ];
 

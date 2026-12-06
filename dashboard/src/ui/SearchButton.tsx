@@ -13,7 +13,7 @@ export function SearchButton() {
       type="button"
       onClick={open}
       aria-keyshortcuts={isMac() ? "Meta+K" : "Control+K"}
-      className="focus-ring flex h-field items-center gap-8 rounded-10 border border-border-default bg-bg-surface px-10 text-text-subtle transition-colors duration-200 hover:border-border-hover"
+      className="focus-ring flex h-field items-center gap-8 rounded-10 border border-border-field bg-bg-surface px-10 text-text-subtle"
     >
       <Icon name="search" size={15} stroke={2} />
       <span className="w-search text-left text-13">

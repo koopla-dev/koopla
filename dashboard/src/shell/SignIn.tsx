@@ -154,7 +154,7 @@ export function SignIn({ focusField }: { focusField: boolean }) {
                 setValue(e.target.value);
                 setFailure(undefined);
               }}
-              className={`focus-ring h-field min-w-0 flex-1 rounded-9 border bg-bg-canvas px-12 font-mono text-13 text-text-primary placeholder:text-text-subtle ${failure ? "border-status-danger" : "border-border-control"}`}
+              className={`focus-ring h-field min-w-0 flex-1 rounded-9 border bg-bg-canvas px-12 font-mono text-13 text-text-primary placeholder:text-text-subtle ${failure ? "border-status-danger" : "border-border-field"}`}
             />
             <button
               type="button"
