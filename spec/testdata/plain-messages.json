@@ -23,6 +23,12 @@
       "message": "must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync"
     }
   ],
+  "app-too-long.json": [
+    {
+      "at": "/app",
+      "message": "must be at most 63 characters"
+    }
+  ],
   "app-trailing-hyphen.json": [
     {
       "at": "/app",
@@ -62,6 +68,10 @@
   "group-empty.json": [
     {
       "at": "/group",
+      "message": "must be at least 1 character"
+    },
+    {
+      "at": "/group",
       "message": "must have no control characters and no white space at either end"
     }
   ],
@@ -69,6 +79,12 @@
     {
       "at": "/group",
       "message": "must have no control characters and no white space at either end"
+    }
+  ],
+  "group-too-long.json": [
+    {
+      "at": "/group",
+      "message": "must be at most 40 characters"
     }
   ],
   "group-trailing-space.json": [
@@ -131,6 +147,12 @@
       "message": "must be an http or https URL without spaces, such as https://invoicer.example/koopla"
     }
   ],
+  "transport-url-too-long.json": [
+    {
+      "at": "/transport/url",
+      "message": "must be at most 2048 characters"
+    }
+  ],
   "transport-url-with-space.json": [
     {
       "at": "/transport/url",
@@ -153,6 +175,12 @@
     {
       "at": "/version",
       "message": "must be a semver version, such as 1.2.0"
+    }
+  ],
+  "version-too-long.json": [
+    {
+      "at": "/version",
+      "message": "must be at most 128 characters"
     }
   ]
 }

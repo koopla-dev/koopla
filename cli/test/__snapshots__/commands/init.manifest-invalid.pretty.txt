@@ -6,6 +6,7 @@
   {r}✕{/} {w}koopla.json isn't a valid manifest{/}
     {d}init only merges into a koopla.json it can read. Nothing was changed.{/}
 
+    {d}·{/} /group    must be at most 40 characters
     {d}·{/} /version  must be a semver version, such as 1.2.0
 
     {w}Try{/}
