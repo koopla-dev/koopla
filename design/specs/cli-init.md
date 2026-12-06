@@ -379,20 +379,21 @@ Which of these should other apps be able to call?
   space to toggle · a for all · enter to confirm
 › 2 of 4 selected ✓
 
-✓ Built 5 schemas
+✓ Built 4 schemas
 
   Plan for koopla.json · shop@0.1.0
 
-  - refund_order       action · no code found
+  - refund_order    action · no code found
+  - Refund          schema · nothing uses it now
 
-  1 to remove · 9 unchanged
+  2 to remove · 8 unchanged
 
 ! koopla.json changes, and version is still 0.1.0
     If a hub already has 0.1.0, bump version: a major bump if it breaks callers.
 
 › Write these changes? (Y/n) yes
 
-✓ updated koopla.json     1 removed
+✓ updated koopla.json     2 removed
 
 Docs koopla.dev/docs/cli/init · the app publishes it the next time it connects
 ```
@@ -403,6 +404,9 @@ The same app with `--yes`:
 ✓ Detected Next.js 15  app router · TypeScript · pnpm
 ✓ Read koopla.json  shop@0.1.0 · 3 actions · 2 events
 ✓ Found 2 routes, 1 server action and 1 only in koopla.json  in 0.4s
+
+› Which of these should other apps be able to call? 3 of 4 selected ✓
+
 ✓ Built 5 schemas
 
 ✓ koopla.json is up to date  3 actions · 2 events · 5 schemas
@@ -415,7 +419,7 @@ Docs koopla.dev/docs/cli/init · add --json for machine-readable output
 ```
 
 - Found counts 4, and the question offers 4: the stale entry is counted as `only in koopla.json` (§1).
-- `--yes` answers the actions question with the defaults except the stale entry, which it keeps (§2.1). The kept entry keeps its schemas, so the counts don't move. If `--yes` also has changes to write, the plan and its confirm print as in §6.1, without a `-` line for the entry, and the warning prints after `updated koopla.json`.
+- `--yes` answers the actions question with the defaults except the stale entry, which it keeps (§2.1). The question is answered rather than skipped because `list_products` is new and unchosen (§3.2), so its answered line prints. The kept entry keeps its schemas, so the counts don't move. In the interactive run, removing `refund_order` leaves its `Refund` schema unused, so the plan removes that too. If `--yes` also has changes to write, the plan and its confirm print as in §6.1, without a `-` line for the entry, and the warning prints after `updated koopla.json`.
 - A stale event works the same way, offered last in the events question with the same detail, and planned as `- order.shipped  event · no code found`.
 
 ## 7. JSON
@@ -573,13 +577,13 @@ It prints for every stale entry (§2.1) that the written `koopla.json` still has
         Remove it with npx koopla init, or restore its code.
   ```
 
-- **JSON,** one entry per stale entry in `warnings`:
+- **JSON,** one entry per stale entry in `warnings`. As everywhere in JSON, the command is `koopla init`, without `npx`:
 
   ```json
   {
     "code": "W-MANIFEST-STALE",
     "at": "/actions/refund_order",
-    "message": "koopla.json keeps refund_order, and init can't find its code. Remove it with npx koopla init, or restore its code.",
+    "message": "koopla.json keeps refund_order, and init can't find its code. Remove it with koopla init, or restore its code.",
     "kind": "action",
     "name": "refund_order"
   }
