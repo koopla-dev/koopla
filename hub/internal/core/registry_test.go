@@ -301,6 +301,12 @@ func (c *clock) Advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
+func (c *clock) Set(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = t
+}
+
 func newRegistry(t *testing.T) (*core.Registry, *clock) {
 	t.Helper()
 	reg, c, _ := newRegistryWithFeed(t)

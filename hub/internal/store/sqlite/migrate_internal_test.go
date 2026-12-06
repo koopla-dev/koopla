@@ -237,3 +237,76 @@ func TestMigrateKeepsAccess(t *testing.T) {
 		t.Errorf("a call to the app 0002 stored: %v", err)
 	}
 }
+
+// TestMigrateKeepsCalls opens a database that 0004 created and holds an app
+// with calls, and reads its traffic after the upgrade through calls_by_app
+// (ADR-0012 §1).
+func TestMigrateKeepsCalls(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:4]); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests VALUES ('shop', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps VALUES ('shop', '1.0.0', 0)`,
+		`INSERT INTO calls (id, attempt, app, action, version, started_at, duration_ms, outcome, params)
+		 VALUES ('call_1', 1, 'shop', 'a', '1.0.0', 1000, 5, 'ok', '{}'),
+		        ('call_2', 1, 'shop', 'a', '1.0.0', 2000, 5, 'timeout', '{}')`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	var indexes int
+	if err := store.reader.QueryRowContext(ctx,
+		`SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND name = 'calls_by_app'`).Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if indexes != 1 {
+		t.Error("calls_by_app is missing after the upgrade")
+	}
+	err = store.View(ctx, func(tx core.ReadTx) error {
+		last, err := tx.LastCallTimes(ctx)
+		if err != nil {
+			return err
+		}
+		if want := fromMillis(2000); !last["shop"].Equal(want) {
+			t.Errorf("LastCallTimes after the upgrade = %v, want shop at %s", last, want)
+		}
+		failing, err := tx.FailingCalls(ctx, fromMillis(0))
+		if err != nil {
+			return err
+		}
+		if len(failing) != 1 || failing[0].ID != "call_2" {
+			t.Errorf("FailingCalls after the upgrade = %+v, want call_2", failing)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

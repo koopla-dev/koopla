@@ -1,6 +1,6 @@
 // Renders the whole dashboard, routes and shell, on a memory history with a
 // fake connection and a query cache the test fills.
-import type { App, Hub } from "@koopla/spec/types";
+import type { App, Hub, Token, Traffic } from "@koopla/spec/types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
@@ -76,6 +76,7 @@ export function app(
 ): App {
   return {
     app: id,
+    firstSeenAt: "2026-12-01T09:00:00.000Z",
     transport: { kind },
     presence: { status, lastSeenAt: "2026-12-06T14:27:00.000Z" },
     current: {
@@ -98,6 +99,10 @@ interface Options {
   session?: () => Promise<Response>;
   /** Answers every other request; without it they never answer. */
   api?: (url: string, init?: RequestInit) => Promise<Response>;
+  /** The traffic body, already in the cache; left out, it stays loading. */
+  traffic?: Traffic;
+  /** The active tokens, already in the cache; left out, they stay loading. */
+  tokens?: Token[];
 }
 
 interface Rendered {
@@ -118,6 +123,8 @@ export async function renderDashboard({
   apps = [],
   session,
   api,
+  traffic,
+  tokens,
 }: Options = {}): Promise<Rendered> {
   const live = new FakeLive({ ...online, ...status });
   const queryClient = newQueryClient();
@@ -143,6 +150,8 @@ export async function renderDashboard({
   );
   vi.stubGlobal("fetch", fetch);
   if (Array.isArray(apps)) queryClient.setQueryData(queryKeys.apps, apps);
+  if (traffic) queryClient.setQueryData(queryKeys.traffic, traffic);
+  if (tokens) queryClient.setQueryData(queryKeys.tokens, tokens);
   const router = newRouter(createMemoryHistory({ initialEntries: [path] }));
   const view = render(
     <QueryClientProvider client={queryClient}>

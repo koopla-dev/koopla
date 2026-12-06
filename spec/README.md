@@ -33,15 +33,16 @@ An app publishes its manifest when it connects. The hub records each version, ch
 
 A manifest is a JSON object with these top-level fields. Unknown fields **MUST** be ignored by the hub.
 
-| Field       | Type   | Required | Description                                                                                                          |
-| ----------- | ------ | -------- | -------------------------------------------------------------------------------------------------------------------- |
-| `koopla`    | string | yes      | Spec version this manifest follows, for example `"0.1"`.                                                             |
-| `app`       | string | yes      | Unique app id. Lowercase letters, digits and hyphens, starting with a letter. At most 63 characters.                 |
-| `version`   | string | yes      | [Semantic version](https://semver.org/spec/v2.0.0.html) of this manifest. See [§6](#6-versioning-and-compatibility). |
-| `transport` | object | yes      | How the hub reaches the app: `http`, `websocket` or `mcp`. See [§7](#7-transport).                                   |
-| `actions`   | object | no       | Map of action name to action. See [§3](#3-actions).                                                                  |
-| `events`    | object | no       | Map of event name to event. See [§4](#4-events).                                                                     |
-| `schemas`   | object | no       | Shared JSON Schemas, referenced with `$ref`. See [§5](#5-schemas).                                                   |
+| Field       | Type   | Required | Description                                                                                                                                                                                      |
+| ----------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `koopla`    | string | yes      | Spec version this manifest follows, for example `"0.1"`.                                                                                                                                         |
+| `app`       | string | yes      | Unique app id. Lowercase letters, digits and hyphens, starting with a letter. At most 63 characters.                                                                                             |
+| `version`   | string | yes      | [Semantic version](https://semver.org/spec/v2.0.0.html) of this manifest. See [§6](#6-versioning-and-compatibility).                                                                             |
+| `group`     | string | no       | A label that groups apps in a hub's dashboard, such as `"Finance"`. 1 to 40 characters, no control characters, and no white space at either end. Apps share a group when their groups are equal. |
+| `transport` | object | yes      | How the hub reaches the app: `http`, `websocket` or `mcp`. See [§7](#7-transport).                                                                                                               |
+| `actions`   | object | no       | Map of action name to action. See [§3](#3-actions).                                                                                                                                              |
+| `events`    | object | no       | Map of event name to event. See [§4](#4-events).                                                                                                                                                 |
+| `schemas`   | object | no       | Shared JSON Schemas, referenced with `$ref`. See [§5](#5-schemas).                                                                                                                               |
 
 <!-- fixture: manifests/valid/invoicer.json -->
 
@@ -350,21 +351,22 @@ The fixtures in [`fixtures/signatures/`](fixtures/README.md#signatures) name why
 
 A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, such as its dashboard and the `koopla` CLI. It is JSON, and every error is an RFC 9457 problem with a stable `code`. [`hub-api.schema.json`](hub-api.schema.json) defines each body under `$defs`:
 
-| Definition                                          | Body of                                                                         |
-| --------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `ManifestSummary`                                   | `POST /api/v1/manifests`                                                        |
-| `AppList`, `App`                                    | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`                                    |
-| `ManifestList`, `ManifestDetail`                    | `GET /api/v1/apps/{app}/manifests[/{version}]`                                  |
-| `Hub`                                               | `GET /api/v1/hub`: the hub's name, version, health                              |
-| `CallKeyList`                                       | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication)) |
-| `EventReceipt`                                      | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                   |
-| `RuleSet` (`ActiveRule`)                            | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                       |
-| `RuleSetRequest`                                    | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                |
-| `RulePlan` (`PlannedRule`)                          | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                  |
-| `PairingCode`                                       | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                  |
-| `TokenList`, `Token`                                | `GET /api/v1/tokens`: the active app tokens                                     |
-| `StreamMessage` (`HubMessage`, `InvalidateMessage`) | each `data:` line of `GET /api/v1/stream`                                       |
-| `Problem`                                           | every error                                                                     |
+| Definition                                          | Body of                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `ManifestSummary`                                   | `POST /api/v1/manifests`                                                                          |
+| `AppList`, `App`                                    | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`                                                      |
+| `ManifestList`, `ManifestDetail`                    | `GET /api/v1/apps/{app}/manifests[/{version}]`                                                    |
+| `Hub`                                               | `GET /api/v1/hub`: the hub's name, version, health                                                |
+| `CallKeyList`                                       | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication))                   |
+| `Traffic` (`AppTraffic`, `Series`, `CallFailure`)   | `GET /api/v1/traffic`: calls per minute, the last hour and failing calls, per app and for the hub |
+| `EventReceipt`                                      | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                                     |
+| `RuleSet` (`ActiveRule`)                            | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                                         |
+| `RuleSetRequest`                                    | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                                  |
+| `RulePlan` (`PlannedRule`)                          | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                    |
+| `PairingCode`                                       | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                    |
+| `TokenList`, `Token`                                | `GET /api/v1/tokens`: the active app tokens                                                       |
+| `StreamMessage` (`HubMessage`, `InvalidateMessage`) | each `data:` line of `GET /api/v1/stream`                                                         |
+| `Problem`                                           | every error                                                                                       |
 
 `GET /api/v1/stream` is a Server-Sent Events stream that says what changed, never the data itself. It sends a `hub` message first on every connection and again whenever the hub's health changes. After a change that alters what a list endpoint returns, it sends `invalidate` with the changed collections, its `topics`. The stream keeps no backlog, so a client refetches what it shows on every `hub` message. Clients **MUST** ignore message types and topics they don't know: new ones are added without a new version.
 

@@ -68,6 +68,33 @@ func TestParseManifestTransports(t *testing.T) {
 	}
 }
 
+// TestParseManifestGroup checks that the optional group is decoded as
+// written, and is empty when the manifest has none (ADR-0012 §4).
+func TestParseManifestGroup(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"manifests/valid/group.json":    "Back office",
+		"manifests/valid/invoicer.json": "",
+	}
+	for name, want := range tests {
+		m, err := domain.ParseManifest(fixture(t, name))
+		if err != nil {
+			t.Fatalf("ParseManifest(%s): %v", name, err)
+		}
+		if m.Group != want {
+			t.Errorf("ParseManifest(%s).Group = %q, want %q", name, m.Group, want)
+		}
+		decoded, err := domain.DecodeManifest(m.Document)
+		if err != nil {
+			t.Fatalf("DecodeManifest(%s): %v", name, err)
+		}
+		if decoded.Group != want {
+			t.Errorf("DecodeManifest(%s).Group = %q, want %q", name, decoded.Group, want)
+		}
+	}
+}
+
 func TestParseManifestCanonicalForm(t *testing.T) {
 	t.Parallel()
 

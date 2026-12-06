@@ -132,7 +132,10 @@ describe("the pairing card", () => {
 
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(within(codeCard()).getByText("9:59")).toBeTruthy();
-    await act(() => vi.advanceTimersByTimeAsync(539_000));
+    // Jump the clock, then tick once: running 539 s of ticks takes long
+    // enough in real time that shouldAdvanceTime would add a second.
+    vi.setSystemTime(Date.now() + 538_000);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(within(codeCard()).getByText("1:00")).toBeTruthy();
     expect(status()).toBe("The pairing code expires in 1 minute.");
     await act(() => vi.advanceTimersByTimeAsync(60_000));

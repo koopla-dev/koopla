@@ -1,7 +1,7 @@
 import { useHubStatus } from "../live/live.js";
 import { Dot, type DotTone } from "../ui/Dot.js";
 import { versionText } from "../ui/version.js";
-import { hoursMinutes } from "./time.js";
+import { hoursMinutes } from "../ui/time.js";
 
 interface CardState {
   tone: DotTone;

@@ -4,11 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   copyShortcut,
   countdown,
-  lastUsed,
   localExpiry,
-  shortDate,
   spelled,
-} from "../src/pages/settings/format.js";
+} from "../src/features/pairing/format.js";
+import { lastUsed, shortDate } from "../src/pages/settings/format.js";
 import { shownScopes, tokenRows } from "../src/pages/settings/tokens.js";
 
 const now = new Date(2026, 11, 6, 15, 30).getTime();

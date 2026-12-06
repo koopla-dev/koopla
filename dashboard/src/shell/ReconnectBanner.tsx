@@ -3,7 +3,7 @@ import type { HubStatus } from "../live/connection.js";
 import { useHubStatus, useRetryNow } from "../live/live.js";
 import { Dot } from "../ui/Dot.js";
 import { Icon } from "../ui/Icon.js";
-import { hoursMinutesSeconds } from "./time.js";
+import { hoursMinutesSeconds } from "../ui/time.js";
 
 type BannerState =
   "hidden" | "reconnecting" | "lost" | "offline" | "restored" | "signedOut";

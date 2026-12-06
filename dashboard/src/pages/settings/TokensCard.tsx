@@ -9,9 +9,9 @@ import {
 } from "react";
 import { ApiError, NetworkError } from "../../api/errors.js";
 import { queryKeys, revokeToken, tokensQuery } from "../../api/queries.js";
-import { useClock } from "./clock.js";
+import { useClock } from "../../ui/clock.js";
 import { ConfirmRow } from "./ConfirmRow.js";
-import type { Announce } from "./PairingSection.js";
+import type { Announce } from "../../features/pairing/announce.js";
 import { TokenRowView } from "./TokenRow.js";
 import { tokenRows } from "./tokens.js";
 

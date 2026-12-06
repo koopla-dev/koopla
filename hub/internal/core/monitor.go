@@ -34,14 +34,22 @@ const (
 	checkStore       = "store"
 	storeFailing     = "The database can't be read."
 	defaultCheckTime = 2 * time.Second
+	// trafficTail is how long after the newest call the monitor keeps
+	// publishing TopicTraffic: the hour of the series, and one more minute
+	// so a check sees the hour's last bucket roll out (ADR-0012 §2).
+	trafficTail = domain.TrafficHistory + time.Minute
 )
 
 // Monitor checks the hub's health and notices when apps go online or offline
-// (ADR-0008 §4). Each check is one read-only transaction that lists the apps:
+// (ADR-0008 §4). Each check is one read-only transaction that lists the apps
+// and reads when the newest call started:
 //
 //   - the store check fails if that read errors or times out
 //   - when any app's presence differs from the previous check, it publishes
 //     TopicApps
+//   - while the newest call started less than an hour and a minute ago, it
+//     publishes TopicTraffic, so windows that empty are seen too
+//     (ADR-0012 §2). An idle hub publishes nothing.
 //
 // It publishes TopicHub when the health changes. Presence is still computed
 // when it is read (ADR-0005 §2); the monitor only notices when it changes.
@@ -96,7 +104,7 @@ func (m *Monitor) Run(ctx context.Context, every time.Duration) {
 // Check runs every check once and publishes what changed.
 func (m *Monitor) Check(ctx context.Context) {
 	now := m.now()
-	online, err := m.readPresence(ctx, now)
+	read, err := m.read(ctx, now)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -111,28 +119,41 @@ func (m *Monitor) Check(ctx context.Context) {
 	if err != nil {
 		return // presence is unknown: keep the last one
 	}
-	if m.online != nil && presenceFlipped(m.online, online) {
+	if m.online != nil && presenceFlipped(m.online, read.online) {
 		m.feed.Publish(TopicApps)
 	}
-	m.online = online
+	m.online = read.online
+	if read.called && now.Sub(read.latestCall) < trafficTail {
+		m.feed.Publish(TopicTraffic)
+	}
 }
 
-func (m *Monitor) readPresence(ctx context.Context, now time.Time) (map[domain.AppID]bool, error) {
+// checkRead is what one check reads from the store.
+type checkRead struct {
+	// online is each app's presence.
+	online map[domain.AppID]bool
+	// latestCall is when the newest call started, if called.
+	latestCall time.Time
+	called     bool
+}
+
+func (m *Monitor) read(ctx context.Context, now time.Time) (checkRead, error) {
 	ctx, cancel := context.WithTimeout(ctx, m.timeout)
 	defer cancel()
-	var online map[domain.AppID]bool
+	var out checkRead
 	err := m.store.View(ctx, func(tx ReadTx) error {
 		apps, err := tx.Apps(ctx)
 		if err != nil {
 			return err
 		}
-		online = make(map[domain.AppID]bool, len(apps))
+		out.online = make(map[domain.AppID]bool, len(apps))
 		for _, app := range apps {
-			online[app.ID] = app.Online(now)
+			out.online[app.ID] = app.Online(now)
 		}
-		return nil
+		out.latestCall, out.called, err = tx.LatestCallAt(ctx)
+		return err
 	})
-	return online, err
+	return out, err
 }
 
 // storeCheck is the store check's last result; before the first check, a

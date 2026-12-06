@@ -8,11 +8,13 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { AppsPage } from "./pages/apps/AppsPage.js";
+import { appsSearch } from "./pages/apps/search.js";
 import { AuditPage } from "./pages/audit/AuditPage.js";
 import { ContractsPage } from "./pages/contracts/ContractsPage.js";
 import { EventsPage } from "./pages/events/EventsPage.js";
 import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
 import { OverviewPage } from "./pages/overview/OverviewPage.js";
+import { overviewSearch } from "./pages/overview/search.js";
 import { RulesPage } from "./pages/rules/RulesPage.js";
 import { PairingSection } from "./pages/settings/PairingSection.js";
 import { SettingsPage } from "./pages/settings/SettingsPage.js";
@@ -48,24 +50,30 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFoundPage,
 });
 
-/** /apps?q= filters the list; the palette's "See all" link sets it. */
-export interface AppsSearch {
-  q?: string;
-}
-
 const page = <const TPath extends string>(
   path: TPath,
   component: () => ReactNode,
 ) => createRoute({ getParentRoute: () => rootRoute, path, component });
 
+const overviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  component: OverviewPage,
+  validateSearch: overviewSearch,
+});
+
 const appsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/apps",
   component: AppsPage,
-  validateSearch: (search: Record<string, unknown>): AppsSearch =>
-    typeof search["q"] === "string" && search["q"] !== ""
-      ? { q: search["q"] }
-      : {},
+  validateSearch: appsSearch,
+});
+
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/apps/$id",
+  component: AppsPage,
+  validateSearch: appsSearch,
 });
 
 /**
@@ -95,8 +103,9 @@ const pairingRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  page("/", OverviewPage),
+  overviewRoute,
   appsRoute,
+  appRoute,
   page("/rules", RulesPage),
   page("/events", EventsPage),
   page("/contracts", ContractsPage),

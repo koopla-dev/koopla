@@ -20,7 +20,23 @@ import {
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type BrowserContext, type Page } from "playwright-core";
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type Route,
+} from "playwright-core";
+import {
+  eightApps,
+  emptyHub,
+  longChips,
+  longData,
+  LONG_ID,
+  sixtyApps,
+  type FixtureHub,
+} from "./fixtures.ts";
 
 const here = import.meta.dirname;
 const root = join(here, "../..");
@@ -199,11 +215,11 @@ const note = (line: string) => {
 async function shot(
   page: Page,
   name: string,
-  clip?: { x: number; y: number; width: number; height: number },
+  clip?: { x: number; y: number; width: number; height: number } | "full",
 ) {
   await page.screenshot({
     path: join(out, `${name}.png`),
-    ...(clip && { clip }),
+    ...(clip === "full" ? { fullPage: true } : clip && { clip }),
   });
   note(`  screenshot ${name}.png`);
 }
@@ -534,6 +550,452 @@ async function settings(
   return violations;
 }
 
+/** One element's screenshot, for the pairing panel's states. */
+async function shotOf(locator: Locator, name: string) {
+  await locator.screenshot({ path: join(out, `${name}.png`) });
+  note(`  screenshot ${name}.png`);
+}
+
+const problem = (status: number, title: string) => ({
+  status,
+  contentType: "application/problem+json",
+  body: JSON.stringify({ code: "unavailable", title, status }),
+});
+
+/**
+ * Answers the app list, traffic, tokens and manifests from a fixture hub;
+ * the real hub still serves the session, the hub card and the stream.
+ */
+async function serve(context: BrowserContext, fixture: FixtureHub) {
+  await context.route(
+    /\/api\/v1\/(apps|traffic|tokens)(\/[^?]*)?(\?.*)?$/,
+    (route: Route) => {
+      const path = new URL(route.request().url()).pathname;
+      const manifest = /^\/api\/v1\/apps\/([^/]+)\/manifests\/[^/]+$/.exec(
+        path,
+      );
+      const body =
+        path === "/api/v1/apps"
+          ? { apps: fixture.apps }
+          : path === "/api/v1/traffic"
+            ? fixture.traffic
+            : path === "/api/v1/tokens"
+              ? { tokens: fixture.tokens }
+              : manifest?.[1] !== undefined
+                ? fixture.manifests[decodeURIComponent(manifest[1])]
+                : undefined;
+      return body === undefined
+        ? route.fulfill(problem(404, "Not found."))
+        : route.fulfill({ json: body });
+    },
+  );
+}
+
+/** A signed-in context in the theme, optionally on a fixture hub. */
+async function signedIn(
+  browser: Browser,
+  hub: Hub,
+  theme: (typeof themes)[number],
+  fixture?: FixtureHub,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({
+    viewport: { width: WIDTH, height: HEIGHT },
+    colorScheme: theme,
+  });
+  const signIn = await context.request.post(`${hub.base}/api/v1/session`, {
+    headers: { Authorization: `Bearer ${hub.token}` },
+  });
+  if (signIn.status() !== 204)
+    throw new Error(`sign in: ${String(signIn.status())}`);
+  if (fixture) await serve(context, fixture);
+  const page = await context.newPage();
+  return { context, page };
+}
+
+async function visit(page: Page, url: string) {
+  await page.goto(url);
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  // Let the first traffic and manifests land and the chips settle.
+  await page.waitForTimeout(400);
+}
+
+/**
+ * Boxes on Overview's artboards, in CSS pixels, measured in Chrome at 1440
+ * wide on Dashboard.dc.html (8 apps) and OverviewScale.dc.html (56 apps).
+ * Stat cards are compared by height only: the spec has 3 cards where the
+ * artboards have 4.
+ */
+const OVERVIEW_BOXES = {
+  "stat card height, 8 apps": 138,
+  "chip width": 135.5,
+  "chip height": 54,
+  "stat card height, 60 apps": 127,
+  "cluster width": 162.6,
+  "cluster height, two dot rows": 85.8,
+  "cluster height, one dot row": 73.3,
+} as const;
+
+/** Compares one box against OVERVIEW_BOXES within 1px; returns 1 if off. */
+async function box(
+  page: Page,
+  locator: Locator,
+  name: keyof typeof OVERVIEW_BOXES,
+  side: "width" | "height",
+  theme: string,
+): Promise<number> {
+  const b = await locator.boundingBox();
+  const have = b === null ? NaN : Math.round(b[side] * 10) / 10;
+  const want = OVERVIEW_BOXES[name];
+  const ok = Math.abs(have - want) <= 1;
+  note(
+    `  ${name} ${theme}: ${String(have)} (artboard ${String(want)})${ok ? "" : " ✗"}`,
+  );
+  return ok ? 0 : 1;
+}
+
+/**
+ * Overview and Apps on the fixture hubs (the Designer's spec §8): every
+ * state's screenshot beside its artboard, axe on each, and the pill's height.
+ * Returns the number of axe violations plus mismatches.
+ */
+async function pages(browser: Browser, hub: Hub): Promise<number> {
+  let bad = 0;
+  const art = (name: string) =>
+    join(root, `design/artboards/dashboard/${name}.png`);
+  for (const theme of themes) {
+    note(`\n## Overview and Apps, ${theme}`);
+    const at = (fixture: FixtureHub) => signedIn(browser, hub, theme, fixture);
+
+    note("\n### 8 apps");
+    {
+      const { context, page } = await at(eightApps(Date.now()));
+      await visit(page, `${hub.base}/`);
+      await shot(page, `overview-8-apps-${theme}`, "full");
+      bad += await axe(page, `overview 8 apps ${theme}`);
+      const pill = await page
+        .getByText("Hub online")
+        .locator("..")
+        .boundingBox();
+      const search = await page
+        .getByRole("button", { name: /Search apps, rules, events/ })
+        .boundingBox();
+      const same = pill?.height === 38 && search?.height === 38;
+      if (!same) bad++;
+      note(
+        `  pill height ${theme}: ${String(pill?.height)}, search button ${String(search?.height)} (spec 38)${same ? "" : " ✗"}`,
+      );
+      const card = page.getByText("Apps online", { exact: true }).locator("..");
+      const chip = page
+        .getByRole("group", { name: "Apps" })
+        .getByRole("button", { name: /^shop/ });
+      bad += await box(page, card, "stat card height, 8 apps", "height", theme);
+      bad += await box(page, chip, "chip width", "width", theme);
+      bad += await box(page, chip, "chip height", "height", theme);
+      await sideBySide(
+        context,
+        `overview-8-apps-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `overview-8-apps-${theme}.png`)],
+        ["Artboard (dark only)", art("overview")],
+      );
+      await page
+        .getByRole("group", { name: "Apps" })
+        .getByRole("button", { name: /^budget/ })
+        .click();
+      await page.waitForTimeout(300);
+      await shot(page, `overview-8-apps-budget-${theme}`, "full");
+
+      await visit(page, `${hub.base}/apps/budget`);
+      await shot(page, `apps-focus-${theme}`);
+      bad += await axe(page, `apps focus ${theme}`);
+      await sideBySide(
+        context,
+        `apps-focus-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `apps-focus-${theme}.png`)],
+        ["Artboard (dark only)", art("apps-focus")],
+      );
+      await visit(page, `${hub.base}/apps/no-such-app`);
+      await shot(page, `apps-unknown-id-${theme}`);
+      await context.close();
+    }
+
+    note("\n### 60 apps in 6 groups");
+    {
+      const { context, page } = await at(sixtyApps(Date.now()));
+      await visit(page, `${hub.base}/`);
+      await shot(page, `overview-60-apps-${theme}`, "full");
+      bad += await axe(page, `overview 60 apps ${theme}`);
+      // A cluster's box is its name button's parent.
+      const cluster = (name: string) =>
+        page
+          .getByRole("button", { name: new RegExp(`^${name}, `) })
+          .locator("../..");
+      bad += await box(
+        page,
+        page.getByText("Apps online", { exact: true }).locator(".."),
+        "stat card height, 60 apps",
+        "height",
+        theme,
+      );
+      bad += await box(
+        page,
+        cluster("Finance"),
+        "cluster width",
+        "width",
+        theme,
+      );
+      bad += await box(
+        page,
+        cluster("Finance"),
+        "cluster height, two dot rows",
+        "height",
+        theme,
+      );
+      bad += await box(
+        page,
+        cluster("Support"),
+        "cluster height, one dot row",
+        "height",
+        theme,
+      );
+      await sideBySide(
+        context,
+        `overview-60-apps-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `overview-60-apps-${theme}.png`)],
+        ["Artboard (dark only)", art("overview-56-apps")],
+      );
+      await visit(page, `${hub.base}/apps?view=table`);
+      await shot(page, `apps-table-${theme}`);
+      bad += await axe(page, `apps table ${theme}`);
+      await sideBySide(
+        context,
+        `apps-table-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `apps-table-${theme}.png`)],
+        ["Artboard (dark only)", art("apps-table")],
+      );
+      await visit(page, `${hub.base}/apps?group=Finance`);
+      await shot(page, `apps-focus-60-finance-${theme}`);
+      await context.close();
+    }
+
+    note("\n### Long data");
+    {
+      const { context, page } = await at(longData(Date.now()));
+      await visit(page, `${hub.base}/`);
+      await shot(page, `overview-9-groups-${theme}`, "full");
+      bad += await axe(page, `overview 9 groups ${theme}`);
+      await page.getByRole("button", { name: /^Other/ }).click();
+      await page.waitForTimeout(300);
+      await shot(page, `overview-9-groups-other-${theme}`, "full");
+      await visit(page, `${hub.base}/apps?view=table`);
+      await shot(page, `apps-table-8-scopes-${theme}`);
+      await page.getByRole("button", { name: "+6 more" }).click();
+      await shot(page, `apps-table-8-scopes-expanded-${theme}`);
+      bad += await axe(page, `apps table expanded ${theme}`);
+      await visit(page, `${hub.base}/apps/${LONG_ID}`);
+      await shot(page, `apps-focus-long-id-${theme}`);
+      await context.close();
+    }
+    {
+      const { context, page } = await at(longChips(Date.now()));
+      await visit(page, `${hub.base}/`);
+      await shot(page, `overview-long-id-${theme}`, "full");
+      await context.close();
+    }
+
+    note("\n### 0 apps");
+    {
+      const { context, page } = await at(emptyHub(Date.now()));
+      await visit(page, `${hub.base}/`);
+      await shot(page, `overview-0-apps-${theme}`, "full");
+      bad += await axe(page, `overview 0 apps ${theme}`);
+      await visit(page, `${hub.base}/apps`);
+      await shot(page, `apps-0-apps-${theme}`);
+      await context.close();
+    }
+
+    note("\n### Pairing, on the real hub");
+    {
+      const { context, page } = await signedIn(browser, hub, theme);
+      await visit(page, `${hub.base}/apps?pair=true`);
+      const panel = page.getByRole("region", { name: "Pair a new app" });
+      await shotOf(panel, `pairing-idle-${theme}`);
+      await panel.getByRole("button", { name: "Create pairing code" }).click();
+      const code = panel.getByText(/^KPL-[A-Z2-9]{3}-/).first();
+      await code.waitFor();
+      await shotOf(panel, `pairing-active-${theme}`);
+      bad += await axe(page, `pairing active ${theme}`);
+      // An app uses the code: the stream's pairing-codes message shows Used.
+      const app = `journal-${theme}`;
+      const paired = await fetch(`${hub.base}/api/v1/pairings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: await code.textContent(),
+          manifest: {
+            koopla: "0.1",
+            app,
+            version: "0.1.0",
+            transport: { kind: "websocket" },
+          },
+        }),
+      });
+      if (paired.status !== 201)
+        throw new Error(
+          `pair: ${String(paired.status)} ${await paired.text()}`,
+        );
+      await panel
+        .getByText(`Used by ${app} at`, { exact: false })
+        .waitFor({ timeout: 5_000 });
+      await shotOf(panel, `pairing-used-${theme}`);
+      await context.close();
+    }
+    {
+      const { context, page } = await signedIn(browser, hub, theme);
+      // A code that lives 3 s, then the hub answers expired.
+      const createdAt = Date.now();
+      const expiresAt = createdAt + 3_000;
+      const created = {
+        id: "pc_e2e",
+        code: "KPL-7Q4-M2X",
+        scopes: ["actions:serve", "contracts:publish", "events:publish"],
+        createdAt: new Date(createdAt).toISOString(),
+        expiresAt: new Date(expiresAt).toISOString(),
+        status: "active",
+      };
+      let fail = true;
+      await context.route(/\/api\/v1\/pairing-codes(\/pc_e2e)?$/, (route) => {
+        if (route.request().method() === "POST") {
+          if (fail) {
+            fail = false;
+            return route.fulfill(problem(503, "The hub is shutting down."));
+          }
+          return route.fulfill({ status: 201, json: created });
+        }
+        return route.fulfill({
+          json: {
+            ...created,
+            status: Date.now() < expiresAt ? "active" : "expired",
+          },
+        });
+      });
+      await visit(page, `${hub.base}/apps?pair=true`);
+      const panel = page.getByRole("region", { name: "Pair a new app" });
+      await panel.getByRole("button", { name: "Create pairing code" }).click();
+      await panel.getByRole("alert").filter({ hasText: /\S/ }).waitFor();
+      await shotOf(panel, `pairing-error-${theme}`);
+      bad += await axe(page, `pairing error ${theme}`);
+      await panel.getByRole("button", { name: "Create pairing code" }).click();
+      await panel
+        .getByText("Expired. Create a new code.")
+        .waitFor({ timeout: 6_000 });
+      await shotOf(panel, `pairing-expired-${theme}`);
+      await context.close();
+    }
+
+    if (theme === "dark") {
+      note("\n### Keyboard walkthrough, Overview and Apps");
+      const { context, page } = await at(eightApps(Date.now()));
+      await visit(page, `${hub.base}/`);
+      await page.getByRole("heading", { level: 1 }).focus();
+      for (let i = 0; i < 16; i++) {
+        await page.keyboard.press("Tab");
+        note(`  Tab → ${await focused(page)}`);
+      }
+      await page
+        .getByRole("group", { name: "Apps" })
+        .getByRole("button", { name: /^notes/ })
+        .focus();
+      await page.keyboard.press("Enter");
+      note(
+        `  Enter on notes → ${page.url().replace(hub.base, "")}, app panel heading "${(await page.getByRole("heading", { level: 2, name: "notes" }).textContent()) ?? ""}"`,
+      );
+      await visit(page, `${hub.base}/apps`);
+      await page.getByRole("heading", { level: 1 }).focus();
+      for (let i = 0; i < 6; i++) {
+        await page.keyboard.press("Tab");
+        note(`  Tab → ${await focused(page)}`);
+      }
+      await page.getByRole("tab", { name: "Focus" }).focus();
+      await page.keyboard.press("ArrowRight");
+      note(
+        `  → on the tabs → ${page.url().replace(hub.base, "")}, focus ${await focused(page)}`,
+      );
+      await page.keyboard.press("Home");
+      note(`  Home → focus ${await focused(page)}`);
+      const filter = page.getByRole("searchbox", { name: "Filter apps" });
+      await filter.focus();
+      await page.keyboard.type("bud");
+      note(
+        `  type "bud" in the filter → ${page.url().replace(hub.base, "")}, list ${String(await page.getByRole("region", { name: "App list" }).getByRole("link").count())} app(s)`,
+      );
+      await page.keyboard.press("Tab");
+      note(`  Tab → ${await focused(page)}`);
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(100);
+      note(
+        `  Enter → ${page.url().replace(hub.base, "")}, focus ${await focused(page)}`,
+      );
+
+      // Pair an app → Create → Copy → Close, by keyboard only.
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.getByRole("button", { name: "Pair an app" }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(100);
+      note(`  Enter on Pair an app → focus ${await focused(page)}`);
+      await page.keyboard.press("Tab");
+      note(`  Tab → ${await focused(page)}`);
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Copy command" }).waitFor();
+      note(`  Enter → code shown, focus ${await focused(page)}`);
+      await page.getByRole("button", { name: "Copy command" }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(100);
+      note(
+        `  Enter on Copy command → clipboard "${await page.evaluate(() => navigator.clipboard.readText())}", live region "${(await page.getByRole("status").last().textContent()) ?? ""}"`,
+      );
+      await page.getByRole("button", { name: "Close pairing panel" }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(100);
+      note(`  Enter on Close → focus ${await focused(page)}`);
+      await context.close();
+
+      // Clusters → group panel → an app, then "+N more" in the table.
+      const large = await at(longData(Date.now()));
+      await visit(large.page, `${hub.base}/`);
+      await large.page.getByRole("button", { name: /^Sales, / }).focus();
+      note(`  focus a cluster → ${await focused(large.page)}`);
+      await large.page.keyboard.press("Enter");
+      await large.page.waitForTimeout(100);
+      note(
+        `  Enter → ${large.page.url().replace(hub.base, "")}, panel "${(await large.page.getByRole("heading", { level: 2, name: "Sales" }).textContent()) ?? ""}"`,
+      );
+      const firstApp = large.page
+        .locator(`section[aria-labelledby$="-name"] li a`)
+        .first();
+      await firstApp.focus();
+      note(`  focus the panel's first app → ${await focused(large.page)}`);
+      await large.page.keyboard.press("Enter");
+      await large.page
+        .getByRole("heading", { level: 1, name: "Apps" })
+        .waitFor();
+      await large.page.waitForTimeout(100);
+      note(
+        `  Enter → ${large.page.url().replace(hub.base, "")}, focus ${await focused(large.page)}`,
+      );
+      await visit(large.page, `${hub.base}/apps?view=table`);
+      const more = large.page.getByRole("button", { name: "+6 more" });
+      await more.focus();
+      await large.page.keyboard.press("Enter");
+      note(
+        `  Enter on "+6 more" → focus ${await focused(large.page)}, expanded ${String(await large.page.locator("[aria-expanded=true]", { hasText: "Show less" }).count())}`,
+      );
+      await large.context.close();
+    }
+  }
+  return bad;
+}
+
 async function main() {
   if (process.env["SKIP_BUILD"] === undefined) {
     const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
@@ -821,13 +1283,14 @@ async function main() {
       note(`  new token → ${page.url().replace(hub.base, "")}`);
       await context.close();
     }
+    violations += await pages(browser, hub);
   } finally {
     await browser.close();
     await hub.stop();
     rmSync(dir, { recursive: true, force: true });
   }
 
-  note(`\naxe violations: ${String(violations)}`);
+  note(`\naxe violations and pairing/pill mismatches: ${String(violations)}`);
   note(`Measurements off the artboard: ${String(mismatches)}`);
   note(
     `CSP errors and page errors: ${cspErrors.length === 0 ? "none" : cspErrors.join("; ")}`,

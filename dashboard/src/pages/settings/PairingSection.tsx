@@ -1,9 +1,7 @@
-import { useCallback, useRef, useState } from "react";
-import { PairCard } from "./PairCard.js";
+import { useRef } from "react";
+import { LiveRegion, useAnnouncer } from "../../features/pairing/announce.js";
+import { PairCard } from "../../features/pairing/PairCard.js";
 import { TokensCard } from "./TokensCard.js";
-
-/** Says something in the section's one polite live region (spec §5). */
-export type Announce = (text: string) => void;
 
 /**
  * Settings › Pairing and tokens (BORG-438 spec §2–§5): the pairing card above
@@ -11,19 +9,13 @@ export type Announce = (text: string) => void;
  * role="alert" on their own lines instead.
  */
 export function PairingSection() {
-  const [message, setMessage] = useState({ text: "", n: 0 });
-  const announce = useCallback<Announce>((text) => {
-    setMessage((m) => ({ text, n: m.n + 1 }));
-  }, []);
+  const [message, announce] = useAnnouncer();
   // Where focus goes when a revoked row was the table's last button.
   const createButton = useRef<HTMLButtonElement>(null);
 
   return (
     <>
-      <div role="status" className="sr-only">
-        {/* A new node each time, so the same words are announced again. */}
-        <span key={message.n}>{message.text}</span>
-      </div>
+      <LiveRegion message={message} />
       <PairCard announce={announce} buttonRef={createButton} />
       <TokensCard announce={announce} fallbackFocus={createButton} />
     </>

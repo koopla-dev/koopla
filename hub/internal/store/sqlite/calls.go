@@ -13,8 +13,12 @@ import (
 
 // The call log (ADR-0009 §6, migrations/0003_calls.sql).
 
-const callColumns = `id, attempt, app, action, version, rule, event, started_at, duration_ms,
-	outcome, reason, http_status, error_code, params, response, problems, detail`
+// summaryColumns are a domain.CallSummary's: callColumns without the
+// bodies.
+const summaryColumns = `id, attempt, app, action, version, rule, event, started_at, duration_ms,
+	outcome, reason, http_status, error_code`
+
+const callColumns = summaryColumns + `, params, response, problems, detail`
 
 func (r readTx) AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error) {
 	rows, err := r.tx.QueryContext(ctx, `SELECT `+tokenColumns+` FROM tokens WHERE app = ?`, string(app))
@@ -97,38 +101,33 @@ func (w writeTx) DeleteCallRecords(ctx context.Context, startedBefore time.Time,
 
 func scanCallRecord(s scanner) (domain.CallRecord, error) {
 	var (
-		id, app, action, outcome, params, detail string
-		attempt                                  int
-		startedAt                                int64
-		version, rule, event, reason             sql.NullString
-		response, problems                       sql.NullString
-		duration, httpStatus, errorCode          sql.NullInt64
+		row                summaryRow
+		params, detail     string
+		response, problems sql.NullString
 	)
-	err := s.Scan(&id, &attempt, &app, &action, &version, &rule, &event, &startedAt, &duration,
-		&outcome, &reason, &httpStatus, &errorCode, &params, &response, &problems, &detail)
+	if err := s.Scan(append(row.dest(), &params, &response, &problems, &detail)...); err != nil {
+		return domain.CallRecord{}, err
+	}
+	sum, err := row.summary()
 	if err != nil {
 		return domain.CallRecord{}, err
 	}
 	c := domain.CallRecord{
-		ID:         domain.CallID(id),
-		Attempt:    attempt,
-		App:        domain.AppID(app),
-		Action:     action,
-		Rule:       rule.String,
-		Event:      event.String,
-		StartedAt:  fromMillis(startedAt),
-		Duration:   time.Duration(duration.Int64) * time.Millisecond,
-		Outcome:    domain.CallOutcome(outcome),
-		Reason:     domain.RefusalReason(reason.String),
-		HTTPStatus: int(httpStatus.Int64),
-		ErrorCode:  int(errorCode.Int64),
+		ID:         sum.ID,
+		Attempt:    sum.Attempt,
+		App:        sum.App,
+		Action:     sum.Action,
+		Version:    sum.Version,
+		Rule:       sum.Rule,
+		Event:      sum.Event,
+		StartedAt:  sum.StartedAt,
+		Duration:   sum.Duration,
+		Outcome:    sum.Outcome,
+		Reason:     sum.Reason,
+		HTTPStatus: sum.HTTPStatus,
+		ErrorCode:  sum.ErrorCode,
 		Params:     []byte(params),
 		Detail:     detail,
-	}
-	if version.Valid {
-		if c.Version, err = domain.ParseVersion(version.String); err != nil {
-			return domain.CallRecord{}, fmt.Errorf("version: %w", err)
-		}
 	}
 	if response.Valid {
 		c.Response = []byte(response.String)
@@ -137,6 +136,48 @@ func scanCallRecord(s scanner) (domain.CallRecord, error) {
 		if c.Problems, err = decodeProblems(problems.String); err != nil {
 			return domain.CallRecord{}, err
 		}
+	}
+	return c, nil
+}
+
+// summaryRow holds summaryColumns as they are scanned.
+type summaryRow struct {
+	id, app, action, outcome        string
+	attempt                         int
+	startedAt                       int64
+	version, rule, event, reason    sql.NullString
+	duration, httpStatus, errorCode sql.NullInt64
+}
+
+// dest returns the scan destinations of summaryColumns, in order.
+func (r *summaryRow) dest() []any {
+	return []any{
+		&r.id, &r.attempt, &r.app, &r.action, &r.version, &r.rule, &r.event, &r.startedAt,
+		&r.duration, &r.outcome, &r.reason, &r.httpStatus, &r.errorCode,
+	}
+}
+
+func (r *summaryRow) summary() (domain.CallSummary, error) {
+	c := domain.CallSummary{
+		ID:         domain.CallID(r.id),
+		Attempt:    r.attempt,
+		App:        domain.AppID(r.app),
+		Action:     r.action,
+		Rule:       r.rule.String,
+		Event:      r.event.String,
+		StartedAt:  fromMillis(r.startedAt),
+		Duration:   time.Duration(r.duration.Int64) * time.Millisecond,
+		Outcome:    domain.CallOutcome(r.outcome),
+		Reason:     domain.RefusalReason(r.reason.String),
+		HTTPStatus: int(r.httpStatus.Int64),
+		ErrorCode:  int(r.errorCode.Int64),
+	}
+	if r.version.Valid {
+		v, err := domain.ParseVersion(r.version.String)
+		if err != nil {
+			return domain.CallSummary{}, fmt.Errorf("version: %w", err)
+		}
+		c.Version = v
 	}
 	return c, nil
 }

@@ -209,19 +209,21 @@ dashboard/src/
 ├── theme/         the theme preference: read, save, apply
 ├── ui/            small shared pieces without data: Icon, Kbd, Dot, PageHeader
 ├── shell/         Shell layout, Sidebar, HubCard, Nav, ReconnectBanner, CommandPalette, SkipLink
+├── features/      data-reading code that several pages share (ADR-0012 §8)
 ├── pages/<page>/  one folder per page. Placeholders until BORG-404 and later.
 └── styles/        index.css (imports) and theme.css, the dashboard's theme layer (§7)
 ```
 
-| Folder                   | May import                                          |
-| ------------------------ | --------------------------------------------------- |
-| `api`                    | `@koopla/spec/types` only                           |
-| `live`                   | `api`                                               |
-| `theme`                  | nothing                                             |
-| `ui`                     | nothing                                             |
-| `shell`                  | `api`, `live`, `theme`, `ui`                        |
-| `pages`                  | `api`, `live`, `ui`. Never `shell` or another page. |
-| `routes.tsx`, `main.tsx` | anything                                            |
+| Folder                   | May import                                                                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`                    | `@koopla/spec/types` only                                                                                                                                |
+| `live`                   | `api`                                                                                                                                                    |
+| `theme`                  | nothing                                                                                                                                                  |
+| `ui`                     | nothing                                                                                                                                                  |
+| `shell`                  | `api`, `live`, `theme`, `ui`                                                                                                                             |
+| `features`               | `api`, `live`, `ui`. Never another feature ([ADR-0012 §8](0012-dashboard-read-model-traffic-groups-pairing.md#8-the-dashboards-code-a-features-folder)). |
+| `pages`                  | `api`, `live`, `ui`, `features`. Never `shell` or another page.                                                                                          |
+| `routes.tsx`, `main.tsx` | anything                                                                                                                                                 |
 
 **Routing: TanStack Router**, with the route tree written in code (no file-based generator).
 

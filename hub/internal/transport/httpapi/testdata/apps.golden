@@ -4,13 +4,35 @@ Content-Type: application/json
 {
   "apps": [
     {
+      "app": "budget",
+      "group": "Back office",
+      "firstSeenAt": "2026-12-06T15:22:15.091Z",
+      "transport": {
+        "kind": "http",
+        "url": "https://budget.example/koopla"
+      },
+      "presence": {
+        "status": "online",
+        "lastSeenAt": "2026-12-06T15:22:15.091Z"
+      },
+      "current": {
+        "app": "budget",
+        "version": "3.0.2",
+        "digest": "sha256:47b304a1ac2ffd604664f3cc3e3e023fb698589c7c9c17aa646b86fb2528a897",
+        "publishedAt": "2026-12-06T15:22:15.091Z",
+        "actions": 0,
+        "events": 0
+      }
+    },
+    {
       "app": "invoicer",
+      "firstSeenAt": "2026-12-06T15:21:15.091Z",
       "transport": {
         "kind": "http",
         "url": "https://invoicer.acme.internal/koopla"
       },
       "presence": {
-        "status": "online",
+        "status": "offline",
         "lastSeenAt": "2026-12-06T15:21:15.091Z"
       },
       "current": {
@@ -24,6 +46,7 @@ Content-Type: application/json
     },
     {
       "app": "notes",
+      "firstSeenAt": "2026-12-06T15:20:15.091Z",
       "transport": {
         "kind": "websocket"
       },

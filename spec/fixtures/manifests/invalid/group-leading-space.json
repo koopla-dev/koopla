@@ -1,0 +1,17 @@
+{
+  "description": "A group has no white space at either end (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/group"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "group": " Finance",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

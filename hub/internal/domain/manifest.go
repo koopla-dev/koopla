@@ -50,8 +50,11 @@ type Action struct {
 // Manifest is one checked manifest version. Document is its canonical form
 // and Digest identifies that form.
 type Manifest struct {
-	App       AppID
-	Version   Version
+	App     AppID
+	Version Version
+	// Group is the manifest's "group", a label for people, or empty when it
+	// has none (ADR-0012 §4).
+	Group     string
 	Transport Transport
 	Actions   []Action // sorted by name
 	Events    []string // names, sorted
@@ -108,6 +111,7 @@ func DecodeManifest(document []byte) (Manifest, error) {
 	return Manifest{
 		App:       AppID(d.App),
 		Version:   version,
+		Group:     d.Group,
 		Transport: Transport{Kind: kind, URL: d.Transport.URL},
 		Actions:   actions(d.Actions),
 		Events:    names(d.Events),
@@ -121,6 +125,7 @@ func DecodeManifest(document []byte) (Manifest, error) {
 type manifestDocument struct {
 	App       string `json:"app"`
 	Version   string `json:"version"`
+	Group     string `json:"group"`
 	Transport struct {
 		Kind string `json:"kind"`
 		URL  string `json:"url"`

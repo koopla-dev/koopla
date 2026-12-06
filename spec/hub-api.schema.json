@@ -104,11 +104,21 @@
     "App": {
       "description": "An app the hub has seen publish a manifest. current is the version it published last.",
       "type": "object",
-      "required": ["app", "transport", "presence", "current"],
+      "required": ["app", "firstSeenAt", "transport", "presence", "current"],
       "additionalProperties": false,
       "properties": {
         "app": {
           "type": "string"
+        },
+        "group": {
+          "description": "The current manifest's group (README §2), as written. Left out when the manifest has none.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "firstSeenAt": {
+          "description": "When the app's first manifest was published: for a paired app, when it was paired.",
+          "$ref": "#/$defs/Timestamp"
         },
         "transport": {
           "description": "How the hub reaches the app, from its current manifest.",
@@ -154,6 +164,59 @@
           "items": {
             "$ref": "#/$defs/App"
           }
+        }
+      }
+    },
+    "AppTraffic": {
+      "description": "One app's calls, from the hub's call log. Its lastHour has 12 buckets of 300 seconds.",
+      "type": "object",
+      "required": [
+        "app",
+        "callsPerMinute",
+        "lastHour",
+        "failingCalls",
+        "lastFailure",
+        "lastCallAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "callsPerMinute": {
+          "description": "Attempts that started in the last 5 minutes, divided by 5. Not rounded.",
+          "type": "number",
+          "minimum": 0
+        },
+        "lastHour": {
+          "$ref": "#/$defs/Series"
+        },
+        "failingCalls": {
+          "description": "Calls whose latest attempt started in the last 15 minutes and did not end ok. A call counts once.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastFailure": {
+          "description": "The newest of those attempts, or null when failingCalls is 0.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CallFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastCallAt": {
+          "description": "When the app's newest attempt in the log started, or null when the log, which keeps 7 days, has none.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -328,6 +391,34 @@
           "items": {
             "$ref": "#/$defs/CallKey"
           }
+        }
+      }
+    },
+    "CallFailure": {
+      "description": "The newest failing attempt of an app's calls.",
+      "type": "object",
+      "required": ["action", "outcome", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "outcome": {
+          "description": "How the attempt ended: any outcome of README §7 but ok.",
+          "enum": [
+            "app_error",
+            "output_invalid",
+            "bad_response",
+            "timeout",
+            "interrupted",
+            "unreachable",
+            "input_invalid",
+            "refused"
+          ]
+        },
+        "at": {
+          "description": "When the attempt started.",
+          "$ref": "#/$defs/Timestamp"
         }
       }
     },
@@ -531,6 +622,26 @@
         "pattern": "^[a-z]+:[a-z]+(:[^:\\s]+)?$"
       }
     },
+    "Series": {
+      "description": "Attempts counted per bucket over the last hour, oldest first. The last bucket ends at the Traffic body's at.",
+      "type": "object",
+      "required": ["bucketSeconds", "counts"],
+      "additionalProperties": false,
+      "properties": {
+        "bucketSeconds": {
+          "description": "How long each bucket is: 60 for the hub, 300 for an app.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "counts": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
     "Token": {
       "description": "An app's token, as GET /api/v1/tokens lists it. The secret itself is never shown again after pairing: prefix is its kind and first 4 hex characters.",
       "type": "object",
@@ -579,6 +690,39 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Token"
+          }
+        }
+      }
+    },
+    "Traffic": {
+      "description": "GET /api/v1/traffic: the calls of every app and of the whole hub, computed from the call log at at. Every window ends at at.",
+      "type": "object",
+      "required": ["at", "hub", "apps"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "The hub's clock when it computed the body.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "hub": {
+          "description": "Every attempt in the log, including calls to apps the hub doesn't know. Its lastHour has 60 buckets of 60 seconds.",
+          "type": "object",
+          "required": ["callsPerMinute", "lastHour"],
+          "additionalProperties": false,
+          "properties": {
+            "callsPerMinute": {
+              "$ref": "#/$defs/AppTraffic/properties/callsPerMinute"
+            },
+            "lastHour": {
+              "$ref": "#/$defs/Series"
+            }
+          }
+        },
+        "apps": {
+          "description": "Every registered app, ordered by id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AppTraffic"
           }
         }
       }
@@ -649,7 +793,7 @@
     },
     "Topic": {
       "description": "A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.",
-      "enum": ["apps", "rules", "tokens", "pairing-codes"]
+      "enum": ["apps", "rules", "tokens", "pairing-codes", "traffic"]
     },
     "HubMessage": {
       "description": "Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.",

@@ -184,6 +184,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify),
 		Rules:    core.NewRules(store, feed, now),
+		Traffic:  core.NewTraffic(store, now),
 		Feed:     feed,
 		Monitor:  monitor,
 		Name:     cfg.name,
