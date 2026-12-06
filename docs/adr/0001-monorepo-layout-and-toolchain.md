@@ -153,6 +153,7 @@ CI runs the same targets, so local runs match CI.
 - When the hub starts serving the dashboard (P1), `make build` copies that output into `hub/internal/dashboard/dist/`. The directory is gitignored except for a committed `.gitkeep`, and the hub embeds it with `//go:embed all:dist`.
 - Go still compiles, tests and lints without a dashboard build. In that case the hub answers dashboard routes with a plain "dashboard not built" response.
 - P0 creates nothing under `hub/internal/dashboard/`.
+- [ADR-0008 §2](0008-dashboard-serving-live-updates-and-theming.md#2-the-hub-serves-the-build) decides how the hub serves the build: SPA fallback, caching and security headers.
 
 ### 7. Licence per folder
 

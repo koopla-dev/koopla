@@ -17,7 +17,7 @@ What we decide here becomes the pattern for the issues that follow:
 - **Postgres** comes later, behind the same port as SQLite.
 - **The P3 release** cross-compiles one static binary for macOS, Linux and Windows.
 
-This ADR does not decide authentication or scopes (BORG-394, decided in [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md)), how the hub sends JSON-RPC calls to apps (BORG-395), or the dashboard's live event stream (BORG-403).
+This ADR does not decide authentication or scopes (BORG-394, decided in [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md)), how the hub sends JSON-RPC calls to apps (BORG-395), or the dashboard's live event stream ([ADR-0008](0008-dashboard-serving-live-updates-and-theming.md)).
 
 ## Decision
 
@@ -76,7 +76,7 @@ The rules:
 ```go
 package core
 
-func NewRegistry(store Store, now func() time.Time) *Registry
+func NewRegistry(store Store, now func() time.Time) *Registry // gains a *Feed in ADR-0008 §3
 
 func (r *Registry) Publish(ctx context.Context, doc []byte) (Published, error)
 func (r *Registry) Heartbeat(ctx context.Context, app domain.AppID) error
@@ -278,7 +278,7 @@ That is an `App`; its `current` is a `ManifestSummary`. `transport` comes from t
 - Request bodies are limited to 1 MiB (413).
 - Routing uses the method and path patterns of `net/http.ServeMux`, with no router library. A catch-all on `/api/` answers unknown routes with the `not_found` problem.
 
-**Where the contract lives.** Spec 0.1 doesn't cover the hub's API, and in BORG-393 only Go reads it. ADR-0004 §3 waited for a second language before putting rules and event messages into `spec/`, and the API follows the same rule. In the first PR where TypeScript reads these bodies, BORG-398 (the SDK publishes) or BORG-401 (`koopla pair`), whichever lands first:
+**Where the contract lives.** Spec 0.1 doesn't cover the hub's API, and in BORG-393 only Go reads it. ADR-0004 §3 waited for a second language before putting rules and event messages into `spec/`, and the API follows the same rule. In the first PR where TypeScript reads these bodies, which turned out to be the dashboard shell (BORG-403, [ADR-0008 §5](0008-dashboard-serving-live-updates-and-theming.md#5-the-contract-lives-in-spec)):
 
 - the bodies become a JSON Schema in `spec/`, and the TypeScript types are generated from it as ADR-0003 §4 describes
 - `httpapi`'s tests start checking every response against that schema through `spec/validate`

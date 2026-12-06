@@ -20,6 +20,7 @@ make check                               # before you push
 
 - It knows nothing about the hub's code and talks to the hub over HTTP only. The hub embeds `dist/` ([ADR-0001 §6](../docs/adr/0001-monorepo-layout-and-toolchain.md#6-how-the-dashboard-is-embedded)). No other package imports the dashboard.
 - Every colour, size, space, radius, shadow and motion value comes from `@koopla/design/tokens.json`, through the Tailwind `@theme` that BORG-403 generates from it. Use token utilities such as `bg-surface` or `p-12`. Arbitrary values such as `p-[13px]` are not allowed ([ADR-0002 §4](../docs/adr/0002-design-tokens.md#4-how-each-consumer-uses-the-tokens)).
+- [ADR-0008](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md) sets how the hub serves the build, the live stream, the folder layout and its import rules, routing and data fetching, the light theme, and where sizes that aren't tokens live. Read it before you add code.
 - The target is WCAG 2.1 AA. Each page's design spec from the Designer covers its states (empty, loading, error, long or odd data) and keyboard use.
 - Tests query by role and accessible name with Testing Library.
 

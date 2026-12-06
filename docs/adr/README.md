@@ -16,3 +16,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0005](0005-hub-core-storage-and-registry-api.md)            | Hub core, storage and the registry API                                 | Accepted |
 | [0006](0006-cli-structure-output-kit-and-errors.md)          | CLI structure, output kit and errors                                   | Accepted |
 | [0007](0007-hub-authentication-pairing-tokens-and-scopes.md) | Hub authentication: the operator, pairing codes, app tokens and scopes | Accepted |
+| [0008](0008-dashboard-serving-live-updates-and-theming.md)   | The dashboard: serving, live updates, client structure and theming     | Accepted |
