@@ -1,0 +1,31 @@
+{
+  "description": "Schemas are JSON Schema 2020-12, so minLength is not negative (§5).",
+  "error": {
+    "code": "schema",
+    "at": "/schemas/Invoice/properties/id/minLength"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": -1
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

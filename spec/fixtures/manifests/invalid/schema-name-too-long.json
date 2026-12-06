@@ -1,0 +1,30 @@
+{
+  "description": "A shared schema's name is at most 64 characters (§5).",
+  "error": {
+    "code": "schema",
+    "at": "/schemas/InvoiceXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "schemas": {
+      "InvoiceXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

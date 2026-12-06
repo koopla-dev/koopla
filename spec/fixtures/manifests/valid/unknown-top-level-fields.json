@@ -1,0 +1,11 @@
+{
+  "$schema": "https://koopla.dev/spec/0.1/manifest.schema.json",
+  "koopla": "0.1",
+  "app": "invoicer",
+  "version": "1.0.0",
+  "transport": {
+    "kind": "http",
+    "url": "https://invoicer.example/koopla"
+  },
+  "x-owner": "billing-team"
+}

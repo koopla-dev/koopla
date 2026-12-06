@@ -1,0 +1,30 @@
+{
+  "description": "A shared schema's name starts with a letter (§5).",
+  "error": {
+    "code": "schema",
+    "at": "/schemas/2Invoice"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "schemas": {
+      "2Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

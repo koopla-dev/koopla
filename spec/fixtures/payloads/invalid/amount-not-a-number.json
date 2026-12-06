@@ -1,0 +1,14 @@
+{
+  "description": "amount is a number, as the error in §7 says.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/input",
+  "value": {
+    "billTo": "ana@example.com",
+    "amount": "129.90",
+    "currency": "EUR"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/amount"
+  }
+}

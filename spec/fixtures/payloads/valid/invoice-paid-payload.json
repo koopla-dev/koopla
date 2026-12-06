@@ -1,0 +1,11 @@
+{
+  "description": "An invoice.paid payload matches the shared Invoice schema.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/events/invoice.paid/payload",
+  "value": {
+    "id": "INV-2041",
+    "status": "paid",
+    "amount": 129.9,
+    "currency": "EUR"
+  }
+}

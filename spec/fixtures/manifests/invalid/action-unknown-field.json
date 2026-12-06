@@ -1,0 +1,27 @@
+{
+  "description": "An action field the spec does not define is an error, so a typo such as timeout for timeoutMs is caught (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/actions/void_invoice/timeout"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": {
+          "type": "object"
+        },
+        "output": {
+          "type": "object"
+        },
+        "timeout": 5000
+      }
+    }
+  }
+}

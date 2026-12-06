@@ -1,0 +1,15 @@
+{
+  "description": "An error's code is an integer (§7).",
+  "error": {
+    "code": "schema",
+    "at": "/error/code"
+  },
+  "document": {
+    "jsonrpc": "2.0",
+    "id": "call_8f2k1",
+    "error": {
+      "code": "-32602",
+      "message": "amount must be a number"
+    }
+  }
+}

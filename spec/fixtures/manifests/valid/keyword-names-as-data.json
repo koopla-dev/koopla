@@ -1,0 +1,41 @@
+{
+  "koopla": "0.1",
+  "app": "crm",
+  "version": "1.0.0",
+  "transport": {
+    "kind": "http",
+    "url": "https://crm.example/koopla"
+  },
+  "actions": {
+    "import_record": {
+      "description": "Property names and values that look like keywords are data, not keywords (§5).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "$ref": {
+            "type": "string"
+          },
+          "$id": {
+            "type": "string"
+          },
+          "$schema": {
+            "const": {
+              "$ref": "https://crm.example/elsewhere"
+            }
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "default": {
+          "$id": "rec_1"
+        },
+        "examples": [
+          {
+            "$anchor": "x"
+          }
+        ]
+      }
+    }
+  }
+}

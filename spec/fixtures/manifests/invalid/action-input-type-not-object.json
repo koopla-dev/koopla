@@ -1,0 +1,29 @@
+{
+  "description": "An action's input only accepts JSON objects, so its type is \"object\" (§3, §5).",
+  "error": {
+    "code": "schema",
+    "at": "/actions/void_invoice/input/type"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    }
+  }
+}

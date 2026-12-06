@@ -1,0 +1,46 @@
+{
+  "description": "An action's input only accepts JSON objects (§5 check 2): VoidRequest is an array.",
+  "error": {
+    "code": "input_not_object",
+    "at": "/actions/void_invoice/input"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": {
+          "$ref": "#/schemas/VoidRequest"
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      },
+      "VoidRequest": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "description": "An event name is at most 64 characters (§4).",
+  "error": {
+    "code": "schema",
+    "at": "/events/invoice.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "events": {
+      "invoice.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppp": {
+        "payload": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

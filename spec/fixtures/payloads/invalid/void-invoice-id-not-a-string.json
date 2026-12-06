@@ -1,0 +1,12 @@
+{
+  "description": "void_invoice's id is a string.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/void_invoice/input",
+  "value": {
+    "id": 2041
+  },
+  "error": {
+    "code": "schema",
+    "at": "/id"
+  }
+}

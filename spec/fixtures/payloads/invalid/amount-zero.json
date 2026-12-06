@@ -1,0 +1,14 @@
+{
+  "description": "amount is greater than 0 (exclusiveMinimum).",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/input",
+  "value": {
+    "billTo": "ana@example.com",
+    "amount": 0,
+    "currency": "EUR"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/amount"
+  }
+}

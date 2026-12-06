@@ -1,0 +1,30 @@
+{
+  "koopla": "0.1",
+  "app": "reports",
+  "version": "1.0.0",
+  "transport": {
+    "kind": "http",
+    "url": "https://reports.example/koopla"
+  },
+  "actions": {
+    "run_report": {
+      "description": "JSON Schema allows keywords it does not define, so an app may annotate its schemas (§5).",
+      "input": {
+        "type": "object",
+        "x-form": {
+          "layout": "wide"
+        },
+        "properties": {
+          "month": {
+            "type": "string",
+            "x-widget": "month-picker"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "x-display": "table"
+      }
+    }
+  }
+}

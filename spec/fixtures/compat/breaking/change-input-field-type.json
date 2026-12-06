@@ -1,0 +1,169 @@
+{
+  "description": "Change the type of a field (§6): void_invoice's input id becomes an integer.",
+  "before": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.2.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.acme.internal/koopla"
+    },
+    "actions": {
+      "create_invoice": {
+        "description": "Create and send an invoice",
+        "input": {
+          "$ref": "#/schemas/InvoiceInput"
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        },
+        "idempotent": true
+      },
+      "void_invoice": {
+        "description": "Void an invoice that has not been paid",
+        "input": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        },
+        "idempotent": true,
+        "timeoutMs": 5000
+      }
+    },
+    "events": {
+      "invoice.paid": {
+        "payload": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    },
+    "schemas": {
+      "InvoiceInput": {
+        "type": "object",
+        "required": ["billTo", "amount", "currency"],
+        "properties": {
+          "billTo": {
+            "type": "string",
+            "format": "email"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "after": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "2.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.acme.internal/koopla"
+    },
+    "actions": {
+      "create_invoice": {
+        "description": "Create and send an invoice",
+        "input": {
+          "$ref": "#/schemas/InvoiceInput"
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        },
+        "idempotent": true
+      },
+      "void_invoice": {
+        "description": "Void an invoice that has not been paid",
+        "input": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "type": "integer"
+            }
+          }
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        },
+        "idempotent": true,
+        "timeoutMs": 5000
+      }
+    },
+    "events": {
+      "invoice.paid": {
+        "payload": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    },
+    "schemas": {
+      "InvoiceInput": {
+        "type": "object",
+        "required": ["billTo", "amount", "currency"],
+        "properties": {
+          "billTo": {
+            "type": "string",
+            "format": "email"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

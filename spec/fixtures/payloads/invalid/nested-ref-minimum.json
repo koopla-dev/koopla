@@ -1,0 +1,18 @@
+{
+  "description": "Each order line has a quantity of at least 1, through two $refs (§5).",
+  "manifest": "manifests/valid/shop.json",
+  "schema": "/actions/place_order/input",
+  "value": {
+    "id": "ord_7x2k",
+    "lines": [
+      {
+        "sku": "mug-blue",
+        "quantity": 0
+      }
+    ]
+  },
+  "error": {
+    "code": "schema",
+    "at": "/lines/0/quantity"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "description": "Remote references are not allowed, so a manifest is complete on its own (§5).",
+  "error": {
+    "code": "schema",
+    "at": "/actions/void_invoice/output/$ref"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        },
+        "output": {
+          "$ref": "https://invoicer.example/schemas/invoice.json"
+        }
+      }
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

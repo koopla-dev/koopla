@@ -1,0 +1,17 @@
+{
+  "description": "A request has params (§7).",
+  "error": {
+    "code": "schema",
+    "at": ""
+  },
+  "document": {
+    "jsonrpc": "2.0",
+    "id": "call_8f2k1",
+    "method": "create_invoice",
+    "meta": {
+      "rule": "invoice-on-order",
+      "event": "evt_01J8Z3",
+      "attempt": 1
+    }
+  }
+}

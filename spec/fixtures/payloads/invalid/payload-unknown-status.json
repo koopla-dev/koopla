@@ -1,0 +1,13 @@
+{
+  "description": "Invoice status is one of draft, sent, paid and void.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/events/invoice.paid/payload",
+  "value": {
+    "id": "INV-2041",
+    "status": "refunded"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/status"
+  }
+}

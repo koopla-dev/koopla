@@ -1,0 +1,23 @@
+{
+  "description": "An mcp app publishes no events, so its events are empty or absent (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/events"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "mcp",
+      "url": "https://invoicer.example/mcp"
+    },
+    "events": {
+      "invoice.paid": {
+        "payload": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

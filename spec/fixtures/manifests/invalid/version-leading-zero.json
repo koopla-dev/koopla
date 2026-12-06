@@ -1,0 +1,16 @@
+{
+  "description": "A semantic version has no leading zeros (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/version"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "01.2.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

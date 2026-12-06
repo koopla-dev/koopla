@@ -1,0 +1,12 @@
+{
+  "description": "Invoice requires status, so the output object is missing a member.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/output",
+  "value": {
+    "id": "INV-2041"
+  },
+  "error": {
+    "code": "schema",
+    "at": ""
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "app is lowercase words joined by single hyphens, so it can't end with one (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/app"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer-",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": "call_8f2k1",
+  "error": {
+    "code": 4009,
+    "message": "invoice INV-2041 is already paid",
+    "data": {
+      "invoice": "INV-2041",
+      "status": "paid"
+    }
+  }
+}

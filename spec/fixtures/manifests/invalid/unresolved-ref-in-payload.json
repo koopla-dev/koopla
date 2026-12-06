@@ -1,0 +1,37 @@
+{
+  "description": "Every $ref in an event's payload resolves (§5 check 1): there is no Payment.",
+  "error": {
+    "code": "unresolved_ref",
+    "at": "/events/invoice.paid/payload/$ref"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "events": {
+      "invoice.paid": {
+        "payload": {
+          "$ref": "#/schemas/Payment"
+        }
+      }
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

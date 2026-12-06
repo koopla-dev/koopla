@@ -1,0 +1,13 @@
+{
+  "description": "InvoiceInput requires currency, so the input object is missing a member.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/input",
+  "value": {
+    "billTo": "ana@example.com",
+    "amount": 129.9
+  },
+  "error": {
+    "code": "schema",
+    "at": ""
+  }
+}

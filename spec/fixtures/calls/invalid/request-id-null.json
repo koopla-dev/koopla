@@ -1,0 +1,22 @@
+{
+  "description": "Only an error may have a null id; a request always has one (§7).",
+  "error": {
+    "code": "schema",
+    "at": "/id"
+  },
+  "document": {
+    "jsonrpc": "2.0",
+    "id": null,
+    "method": "create_invoice",
+    "params": {
+      "billTo": "ana@example.com",
+      "amount": 129.9,
+      "currency": "EUR"
+    },
+    "meta": {
+      "rule": "invoice-on-order",
+      "event": "evt_01J8Z3",
+      "attempt": 1
+    }
+  }
+}

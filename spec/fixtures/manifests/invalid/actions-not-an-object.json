@@ -1,0 +1,32 @@
+{
+  "description": "actions is a map of action name to action (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/actions"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": [
+      {
+        "input": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    ]
+  }
+}

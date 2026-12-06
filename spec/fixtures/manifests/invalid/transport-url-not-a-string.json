@@ -1,0 +1,16 @@
+{
+  "description": "A transport url is a string (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/transport/url"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "mcp",
+      "url": ["https://invoicer.example/koopla"]
+    }
+  }
+}

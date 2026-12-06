@@ -1,0 +1,9 @@
+{
+  "description": "The result of §7's response matches create_invoice's output.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/output",
+  "value": {
+    "id": "INV-2041",
+    "status": "sent"
+  }
+}

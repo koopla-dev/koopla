@@ -1,0 +1,12 @@
+{
+  "description": "transport is a required top-level field (§2).",
+  "error": {
+    "code": "schema",
+    "at": ""
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0"
+  }
+}

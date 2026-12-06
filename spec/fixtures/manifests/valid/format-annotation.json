@@ -1,0 +1,30 @@
+{
+  "koopla": "0.1",
+  "app": "mailer",
+  "version": "1.0.0",
+  "transport": {
+    "kind": "http",
+    "url": "https://mailer.example/koopla"
+  },
+  "actions": {
+    "send_mail": {
+      "description": "format is an annotation, so a format no validator knows is still valid (§5).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "format": "email"
+          },
+          "template": {
+            "type": "string",
+            "format": "mailer-template-id"
+          }
+        }
+      },
+      "output": {
+        "type": "object"
+      }
+    }
+  }
+}

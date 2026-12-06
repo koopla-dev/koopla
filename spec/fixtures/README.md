@@ -102,6 +102,12 @@ A file in `compat/breaking/` or `compat/safe/` is one change from one manifest v
 - **Invalid document or payload:** it refuses the input, and one of the problems it reports has the expected `code` and `at`. Other problems may come with it, because a value that matches no branch of a `oneOf` fails in every branch.
 - **Compatibility pair:** it classifies the change as the folder says.
 
-An implementation reports one problem per failing JSON Schema keyword. Keywords that only combine others (`allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`, `$ref`, `$dynamicRef`) are not problems themselves; the keywords that failed inside them are. `additionalProperties`, `unevaluatedProperties` and `propertyNames` give one problem per member, at the member.
+An implementation reports one problem per failing JSON Schema keyword:
+
+- Keywords that only combine others (`allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`, `$ref`, `$dynamicRef`) are not problems themselves; the keywords that failed inside them are. When nothing failed inside, as with a `not` whose schema matched or a `oneOf` that two branches matched, the combining keyword is the problem, at its value.
+- `contains` is a problem at the array, and the keyword inside it that failed on each item is a problem at that item.
+- `additionalProperties`, `unevaluatedProperties` and `propertyNames` give one problem per member, at the member.
+
+The payload cases against `manifests/valid/forms.json` cover each of these rules.
 
 The runners in `spec/conformance` (Go) and `@koopla/spec/conformance` (TypeScript) do all of this. The hub, the SDK and the CLI each run them in CI with `make conformance`.

@@ -1,0 +1,19 @@
+{
+  "description": "A response has a result or an error, never both (§7).",
+  "error": {
+    "code": "schema",
+    "at": "/error"
+  },
+  "document": {
+    "jsonrpc": "2.0",
+    "id": "call_8f2k1",
+    "result": {
+      "id": "INV-2041",
+      "status": "sent"
+    },
+    "error": {
+      "code": -32603,
+      "message": "failed"
+    }
+  }
+}

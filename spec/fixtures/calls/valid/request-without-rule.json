@@ -1,0 +1,13 @@
+{
+  "jsonrpc": "2.0",
+  "id": "call_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "method": "create_invoice",
+  "params": {
+    "billTo": "ana@example.com",
+    "amount": 129.9,
+    "currency": "EUR"
+  },
+  "meta": {
+    "attempt": 1
+  }
+}

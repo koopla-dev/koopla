@@ -1,0 +1,24 @@
+{
+  "description": "An event field the spec does not define is an error (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/events/invoice.paid/version"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "events": {
+      "invoice.paid": {
+        "payload": {
+          "type": "object"
+        },
+        "version": 2
+      }
+    }
+  }
+}

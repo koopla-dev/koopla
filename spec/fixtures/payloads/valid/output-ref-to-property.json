@@ -1,0 +1,6 @@
+{
+  "description": "place_order's output is a $ref to a property of a shared schema (§5).",
+  "manifest": "manifests/valid/shop.json",
+  "schema": "/actions/place_order/output",
+  "value": "ord_7x2k"
+}

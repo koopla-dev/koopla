@@ -1,0 +1,16 @@
+{
+  "description": "A websocket transport has no url: the app opens the connection (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/transport/url"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "websocket",
+      "url": "wss://invoicer.example/koopla"
+    }
+  }
+}

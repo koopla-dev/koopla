@@ -1,0 +1,79 @@
+{
+  "koopla": "0.1",
+  "app": "forms",
+  "version": "1.0.0",
+  "transport": {
+    "kind": "http",
+    "url": "https://forms.example/koopla"
+  },
+  "actions": {
+    "submit_order": {
+      "description": "Uses the keywords whose failures are located by special rules (ADR-0004 §1).",
+      "input": {
+        "type": "object",
+        "required": ["quantity"],
+        "properties": {
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer",
+                "minimum": 10
+              }
+            ]
+          },
+          "nickname": {
+            "type": "string",
+            "not": {
+              "const": ""
+            }
+          },
+          "tags": {
+            "type": "array",
+            "contains": {
+              "const": "web"
+            }
+          },
+          "card": {
+            "type": "string"
+          },
+          "cvc": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "card": ["cvc"]
+        },
+        "if": {
+          "required": ["country"],
+          "properties": {
+            "country": {
+              "const": "NL"
+            }
+          }
+        },
+        "then": {
+          "required": ["postcode"]
+        },
+        "allOf": [
+          {
+            "properties": {
+              "postcode": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "description": "An action's input is a JSON object (§3).",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/input",
+  "value": ["ana@example.com", 129.9, "EUR"],
+  "error": {
+    "code": "schema",
+    "at": ""
+  }
+}

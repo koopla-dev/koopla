@@ -1,0 +1,16 @@
+{
+  "description": "transport kind is http, websocket or mcp (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/transport/kind"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "grpc",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

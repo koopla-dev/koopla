@@ -1,0 +1,31 @@
+{
+  "description": "Schemas don't use $dynamicAnchor: a schema is identified by where it sits in the manifest (§5).",
+  "error": {
+    "code": "schema",
+    "at": "/schemas/Invoice/properties/id/$dynamicAnchor"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "$dynamicAnchor": "invoiceId"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

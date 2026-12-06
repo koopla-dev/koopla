@@ -1,0 +1,14 @@
+{
+  "description": "A value that passes every keyword of submit_order's input, including a postcode that only allOf declares.",
+  "manifest": "manifests/valid/forms.json",
+  "schema": "/actions/submit_order/input",
+  "value": {
+    "quantity": 2.5,
+    "nickname": "ana",
+    "tags": ["web", "mobile"],
+    "card": "4242",
+    "cvc": "123",
+    "country": "NL",
+    "postcode": "1011 AB"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "description": "A manifest is a JSON object (§2).",
+  "error": {
+    "code": "schema",
+    "at": ""
+  },
+  "document": ["koopla", "0.1"]
+}
