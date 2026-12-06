@@ -23,6 +23,8 @@ var layout = map[string][]string{
 	"calls":     {"valid", "invalid"},
 	"payloads":  {"valid", "invalid"},
 	"compat":    {"breaking", "safe"},
+	// Signed calls (README §7, ADR-0009 §8).
+	"signatures": {"valid", "invalid"},
 }
 
 // listFixtures returns the *.json files of every folder in the layout, by

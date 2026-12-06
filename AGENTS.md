@@ -16,15 +16,15 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 ### Packages
 
-| Folder                              | Job                                                                                             | Depends on                  |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------- |
-| [`spec/`](spec/AGENTS.md)           | The contract: schemas, the specification, shared fixtures, the checker and the runner           | nothing                     |
-| [`design/`](design/AGENTS.md)       | Every canvas artboard (PNG and source) and `tokens.json`                                        | nothing                     |
-| [`hub/`](hub/AGENTS.md)             | `koopla-hub`, one Go binary: registry, routing, rules and contract checks; serves the dashboard | `spec`                      |
-| [`sdk-js/`](sdk-js/AGENTS.md)       | `@koopla/sdk`: what a JS or TS app uses to join a hub                                           | `spec`                      |
-| [`cli/`](cli/AGENTS.md)             | `@koopla/cli`, the `koopla` command                                                             | `spec`                      |
-| [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                   | `design` (tokens, BORG-403) |
-| [`examples/`](examples/AGENTS.md)   | Example apps that talk through Koopla                                                           | `sdk-js` (from P1)          |
+| Folder                              | Job                                                                                                    | Depends on                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------- |
+| [`spec/`](spec/AGENTS.md)           | The contract: schemas, the specification, shared fixtures, the checker, call signatures and the runner | nothing                     |
+| [`design/`](design/AGENTS.md)       | Every canvas artboard (PNG and source) and `tokens.json`                                               | nothing                     |
+| [`hub/`](hub/AGENTS.md)             | `koopla-hub`, one Go binary: registry, routing, rules and contract checks; serves the dashboard        | `spec`                      |
+| [`sdk-js/`](sdk-js/AGENTS.md)       | `@koopla/sdk`: what a JS or TS app uses to join a hub                                                  | `spec`                      |
+| [`cli/`](cli/AGENTS.md)             | `@koopla/cli`, the `koopla` command                                                                    | `spec`                      |
+| [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                          | `design` (tokens, BORG-403) |
+| [`examples/`](examples/AGENTS.md)   | Example apps that talk through Koopla                                                                  | `sdk-js` (from P1)          |
 
 - **Dependencies point inward**, towards `spec` and `design`. Imports also follow the licences in [LICENSING.md](LICENSING.md): AGPL code (`hub`, `dashboard`) may use anything, and nothing imports AGPL code.
 - **Contracts come from `spec/` only.** Go reads it through the `spec` package and TypeScript through `@koopla/spec`, never through a relative path or a copy. Documents are checked with the spec's checker (`spec/validate`, `@koopla/spec/validate`), and each package wraps its problems in its own typed errors ([ADR-0004 §4](docs/adr/0004-conformance-fixtures-checker-and-runner.md#4-one-checker-per-language-in-spec)).

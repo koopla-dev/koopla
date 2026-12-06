@@ -3,8 +3,8 @@
 // It is the one package that wires the hub's adapters together (ADR-0001 §2,
 // ADR-0005 §8, ADR-0008 §1): it opens the store, which runs its migrations,
 // builds the registry, access, the feed, the health monitor, and calls with
-// their JSON-RPC caller (ADR-0009), creates the operator token on the first
-// start, and serves the HTTP API under /api/ and the dashboard at / until
+// their JSON-RPC caller (ADR-0009), creates the operator token and the key
+// that signs calls on the first start, and serves the HTTP API under /api/ and the dashboard at / until
 // SIGINT or SIGTERM.
 //
 // With --reset-operator-token it replaces the operator token instead, and
@@ -120,10 +120,12 @@ func defaultName() string {
 func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 
 // callers returns the hub's callers by transport kind: JSON-RPC over HTTPS
-// for "http" apps (ADR-0009 §4).
-func callers(allowHTTPApps bool) map[domain.TransportKind]core.Caller {
+// for "http" apps (ADR-0009 §4), signed with the hub's call key (§8).
+func callers(allowHTTPApps bool, key domain.CallKey) map[domain.TransportKind]core.Caller {
 	return map[domain.TransportKind]core.Caller{
-		domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: version, AllowHTTP: allowHTTPApps}),
+		domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{
+			Version: version, AllowHTTP: allowHTTPApps, Key: key.Secret, Now: now,
+		}),
 	}
 }
 
@@ -145,6 +147,10 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 			return err
 		}
 	}
+	callKey, err := access.EnsureCallKey(ctx)
+	if err != nil {
+		return err
+	}
 
 	monitor := core.NewMonitor(store, feed, now, log)
 	monitor.Check(ctx)
@@ -158,7 +164,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	}()
 
 	// TODO(BORG-396): the rule engine takes calls; nothing else sends calls in P1.
-	calls := core.NewCalls(store, callers(cfg.allowHTTPApps), now, rand.Reader, log)
+	calls := core.NewCalls(store, callers(cfg.allowHTTPApps, callKey), now, rand.Reader, log)
 	_ = calls
 
 	mux := http.NewServeMux()

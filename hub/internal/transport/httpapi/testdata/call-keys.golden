@@ -1,0 +1,11 @@
+200 OK
+Content-Type: application/json
+
+{
+  "keys": [
+    {
+      "publicKey": "whpk_dF+a94SPtqf9ecgdQ5Ur2FbT93epd2YyoyWQfHm6UCw=",
+      "createdAt": "2026-12-06T15:20:15.091Z"
+    }
+  ]
+}

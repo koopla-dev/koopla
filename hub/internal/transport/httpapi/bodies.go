@@ -72,6 +72,17 @@ type checkBody struct {
 	Since  string `json:"since,omitempty"`
 }
 
+// callKeyList is the body of GET /api/v1/call-keys (ADR-0009 §8).
+type callKeyList struct {
+	Keys []callKeyBody `json:"keys"`
+}
+
+type callKeyBody struct {
+	// PublicKey is "whpk_" and the base64 of the Ed25519 public key.
+	PublicKey string `json:"publicKey"`
+	CreatedAt string `json:"createdAt"`
+}
+
 // The messages of GET /api/v1/stream.
 
 type hubMessage struct {

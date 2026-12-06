@@ -1,8 +1,9 @@
 // Package httpapi is the hub's own HTTP API under /api/v1: publish a
 // manifest, send a heartbeat, read apps and their manifest versions
 // (ADR-0005 §7), pair apps, manage their tokens and sign the dashboard in
-// (ADR-0007 §9), read the hub's name and health, and follow changes on a
-// Server-Sent Events stream (ADR-0008 §3, §4).
+// (ADR-0007 §9), read the hub's name and health, follow changes on a
+// Server-Sent Events stream (ADR-0008 §3, §4), and read the keys the hub
+// signs its calls with (ADR-0009 §8).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -88,6 +89,7 @@ func New(cfg Config) http.Handler {
 	mux.HandleFunc("POST /api/v1/pairings", a.pair)
 
 	mux.Handle("GET /api/v1/hub", a.authenticated(a.hub))
+	mux.Handle("GET /api/v1/call-keys", a.authenticated(a.callKeys))
 	mux.Handle("GET /api/v1/stream", a.authenticated(a.stream))
 	mux.Handle("POST /api/v1/manifests", a.authenticated(a.publish))
 	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
@@ -342,6 +344,21 @@ func (a *api) hubBody(who domain.Principal) (hubBody, error) {
 		return hubBody{}, err
 	}
 	return hub(a.name, a.version, health), nil
+}
+
+// callKeys lists the public keys the hub signs its calls with, for any app
+// and the operator (ADR-0009 §8).
+func (a *api) callKeys(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	keys, err := a.access.CallKeys(r.Context(), who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	out := callKeyList{Keys: make([]callKeyBody, 0, len(keys))}
+	for _, k := range keys {
+		out.Keys = append(out.Keys, callKeyBody{PublicKey: k.Key.String(), CreatedAt: timestamp(k.CreatedAt)})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *api) notFound(w http.ResponseWriter, r *http.Request, _ domain.Principal) {

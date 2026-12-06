@@ -103,12 +103,13 @@ Each file holds one pair:
 
 ### 3. Kinds in spec 0.1
 
-| Folder                                 | Holds                                                                                      | Checked against                          |
-| -------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `manifests/valid`, `manifests/invalid` | manifests                                                                                  | `manifest.schema.json` and the §5 checks |
-| `calls/valid`, `calls/invalid`         | JSON-RPC requests, results and errors                                                      | `call.schema.json`                       |
-| `payloads/valid`, `payloads/invalid`   | values for one of a manifest's schemas: an action's input or output, or an event's payload | that manifest's schemas (ADR-0003 §3)    |
-| `compat/breaking`, `compat/safe`       | pairs of manifest versions                                                                 | the compatibility checker (P2)           |
+| Folder                                   | Holds                                                                                      | Checked against                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `manifests/valid`, `manifests/invalid`   | manifests                                                                                  | `manifest.schema.json` and the §5 checks |
+| `calls/valid`, `calls/invalid`           | JSON-RPC requests, results and errors                                                      | `call.schema.json`                       |
+| `payloads/valid`, `payloads/invalid`     | values for one of a manifest's schemas: an action's input or output, or an event's payload | that manifest's schemas (ADR-0003 §3)    |
+| `compat/breaking`, `compat/safe`         | pairs of manifest versions                                                                 | the compatibility checker (P2)           |
+| `signatures/valid`, `signatures/invalid` | signed calls as an app receives them (added by ADR-0009 §8)                                | `spec/callsig`, `@koopla/spec/callsig`   |
 
 The `valid/` files of manifests and calls stay plain documents, so the README's examples are still fixtures (ADR-0003 §5). Every other file is a case object. A payload case names a manifest fixture and a pointer to one of its schemas:
 

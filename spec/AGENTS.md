@@ -1,6 +1,6 @@
 # spec/: guide for coding agents
 
-The Koopla contract: the manifest and call JSON Schemas, the specification, the shared conformance fixtures, and the checker and runner every implementation uses. It is one Go package tree (`github.com/koopla-dev/koopla/spec/...`) and one npm package (`@koopla/spec`) over the same files. Apache-2.0.
+The Koopla contract: the manifest and call JSON Schemas, the specification, the shared conformance fixtures, and the checker, call signatures and runner every implementation uses. It is one Go package tree (`github.com/koopla-dev/koopla/spec/...`) and one npm package (`@koopla/spec`) over the same files. Apache-2.0.
 
 Read before changing anything here:
 
@@ -31,6 +31,7 @@ make check                                # before you push
 - Apache-2.0, so it never imports AGPL code.
 - The JSON Schema validators stay inside the checker: `santhosh-tekuri/jsonschema` only in `validate/` (depguard), Ajv only in `src/`.
 - `src/types/` is generated from the schemas by `scripts/types.ts` and exported as `@koopla/spec/types` ([ADR-0003 §4](../docs/adr/0003-spec-layout-versioning-and-consumption.md#4-how-packages-use-the-spec)). Never edit it: change the schema and run `generate`. `test/types.test.ts` fails when it is stale.
+- Call signatures (`callsig/`, `@koopla/spec/callsig`) are Standard Webhooks `v2a`, with each language's own Ed25519: Go's `crypto/ed25519`, and Web Crypto in TypeScript so edge runtimes can verify ([ADR-0009 §8](../docs/adr/0009-hub-calls-to-apps.md#8-signed-calls-borg-444)). The hub signs with it and the SDK verifies with it. `standardwebhooks` is a dev dependency only, for the test that checks every signature fixture with the official library.
 - The runner (`conformance/`, `@koopla/spec/conformance`) is test support. Production code imports the checker; only tests import the runner (depguard, ESLint).
 
 ## Changing the contract

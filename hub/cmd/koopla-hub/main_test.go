@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,6 +18,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
+	"github.com/koopla-dev/koopla/spec/callsig"
 )
 
 func TestRunFlags(t *testing.T) {
@@ -323,10 +325,62 @@ func TestAllowHTTPAppsReachesTheAdapter(t *testing.T) {
 	req := domain.CallRequest{ID: "call_0000000000000001", App: "a", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
 	for _, allow := range []bool{false, true} {
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-		_, err := callers(allow)[domain.TransportHTTP].Send(ctx, to, req)
+		_, err := callers(allow, testCallKey)[domain.TransportHTTP].Send(ctx, to, req)
 		cancel()
 		if refused := errors.Is(err, domain.ErrURLNotAllowed); refused == allow {
 			t.Errorf("--allow-http-apps=%t: refused = %t (%v), want %t", allow, refused, err, !allow)
 		}
+	}
+}
+
+var testCallKey = domain.NewCallKey([domain.CallKeySeedBytes]byte{1}, time.Unix(1796570415, 0))
+
+// TestCallersSign checks that the hub's key reaches the adapter: an app
+// verifies the call with the key's public half.
+func TestCallersSign(t *testing.T) {
+	t.Parallel()
+
+	var (
+		header http.Header
+		body   []byte
+	)
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header = r.Header.Clone()
+		body, _ = io.ReadAll(r.Body)
+		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":"call_0000000000000001","result":null}`)
+	}))
+	defer app.Close()
+
+	to := domain.Transport{Kind: domain.TransportHTTP, URL: app.URL}
+	req := domain.CallRequest{ID: "call_0000000000000001", App: "notes", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
+	if _, err := callers(false, testCallKey)[domain.TransportHTTP].Send(t.Context(), to, req); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	keys := []callsig.PublicKey{testCallKey.Public().Key}
+	if err := callsig.Verify(keys, "notes", header, body, time.Now()); err != nil {
+		t.Errorf("the app can't verify the hub's call: %v", err)
+	}
+}
+
+// TestCallKeyKeptAcrossStarts checks that the first start creates the call
+// key, and later starts keep it, so apps keep verifying calls.
+func TestCallKeyKeptAcrossStarts(t *testing.T) {
+	t.Parallel()
+	db := filepath.Join(t.TempDir(), "hub.db")
+
+	first := start(t, db)
+	status, _, keys := first.fetch(t, "/api/v1/call-keys", first.token)
+	if status != http.StatusOK || !strings.Contains(keys, `"publicKey":"whpk_`) {
+		t.Fatalf("GET /api/v1/call-keys: %d %s, want the hub's key", status, keys)
+	}
+	if status, _, _ := first.fetch(t, "/api/v1/call-keys", ""); status != http.StatusUnauthorized {
+		t.Errorf("GET /api/v1/call-keys without a token: %d, want 401", status)
+	}
+	first.stop(t)
+
+	second := start(t, db)
+	defer second.stop(t)
+	if _, _, again := second.fetch(t, "/api/v1/call-keys", first.token); again != keys {
+		t.Errorf("the second start serves other keys:\n%s\nwant\n%s", again, keys)
 	}
 }

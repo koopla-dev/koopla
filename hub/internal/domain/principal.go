@@ -61,6 +61,15 @@ func (p Principal) RequireOperator() error {
 	return nil
 }
 
+// RequireCredential fails with ErrUnauthenticated unless the principal is
+// the operator or an app: it allows anyone the hub knows.
+func (p Principal) RequireCredential() error {
+	if p.Kind != PrincipalOperator && p.Kind != PrincipalApp {
+		return ErrUnauthenticated
+	}
+	return nil
+}
+
 // Require fails with a *ForbiddenError naming scope unless the principal is
 // allowed it.
 func (p Principal) Require(scope Scope) error {

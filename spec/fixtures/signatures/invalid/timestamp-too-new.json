@@ -1,0 +1,15 @@
+{
+  "description": "A timestamp more than 5 minutes ahead of the app's clock fails, even with a valid signature (§7).",
+  "error": {
+    "code": "timestamp_too_new"
+  },
+  "publicKeys": ["whpk_ebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ="],
+  "endpoint": "invoicer",
+  "now": 1796570415,
+  "headers": {
+    "webhook-id": "call_8f2k1",
+    "webhook-timestamp": "1796570716",
+    "webhook-signature": "v2a,tRX/vmrSiypoGKkbg8PlMk4qDmG87hIEkoTP79sqvcGR/oOBlpvmJB0eFf03qjXFftoSbElDbBZTaUXQ0TEvBA=="
+  },
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":\"call_8f2k1\",\"method\":\"create_invoice\",\"params\":{\"billTo\":\"ana@example.com\",\"amount\":129.9,\"currency\":\"EUR\"},\"meta\":{\"rule\":\"invoice-on-order\",\"event\":\"evt_01J8Z3\",\"attempt\":1}}"
+}

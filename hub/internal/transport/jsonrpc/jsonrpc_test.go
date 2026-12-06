@@ -136,7 +136,7 @@ func TestRequestFixtures(t *testing.T) {
 				Meta: domain.CallMeta{Rule: f.Meta.Rule, Event: f.Meta.Event, Attempt: f.Meta.Attempt},
 			}
 
-			if _, err := send(t, jsonrpc.New(jsonrpc.Options{Version: "0.1.0"}), a.transport(), req); err != nil {
+			if _, err := send(t, jsonrpc.New(jsonrpc.Options{Version: "0.1.0", Key: hubKey}), a.transport(), req); err != nil {
 				t.Fatalf("Send: %v", err)
 			}
 
@@ -202,7 +202,7 @@ func TestAnswers(t *testing.T) {
 			t.Parallel()
 			a := newApp(t, http.StatusOK, tt.body)
 
-			got, err := send(t, jsonrpc.New(jsonrpc.Options{}), a.transport(), call())
+			got, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), a.transport(), call())
 			if err != nil {
 				t.Fatalf("Send: %v", err)
 			}
@@ -238,7 +238,7 @@ func TestBadResponses(t *testing.T) {
 			t.Parallel()
 			a := newApp(t, http.StatusOK, tt.body)
 
-			_, err := send(t, jsonrpc.New(jsonrpc.Options{}), a.transport(), call())
+			_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), a.transport(), call())
 
 			var bad *domain.BadResponseError
 			if !errors.As(err, &bad) {
@@ -278,7 +278,7 @@ func TestStatusMustBe200(t *testing.T) {
 
 	for _, status := range []int{http.StatusNoContent, http.StatusUnauthorized, http.StatusInternalServerError, http.StatusBadGateway} {
 		a := newApp(t, status, `{"jsonrpc":"2.0","id":"call_8f2k1","result":{}}`)
-		_, err := send(t, jsonrpc.New(jsonrpc.Options{}), a.transport(), call())
+		_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), a.transport(), call())
 		var unreachable *domain.UnreachableError
 		if !errors.As(err, &unreachable) || unreachable.HTTPStatus != status {
 			t.Errorf("status %d: error = %v, want UnreachableError{HTTPStatus: %d}", status, err, status)
@@ -295,7 +295,7 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 			http.Redirect(w, r, elsewhere.URL, status)
 		}))
 		to := domain.Transport{Kind: domain.TransportHTTP, URL: redirect.URL}
-		_, err := send(t, jsonrpc.New(jsonrpc.Options{}), to, call())
+		_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), to, call())
 		redirect.Close()
 
 		var unreachable *domain.UnreachableError
@@ -315,13 +315,13 @@ func TestResponseSizeLimit(t *testing.T) {
 	frame := `{"jsonrpc":"2.0","id":"call_8f2k1","result":""}`
 	exact := strings.Replace(frame, `""`, `"`+strings.Repeat("a", jsonrpc.MaxResponseBytes-len(frame))+`"`, 1)
 	a := newApp(t, http.StatusOK, exact)
-	if _, err := send(t, jsonrpc.New(jsonrpc.Options{}), a.transport(), call()); err != nil {
+	if _, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), a.transport(), call()); err != nil {
 		t.Errorf("a 1 MiB response: %v", err)
 	}
 
 	over := strings.Replace(exact, `"a`, `"aa`, 1)
 	b := newApp(t, http.StatusOK, over)
-	_, err := send(t, jsonrpc.New(jsonrpc.Options{}), b.transport(), call())
+	_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), b.transport(), call())
 	var bad *domain.BadResponseError
 	if !errors.As(err, &bad) || bad.Body != nil || !strings.Contains(bad.Reason, "1 MiB") {
 		t.Errorf("a response of 1 MiB and a byte: error = %v, want a BadResponseError over 1 MiB without its body", err)
@@ -339,7 +339,7 @@ func TestDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	_, err := jsonrpc.New(jsonrpc.Options{}).Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: slow.URL}, call())
+	_, err := jsonrpc.New(jsonrpc.Options{Key: hubKey}).Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: slow.URL}, call())
 
 	if err == nil || ctx.Err() == nil {
 		t.Errorf("Send = %v with ctx error %v, want an error once the deadline passed", err, ctx.Err())
@@ -355,7 +355,7 @@ func TestConnectionFailureIsUnreachable(t *testing.T) {
 	a := newApp(t, http.StatusOK, `{}`)
 	to := a.transport()
 	a.Close()
-	_, err := send(t, jsonrpc.New(jsonrpc.Options{}), to, call())
+	_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), to, call())
 	var unreachable *domain.UnreachableError
 	if !errors.As(err, &unreachable) || unreachable.HTTPStatus != 0 || unreachable.Err == nil {
 		t.Errorf("Send to a closed server: error = %v, want UnreachableError without a status", err)
@@ -385,8 +385,8 @@ func TestWhichURLs(t *testing.T) {
 			t.Errorf("Send to %s was refused: %v", url, err)
 		}
 	}
-	strict := jsonrpc.New(jsonrpc.Options{})
-	lax := jsonrpc.New(jsonrpc.Options{AllowHTTP: true})
+	strict := jsonrpc.New(jsonrpc.Options{Key: hubKey})
+	lax := jsonrpc.New(jsonrpc.Options{AllowHTTP: true, Key: hubKey})
 
 	t.Run("http:// to another host needs AllowHTTP", func(t *testing.T) {
 		t.Parallel()
@@ -414,13 +414,13 @@ func TestWhichURLs(t *testing.T) {
 	})
 	t.Run("a name that resolves to link-local is refused when dialing", func(t *testing.T) {
 		t.Parallel()
-		metadata := jsonrpc.NewWithResolver(jsonrpc.Options{AllowHTTP: true}, fakeResolver(netip.MustParseAddr("169.254.169.254")))
+		metadata := jsonrpc.NewWithResolver(jsonrpc.Options{AllowHTTP: true, Key: hubKey}, fakeResolver(netip.MustParseAddr("169.254.169.254")))
 		refused(t, metadata, "https://metadata.example.test/koopla")
 		refused(t, metadata, "http://metadata.example.test/koopla")
 	})
 	t.Run("a .localhost name that resolves elsewhere is refused when dialing", func(t *testing.T) {
 		t.Parallel()
-		elsewhere := jsonrpc.NewWithResolver(jsonrpc.Options{}, fakeResolver(netip.MustParseAddr("192.0.2.1")))
+		elsewhere := jsonrpc.NewWithResolver(jsonrpc.Options{Key: hubKey}, fakeResolver(netip.MustParseAddr("192.0.2.1")))
 		refused(t, elsewhere, "http://app.localhost/koopla")
 	})
 	t.Run("other schemes", func(t *testing.T) {
@@ -432,7 +432,7 @@ func TestWhichURLs(t *testing.T) {
 func TestSendNeedsAnHTTPApp(t *testing.T) {
 	t.Parallel()
 
-	_, err := send(t, jsonrpc.New(jsonrpc.Options{}), domain.Transport{Kind: domain.TransportWebSocket}, call())
+	_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), domain.Transport{Kind: domain.TransportWebSocket}, call())
 	if err == nil || errors.Is(err, domain.ErrURLNotAllowed) {
 		t.Errorf("Send to a websocket app: error = %v, want an internal error", err)
 	}
@@ -444,7 +444,7 @@ func TestSendRefusesARequestThatBreaksTheSchema(t *testing.T) {
 	a := newApp(t, http.StatusOK, `{}`)
 	req := call()
 	req.Meta.Attempt = 0
-	_, err := send(t, jsonrpc.New(jsonrpc.Options{}), a.transport(), req)
+	_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), a.transport(), req)
 	var bad *domain.BadResponseError
 	var unreachable *domain.UnreachableError
 	if err == nil || errors.As(err, &bad) || errors.As(err, &unreachable) {
