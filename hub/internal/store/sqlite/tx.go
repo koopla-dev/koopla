@@ -11,6 +11,9 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
+// appColumns are the columns scanApp reads.
+const appColumns = `app, current_version, last_seen_at, unreached_at`
+
 type readTx struct{ tx *sql.Tx }
 
 type writeTx struct{ readTx }
@@ -22,7 +25,7 @@ var (
 
 func (r readTx) App(ctx context.Context, id domain.AppID) (domain.App, error) {
 	row := r.tx.QueryRowContext(ctx,
-		`SELECT app, current_version, last_seen_at FROM apps WHERE app = ?`, string(id))
+		`SELECT `+appColumns+` FROM apps WHERE app = ?`, string(id))
 	app, err := scanApp(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.App{}, &domain.NotFoundError{App: id}
@@ -35,7 +38,7 @@ func (r readTx) App(ctx context.Context, id domain.AppID) (domain.App, error) {
 
 func (r readTx) Apps(ctx context.Context) ([]domain.App, error) {
 	rows, err := r.tx.QueryContext(ctx,
-		`SELECT app, current_version, last_seen_at FROM apps ORDER BY app`)
+		`SELECT `+appColumns+` FROM apps ORDER BY app`)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: apps: %w", err)
 	}
@@ -92,11 +95,12 @@ func (r readTx) Manifests(ctx context.Context, id domain.AppID) ([]domain.Manife
 
 func (w writeTx) PutApp(ctx context.Context, app domain.App) error {
 	_, err := w.tx.ExecContext(ctx,
-		`INSERT INTO apps (app, current_version, last_seen_at) VALUES (?, ?, ?)
+		`INSERT INTO apps (`+appColumns+`) VALUES (?, ?, ?, ?)
 		 ON CONFLICT (app) DO UPDATE SET
 		   current_version = excluded.current_version,
-		   last_seen_at = excluded.last_seen_at`,
-		string(app.ID), app.Current.String(), app.LastSeen.UnixMilli())
+		   last_seen_at = excluded.last_seen_at,
+		   unreached_at = excluded.unreached_at`,
+		string(app.ID), app.Current.String(), app.LastSeen.UnixMilli(), nullMillis(app.UnreachedAt))
 	if err != nil {
 		return fmt.Errorf("sqlite: put app %s: %w", app.ID, err)
 	}
@@ -119,15 +123,18 @@ func scanApp(s scanner) (domain.App, error) {
 	var (
 		id, current string
 		lastSeen    int64
+		unreachedAt sql.NullInt64
 	)
-	if err := s.Scan(&id, &current, &lastSeen); err != nil {
+	if err := s.Scan(&id, &current, &lastSeen, &unreachedAt); err != nil {
 		return domain.App{}, err
 	}
 	version, err := domain.ParseVersion(current)
 	if err != nil {
 		return domain.App{}, fmt.Errorf("current version: %w", err)
 	}
-	return domain.App{ID: domain.AppID(id), Current: version, LastSeen: fromMillis(lastSeen)}, nil
+	return domain.App{
+		ID: domain.AppID(id), Current: version, LastSeen: fromMillis(lastSeen), UnreachedAt: fromNullMillis(unreachedAt),
+	}, nil
 }
 
 func scanManifest(s scanner) (domain.ManifestRecord, error) {
