@@ -4,15 +4,17 @@ This folder is the repo copy of the design canvas ([claude.ai artifact](https://
 
 The canvas is the target for layout, spacing, type, colour, copy and states. All sample data in it is made up.
 
-| Path                | What it is                                                                                                                              |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `artboards/`        | A PNG of every artboard, at its board size. Start here.                                                                                 |
-| `source/`           | The canvas export, unchanged: `canvas.json` (pages, board sizes) and one `*.dc.html` per artboard. Exact values and states.             |
-| `source/support.js` | Our stand-in for the canvas viewer's runtime, so the artboards open in a plain browser (see [Rendering](#rendering)).                   |
-| `tokens.json`       | The design tokens: the one source for colour, type, spacing, radii, shadows and motion ([ADR-0002](../docs/adr/0002-design-tokens.md)). |
-| `artboards.json`    | Which PNG each artboard renders to.                                                                                                     |
-| `render.js`         | Renders every artboard to its PNG.                                                                                                      |
-| `test/`             | Checks that `tokens.json` matches the artboards and that every artboard has its PNG.                                                    |
+| Path                | What it is                                                                                                                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `artboards/`        | A PNG of every artboard, at its board size. Start here.                                                                                                                                                                                      |
+| `source/`           | The canvas export, unchanged: `canvas.json` (pages, board sizes) and one `*.dc.html` per artboard. Exact values and states.                                                                                                                  |
+| `source/support.js` | Our stand-in for the canvas viewer's runtime, so the artboards open in a plain browser (see [Rendering](#rendering)).                                                                                                                        |
+| `tokens.json`       | The design tokens: the one source for colour, type, spacing, radii, shadows and motion ([ADR-0002](../docs/adr/0002-design-tokens.md)).                                                                                                      |
+| `tokens.light.json` | The light theme's colours, laid over `tokens.json`. Not from the canvas: the BORG-403 shell spec is their source ([ADR-0008 §7](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md#7-tokens-into-tailwind-and-the-light-theme)). |
+| `tailwind.css`      | Generated from both token files by `scripts/tailwind.ts`: the Tailwind 4 `@theme` every web UI imports.                                                                                                                                      |
+| `artboards.json`    | Which PNG each artboard renders to.                                                                                                                                                                                                          |
+| `render.js`         | Renders every artboard to its PNG.                                                                                                                                                                                                           |
+| `test/`             | Checks that `tokens.json` matches the artboards, that every artboard has its PNG, that the light theme is complete and passes contrast, and that `tailwind.css` is current.                                                                  |
 
 Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433).
 
@@ -80,7 +82,9 @@ Packages read the tokens through the workspace package, never through a relative
 import tokens from "@koopla/design/tokens.json" with { type: "json" };
 ```
 
-How the dashboard turns them into Tailwind theme values is set in [ADR-0002](../docs/adr/0002-design-tokens.md).
+Web UIs use them through Tailwind, never through raw values: import `@koopla/design/tailwind.css` after Tailwind itself. It defines one variable per token, named by its path (`color.bg.surface` is `--color-bg-surface`, used as `bg-bg-surface`), and removes Tailwind's own scales. Themed colours are `light-dark(<light>, <dark>)`, so the page's `color-scheme` picks the theme.
+
+After changing either token file, run `pnpm --filter @koopla/design generate` and commit `tailwind.css`; a test fails while it is stale. The light theme lives in `tokens.light.json`, which holds only overrides with the same paths. `test/themes.test.ts` requires a light value for every colour under `color.bg`, `border`, `text`, `accent` and `status` that isn't an alias, and checks the contrast pairs in both themes. A page that adds a colour pairing adds it to that test. The decisions are in [ADR-0008 §7](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md#7-tokens-into-tailwind-and-the-light-theme).
 
 ## Updating from the canvas
 
@@ -110,4 +114,7 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - `koopla --help and errors`: the `Unknown command` error has no code and docs footer. BORG-399 requires one on every error, so the CLI adds it ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §5). Add it on the canvas.
 - `koopla test`: a red `●` marks "rules this would break", but `●` means live or online. BORG-409 uses `✕` there; fix the canvas.
 - CLI boards: commands to copy show `npx koopla` on some boards and `koopla` on others. The CLI picks the prefix from how it was launched ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §8), so either is right on a board.
+- Dashboard: no light theme. The dashboard has one, designed in the BORG-403 shell spec and kept in `tokens.light.json`. Add it to the canvas, then give `tokens.light.json` a canvas test like `tokens.json`'s.
+- Dashboard: no command palette (⌘K). BORG-403 builds it from the shell spec §4. Add a board for its empty, typing, no-results and long-name states.
+- Dashboard: no reconnect banner. BORG-403 builds it from the shell spec §3 (reconnecting, lost, offline, back online). Add a board for its states.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.

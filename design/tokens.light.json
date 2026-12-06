@@ -1,0 +1,134 @@
+{
+  "$description": "The light theme's colours, laid over tokens.json before aliases are resolved (ADR-0008 \u00a77). Not from the canvas: the Designer's BORG-403 shell spec \u00a75 is their source until the canvas has a light theme.",
+  "color": {
+    "$type": "color",
+    "bg": {
+      "canvas": {
+        "$value": "#F6F7F9"
+      },
+      "inset": {
+        "$value": "#F3F4F7"
+      },
+      "sidebar": {
+        "$value": "#F1F2F5"
+      },
+      "surface": {
+        "$value": "#FFFFFF"
+      },
+      "raised": {
+        "$value": "#F8F9FA"
+      },
+      "focus": {
+        "$value": "#EEF0F3"
+      },
+      "lift": {
+        "$value": "#FAFBFC"
+      },
+      "hover": {
+        "$value": "#EDEFF3"
+      },
+      "selected": {
+        "$value": "#E6E9EE"
+      },
+      "control": {
+        "$value": "#ECEEF2"
+      },
+      "toggle-off": {
+        "$value": "#C3C8D0"
+      },
+      "accent-subtle": {
+        "$value": "#F4FAE6"
+      },
+      "accent-selected": {
+        "$value": "#ECF6D6"
+      },
+      "danger-subtle": {
+        "$value": "#FFF1EE"
+      }
+    },
+    "border": {
+      "divider": {
+        "$value": "#EEF0F3"
+      },
+      "pane": {
+        "$value": "#E3E6EB"
+      },
+      "default": {
+        "$value": "#E2E5EA"
+      },
+      "control": {
+        "$value": "#CDD2DA"
+      },
+      "wire": {
+        "$value": "#D9DDE3"
+      },
+      "tag": {
+        "$value": "#C9CED6"
+      },
+      "hover": {
+        "$value": "#A7ADB8"
+      }
+    },
+    "text": {
+      "primary": {
+        "$value": "#0E1014"
+      },
+      "secondary": {
+        "$value": "#2E323B"
+      },
+      "muted": {
+        "$value": "#4A4F5A"
+      },
+      "subtle": {
+        "$value": "#565C67"
+      },
+      "hint": {
+        "$value": "#5F6570"
+      },
+      "disabled": {
+        "$value": "#9BA1AC"
+      },
+      "on-accent": {
+        "$value": "#0A0B0D"
+      }
+    },
+    "accent": {
+      "default": {
+        "$value": "#C5F26B",
+        "$description": "A fill: the same lime in both themes, with text.on-accent on it."
+      },
+      "hover": {
+        "$value": "#2F5206"
+      },
+      "fg": {
+        "$value": "#3E6A08",
+        "$description": "Lime on white is 1.29:1, so the accent as text, dot or ring is darker."
+      }
+    },
+    "status": {
+      "danger": {
+        "$value": "#A8321F",
+        "$description": "A text, dot and border colour in light. A page that fills with danger adds color.status.danger-fill."
+      },
+      "warning": {
+        "$value": "#7A5000"
+      },
+      "info": {
+        "$value": "#2F5BD3"
+      }
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "popover": {
+      "$value": {
+        "offsetX": "0px",
+        "offsetY": "20px",
+        "blur": "60px",
+        "spread": "0px",
+        "color": "#0000001F"
+      },
+      "$description": "base.black at opacity.1F."
+    }
+  }
+}
