@@ -95,11 +95,18 @@ describe("step 3: the body's size", () => {
 });
 
 describe("step 4: the signature", () => {
+  /** A fixed clock, so a timestamp's distance from it can't drift. */
+  const now = 1_796_570_415;
+  const frozen = () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now * 1000);
+  };
+
   it("answers 401 signature_invalid for each VerifyCode", async () => {
+    frozen();
     await app.connect();
     const body = callBody("refund_order", params);
     const good = await hub.signedRequest("shop", body);
-    const now = Math.floor(Date.now() / 1000);
     const cases: [string, Request][] = [
       ["missing_header", withHeader(good, body, "webhook-signature", null)],
       ["invalid_timestamp", withHeader(good, body, "webhook-timestamp", "01")],
@@ -127,6 +134,22 @@ describe("step 4: the signature", () => {
         reason,
       });
     }
+  });
+
+  it.each([
+    ["5 minutes old", now - 300],
+    ["5 minutes ahead", now + 300],
+  ])("takes a timestamp %s", async (_name, timestamp) => {
+    frozen();
+    await app.connect();
+
+    const response = await app.fetch(
+      await hub.signedRequest("shop", callBody("refund_order", params), {
+        timestamp,
+      }),
+    );
+
+    expect(response.status).toBe(200);
   });
 
   it("checks the signature before it parses the body", async () => {
