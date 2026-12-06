@@ -4,7 +4,8 @@
 {g}✓{/} Detected {w}Next.js 15{/}  {d}app router · TypeScript · pnpm{/}
 {g}✓{/} Built {w}5{/} schemas{d} · 1 needs a look{/}
 {r}✕{/} {r}4 breaking changes{/}{d} · 2 passed · 0.6s{/}
-{y}!{/} {w}refund_order.input.reason{/} is {b}any{/}{d} · …{/}
+{y}!{/} {w}refund_order.input.reason{/} is {b}any{/}  {d}app/api/orders/[id]/refund/route.ts:9{/}
+{g}✓{/} Found {w}3{/} routes and {w}1{/} server action  {d}in 0.4s{/}
 {g}●{/} {w}shop{/} is paired with {w}hub.local{/}
 {d}○{/} {w}mailer{/} is offline{d} · last seen 3m ago{/}
 shop.refund.created → mailer.send_email

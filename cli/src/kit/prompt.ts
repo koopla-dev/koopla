@@ -116,9 +116,13 @@ export interface Choice<T> {
   readonly chosen: boolean;
 }
 
+/** A choose list shows this many rows, and scrolls past them. */
+export const CHOOSE_ROWS = 12;
+
 /**
  * A multi-select list: ↑/↓ (and j/k) move, space toggles, a toggles all,
- * Enter confirms, Ctrl-C cancels. Returns which choices are selected.
+ * Enter confirms, Ctrl-C cancels. Returns which choices are selected. Past
+ * CHOOSE_ROWS items the list scrolls, and a dim line says what's hidden.
  */
 export function readChoices<T>(
   terminal: Terminal,
@@ -128,18 +132,24 @@ export function readChoices<T>(
   const { stdin, stderr, look, signal } = terminal;
   const selected = choices.map((choice) => choice.chosen);
   let cursor = 0;
+  let top = 0;
   let drawn = 0;
   const dim: Color | null = look.color ? "bright-black" : null;
   const column =
     Math.max(...choices.map((c) => widthOf(piecesOf(c.label, look)))) + 4;
 
   const draw = (active: boolean): void => {
+    if (cursor < top) top = cursor;
+    if (cursor >= top + CHOOSE_ROWS) top = cursor - CHOOSE_ROWS + 1;
+    const shown = choices.slice(top, top + CHOOSE_ROWS);
+    const hidden = hiddenLine(top, choices.length - top - shown.length, look);
     const lines = [
       paintPieces(
         piecesOf(message, look, look.color ? "bold-white" : null),
         look,
       ),
-      ...choices.map((choice, i) => {
+      ...shown.map((choice, offset) => {
+        const i = top + offset;
         const on = selected[i] === true;
         const pointer =
           active && i === cursor
@@ -158,6 +168,14 @@ export function readChoices<T>(
         const styled = on ? row : row.map((p) => ({ ...p, color: dim }));
         return paintPieces([...pointer, ...styled], look);
       }),
+      ...(hidden === undefined
+        ? []
+        : [
+            paintPieces(
+              [piece(look.glyphs ? "  " : "      "), piece(hidden, dim)],
+              look,
+            ),
+          ]),
       paintPieces(
         [
           piece(look.glyphs ? "  " : "      "),
@@ -228,4 +246,24 @@ export function readChoices<T>(
     stdin.on("keypress", onKey);
     draw(true);
   });
+}
+
+/** "↑ 3 more · ↓ 43 more", or undefined when nothing is hidden. */
+function hiddenLine(
+  above: number,
+  below: number,
+  look: Look,
+): string | undefined {
+  const parts = look.glyphs
+    ? [
+        above > 0 ? `${marks.above.glyph} ${String(above)} more` : "",
+        below > 0 ? `${marks.below.glyph} ${String(below)} more` : "",
+      ]
+    : [
+        above > 0 ? `${String(above)} more ${marks.above.word}` : "",
+        below > 0 ? `${String(below)} more ${marks.below.word}` : "",
+      ];
+  const kept = parts.filter((part) => part !== "");
+  if (kept.length === 0) return undefined;
+  return kept.join(look.glyphs ? marks.separator.glyph : marks.separator.word);
 }

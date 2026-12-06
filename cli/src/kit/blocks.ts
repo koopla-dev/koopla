@@ -38,6 +38,17 @@ export interface NextStep {
 export interface SectionOptions {
   /** The first column's minimum width, in cells: help uses 17. */
   readonly column?: number;
+  /**
+   * The rows' indent, with the title 2 to the left of it. Defaults to 4 with
+   * a title and 2 without. Step results that line up use 0.
+   */
+  readonly indent?: number;
+}
+/** What a warning line shows (OUTPUT.md §9.3). */
+export interface WarningLine {
+  readonly message: Text;
+  /** Dim details after two spaces, such as where it was found. */
+  readonly context?: readonly Text[];
 }
 
 /** A name column never grows past this; longer names break alignment. */
@@ -85,6 +96,7 @@ export function lineLines(
   details: readonly Text[],
   look: Look,
   at = 0,
+  spaced = false,
 ): string[] {
   const items = [...itemsOf(text)];
   const trailing: Text[] = [];
@@ -106,7 +118,7 @@ export function lineLines(
       hang: widthOf(lead),
       body: piecesOf(items, look),
       details: all.map((d) => piecesOf(d, look, dim(look))),
-      gap: endsWithSubject ? [piece("  ")] : [separator(look)],
+      gap: endsWithSubject || spaced ? [piece("  ")] : [separator(look)],
     },
     look,
   );
@@ -124,14 +136,15 @@ export function sectionLines(
   options: SectionOptions = {},
 ): string[] {
   const lines: string[] = [];
-  if (title !== null) lines.push(...titleLines(title, look));
+  const at = options.indent ?? (title === null ? 2 : 4);
+  if (title !== null) lines.push(...titleLines(title, look, at - 2));
   lines.push(
     ...table(
       rows.map((row) => ({
         lead: row.symbol === undefined ? [] : leadPiece(row.symbol, look),
         cells: row.cells.map((cell) => piecesOf(cell, look)),
       })),
-      title === null ? 2 : 4,
+      at,
       SECTION_GAP,
       options.column ?? 0,
       look,
@@ -140,9 +153,58 @@ export function sectionLines(
   return lines;
 }
 
-function titleLines(title: Text, look: Look): string[] {
+function titleLines(title: Text, look: Look, at = 2): string[] {
   return fit(
-    { lead: [indent(2)], hang: 2, body: piecesOf(title, look, bold(look)) },
+    {
+      lead: at > 0 ? [indent(at)] : [],
+      hang: at,
+      body: piecesOf(title, look, bold(look)),
+    },
+    look,
+  );
+}
+
+/**
+ * Warnings, then one line saying how to fix them, in the default foreground
+ * so it is never only dim (OUTPUT.md §2). Under a step result the warnings
+ * sit at indent 2. Plain mode keeps its word column instead.
+ */
+export function warningLines(
+  warnings: readonly WarningLine[],
+  fix: Text | undefined,
+  look: Look,
+  under = false,
+): string[] {
+  const at = look.pretty && under ? 2 : 0;
+  const fixAt = look.pretty ? 4 : WORD_COLUMN;
+  return [
+    ...warnings.flatMap((warning) =>
+      lineLines(
+        "attention",
+        warning.message,
+        warning.context ?? [],
+        look,
+        at,
+        (warning.context ?? []).length > 0,
+      ),
+    ),
+    ...(fix === undefined
+      ? []
+      : fit(
+          { lead: [indent(fixAt)], hang: fixAt, body: piecesOf(fix, look) },
+          look,
+        )),
+  ];
+}
+
+/** A paragraph at indent 2: a note under a result, or a dim aside. */
+export function asideLines(text: Text, look: Look, quiet: boolean): string[] {
+  return fit(
+    {
+      lead: [indent(2)],
+      hang: 2,
+      body: piecesOf(text, look, quiet ? dim(look) : null),
+    },
     look,
   );
 }
@@ -285,6 +347,7 @@ export function errorLines(error: CliError, look: Look): string[] {
       ...error.list.map((item) =>
         sub("-", piecesOf(item, look)).replace("-: ", "- "),
       ),
+      ...error.output.map((line) => sub("out", piecesOf(line, look))),
       ...error.tries.map((attempt) =>
         sub("try", tryPieces(attempt.label, attempt.command, look)),
       ),
@@ -330,9 +393,19 @@ export function errorLines(error: CliError, look: Look): string[] {
       ),
     );
   }
+  if (error.list.length > 0) lines.push("");
   for (const item of error.list) {
     lines.push(
       ...fit({ lead: bullet, hang: 6, body: piecesOf(item, look) }, look),
+    );
+  }
+  if (error.output.length > 0) lines.push("");
+  for (const line of error.output) {
+    lines.push(
+      ...fit(
+        { lead: [indent(4)], hang: 4, body: piecesOf(line, look, dim(look)) },
+        look,
+      ),
     );
   }
   if (error.tries.length > 0) {

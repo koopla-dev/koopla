@@ -21,6 +21,13 @@ import {
   warningCodes,
   type CliError,
 } from "../../src/kit/index.js";
+import {
+  FrameworkUnsupportedError,
+  InstallFailedError,
+  ManifestInvalidError,
+  ManifestYamlError,
+  NoPackageJsonError,
+} from "../../src/commands/init/errors.js";
 import { CODE_FORMAT } from "../../src/kit/codes.js";
 import { escapeData } from "../../src/kit/render.js";
 import { paint, roleColor, sgr } from "../../src/kit/style.js";
@@ -156,6 +163,12 @@ describe("modes, per stream (ADR-0006 §2)", () => {
     ).toEqual({ kind: "plain" });
   });
 
+  it("FORCE_COLOR colours a dumb terminal too, without animation", () => {
+    expect(
+      modes({ env: { ...utf8, TERM: "dumb", FORCE_COLOR: "1" } }).stdout,
+    ).toEqual({ kind: "pretty", live: false, glyphs: true, width: 80 });
+  });
+
   it("is interactive only when stdin and stderr are terminals", () => {
     expect(modes({ stdin: pipe }).interactive).toBe(false);
     expect(modes({ stderr: pipe }).interactive).toBe(false);
@@ -272,6 +285,11 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new NeedsAnswerError("Hub address", "hub", true),
     new HubUnreachableError("http://localhost:7400", "refused"),
     new InternalError({ cause: new Error("boom") }, ["pair"]),
+    new NoPackageJsonError(".."),
+    new FrameworkUnsupportedError(false),
+    new ManifestInvalidError({ kind: "invalid", problems: [] }),
+    new ManifestYamlError("koopla.yaml"),
+    new InstallFailedError("pnpm add @koopla/sdk", 1, ["koopla.json"], [], ""),
   ];
 
   it("has one error class per catalogued code", () => {

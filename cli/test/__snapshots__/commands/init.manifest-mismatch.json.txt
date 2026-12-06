@@ -1,0 +1,95 @@
+{
+  "ok": true,
+  "app": "shop",
+  "version": "0.1.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "next",
+      "name": "Next.js",
+      "version": "16.5.0",
+      "detail": "app router"
+    }
+  ],
+  "package_manager": "pnpm",
+  "files": {
+    "koopla.json": "created",
+    "AGENTS.md": "created"
+  },
+  "changes": [
+    {
+      "kind": "action",
+      "name": "refund_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "get_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_discount",
+      "change": "added"
+    },
+    {
+      "kind": "event",
+      "name": "order.paid",
+      "change": "added"
+    },
+    {
+      "kind": "event",
+      "name": "refund.created",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Order",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "OrderLine",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "DiscountInput",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Discount",
+      "change": "added"
+    },
+    {
+      "kind": "file",
+      "name": "AGENTS.md",
+      "change": "added"
+    }
+  ],
+  "counts": {
+    "actions": 3,
+    "events": 2,
+    "schemas": 4
+  },
+  "sdk": "present",
+  "warnings": [
+    {
+      "code": "W-MANIFEST-MISMATCH",
+      "message": "koopla.json names 4 things your code doesn't declare. Serve them with @koopla/sdk, or connect() fails. AGENTS.md says how.",
+      "only_in_manifest": [
+        "get_order",
+        "create_discount",
+        "order.paid",
+        "refund.created"
+      ],
+      "only_in_code": []
+    }
+  ],
+  "next": [
+    "docker run -p 7400:7400 koopla/hub"
+  ]
+}
+
+[exit 0]

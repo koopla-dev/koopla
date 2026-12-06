@@ -37,6 +37,9 @@ export const marks = {
   unselected: { glyph: "◯", color: "bright-black", word: "[ ]" },
   separator: { glyph: " · ", color: null, word: ", " },
   more: { glyph: "…", color: null, word: "..." },
+  // A choose list's hidden rows: "↑ 3 more · ↓ 43 more" (spec cli-init §3.4).
+  above: { glyph: "↑", color: "bright-black", word: "above" },
+  below: { glyph: "↓", color: "bright-black", word: "below" },
 } as const satisfies Record<string, SymbolLook>;
 
 /** Spinner frames (OUTPUT.md §6), and the ASCII ones used without UTF-8. */

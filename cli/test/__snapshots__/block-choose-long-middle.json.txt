@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-NEEDS-ANSWER",
+    "message": "Can't ask: Which of these should other apps be able to call?",
+    "why": "There's no terminal to ask in.",
+    "try": [
+      {
+        "label": "answer it with",
+        "command": "--actions action_01,action_05,action_09,action_13,action_17,action_21,action_25,action_29,action_33,action_37,action_41,action_45,action_49,action_53,action_57"
+      },
+      {
+        "label": "take the default with",
+        "command": "--yes"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/needs-answer",
+    "flag": "--actions"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

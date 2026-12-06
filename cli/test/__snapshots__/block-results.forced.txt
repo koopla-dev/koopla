@@ -1,0 +1,15 @@
+--- stdout
+
+{w}Events{/}{d} · found in your webhook handlers{/}
+  {g}+{/} order.paid        {d}app/api/stripe/route.ts:18{/}
+  {g}+{/} refund.created    {d}lib/refunds.ts:42{/}
+
+{g}✓{/} wrote {w}koopla.json{/}       {d}3 actions · 2 events{/}
+{g}✓{/} wrote {w}AGENTS.md{/}         {d}the block{/}
+  {d}Claude Code reads CLAUDE.md, which doesn't import AGENTS.md{/}
+
+  Your code doesn't serve these yet. {b}AGENTS.md{/} tells your coding tool how.
+--- stderr
+(nothing)
+
+[exit 0]

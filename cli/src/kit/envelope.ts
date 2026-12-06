@@ -30,7 +30,10 @@ export function warningJson(warning: Warning): JsonObject {
   return {
     code: warning.code,
     ...(warning.at === undefined ? {} : { at: warning.at }),
-    message: jsonText(warning.message),
+    message:
+      warning.fix === undefined
+        ? jsonText(warning.message)
+        : `${jsonText(warning.message)}. ${jsonText(warning.fix)}`,
     ...warning.details,
   };
 }

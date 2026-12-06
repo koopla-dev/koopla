@@ -1,0 +1,32 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+{g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
+{g}✓{/} Found {w}1{/} declared with the SDK, {w}2{/} routes and {w}1{/} server action  {d}in <0.1s{/}
+
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} refund_order       {d}app.action · lib/koopla.ts:7{/}
+  {g}◉{/} get_order          {d}GET  /api/orders/[id]{/}
+  {d}◯ list_products      GET  /api/products{/}
+  {g}◉{/} create_discount    {d}server action · lib/discounts.ts{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 3 of 4 selected {g}✓{/}
+
+{w}Events{/}{d} · found in your webhook handlers and database writes{/}
+  {g}+{/} order.paid         {d}app/api/stripe/route.ts:18{/}
+  {g}+{/} refund.created     {d}lib/refunds.ts:42{/}
+{g}›{/} Publish these 2 events? {d}(Y/n){/} {g}yes{/}
+
+{g}✓{/} Built {w}4{/} schemas
+
+{g}✓{/} wrote {w}koopla.json{/}       {d}3 actions · 2 events · 4 schemas{/}
+{g}✓{/} wrote {w}AGENTS.md{/}         {d}tells your coding tool to keep the manifest current{/}
+
+{y}!{/} koopla.json names 4 things your code doesn't declare  {d}get_order …{/}
+    Serve them with @koopla/sdk, or connect() fails. AGENTS.md says how.
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Run a hub     {g}docker run -p 7400:7400 koopla/hub{/}
+
+{d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}
+
+[exit 0]

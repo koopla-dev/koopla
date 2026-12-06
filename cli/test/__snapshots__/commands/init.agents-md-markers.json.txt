@@ -1,0 +1,101 @@
+{
+  "ok": true,
+  "app": "shop",
+  "version": "0.1.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "next",
+      "name": "Next.js",
+      "version": "16.5.0",
+      "detail": "app router"
+    }
+  ],
+  "package_manager": "pnpm",
+  "files": {
+    "koopla.json": "created",
+    "AGENTS.md": "unchanged"
+  },
+  "changes": [
+    {
+      "kind": "action",
+      "name": "refund_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "get_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_discount",
+      "change": "added"
+    },
+    {
+      "kind": "event",
+      "name": "order.paid",
+      "change": "added"
+    },
+    {
+      "kind": "event",
+      "name": "refund.created",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Refund",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Order",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "OrderLine",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "DiscountInput",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Discount",
+      "change": "added"
+    },
+    {
+      "kind": "dependency",
+      "name": "@koopla/sdk",
+      "change": "added"
+    }
+  ],
+  "counts": {
+    "actions": 3,
+    "events": 2,
+    "schemas": 5
+  },
+  "sdk": "added",
+  "warnings": [
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/actions/refund_order/input/properties/reason",
+      "message": "refund_order.input.reason is any. It accepts any value for now. Type it in code or set it in koopla.json.",
+      "reason": "any",
+      "file": "app/api/orders/[id]/refund/route.ts",
+      "line": 9
+    },
+    {
+      "code": "W-AGENTS-MD-MARKERS",
+      "message": "left AGENTS.md alone. Keep one <!-- koopla:begin --> and one <!-- koopla:end -->, or delete both."
+    }
+  ],
+  "next": [
+    "docker run -p 7400:7400 koopla/hub"
+  ]
+}
+
+[exit 0]

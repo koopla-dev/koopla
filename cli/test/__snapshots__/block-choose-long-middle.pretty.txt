@@ -1,0 +1,20 @@
+
+{w}Which of these should other apps be able to call?{/}
+  {d}◯ action_10    POST /api/things/10{/}
+  {d}◯ action_11    POST /api/things/11{/}
+  {d}◯ action_12    POST /api/things/12{/}
+  {g}◉{/} action_13    {d}POST /api/things/13{/}
+  {d}◯ action_14    POST /api/things/14{/}
+  {d}◯ action_15    POST /api/things/15{/}
+  {d}◯ action_16    POST /api/things/16{/}
+  {g}◉{/} action_17    {d}POST /api/things/17{/}
+  {d}◯ action_18    POST /api/things/18{/}
+  {d}◯ action_19    POST /api/things/19{/}
+  {d}◯ action_20    POST /api/things/20{/}
+  {d}◯ action_21    POST /api/things/21{/}
+  {d}↑ 9 more · ↓ 39 more{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 14 of 60 selected {g}✓{/}
+{g}✓{/} Picked {w}14 actions{/}
+
+[exit 0]

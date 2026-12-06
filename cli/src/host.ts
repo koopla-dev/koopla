@@ -1,5 +1,6 @@
 // What main.ts hands to run(), and what tests fake (ADR-0006 §4).
 import type { InputStream, OutputStream } from "./kit/index.js";
+import type { Exec } from "./router/index.js";
 
 export interface Host {
   readonly stdout: OutputStream;
@@ -10,4 +11,6 @@ export interface Host {
   readonly now: () => number;
   /** Aborted with "SIGINT" or "SIGTERM" as its reason. */
   readonly signal: AbortSignal;
+  /** Runs a program, such as the package manager (ADR-0014 §7). */
+  readonly exec: Exec;
 }

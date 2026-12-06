@@ -1,0 +1,17 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+ok    Detected Next.js 16  app router, TypeScript, pnpm
+ok    Read koopla.json  shop@0.1.0, 4 actions, 2 events
+ok    Found 3 routes and 1 server action  in <0.1s
+ok    Built 6 schemas  1 needs a look
+warn  refund_order.input.reason is any  app/api/orders/[id]/refund/route.ts:9
+      It accepts any value for now. Type it in code or set it in koopla.json.
+
+ok    koopla.json is up to date  4 actions, 2 events, 6 schemas
+ok    AGENTS.md is up to date
+
+Docs koopla.dev/docs/cli/init, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]

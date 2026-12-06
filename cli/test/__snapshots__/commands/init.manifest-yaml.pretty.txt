@@ -1,0 +1,14 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+{g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
+
+  {r}✕{/} {w}This app has koopla.yaml, and init writes koopla.json{/}
+    {d}The SDK reads koopla.json only, so init won't write a second manifest.{/}
+
+    {w}Try{/}
+    {d}·{/} convert it to koopla.json, then run: {g}npx koopla init{/}
+    {d}·{/} or start over: {g}mv koopla.yaml koopla.old.yaml && npx koopla init{/}
+
+  {d}E-MANIFEST-YAML · koopla.dev/docs/errors/manifest-yaml{/}
+
+[exit 1]

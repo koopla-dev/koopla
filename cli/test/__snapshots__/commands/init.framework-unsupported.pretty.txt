@@ -1,0 +1,14 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+{g}✓{/} Detected {w}JavaScript{/}  {d}npm{/}
+
+  {r}✕{/} {w}init can't find routes in this app yet{/}
+    {d}It reads Next.js (app router) and Express apps. package.json has neither.{/}
+
+    {w}Try{/}
+    {d}·{/} write koopla.json by hand: {b}koopla.dev/docs/manifest{/}
+    {d}·{/} ask for your framework: {b}https://github.com/koopla-dev/koopla/issues{/}
+
+  {d}E-FRAMEWORK-UNSUPPORTED · koopla.dev/docs/errors/framework-unsupported{/}
+
+[exit 1]

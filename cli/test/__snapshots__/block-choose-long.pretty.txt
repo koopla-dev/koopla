@@ -1,0 +1,20 @@
+
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} action_49    {d}POST /api/things/49{/}
+  {d}◯ action_50    POST /api/things/50{/}
+  {d}◯ action_51    POST /api/things/51{/}
+  {d}◯ action_52    POST /api/things/52{/}
+  {g}◉{/} action_53    {d}POST /api/things/53{/}
+  {d}◯ action_54    POST /api/things/54{/}
+  {d}◯ action_55    POST /api/things/55{/}
+  {d}◯ action_56    POST /api/things/56{/}
+  {g}◉{/} action_57    {d}POST /api/things/57{/}
+  {d}◯ action_58    POST /api/things/58{/}
+  {g}◉{/} action_59    {d}POST /api/things/59{/}
+  {d}◯ action_60    POST /api/things/60{/}
+  {d}↑ 48 more{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 16 of 60 selected {g}✓{/}
+{g}✓{/} Picked {w}16 actions{/}
+
+[exit 0]

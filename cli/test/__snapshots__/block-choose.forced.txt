@@ -6,7 +6,7 @@
     {d}There's no terminal to ask in.{/}
 
     {w}Try{/}
-    {d}·{/} answer it with: {g}--actions <value>{/}
+    {d}·{/} answer it with: {g}--actions refund_order,get_order,create_discount{/}
     {d}·{/} take the default with: {g}--yes{/}
 
   {d}E-NEEDS-ANSWER · koopla.dev/docs/errors/needs-answer{/}

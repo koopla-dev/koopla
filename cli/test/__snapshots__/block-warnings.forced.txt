@@ -1,0 +1,13 @@
+--- stdout
+
+{g}✓{/} Built {w}5{/} schemas  {d}2 need a look{/}
+  {y}!{/} {w}refund_order.input.reason{/} is {b}any{/}  {d}app/api/orders/[id]/refund/route.ts:9{/}
+  {y}!{/} {w}create_discount.output.rules{/} is {b}a Map{/}  {d}lib/discounts.ts:30{/}
+    Each accepts any value for now. Type it in code or set it in koopla.json.
+
+{y}!{/} koopla.json changes, and version is still {w}0.1.0{/}
+    If a hub already has 0.1.0, bump version: a major bump if it breaks callers.
+--- stderr
+(nothing)
+
+[exit 0]

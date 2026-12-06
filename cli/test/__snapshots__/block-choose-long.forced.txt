@@ -1,0 +1,14 @@
+--- stdout
+(nothing)
+--- stderr
+
+  {r}✕{/} {w}Can't ask: Which of these should other apps be able to call?{/}
+    {d}There's no terminal to ask in.{/}
+
+    {w}Try{/}
+    {d}·{/} answer it with: {g}--actions action_01,action_05,action_09,action_13,action_17,action_21,action_25,action_29,action_33,action_37,action_41,action_45,action_49,action_53,action_57{/}
+    {d}·{/} take the default with: {g}--yes{/}
+
+  {d}E-NEEDS-ANSWER · koopla.dev/docs/errors/needs-answer{/}
+
+[exit 2]

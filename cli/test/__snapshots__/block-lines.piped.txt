@@ -3,7 +3,8 @@ ok    wrote koopla.json  3 actions, 2 events, 5 schemas
 ok    Detected Next.js 15  app router, TypeScript, pnpm
 ok    Built 5 schemas, 1 needs a look
 fail  4 breaking changes, 2 passed, 0.6s
-warn  refund_order.input.reason is any, set to string for now, edit it in koopla.json
+warn  refund_order.input.reason is any  app/api/orders/[id]/refund/route.ts:9
+ok    Found 3 routes and 1 server action  in 0.4s
 live  shop is paired with hub.local
 off   mailer is offline, last seen 3m ago
 shop.refund.created -> mailer.send_email

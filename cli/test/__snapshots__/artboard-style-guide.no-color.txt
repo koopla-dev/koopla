@@ -1,7 +1,7 @@
 --- stdout
 ok    Published shop@2.4.1  3 actions, 2 events
 ok    2 rules use shop, all compatible
-warn  refund_order.input.reason is any, set to string for now
+warn  refund_order.input.reason is any, accepts any value for now
 
 next  npx koopla dev
 --- stderr

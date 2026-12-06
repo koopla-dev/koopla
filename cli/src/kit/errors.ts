@@ -1,7 +1,14 @@
 // Errors are classes, one per code, and each builds its own copy from facts
 // (ADR-0006 §5). cli.ts is the one place that catches them.
 import { errorCodes, type ErrorCode, type ExitCode } from "./codes.js";
-import { itemsOf, kooplaLine, t, type Span, type Text } from "./text.js";
+import {
+  itemsOf,
+  kooplaLine,
+  shellQuote,
+  t,
+  type Span,
+  type Text,
+} from "./text.js";
 
 export type JsonValue =
   | null
@@ -41,6 +48,8 @@ export interface ErrorParts {
   readonly why?: Text;
   /** Facts under the cause, such as each manifest problem. */
   readonly list?: readonly Text[];
+  /** The last lines a program printed, shown as they are, dim. */
+  readonly output?: readonly string[];
   /** What to try, most likely first. */
   readonly tries?: readonly Try[];
   /** Facts for --json. */
@@ -61,6 +70,7 @@ export abstract class CliError extends Error {
   readonly suggestion: Suggestion | undefined;
   readonly why: Text | undefined;
   readonly list: readonly Text[];
+  readonly output: readonly string[];
   readonly tries: readonly Try[];
   readonly details: JsonObject;
 
@@ -71,6 +81,7 @@ export abstract class CliError extends Error {
     this.suggestion = parts.suggestion;
     this.why = parts.why;
     this.list = parts.list ?? [];
+    this.output = parts.output ?? [];
     this.tries = parts.tries ?? [];
     this.details = parts.details ?? {};
   }
@@ -173,14 +184,24 @@ export class NeedsAnswerError extends CliError {
   readonly code = "E-NEEDS-ANSWER";
   /**
    * question: what koopla would have asked; flag: the flag that answers it,
-   * or undefined for a confirmation; hasDefault: whether --yes answers it.
+   * or undefined for a confirmation; hasDefault: whether --yes answers it;
+   * value: a real answer to show with the flag, such as the defaults of a
+   * choose; more: what else to try, after --yes.
    */
-  constructor(question: Text, flag: string | undefined, hasDefault: boolean) {
+  constructor(
+    question: Text,
+    flag: string | undefined,
+    hasDefault: boolean,
+    value?: string,
+    more: readonly Try[] = [],
+  ) {
     const tries: Try[] = [];
     if (flag !== undefined) {
       tries.push({
         label: "answer it with",
-        command: t.command(`--${flag} <value>`),
+        command: t.command(
+          `--${flag} ${value === undefined ? "<value>" : shellQuote(value)}`,
+        ),
       });
     }
     if (flag === undefined || hasDefault) {
@@ -189,6 +210,7 @@ export class NeedsAnswerError extends CliError {
         command: t.command("--yes"),
       });
     }
+    tries.push(...more);
     super({
       title: ["Can't ask: ", ...itemsOf(question)],
       why: "There's no terminal to ask in.",

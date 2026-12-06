@@ -5,3 +5,8 @@ pnpm-lock.yaml
 # The design canvas export is committed byte for byte (design/README.md).
 design/source/*.dc.html
 design/source/canvas.json
+
+# Fixture apps: their line numbers are part of koopla init's snapshots. The
+# snapshots are the CLI's output byte for byte, koopla.json files included.
+cli/test/fixtures/apps/
+cli/test/__snapshots__/

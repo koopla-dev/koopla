@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-FRAMEWORK-UNSUPPORTED",
+    "message": "init can't find routes in this app yet",
+    "why": "It reads Next.js (app router) and Express apps. package.json has neither.",
+    "try": [
+      {
+        "label": "write koopla.json by hand",
+        "command": "https://koopla.dev/docs/manifest"
+      },
+      {
+        "label": "ask for your framework",
+        "command": "https://github.com/koopla-dev/koopla/issues"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/framework-unsupported",
+    "supported": [
+      "next-app-router",
+      "express"
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

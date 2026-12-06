@@ -1,0 +1,9 @@
+--- stdout
+ok    Built 5 schemas
+--- stderr
+error Can't ask: Write these changes?
+      why: There's no terminal to ask in.
+      try: say yes with: --yes
+      code: E-NEEDS-ANSWER  docs: https://koopla.dev/docs/errors/needs-answer
+
+[exit 2]

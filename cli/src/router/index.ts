@@ -5,6 +5,8 @@ export type {
   Command,
   CommandSpec,
   Context,
+  Exec,
+  ExecResult,
   Failure,
   FlagSpec,
   FlagSpecs,

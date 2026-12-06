@@ -68,6 +68,23 @@ export function failed<R extends Result>(
   return { kind: "failed", result, failure };
 }
 
+/** What a program printed and how it exited. */
+export interface ExecResult {
+  readonly exitCode: number;
+  /** stdout and stderr, interleaved as written. */
+  readonly output: string;
+}
+
+/**
+ * Runs a program, such as the package manager (ADR-0014 §7). main.ts uses
+ * node:child_process; tests script the results. Aborting the signal stops it.
+ */
+export type Exec = (
+  command: string,
+  args: readonly string[],
+  options: { readonly cwd: string; readonly signal: AbortSignal },
+) => Promise<ExecResult>;
+
 export interface Context<F extends FlagSpecs> {
   readonly args: readonly string[];
   readonly flags: FlagValues<F>;
@@ -77,6 +94,10 @@ export interface Context<F extends FlagSpecs> {
   readonly now: () => number;
   /** Aborted on Ctrl-C or SIGTERM. */
   readonly signal: AbortSignal;
+  /** koopla's own version, as the header prints it. */
+  readonly version: string;
+  /** Runs a program, such as the package manager. */
+  readonly exec: Exec;
 }
 
 export interface CommandSpec<F extends FlagSpecs, R extends Result> {
