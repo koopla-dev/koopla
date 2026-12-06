@@ -12,9 +12,7 @@
     },
     "app": {
       "description": "Unique app id. Lowercase letters, digits and hyphens, starting with a letter.",
-      "type": "string",
-      "maxLength": 63,
-      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+      "$ref": "#/$defs/appId"
     },
     "version": {
       "description": "Semantic version (semver.org 2.0.0) of this manifest. See §6.",
@@ -97,6 +95,12 @@
       "format": "uri",
       "maxLength": 2048,
       "pattern": "^https?://[^\\s]+$"
+    },
+    "appId": {
+      "description": "Lowercase letters, digits and hyphens, starting with a letter. Rule ids follow it too.",
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
     },
     "actionName": {
       "description": "snake_case, unique within the app.",

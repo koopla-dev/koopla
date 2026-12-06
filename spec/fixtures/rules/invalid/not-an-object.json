@@ -1,0 +1,8 @@
+{
+  "description": "A rule is a JSON object (§9).",
+  "error": {
+    "code": "schema",
+    "at": ""
+  },
+  "document": ["invoice-on-order"]
+}

@@ -1,0 +1,27 @@
+{
+  "description": "The hub assigns an event's id, so the message has none: other members are errors (§4).",
+  "error": {
+    "code": "schema",
+    "at": "/id"
+  },
+  "document": {
+    "event": "order.paid",
+    "payload": {
+      "order": {
+        "id": "ord_7x2k",
+        "lines": [
+          {
+            "sku": "MUG-01",
+            "quantity": 2
+          }
+        ]
+      },
+      "customer": {
+        "email": "ana@example.com"
+      },
+      "total": 129.9,
+      "currency": "EUR"
+    },
+    "id": "evt_01M95W1M3YKGZ538QGFD6HHSN1"
+  }
+}

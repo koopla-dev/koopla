@@ -1,0 +1,5 @@
+{
+  "rule": "ping",
+  "on": "shop.order.paid",
+  "call": "monitor.record_ping"
+}

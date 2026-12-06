@@ -20,7 +20,7 @@ import {
 } from "./callsig.js";
 import { isObject, resolve } from "./jsonpointer.js";
 import { Code, type Problem } from "./problems.js";
-import { checkCall, checkManifest } from "./validate.js";
+import { checkCall, checkEvent, checkManifest, checkRule } from "./validate.js";
 
 export type Awaitable<T> = T | PromiseLike<T>;
 
@@ -61,6 +61,14 @@ export interface Subject {
   ) => Awaitable<readonly Problem[]>;
   /** Classifies the change from one manifest version to the next. */
   readonly compare?: (before: unknown, after: unknown) => Awaitable<Verdict>;
+  /** Checks the parsed message an app sends to publish an event. */
+  readonly event?: (doc: unknown) => Awaitable<readonly Problem[]>;
+  /**
+   * Checks a parsed rule. With it, the mapping cases run too, but only to
+   * check that each is well formed: checking a map against manifests is the
+   * hub's, in Go (ADR-0010 §10).
+   */
+  readonly rule?: (doc: unknown) => Awaitable<readonly Problem[]>;
   /** Signs a call to an app and returns its `webhook-signature`. */
   readonly sign?: (input: SignInput & { body: string }) => Awaitable<string>;
   /** Verifies a signed call. */
@@ -92,6 +100,8 @@ export const checker = {
     return result.ok ? [] : result.problems;
   },
   call: (doc: unknown): readonly Problem[] => checkCall(doc),
+  event: (doc: unknown): readonly Problem[] => checkEvent(doc),
+  rule: (doc: unknown): readonly Problem[] => checkRule(doc),
   payload: (
     manifest: unknown,
     schema: string,
@@ -122,19 +132,22 @@ export const callSig = {
  * run when the subject has manifest or compare: manifest checks that both
  * sides are valid, and compare that the verdict matches the folder. Payload
  * cases also check their manifest with manifest, when the subject has it.
- * Valid signature cases run when the subject has sign or verify, and invalid
- * ones when it has verify.
+ * Mapping cases run when the subject has rule, to check that each is well
+ * formed. Valid signature cases run when the subject has sign or verify, and
+ * invalid ones when it has verify.
  *
  * @throws {ConformanceError} if the subject handles no kind, or the fixture
  *   tree breaks the layout of ADR-0004 §3.
  */
 export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
-  const { manifest, call, payload, compare } = subject;
+  const { manifest, call, payload, compare, event, rule } = subject;
   if (
     !manifest &&
     !call &&
     !payload &&
     !compare &&
+    !event &&
+    !rule &&
     !subject.sign &&
     !subject.verify
   ) {
@@ -211,6 +224,30 @@ export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
       });
     }
   }
+  if (event) {
+    add("events/valid", async (doc) => {
+      accepts(await event(doc));
+    });
+    add("events/invalid", (raw) => invalidDocument(raw, event, [Code.Schema]));
+  }
+  if (rule) {
+    add("rules/valid", async (doc) => {
+      accepts(await rule(doc));
+    });
+    add("rules/invalid", (raw) => invalidDocument(raw, rule, [Code.Schema]));
+    add("mappings/valid", (raw) =>
+      wellFormedMapping(
+        fields(raw, "description", "manifests", "rule"),
+        rule,
+        manifest,
+      ),
+    );
+    add("mappings/invalid", async (raw) => {
+      const c = fields(raw, "description", "manifests", "rule", "error");
+      expectedError(c["error"], c["rule"], mappingCodes);
+      await wellFormedMapping(c, rule, manifest);
+    });
+  }
   if (subject.sign || subject.verify) {
     add("signatures/valid", (raw) => validSignature(raw, subject));
   }
@@ -227,6 +264,11 @@ const layout: ReadonlyMap<string, readonly string[]> = new Map([
   ["compat", ["breaking", "safe"]],
   ["manifests", ["valid", "invalid"]],
   ["payloads", ["valid", "invalid"]],
+  // Event messages, rules, and rules checked against manifests (README §4,
+  // §9, ADR-0010 §10).
+  ["events", ["valid", "invalid"]],
+  ["rules", ["valid", "invalid"]],
+  ["mappings", ["valid", "invalid"]],
   // Signed calls (README §7, ADR-0009 §8).
   ["signatures", ["valid", "invalid"]],
 ]);
@@ -358,6 +400,62 @@ async function invalidDocument(
   const c = fields(raw, "description", "error", "document");
   const want = expectedError(c["error"], c["document"], codes);
   refuses(await check(c["document"]), want);
+}
+
+// The codes of a rule checked against its apps' manifests (README §9).
+const mappingCodes: readonly Code[] = [
+  Code.AppNotFound,
+  Code.EventNotFound,
+  Code.ActionNotFound,
+  Code.MappingSyntax,
+  Code.FieldNotFound,
+  Code.FieldRequired,
+  Code.SourceNotFound,
+  Code.TypeMismatch,
+  Code.ValueMissing,
+  Code.MappingError,
+];
+
+/**
+ * Checks that a mapping case is well formed: its rule passes the subject's
+ * rule check, and it names manifest fixtures that the subject's manifest
+ * check, when it has one, accepts.
+ */
+async function wellFormedMapping(
+  c: Case,
+  rule: NonNullable<Subject["rule"]>,
+  manifest: Subject["manifest"],
+): Promise<void> {
+  const problems = await rule(c["rule"]);
+  if (problems.length > 0) {
+    fixture(`the case's rule is invalid:
+${describe(problems)}`);
+  }
+  const names = c["manifests"];
+  if (
+    !Array.isArray(names) ||
+    names.length === 0 ||
+    !names.every(
+      (n): n is string =>
+        typeof n === "string" && n.startsWith("manifests/valid/"),
+    )
+  ) {
+    fixture(
+      `"manifests" must list paths of fixtures in manifests/valid/, got ${JSON.stringify(names)}`,
+    );
+  }
+  for (const name of names) {
+    const doc = readFixture(name);
+    if (manifest) {
+      const refused = await manifest(doc);
+      if (refused.length > 0) {
+        fail(
+          `the subject refuses the case's manifest ${name}:
+${describe(refused)}`,
+        );
+      }
+    }
+  }
 }
 
 const payloadSchema =

@@ -22,6 +22,18 @@ var ManifestSchema []byte
 //go:embed call.schema.json
 var CallSchema []byte
 
+// EventSchema is event.schema.json: the JSON Schema for the message an app
+// sends to publish an event. It refers to ManifestSchema by $id.
+//
+//go:embed event.schema.json
+var EventSchema []byte
+
+// RuleSchema is rule.schema.json: the JSON Schema for a rule, which wires one
+// app's event to another app's action. It refers to ManifestSchema by $id.
+//
+//go:embed rule.schema.json
+var RuleSchema []byte
+
 // HubAPISchema is hub-api.schema.json: the bodies of the hub's own API under
 // /api/v1 and the messages of its live stream, one per entry in $defs.
 //

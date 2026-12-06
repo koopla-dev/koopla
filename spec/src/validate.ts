@@ -1,6 +1,6 @@
 /**
- * Checks Koopla documents against the spec: manifests, calls, and values
- * against a manifest's own schemas (ADR-0004 §4).
+ * Checks Koopla documents against the spec: manifests, calls, event messages,
+ * rules, and values against a manifest's own schemas (ADR-0004 §4).
  *
  * Every problem has a code and a JSON Pointer, normalised by the rules of
  * ADR-0004 §1 so that TypeScript and Go report the same locations.
@@ -9,7 +9,9 @@
  */
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import callSchema from "../call.schema.json" with { type: "json" };
+import eventSchema from "../event.schema.json" with { type: "json" };
 import manifestSchema from "../manifest.schema.json" with { type: "json" };
+import ruleSchema from "../rule.schema.json" with { type: "json" };
 import { manifestChecks, manifestSchemas } from "./checks.js";
 import { pointer } from "./jsonpointer.js";
 import {
@@ -89,12 +91,37 @@ export function checkCall(doc: unknown): readonly Problem[] {
   return call(doc) ? [] : sortProblems(schemaProblems(call.errors));
 }
 
+/**
+ * Checks the parsed message an app sends to publish an event against
+ * event.schema.json (README §4). Whether the app declares the event, and
+ * whether the payload matches it, is the job of the app's checked manifest.
+ */
+export function checkEvent(doc: unknown): readonly Problem[] {
+  const { event } = specSchemas();
+  return event(doc) ? [] : sortProblems(schemaProblems(event.errors));
+}
+
+/**
+ * Checks a parsed rule against rule.schema.json (README §9). Its map is
+ * checked against the apps' manifests by the hub.
+ */
+export function checkRule(doc: unknown): readonly Problem[] {
+  const { rule } = specSchemas();
+  return rule(doc) ? [] : sortProblems(schemaProblems(rule.errors));
+}
+
 const options = { validateFormats: false, allErrors: true } as const;
 
-let compiled:
-  { manifest: ValidateFunction; call: ValidateFunction } | undefined;
+interface SpecSchemas {
+  readonly manifest: ValidateFunction;
+  readonly call: ValidateFunction;
+  readonly event: ValidateFunction;
+  readonly rule: ValidateFunction;
+}
 
-function specSchemas(): { manifest: ValidateFunction; call: ValidateFunction } {
+let compiled: SpecSchemas | undefined;
+
+function specSchemas(): SpecSchemas {
   if (compiled === undefined) {
     const ajv = new Ajv2020(options);
     ajv.addSchema(manifestSchema);
@@ -102,6 +129,8 @@ function specSchemas(): { manifest: ValidateFunction; call: ValidateFunction } {
       manifest:
         ajv.getSchema(manifestSchema.$id) ?? unreachable(manifestSchema.$id),
       call: ajv.compile(callSchema),
+      event: ajv.compile(eventSchema),
+      rule: ajv.compile(ruleSchema),
     };
   }
   return compiled;

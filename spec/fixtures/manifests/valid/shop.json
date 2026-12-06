@@ -26,10 +26,30 @@
     "order.paid": {
       "payload": {
         "type": "object",
-        "required": ["order"],
+        "required": ["order", "customer", "total", "currency"],
         "properties": {
           "order": {
             "$ref": "#/schemas/Order"
+          },
+          "customer": {
+            "type": "object",
+            "required": ["email"],
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
           },
           "paidAt": {
             "type": "string",

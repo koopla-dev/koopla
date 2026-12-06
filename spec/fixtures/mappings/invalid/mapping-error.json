@@ -1,0 +1,18 @@
+{
+  "description": "Adding a string to a number fails on every payload (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total + \"x\"",
+      "currency": "$.currency"
+    }
+  },
+  "error": {
+    "code": "mapping_error",
+    "at": "/map/amount"
+  }
+}

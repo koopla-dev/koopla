@@ -1,0 +1,6 @@
+{
+  "rule": "wake-on-order",
+  "on": "shop.order.paid",
+  "call": "warehouse.wake",
+  "map": {}
+}

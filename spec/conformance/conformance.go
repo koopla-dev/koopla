@@ -43,6 +43,13 @@ type Subject struct {
 	Payload func(manifest []byte, schema string, value []byte) error
 	// Compare classifies the change from one manifest version to the next.
 	Compare func(before, after []byte) (Verdict, error)
+	// Event checks the message an app sends to publish an event.
+	Event func(doc []byte) error
+	// Rule checks a rule's document.
+	Rule func(doc []byte) error
+	// Mapping checks a rule against the manifests of the hub's apps (README
+	// §9). Its problems point into the rule.
+	Mapping func(rule []byte, manifests [][]byte) error
 	// Sign signs a call to an app (README §7): it returns the
 	// webhook-signature for a "whsk_" secret key, the app id as endpoint,
 	// the call id, the timestamp and the body.
@@ -67,14 +74,15 @@ const (
 //
 // Compat cases run when s has Manifest or Compare: Manifest checks that both
 // sides are valid, and Compare that the verdict matches the folder. Payload
-// cases also check their manifest with Manifest, when s has it. Valid
+// cases also check their manifest with Manifest, when s has it, and so do
+// mapping cases. Mapping cases also check their rule with Rule. Valid
 // signature cases run when s has Sign or Verify, and invalid ones when it has
 // Verify.
 func Run(t *testing.T, s Subject) {
 	t.Helper()
 
 	if s.Manifest == nil && s.Call == nil && s.Payload == nil && s.Compare == nil &&
-		s.Sign == nil && s.Verify == nil {
+		s.Event == nil && s.Rule == nil && s.Mapping == nil && s.Sign == nil && s.Verify == nil {
 		t.Fatal("conformance: the subject handles no kind of fixture")
 	}
 	files, err := listFixtures(spec.Fixtures)
@@ -96,6 +104,12 @@ func Run(t *testing.T, s Subject) {
 		{"payloads/invalid", s.Payload != nil, r.invalidPayload},
 		{"compat/breaking", s.Manifest != nil || s.Compare != nil, r.compat(Breaking)},
 		{"compat/safe", s.Manifest != nil || s.Compare != nil, r.compat(Safe)},
+		{"events/valid", s.Event != nil, func(t *testing.T, raw []byte) { accepts(t, s.Event(raw)) }},
+		{"events/invalid", s.Event != nil, r.invalidEvent},
+		{"rules/valid", s.Rule != nil, func(t *testing.T, raw []byte) { accepts(t, s.Rule(raw)) }},
+		{"rules/invalid", s.Rule != nil, r.invalidRule},
+		{"mappings/valid", s.Mapping != nil, r.validMapping},
+		{"mappings/invalid", s.Mapping != nil, r.invalidMapping},
 		{"signatures/valid", s.Sign != nil || s.Verify != nil, r.validSignature},
 		{"signatures/invalid", s.Verify != nil, r.invalidSignature},
 	}
@@ -303,7 +317,10 @@ func Checker() Subject {
 			_, err := validate.Manifest(doc)
 			return err
 		},
-		Call: validate.Call,
+		Call:    validate.Call,
+		Event:   validate.Event,
+		Rule:    validate.Rule,
+		Mapping: checkMapping,
 		Payload: func(manifest []byte, schema string, value []byte) error {
 			m, err := validate.Manifest(manifest)
 			if err != nil {

@@ -1,0 +1,26 @@
+{
+  "description": "The event is the name the manifest declares, a string (§4).",
+  "error": {
+    "code": "schema",
+    "at": "/event"
+  },
+  "document": {
+    "event": 7,
+    "payload": {
+      "order": {
+        "id": "ord_7x2k",
+        "lines": [
+          {
+            "sku": "MUG-01",
+            "quantity": 2
+          }
+        ]
+      },
+      "customer": {
+        "email": "ana@example.com"
+      },
+      "total": 129.9,
+      "currency": "EUR"
+    }
+  }
+}

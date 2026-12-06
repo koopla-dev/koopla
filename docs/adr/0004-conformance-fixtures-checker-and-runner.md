@@ -49,11 +49,12 @@ Each file in an `invalid/` folder is a case:
 - `document` is the whole document: a valid document with exactly one thing changed.
 - `error.code` comes from a closed list:
 
-  | Code               | The document breaks                                                      | Kinds     |
-  | ------------------ | ------------------------------------------------------------------------ | --------- |
-  | `schema`           | its kind's JSON Schema                                                   | all       |
-  | `unresolved_ref`   | README §5 check 1: a `$ref` names nothing in the manifest                | manifests |
-  | `input_not_object` | README §5 check 2: an action's input does not declare `"type": "object"` | manifests |
+  | Code                                                                                                                                                                                 | The document breaks                                                                                                    | Kinds     |
+  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------- |
+  | `schema`                                                                                                                                                                             | its kind's JSON Schema                                                                                                 | all       |
+  | `unresolved_ref`                                                                                                                                                                     | README §5 check 1: a `$ref` names nothing in the manifest                                                              | manifests |
+  | `input_not_object`                                                                                                                                                                   | README §5 check 2: an action's input does not declare `"type": "object"`                                               | manifests |
+  | `app_not_found`, `event_not_found`, `action_not_found`, `mapping_syntax`, `field_not_found`, `field_required`, `source_not_found`, `type_mismatch`, `value_missing`, `mapping_error` | README §9: a rule checked against its apps' manifests ([ADR-0010 §5](0010-events-and-rules.md#5-the-apply-time-check)) | mappings  |
 
   A new code goes into this table, the fixtures README and both checkers in one PR.
 

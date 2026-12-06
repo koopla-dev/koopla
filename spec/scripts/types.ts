@@ -6,10 +6,24 @@ import { basename } from "node:path";
 import { compile, type JSONSchema } from "json-schema-to-typescript";
 import { format, resolveConfig } from "prettier";
 
-/** Each schema and the file its types go to, relative to spec/. */
-const sources = [
+/**
+ * Each schema and the file its types go to, relative to spec/. A schema whose
+ * root is a body names its type in root; otherwise only its $defs are
+ * emitted.
+ */
+const sources: readonly {
+  schema: string;
+  out: string;
+  root?: string;
+}[] = [
+  {
+    schema: "event.schema.json",
+    out: "src/types/event.ts",
+    root: "EventMessage",
+  },
   { schema: "hub-api.schema.json", out: "src/types/hub-api.ts" },
-] as const;
+  { schema: "rule.schema.json", out: "src/types/rule.ts", root: "Rule" },
+];
 
 const index = "src/types/index.ts";
 
@@ -20,24 +34,25 @@ const banner = (schema: string) =>
 const root = new URL("../", import.meta.url);
 
 /**
- * Generates every types file, by its path relative to spec/. Only the $defs
- * are emitted: a schema's root is a container of definitions, not a body.
+ * Generates every types file, by its path relative to spec/. A schema without
+ * a root name is a container of definitions, so only its $defs are emitted.
  */
 export async function generateTypes(): Promise<Map<string, string>> {
   const files = new Map<string, string>();
-  for (const { schema, out } of sources) {
+  for (const { schema, out, root: body } of sources) {
     const doc = JSON.parse(
       await readFile(new URL(schema, root), "utf8"),
     ) as JSONSchema;
-    const rootName = "GeneratedRoot";
+    const rootName = body ?? "GeneratedRoot";
     const ts = await compile({ ...doc, title: rootName }, rootName, {
       bannerComment: banner(schema),
       unreachableDefinitions: true,
       ignoreMinAndMaxItems: true,
       additionalProperties: true,
       format: false,
+      cwd: new URL(".", root).pathname,
     });
-    files.set(out, await formatted(out, withoutRoot(ts, rootName)));
+    files.set(out, await formatted(out, body ? ts : withoutRoot(ts, rootName)));
   }
   const reexports = sources.map(
     ({ out }) => `export type * from "./${basename(out, ".ts")}.js";`,

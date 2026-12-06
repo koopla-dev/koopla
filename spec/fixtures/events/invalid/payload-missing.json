@@ -1,0 +1,10 @@
+{
+  "description": "An event message carries a payload, even when it is null (§4).",
+  "error": {
+    "code": "schema",
+    "at": ""
+  },
+  "document": {
+    "event": "order.paid"
+  }
+}

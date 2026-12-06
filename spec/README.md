@@ -16,6 +16,7 @@ The key words **MUST**, **MUST NOT**, **SHOULD** and **MAY** in this document ar
 6. [Versioning and compatibility](#6-versioning-and-compatibility)
 7. [Transport](#7-transport)
 8. [The hub's API](#8-the-hubs-api)
+9. [Rules](#9-rules)
 
 - A. [JSON Schema for manifests](#a-json-schema-for-manifests)
 
@@ -159,6 +160,41 @@ Both parts are written in `snake_case`, for example `line_item.added`.
 | `description` | string | no       | What happened, for people reading the manifest.          |
 | `payload`     | schema | yes      | The schema of the data the app publishes with the event. |
 
+### Publishing an event
+
+An app publishes an event with `POST /api/v1/apps/{app}/events`, where `{app}` is its own id, using a token with the `events:publish` scope. The body is the event's name, without the app id, and its `payload`. Other members are errors. [`event.schema.json`](event.schema.json) checks the message.
+
+<!-- fixture: events/valid/order-paid.json -->
+
+```json
+{
+  "event": "order.paid",
+  "payload": {
+    "order": {
+      "id": "ord_7x2k",
+      "lines": [
+        {
+          "sku": "MUG-01",
+          "quantity": 2
+        }
+      ]
+    },
+    "customer": {
+      "email": "ana@example.com"
+    },
+    "total": 129.9,
+    "currency": "EUR"
+  }
+}
+```
+
+The hub then checks the event against the app's current manifest:
+
+- The manifest **MUST** declare the event. Otherwise the problem is `event_not_found` at `/event`.
+- The payload **MUST** match the event's `payload` schema. Otherwise the problems point into `/payload`.
+
+The hub records every event, with an id that sorts by time: `evt_` and a 26-character [ULID](https://github.com/ulid/spec), such as `evt_01M95W1M3YKGZ538QGFD6HHSN1`. It answers `202` with that id and when it received the event, once the event and the calls its rules make are stored. It doesn't wait for the calls. An event that breaks the manifest is recorded too, so the hub can show why nothing ran, and refused with `422 event_invalid`, its problems and its id.
+
 ## 5. Schemas
 
 Schemas are [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). Shared schemas go under `schemas` and are referenced with `$ref`. Remote references **MUST NOT** be used, so a manifest is always complete on its own.
@@ -203,7 +239,11 @@ The hub sends a request:
   "id": "call_8f2k1",
   "method": "create_invoice",
   "params": { "billTo": "ana@example.com", "amount": 129.9, "currency": "EUR" },
-  "meta": { "rule": "invoice-on-order", "event": "evt_01J8Z3", "attempt": 1 }
+  "meta": {
+    "rule": "invoice-on-order",
+    "event": "evt_01M95W1M3YKGZ538QGFD6HHSN1",
+    "attempt": 1
+  }
 }
 ```
 
@@ -306,6 +346,104 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 
 `GET /api/v1/stream` is a Server-Sent Events stream that says what changed, never the data itself. It sends a `hub` message first on every connection and again whenever the hub's health changes. After a change that alters what a list endpoint returns, it sends `invalidate` with the changed collections, its `topics`. The stream keeps no backlog, so a client refetches what it shows on every `hub` message. Clients **MUST** ignore message types and topics they don't know: new ones are added without a new version.
 
+## 9. Rules
+
+A rule wires one app's event to another app's action. Rules live in git, one per YAML file, conventionally under `rules/`. Tools convert each file to JSON before they send it, as with `koopla.yaml`, and [`rule.schema.json`](rule.schema.json) checks the result.
+
+```yaml
+# rules/invoice-on-order.yaml
+rule: invoice-on-order
+on: shop.order.paid
+call: invoicer.create_invoice
+map:
+  billTo: $.customer.email
+  amount: $.total
+  currency: $.currency
+retry:
+  attempts: 5
+```
+
+The same rule in JSON:
+
+<!-- fixture: rules/valid/invoice-on-order.json -->
+
+```json
+{
+  "rule": "invoice-on-order",
+  "on": "shop.order.paid",
+  "call": "invoicer.create_invoice",
+  "map": {
+    "billTo": "$.customer.email",
+    "amount": "$.total",
+    "currency": "$.currency"
+  },
+  "retry": {
+    "attempts": 5
+  }
+}
+```
+
+| Field   | Type   | Required | Description                                                                                                                                             |
+| ------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rule`  | string | yes      | The rule's id, unique on the hub. It follows the rules for app ids.                                                                                     |
+| `on`    | string | yes      | The event, as `<app>.<event>`: `shop.order.paid` ([§4](#4-events)).                                                                                     |
+| `call`  | string | yes      | The action, as `<app>.<action>`: `invoicer.create_invoice` ([§3](#3-actions)).                                                                          |
+| `map`   | object | no       | For each input field to set, its name and a [JSONata](https://docs.jsonata.org/) expression. Leaving it out means `{}`.                                 |
+| `retry` | object | no       | `attempts`, from 1 to 10 and 5 by default, counts the first attempt. `backoff` is `exponential`, the default and only value. Unknown fields are errors. |
+
+Fields that this specification does not define are errors, so a typo like `retries:` is caught. `$schema` is allowed, for editors, and ignored. A rule names apps by id, never by version: it is checked against each app's current manifest.
+
+YAML 1.2 reads `on` as a key. A YAML 1.1 parser reads it as `true`, so tools **MUST** parse rules as YAML 1.2.
+
+### Maps
+
+Each value in `map` is a JSONata expression, so it is a string. A YAML number such as `quantity: 1` is an error: write `quantity: "1"`.
+
+- **The input** of every expression is the event's payload. `$` and `$$` are the payload.
+- **A literal string needs JSONata's quotes inside YAML's:** `type: '"support_ticket"'`. Written as `type: support_ticket`, it is a path, and the check refuses it because the event has no field `support_ticket`.
+- **A field whose expression gives nothing** (JSONata's undefined) is left out of the input. JSON `null` is a value, and it stays.
+- **The input holds exactly the map's fields.** Nothing else is added.
+- **A path over a one-item array gives the item, not an array.** `$.items.sku` gives `"A"` for one item and `["A","B"]` for two. That is JSONata's sequence rule. `[]` keeps an array: `$.items[].{"sku": sku, "qty": qty}` is an array for one item too.
+- **Numbers are 64-bit floats,** as in JavaScript. An integer above 2^53 loses precision when an expression computes with it, so send ids as strings.
+- **Each expression is bounded:** it fails after 100 ms, or when it builds a sequence of more than 100,000 items.
+- **An expression that fails on an event,** such as `$.total + "x"`, fails that rule's call with `mapping_error`. The call isn't sent.
+
+The hub makes each call a rule matches, and its calls follow no order, even for one app. Apps **MUST NOT** rely on an order.
+
+### Checking a rule
+
+A hub checks every rule against the apps' current manifests when the rule is applied, and refuses the rule if it would fail on an event. It reports every problem at once. Each problem points into the rule.
+
+1. `on`'s app exists and declares the event, and `call`'s app exists and declares the action.
+2. Every expression is JSONata.
+3. Every field in `map` is declared by the action's input, and every field the input requires has an entry.
+4. Every field an expression reads is declared by the event's payload. A name is declared by `properties`, a matching `patternProperties` or an `additionalProperties` schema, through `$ref`, `allOf`, `anyOf` and `oneOf`. Reading a field steps into arrays without saying so, as JSONata does.
+5. Each expression is run on three samples of the payload, built from its schema, and the input it builds is checked against the shape of the action's input:
+   - **one:** every declared property, and every array with one item
+   - **two:** every declared property, and every array with two items
+   - **least:** only required properties, every array with its `minItems` or one item, and `null` wherever the type allows it
+
+A sample's value comes from the schema's `const`, its first `enum` value, its first `examples` value whose type fits, its `default` if its type fits, or a placeholder: `"text"`, `1` for an integer, `1.5` for a number, so that a number sent to an integer field is caught, `true` or `null`. `anyOf` and `oneOf` take their first branch, and nesting stops at a depth of 8.
+
+A shape keeps only what decides a value's structure: `type`, `properties`, `required`, `additionalProperties`, `patternProperties`, `items`, `prefixItems`, `$ref`, `allOf` and `anyOf`, with `oneOf` read as `anyOf`. What constrains values, such as `enum`, `pattern`, `format` or bounds, is checked when the call is made.
+
+Step 5 is skipped, and the field reported as unchecked, when the expression may read input it doesn't name, as `$keys($)` and `**` do, or reads a value whose schema has no `type`, `const` or `enum`.
+
+| Code               | At             | The rule breaks                                                                        |
+| ------------------ | -------------- | -------------------------------------------------------------------------------------- |
+| `app_not_found`    | `/on`, `/call` | The hub has no app with that id                                                        |
+| `event_not_found`  | `/on`          | The app's current manifest doesn't declare the event                                   |
+| `action_not_found` | `/call`        | The app's current manifest doesn't declare the action                                  |
+| `mapping_syntax`   | `/map/<field>` | The expression isn't JSONata                                                           |
+| `field_not_found`  | `/map/<field>` | The action's input doesn't declare the field                                           |
+| `field_required`   | `/map`         | A field the input requires has no entry                                                |
+| `source_not_found` | `/map/<field>` | The expression reads a field the event's payload doesn't declare. The message names it |
+| `type_mismatch`    | `/map/<field>` | On some sample, the value has a shape the field doesn't accept                         |
+| `value_missing`    | `/map/<field>` | The field is required, and the expression gives nothing on a sample                    |
+| `mapping_error`    | `/map/<field>` | The expression fails on a sample, or on an event when the call is made                 |
+
+A required field fed by an optional one is `value_missing`. A JSONata default fixes it: `$exists($.customer.name) ? $.customer.name : $.customer.email`.
+
 ## A. JSON Schema for manifests
 
 Validate a manifest locally before you publish it:
@@ -320,8 +458,10 @@ The schemas are in this folder:
 
 - [`manifest.schema.json`](manifest.schema.json), `$id` `https://koopla.dev/spec/0.1/manifest.schema.json`
 - [`call.schema.json`](call.schema.json), `$id` `https://koopla.dev/spec/0.1/call.schema.json`, for the messages in [§7](#7-transport)
+- [`event.schema.json`](event.schema.json), `$id` `https://koopla.dev/spec/0.1/event.schema.json`, for publishing an event ([§4](#publishing-an-event))
+- [`rule.schema.json`](rule.schema.json), `$id` `https://koopla.dev/spec/0.1/rule.schema.json`, for rules ([§9](#9-rules))
 - [`hub-api.schema.json`](hub-api.schema.json), `$id` `https://koopla.dev/spec/0.1/hub-api.schema.json`, for the hub's API in [§8](#8-the-hubs-api)
 
-Add `"$schema": "https://koopla.dev/spec/0.1/manifest.schema.json"` to the top of `koopla.json` for completion and checks in your editor; the hub ignores it like any other unknown top-level field. Any JSON Schema 2020-12 validator that supports `$dynamicRef` can use the schemas. They cover everything in this document except the two checks at the end of [§5](#5-schemas).
+Add `"$schema": "https://koopla.dev/spec/0.1/manifest.schema.json"` to the top of `koopla.json` for completion and checks in your editor; the hub ignores it like any other unknown top-level field. Any JSON Schema 2020-12 validator that supports `$dynamicRef` can use the schemas. They cover everything in this document except the two checks at the end of [§5](#5-schemas), what the hub checks when an event arrives ([§4](#publishing-an-event)), and how a rule is checked against its apps ([§9](#checking-a-rule)). Rules take `"$schema": "https://koopla.dev/spec/0.1/rule.schema.json"` in the same way.
 
 The examples in this document are the first [conformance fixtures](fixtures/), and a test fails if they stop matching.

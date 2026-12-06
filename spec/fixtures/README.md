@@ -11,16 +11,19 @@ Shared fixtures that every Koopla implementation tests against: the hub in Go, a
 | `payloads/valid`, `payloads/invalid`     | values for one of a manifest's schemas: an action's input or output, or an event's payload | that manifest's schemas                                                      |
 | `compat/breaking`, `compat/safe`         | pairs of manifest versions, labelled by their folder                                       | the compatibility rules in [§6](../README.md#6-versioning-and-compatibility) |
 | `signatures/valid`, `signatures/invalid` | signed calls as an app receives them                                                       | the authentication rules in [§7](../README.md#authentication)                |
+| `events/valid`, `events/invalid`         | messages an app sends to publish an event                                                  | [`event.schema.json`](../event.schema.json)                                  |
+| `rules/valid`, `rules/invalid`           | rules, as JSON                                                                             | [`rule.schema.json`](../rule.schema.json)                                    |
+| `mappings/valid`, `mappings/invalid`     | a rule and the manifests of its apps                                                       | the checks of [§9](../README.md#checking-a-rule), in Go only                 |
 
-Every file is `*.json`, apart from this README. No folder is empty, and there are no other folders. Rules and event messages get folders when the spec defines their schemas.
+Every file is `*.json`, apart from this README. No folder is empty, and there are no other folders.
 
 ## Valid documents
 
-A file in `manifests/valid/` or `calls/valid/` is the document itself. The examples in [`spec/README.md`](../README.md) are fixtures: each one is marked with a `<!-- fixture: <path> -->` comment, and a test checks that it equals the file.
+A file in `manifests/valid/`, `calls/valid/`, `events/valid/` or `rules/valid/` is the document itself. The examples in [`spec/README.md`](../README.md) are fixtures: each one is marked with a `<!-- fixture: <path> -->` comment, and a test checks that it equals the file.
 
 ## Invalid documents
 
-A file in `manifests/invalid/` or `calls/invalid/` is a case with exactly these fields:
+A file in `manifests/invalid/`, `calls/invalid/`, `events/invalid/` or `rules/invalid/` is a case with exactly these fields:
 
 ```json
 {
@@ -81,6 +84,34 @@ A file in `payloads/valid/` or `payloads/invalid/` checks one value against one 
 - `schema`: a JSON Pointer into that manifest, to an action's `input` or `output` or to an event's `payload`.
 - An invalid case adds `error`, as above. Its `at` points into `value`, and its code is `schema`.
 
+## Mappings
+
+A file in `mappings/valid/` or `mappings/invalid/` checks one rule against the manifests of the apps it names, as a hub does when the rule is applied ([§9](../README.md#checking-a-rule)):
+
+```json
+{
+  "description": "A map that reads a field the event doesn't declare is refused, and the problem names it (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.emial",
+      "amount": "$.total",
+      "currency": "$.currency"
+    }
+  },
+  "error": { "code": "source_not_found", "at": "/map/billTo" }
+}
+```
+
+- `manifests`: the paths of fixtures in `manifests/valid/`, the current manifests of the hub's apps. An app the list leaves out doesn't exist.
+- `rule`: a valid rule.
+- An invalid case adds `error`. Its `at` points into `rule`, and its code is one of §9's: `app_not_found`, `event_not_found`, `action_not_found`, `mapping_syntax`, `field_not_found`, `field_required`, `source_not_found`, `type_mismatch`, `value_missing` or `mapping_error`.
+
+Only the hub checks maps, in Go, so only Go has a subject for these cases. The TypeScript runner checks that each case is well formed.
+
 ## Compatibility pairs
 
 A file in `compat/breaking/` or `compat/safe/` is one change from one manifest version to the next:
@@ -131,6 +162,7 @@ The keys are made up for the fixtures, and the signatures were made with the off
 
 - **Valid document or payload:** no problems.
 - **Invalid document or payload:** it refuses the input, and one of the problems it reports has the expected `code` and `at`. Other problems may come with it, because a value that matches no branch of a `oneOf` fails in every branch.
+- **Mapping:** as for a document, with the problems pointing into the rule.
 - **Compatibility pair:** it classifies the change as the folder says.
 - **Valid signature:** it verifies the call, and signing the case's id, timestamp and body with `secretKey` gives one of the signatures in `webhook-signature`.
 - **Invalid signature:** it refuses the call with the expected `code`.

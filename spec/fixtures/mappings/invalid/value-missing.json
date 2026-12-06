@@ -1,0 +1,18 @@
+{
+  "description": "billTo is required, and paidAt, which feeds it, may be left out of the event (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.paidAt",
+      "amount": "$.total",
+      "currency": "$.currency"
+    }
+  },
+  "error": {
+    "code": "value_missing",
+    "at": "/map/billTo"
+  }
+}

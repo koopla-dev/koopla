@@ -1,0 +1,20 @@
+{
+  "description": "retry.attempts is at most 10 (§9).",
+  "error": {
+    "code": "schema",
+    "at": "/retry/attempts"
+  },
+  "document": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency"
+    },
+    "retry": {
+      "attempts": 11
+    }
+  }
+}

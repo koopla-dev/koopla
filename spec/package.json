@@ -9,6 +9,8 @@
     "./package.json": "./package.json",
     "./manifest.schema.json": "./manifest.schema.json",
     "./call.schema.json": "./call.schema.json",
+    "./event.schema.json": "./event.schema.json",
+    "./rule.schema.json": "./rule.schema.json",
     "./hub-api.schema.json": "./hub-api.schema.json",
     "./fixtures/*": "./fixtures/*",
     "./validate": {
@@ -31,6 +33,8 @@
   "files": [
     "manifest.schema.json",
     "call.schema.json",
+    "event.schema.json",
+    "rule.schema.json",
     "hub-api.schema.json",
     "fixtures",
     "dist"

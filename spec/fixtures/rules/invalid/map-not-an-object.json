@@ -1,0 +1,16 @@
+{
+  "description": "map is an object of field names and expressions (§9).",
+  "error": {
+    "code": "schema",
+    "at": "/map"
+  },
+  "document": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": ["$.total"],
+    "retry": {
+      "attempts": 5
+    }
+  }
+}

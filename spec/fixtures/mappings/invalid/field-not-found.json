@@ -1,0 +1,19 @@
+{
+  "description": "create_invoice's input declares no total field (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency",
+      "total": "$.total"
+    }
+  },
+  "error": {
+    "code": "field_not_found",
+    "at": "/map/total"
+  }
+}
