@@ -58,6 +58,25 @@
    * canvas's 100vh shell does: 22 + 24 padding, 52 header, 18 gap. */
   --height-apps-pane: calc(100vh - 116px);
 
+  /* Events and the Overview event panels (Events.dc.html; BORG-405 spec). */
+  --height-event-row: 44px; /* the board's row pitch; spec §3 */
+  --height-chart: 120px; /* Events.dc.html chart; spec §2 */
+  --height-chart-baseline: 2px; /* spec §2: an empty bucket's baseline */
+  --min-height-events-pane: 480px; /* spec §2: the list and detail never shorter */
+  --height-events-narrow: 60vh; /* spec §2: the list below the wide breakpoint */
+  --width-line-time: 62px; /* Dashboard.dc.html event stream time column */
+  --size-step-dot: 10px; /* Events.dc.html timeline dots */
+  --width-step-rail: 14px; /* Events.dc.html timeline rail */
+  --min-height-step-line: 14px; /* Events.dc.html timeline line */
+  --size-legend: 9px; /* Events.dc.html chart legend squares */
+  --min-width-search: 200px; /* Events.dc.html search box */
+  --height-search: 34px; /* Events.dc.html search box and Live toggle */
+  --grid-template-columns-event-row: 70px minmax(0, 1.6fr) minmax(0, 0.8fr) 60px
+    120px; /* Events.dc.html rows */
+  --grid-template-columns-event-row-narrow: 70px minmax(0, 1fr) 120px; /* spec §2: FROM and RULES drop */
+  --grid-template-columns-events: minmax(0, 1.55fr) minmax(0, 1fr); /* Events.dc.html .cols */
+  --grid-template-columns-live-events: minmax(0, 1fr) minmax(0, 1.4fr); /* OverviewScale.dc.html; spec §8 */
+
   /* Animations from the canvas, with its own timings. */
   --animate-beat: beat 1.8s ease-out infinite; /* Dashboard.dc.html "Hub online" */
   --animate-spin: spin 0.7s linear infinite; /* Dashboard.dc.html "Run contract test" */
@@ -70,6 +89,36 @@
   --animate-alarm: alarm 1.6s ease-in-out infinite; /* OverviewScale.dc.html failing dot */
   --animate-pop: pop var(--duration-400) var(--ease-out) both; /* OverviewScale.dc.html clusters */
   --animate-rise: rise var(--duration-300) var(--ease-out) both; /* OverviewScale.dc.html list rows */
+  --animate-row-in: row-in var(--duration-500) var(--ease-out) both; /* Events.dc.html riseA, no slide; spec §3 */
+  --animate-grow: grow 0.6s var(--ease-out) both; /* Events.dc.html chart bars; spec §2 */
+  --animate-step: rise 0.35s var(--ease-out) both; /* Events.dc.html timeline steps; spec §5 */
+}
+
+/* A batch of new rows fades in from an accent tint, with no slide (spec §3). */
+@keyframes row-in {
+  from {
+    opacity: 0;
+    background-color: color-mix(
+      in srgb,
+      var(--color-accent-default) var(--opacity-14),
+      transparent
+    );
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* A chart bar's segments ease to new heights (spec §2), never under reduced
+ * motion. */
+@utility bar-ease {
+  transition: height var(--duration-500) var(--ease-out);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 @keyframes flow {

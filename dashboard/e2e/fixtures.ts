@@ -6,6 +6,12 @@
 import type {
   App,
   AppTraffic,
+  CallAttempt,
+  DeliverySummary,
+  EventDetail,
+  EventStats,
+  EventStatus,
+  EventSummary,
   ManifestDetail,
   Token,
   Traffic,
@@ -415,4 +421,517 @@ export function longChips(now: number): FixtureHub {
 /** A hub with no apps. */
 export function emptyHub(now: number): FixtureHub {
   return build(now, []);
+}
+
+// Events (BORG-405 spec §11): the bodies of GET /api/v1/events, its detail
+// and /event-stats for the Events page and the Overview panels, after the
+// canvas's sample events (Events.dc.html pool()).
+
+export type FixtureRange = "15m" | "1h" | "24h" | "7d";
+
+export interface EventsFixture {
+  /** Newest first. */
+  events: EventSummary[];
+  /** Each event's detail, by id. */
+  details: Record<string, EventDetail>;
+  stats: Record<FixtureRange, EventStats>;
+}
+
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/** A ULID for a time: 10 characters of milliseconds, 16 from n. */
+function ulid(ms: number, n: number): string {
+  let time = "";
+  for (let v = ms, i = 0; i < 10; i++, v = Math.floor(v / 32))
+    time = (CROCKFORD[v % 32] ?? "0") + time;
+  let rest = "";
+  for (let v = hash(String(n)) * 7_919 + n, i = 0; i < 16; i++) {
+    rest += CROCKFORD[v % 32] ?? "0";
+    v = Math.floor(v / 3) + n + i;
+  }
+  return time + rest;
+}
+
+const eventIdAt = (ms: number, n: number) => `evt_${ulid(ms, n)}`;
+const callIdOf = (n: number) =>
+  `call_${(hash(`call${String(n)}`) * 104_729 + n).toString(16).padStart(32, "0").slice(-32)}`;
+
+type Outcome = "ok" | "fail" | "retry" | "queued";
+
+interface PoolEvent {
+  app: string;
+  event: string;
+  payload: Record<string, unknown>;
+  /** rule, app.action, how it went */
+  calls: [string, string, Outcome][];
+}
+
+/** The canvas's events, with ids and names in the spec's form. */
+const POOL: PoolEvent[] = [
+  {
+    app: "shop",
+    event: "order.paid",
+    payload: {
+      orderId: "ord_8812",
+      customer: { email: "ana@example.com" },
+      total: 129.9,
+      currency: "EUR",
+      items: [
+        { sku: "MUG-BLK-12", qty: 2 },
+        { sku: "CUP-WHT-08", qty: 1 },
+        { sku: "TEA-GRN-50", qty: 1 },
+      ],
+    },
+    calls: [
+      ["invoice-on-order", "invoicer.create_invoice", "ok"],
+      ["track-orders", "analytics.track", "ok"],
+    ],
+  },
+  {
+    app: "invoicer",
+    event: "invoice.created",
+    payload: {
+      id: "INV-2041",
+      amount: 129.9,
+      currency: "EUR",
+      issuedAt: "2026-12-06",
+    },
+    calls: [["invoice-to-budget", "budget.add_row", "fail"]],
+  },
+  {
+    app: "invoicer",
+    event: "invoice.paid",
+    payload: { id: "INV-2038", billTo: "jo@acme.io", amount: 48 },
+    calls: [["receipt-on-paid", "mailer.send_receipt", "ok"]],
+  },
+  {
+    app: "notes",
+    event: "entry.saved",
+    payload: {
+      contact: { email: "li@farm.de" },
+      text: "Wants a demo in Jan",
+    },
+    calls: [["notes-to-crm", "old-crm.upsert_contact", "retry"]],
+  },
+  {
+    app: "stock",
+    event: "level.low",
+    payload: { sku: "MUG-BLK-12", level: 6, reorderQty: 48 },
+    calls: [["reorder-from-supplier", "purchasing.create_po", "ok"]],
+  },
+  {
+    app: "helpdesk",
+    event: "ticket.opened",
+    payload: {
+      ticketId: "T-5521",
+      requester: { email: "jo@acme.io" },
+      subject: "Login loop on iOS",
+    },
+    calls: [["ticket-to-crm", "crm.log_activity", "ok"]],
+  },
+  {
+    app: "shipping",
+    event: "label.created",
+    payload: {
+      shipmentId: "shp_2210",
+      recipient: { email: "ana@example.com" },
+      carrier: "DHL",
+    },
+    calls: [["notify-customer", "mailer.send_email", "ok"]],
+  },
+  {
+    app: "scanner",
+    event: "item.scanned",
+    payload: { sku: "CUP-WHT-08", delta: -1 },
+    calls: [["update-stock", "stock.adjust_level", "ok"]],
+  },
+];
+
+/** Pool event i, wrapping. */
+function pooled(i: number): PoolEvent {
+  const p = POOL[i % POOL.length];
+  if (p === undefined) throw new Error("empty pool");
+  return p;
+}
+
+/** The canvas's order of the pool. */
+const ORDER = [0, 1, 2, 4, 3, 5, 0, 6, 7, 2, 0, 5];
+
+/** Milliseconds each call took, from its rule's name. */
+const took = (rule: string) => 9 + (hash(rule) % 83);
+
+/** An event of the pool, received at ms, as a list row and its detail. */
+function eventOf(
+  p: PoolEvent,
+  at: number,
+  n: number,
+  now: number,
+): { row: EventSummary; detail: EventDetail } {
+  const deliveries = p.calls.map(([rule, call, how], i) => {
+    const [app = "", action = ""] = call.split(".");
+    const id = callIdOf(n * 8 + i);
+    const ms = took(rule);
+    const startedAt = iso(at + 40);
+    const base = { rule, call: id, app, action, maxAttempts: 5 };
+    const ok: CallAttempt = {
+      attempt: 1,
+      startedAt,
+      durationMs: ms,
+      outcome: "ok",
+      httpStatus: rule === "track-orders" ? 202 : 200,
+      version: "3.1.0",
+      response: {
+        jsonrpc: "2.0",
+        id,
+        result: { ok: true, ref: `r_${String(n)}` },
+      },
+    };
+    switch (how) {
+      case "ok":
+        return {
+          summary: {
+            ...base,
+            state: "delivered",
+            attempts: 1,
+            last: { attempt: 1, outcome: "ok", startedAt, durationMs: ms },
+          } satisfies DeliverySummary,
+          calls: [ok],
+        };
+      case "fail":
+        return {
+          summary: {
+            ...base,
+            state: "failed",
+            attempts: 1,
+            reason: "not_retryable",
+            last: {
+              attempt: 1,
+              outcome: "output_invalid",
+              startedAt,
+              durationMs: 38,
+            },
+          } satisfies DeliverySummary,
+          calls: [
+            {
+              ...ok,
+              durationMs: 38,
+              outcome: "output_invalid",
+              response: {
+                jsonrpc: "2.0",
+                id,
+                result: { row: "41", total: "129.90" },
+              },
+              problems: [
+                {
+                  code: "type",
+                  at: "/result/row",
+                  message: "row must be an integer",
+                },
+              ],
+            } satisfies CallAttempt,
+          ],
+        };
+      case "retry":
+        return {
+          summary: {
+            ...base,
+            state: "pending",
+            attempts: 1,
+            dueAt: iso(now + 42_000),
+            last: {
+              attempt: 1,
+              outcome: "unreachable",
+              startedAt,
+              durationMs: 0,
+            },
+          } satisfies DeliverySummary,
+          calls: [
+            {
+              attempt: 1,
+              startedAt,
+              durationMs: 0,
+              outcome: "unreachable",
+              detail: "dial tcp 10.0.4.7:443: connect: connection refused",
+            } satisfies CallAttempt,
+          ],
+        };
+      case "queued":
+        return {
+          summary: {
+            ...base,
+            state: "pending",
+            attempts: 0,
+            dueAt: iso(now + 5_000),
+            last: null,
+          } satisfies DeliverySummary,
+          calls: [],
+        };
+    }
+  });
+  const states = deliveries.map((d) => d.summary);
+  const status: EventStatus = states.some((d) => d.state === "failed")
+    ? "failed"
+    : states.some((d) => d.state === "pending" && d.attempts > 0)
+      ? "retrying"
+      : states.some((d) => d.state === "pending")
+        ? "pending"
+        : states.length === 0
+          ? "unmatched"
+          : "delivered";
+  const row: EventSummary = {
+    id: eventIdAt(at, n),
+    app: p.app,
+    event: p.event,
+    receivedAt: iso(at),
+    valid: true,
+    status,
+    changes: states.reduce((sum, d) => sum + d.attempts + 1, 0),
+    deliveries: states,
+  };
+  const detail: EventDetail = {
+    ...row,
+    version: `1.${String(hash(p.app) % 9)}.0`,
+    payload: p.payload,
+    ruleSet: 3,
+    deliveries: deliveries.map((d) => ({
+      ...d.summary,
+      input: p.payload,
+      calls: d.calls,
+    })),
+  };
+  return { row, detail };
+}
+
+/** An event that broke its contract: not routed. */
+function invalidOf(
+  at: number,
+  n: number,
+): { row: EventSummary; detail: EventDetail } {
+  const row: EventSummary = {
+    id: eventIdAt(at, n),
+    app: "shop",
+    event: "order.refunded",
+    receivedAt: iso(at),
+    valid: false,
+    status: "failed",
+    changes: 0,
+    deliveries: [],
+  };
+  return {
+    row,
+    detail: {
+      ...row,
+      version: "2.4.0",
+      payload: { orderId: "ord_8790", amount: "12,50" },
+      ruleSet: null,
+      problems: [
+        { code: "type", at: "/amount", message: "amount must be a number" },
+        { code: "required", at: "/currency", message: "currency is required" },
+      ],
+      deliveries: [],
+    },
+  };
+}
+
+/** An event no rule matched. */
+function unmatchedOf(
+  at: number,
+  n: number,
+): { row: EventSummary; detail: EventDetail } {
+  const row: EventSummary = {
+    id: eventIdAt(at, n),
+    app: "calendar",
+    event: "event.moved",
+    receivedAt: iso(at),
+    valid: true,
+    status: "unmatched",
+    changes: 0,
+    deliveries: [],
+  };
+  return {
+    row,
+    detail: {
+      ...row,
+      version: "1.0.0",
+      payload: { eventId: "cal_771", from: "10:00", to: "11:30" },
+      ruleSet: 3,
+      deliveries: [],
+    },
+  };
+}
+
+const BUCKETS: Record<FixtureRange, [number, number]> = {
+  "15m": [60, 15],
+  "1h": [60, 60],
+  "24h": [60, 1_440],
+  "7d": [56, 10_800],
+};
+
+/** Stats for each range: about perHour events an hour, a few failed. */
+function statsOf(
+  now: number,
+  perHour: number,
+): Record<FixtureRange, EventStats> {
+  const one = (range: FixtureRange): EventStats => {
+    const [n, seconds] = BUCKETS[range];
+    const mean = (perHour * seconds) / 3_600;
+    const buckets = Array.from({ length: n }, (_, i) => {
+      const events =
+        perHour === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.round(
+                mean * (0.6 + (hash(`${range}${String(i)}`) % 80) / 100),
+              ),
+            );
+      const failed = events > 0 && i % 15 === 7 ? 1 : 0;
+      // The newest bucket still has a call waiting.
+      const other = i === n - 1 && events > 1 ? 1 : 0;
+      return { events, delivered: events - failed - other, failed };
+    });
+    const events = buckets.reduce((s, b) => s + b.events, 0);
+    const failed = buckets.reduce((s, b) => s + b.failed, 0);
+    return {
+      at: iso(now),
+      range,
+      bucketSeconds: seconds,
+      buckets,
+      events,
+      failed,
+      deliveredFirstTry:
+        events === 0
+          ? null
+          : Math.floor((1 - (failed + 1.4) / events) * 1000) / 1000,
+    };
+  };
+  return {
+    "15m": one("15m"),
+    "1h": one("1h"),
+    "24h": one("24h"),
+    "7d": one("7d"),
+  };
+}
+
+function collect(
+  now: number,
+  made: { row: EventSummary; detail: EventDetail }[],
+  perHour: number,
+): EventsFixture {
+  const events = made.map((m) => m.row).sort((a, b) => (a.id < b.id ? 1 : -1));
+  return {
+    events,
+    details: Object.fromEntries(made.map((m) => [m.row.id, m.detail])),
+    stats: statsOf(now, perHour),
+  };
+}
+
+/** The ids of the board's special events, for the screenshots. */
+export interface BoardIds {
+  failed: string;
+  twoRules: string;
+  retrying: string;
+  invalid: string;
+  unmatched: string;
+}
+
+/**
+ * The board (Events.dc.html): 60 events over the last hour in the canvas's
+ * order, its failed invoice second from the top, and one each of an invalid
+ * event, an unmatched one and a call queued for an offline app.
+ */
+export function boardEvents(now: number): EventsFixture & { ids: BoardIds } {
+  const made = Array.from({ length: 60 }, (_, i) =>
+    eventOf(
+      pooled(ORDER[i % ORDER.length] ?? 0),
+      now - 900 - i * 5_300,
+      i,
+      now,
+    ),
+  );
+  const invalid = invalidOf(now - 4 * 5_300 - 2_000, 100);
+  const unmatched = unmatchedOf(now - 7 * 5_300 - 2_000, 101);
+  const queued = eventOf(
+    {
+      app: "helpdesk",
+      event: "ticket.closed",
+      payload: { ticketId: "T-5519", resolution: "fixed" },
+      calls: [["ticket-to-crm", "old-crm.log_activity", "queued"]],
+    },
+    now - 9 * 5_300 - 2_000,
+    102,
+    now,
+  );
+  const all = [...made, invalid, unmatched, queued];
+  const id = (i: number) => made[i]?.row.id ?? "";
+  return {
+    ...collect(now, all, 512),
+    ids: {
+      failed: id(1),
+      twoRules: id(0),
+      retrying: id(4),
+      invalid: invalid.row.id,
+      unmatched: unmatched.row.id,
+    },
+  };
+}
+
+/** The ids of the long data's events. */
+export interface LongIds {
+  longApp: string;
+  bigPayload: string;
+}
+
+/** Long data: events from the 63-character app, and a 1 MB payload. */
+export function longEvents(now: number): EventsFixture & { ids: LongIds } {
+  const long = eventOf(
+    {
+      app: LONG_ID,
+      event: "entry.saved",
+      payload: { entryId: "e_1", text: "Visit the hut at 2,100 m" },
+      calls: [[`${LONG_ID.slice(0, 40)}-to-crm`, `crm.log_activity`, "ok"]],
+    },
+    now - 2_000,
+    200,
+    now,
+  );
+  const rows = Array.from({ length: 7_000 }, (_, i) => ({
+    sku: `SKU-${String(i).padStart(5, "0")}`,
+    name: `Item ${String(i)} of the spring catalogue, in three colours`,
+    price: Math.round((hash(String(i)) % 9_000) + 100) / 100,
+    tags: ["spring", "catalogue", "import"],
+    stock: hash(`s${String(i)}`) % 400,
+  }));
+  const big = eventOf(
+    {
+      app: "stock",
+      event: "catalogue.imported",
+      payload: { importId: "imp_42", rows },
+      calls: [["catalogue-to-shop", "shop.import_products", "ok"]],
+    },
+    now - 6_000,
+    201,
+    now,
+  );
+  const rest = Array.from({ length: 10 }, (_, i) =>
+    eventOf(pooled(i), now - 10_000 - i * 5_300, 210 + i, now),
+  );
+  return {
+    ...collect(now, [long, big, ...rest], 512),
+    ids: { longApp: long.row.id, bigPayload: big.row.id },
+  };
+}
+
+/** A hub that has received no events. */
+export function noEvents(now: number): EventsFixture {
+  return collect(now, [], 0);
+}
+
+/**
+ * Event number seq of a stream at 50 events a second: the canvas's events in
+ * its order, received at ms, delivered or failed as the pool says.
+ */
+export function streamedEvent(ms: number, seq: number): EventSummary {
+  return eventOf(pooled(ORDER[seq % ORDER.length] ?? 0), ms, 1_000 + seq, ms)
+    .row;
 }

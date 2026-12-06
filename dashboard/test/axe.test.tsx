@@ -1,15 +1,24 @@
 // axe-core on the shell in both themes (ADR-0008 §10). jsdom computes no
 // styles, so colour contrast is checked by design/test/themes.test.ts here,
 // and in a real browser by the e2e script.
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FakeHubApi, problem, token } from "./hub-api.js";
+import {
+  detailOf,
+  event,
+  retryingDelivery,
+  schemaMismatch,
+  stats,
+} from "./events-data.js";
+import { FakeEventsApi, FakeHubApi, problem, token } from "./hub-api.js";
+import { withViewport } from "./layout.js";
 import { app, renderDashboard, signedOut } from "./render.js";
 import { anApp, iso, MIN, NOW, someTraffic, trafficOf } from "./data.js";
 
 Element.prototype.scrollIntoView = vi.fn();
+withViewport();
 
 afterEach(() => {
   cleanup();
@@ -149,6 +158,107 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
       hub.tokensAnswer = problem(403, "forbidden", "Only the operator.");
       await settings(hub);
       await screen.findByText("Couldn't load app tokens.");
+      expect(await violations()).toEqual([]);
+    });
+  });
+
+  describe("on Events (spec §6)", () => {
+    /** A delivered event, a failed one and a retrying one. */
+    const board = () => {
+      const hub = new FakeEventsApi();
+      hub.stats = stats();
+      hub.events = [
+        event(1),
+        event(2, {
+          app: "invoicer",
+          event: "invoice.created",
+          status: "failed",
+          deliveries: [schemaMismatch()],
+        }),
+        event(3, {
+          app: "notes",
+          event: "entry.saved",
+          status: "retrying",
+          deliveries: [retryingDelivery()],
+        }),
+      ];
+      for (const e of hub.events) hub.details.set(e.id, detailOf(e));
+      return hub;
+    };
+    const events = async (hub: FakeEventsApi, path = "/events") => {
+      document.documentElement.dataset["theme"] = theme;
+      return renderDashboard({ path, api: hub.handle });
+    };
+
+    it("has no violations with a failed event selected", async () => {
+      const hub = board();
+      await events(hub, `/events?event=${hub.events[1]?.id ?? ""}`);
+      await screen.findByRole("region", { name: /^Input sent, / });
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations while paused with new events", async () => {
+      const user = userEvent.setup();
+      const { live } = await events(board());
+      await screen.findByRole("listbox", { name: "Events" });
+      await user.click(screen.getByRole("button", { name: "Live, pause" }));
+      live.sendActivity([event(9)]);
+      await screen.findByRole("button", { name: "1 new event · Resume" });
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations with the app filter row and no match", async () => {
+      await events(board(), "/events?app=stock&status=problems");
+      await screen.findByText("No events match these filters.");
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations on a hub with no events", async () => {
+      await events(new FakeEventsApi());
+      await screen.findByRole("heading", { name: "No events yet" });
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations while loading", async () => {
+      const hub = board();
+      hub.listAnswer = "never";
+      hub.statsAnswer = "never";
+      await events(hub);
+      await screen.findByRole("status", { name: "Loading events" });
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations when the list and chart fail", async () => {
+      const hub = board();
+      hub.listAnswer = problem(403, "forbidden", "Only the operator.");
+      hub.statsAnswer = problem(403, "forbidden", "Only the operator.");
+      await events(hub);
+      await screen.findByText("Couldn't load events.");
+      await screen.findByText("Couldn't load the chart.");
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations when the selected event is gone", async () => {
+      await events(board(), "/events?event=evt_01M95W00000000000000000000");
+      await screen.findByRole("heading", { name: "This event is gone" });
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations on Overview with the Event stream", async () => {
+      document.documentElement.dataset["theme"] = theme;
+      const apps = Array.from({ length: 4 }, (_, i) =>
+        anApp(`app-${String(i)}`),
+      );
+      await renderDashboard({
+        apps,
+        traffic: trafficOf(apps.map((a) => someTraffic(a.app))),
+        tokens: [],
+        api: board().handle,
+      });
+      const stream = await screen.findByRole("region", {
+        name: "Event stream",
+      });
+      await within(stream).findAllByRole("link", { name: /invoice\.created/ });
       expect(await violations()).toEqual([]);
     });
   });

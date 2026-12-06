@@ -2,12 +2,16 @@
 import { checkHubAPI, checkManifest } from "@koopla/spec/validate";
 import { describe, expect, it } from "vitest";
 import {
+  boardEvents,
   eightApps,
   emptyHub,
   longChips,
   longData,
+  longEvents,
   LONG_ID,
+  noEvents,
   sixtyApps,
+  streamedEvent,
 } from "../e2e/fixtures.ts";
 
 const NOW = Date.UTC(2026, 11, 6, 15, 20, 0);
@@ -36,4 +40,44 @@ describe.each([
 
 it("uses a 63-character id", () => {
   expect(LONG_ID).toHaveLength(63);
+});
+
+describe.each([
+  ["board", boardEvents(NOW), 63],
+  ["long data", longEvents(NOW), 12],
+  ["empty", noEvents(NOW), 0],
+])("the %s events", (_, fixture, n) => {
+  it("has the events it says, newest first, each with its detail", () => {
+    expect(fixture.events).toHaveLength(n);
+    const ids = fixture.events.map((e) => e.id);
+    expect(ids).toEqual([...ids].sort().reverse());
+    expect(Object.keys(fixture.details).sort()).toEqual([...ids].sort());
+  });
+
+  it("sends bodies hub-api.schema.json allows", () => {
+    expect(
+      checkHubAPI("EventPage", { events: fixture.events, next: null }),
+    ).toEqual([]);
+    for (const detail of Object.values(fixture.details))
+      expect(checkHubAPI("EventDetail", detail)).toEqual([]);
+    for (const stats of Object.values(fixture.stats))
+      expect(checkHubAPI("EventStats", stats)).toEqual([]);
+  });
+});
+
+it("streams activity messages hub-api.schema.json allows", () => {
+  const events = Array.from({ length: 13 }, (_, i) =>
+    streamedEvent(NOW + i * 20, i),
+  );
+  expect(checkHubAPI("ActivityMessage", { type: "activity", events })).toEqual(
+    [],
+  );
+  expect(new Set(events.map((e) => e.id)).size).toBe(13);
+});
+
+it("has a 1 MB payload and a 63-character app in the long data", () => {
+  const long = longEvents(NOW);
+  const big = long.details[long.ids.bigPayload];
+  expect(JSON.stringify(big?.payload).length).toBeGreaterThan(1_000_000);
+  expect(long.events.find((e) => e.id === long.ids.longApp)?.app).toBe(LONG_ID);
 });

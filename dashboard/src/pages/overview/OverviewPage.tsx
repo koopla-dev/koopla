@@ -11,6 +11,7 @@ import { PageHeader } from "../../ui/PageHeader.js";
 import { SearchButton } from "../../ui/SearchButton.js";
 import { AppPanel, whyFirst, type Why } from "./AppPanel.js";
 import { Clusters, GroupPanel, NeedsAttention } from "./Clusters.js";
+import { EventStream, LiveEvents } from "./EventPanels.js";
 import { HubPill } from "./HubPill.js";
 import { StatCards } from "./StatCards.js";
 import { Wiring } from "./Wiring.js";
@@ -126,29 +127,34 @@ function SmallOverview({
   if (chosen === undefined) return null;
   const { view, why, pick } = chosen;
   return (
-    <div className="grid grid-cols-1 gap-14 wide:grid-cols-overview">
-      <section
-        aria-labelledby="live-wiring"
-        className="min-w-0 overflow-hidden rounded-16 border border-border-default bg-bg-surface"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-12 px-18 py-16">
-          <h2 id="live-wiring" className="m-0 text-15 font-semibold">
-            Live wiring
-          </h2>
-          <Legend />
-        </div>
-        <div className="px-18 pb-18">
-          <Wiring
-            views={views}
-            selected={view.id}
-            onSelect={pick}
-            hub={hub}
-            now={now}
-          />
-        </div>
-      </section>
-      <AppPanel view={view} why={why} now={now} id={panelId} />
-    </div>
+    <>
+      <div className="grid grid-cols-1 gap-14 wide:grid-cols-overview">
+        <section
+          aria-labelledby="live-wiring"
+          className="min-w-0 overflow-hidden rounded-16 border border-border-default bg-bg-surface"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-12 px-18 py-16">
+            <h2 id="live-wiring" className="m-0 text-15 font-semibold">
+              Live wiring
+            </h2>
+            <Legend />
+          </div>
+          <div className="px-18 pb-18">
+            <Wiring
+              views={views}
+              selected={view.id}
+              onSelect={pick}
+              hub={hub}
+              now={now}
+            />
+          </div>
+        </section>
+        <AppPanel view={view} why={why} now={now} id={panelId} />
+      </div>
+      {/* P1 hides the Rules panel, so the stream spans the full width
+        (BORG-405 spec §8). */}
+      <EventStream />
+    </>
   );
 }
 
@@ -241,11 +247,14 @@ function LargeOverview({
         </section>
         <GroupPanel cluster={selected} by={grouping.by} id={panelId} />
       </div>
-      <NeedsAttention
-        views={views}
-        groupOf={(v) => groupKey(v, grouping.by)}
-        now={now}
-      />
+      <div className="grid grid-cols-1 gap-14 wide:grid-cols-live-events">
+        <NeedsAttention
+          views={views}
+          groupOf={(v) => groupKey(v, grouping.by)}
+          now={now}
+        />
+        <LiveEvents />
+      </div>
     </>
   );
 }

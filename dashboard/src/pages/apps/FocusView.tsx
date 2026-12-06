@@ -6,6 +6,7 @@ import {
   plural,
 } from "../../features/apps/format.js";
 import type { AppView } from "../../features/apps/view.js";
+import { appsSearch } from "./search.js";
 
 /**
  * Focus on one app (DashboardScale.dc.html, spec §3). Until the rules API
@@ -37,7 +38,7 @@ export function FocusView({
           </h2>
           <Link
             to="/apps"
-            search={(s) => s}
+            search={(s) => appsSearch(s)}
             className="focus-ring rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
           >
             Show all apps

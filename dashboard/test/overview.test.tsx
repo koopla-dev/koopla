@@ -1,7 +1,15 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { anApp, iso, MIN, NOW, someTraffic, trafficOf } from "./data.js";
+import {
+  event,
+  eventId,
+  retryingDelivery,
+  schemaMismatch,
+} from "./events-data.js";
+import { FakeEventsApi } from "./hub-api.js";
+import { spoken } from "./layout.js";
 import { renderDashboard } from "./render.js";
 
 beforeEach(() => {
@@ -104,7 +112,12 @@ describe("Overview with 2–8 apps (spec §2a)", () => {
       screen
         .getByRole("link", { name: "See the failing calls →" })
         .getAttribute("href"),
-    ).toBe("/apps/budget");
+    ).toBe("/events?app=budget&status=problems");
+    expect(
+      screen
+        .getByRole("link", { name: "See its events →" })
+        .getAttribute("href"),
+    ).toBe("/events?app=budget");
   });
 
   it("nudges a newly paired app without counting it as attention", async () => {
@@ -231,5 +244,108 @@ describe("Overview with 9+ apps (spec §2b)", () => {
         .getByRole("link", { name: "Open Ops in Apps →" })
         .getAttribute("href"),
     ).toBe("/apps?group=Ops");
+  });
+});
+
+describe("the event panels (spec §8)", () => {
+  /** Ten events, the newest a failed one and the one before retrying. */
+  function feed() {
+    const hub = new FakeEventsApi();
+    hub.events = [
+      ...Array.from({ length: 8 }, (_, i) => event(i + 1)),
+      event(9, {
+        app: "notes",
+        event: "note.saved",
+        status: "retrying",
+        deliveries: [retryingDelivery()],
+      }),
+      event(10, {
+        app: "invoicer",
+        event: "invoice.created",
+        status: "failed",
+        deliveries: [schemaMismatch()],
+      }),
+    ];
+    return hub;
+  }
+  const lines = (panel: HTMLElement) =>
+    within(panel)
+      .getAllByRole("link")
+      .filter((l) => l.getAttribute("href")?.includes("event="));
+
+  it("shows the newest 8 calls in Event stream, each linked to its event", async () => {
+    const hub = feed();
+    await renderDashboard({ ...eight(), tokens: [], api: hub.handle });
+    const stream = screen.getByRole("region", { name: "Event stream" });
+    await waitFor(() => {
+      expect(lines(stream)).toHaveLength(8);
+    });
+    const [first, second] = lines(stream);
+    expect(spoken(first)).toMatch(
+      /, invoicer\.invoice\.created to budget\.add_row, failed: schema mismatch$/,
+    );
+    expect(first?.getAttribute("href")).toBe(`/events?event=${eventId(10)}`);
+    expect(spoken(second)).toMatch(
+      /, notes\.note\.saved to old-crm\.upsert_contact, retrying, attempt 2 of 5$/,
+    );
+  });
+
+  it("shows only failed and retrying calls under Problems", async () => {
+    const hub = feed();
+    const user = userEvent.setup();
+    await renderDashboard({ ...eight(), tokens: [], api: hub.handle });
+    const stream = screen.getByRole("region", { name: "Event stream" });
+    await user.click(within(stream).getByRole("button", { name: "Problems" }));
+    await waitFor(() => {
+      expect(lines(stream)).toHaveLength(2);
+    });
+    expect(lines(stream)[0]?.getAttribute("href")).toBe(
+      `/events?event=${eventId(10)}&status=problems`,
+    );
+  });
+
+  it("holds new calls while paused", async () => {
+    const hub = feed();
+    const user = userEvent.setup();
+    const { live } = await renderDashboard({
+      ...eight(),
+      tokens: [],
+      api: hub.handle,
+    });
+    const stream = screen.getByRole("region", { name: "Event stream" });
+    await waitFor(() => {
+      expect(lines(stream)).toHaveLength(8);
+    });
+    await user.click(within(stream).getByRole("button", { name: "Pause" }));
+    live.sendActivity([event(11, { app: "mailer", event: "mail.sent" })]);
+    expect(lines(stream)[0]?.getAttribute("href")).toContain(eventId(10));
+    await user.click(within(stream).getByRole("button", { name: "Resume" }));
+    expect(lines(stream)[0]?.getAttribute("href")).toContain(eventId(11));
+  });
+
+  it("says when there are no events yet", async () => {
+    const hub = new FakeEventsApi();
+    await renderDashboard({ ...eight(), tokens: [], api: hub.handle });
+    expect(
+      await screen.findByText(
+        "No events yet. They show up here as apps publish them.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("shows Live events next to Needs attention with 9+ apps", async () => {
+    const hub = feed();
+    const apps = Array.from({ length: 9 }, (_, i) => anApp(`app-${String(i)}`));
+    await renderDashboard({ apps, api: hub.handle });
+    const panel = screen.getByRole("region", { name: "Live events" });
+    await waitFor(() => {
+      expect(lines(panel)).toHaveLength(6);
+    });
+    expect(
+      within(panel)
+        .getByRole("link", { name: "All events →" })
+        .getAttribute("href"),
+    ).toBe("/events");
+    expect(screen.queryByRole("region", { name: "Event stream" })).toBeNull();
   });
 });

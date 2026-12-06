@@ -6,7 +6,7 @@ import { MARK } from "../../features/apps/health.js";
 import type { AppView } from "../../features/apps/view.js";
 import { Icon } from "../../ui/Icon.js";
 import { StatusMark } from "../../ui/StatusMark.js";
-import type { AppsSearch, SearchPatch } from "./search.js";
+import { appsSearch, type AppsSearch, type SearchPatch } from "./search.js";
 
 interface AppListProps {
   /** Every app, problems first. */
@@ -123,7 +123,7 @@ function Row({ view, current }: { view: AppView; current: boolean }) {
     <Link
       to="/apps/$id"
       params={{ id: view.id }}
-      search={(s) => s}
+      search={(s) => appsSearch(s)}
       aria-current={current ? "true" : undefined}
       className={`focus-ring flex items-center gap-10 border-l-2 px-14 py-9 text-text-secondary no-underline transition-colors duration-200 hover:bg-bg-hover hover:text-text-primary ${current ? "border-accent-fg bg-bg-hover" : "border-transparent"}`}
     >

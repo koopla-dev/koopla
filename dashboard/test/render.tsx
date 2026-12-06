@@ -1,6 +1,12 @@
 // Renders the whole dashboard, routes and shell, on a memory history with a
 // fake connection and a query cache the test fills.
-import type { App, Hub, Token, Traffic } from "@koopla/spec/types";
+import type {
+  App,
+  EventSummary,
+  Hub,
+  Token,
+  Traffic,
+} from "@koopla/spec/types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
@@ -8,7 +14,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { vi, type Mock } from "vitest";
 import { newQueryClient, queryKeys } from "../src/api/queries.js";
-import type { HubStatus } from "../src/live/connection.js";
+import type { ActivityListener, HubStatus } from "../src/live/connection.js";
 import { LiveProvider, type Live } from "../src/live/live.js";
 import { newRouter } from "../src/routes.js";
 
@@ -42,6 +48,7 @@ export const signedOut: Partial<HubStatus> = {
 export class FakeLive implements Live {
   private status: HubStatus;
   private readonly listeners = new Set<() => void>();
+  private readonly activity = new Set<ActivityListener>();
   readonly retryNow: Mock<() => void> = vi.fn();
   readonly recheck: Mock<() => void> = vi.fn();
   /** Signing in connects again, as the real connection does. */
@@ -59,6 +66,18 @@ export class FakeLive implements Live {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
   };
+
+  subscribeActivity = (l: ActivityListener): (() => void) => {
+    this.activity.add(l);
+    return () => this.activity.delete(l);
+  };
+
+  /** Sends an activity message, as the hub's stream would. */
+  sendActivity(rows: readonly EventSummary[], gap = false): void {
+    act(() => {
+      for (const l of this.activity) l(rows, gap);
+    });
+  }
 
   set(patch: Partial<HubStatus>): void {
     act(() => {

@@ -3,15 +3,27 @@ import { ApiError } from "../api/errors.js";
 import {
   createContext,
   use,
+  useEffect,
+  useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { Connection, type HubStatus, type Network } from "./connection.js";
+import {
+  Connection,
+  type ActivityListener,
+  type HubStatus,
+  type Network,
+} from "./connection.js";
 
 /** What the UI needs from the connection. Tests pass a fake. */
 export type Live = Pick<
   Connection,
-  "getStatus" | "subscribe" | "retryNow" | "signedIn" | "recheck"
+  | "getStatus"
+  | "subscribe"
+  | "subscribeActivity"
+  | "retryNow"
+  | "signedIn"
+  | "recheck"
 >;
 
 const LiveContext = createContext<Live | undefined>(undefined);
@@ -36,6 +48,25 @@ function useLive(): Live {
 export function useHubStatus(): HubStatus {
   const live = useLive();
   return useSyncExternalStore(live.subscribe, live.getStatus);
+}
+
+/**
+ * Calls listener with every activity message while the caller is mounted.
+ * The latest listener is used, so it needn't be stable.
+ */
+export function useActivity(listener: ActivityListener): void {
+  const live = useLive();
+  const latest = useRef(listener);
+  useEffect(() => {
+    latest.current = listener;
+  });
+  useEffect(
+    () =>
+      live.subscribeActivity((rows, gap) => {
+        latest.current(rows, gap);
+      }),
+    [live],
+  );
 }
 
 /** Tries to reconnect at once. */
