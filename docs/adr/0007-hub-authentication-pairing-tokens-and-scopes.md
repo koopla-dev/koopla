@@ -17,7 +17,7 @@ Several later issues depend on what we decide here:
 - **BORG-401** (`koopla pair`) trades the code for a token, publishes the manifest and saves the token to `.env.local` as `KOOPLA_TOKEN` ("koopla pair" artboard).
 - **BORG-398** (the SDK) sends that token on every request.
 - **BORG-438** (dashboard Settings) creates codes, lists tokens and revokes them ("Hub: Settings" artboard, Pairing and tokens).
-- **BORG-395 and BORG-396** (calls, events) check scopes in their own use cases.
+- **BORG-395 and BORG-396** (calls, events) check scopes in their own use cases ([ADR-0009 §5](0009-hub-calls-to-apps.md#5-who-may-send-a-call-and-who-may-receive-one), [ADR-0010 §2](0010-events-and-rules.md#2-publishing-an-event)).
 - **BORG-402** (`koopla rules apply`) acts as the operator.
 
 v0.1 is single-user: members, roles and per-person sign-in are BORG-427 (Later).
