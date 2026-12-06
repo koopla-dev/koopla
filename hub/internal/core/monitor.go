@@ -37,7 +37,7 @@ const (
 )
 
 // Monitor checks the hub's health and notices when apps go online or offline
-// (ADR-0007 §4). Each check is one read-only transaction that lists the apps:
+// (ADR-0008 §4). Each check is one read-only transaction that lists the apps:
 //
 //   - the store check fails if that read errors or times out
 //   - when any app's presence differs from the previous check, it publishes
@@ -67,11 +67,15 @@ func NewMonitor(store Store, feed *Feed, now func() time.Time, log *slog.Logger)
 // fails. The default is 2 seconds. Call it before Check or Run.
 func (m *Monitor) SetTimeout(d time.Duration) { m.timeout = d }
 
-// Health returns the result of the latest check.
-func (m *Monitor) Health() Health {
+// Health returns the result of the latest check. Only the operator reads
+// it; anyone else gets a *domain.ForbiddenError.
+func (m *Monitor) Health(who domain.Principal) (Health, error) {
+	if err := who.RequireOperator(); err != nil {
+		return Health{}, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return Health{Checks: slices.Clone(m.health.Checks)}
+	return Health{Checks: slices.Clone(m.health.Checks)}, nil
 }
 
 // Run checks every interval until ctx ends. Call Check once before it, so

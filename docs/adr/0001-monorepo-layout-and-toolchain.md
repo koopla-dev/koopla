@@ -153,7 +153,7 @@ CI runs the same targets, so local runs match CI.
 - When the hub starts serving the dashboard (P1), `make build` copies that output into `hub/internal/dashboard/dist/`. The directory is gitignored except for a committed `.gitkeep`, and the hub embeds it with `//go:embed all:dist`.
 - Go still compiles, tests and lints without a dashboard build. In that case the hub answers dashboard routes with a plain "dashboard not built" response.
 - P0 creates nothing under `hub/internal/dashboard/`.
-- [ADR-0007 §2](0007-dashboard-serving-live-updates-and-theming.md#2-the-hub-serves-the-build) decides how the hub serves the build: SPA fallback, caching and security headers.
+- [ADR-0008 §2](0008-dashboard-serving-live-updates-and-theming.md#2-the-hub-serves-the-build) decides how the hub serves the build: SPA fallback, caching and security headers.
 
 ### 7. Licence per folder
 
@@ -233,7 +233,7 @@ Each is written before its code:
 
 - **Hub core:** domain model, ports, typed errors and manifest validation. Decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md).
 - **Storage:** SQLite driver and migrations. Decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md).
-- **Transport:** JSON-RPC 2.0 calls to apps over HTTPS, and authentication between apps and the hub. P1. The hub's own HTTP API is decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md).
+- **Transport:** JSON-RPC 2.0 calls to apps over HTTPS, including how the hub authenticates those calls. P1. The hub's own HTTP API is decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md), and how apps and the operator authenticate to the hub in [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md).
 - **JS SDK public API**, including the Node versions it supports. P1.
 - **CLI command structure and output.** Decided in [ADR-0006](0006-cli-structure-output-kit-and-errors.md).
 - **How Go and TS types are derived from the `spec/` schemas.** Decided in [ADR-0003](0003-spec-layout-versioning-and-consumption.md).

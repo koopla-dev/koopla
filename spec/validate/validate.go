@@ -1,6 +1,6 @@
 // Package validate checks Koopla documents against the spec: manifests,
 // calls, values against a manifest's own schemas (ADR-0004 §4), and the
-// bodies of the hub's API (ADR-0007 §5).
+// bodies of the hub's API (ADR-0008 §5).
 //
 // It is the only Go code that uses the JSON Schema validator. Every problem
 // it reports has a code and a JSON Pointer, normalised by the rules of

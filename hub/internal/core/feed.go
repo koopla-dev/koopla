@@ -6,7 +6,7 @@ import (
 	"sync"
 )
 
-// Topic names what changed. Subscribers refetch what it names (ADR-0007 §3).
+// Topic names what changed. Subscribers refetch what it names (ADR-0008 §3).
 type Topic string
 
 const (

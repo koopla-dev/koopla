@@ -1,0 +1,11 @@
+403 Forbidden
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/forbidden",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "This token lacks the actions:serve scope. Pair the app again with a code that grants it.",
+  "code": "forbidden",
+  "scope": "actions:serve"
+}

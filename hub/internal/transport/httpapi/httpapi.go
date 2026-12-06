@@ -1,20 +1,27 @@
 // Package httpapi is the hub's own HTTP API under /api/v1: publish a
 // manifest, send a heartbeat, read apps and their manifest versions
-// (ADR-0005 §7), read the hub's name and health, and follow changes on a
-// Server-Sent Events stream (ADR-0007 §3, §4).
+// (ADR-0005 §7), pair apps, manage their tokens and sign the dashboard in
+// (ADR-0007 §9), read the hub's name and health, and follow changes on a
+// Server-Sent Events stream (ADR-0008 §3, §4).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
+//
+// The package authenticates and never authorises: it turns the request's
+// credential into a domain.Principal and hands it to core, whose use cases
+// check it (ADR-0007 §6).
 package httpapi
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
@@ -24,12 +31,16 @@ import (
 // maxBody is the largest request body the API reads.
 const maxBody = 1 << 20
 
+// sessionCookie holds a dashboard session's secret.
+const sessionCookie = "koopla_session"
+
 // defaultKeepAlive is how often an idle stream sends a comment.
 const defaultKeepAlive = 15 * time.Second
 
 // Config is what the API serves.
 type Config struct {
 	Registry *core.Registry
+	Access   *core.Access
 	// Feed tells open streams what changed.
 	Feed *core.Feed
 	// Monitor holds the hub's health.
@@ -44,6 +55,7 @@ type Config struct {
 
 type api struct {
 	registry      *core.Registry
+	access        *core.Access
 	feed          *core.Feed
 	monitor       *core.Monitor
 	name, version string
@@ -52,10 +64,16 @@ type api struct {
 }
 
 // New returns the API's handler. Mount it at "/api/": it answers every path
-// under /api/, and unknown ones with a not_found problem.
+// under /api/, and unknown ones with a not_found problem once the request is
+// authenticated.
+//
+// The handler refuses cross-origin writes from browsers with a cross_origin
+// problem (http.CrossOriginProtection). It never logs a credential or a
+// request body.
 func New(cfg Config) http.Handler {
 	a := &api{
 		registry:  cfg.Registry,
+		access:    cfg.Access,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
 		name:      cfg.Name,
@@ -64,24 +82,74 @@ func New(cfg Config) http.Handler {
 		log:       cfg.Log,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/hub", a.hub)
-	mux.HandleFunc("GET /api/v1/stream", a.stream)
-	mux.HandleFunc("POST /api/v1/manifests", a.publish)
-	mux.HandleFunc("POST /api/v1/apps/{app}/heartbeat", a.heartbeat)
-	mux.HandleFunc("GET /api/v1/apps", a.apps)
-	mux.HandleFunc("GET /api/v1/apps/{app}", a.app)
-	mux.HandleFunc("GET /api/v1/apps/{app}/manifests", a.manifests)
-	mux.HandleFunc("GET /api/v1/apps/{app}/manifests/{version}", a.manifest)
-	mux.HandleFunc("/api/", a.notFound)
-	return mux
+
+	// The only public route: the pairing code in the body is the credential.
+	// Adding a public route means updating ADR-0007 §6.
+	mux.HandleFunc("POST /api/v1/pairings", a.pair)
+
+	mux.Handle("GET /api/v1/hub", a.authenticated(a.hub))
+	mux.Handle("GET /api/v1/stream", a.authenticated(a.stream))
+	mux.Handle("POST /api/v1/manifests", a.authenticated(a.publish))
+	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
+	mux.Handle("GET /api/v1/apps", a.authenticated(a.apps))
+	mux.Handle("GET /api/v1/apps/{app}", a.authenticated(a.app))
+	mux.Handle("GET /api/v1/apps/{app}/manifests", a.authenticated(a.manifests))
+	mux.Handle("GET /api/v1/apps/{app}/manifests/{version}", a.authenticated(a.manifest))
+	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
+	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
+	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))
+	mux.Handle("DELETE /api/v1/tokens/{id}", a.authenticated(a.revokeToken))
+	mux.Handle("POST /api/v1/session", a.authenticated(a.signIn))
+	mux.Handle("DELETE /api/v1/session", a.authenticated(a.signOut))
+	mux.Handle("/api/", a.authenticated(a.notFound))
+
+	protection := http.NewCrossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeProblem(w, problemCrossOrigin())
+	}))
+	return protection.Handler(mux)
 }
 
-func (a *api) publish(w http.ResponseWriter, r *http.Request) {
+// handler is an endpoint that needs a credential.
+type handler func(w http.ResponseWriter, r *http.Request, who domain.Principal)
+
+// authenticated resolves the request's credential to a principal before h
+// runs, and answers unauthenticated when it can't.
+func (a *api) authenticated(h handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		secret, _ := credential(r)
+		who, err := a.access.Authenticate(r.Context(), secret)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		h(w, r, who)
+	})
+}
+
+// credential returns the secret from Authorization: Bearer, or else from the
+// session cookie, and whether it came from the cookie. A malformed
+// Authorization header yields no secret, never the cookie's.
+func credential(r *http.Request) (secret string, fromCookie bool) {
+	if header := r.Header.Get("Authorization"); header != "" {
+		scheme, value, ok := strings.Cut(header, " ")
+		if !ok || !strings.EqualFold(scheme, "Bearer") {
+			return "", false
+		}
+		return strings.TrimSpace(value), false
+	}
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		return c.Value, true
+	}
+	return "", false
+}
+
+func (a *api) publish(w http.ResponseWriter, r *http.Request, who domain.Principal) {
 	body, ok := a.readBody(w, r)
 	if !ok {
 		return
 	}
-	published, err := a.registry.Publish(r.Context(), body)
+	published, err := a.registry.Publish(r.Context(), who, body)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -94,19 +162,19 @@ func (a *api) publish(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, summary(published.Record))
 }
 
-func (a *api) heartbeat(w http.ResponseWriter, r *http.Request) {
+func (a *api) heartbeat(w http.ResponseWriter, r *http.Request, who domain.Principal) {
 	if _, ok := a.readBody(w, r); !ok {
 		return
 	}
-	if err := a.registry.Heartbeat(r.Context(), domain.AppID(r.PathValue("app"))); err != nil {
+	if err := a.registry.Heartbeat(r.Context(), who, domain.AppID(r.PathValue("app"))); err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *api) apps(w http.ResponseWriter, r *http.Request) {
-	apps, err := a.registry.Apps(r.Context())
+func (a *api) apps(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	apps, err := a.registry.Apps(r.Context(), who)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -118,8 +186,8 @@ func (a *api) apps(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (a *api) app(w http.ResponseWriter, r *http.Request) {
-	s, err := a.registry.App(r.Context(), domain.AppID(r.PathValue("app")))
+func (a *api) app(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	s, err := a.registry.App(r.Context(), who, domain.AppID(r.PathValue("app")))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -127,8 +195,8 @@ func (a *api) app(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, app(s))
 }
 
-func (a *api) manifests(w http.ResponseWriter, r *http.Request) {
-	records, err := a.registry.Manifests(r.Context(), domain.AppID(r.PathValue("app")))
+func (a *api) manifests(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	records, err := a.registry.Manifests(r.Context(), who, domain.AppID(r.PathValue("app")))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -140,8 +208,8 @@ func (a *api) manifests(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (a *api) manifest(w http.ResponseWriter, r *http.Request) {
-	m, err := a.registry.Manifest(r.Context(), domain.AppID(r.PathValue("app")), r.PathValue("version"))
+func (a *api) manifest(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	m, err := a.registry.Manifest(r.Context(), who, domain.AppID(r.PathValue("app")), r.PathValue("version"))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -149,15 +217,134 @@ func (a *api) manifest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, manifestDetail{manifestSummary: summary(m), Manifest: m.Document})
 }
 
-func (a *api) hub(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, a.hubBody())
+func (a *api) createPairingCode(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	var req struct {
+		Scopes []string `json:"scopes"`
+	}
+	if !a.readJSON(w, r, &req) {
+		return
+	}
+	created, err := a.access.CreatePairingCode(r.Context(), who, req.Scopes)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	body := pairingCode(core.CodeStatus{Code: created.PairingCode, Status: domain.PairingCodeActive})
+	body.Code = created.Code
+	w.Header().Set("Location", "/api/v1/pairing-codes/"+url.PathEscape(string(created.PairingCode.ID)))
+	writeJSON(w, http.StatusCreated, body)
 }
 
-func (a *api) hubBody() hubBody {
-	return hub(a.name, a.version, a.monitor.Health())
+func (a *api) pairingCode(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	s, err := a.access.PairingCode(r.Context(), who, domain.PairingCodeID(r.PathValue("id")))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, pairingCode(s))
 }
 
-func (a *api) notFound(w http.ResponseWriter, r *http.Request) {
+func (a *api) pair(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Code     string          `json:"code"`
+		Manifest json.RawMessage `json:"manifest"`
+	}
+	if !a.readJSON(w, r, &req) {
+		return
+	}
+	paired, err := a.access.Pair(r.Context(), req.Code, req.Manifest)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, pairedBody{
+		Secret:   paired.Secret,
+		Token:    token(paired.Token),
+		Manifest: summary(paired.Published.Record),
+	})
+}
+
+func (a *api) tokens(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	tokens, err := a.access.Tokens(r.Context(), who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	out := tokenList{Tokens: make([]tokenBody, 0, len(tokens))}
+	for _, t := range tokens {
+		out.Tokens = append(out.Tokens, token(t))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *api) revokeToken(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	if err := a.access.RevokeToken(r.Context(), who, domain.TokenID(r.PathValue("id"))); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) signIn(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	secret, _, err := a.access.SignIn(r.Context(), who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	//nolint:gosec // G124: Secure is set when the request came over TLS; the hub serves plain HTTP on loopback by default (ADR-0007 §3)
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    secret,
+		Path:     "/",
+		MaxAge:   int(domain.SessionLifetime.Seconds()),
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		// The hub doesn't terminate TLS itself; when something in front of
+		// it does, the cookie is not Secure (BORG-418 decides on TLS).
+		Secure: r.TLS != nil,
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) signOut(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	if err := a.access.SignOut(r.Context(), who); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if _, fromCookie := credential(r); fromCookie {
+		//nolint:gosec // G124: as in signIn, Secure follows the request's TLS
+		http.SetCookie(w, &http.Cookie{
+			Name:     sessionCookie,
+			Path:     "/",
+			MaxAge:   -1,
+			HttpOnly: true,
+			SameSite: http.SameSiteStrictMode,
+			Secure:   r.TLS != nil,
+		})
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) hub(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	body, err := a.hubBody(who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+// hubBody is the hub's name, version and health, which only the operator
+// reads.
+func (a *api) hubBody(who domain.Principal) (hubBody, error) {
+	health, err := a.monitor.Health(who)
+	if err != nil {
+		return hubBody{}, err
+	}
+	return hub(a.name, a.version, health), nil
+}
+
+func (a *api) notFound(w http.ResponseWriter, r *http.Request, _ domain.Principal) {
 	writeProblem(w, problemNotFound(r.Method, r.URL.Path))
 }
 
@@ -182,8 +369,23 @@ func (a *api) readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	return body, true
 }
 
+// readJSON reads the body as readBody does and decodes it into v. It answers
+// not_json for a body that is not one JSON value of v's shape.
+func (a *api) readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	body, ok := a.readBody(w, r)
+	if !ok {
+		return false
+	}
+	if err := json.Unmarshal(body, v); err != nil {
+		writeProblem(w, problemNotJSON())
+		return false
+	}
+	return true
+}
+
 // fail answers with the problem for err. An error the API does not know is
-// logged and answered with a bare internal problem.
+// logged and answered with a bare internal problem. Only the method, path
+// and error are logged: never a header or a body, which can hold secrets.
 func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	p, known := problemFor(err)
 	if !known {

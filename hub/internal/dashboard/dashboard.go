@@ -1,4 +1,4 @@
-// Package dashboard serves the dashboard's build (ADR-0007 §2). It imports
+// Package dashboard serves the dashboard's build (ADR-0008 §2). It imports
 // nothing from the hub: it serves files.
 //
 // make build copies dashboard/dist into dist/ here, and the hub embeds it

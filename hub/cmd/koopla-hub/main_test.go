@@ -65,6 +65,7 @@ func TestRunDefaults(t *testing.T) {
 		`-listen string`, `(default "127.0.0.1:7400")`,
 		`-db string`, `(default "koopla-hub.db")`,
 		`-name string`, `(default "` + host + `")`,
+		`-reset-operator-token`,
 	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("--help does not show %s:\n%s", want, stderr.String())
@@ -72,73 +73,161 @@ func TestRunDefaults(t *testing.T) {
 	}
 }
 
-// TestRunServes starts the hub on a free port, publishes a manifest, reads
-// it back, checks the dashboard and the API are mounted apart, and stops the
-// hub as SIGTERM would while a stream is open.
+// TestRunServes starts the hub on a free port, publishes a manifest with the
+// operator token it printed, reads it back, checks the dashboard and the API
+// are mounted apart, and stops the hub as SIGTERM would while a stream is
+// open.
 func TestRunServes(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
 	db := filepath.Join(t.TempDir(), "hub.db")
-	logs, logw := io.Pipe()
-	exit := make(chan int, 1)
-	go func() {
-		exit <- run(ctx, []string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, io.Discard, logw)
-		_ = logw.Close()
-	}()
-
-	lines := bufio.NewScanner(logs)
-	base := ""
-	for base == "" && lines.Scan() {
-		if m := regexp.MustCompile(`msg="koopla-hub listening".* addr=(\S+)`).FindStringSubmatch(lines.Text()); m != nil {
-			base = "http://" + m[1]
-		}
+	h := start(t, db)
+	if h.token == "" {
+		t.Fatal("the first start printed no operator token")
 	}
-	if base == "" {
-		t.Fatal("the hub never logged its address")
-	}
-	go func() { _, _ = io.Copy(io.Discard, logs) }()
 
 	manifest := `{"koopla":"0.1","app":"notes","version":"0.1.0","transport":{"kind":"websocket"}}`
-	if code := request(t, http.MethodPost, base+"/api/v1/manifests", manifest); code != http.StatusCreated {
+	if code := h.request(t, http.MethodPost, "/api/v1/manifests", h.token, manifest); code != http.StatusCreated {
 		t.Errorf("publish: %d, want 201", code)
 	}
-	if code := request(t, http.MethodGet, base+"/api/v1/apps/notes/manifests/0.1.0", ""); code != http.StatusOK {
+	if code := h.request(t, http.MethodGet, "/api/v1/apps/notes/manifests/0.1.0", h.token, ""); code != http.StatusOK {
 		t.Errorf("read back: %d, want 200", code)
+	}
+	if code := h.request(t, http.MethodGet, "/api/v1/apps", "", ""); code != http.StatusUnauthorized {
+		t.Errorf("read without a token: %d, want 401", code)
 	}
 
 	// An unknown API route keeps its JSON problem; it never reaches the
 	// dashboard.
-	if status, header, _ := fetch(t, base+"/api/nope"); status != http.StatusNotFound || header.Get("Content-Type") != "application/problem+json" {
+	if status, header, _ := h.fetch(t, "/api/nope", h.token); status != http.StatusNotFound || header.Get("Content-Type") != "application/problem+json" {
 		t.Errorf("GET /api/nope: %d %s, want the not_found problem", status, header.Get("Content-Type"))
 	}
-	// A page is the dashboard's, built or not.
-	if status, header, _ := fetch(t, base+"/apps"); header.Get("Content-Security-Policy") == "" {
+	// A page is the dashboard's, built or not, and needs no token.
+	if status, header, _ := h.fetch(t, "/apps", ""); header.Get("Content-Security-Policy") == "" {
 		t.Errorf("GET /apps: %d without the dashboard's headers", status)
 	}
-	if _, _, body := fetch(t, base+"/api/v1/hub"); !strings.Contains(body, `"name":"hub.test"`) || !strings.Contains(body, `"status":"ok"`) {
+	if _, _, body := h.fetch(t, "/api/v1/hub", h.token); !strings.Contains(body, `"name":"hub.test"`) || !strings.Contains(body, `"status":"ok"`) {
 		t.Errorf("GET /api/v1/hub: %s, want the --name and a healthy store", body)
 	}
 
 	// Shutdown must not wait for an open stream.
-	stream := openStream(t, base+"/api/v1/stream")
-	defer func() { _ = stream.Close() }()
-	if first, err := bufio.NewReader(stream).ReadString('\n'); err != nil || !strings.HasPrefix(first, `data: {"type":"hub"`) {
+	stream := h.open(t, "/api/v1/stream", h.token)
+	defer func() { _ = stream.Body.Close() }()
+	if first, err := bufio.NewReader(stream.Body).ReadString('\n'); err != nil || !strings.HasPrefix(first, `data: {"type":"hub"`) {
 		t.Fatalf("the stream's first line: %q, %v", first, err)
 	}
 
-	cancel()
+	h.stop(t)
+	if _, err := os.Stat(db); err != nil {
+		t.Errorf("the database file: %v", err)
+	}
+}
+
+// TestOperatorToken checks the token's life: printed on the first start
+// only, and replaced by --reset-operator-token while the hub runs.
+func TestOperatorToken(t *testing.T) {
+	t.Parallel()
+	db := filepath.Join(t.TempDir(), "hub.db")
+
+	first := start(t, db)
+	if first.token == "" {
+		t.Fatal("the first start printed no operator token")
+	}
+	if !strings.Contains(first.stderr.String(), "Lost it? Run: koopla-hub --db "+db+" --reset-operator-token") {
+		t.Errorf("the first start does not explain how to reset the token:\n%s", first.stderr.String())
+	}
+	first.stop(t)
+
+	second := start(t, db)
+	defer second.stop(t)
+	if second.token != "" || strings.Contains(second.stderr.String(), "kpl_op_") {
+		t.Errorf("the second start printed a token:\n%s", second.stderr.String())
+	}
+	const apps = "/api/v1/apps"
+	if code := second.request(t, http.MethodGet, apps, first.token, ""); code != http.StatusOK {
+		t.Fatalf("the first token on the second start: %d, want 200", code)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("--reset-operator-token = %d; stderr:\n%s", code, stderr.String())
+	}
+	fresh := operatorToken.FindStringSubmatch(stderr.String())
+	if fresh == nil || fresh[1] == first.token {
+		t.Fatalf("--reset-operator-token printed no new token:\n%s", stderr.String())
+	}
+	if code := second.request(t, http.MethodGet, apps, first.token, ""); code != http.StatusUnauthorized {
+		t.Errorf("the old token on the running hub after the reset: %d, want 401", code)
+	}
+	if code := second.request(t, http.MethodGet, apps, fresh[1], ""); code != http.StatusOK {
+		t.Errorf("the new token on the running hub: %d, want 200", code)
+	}
+}
+
+var (
+	operatorToken = regexp.MustCompile(`(?m)^  (kpl_op_[0-9a-f]{64})$`)
+	listening     = regexp.MustCompile(`msg="koopla-hub listening".* addr=(\S+)`)
+)
+
+// runningHub is a hub started by run in this process.
+type runningHub struct {
+	base   string
+	client *http.Client  // its own, so stop can close its idle connections
+	token  string        // the operator token it printed, if any
+	stderr *bytes.Buffer // what it wrote before it listened
+	cancel context.CancelFunc
+	exit   chan int
+}
+
+// start runs the hub on a free port and waits until it listens.
+func start(t *testing.T, db string) *runningHub {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	logs, logw := io.Pipe()
+	h := &runningHub{
+		client: &http.Client{Transport: &http.Transport{}},
+		stderr: &bytes.Buffer{},
+		cancel: cancel,
+		exit:   make(chan int, 1),
+	}
+	go func() {
+		h.exit <- run(ctx, []string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, io.Discard, logw)
+		_ = logw.Close()
+	}()
+
+	lines := bufio.NewScanner(logs)
+	for h.base == "" && lines.Scan() {
+		h.stderr.WriteString(lines.Text() + "\n")
+		if m := listening.FindStringSubmatch(lines.Text()); m != nil {
+			h.base = "http://" + m[1]
+		}
+	}
+	if h.base == "" {
+		cancel()
+		t.Fatalf("the hub never logged its address:\n%s", h.stderr.String())
+	}
+	if m := operatorToken.FindStringSubmatch(h.stderr.String()); m != nil {
+		h.token = m[1]
+	}
+	go func() { _, _ = io.Copy(io.Discard, logs) }()
+	return h
+}
+
+// stop closes the client's idle connections, cancels the hub's context and
+// waits for a clean exit. An idle connection the hub has never read a request
+// on would hold Shutdown for Go's 5-second grace period, so it is closed
+// first, and the limit is well below that.
+func (h *runningHub) stop(t *testing.T) {
+	t.Helper()
+	h.client.CloseIdleConnections()
+	h.cancel()
 	select {
-	case code := <-exit:
+	case code := <-h.exit:
 		if code != 0 {
 			t.Errorf("run returned %d after shutdown, want 0", code)
 		}
-	case <-time.After(shutdownTimeout / 2):
+	case <-time.After(2 * time.Second):
 		t.Fatal("the hub did not shut down promptly with a stream open")
-	}
-	if _, err := os.Stat(db); err != nil {
-		t.Errorf("the database file: %v", err)
 	}
 }
 
@@ -149,26 +238,36 @@ func TestRunRefusesBadDatabase(t *testing.T) {
 	if err := os.WriteFile(db, []byte("not a SQLite database, just some text that is long enough"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var stderr bytes.Buffer
-	code := run(t.Context(), []string{"--listen", "127.0.0.1:0", "--db", db}, io.Discard, &stderr)
-	if code != 1 {
-		t.Errorf("run with a file that is not a database = %d, want 1; stderr:\n%s", code, stderr.String())
-	}
-	if !strings.Contains(stderr.String(), "koopla-hub stopped") {
-		t.Errorf("stderr does not explain the failure:\n%s", stderr.String())
+	for _, tt := range []struct{ args, explains string }{
+		{"--listen 127.0.0.1:0", "koopla-hub stopped"},
+		{"--reset-operator-token", "koopla-hub could not reset the operator token"},
+	} {
+		args, explains := tt.args, tt.explains
+		var stderr bytes.Buffer
+		code := run(t.Context(), append(strings.Fields(args), "--db", db), io.Discard, &stderr)
+		if code != 1 {
+			t.Errorf("run %s with a file that is not a database = %d, want 1; stderr:\n%s", args, code, stderr.String())
+		}
+		if !strings.Contains(stderr.String(), explains) {
+			t.Errorf("run %s: stderr does not explain the failure:\n%s", args, stderr.String())
+		}
 	}
 }
 
-func request(t *testing.T, method, url, body string) int {
+// request sends a request to the hub and returns the status.
+func (h *runningHub) request(t *testing.T, method, path, token, body string) int {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader(body))
+	req, err := http.NewRequestWithContext(t.Context(), method, h.base+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := http.DefaultClient.Do(req)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := h.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,10 +275,10 @@ func request(t *testing.T, method, url, body string) int {
 	return resp.StatusCode
 }
 
-// fetch GETs url and reads the whole response.
-func fetch(t *testing.T, url string) (status int, header http.Header, body string) {
+// fetch GETs path and reads the whole response.
+func (h *runningHub) fetch(t *testing.T, path, token string) (status int, header http.Header, body string) {
 	t.Helper()
-	resp := openRequest(t, url)
+	resp := h.open(t, path, token)
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -188,19 +287,17 @@ func fetch(t *testing.T, url string) (status int, header http.Header, body strin
 	return resp.StatusCode, resp.Header, string(raw)
 }
 
-// openStream GETs url and returns the body, still being written.
-func openStream(t *testing.T, url string) io.ReadCloser {
+// open GETs path and returns the response, its body still being written.
+func (h *runningHub) open(t *testing.T, path, token string) *http.Response {
 	t.Helper()
-	return openRequest(t, url).Body
-}
-
-func openRequest(t *testing.T, url string) *http.Response {
-	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, h.base+path, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := h.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

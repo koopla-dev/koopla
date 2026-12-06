@@ -6,6 +6,7 @@ package conformance_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -39,8 +40,8 @@ func TestHub(t *testing.T) {
 }
 
 // publisher sends each manifest through the hub's real request path: it
-// POSTs the document to the HTTP API on a fresh store, then reads the
-// version back (ADR-0005 §9).
+// POSTs the document to the HTTP API on a fresh store as the operator, then
+// reads the version back (ADR-0005 §9, ADR-0007 §11).
 type publisher struct{ dir string }
 
 func (p publisher) publish(doc []byte) (err error) {
@@ -61,8 +62,14 @@ func (p publisher) publish(doc []byte) (err error) {
 	now := func() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 	feed := core.NewFeed()
 	log := slog.New(slog.DiscardHandler)
+	access := core.NewAccess(store, feed, now, rand.Reader)
+	token, _, err := access.EnsureOperator(ctx)
+	if err != nil {
+		return err
+	}
 	api := httpapi.New(httpapi.Config{
 		Registry: core.NewRegistry(store, feed, now),
+		Access:   access,
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, now, log),
 		Name:     "conformance",
@@ -70,10 +77,10 @@ func (p publisher) publish(doc []byte) (err error) {
 		Log:      log,
 	})
 
-	rec := serve(ctx, api, http.MethodPost, "/api/v1/manifests", doc)
+	rec := serve(ctx, api, token, http.MethodPost, "/api/v1/manifests", doc)
 	switch rec.Code {
 	case http.StatusCreated:
-		return readBack(ctx, api, rec.Header().Get("Location"), doc)
+		return readBack(ctx, api, token, rec.Header().Get("Location"), doc)
 	case http.StatusUnprocessableEntity:
 		return invalidError(rec.Body.Bytes())
 	default:
@@ -83,8 +90,8 @@ func (p publisher) publish(doc []byte) (err error) {
 
 // readBack GETs the published version and requires the document back,
 // compared as JSON values.
-func readBack(ctx context.Context, api http.Handler, location string, doc []byte) error {
-	rec := serve(ctx, api, http.MethodGet, location, nil)
+func readBack(ctx context.Context, api http.Handler, token, location string, doc []byte) error {
+	rec := serve(ctx, api, token, http.MethodGet, location, nil)
 	if rec.Code != http.StatusOK {
 		return fmt.Errorf("GET %s: %d %s", location, rec.Code, rec.Body)
 	}
@@ -132,8 +139,9 @@ func invalidError(body []byte) error {
 	return invalid
 }
 
-func serve(ctx context.Context, h http.Handler, method, path string, body []byte) *httptest.ResponseRecorder {
+func serve(ctx context.Context, h http.Handler, token, method, path string, body []byte) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

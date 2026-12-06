@@ -1,4 +1,4 @@
-# ADR-0007: The dashboard: serving, live updates, client structure and theming
+# ADR-0008: The dashboard: serving, live updates, client structure and theming
 
 - **Status:** Accepted
 - **Date:** 2026-12-06
@@ -29,7 +29,7 @@ Constraints that shape the answers:
 
 - The hub is self-hosted and may run with no internet access. It listens on loopback by default.
 - The dashboard and the hub ship in one binary, so they always run the same version.
-- Operator authentication arrives with BORG-394 and its ADR. This ADR must work with whatever that ADR picks.
+- Authentication is decided in [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md): the dashboard signs in with an HttpOnly session cookie.
 - The designs show at most 60 apps. Nothing here pages or virtualises.
 
 ## Decision
@@ -142,15 +142,15 @@ data: {"type":"invalidate","topics":["apps"]}
 
 - **`core.Feed`** is an in-memory fan-out. `Subscribe(ctx)` returns a subscription. `Publish(topic)` never blocks: each subscriber keeps a set of pending topics and a one-slot signal, so a slow client delays only itself, and repeated changes to `apps` reach it as one invalidation. `Close()` ends every subscription. It lives in `core` because it does no I/O, and a second hub instance that needs cross-process fan-out (the hosted cloud, later) can turn it into a port then.
 - **Who publishes:**
-  - `Registry.Publish` publishes `apps` after its `Update` commits, when it created a record or changed an app's current version. Following ADR-0005 §4, nothing is published inside the transaction.
+  - `Registry.Publish` publishes `apps` after its `Update` commits, when it created a record or changed an app's current version. `Access.Pair` (ADR-0007 §4) publishes a manifest through the same step and does the same. Following ADR-0005 §4, nothing is published inside the transaction.
   - `Monitor` (§4) publishes `apps` when an app's presence flips, and `hub` when health changes.
   - Heartbeats publish nothing. They move `lastSeenAt` every 30 seconds per app, and refetching the app list for that would be noise. The client sees the new `lastSeenAt` with the next refetch.
-- `NewRegistry` gains the feed: `core.NewRegistry(store, feed, now)`.
+- `NewRegistry` and `NewAccess` gain the feed: `core.NewRegistry(store, feed, now)` and `core.NewAccess(store, feed, now, random)`.
 - **The handler** in `httpapi` subscribes first, then writes the `hub` message, then loops: it writes coalesced topics as they come and a keep-alive on a timer, and flushes after each write through `http.ResponseController`. It returns when the request's context ends or the feed closes.
 - **Shutdown.** `http.Server.Shutdown` waits for open requests, and a stream never finishes by itself. `cmd` registers `feed.Close` with `srv.RegisterOnShutdown`, so every stream ends at once and the hub stops within its 10-second limit. Browsers then see the stream drop and show the reconnect banner until the hub is back.
 - **Timeouts.** The server sets no `WriteTimeout`, which would cut streams. If one is ever added, the stream handler has to extend its deadline before each write.
 
-**Authentication.** The stream and `GET /api/v1/hub` sit behind the same authentication as every other `/api/v1` read, whatever BORG-394's ADR decides. The dashboard reads the stream with `fetch` (§6), not `EventSource`, partly so that a bearer token works as well as a cookie.
+**Authentication.** The stream and `GET /api/v1/hub` sit behind the same authentication as every other `/api/v1` read ([ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md)): the session cookie or a bearer token. Like the app list, they are operator reads: `Monitor.Health` takes the principal and refuses anyone else, and the stream reads the health before it sends a header, so an app token gets `403`. The dashboard reads the stream with `fetch` (§6), not `EventSource`, partly so that a bearer token works as well as a cookie. ADR-0007 §7 also requires a long-lived connection to re-authenticate at least every 5 seconds and to close when that fails, so a revoked session or a reset of the operator token ends an open stream. That check is BORG-394's implementation work.
 
 **One stream per tab.** Over plain HTTP/1.1 a browser opens at most 6 connections to one host, and each open tab holds one of them for its stream. That is fine for the few tabs an operator opens. If it becomes a problem, the fix is sharing one stream between tabs or serving HTTP/2, not a different transport.
 
@@ -234,7 +234,7 @@ dashboard/src/
 
 **Data: TanStack Query.**
 
-- `api/client.ts` is a small `fetch` wrapper: same origin, JSON in and out. It turns RFC 9457 problems into `ApiError` (with `status` and the problem's `code`) and network failures into `NetworkError`. Callers branch with `instanceof` and on `code`. BORG-394's ADR plugs operator credentials in here and nowhere else.
+- `api/client.ts` is a small `fetch` wrapper: same origin, JSON in and out. It turns RFC 9457 problems into `ApiError` (with `status` and the problem's `code`) and network failures into `NetworkError`. Callers branch with `instanceof` and on `code`. Credentials need nothing here: the session cookie travels with every same-origin request ([ADR-0007 §3](0007-hub-authentication-pairing-tokens-and-scopes.md#3-the-operator)).
 - `api/queries.ts` defines one query-options factory per resource, with keys whose first segment is the stream's topic: `["apps"]`, `["apps", id]`, `["hub"]`.
 - Defaults: `staleTime: Infinity`, `refetchOnWindowFocus: false` and `refetchOnReconnect: false`, because the stream says when data is stale. `retry: 1` for 5xx and network errors, none for 4xx.
 - Nav counts come from the same lists as the pages: the Apps count is the length of `["apps"]`. The Rules and Contracts counts, and the palette's Rules group, appear when BORG-396 and P2 add their endpoints. Until then they show nothing, as the spec's loading state does.
@@ -257,7 +257,7 @@ dashboard/src/
 | Back online                          | the first `hub` message; the banner shows "Back online" for 4 s if it was showing                                     |
 
 - `HubStatus` carries the phase, the latest `Hub` body (name, version and health), `downSince`, `lastReceivedAt`, `nextAttemptAt` and `attempting`. "Offline since" is `downSince`. "Last update" is `lastReceivedAt`, the last time anything arrived, keep-alives included, because until then the client had missed nothing.
-- A `401` or `403` is not a drop. It surfaces as an auth error for BORG-394's flow to handle, instead of retrying forever.
+- A `401` or `403` is not a drop. It surfaces as an auth error for the sign-in flow (ADR-0007 §3) to handle, instead of retrying forever.
 - On each connection's `hub` message, the live module calls `queryClient.invalidateQueries()`, so every query on screen refetches. On `invalidate`, it invalidates each topic's key prefix.
 
 ### 7. Tokens into Tailwind, and the light theme

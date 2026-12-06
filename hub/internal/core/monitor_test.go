@@ -97,7 +97,7 @@ func TestMonitorPublishesPresenceFlips(t *testing.T) {
 	if got := env.check(t); got != nil {
 		t.Errorf("a second check while offline published %v", got)
 	}
-	if err := env.reg.Heartbeat(t.Context(), "invoicer"); err != nil {
+	if err := env.reg.Heartbeat(t.Context(), operator, "invoicer"); err != nil {
 		t.Fatal(err)
 	}
 	if diff := cmp.Diff([]core.Topic{core.TopicApps}, env.check(t)); diff != "" {
@@ -113,7 +113,7 @@ func TestMonitorHealth(t *testing.T) {
 	if got := env.check(t); got != nil {
 		t.Errorf("a healthy first check published %v", got)
 	}
-	if diff := cmp.Diff(ok, env.monitor.Health()); diff != "" {
+	if diff := cmp.Diff(ok, health(t, env.monitor)); diff != "" {
 		t.Errorf("healthy (-want +got):\n%s", diff)
 	}
 
@@ -125,10 +125,10 @@ func TestMonitorHealth(t *testing.T) {
 	degraded := core.Health{Checks: []core.CheckResult{{
 		Name: "store", Failing: true, Detail: "The database can't be read.", Since: failedAt,
 	}}}
-	if diff := cmp.Diff(degraded, env.monitor.Health()); diff != "" {
+	if diff := cmp.Diff(degraded, health(t, env.monitor)); diff != "" {
 		t.Errorf("degraded (-want +got):\n%s", diff)
 	}
-	if !env.monitor.Health().Degraded() {
+	if !health(t, env.monitor).Degraded() {
 		t.Error("Degraded() = false with a failing check")
 	}
 	if !strings.Contains(env.logs.String(), "disk gone") {
@@ -139,7 +139,7 @@ func TestMonitorHealth(t *testing.T) {
 	if got := env.check(t); got != nil {
 		t.Errorf("a second failing check published %v", got)
 	}
-	if diff := cmp.Diff(degraded, env.monitor.Health()); diff != "" {
+	if diff := cmp.Diff(degraded, health(t, env.monitor)); diff != "" {
 		t.Errorf("still degraded; since must stay at the first failure (-want +got):\n%s", diff)
 	}
 
@@ -147,7 +147,7 @@ func TestMonitorHealth(t *testing.T) {
 	if diff := cmp.Diff([]core.Topic{core.TopicHub}, env.check(t)); diff != "" {
 		t.Errorf("the recovering check (-want +got):\n%s", diff)
 	}
-	if diff := cmp.Diff(ok, env.monitor.Health()); diff != "" {
+	if diff := cmp.Diff(ok, health(t, env.monitor)); diff != "" {
 		t.Errorf("recovered (-want +got):\n%s", diff)
 	}
 }
@@ -159,8 +159,8 @@ func TestMonitorStoreTimeout(t *testing.T) {
 	m.SetTimeout(10 * time.Millisecond)
 
 	m.Check(t.Context())
-	if !m.Health().Degraded() {
-		t.Errorf("a store that never answers is healthy: %+v", m.Health())
+	if !health(t, m).Degraded() {
+		t.Errorf("a store that never answers is healthy: %+v", health(t, m))
 	}
 }
 
@@ -187,4 +187,26 @@ type blockingStore struct{ core.Store }
 func (blockingStore) View(ctx context.Context, _ func(core.ReadTx) error) error {
 	<-ctx.Done()
 	return ctx.Err()
+}
+
+// health is the monitor's health as the operator reads it.
+func health(t *testing.T, m *core.Monitor) core.Health {
+	t.Helper()
+	h, err := m.Health(operator)
+	if err != nil {
+		t.Fatalf("Health: %v", err)
+	}
+	return h
+}
+
+func TestHealthIsForTheOperator(t *testing.T) {
+	t.Parallel()
+	env := newMonitor(t)
+	app := domain.Principal{Kind: domain.PrincipalApp, App: "invoicer", Token: "tok_1"}
+	for _, who := range []domain.Principal{app, {}} {
+		var forbidden *domain.ForbiddenError
+		if _, err := env.monitor.Health(who); !errors.As(err, &forbidden) {
+			t.Errorf("Health by %+v: error = %v, want a ForbiddenError", who, err)
+		}
+	}
 }

@@ -23,11 +23,11 @@ func TestGoldenHubDegraded(t *testing.T) {
 	t.Parallel()
 
 	var fail atomic.Bool
-	env := newEnv(t, func(s core.Store) core.Store { return switchableStore{Store: s, fail: &fail} })
+	env := newEnvWith(t, func(s core.Store) core.Store { return switchableStore{Store: s, fail: &fail} })
 	fail.Store(true)
 	env.monitor.Check(t.Context())
 
-	checkGolden(t, "hub-degraded", "Hub", do(env.handler, get("/api/v1/hub")))
+	checkGolden(t, "hub-degraded", "Hub", env.do(get("/api/v1/hub").as(env.operator)))
 }
 
 // switchableStore fails every read while fail is set.
@@ -50,7 +50,8 @@ type stream struct {
 	lines chan string
 }
 
-func openStream(t *testing.T, handler http.Handler) *stream {
+// openStream opens the stream with the bearer token secret.
+func openStream(t *testing.T, handler http.Handler, secret string) *stream {
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
@@ -61,6 +62,7 @@ func openStream(t *testing.T, handler http.Handler) *stream {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("Authorization", "Bearer "+secret)
 	resp, err := srv.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +130,8 @@ const hubMessage = `{"type":"hub","hub":{"name":"hub.local","version":"0.1.0","h
 
 func TestStreamStartsWithTheHub(t *testing.T) {
 	t.Parallel()
-	s := openStream(t, newEnv(t, nil).handler)
+	env := newEnv(t)
+	s := openStream(t, env.handler, env.operator)
 
 	want := http.Header{
 		"Content-Type":      {"text/event-stream"},
@@ -150,13 +153,11 @@ func TestStreamStartsWithTheHub(t *testing.T) {
 
 func TestStreamSendsChanges(t *testing.T) {
 	t.Parallel()
-	env := newEnv(t, nil)
-	s := openStream(t, env.handler)
+	env := newEnv(t)
+	s := openStream(t, env.handler, env.operator)
 	s.data() // the hub
 
-	if rec := do(env.handler, post("/api/v1/manifests", string(fixture(t, "manifests/valid/minimal.json")))); rec.Code != http.StatusCreated {
-		t.Fatalf("publish: %d %s", rec.Code, rec.Body)
-	}
+	env.publish(t, string(fixture(t, "manifests/valid/minimal.json")))
 	if diff := cmp.Diff(`{"type":"invalidate","topics":["apps"]}`, s.data()); diff != "" {
 		t.Errorf("after a publish (-want +got):\n%s", diff)
 	}
@@ -169,9 +170,10 @@ func TestStreamSendsChanges(t *testing.T) {
 
 func TestStreamKeepAlive(t *testing.T) {
 	t.Parallel()
-	env := newEnv(t, nil)
+	env := newEnv(t)
 	handler := httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(failingStore{}, env.feed, env.clock.Now),
+		Access:    env.access,
 		Feed:      env.feed,
 		Monitor:   env.monitor,
 		Name:      "hub.local",
@@ -179,7 +181,7 @@ func TestStreamKeepAlive(t *testing.T) {
 		KeepAlive: 10 * time.Millisecond,
 		Log:       slog.New(slog.DiscardHandler),
 	})
-	s := openStream(t, handler)
+	s := openStream(t, handler, env.operator)
 	s.data()
 
 	for range 2 {
@@ -191,8 +193,8 @@ func TestStreamKeepAlive(t *testing.T) {
 
 func TestStreamEndsWhenTheFeedCloses(t *testing.T) {
 	t.Parallel()
-	env := newEnv(t, nil)
-	s := openStream(t, env.handler)
+	env := newEnv(t)
+	s := openStream(t, env.handler, env.operator)
 	s.data()
 
 	env.feed.Close()
@@ -203,8 +205,32 @@ func TestStreamEndsWhenTheFeedCloses(t *testing.T) {
 
 func TestStreamOnlyAnswersGet(t *testing.T) {
 	t.Parallel()
-	rec := do(newEnv(t, nil).handler, request{method: http.MethodPost, path: "/api/v1/stream", contentType: "application/json"})
+	env := newEnv(t)
+	rec := env.do(request{method: http.MethodPost, path: "/api/v1/stream", contentType: "application/json"}.as(env.operator))
 	if rec.Code != http.StatusNotFound || rec.Header().Get("Content-Type") != "application/problem+json" {
 		t.Errorf("POST /api/v1/stream: %d %s, want the not_found problem", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}
+
+// TestHubAndStreamAreForTheOperator checks that the hub's health and the
+// stream are operator reads, like the app list (ADR-0008 §3).
+func TestHubAndStreamAreForTheOperator(t *testing.T) {
+	t.Parallel()
+	env := newEnv(t)
+	code, _ := env.createCode(t)
+	app := env.pair(t, code, string(fixture(t, "manifests/valid/minimal.json"))).Secret
+	session := env.signIn(t)
+
+	for _, path := range []string{"/api/v1/hub", "/api/v1/stream"} {
+		if rec := env.do(get(path)); rec.Code != http.StatusUnauthorized {
+			t.Errorf("GET %s with no credential: %d, want 401", path, rec.Code)
+		}
+		if rec := env.do(get(path).as(app)); rec.Code != http.StatusForbidden {
+			t.Errorf("GET %s with an app token: %d, want 403", path, rec.Code)
+		}
+	}
+	// The dashboard signs in with a session cookie.
+	if rec := env.do(request{method: http.MethodGet, path: "/api/v1/hub", cookie: session}); rec.Code != http.StatusOK {
+		t.Errorf("GET /api/v1/hub with a session: %d %s, want 200", rec.Code, rec.Body)
 	}
 }

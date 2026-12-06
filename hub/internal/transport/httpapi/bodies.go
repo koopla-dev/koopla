@@ -10,7 +10,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The response bodies of ADR-0005 §7 and ADR-0007 §3–4. Each is a definition
+// The response bodies of ADR-0005 §7 and ADR-0008 §3–4. Each is a definition
 // in spec/hub-api.schema.json; the golden tests pin them and check each one
 // against the schema.
 
@@ -146,4 +146,80 @@ func writeBody(w http.ResponseWriter, status int, contentType string, body any) 
 	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes()) // the client went away; nothing left to tell it
+}
+
+// The bodies of ADR-0007 §4 and §9. BORG-401 moves the pairing bodies into
+// spec/, and BORG-438 the code and token bodies (ADR-0007 §12).
+
+type pairingCodeBody struct {
+	ID string `json:"id"`
+	// Code is set only in the response that creates the code.
+	Code      string   `json:"code,omitempty"`
+	Scopes    []string `json:"scopes"`
+	CreatedAt string   `json:"createdAt"`
+	ExpiresAt string   `json:"expiresAt"`
+	Status    string   `json:"status"` // "active", "used" or "expired"
+	// UsedAt, App and TokenID are set once the code is used.
+	UsedAt  string `json:"usedAt,omitempty"`
+	App     string `json:"app,omitempty"`
+	TokenID string `json:"tokenId,omitempty"`
+}
+
+type tokenList struct {
+	Tokens []tokenBody `json:"tokens"`
+}
+
+type tokenBody struct {
+	ID        string   `json:"id"`
+	App       string   `json:"app"`
+	Prefix    string   `json:"prefix"`
+	Scopes    []string `json:"scopes"`
+	CreatedAt string   `json:"createdAt"`
+	// LastUsedAt is null until the token authenticates a request.
+	LastUsedAt *string `json:"lastUsedAt"`
+}
+
+type pairedBody struct {
+	// Secret is the app token, shown only here.
+	Secret   string          `json:"secret"`
+	Token    tokenBody       `json:"token"`
+	Manifest manifestSummary `json:"manifest"`
+}
+
+func pairingCode(s core.CodeStatus) pairingCodeBody {
+	c := s.Code
+	body := pairingCodeBody{
+		ID:        string(c.ID),
+		Scopes:    scopes(c.Scopes),
+		CreatedAt: timestamp(c.CreatedAt),
+		ExpiresAt: timestamp(c.ExpiresAt),
+		Status:    string(s.Status),
+	}
+	if !c.UsedAt.IsZero() {
+		body.UsedAt, body.App, body.TokenID = timestamp(c.UsedAt), string(c.App), string(c.Token)
+	}
+	return body
+}
+
+func token(t domain.Token) tokenBody {
+	body := tokenBody{
+		ID:        string(t.ID),
+		App:       string(t.App),
+		Prefix:    t.Prefix,
+		Scopes:    scopes(t.Scopes),
+		CreatedAt: timestamp(t.CreatedAt),
+	}
+	if !t.LastUsedAt.IsZero() {
+		used := timestamp(t.LastUsedAt)
+		body.LastUsedAt = &used
+	}
+	return body
+}
+
+func scopes(in []domain.Scope) []string {
+	out := make([]string, len(in))
+	for i, s := range in {
+		out[i] = string(s)
+	}
+	return out
 }

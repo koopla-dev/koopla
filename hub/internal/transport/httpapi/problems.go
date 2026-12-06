@@ -3,14 +3,16 @@ package httpapi
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
 // problem is an RFC 9457 problem details object with the API's extension
-// members: code always, and app, version and problems for some codes.
+// members: code always, and app, version, scope and problems for some codes.
 type problem struct {
 	Type     string        `json:"type"`
 	Title    string        `json:"title"`
@@ -19,7 +21,11 @@ type problem struct {
 	Code     string        `json:"code"`
 	App      string        `json:"app,omitempty"`
 	Version  string        `json:"version,omitempty"`
+	Scope    string        `json:"scope,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
+
+	// retryAfter is sent as the Retry-After header, in whole seconds.
+	retryAfter int
 }
 
 // problemItem is one of the checker's problems, as the fixtures write them.
@@ -40,12 +46,22 @@ func newProblem(status int, code, title, detail string) problem {
 }
 
 func writeProblem(w http.ResponseWriter, p problem) {
+	if p.Status == http.StatusUnauthorized {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+	}
+	if p.retryAfter > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(p.retryAfter))
+	}
 	writeBody(w, p.Status, "application/problem+json", p)
 }
 
-// problemFor maps an error from core to its problem (ADR-0005 §6). known is
-// false for errors the API has no problem for; they become internal.
+// problemFor maps an error from core to its problem (ADR-0005 §6, ADR-0007
+// §8). known is false for errors the API has no problem for; they become
+// internal.
 func problemFor(err error) (p problem, known bool) {
+	if p, ok := accessProblem(err); ok {
+		return p, true
+	}
 	var (
 		invalid  *domain.InvalidManifestError
 		conflict *domain.VersionConflictError
@@ -55,9 +71,7 @@ func problemFor(err error) (p problem, known bool) {
 	case errors.As(err, &invalid):
 		return problemManifestInvalid(invalid), true
 	case errors.Is(err, domain.ErrNotJSON):
-		return newProblem(http.StatusBadRequest, "not_json",
-			"The request body is not JSON",
-			"Send the manifest as one JSON document."), true
+		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",
 			"This version is already published",
@@ -81,6 +95,88 @@ func problemFor(err error) (p problem, known bool) {
 			"Something went wrong",
 			"The hub could not complete the request. Its log has the details."), false
 	}
+}
+
+// accessProblem maps the errors of authentication, authorisation and
+// pairing (ADR-0007 §8).
+func accessProblem(err error) (problem, bool) {
+	var (
+		forbidden *domain.ForbiddenError
+		tooMany   *domain.TooManyAttemptsError
+		badScope  *domain.InvalidScopeError
+		noToken   *domain.TokenNotFoundError
+		noCode    *domain.PairingCodeNotFoundError
+	)
+	switch {
+	case errors.Is(err, domain.ErrUnauthenticated):
+		return newProblem(http.StatusUnauthorized, "unauthenticated",
+			"Authentication required",
+			"Send a token in the Authorization header as Bearer <token>. If the app's token was revoked, run koopla pair again."), true
+	case errors.As(err, &forbidden):
+		return problemForbidden(forbidden), true
+	case errors.Is(err, domain.ErrPairingCodeInvalid):
+		return newProblem(http.StatusBadRequest, "pairing_code_invalid",
+			"The pairing code is not valid",
+			"Check the code, which looks like KPL-7Q4-M2X, or create a new one in the hub's Settings."), true
+	case errors.Is(err, domain.ErrPairingCodeExpired):
+		return newProblem(http.StatusGone, "pairing_code_expired",
+			"The pairing code has expired",
+			"A code works for 10 minutes. Create a new one in the hub's Settings."), true
+	case errors.Is(err, domain.ErrPairingCodeUsed):
+		return newProblem(http.StatusGone, "pairing_code_used",
+			"The pairing code was already used",
+			"A code works once. Create a new one in the hub's Settings."), true
+	case errors.As(err, &tooMany):
+		seconds := int(math.Ceil(tooMany.RetryAfter.Seconds()))
+		p := newProblem(http.StatusTooManyRequests, "too_many_attempts",
+			"Too many pairing attempts",
+			fmt.Sprintf("The hub refuses pairing for now after too many wrong codes. Try again in %d seconds.", seconds))
+		p.retryAfter = seconds
+		return p, true
+	case errors.As(err, &badScope):
+		p := newProblem(http.StatusUnprocessableEntity, "scope_invalid",
+			"The scope is not valid",
+			fmt.Sprintf("This hub does not grant %q. It grants contracts:publish, actions:serve, events:publish, and actions:call:<app> for an app it has.", badScope.Scope))
+		p.Scope = badScope.Scope
+		return p, true
+	case errors.As(err, &noToken):
+		return newProblem(http.StatusNotFound, "token_not_found",
+			"Token not found",
+			fmt.Sprintf("No app token has the id %q.", noToken.ID)), true
+	case errors.As(err, &noCode):
+		return newProblem(http.StatusNotFound, "pairing_code_not_found",
+			"Pairing code not found",
+			fmt.Sprintf("No pairing code has the id %q. Codes are deleted a day after they expire.", noCode.ID)), true
+	default:
+		return problem{}, false
+	}
+}
+
+func problemForbidden(e *domain.ForbiddenError) problem {
+	var detail string
+	switch {
+	case e.Scope != "":
+		detail = fmt.Sprintf("This token lacks the %s scope. Pair the app again with a code that grants it.", e.Scope)
+	case e.App != "":
+		detail = fmt.Sprintf("This token acts for another app than %q.", e.App)
+	default:
+		detail = "Only the hub's operator may do this."
+	}
+	p := newProblem(http.StatusForbidden, "forbidden", "Forbidden", detail)
+	p.Scope, p.App = string(e.Scope), string(e.App)
+	return p
+}
+
+func problemNotJSON() problem {
+	return newProblem(http.StatusBadRequest, "not_json",
+		"The request body is not JSON",
+		"Send the request body as one JSON document of the shape the endpoint takes.")
+}
+
+func problemCrossOrigin() problem {
+	return newProblem(http.StatusForbidden, "cross_origin",
+		"Cross-origin request refused",
+		"The hub takes writes from browsers on its own origin only.")
 }
 
 func problemManifestInvalid(e *domain.InvalidManifestError) problem {
