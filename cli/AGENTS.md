@@ -1,13 +1,13 @@
 # cli/: guide for coding agents
 
-`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help; the first command, `koopla init`, lands in BORG-400.
+`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help, and its first command, `koopla init` ([ADR-0014](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md)).
 
 ## Commands
 
 Run from the repo root.
 
 ```sh
-make build-spec                          # first: the conformance tests import @koopla/spec from its dist/
+make build-spec build-sdk                # first: the tests import @koopla/spec and the fixture apps @koopla/sdk from their dist/
 pnpm exec tsc -b cli                     # typechecks and builds to cli/dist
 node cli/dist/main.js --version          # runs the built CLI
 pnpm --filter @koopla/cli test           # unit and snapshot tests; writes snapshot files that don't exist yet
@@ -28,19 +28,21 @@ src/host.ts      Host: what main.ts hands to run(), and what tests fake
 src/cli.ts       run(): global flags, modes, routing, the one place that catches
 src/kit/         the output kit; other folders import only kit/index.ts
 src/router/      defineCommand, routing, did-you-mean and generated help
-src/commands/    one defineCommand per file, listed in commands/index.ts
-test/support/    the fake Host, the screen replay and the five-mode snapshot helper
+src/commands/    one defineCommand per file or folder, listed in commands/index.ts
+src/manifest/    turns an app's code into koopla.json: finders, schemas, merge (ADR-0014 §1)
+test/support/    the fake Host, the screen replay, the five-mode snapshot helper and fixture-app copies
+test/fixtures/apps/  apps init runs on, with real types from the dev dependencies; their line numbers are in snapshots
 test/__snapshots__/  <name>.<mode>.txt: colour written as {g}✓{/}, like the artboard scripts
 ```
 
 ## Boundaries
 
-- It may import `@koopla/spec` and npm libraries. It never imports AGPL code (`hub/`, `dashboard/`): it reaches a hub over the network only.
+- It may import `@koopla/spec` and npm libraries. `typescript` is loaded at run time only by `src/manifest/program.ts`; everything else imports its types (ESLint). It never imports AGPL code (`hub/`, `dashboard/`): it reaches a hub over the network only.
 - Imports point inward: `main` → `cli` → `router` and `commands` → `kit`. The kit knows nothing about commands or the hub.
-- **Every command follows ADR-0006 §9:** one `defineCommand` in `src/commands/`, registered in `src/commands/index.ts`; prints only through `ctx.ui`'s blocks, saying what things are (`t.subject`, `t.detail`, `t.koopla`, `t.symbol`), never which colour or glyph; returns `done(result)` or `failed(result, failure)`; throws a `CliError` subclass with a code from `src/kit/codes.ts` for every failure the user can act on, adding the code in the same PR; asks only through `ui.confirm`, `ui.input` and `ui.choose`, each answerable by a flag; loads heavy libraries inside `run`.
+- **Every command follows ADR-0006 §9:** one `defineCommand` in `src/commands/`, registered in `src/commands/index.ts`; runs programs only through `ctx.exec`; prints only through `ctx.ui`'s blocks, saying what things are (`t.subject`, `t.detail`, `t.koopla`, `t.symbol`), never which colour or glyph; returns `done(result)` or `failed(result, failure)`; throws a `CliError` subclass with a code from `src/kit/codes.ts` for every failure the user can act on, adding the code in the same PR; asks only through `ui.confirm`, `ui.input` and `ui.choose`, each answerable by a flag; loads heavy libraries inside `run`.
 - Each command ships `pretty`, `no-color` and `json` snapshots in `test/__snapshots__/commands/<command>.<state>.<mode>.txt`, written with `snapshot()` from `test/support/modes.ts`. `test/router/registry.test.ts` fails without them. The Designer reviews the pretty ones against the artboard.
 - ESLint enforces the rest in `src/`: no `console`, `process` only in `main.ts`, the kit only through `kit/index.js`, and no escape sequences or status glyphs outside `kit/`.
-- Manifests are checked with `@koopla/spec/validate`. `test/conformance/` runs the CLI against the shared fixtures, with the spec's checker standing in until BORG-400 gives the CLI its own manifest check ([ADR-0004 §5](../docs/adr/0004-conformance-fixtures-checker-and-runner.md#5-who-runs-the-suite)). A refused manifest becomes one error whose `details.problems` carries the checker's problems unchanged.
+- Manifests are checked with `@koopla/spec/validate`. `test/conformance/` runs the CLI against the shared fixtures: manifests through `manifest/file.ts`'s read path, rules through the spec's checker until BORG-402 ([ADR-0004 §5](../docs/adr/0004-conformance-fixtures-checker-and-runner.md#5-who-runs-the-suite)). A refused manifest becomes one error whose `details.problems` carries the checker's problems unchanged.
 - Colour is 16-colour-safe ANSI names, such as `green` or `bright black`. `color.terminal.*` in `design/tokens.json` records which name stands for which design colour. The CLI hardcodes them in `src/kit/style.ts` and does not depend on `@koopla/design` at runtime; a unit test reads the tokens as a dev dependency so the two can't drift ([ADR-0002 §4](../docs/adr/0002-design-tokens.md#4-how-each-consumer-uses-the-tokens)).
 
 ## Designs
@@ -56,5 +58,7 @@ Each PNG shows its artboard's first state. The source's `Component` script lists
 | koopla rules apply       | `design/artboards/cli/rules-apply.png`     | `design/source/CliRules.dc.html` |
 | koopla test              | `design/artboards/cli/test.png`            | `design/source/CliTest.dc.html`  |
 | koopla dev (P4)          | `design/artboards/cli/dev.png`             | `design/source/CliDev.dc.html`   |
+
+`koopla init`'s states beyond its board (later runs, the plan, `--dry-run`, errors, warnings and the AGENTS.md block) are in [`design/specs/cli-init.md`](../design/specs/cli-init.md).
 
 Known gaps between these artboards and the spec are listed under "Known issues in the canvas" in [`design/README.md`](../design/README.md).

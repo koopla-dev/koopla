@@ -1,0 +1,43 @@
+// manifest/: turns an app's code into koopla.json (ADR-0014 §1). No Ui, no
+// prompts, no process. This file is its public API: the only file other
+// folders import. P2's koopla test reuses it.
+export {
+  appIdOf,
+  isAppId,
+  majorOf,
+  readProject,
+  transportUrlOf,
+  versionOfApp,
+} from "./project.js";
+export type {
+  Framework,
+  Language,
+  PackageManager,
+  Project,
+  ProjectRead,
+} from "./project.js";
+export { createScan, loadTypeScript, pathOf } from "./program.js";
+export type { Scan, TypeScript } from "./program.js";
+export { appliesTo, findCandidates, ROUTE_FINDERS } from "./finders/index.js";
+export type { Found } from "./finders/index.js";
+export type {
+  ActionCandidate,
+  Candidate,
+  EventCandidate,
+  GapReason,
+  Origin,
+} from "./finders/finder.js";
+export { generateEntries } from "./schema.js";
+export type { Gap } from "./schema.js";
+export { merge } from "./merge.js";
+export type { Change, Detail, EntryKind, Generated, Merged } from "./merge.js";
+export {
+  checkDocument,
+  DEFAULT_FORMAT,
+  MANIFEST_FILE,
+  readManifest,
+  writeAtomic,
+  writeManifest,
+} from "./file.js";
+export type { Format, ManifestRead } from "./file.js";
+export { deepEqual, valueAt } from "./json.js";

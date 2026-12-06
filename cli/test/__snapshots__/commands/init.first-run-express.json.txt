@@ -1,0 +1,62 @@
+{
+  "ok": true,
+  "app": "orders-api",
+  "version": "2.1.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "express",
+      "name": "Express",
+      "version": "5.3.0"
+    }
+  ],
+  "package_manager": "yarn",
+  "files": {
+    "koopla.json": "created",
+    "AGENTS.md": "created"
+  },
+  "changes": [
+    {
+      "kind": "action",
+      "name": "create_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "get_order",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "PlaceOrder",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Order",
+      "change": "added"
+    },
+    {
+      "kind": "file",
+      "name": "AGENTS.md",
+      "change": "added"
+    },
+    {
+      "kind": "dependency",
+      "name": "@koopla/sdk",
+      "change": "added"
+    }
+  ],
+  "counts": {
+    "actions": 2,
+    "events": 0,
+    "schemas": 2
+  },
+  "sdk": "added",
+  "warnings": [],
+  "next": [
+    "docker run -p 7400:7400 koopla/hub"
+  ]
+}
+
+[exit 0]

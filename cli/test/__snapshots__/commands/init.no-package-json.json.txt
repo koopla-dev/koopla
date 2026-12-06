@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-NO-PACKAGE-JSON",
+    "message": "No package.json in this folder",
+    "why": "init runs in an app's root folder, next to its package.json.",
+    "try": [
+      {
+        "label": "run it in the app's root",
+        "command": "cd ../.. && koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/no-package-json",
+    "package_json_in": "../.."
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -1,0 +1,100 @@
+{
+  "koopla": "0.1",
+  "app": "orders-api",
+  "version": "2.1.0",
+  "transport": {
+    "kind": "http",
+    "url": "http://localhost:4000/koopla"
+  },
+  "actions": {
+    "create_order": {
+      "description": "Places an order.",
+      "input": {
+        "$ref": "#/schemas/PlaceOrder"
+      },
+      "output": {
+        "$ref": "#/schemas/Order"
+      }
+    },
+    "get_order": {
+      "description": "One order.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "$ref": "#/schemas/Order"
+      },
+      "idempotent": true
+    }
+  },
+  "events": {},
+  "schemas": {
+    "PlaceOrder": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "sku",
+              "quantity"
+            ]
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "Order": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "cancelled",
+            "open",
+            "paid"
+          ]
+        },
+        "total": {
+          "type": "number",
+          "description": "In cents."
+        },
+        "placedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "total",
+        "placedAt"
+      ],
+      "description": "An order, as other apps see it."
+    }
+  }
+}

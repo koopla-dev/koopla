@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // The only file that touches process (ADR-0006 §4): it builds the Host,
 // turns signals into an aborted signal, and sets the exit code.
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { run } from "./cli.js";
 import type { Host } from "./host.js";
 import { ExitCode, type OutputStream } from "./kit/index.js";
+import type { Exec } from "./router/index.js";
 
 function packageVersion(): string {
   const raw = readFileSync(new URL("../package.json", import.meta.url), "utf8");
@@ -40,6 +42,33 @@ function output(stream: NodeJS.WriteStream): OutputStream {
   };
 }
 
+/**
+ * Runs a program with its output captured, never on the terminal. A program
+ * that can't start exits 127, as a shell reports it.
+ */
+const exec: Exec = (command, args, { cwd, signal }) =>
+  new Promise((resolve) => {
+    let output = "";
+    const child = spawn(command, args, {
+      cwd,
+      signal,
+      stdio: ["ignore", "pipe", "pipe"],
+      shell: process.platform === "win32",
+    });
+    const collect = (chunk: Buffer): void => {
+      output += chunk.toString("utf8");
+    };
+    child.stdout.on("data", collect);
+    child.stderr.on("data", collect);
+    child.on("error", (error) => {
+      if (error.name === "AbortError") return;
+      resolve({ exitCode: 127, output: `${output}${error.message}\n` });
+    });
+    child.on("close", (code) => {
+      resolve({ exitCode: code ?? 1, output });
+    });
+  });
+
 const controller = new AbortController();
 const onSignal = (signal: "SIGINT" | "SIGTERM") => () => {
   // A second Ctrl-C exits at once.
@@ -57,6 +86,7 @@ const host: Host = {
   cwd: process.cwd(),
   now: () => Date.now(),
   signal: controller.signal,
+  exec,
 };
 
 process.exitCode = await run(process.argv.slice(2), packageVersion(), host);

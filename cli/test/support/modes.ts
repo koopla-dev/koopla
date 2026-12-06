@@ -22,6 +22,9 @@ const UTF8 = { LANG: "en_US.UTF-8" };
 
 export interface Invocation {
   readonly commands?: readonly Command[];
+  /** A fresh working directory for each mode, such as a fixture app's copy. */
+  readonly cwd?: () => string;
+  readonly exec?: FakeOptions["exec"];
   readonly answers?: readonly string[];
   readonly columns?: number;
   readonly env?: Readonly<Record<string, string>>;
@@ -53,6 +56,8 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
     ...(invocation.answers === undefined
       ? {}
       : { answers: invocation.answers }),
+    ...(invocation.cwd === undefined ? {} : { cwd: invocation.cwd() }),
+    ...(invocation.exec === undefined ? {} : { exec: invocation.exec }),
   };
   return fakeHost(options);
 }

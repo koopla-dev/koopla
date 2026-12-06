@@ -1,0 +1,31 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Express 5{/}  {d}TypeScript · yarn{/}
+{g}✓{/} Found {w}5{/} routes  {d}in <0.1s{/}
+
+{w}Which of these should other apps be able to call?{/}
+  {d}◯ list_orders     GET    /api/orders{/}
+  {g}◉{/} create_order    {d}POST   /api/orders{/}
+  {g}◉{/} get_order       {d}GET    /api/orders/:id{/}
+  {d}◯ delete_order    DELETE /api/orders/:id{/}
+  {d}◯ list_health     GET    /health{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 2 of 5 selected {g}✓{/}
+
+{w}Events{/}{d} · none found in your webhook handlers and database writes{/}
+
+{g}✓{/} Built {w}2{/} schemas
+
+{g}✓{/} wrote {w}koopla.json{/}       {d}2 actions · 0 events · 2 schemas{/}
+{g}✓{/} wrote {w}AGENTS.md{/}         {d}tells your coding tool to keep the manifest current{/}
+{g}✓{/} added {w}@koopla/sdk{/}       {d}yarn add · <0.1s{/}
+
+  Your code doesn't serve these yet. {b}AGENTS.md{/} tells your coding tool how.
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Run a hub     {g}docker run -p 7400:7400 koopla/hub{/}
+
+{d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}
+
+[exit 0]

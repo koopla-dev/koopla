@@ -14,7 +14,7 @@
     {
       "code": "W-SCHEMA-ANY",
       "at": "/actions/refund_order/input/properties/reason",
-      "message": "refund_order.input.reason is any, set to string for now"
+      "message": "refund_order.input.reason is any, accepts any value for now"
     }
   ],
   "next": [

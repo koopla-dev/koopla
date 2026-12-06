@@ -1,0 +1,275 @@
+{
+  "koopla": "0.1",
+  "app": "shop",
+  "version": "0.1.0",
+  "transport": {
+    "kind": "http",
+    "url": "http://localhost:3000/api/koopla"
+  },
+  "actions": {
+    "refund_order": {
+      "description": "Refunds an order, in full or in part.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "In the order's currency, in cents."
+          },
+          "reason": {
+            "description": "Free text from the support form."
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "reason"
+        ]
+      },
+      "output": {
+        "$ref": "#/schemas/Refund"
+      }
+    },
+    "get_order": {
+      "description": "One order, with its lines.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/schemas/Order"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "error"
+            ]
+          }
+        ]
+      },
+      "idempotent": true
+    },
+    "create_discount": {
+      "description": "Creates a discount code.",
+      "input": {
+        "$ref": "#/schemas/DiscountInput"
+      },
+      "output": {
+        "$ref": "#/schemas/Discount"
+      }
+    }
+  },
+  "events": {
+    "order.paid": {
+      "payload": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "open",
+              "paid",
+              "refunded"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "id",
+          "total",
+          "currency",
+          "createdAt"
+        ]
+      }
+    },
+    "refund.created": {
+      "payload": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "orderId",
+          "amount",
+          "reason"
+        ]
+      }
+    }
+  },
+  "schemas": {
+    "Refund": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "orderId": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "description": "In cents."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orderId",
+        "amount",
+        "createdAt"
+      ]
+    },
+    "Order": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "paid",
+            "refunded"
+          ]
+        },
+        "total": {
+          "type": "number",
+          "description": "In cents."
+        },
+        "currency": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/schemas/OrderLine"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "total",
+        "currency",
+        "lines",
+        "createdAt"
+      ],
+      "description": "An order, as other apps see it."
+    },
+    "OrderLine": {
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "price": {
+          "type": "number",
+          "description": "In cents, per item."
+        }
+      },
+      "required": [
+        "sku",
+        "quantity",
+        "price"
+      ]
+    },
+    "DiscountInput": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "What customers type at checkout."
+        },
+        "percent": {
+          "type": "number"
+        },
+        "expiresAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "percent"
+      ]
+    },
+    "Discount": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "percent": {
+          "type": "number"
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "percent",
+        "active"
+      ]
+    }
+  }
+}

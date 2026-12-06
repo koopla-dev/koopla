@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-YAML",
+    "message": "This app has koopla.yaml, and init writes koopla.json",
+    "why": "The SDK reads koopla.json only, so init won't write a second manifest.",
+    "try": [
+      {
+        "label": "convert it to koopla.json, then run",
+        "command": "koopla init"
+      },
+      {
+        "label": "or start over",
+        "command": "mv koopla.yaml koopla.old.yaml && koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-yaml",
+    "file": "koopla.yaml"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

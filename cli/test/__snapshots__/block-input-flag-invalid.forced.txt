@@ -2,7 +2,7 @@
 (nothing)
 --- stderr
 
-  {r}✕{/} {w}--hub isn't a URL{/}
+  {r}✕{/} {w}--hub{/} {w}isn't a URL{/}
 
     {w}Try{/}
     {d}·{/} see every command: {g}koopla --help{/}

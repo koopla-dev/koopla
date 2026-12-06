@@ -1,0 +1,9 @@
+--- stdout
+ok    Built 5 schemas
+
+
+ok    Wrote koopla.json
+--- stderr
+ask   Write these changes? (Y/n) yes
+
+[exit 0]

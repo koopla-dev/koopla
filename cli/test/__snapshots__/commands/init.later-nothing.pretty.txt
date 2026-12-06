@@ -1,0 +1,16 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
+{g}✓{/} Read {w}koopla.json{/}  {d}shop@0.1.0 · 4 actions · 2 events{/}
+{g}✓{/} Found {w}3{/} routes and {w}1{/} server action  {d}in <0.1s{/}
+{g}✓{/} Built {w}6{/} schemas  {d}1 needs a look{/}
+  {y}!{/} {w}refund_order.input.reason{/} is {b}any{/}  {d}app/api/orders/[id]/refund/route.ts:9{/}
+    It accepts any value for now. Type it in code or set it in koopla.json.
+
+{g}✓{/} {w}koopla.json{/} is up to date  {d}4 actions · 2 events · 6 schemas{/}
+{g}✓{/} {w}AGENTS.md{/} is up to date
+
+{d}Docs koopla.dev/docs/cli/init · add --json for machine-readable output{/}
+
+[exit 0]

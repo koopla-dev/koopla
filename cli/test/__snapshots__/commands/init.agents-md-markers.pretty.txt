@@ -1,0 +1,36 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
+{g}✓{/} Found {w}3{/} routes and {w}1{/} server action  {d}in <0.1s{/}
+
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} refund_order       {d}POST /api/orders/[id]/refund{/}
+  {g}◉{/} get_order          {d}GET  /api/orders/[id]{/}
+  {d}◯ list_products      GET  /api/products{/}
+  {g}◉{/} create_discount    {d}server action · lib/discounts.ts{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 3 of 4 selected {g}✓{/}
+
+{w}Events{/}{d} · found in your webhook handlers and database writes{/}
+  {g}+{/} order.paid         {d}app/api/stripe/route.ts:18{/}
+  {g}+{/} refund.created     {d}lib/refunds.ts:42{/}
+{g}›{/} Publish these 2 events? {d}(Y/n){/} {g}yes{/}
+
+{g}✓{/} Built {w}5{/} schemas  {d}1 needs a look{/}
+  {y}!{/} {w}refund_order.input.reason{/} is {b}any{/}  {d}app/api/orders/[id]/refund/route.ts:9{/}
+    It accepts any value for now. Type it in code or set it in koopla.json.
+
+{g}✓{/} wrote {w}koopla.json{/}       {d}3 actions · 2 events · 5 schemas{/}
+{y}!{/} left {w}AGENTS.md{/} alone  {d}its koopla markers don't pair up{/}
+    Keep one <!-- koopla:begin --> and one <!-- koopla:end -->, or delete both.
+{g}✓{/} added {w}@koopla/sdk{/}       {d}pnpm add · <0.1s{/}
+
+  Your code doesn't serve these yet. {b}AGENTS.md{/} tells your coding tool how.
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Run a hub     {g}docker run -p 7400:7400 koopla/hub{/}
+
+{d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}
+
+[exit 0]

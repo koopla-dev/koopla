@@ -8,7 +8,7 @@ GO_TEST_FLAGS := -race -shuffle=on
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install build build-spec test conformance lint lint-go lint-ts fmt check clean
+.PHONY: all install build build-spec build-sdk test conformance lint lint-go lint-ts fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
@@ -34,8 +34,12 @@ build:
 build-spec:
 	pnpm exec tsc -b spec
 
+## build-sdk: build @koopla/sdk, whose types koopla init's tests read through the fixture apps.
+build-sdk: build-spec
+	pnpm exec tsc -b sdk-js/tsconfig.lib.json
+
 ## test: unit tests for every package, without conformance.
-test: build-spec
+test: build-spec build-sdk
 	go test $(GO_TEST_FLAGS) $$(go list ./... | grep -v -e '/spec/conformance$$' -e '/hub/internal/conformance$$')
 	pnpm -r test
 

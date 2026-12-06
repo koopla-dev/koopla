@@ -1,0 +1,35 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-INSTALL-FAILED",
+    "message": "Couldn't add @koopla/sdk",
+    "why": "pnpm add @koopla/sdk exited with 1. koopla.json and AGENTS.md are written.",
+    "try": [
+      {
+        "label": "add it yourself",
+        "command": "pnpm add @koopla/sdk"
+      },
+      {
+        "label": "or skip this step",
+        "command": "koopla init --no-install"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/install-failed",
+    "command": "pnpm add @koopla/sdk",
+    "exit_code": 1,
+    "output": "Progress: resolved 1, reused 0, downloaded 0, added 0\n\n ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/@koopla%2Fsdk: Not Found - 404\n\nThis error happened while installing a direct dependency of /work/shop\n\n@koopla/sdk is not in the npm registry, or you have no permission to fetch it.\nNo authorization header was set for the request.\n"
+  },
+  "warnings": [
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/actions/refund_order/input/properties/reason",
+      "message": "refund_order.input.reason is any. It accepts any value for now. Type it in code or set it in koopla.json.",
+      "reason": "any",
+      "file": "app/api/orders/[id]/refund/route.ts",
+      "line": 9
+    }
+  ],
+  "next": []
+}
+
+[exit 1]

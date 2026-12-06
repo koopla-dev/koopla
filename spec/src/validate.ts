@@ -135,7 +135,14 @@ export function checkHubAPI(def: string, doc: unknown): readonly Problem[] {
   return validate(doc) ? [] : sortProblems(schemaProblems(validate.errors));
 }
 
-const options = { validateFormats: false, allErrors: true } as const;
+// allowUnionTypes: event.schema.json's payload lists every JSON type in one
+// "type" array. Without it, Ajv's strict mode logs a warning to the console
+// of every program that checks a document, such as koopla init.
+const options = {
+  validateFormats: false,
+  allErrors: true,
+  allowUnionTypes: true,
+} as const;
 
 interface SpecSchemas {
   readonly manifest: ValidateFunction;

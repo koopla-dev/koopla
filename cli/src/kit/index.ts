@@ -1,6 +1,6 @@
 // The output kit's public API (ADR-0006 §3). The only kit file other folders
 // import.
-export { t, count, duration, shellQuote } from "./text.js";
+export { t, count, duration, itemsOf, shellQuote } from "./text.js";
 export type { Role, Span, SymbolName, Text } from "./text.js";
 export { ExitCode, errorCodes, warningCodes, docsUrl } from "./codes.js";
 export type { ErrorCode, WarningCode } from "./codes.js";
@@ -30,9 +30,11 @@ export type { NextStep, PlanItem, Row, SectionOptions } from "./blocks.js";
 export type { Choice } from "./prompt.js";
 export { createUi } from "./ui.js";
 export type {
+  AsideOptions,
   ChoosePrompt,
   ConfirmPrompt,
   InputPrompt,
+  LineOptions,
   Step,
   Ui,
   UiOptions,

@@ -1,0 +1,44 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
+{g}✓{/} Found {w}3{/} routes and {w}1{/} server action  {d}in <0.1s{/}
+
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} refund_order       {d}POST /api/orders/[id]/refund{/}
+  {g}◉{/} get_order          {d}GET  /api/orders/[id]{/}
+  {d}◯ list_products      GET  /api/products{/}
+  {g}◉{/} create_discount    {d}server action · lib/discounts.ts{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 3 of 4 selected {g}✓{/}
+
+{w}Events{/}{d} · found in your webhook handlers and database writes{/}
+  {g}+{/} order.paid         {d}app/api/stripe/route.ts:18{/}
+  {g}+{/} refund.created     {d}lib/refunds.ts:42{/}
+{g}›{/} Publish these 2 events? {d}(Y/n){/} {g}yes{/}
+
+{g}✓{/} Built {w}5{/} schemas  {d}1 needs a look{/}
+  {y}!{/} {w}refund_order.input.reason{/} is {b}any{/}  {d}app/api/orders/[id]/refund/route.ts:9{/}
+    It accepts any value for now. Type it in code or set it in koopla.json.
+
+{g}✓{/} wrote {w}koopla.json{/}       {d}3 actions · 2 events · 5 schemas{/}
+{g}✓{/} wrote {w}AGENTS.md{/}         {d}tells your coding tool to keep the manifest current{/}
+
+  {r}✕{/} {w}Couldn't add @koopla/sdk{/}
+    {d}pnpm add @koopla/sdk exited with 1. koopla.json and AGENTS.md are written.{/}
+
+    {d}Progress: resolved 1, reused 0, downloaded 0, added 0{/}
+    {d}ERR_PNPM_FETCH_404{/}  {d}GET{/} {d}https://registry.npmjs.org/@koopla%2Fsdk:{/} {d}Not{/} {d}Found{/}
+    {d}-{/} {d}404{/}
+    {d}This error happened while installing a direct dependency of /work/shop{/}
+    {d}@koopla/sdk{/} {d}is{/} {d}not{/} {d}in{/} {d}the{/} {d}npm{/} {d}registry,{/} {d}or{/} {d}you{/} {d}have{/} {d}no{/} {d}permission{/} {d}to{/} {d}fetch{/}
+    {d}it.{/}
+    {d}No authorization header was set for the request.{/}
+
+    {w}Try{/}
+    {d}·{/} add it yourself: {g}pnpm add @koopla/sdk{/}
+    {d}·{/} or skip this step: {g}npx koopla init --no-install{/}
+
+  {d}E-INSTALL-FAILED · koopla.dev/docs/errors/install-failed{/}
+
+[exit 1]

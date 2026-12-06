@@ -1,0 +1,39 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Express 5  TypeScript, yarn
+ok    Found 61 routes  in <0.1s
+
+
+Events, none found in your webhook handlers and database writes
+
+ok    Built 2 schemas
+
+ok    wrote koopla.json       57 actions, 0 events, 2 schemas
+ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
+ok    added @koopla/sdk       yarn add, <0.1s
+
+  Your code doesn't serve these yet. AGENTS.md tells your coding tool how.
+
+next  1  Run a hub     docker run -p 7400:7400 koopla/hub
+
+Docs koopla.dev/docs/quickstart, add --json for machine-readable output
+--- stderr
+Which of these should other apps be able to call?
+      [ ] delete_order       DELETE /api/orders/:id
+      [ ] list_health        GET    /health
+      [x] create_widget01    POST   /widget01s
+      [x] create_widget02    POST   /widget02s
+      [x] create_widget03    POST   /widget03s
+      [x] create_widget04    POST   /widget04s
+      [x] create_widget05    POST   /widget05s
+      [x] create_widget06    POST   /widget06s
+      [x] create_widget07    POST   /widget07s
+      [x] create_widget08    POST   /widget08s
+      [x] create_widget09    POST   /widget09s
+      [ ] create_widget10    POST   /widget10s
+      3 more above, 46 more below
+      space to toggle, a for all, enter to confirm
+ask   57 of 61 selected ok
+
+[exit 0]

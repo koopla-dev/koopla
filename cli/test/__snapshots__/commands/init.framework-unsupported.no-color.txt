@@ -1,0 +1,13 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected a JavaScript app  npm
+--- stderr
+
+error init can't find routes in this app yet
+      why: It reads Next.js (app router) and Express apps. package.json has neither.
+      try: write koopla.json by hand: https://koopla.dev/docs/manifest
+      try: ask for your framework: https://github.com/koopla-dev/koopla/issues
+      code: E-FRAMEWORK-UNSUPPORTED  docs: https://koopla.dev/docs/errors/framework-unsupported
+
+[exit 1]

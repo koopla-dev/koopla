@@ -1,0 +1,38 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
+{g}✓{/} Read {w}koopla.json{/}  {d}shop@0.1.0 · 3 actions · 2 events{/}
+{g}✓{/} Found {w}4{/} routes and {w}1{/} server action  {d}in <0.1s{/}
+
+{w}Which of these should other apps be able to call?{/}
+  {d}◯ cancel_order       POST /api/orders/[id]/cancel{/}
+  {g}◉{/} refund_order       {d}POST /api/orders/[id]/refund{/}
+  {g}◉{/} get_order          {d}GET  /api/orders/[id]{/}
+  {d}◯ list_products      GET  /api/products{/}
+  {d}◯ create_discount    server action · lib/discounts.ts{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 2 of 5 selected {g}✓{/}
+
+{g}✓{/} Built {w}3{/} schemas
+
+  {w}Plan{/} {d}for koopla.json · shop@0.1.0{/}
+
+  {y}~{/} {w}refund_order{/}       {d}input adds note{/}
+  {y}~{/} {w}Order{/}              {d}schema · total is now {/}{b}string{/}{d}, was {/}{b}number{/}
+  {r}-{/} {w}create_discount{/}    {d}action · not chosen{/}
+  {r}-{/} {w}DiscountInput{/}      {d}schema · nothing uses it now{/}
+  {r}-{/} {w}Discount{/}           {d}schema · nothing uses it now{/}
+
+  {d}2 to change · 3 to remove · 5 unchanged{/}
+
+{y}!{/} koopla.json changes, and version is still {w}0.1.0{/}
+    If a hub already has 0.1.0, bump version: a major bump if it breaks callers.
+
+{g}›{/} Write these changes? {d}(Y/n){/} {g}yes{/}
+
+{g}✓{/} updated {w}koopla.json{/}     {d}2 changed · 3 removed{/}
+
+{d}Docs koopla.dev/docs/cli/init · the app publishes it the next time it connects{/}
+
+[exit 0]

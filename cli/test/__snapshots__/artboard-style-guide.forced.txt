@@ -2,7 +2,7 @@
 
 {g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
 {g}✓{/} 2 rules use shop{d} · all compatible{/}
-{y}!{/} {w}refund_order.input.reason{/} is any{d} · set to string for now{/}
+{y}!{/} {w}refund_order.input.reason{/} is any{d} · accepts any value for now{/}
 
 {g}┃{/} {w}Next{/}  {g}npx koopla dev{/}
 --- stderr

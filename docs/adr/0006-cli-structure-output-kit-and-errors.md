@@ -262,6 +262,8 @@ export interface Context<F extends FlagSpecs> {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly now: () => number;
   readonly signal: AbortSignal; // aborted on Ctrl-C or SIGTERM
+  readonly exec: Exec; // runs a program, such as the package manager (ADR-0014 §7)
+  readonly version: string; // the CLI's version, such as for a generated file's "new text from koopla 0.2.0"
 }
 
 export function done<R extends Result>(result: R): Outcome<R>; // exit 0
@@ -288,6 +290,7 @@ export interface Host {
   readonly cwd: string;
   readonly now: () => number;
   readonly signal: AbortSignal;
+  readonly exec: Exec; // node:child_process in main.ts; scripted by the fake host (ADR-0014 §7)
 }
 
 // cli/src/cli.ts

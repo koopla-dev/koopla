@@ -1,5 +1,5 @@
 
-  {r}✕{/} {w}<dir> is missing{/}
+  {r}✕{/} {w}<dir>{/} {w}is missing{/}
 
     {w}Try{/}
     {d}·{/} see its arguments and flags: {g}koopla rules apply --help{/}
