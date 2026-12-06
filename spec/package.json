@@ -1,7 +1,7 @@
 {
   "name": "@koopla/spec",
   "version": "0.0.0",
-  "description": "Koopla manifest and protocol schemas, with the shared conformance fixtures.",
+  "description": "Koopla manifest and protocol schemas, the shared conformance fixtures, and the checker and runner that use them.",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -9,11 +9,31 @@
     "./package.json": "./package.json",
     "./manifest.schema.json": "./manifest.schema.json",
     "./call.schema.json": "./call.schema.json",
-    "./fixtures/*": "./fixtures/*"
+    "./fixtures/*": "./fixtures/*",
+    "./validate": {
+      "types": "./dist/src/validate.d.ts",
+      "default": "./dist/src/validate.js"
+    },
+    "./conformance": {
+      "types": "./dist/src/conformance.d.ts",
+      "default": "./dist/src/conformance.js"
+    }
   },
   "files": [
     "manifest.schema.json",
     "call.schema.json",
-    "fixtures"
-  ]
+    "fixtures",
+    "dist"
+  ],
+  "scripts": {
+    "test": "vitest run --dir test --exclude '**/conformance/**'",
+    "conformance": "vitest run --dir test/conformance"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "vitest": "5.1.2"
+  }
 }

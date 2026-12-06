@@ -1,0 +1,153 @@
+// Package validate checks Koopla documents against the spec: manifests,
+// calls, and values against a manifest's own schemas (ADR-0004 §4).
+//
+// It is the only Go code that uses the JSON Schema validator. Every problem
+// it reports has a code and a JSON Pointer, normalised by the rules of
+// ADR-0004 §1 so that Go and TypeScript report the same locations.
+package validate
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/koopla-dev/koopla/spec"
+	"github.com/koopla-dev/koopla/spec/internal/jsonpointer"
+)
+
+const (
+	manifestSchemaID = "https://koopla.dev/spec/0.1/manifest.schema.json"
+	callSchemaID     = "https://koopla.dev/spec/0.1/call.schema.json"
+	// manifestResource is the URL a manifest's schemas are compiled under, so
+	// "#/schemas/Invoice" resolves against the manifest (ADR-0003 §3).
+	manifestResource = "koopla:manifest"
+)
+
+// specSchemas compiles the embedded spec schemas once. They are fixed at
+// build time, so a failure is a bug in spec/, not in the caller's input.
+var specSchemas = sync.OnceValue(func() compiledSpec {
+	c := jsonschema.NewCompiler()
+	for id, raw := range map[string][]byte{manifestSchemaID: spec.ManifestSchema, callSchemaID: spec.CallSchema} {
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+		if err != nil {
+			panic(fmt.Sprintf("validate: embedded %s: %v", id, err))
+		}
+		if err := c.AddResource(id, doc); err != nil {
+			panic(fmt.Sprintf("validate: embedded %s: %v", id, err))
+		}
+	}
+	return compiledSpec{manifest: c.MustCompile(manifestSchemaID), call: c.MustCompile(callSchemaID)}
+})
+
+type compiledSpec struct{ manifest, call *jsonschema.Schema }
+
+// Manifest checks a manifest against manifest.schema.json and the two checks
+// of README §5. It returns an *InvalidError listing every problem, an error
+// wrapping ErrNotJSON, or the manifest with its schemas compiled.
+//
+// The §5 checks run only on a manifest that passes the JSON Schema.
+func Manifest(data []byte) (*CheckedManifest, error) {
+	doc, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	if err := invalid(schemaProblems(specSchemas().manifest.Validate(doc))); err != nil {
+		return nil, err
+	}
+	manifest, _ := doc.(map[string]any) // the schema requires an object
+	if err := invalid(manifestChecks(manifest)); err != nil {
+		return nil, err
+	}
+	return compileManifest(manifest)
+}
+
+// Call checks one JSON-RPC message of an action call against call.schema.json.
+// It returns nil, an *InvalidError, or an error wrapping ErrNotJSON.
+func Call(data []byte) error {
+	doc, err := decode(data)
+	if err != nil {
+		return err
+	}
+	return invalid(schemaProblems(specSchemas().call.Validate(doc)))
+}
+
+// CheckedManifest is a manifest that passed every check, with the schemas of
+// its actions and events compiled. It is safe for concurrent use.
+type CheckedManifest struct {
+	schemas map[string]*jsonschema.Schema // by JSON Pointer into the manifest
+}
+
+// Check checks a value against one of the manifest's schemas, named by its
+// JSON Pointer: see ActionInput, ActionOutput and EventPayload. It returns
+// nil, an *InvalidError whose problems point into value, an error wrapping
+// ErrNotJSON, or one wrapping ErrUnknownSchema.
+func (m *CheckedManifest) Check(schema string, value []byte) error {
+	sch, ok := m.schemas[schema]
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrUnknownSchema, schema)
+	}
+	doc, err := decode(value)
+	if err != nil {
+		return err
+	}
+	return invalid(schemaProblems(sch.Validate(doc)))
+}
+
+// ActionInput is the JSON Pointer of an action's input schema.
+func ActionInput(action string) string { return jsonpointer.New("actions", action, "input") }
+
+// ActionOutput is the JSON Pointer of an action's output schema.
+func ActionOutput(action string) string { return jsonpointer.New("actions", action, "output") }
+
+// EventPayload is the JSON Pointer of an event's payload schema.
+func EventPayload(event string) string { return jsonpointer.New("events", event, "payload") }
+
+// compileManifest compiles every input, output and payload against a resource
+// built from the manifest's schemas, actions and events. The whole manifest is
+// never loaded as a schema, because a top-level $schema would change its
+// dialect (ADR-0003 §3).
+func compileManifest(manifest map[string]any) (*CheckedManifest, error) {
+	resource := map[string]any{}
+	for _, member := range []string{"schemas", "actions", "events"} {
+		if v, ok := manifest[member]; ok {
+			resource[member] = v
+		}
+	}
+
+	c := jsonschema.NewCompiler()
+	c.DefaultDraft(jsonschema.Draft2020)
+	if err := c.AddResource(manifestResource, resource); err != nil {
+		return nil, fmt.Errorf("validate: add the manifest's schemas: %w", err)
+	}
+
+	m := &CheckedManifest{schemas: map[string]*jsonschema.Schema{}}
+	var problems []Problem
+	for _, s := range manifestSchemas(manifest) {
+		if strings.HasPrefix(s.at, "/schemas/") {
+			continue // compiled when an action or event uses them
+		}
+		sch, err := c.Compile(manifestResource + "#" + s.at)
+		if err != nil {
+			// The schema passed the meta-schema but this validator can't
+			// use it, such as a pattern Go's regexp does not support.
+			problems = append(problems, Problem{Code: CodeSchema, At: s.at, Message: err.Error()})
+			continue
+		}
+		m.schemas[s.at] = sch
+	}
+	if err := invalid(problems); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+func decode(data []byte) (any, error) {
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNotJSON, err)
+	}
+	return doc, nil
+}
