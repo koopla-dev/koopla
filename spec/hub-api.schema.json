@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koopla.dev/spec/0.1/hub-api.schema.json",
+  "title": "Koopla hub API",
+  "description": "The bodies of the hub's own HTTP API under /api/v1, and the messages of its live stream (README §8). Each body is one of the $defs; the document itself validates nothing.",
+  "$defs": {
+    "Timestamp": {
+      "description": "An RFC 3339 time in UTC with milliseconds.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "ManifestSummary": {
+      "description": "One published version of an app's manifest, without the document.",
+      "type": "object",
+      "required": [
+        "app",
+        "version",
+        "digest",
+        "publishedAt",
+        "actions",
+        "events"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "digest": {
+          "description": "The SHA-256 of the canonical manifest.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "publishedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "actions": {
+          "description": "How many actions the manifest declares.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "events": {
+          "description": "How many events the manifest declares.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ManifestDetail": {
+      "description": "One published version of an app's manifest, with the document as it is stored.",
+      "type": "object",
+      "required": [
+        "app",
+        "version",
+        "digest",
+        "publishedAt",
+        "actions",
+        "events",
+        "manifest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "digest": {
+          "$ref": "#/$defs/ManifestSummary/properties/digest"
+        },
+        "publishedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "actions": {
+          "$ref": "#/$defs/ManifestSummary/properties/actions"
+        },
+        "events": {
+          "$ref": "#/$defs/ManifestSummary/properties/events"
+        },
+        "manifest": {
+          "description": "The canonical manifest, which passed manifest.schema.json when it was published.",
+          "type": "object"
+        }
+      }
+    },
+    "ManifestList": {
+      "description": "GET /api/v1/apps/{app}/manifests: every version, highest precedence first, then newest first.",
+      "type": "object",
+      "required": ["manifests"],
+      "additionalProperties": false,
+      "properties": {
+        "manifests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ManifestSummary"
+          }
+        }
+      }
+    },
+    "App": {
+      "description": "An app the hub has seen publish a manifest. current is the version it published last.",
+      "type": "object",
+      "required": ["app", "transport", "presence", "current"],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "transport": {
+          "description": "How the hub reaches the app, from its current manifest.",
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": ["http", "websocket", "mcp"]
+            },
+            "url": {
+              "type": "string"
+            }
+          }
+        },
+        "presence": {
+          "type": "object",
+          "required": ["status", "lastSeenAt"],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": ["online", "offline"]
+            },
+            "lastSeenAt": {
+              "$ref": "#/$defs/Timestamp"
+            }
+          },
+          "description": "Whether the app is reachable: online until 90 seconds after its lastSeenAt, its last publish or heartbeat."
+        },
+        "current": {
+          "$ref": "#/$defs/ManifestSummary"
+        }
+      }
+    },
+    "AppList": {
+      "description": "GET /api/v1/apps: every app, ordered by id.",
+      "type": "object",
+      "required": ["apps"],
+      "additionalProperties": false,
+      "properties": {
+        "apps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/App"
+          }
+        }
+      }
+    },
+    "Problem": {
+      "description": "An RFC 9457 problem details object. Clients branch on code, never on the text.",
+      "type": "object",
+      "required": ["type", "title", "status", "detail", "code"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "format": "uri"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "detail": {
+          "type": "string"
+        },
+        "code": {
+          "description": "The stable error code, such as app_not_found.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "app": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "problems": {
+          "description": "The checker's problems, for manifest_invalid.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["code", "at", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "HealthCheck": {
+      "description": "One of the hub's health checks. A failing check has a detail for people (the full error is in the hub's log) and the since time of its first failure in this run of failures.",
+      "type": "object",
+      "required": ["name", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The check, such as store.",
+          "type": "string"
+        },
+        "status": {
+          "enum": ["ok", "failing"]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failing"
+          }
+        }
+      },
+      "then": {
+        "required": ["detail", "since"]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["detail"]
+            },
+            {
+              "required": ["since"]
+            }
+          ]
+        }
+      }
+    },
+    "Hub": {
+      "description": "GET /api/v1/hub: the hub's name, version and health.",
+      "type": "object",
+      "required": ["name", "version", "health"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The hub's name: its --name flag, or the machine's host name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "description": "The hub binary's version, dev in local builds.",
+          "type": "string",
+          "minLength": 1
+        },
+        "health": {
+          "type": "object",
+          "required": ["status", "checks"],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "description": "ok when every check passes, degraded when any fails.",
+              "enum": ["ok", "degraded"]
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HealthCheck"
+              }
+            }
+          }
+        }
+      }
+    },
+    "Topic": {
+      "description": "A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.",
+      "enum": ["apps"]
+    },
+    "HubMessage": {
+      "description": "Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.",
+      "type": "object",
+      "required": ["type", "hub"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "hub"
+        },
+        "hub": {
+          "$ref": "#/$defs/Hub"
+        }
+      }
+    },
+    "InvalidateMessage": {
+      "description": "Sent after a change commits that alters what a list endpoint returns.",
+      "type": "object",
+      "required": ["type", "topics"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "invalidate"
+        },
+        "topics": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Topic"
+          }
+        }
+      }
+    },
+    "StreamMessage": {
+      "description": "The JSON object in one data: line of GET /api/v1/stream. Clients ignore types they don't know.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/HubMessage"
+        },
+        {
+          "$ref": "#/$defs/InvalidateMessage"
+        }
+      ]
+    }
+  }
+}

@@ -27,6 +27,7 @@ var schemas = []struct {
 }{
 	{file: "manifest.schema.json", schema: spec.ManifestSchema},
 	{file: "call.schema.json", schema: spec.CallSchema},
+	{file: "hub-api.schema.json", schema: spec.HubAPISchema},
 }
 
 func TestSchemaIDsNameTheSpecVersion(t *testing.T) {
