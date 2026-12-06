@@ -232,6 +232,6 @@ Each is written before its code:
 - **Storage:** SQLite driver (cgo-free `modernc.org/sqlite` or `mattn/go-sqlite3`) and migrations. P1.
 - **Transport:** JSON-RPC 2.0 over HTTPS and authentication between apps and the hub. P1.
 - **JS SDK public API**, including the Node versions it supports. P1.
-- **CLI command structure and output.** P1.
+- **CLI command structure and output.** Decided in [ADR-0006](0006-cli-structure-output-kit-and-errors.md).
 - **How Go and TS types are derived from the `spec/` schemas.** Decided in [ADR-0003](0003-spec-layout-versioning-and-consumption.md).
 - **Where the shared design tokens live and how the dashboard consumes them.** Decided in [ADR-0002](0002-design-tokens.md).

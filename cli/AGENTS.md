@@ -20,7 +20,7 @@ make check                               # before you push
 ## Boundaries
 
 - It may import `@koopla/spec` and npm libraries. It never imports AGPL code (`hub/`, `dashboard/`): it reaches a hub over the network only.
-- The command structure, output and exit codes get an ADR before the commands land (P1); check [`docs/adr/README.md`](../docs/adr/README.md). The CLI's stable error codes build on the spec's problem codes.
+- The command structure, the output kit, error codes and exit codes are set in [ADR-0006](../docs/adr/0006-cli-structure-output-kit-and-errors.md). Every command prints, asks and fails through the kit (§9). BORG-399 builds the kit, commits the Designer's output spec as `OUTPUT.md`, and updates this file to the new layout. The CLI's error codes carry the spec's problem codes unchanged (§5).
 - `src/cli.ts` exports `run(args, version, io)`, which writes only through the `Io` it is given and returns an exit code. `src/main.ts` is the only file that touches `process`, so tests call `run` with a capturing `Io`.
 - Manifests are checked with `@koopla/spec/validate`. `test/conformance/` runs the CLI against the shared fixtures, with the spec's checker standing in until BORG-400 gives the CLI its own manifest check ([ADR-0004 §5](../docs/adr/0004-conformance-fixtures-checker-and-runner.md#5-who-runs-the-suite)).
 - Colour is 16-colour-safe ANSI names, such as `green` or `bright black`. `color.terminal.*` in `design/tokens.json` records which name stands for which design colour, and the CLI does not depend on `@koopla/design` ([ADR-0002 §4](../docs/adr/0002-design-tokens.md#4-how-each-consumer-uses-the-tokens)).

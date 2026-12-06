@@ -13,3 +13,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0002](0002-design-tokens.md)                           | Design tokens and the design folder                   | Accepted |
 | [0003](0003-spec-layout-versioning-and-consumption.md)  | The spec: layout, versioning and how packages use it  | Accepted |
 | [0004](0004-conformance-fixtures-checker-and-runner.md) | Conformance fixtures, the spec checker and the runner | Accepted |
+| [0006](0006-cli-structure-output-kit-and-errors.md)     | CLI structure, output kit and errors                  | Accepted |
