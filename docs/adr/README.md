@@ -22,3 +22,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0011](0011-js-sdk-public-api.md)                                  | The JS SDK: the app object, schemas, serving calls, connecting and errors                        | Accepted |
 | [0012](0012-dashboard-read-model-traffic-groups-pairing.md)        | The dashboard's read model: app traffic, groups, scopes and pairing                              | Accepted |
 | [0013](0013-delivery-retries-idempotency-and-the-offline-queue.md) | Delivery: the state machine, retries and backoff, idempotency keys and the offline queue         | Accepted |
+| [0015](0015-events-feed-read-model-activity-and-filters.md)        | The Events feed: the read model, filters, `activity` messages and 50 events a second             | Accepted |

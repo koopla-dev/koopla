@@ -292,10 +292,7 @@ CREATE INDEX calls_by_start ON calls (started_at);
 - **The bodies are personal data.** An input or a response can hold names and email addresses. Only the operator can read them, because BORG-405's endpoint is for the operator, like every read in ADR-0007 §9. They are deleted after 7 days.
 - **Size.** Each body is at most 1 MiB. The adapter limits responses. Inputs come from events, and the hub's API limits those.
 - **Logging.** Every attempt that isn't `ok` writes one `slog` line at `Warn`, with the id, attempt, app, action, outcome and reason. It never includes a body (ADR-0007 §10).
-- **What BORG-405 adds:**
-  - the read endpoint, with its body in `spec/hub-api.schema.json`
-  - any index its filters need
-  - the `activity` messages ADR-0008 reserves for it. `Calls` publishes them after its `Update` commits, never inside it.
+- **What BORG-405 adds** is decided in [ADR-0015](0015-events-feed-read-model-activity-and-filters.md): the read endpoints, with their bodies in `spec/hub-api.schema.json`, the indexes its filters need, and the `activity` messages ADR-0008 reserves for it. In P1 every call is a delivery's attempt, so the dispatcher reports each change after its commit, and `Calls` publishes nothing.
 
   BORG-395 adds no endpoint and no stream message.
 
