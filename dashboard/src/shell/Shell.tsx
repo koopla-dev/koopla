@@ -12,6 +12,7 @@ import { CommandPalette } from "./CommandPalette.js";
 import { pageFor, type ShellPage } from "./pages.js";
 import { ReconnectBanner } from "./ReconnectBanner.js";
 import { Sidebar } from "./Sidebar.js";
+import { SignIn } from "./SignIn.js";
 import { SkipLink } from "./SkipLink.js";
 
 /** Moves focus to the page's heading, as after a navigation (spec §6). */
@@ -22,7 +23,9 @@ function focusHeading(): void {
 /**
  * The layout around every page (spec §1): the skip link, the sidebar, and
  * main with the reconnect banner above the page. It owns the command
- * palette, the document title and focus after navigation.
+ * palette, the document title and focus after navigation. While signed out,
+ * main shows the sign-in panel in place of the page, at the same URL
+ * (BORG-445 sign-in spec §1).
  */
 export function Shell({
   pages,
@@ -33,7 +36,9 @@ export function Shell({
 }) {
   const router = useRouter();
   const { pathname } = useLocation();
-  const hub = useHubStatus().hub?.name;
+  const status = useHubStatus();
+  const hub = status.hub?.name;
+  const signedOut = status.phase === "signedOut";
   const page = pageFor(pages, pathname);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -84,10 +89,36 @@ export function Shell({
   }, [paletteOpen]);
 
   useEffect(() => {
-    document.title = [page?.label ?? "Page not found", hub, "Koopla"]
-      .filter(Boolean)
-      .join(" · ");
-  }, [page, hub]);
+    const label = signedOut ? "Sign in" : (page?.label ?? "Page not found");
+    document.title = [label, hub, "Koopla"].filter(Boolean).join(" · ");
+  }, [page, hub, signedOut]);
+
+  // Whether focus was last inside main. When main's content is swapped for
+  // the sign-in panel or back, the focused element goes with it, and focus
+  // moves to the new h1; focus elsewhere stays (sign-in spec §3, §4).
+  const main = useRef<HTMLElement>(null);
+  const focusInMain = useRef(false);
+  useEffect(() => {
+    const inMain = (node: Node | null) =>
+      node !== null && (main.current?.contains(node) ?? false);
+    // The sign-in field may have taken focus in the same commit as main.
+    focusInMain.current = inMain(document.activeElement);
+    const onFocus = (e: FocusEvent) => {
+      focusInMain.current = inMain(e.target as Node | null);
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      document.removeEventListener("focusin", onFocus);
+    };
+  }, []);
+  const wasSignedOut = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (!status.settled) return;
+    const was = wasSignedOut.current;
+    wasSignedOut.current = signedOut;
+    if (was !== undefined && was !== signedOut && focusInMain.current)
+      focusHeading();
+  }, [status.settled, signedOut]);
 
   // Focus moves to the h1 after each client-side navigation, never on the
   // first load. onRendered fires once the new page is in the DOM.
@@ -108,12 +139,20 @@ export function Shell({
         <SkipLink />
         <Sidebar pages={pages} />
         <main
+          ref={main}
           id="main"
           tabIndex={-1}
           className="flex min-w-0 flex-1 flex-col gap-20 px-28 pt-22 pb-32 outline-none"
         >
           <ReconnectBanner />
-          {children}
+          {/* Nothing until the first attempt settles, so a fresh browser
+              goes to sign-in without a page header flashing first. */}
+          {status.settled &&
+            (signedOut ? (
+              <SignIn focusField={!status.sessionEnded} />
+            ) : (
+              children
+            ))}
         </main>
       </div>
       {paletteOpen && <CommandPalette pages={pages} onClose={closePalette} />}

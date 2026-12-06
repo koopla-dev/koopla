@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { ApiError } from "../api/errors.js";
 import {
   createContext,
   use,
@@ -8,7 +9,10 @@ import {
 import { Connection, type HubStatus, type Network } from "./connection.js";
 
 /** What the UI needs from the connection. Tests pass a fake. */
-export type Live = Pick<Connection, "getStatus" | "subscribe" | "retryNow">;
+export type Live = Pick<
+  Connection,
+  "getStatus" | "subscribe" | "retryNow" | "signedIn" | "recheck"
+>;
 
 const LiveContext = createContext<Live | undefined>(undefined);
 
@@ -39,6 +43,16 @@ export function useRetryNow(): () => void {
   return useLive().retryNow;
 }
 
+/** Tells the connection that sign-in created a session. */
+export function useSignedIn(): () => void {
+  return useLive().signedIn;
+}
+
+/** While signed out, tries the stream once, silently. */
+export function useRecheck(): () => void {
+  return useLive().recheck;
+}
+
 const browserNetwork: Network = {
   isOnline: () => navigator.onLine,
   subscribe(fn) {
@@ -57,13 +71,19 @@ const browserNetwork: Network = {
   },
 };
 
+/** The hub refused the request's credential: the session is gone. */
+const isUnauthenticated = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 401;
+
 /**
  * The connection to the hub's stream, wired to the query cache: every
  * connection's first hub message refetches everything on screen, and an
- * invalidate message refetches its topics (ADR-0008 §6).
+ * invalidate message refetches its topics (ADR-0008 §6). A 401 on any query
+ * or mutation signs the dashboard out, as one on the stream does; a 403 is
+ * the page's own error (BORG-445 sign-in spec §2).
  */
 export function connectToHub(queryClient: QueryClient): Connection {
-  return new Connection({
+  const connection = new Connection({
     url: "/api/v1/stream",
     fetch: (input, init) => fetch(input, init),
     network: browserNetwork,
@@ -76,6 +96,23 @@ export function connectToHub(queryClient: QueryClient): Connection {
       }
     },
   });
+  queryClient.getQueryCache().subscribe((event) => {
+    if (
+      event.type === "updated" &&
+      event.action.type === "error" &&
+      isUnauthenticated(event.action.error)
+    )
+      connection.signOut();
+  });
+  queryClient.getMutationCache().subscribe((event) => {
+    if (
+      event.type === "updated" &&
+      event.action.type === "error" &&
+      isUnauthenticated(event.action.error)
+    )
+      connection.signOut();
+  });
+  return connection;
 }
 
 /** The hub's name once the stream has said it, and "this hub" until then. */

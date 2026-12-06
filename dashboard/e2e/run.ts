@@ -1,6 +1,7 @@
 // The dashboard against a real hub in Chrome: the screenshots, the full-page
 // axe run and the keyboard walkthrough the Designer's spec asks for
-// (ADR-0008 §10). It needs Chrome, so like design/render.js it does not run
+// (ADR-0008 §10). Each theme starts in a fresh browser and signs in through
+// the sign-in panel with the token the hub printed (BORG-445). It needs Chrome, so like design/render.js it does not run
 // in CI.
 //
 //   pnpm --filter @koopla/dashboard e2e         builds the hub first
@@ -114,6 +115,22 @@ class Hub {
     });
   }
 
+  /**
+   * Runs koopla-hub --reset-operator-token on the same database, as an
+   * operator would while the hub runs, and keeps the new token.
+   */
+  resetOperatorToken(): void {
+    const run = spawnSync(
+      join(root, "bin/koopla-hub"),
+      ["--db", this.db, "--reset-operator-token"],
+      { encoding: "utf8" },
+    );
+    const token = /^ {2}(kpl_op_[0-9a-f]{64})$/m.exec(run.stderr);
+    if (run.status !== 0 || token?.[1] === undefined)
+      throw new Error(`reset: ${String(run.status)}\n${run.stderr}`);
+    this.token = token[1];
+  }
+
   async publish(manifest: unknown): Promise<void> {
     const res = await fetch(`${this.base}/api/v1/manifests`, {
       method: "POST",
@@ -190,6 +207,13 @@ async function axe(page: Page, label: string): Promise<number> {
     `  axe ${label}: ${found.length === 0 ? "no violations" : found.join("; ")}`,
   );
   return found.length;
+}
+
+/** Pastes a token into the sign-in panel and submits it with Enter. */
+async function signIn(page: Page, token: string): Promise<void> {
+  const field = page.getByLabel("Operator token");
+  await field.fill(token);
+  await field.press("Enter");
 }
 
 /** The focused element's role and accessible name, as a screen reader hears it. */
@@ -284,12 +308,6 @@ async function main() {
         viewport: { width: WIDTH, height: HEIGHT },
         colorScheme: theme,
       });
-      // Sign in as the dashboard does: a session cookie from the operator token.
-      const signIn = await context.request.post(`${hub.base}/api/v1/session`, {
-        headers: { Authorization: `Bearer ${hub.token}` },
-      });
-      if (signIn.status() !== 204)
-        throw new Error(`sign in: ${String(signIn.status())}`);
       const page = await context.newPage();
       page.on("console", (m) => {
         if (/Content.Security.Policy|Refused to/i.test(m.text()))
@@ -297,8 +315,41 @@ async function main() {
       });
       page.on("pageerror", (e) => cspErrors.push(e.stack ?? e.message));
 
+      note("\n### Sign-in from a fresh browser");
       await page.goto(`${hub.base}/`);
+      await page.getByRole("group", { name: "Hub, signed out" }).waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const offline = await page.getByText(/Offline/).count();
+      if (offline > 0) mismatches++;
+      note(
+        `  signed out: card "Hub, signed out", "Offline" ${offline === 0 ? "nowhere" : `shown ${String(offline)}× ✗`}`,
+      );
+      note(`  first load → focus ${await focused(page)}`);
+      await shot(page, `sign-in-${theme}`);
+      await shot(page, `hub-card-signed-out-${theme}`, {
+        x: 0,
+        y: 0,
+        width: 240,
+        height: 120,
+      });
+      violations += await axe(page, `sign-in ${theme}`);
+      await signIn(page, `kpl_op_${"0".repeat(64)}`);
+      await page.getByRole("alert").filter({ hasText: /\S/ }).waitFor();
+      note(`  wrong token → focus ${await focused(page)}`);
+      await shot(page, `sign-in-error-${theme}`);
+      violations += await axe(page, `sign-in error ${theme}`);
+      // Pasted as copied from the terminal: indented, with a newline.
+      await signIn(page, `  ${hub.token}\n`);
       await page.getByRole("group", { name: /online/ }).waitFor();
+      await page.waitForTimeout(50);
+      note(
+        `  operator token → ${page.url().replace(hub.base, "")}, card "${(await page.locator('aside [role="group"]').getAttribute("aria-label")) ?? ""}", focus ${await focused(page)}`,
+      );
+      // The session outlives the page: a reload opens the dashboard, with
+      // focus where a first load leaves it.
+      await page.reload();
+      await page.getByRole("group", { name: /online/ }).waitFor();
+      await page.getByRole("heading", { level: 1 }).waitFor();
       await page.evaluate(() => document.fonts.ready);
       await shot(page, `overview-${theme}`);
       violations += await axe(page, `overview ${theme}`);
@@ -456,7 +507,28 @@ async function main() {
         note(
           `  ${paletteKey}, Esc, then ${paletteKey} during the fade → palette ${(await page.getByRole("dialog").isVisible()) ? "stays open" : "closed ✗"}, focus ${await focused(page)}`,
         );
+        await page.keyboard.press("Escape");
+        await page.getByRole("dialog").waitFor({ state: "detached" });
       }
+
+      note("\n### Session ended");
+      await page.goto(`${hub.base}/apps?q=shop`);
+      await page.getByRole("heading", { level: 1, name: "Apps" }).focus();
+      hub.resetOperatorToken();
+      // ADR-0007 §7: the stream re-authenticates within 5 s and closes.
+      await page
+        .getByText("Signed out of hub.local.")
+        .waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(300);
+      note(
+        `  reset → card "${(await page.locator('aside [role="group"]').getAttribute("aria-label")) ?? ""}", focus ${await focused(page)}, title "${await page.title()}"`,
+      );
+      await shot(page, `signed-out-notice-${theme}`);
+      violations += await axe(page, `signed-out notice ${theme}`);
+      await signIn(page, hub.token);
+      await page.getByRole("heading", { level: 1, name: "Apps" }).waitFor();
+      await page.getByRole("group", { name: /online/ }).waitFor();
+      note(`  new token → ${page.url().replace(hub.base, "")}`);
       await context.close();
     }
   } finally {

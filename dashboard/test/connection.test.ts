@@ -11,7 +11,7 @@ import {
   vi,
   type Mock,
 } from "vitest";
-import { Connection, type HubStatus } from "../src/live/connection.js";
+import { Connection, TIMING, type HubStatus } from "../src/live/connection.js";
 
 const hub: Hub = {
   name: "hub.local",
@@ -366,12 +366,177 @@ describe("the browser's network", () => {
   });
 });
 
-describe("authentication", () => {
-  it.each([401, 403])("stops on a %i instead of retrying", async (code) => {
+describe("settling the first attempt", () => {
+  it("is unsettled until the first attempt ends", async () => {
     conn.start();
-    last().open(code);
+    expect(status().settled).toBe(false);
+    await tick(TIMING.connectTimeoutMs - 1);
+    expect(status().settled).toBe(false);
+    await tick(1);
+    expect(status()).toMatchObject({ settled: true, phase: "connecting" });
+  });
+
+  it.each([
+    ["a hub message", connect],
+    [
+      "a refusal",
+      async () => {
+        last().open(401);
+        await tick(0);
+      },
+    ],
+    [
+      "a failure",
+      async () => {
+        last().refuse();
+        await tick(0);
+      },
+    ],
+  ])("settles on %s", async (_, end) => {
+    conn.start();
+    await end();
+    expect(status().settled).toBe(true);
+  });
+
+  it("settles at once when the browser starts offline", () => {
+    network.online = false;
+    conn.start();
+    expect(status().settled).toBe(true);
+  });
+});
+
+describe("signing out and in (BORG-445 sign-in spec §2)", () => {
+  it.each([401, 403])(
+    "is signed out on a %i, and retries nothing",
+    async (code) => {
+      conn.start();
+      last().open(code);
+      await tick(120_000);
+      expect(calls).toHaveLength(1);
+      expect(status()).toMatchObject({
+        phase: "signedOut",
+        sessionEnded: false,
+        downSince: undefined,
+        nextAttemptAt: undefined,
+      });
+    },
+  );
+
+  it("ends the session when a signed-in stream is refused, and keeps the hub's name", async () => {
+    conn.start();
+    await connect();
+    // ADR-0007 §7: the hub closes the stream, and the next attempt gets 401.
+    await drop();
+    await tick(TIMING.retryDelaysMs[0]);
+    last().open(401);
+    await tick(0);
+    expect(status()).toMatchObject({
+      phase: "signedOut",
+      sessionEnded: true,
+      hub,
+    });
+    await tick(120_000);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("is never Reconnecting or lost on the way out after a short drop", async () => {
+    conn.start();
+    await connect();
+    await drop();
+    await tick(TIMING.retryDelaysMs[0]);
+    last().open(401);
+    await tick(TIMING.lostAfterMs * 2);
+    expect(status().phase).toBe("signedOut");
+  });
+
+  it("is signed out by an API 401, which ends the open stream", async () => {
+    conn.start();
+    await connect();
+    conn.signOut();
+    expect(last().aborted).toBe(true);
+    expect(status()).toMatchObject({ phase: "signedOut", sessionEnded: true });
     await tick(120_000);
     expect(calls).toHaveLength(1);
-    expect(status().phase).toBe("unauthorized");
+  });
+
+  it("connects again at once after signing in, as on a first load", async () => {
+    conn.start();
+    last().open(401);
+    await tick(0);
+    conn.signedIn();
+    expect(calls).toHaveLength(2);
+    expect(status()).toMatchObject({ phase: "connecting", attempting: true });
+    await connect();
+    expect(status()).toMatchObject({
+      phase: "online",
+      restored: false,
+      sessionEnded: false,
+    });
+  });
+
+  it("is lost as usual when the hub can't be reached after signing in", async () => {
+    conn.start();
+    last().open(401);
+    await tick(0);
+    conn.signedIn();
+    last().refuse();
+    await tick(TIMING.lostAfterMs);
+    expect(status().phase).toBe("lost");
+  });
+
+  it("ignores signedIn and recheck while signed in", async () => {
+    conn.start();
+    await connect();
+    conn.signedIn();
+    conn.recheck();
+    expect(calls).toHaveLength(1);
+    expect(status().phase).toBe("online");
+  });
+
+  it("rechecks silently: a refusal or a failure changes nothing", async () => {
+    conn.start();
+    await connect();
+    conn.signOut();
+    const before = status();
+    conn.recheck();
+    expect(calls).toHaveLength(2);
+    last().open(401);
+    await tick(0);
+    expect(status()).toEqual({ ...before, attempting: false });
+    conn.recheck();
+    last().refuse();
+    await tick(120_000);
+    expect(status()).toEqual({ ...before, attempting: false });
+    expect(calls).toHaveLength(3);
+  });
+
+  it("comes back online when a recheck finds a session from another tab", async () => {
+    conn.start();
+    last().open(401);
+    await tick(0);
+    conn.recheck();
+    await connect();
+    expect(status()).toMatchObject({ phase: "online", sessionEnded: false });
+  });
+
+  it("doesn't recheck while an attempt is under way", () => {
+    conn.start();
+    conn.signOut();
+    conn.recheck();
+    conn.recheck();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("stays signed out when the browser goes offline and back", async () => {
+    conn.start();
+    last().open(401);
+    await tick(0);
+    network.set(false);
+    network.set(true);
+    expect(status()).toMatchObject({
+      phase: "signedOut",
+      browserOffline: false,
+    });
+    expect(calls).toHaveLength(1);
   });
 });

@@ -9,11 +9,12 @@ import { SseParser } from "./sse.js";
  * - `reconnecting`: down for longer than the grace period
  * - `lost`: down for long enough, or after enough failed attempts, that what
  *   the page shows may be out of date; or the browser is offline
- * - `unauthorized`: the hub refused the stream (401 or 403). It is not
- *   retried; signing in is BORG-394's flow.
+ * - `signedOut`: the hub refused the stream (401 or 403), or answered any
+ *   API request with 401. Nothing is retried until `signedIn()` or
+ *   `recheck()` (BORG-445 sign-in spec §2).
  */
 export type Phase =
-  "connecting" | "online" | "reconnecting" | "lost" | "unauthorized";
+  "connecting" | "online" | "reconnecting" | "lost" | "signedOut";
 
 /** The one source of the hub's status in the dashboard (ADR-0008 §6). */
 export interface HubStatus {
@@ -32,6 +33,13 @@ export interface HubStatus {
   browserOffline: boolean;
   /** The stream is back after a problem was shown: "Back online". */
   restored: boolean;
+  /**
+   * The first attempt of this page load has ended: a hub message, a refusal
+   * or a failure. Until then the dashboard doesn't know if it is signed in.
+   */
+  settled: boolean;
+  /** This page load was signed in, then signed out: "Signed out of …". */
+  sessionEnded: boolean;
 }
 
 /** Every threshold of the Designer's banner spec, in one place (ADR-0008 §6). */
@@ -81,6 +89,8 @@ const initial: HubStatus = {
   attempting: false,
   browserOffline: false,
   restored: false,
+  settled: false,
+  sessionEnded: false,
 };
 
 /**
@@ -143,10 +153,46 @@ export class Connection {
    */
   retryNow = (): void => {
     const { attempting, phase, browserOffline } = this.status;
-    if (attempting || phase === "unauthorized" || browserOffline) return;
+    if (attempting || phase === "signedOut" || browserOffline) return;
     this.clear("retry");
     void this.attempt();
   };
+
+  /**
+   * A session now exists (POST /api/v1/session answered 204): connects again
+   * at once, as on a first load.
+   */
+  signedIn = (): void => {
+    if (this.status.phase !== "signedOut") return;
+    this.failures = 0;
+    this.retries = 0;
+    this.startedAt = Date.now();
+    this.set({
+      phase: "connecting",
+      sessionEnded: false,
+      downSince: undefined,
+    });
+    this.timer("lost", TIMING.lostAfterMs, () => {
+      this.lose();
+    });
+    void this.attempt();
+  };
+
+  /**
+   * While signed out, tries the stream once without changing what shows: a
+   * hub message signs this page in (another tab signed in), and a refusal or
+   * a failure leaves it signed out.
+   */
+  recheck = (): void => {
+    const { attempting, phase } = this.status;
+    if (attempting || phase !== "signedOut") return;
+    void this.attempt();
+  };
+
+  /** An API request was answered 401: the session is gone. */
+  signOut(): void {
+    if (this.status.phase !== "signedOut") this.unauthorized();
+  }
 
   private set(patch: Partial<HubStatus>): void {
     this.status = { ...this.status, ...patch };
@@ -277,6 +323,8 @@ export class Connection {
         downSince: undefined,
         nextAttemptAt: undefined,
         restored: wasShown,
+        settled: true,
+        sessionEnded: false,
       });
     } else {
       this.set({ hub });
@@ -301,9 +349,15 @@ export class Connection {
 
   /** An attempt ended before the hub message. */
   private failed(): void {
+    if (this.status.phase === "signedOut") {
+      // A recheck that failed: still signed out, and nothing is retried.
+      this.set({ attempting: false });
+      return;
+    }
     this.failures += 1;
     this.set({
       attempting: false,
+      settled: true,
       downSince: this.status.downSince ?? this.startedAt,
     });
     if (this.failures >= TIMING.lostAfterFailures) this.lose();
@@ -311,18 +365,28 @@ export class Connection {
   }
 
   private lose(): void {
-    if (this.status.phase === "unauthorized") return;
+    if (this.status.phase === "signedOut") return;
     this.clear("grace");
     this.set({ phase: "lost" });
   }
 
+  /**
+   * The hub refused this browser's credential. A page load that had heard
+   * from the hub was signed in, so its session ended.
+   */
   private unauthorized(): void {
-    this.current = undefined;
-    for (const name of ["grace", "lost", "retry"]) this.clear(name);
+    this.abandon();
+    for (const t of this.timers.values()) clearTimeout(t);
+    this.timers.clear();
+    const { phase, hub, sessionEnded } = this.status;
     this.set({
-      phase: "unauthorized",
+      phase: "signedOut",
       attempting: false,
       nextAttemptAt: undefined,
+      downSince: undefined,
+      restored: false,
+      settled: true,
+      sessionEnded: phase === "signedOut" ? sessionEnded : hub !== undefined,
     });
   }
 
@@ -339,10 +403,11 @@ export class Connection {
     for (const name of ["retry", "grace", "lost", "connect", "stall"]) {
       this.clear(name);
     }
-    if (this.status.phase === "unauthorized") return;
+    if (this.status.phase === "signedOut") return;
     this.set({
       phase: "lost",
       browserOffline: true,
+      settled: true,
       attempting: false,
       nextAttemptAt: undefined,
       restored: false,

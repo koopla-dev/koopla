@@ -58,8 +58,10 @@ function cardState(status: ReturnType<typeof useHubStatus>): CardState {
       return { tone: "neutral", line: "Connecting…", spoken: "connecting" };
     case "reconnecting":
       return { tone: "neutral", line: "Reconnecting…", spoken: "reconnecting" };
-    case "lost":
-    case "unauthorized": {
+    case "signedOut":
+      // The hub answered: it is up. Never "Offline" (sign-in spec §2).
+      return { tone: "neutral", line: "Signed out", spoken: "signed out" };
+    case "lost": {
       const since =
         status.downSince === undefined
           ? ""
