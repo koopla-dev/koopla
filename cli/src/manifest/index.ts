@@ -43,3 +43,4 @@ export type { Format, ManifestRead } from "./file.js";
 export { deepEqual, valueAt } from "./json.js";
 export { ManifestInvalidError, ManifestYamlError } from "./errors.js";
 export type { Recovery, Unreadable } from "./errors.js";
+export { pointer } from "./pointer.js";

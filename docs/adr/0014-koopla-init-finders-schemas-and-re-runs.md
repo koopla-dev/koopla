@@ -158,14 +158,21 @@ A re-run starts from the `koopla.json` already there, whether init wrote it or a
 
 **What the questions offer, and what they choose by default.** Candidates from the finders and entries already in `koopla.json` are offered together. Each is labelled with its origin, or as only in `koopla.json`.
 
-| Offered item                                          | Chosen by default                        |
-| ----------------------------------------------------- | ---------------------------------------- |
-| An entry already in `koopla.json`                     | yes                                      |
-| A candidate declared with `app.action` or `app.event` | yes                                      |
-| Any other candidate                                   | its `suggested` on a first run; no later |
+| Offered item                                                  | Chosen by default                        |
+| ------------------------------------------------------------- | ---------------------------------------- |
+| An entry already in `koopla.json` that a finder found         | yes                                      |
+| An entry in `koopla.json` that no finder found (**stale**)    | no. Under `--yes`, yes                   |
+| An entry in `koopla.json`, when the scan found nothing at all | yes                                      |
+| A candidate declared with `app.action` or `app.event`         | yes                                      |
+| Any other candidate                                           | its `suggested` on a first run; no later |
 
 - So `koopla init --yes` on a later run never removes an entry and never adds an endpoint the code hasn't declared. Unchoosing an existing entry, or leaving it out of `--actions`, removes it. A question whose items don't all default to chosen must be a `choose`, because `--yes` answers every confirm with yes. On a first run every found event is suggested, so the artboard's list with a confirm stays.
-- When the code declares anything through the SDK and the final names differ from what it declares, init warns with `W-MANIFEST-MISMATCH`. That is the check `connect()` would fail on (ADR-0011 §2).
+- **A stale entry** is an action or event in `koopla.json` that no finder traces back to the code: its route was deleted or its `app.action` removed. The app declares something it may not serve, so it is offered unchosen with the detail `only in koopla.json`, and the plan removes it as `- refund_order  action · no code found`. A finder can miss code that exists, so the plan's confirm decides, and choosing the entry keeps it.
+- **`--yes` is the one exception to "the default".** It answers every other question with its default, but it never removes an entry, so it keeps each stale entry. The command reads `ctx.yes` for this one case (ADR-0006 §4). `--actions` and `--events` decide as usual.
+- **A scan that finds nothing at all** means init can't read this app's code, not that every entry is stale. Then no entry counts as stale, every entry is chosen, and nothing is warned about, so Enter can't empty a hand-written `koopla.json`.
+- When the written `koopla.json` keeps a stale entry, init warns with `W-MANIFEST-STALE`, one line per entry. A dry run warns about the entries its plan keeps.
+- When the code declares anything through the SDK and the final names differ from what it declares, init warns with `W-MANIFEST-MISMATCH`. That is the check `connect()` would fail on (ADR-0011 §2). Stale entries are left out of it: `W-MANIFEST-STALE` already names them.
+- **Found counts the choices.** Its line counts every action the question offers, by origin, stale entries included as `only in koopla.json`, so its total always equals the number of choices (spec cli-init §1).
 
 **Who owns each part of `koopla.json`:**
 
@@ -283,6 +290,7 @@ readonly exec: (
 | `E-INSTALL-FAILED`        | 1    | The package manager exited non-zero                                                                                   |
 | `W-SCHEMA-ANY`            | n/a  | A schema has a gap that still holds `{}` (§4). A gap the user has filled is not warned about again                    |
 | `W-MANIFEST-MISMATCH`     | n/a  | The names differ from what the code declares through the SDK (§5)                                                     |
+| `W-MANIFEST-STALE`        | n/a  | The written `koopla.json` keeps an action or event no finder traces to the code (§5)                                  |
 | `W-VERSION-UNCHANGED`     | n/a  | `koopla.json` changed and `version` didn't (§5)                                                                       |
 | `W-AGENTS-MD-MARKERS`     | n/a  | AGENTS.md's markers are broken, so it was left alone (§6)                                                             |
 

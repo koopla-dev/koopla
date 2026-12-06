@@ -17,6 +17,7 @@ import { AppList } from "./AppList.js";
 import { AppsTable } from "./AppsTable.js";
 import { filterApps, hasStatus } from "./filter.js";
 import { FocusView } from "./FocusView.js";
+import { RuleLanes, type RulesError } from "./RuleLanes.js";
 import type { AppsSearch, AppsStatus, SearchPatch } from "./search.js";
 
 /** The Group select and headers show from this many apps (spec §3). */
@@ -24,25 +25,31 @@ const GROUPED_FROM = 9;
 
 const VIEWS = [
   { view: "focus", label: "Focus" },
+  { view: "lanes", label: "Rule lanes" },
   { view: "table", label: "Table" },
 ] as const;
 
+type View = (typeof VIEWS)[number]["view"];
+
+/** The URL's view: Focus is the default, so it leaves view out. */
+const viewParam = (v: View): AppsSearch["view"] =>
+  v === "focus" ? undefined : v;
+
 /**
- * Apps (DashboardScale.dc.html and AppsTable.dc.html, spec §3): the filter,
- * the list, and Focus or Table. Rule lanes waits for the rules API
- * (BORG-446).
+ * Apps (DashboardScale.dc.html, AppsRules.dc.html and AppsTable.dc.html,
+ * spec §3): the filter, the list, and Focus, Rule lanes or Table.
  */
 export function AppsPage() {
   const { id } = useParams({ strict: false });
   const search: AppsSearch = useSearch({ strict: false });
   const navigate = useNavigate();
-  const { apps, views, traffic } = useAppsView();
+  const { apps, views, traffic, ruleSet, rules } = useAppsView();
   const inputRef = useRef<HTMLInputElement>(null);
   const pairButton = useRef<HTMLButtonElement>(null);
   const pairHeading = useRef<HTMLHeadingElement>(null);
   const pairId = useId();
   const tabsId = useId();
-  const view = search.view ?? "focus";
+  const view: View = search.view ?? "focus";
 
   const setSearch = (patch: SearchPatch, replace: boolean) => {
     void navigate({
@@ -52,6 +59,12 @@ export function AppsPage() {
       replace,
     });
   };
+  const rulesError: RulesError | undefined = ruleSet.isError
+    ? {
+        detail: problemTitle(ruleSet.error),
+        retry: () => void ruleSet.refetch(),
+      }
+    : undefined;
   const clear = () => {
     setSearch({ q: undefined, group: undefined, status: undefined }, true);
     inputRef.current?.focus();
@@ -88,7 +101,7 @@ export function AppsPage() {
     const target = next === undefined ? undefined : VIEWS[next];
     if (target === undefined) return;
     e.preventDefault();
-    setSearch({ view: target.view === "table" ? "table" : undefined }, false);
+    setSearch({ view: viewParam(target.view) }, false);
     document.getElementById(`${tabsId}-${target.view}`)?.focus();
   };
 
@@ -97,11 +110,7 @@ export function AppsPage() {
     content = apps.isError ? (
       <LoadError
         title="Couldn't load apps."
-        detail={
-          apps.error instanceof ApiError
-            ? (apps.error.problem?.title ?? apps.error.message)
-            : apps.error.message
-        }
+        detail={problemTitle(apps.error)}
         onRetry={() => void apps.refetch()}
       />
     ) : (
@@ -125,8 +134,11 @@ export function AppsPage() {
           inputRef={inputRef}
         />
         <section
-          aria-label={view === "table" ? "All apps" : "Focus"}
-          className="min-w-0 overflow-y-auto rounded-16 border border-border-default bg-bg-surface wide:h-apps-pane"
+          aria-label={VIEW_REGION[view]}
+          // Rule lanes holds nothing focusable, so the region itself takes
+          // focus to scroll by keyboard (WCAG 2.1.1).
+          tabIndex={view === "lanes" ? 0 : undefined}
+          className="focus-ring min-w-0 overflow-y-auto rounded-16 border border-border-default bg-bg-surface wide:h-apps-pane"
         >
           {view === "table" ? (
             <AppsTable
@@ -137,9 +149,21 @@ export function AppsPage() {
               id={`${tabsId}-panel`}
               labelledBy={`${tabsId}-table`}
             />
+          ) : view === "lanes" ? (
+            <RuleLanes
+              rules={rules}
+              error={rulesError}
+              shown={shown}
+              filtered={shown.length !== views.length}
+              onClear={clear}
+              id={`${tabsId}-panel`}
+              labelledBy={`${tabsId}-lanes`}
+            />
           ) : (
             <FocusView
               view={focused}
+              views={views}
+              rules={{ rules, error: rulesError }}
               missing={id}
               id={`${tabsId}-panel`}
               labelledBy={`${tabsId}-focus`}
@@ -206,10 +230,7 @@ export function AppsPage() {
                     tabIndex={on ? 0 : -1}
                     onKeyDown={onTabKey}
                     onClick={() => {
-                      setSearch(
-                        { view: v.view === "table" ? "table" : undefined },
-                        false,
-                      );
+                      setSearch({ view: viewParam(v.view) }, false);
                     }}
                     className={`focus-ring rounded-8 px-14 py-8 text-13 transition-colors duration-200 ${on ? "bg-accent-default text-text-on-accent" : "text-text-muted hover:text-text-primary"}`}
                   >
@@ -234,6 +255,19 @@ export function AppsPage() {
     </>
   );
 }
+
+function problemTitle(error: Error): string {
+  return error instanceof ApiError
+    ? (error.problem?.title ?? error.message)
+    : error.message;
+}
+
+/** Each view's region, named as its heading. */
+const VIEW_REGION: Record<View, string> = {
+  focus: "Focus",
+  lanes: "Rule lanes",
+  table: "All apps",
+};
 
 /** Leaves out empty members, so the URL holds only what is set. */
 function strip(s: SearchPatch): AppsSearch {

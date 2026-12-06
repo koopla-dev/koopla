@@ -351,24 +351,24 @@ The fixtures in [`fixtures/signatures/`](fixtures/README.md#signatures) name why
 
 A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, such as its dashboard and the `koopla` CLI. It is JSON, and every error is an RFC 9457 problem with a stable `code`. [`hub-api.schema.json`](hub-api.schema.json) defines each body under `$defs`:
 
-| Definition                                          | Body of                                                                                           |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `ManifestSummary`                                   | `POST /api/v1/manifests`                                                                          |
-| `AppList`, `App`                                    | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`                                                      |
-| `ManifestList`, `ManifestDetail`                    | `GET /api/v1/apps/{app}/manifests[/{version}]`                                                    |
-| `Hub`                                               | `GET /api/v1/hub`: the hub's name, version, health                                                |
-| `CallKeyList`                                       | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication))                   |
-| `Traffic` (`AppTraffic`, `Series`, `CallFailure`)   | `GET /api/v1/traffic`: calls per minute, the last hour and failing calls, per app and for the hub |
-| `EventReceipt`                                      | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                                     |
-| `RuleSet` (`ActiveRule`)                            | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                                         |
-| `RuleSetRequest`                                    | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                                  |
-| `RulePlan` (`PlannedRule`)                          | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                    |
-| `PairingCode`                                       | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                    |
-| `PairingRequest`                                    | the request of `POST /api/v1/pairings`                                                            |
-| `Pairing` (`AppRules`, `BrokenRule`)                | `POST /api/v1/pairings`: the app's token, its manifest, the hub's name and the rules that use it  |
-| `TokenList`, `Token`                                | `GET /api/v1/tokens`: the active app tokens                                                       |
-| `StreamMessage` (`HubMessage`, `InvalidateMessage`) | each `data:` line of `GET /api/v1/stream`                                                         |
-| `Problem`                                           | every error                                                                                       |
+| Definition                                                                   | Body of                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ManifestSummary`                                                            | `POST /api/v1/manifests`                                                                                                                                 |
+| `AppList`, `App`                                                             | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`                                                                                                             |
+| `ManifestList`, `ManifestDetail`                                             | `GET /api/v1/apps/{app}/manifests[/{version}]`                                                                                                           |
+| `Hub`                                                                        | `GET /api/v1/hub`: the hub's name, version, health                                                                                                       |
+| `CallKeyList`                                                                | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication))                                                                          |
+| `Traffic` (`AppTraffic`, `Series`, `CallFailure`, `RuleTraffic`, `RuleCall`) | `GET /api/v1/traffic`: calls per minute, the last hour and failing calls, per app and for the hub, and each active rule's calls per minute and last call |
+| `EventReceipt`                                                               | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                                                                                            |
+| `RuleSet` (`ActiveRule`)                                                     | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                                                                                                |
+| `RuleSetRequest`                                                             | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                                                                                         |
+| `RulePlan` (`PlannedRule`)                                                   | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                                                                           |
+| `PairingCode`                                                                | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                                                                           |
+| `PairingRequest`                                                             | the request of `POST /api/v1/pairings`                                                                                                                   |
+| `Pairing` (`AppRules`, `BrokenRule`)                                         | `POST /api/v1/pairings`: the app's token, its manifest, the hub's name and the rules that use it                                                         |
+| `TokenList`, `Token`                                                         | `GET /api/v1/tokens`: the active app tokens                                                                                                              |
+| `StreamMessage` (`HubMessage`, `InvalidateMessage`)                          | each `data:` line of `GET /api/v1/stream`                                                                                                                |
+| `Problem`                                                                    | every error                                                                                                                                              |
 
 **Pairing.** `POST /api/v1/pairings` is the only route that takes no credential: the pairing code in its body is one. It takes `{ code, manifest }`, and in one step spends the code, publishes the manifest and creates the app's token. The hub reads `code` leniently, ignoring case, spaces, hyphens and the `KPL` prefix, while `PairingCodeText` is the form it shows, such as `KPL-7Q4-M2X`. The `201` holds the token's secret, the only time it is shown, and `rules`: how many active rules use the app in their `on` or `call`, and those that break with the new manifest, with the problems of [§9](#checking-a-rule). A broken rule doesn't stop the pairing. The exchange fails with one of these problems:
 

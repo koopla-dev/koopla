@@ -3,7 +3,7 @@
 --- stderr
 error koopla.json isn't a valid manifest
       why: pair publishes this app's koopla.json, so it has to be valid. Nothing was sent.
-      - /version  must match pattern "^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$"
+      - /version  must be a semver version, such as 1.2.0
       try: fix it, then: npx koopla pair
       code: E-MANIFEST-INVALID  docs: https://koopla.dev/docs/errors/manifest-invalid
 

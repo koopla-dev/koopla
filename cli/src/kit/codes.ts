@@ -118,6 +118,10 @@ export const warningCodes = {
     summary:
       "koopla.json and the code's SDK declarations name different actions or events, so connect() fails.",
   },
+  "W-MANIFEST-STALE": {
+    summary:
+      "koopla.json declares an action or event init can't find in the code, so other apps may rely on something this app no longer serves.",
+  },
   "W-VERSION-UNCHANGED": {
     summary:
       "koopla.json changed and its version didn't, so publishing it may get version_conflict.",

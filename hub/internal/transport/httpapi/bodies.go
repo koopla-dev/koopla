@@ -181,9 +181,10 @@ func optionalTimestamp(t time.Time) *string {
 
 // trafficBody is the body of GET /api/v1/traffic (ADR-0012 §1).
 type trafficBody struct {
-	At   string           `json:"at"`
-	Hub  hubTrafficBody   `json:"hub"`
-	Apps []appTrafficBody `json:"apps"`
+	At    string            `json:"at"`
+	Hub   hubTrafficBody    `json:"hub"`
+	Apps  []appTrafficBody  `json:"apps"`
+	Rules []ruleTrafficBody `json:"rules"`
 }
 
 type hubTrafficBody struct {
@@ -199,6 +200,21 @@ type appTrafficBody struct {
 	// LastFailure and LastCallAt are null when there is none.
 	LastFailure *callFailureBody `json:"lastFailure"`
 	LastCallAt  *string          `json:"lastCallAt"`
+}
+
+type ruleTrafficBody struct {
+	Rule           string  `json:"rule"`
+	CallsPerMinute float64 `json:"callsPerMinute"`
+	// LastCall is null when the rule has no calls in the log.
+	LastCall *ruleCallBody `json:"lastCall"`
+}
+
+type ruleCallBody struct {
+	Outcome string `json:"outcome"`
+	At      string `json:"at"`
+	// DurationMs is null when nothing was sent.
+	DurationMs *int64 `json:"durationMs"`
+	Retrying   bool   `json:"retrying"`
 }
 
 type seriesBody struct {
@@ -262,7 +278,8 @@ func traffic(t domain.Traffic) trafficBody {
 			CallsPerMinute: t.Hub.CallsPerMinute,
 			LastHour:       series(t.Hub.LastHour),
 		},
-		Apps: make([]appTrafficBody, 0, len(t.Apps)),
+		Apps:  make([]appTrafficBody, 0, len(t.Apps)),
+		Rules: make([]ruleTrafficBody, 0, len(t.Rules)),
 	}
 	for _, a := range t.Apps {
 		body := appTrafficBody{
@@ -279,6 +296,17 @@ func traffic(t domain.Traffic) trafficBody {
 			body.LastCallAt = &last
 		}
 		out.Apps = append(out.Apps, body)
+	}
+	for _, r := range t.Rules {
+		body := ruleTrafficBody{Rule: string(r.Rule), CallsPerMinute: r.CallsPerMinute}
+		if c := r.LastCall; c != nil {
+			body.LastCall = &ruleCallBody{Outcome: string(c.Outcome), At: timestamp(c.StartedAt), Retrying: r.Retrying}
+			if c.Outcome.Attempted() {
+				ms := c.Duration.Milliseconds()
+				body.LastCall.DurationMs = &ms
+			}
+		}
+		out.Rules = append(out.Rules, body)
 	}
 	return out
 }

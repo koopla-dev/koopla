@@ -261,7 +261,7 @@ func (m *CheckedManifest) CheckShape(schema string, value []byte) error {
 	if err != nil {
 		return err
 	}
-	return invalid(schemaProblems(sch.Validate(doc)))
+	return invalid(schemaProblems(sch.Validate(doc), nil))
 }
 
 // shape compiles the shape of the schema at pointer the first time it is

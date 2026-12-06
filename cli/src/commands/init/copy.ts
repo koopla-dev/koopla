@@ -12,6 +12,7 @@ import {
 } from "../../kit/index.js";
 import {
   majorOf,
+  pointer,
   type ActionCandidate,
   type Change,
   type Detail,
@@ -28,6 +29,8 @@ export const EVENTS_TITLE =
   "found in your webhook handlers and database writes";
 export const NO_EVENTS =
   "none found in your webhook handlers and database writes";
+/** An offered item no finder found: its row's detail, and a Found part. */
+const ONLY_IN_FILE = "only in koopla.json";
 /** One piece of a Text. */
 type Item = string | Span;
 
@@ -55,23 +58,38 @@ export function detected(project: Project): {
   };
 }
 
-/** "Found 3 routes and 1 server action": what the actions question offers. */
-export function foundText(actions: readonly ActionCandidate[]): Text {
+/**
+ * "Found 3 routes and 1 server action": every item the actions question
+ * offers, so its total is the number of choices (spec cli-init §1).
+ * onlyInFile counts the actions in koopla.json that no finder found.
+ */
+export function foundText(
+  actions: readonly ActionCandidate[],
+  onlyInFile: number,
+): Text {
   const by = (kind: Origin["kind"]): number =>
     actions.filter((action) => action.origin.kind === kind).length;
-  const parts = (
-    [
-      [by("sdk"), "declared with the SDK", "declared with the SDK"],
-      [by("route"), "route", "routes"],
-      [by("server-action"), "server action", "server actions"],
-    ] as const
-  ).filter(([n]) => n > 0);
-  if (parts.length === 0) return "Found no routes or server actions";
-  const items: Item[][] = parts.map(([n, one, many]) => [
-    t.subject(String(n)),
-    ` ${n === 1 ? one : many}`,
+  const counted = (
+    parts: readonly (readonly [number, string, string])[],
+  ): Item[][] =>
+    parts
+      .filter(([n]) => n > 0)
+      .map(([n, one, many]) => [
+        t.subject(String(n)),
+        ` ${n === 1 ? one : many}`,
+      ]);
+  const found = counted([
+    [by("sdk"), "declared with the SDK", "declared with the SDK"],
+    [by("route"), "route", "routes"],
+    [by("server-action"), "server action", "server actions"],
   ]);
-  return ["Found ", ...listOf(items)];
+  const inFile = counted([[onlyInFile, ONLY_IN_FILE, ONLY_IN_FILE]]);
+  if (found.length === 0)
+    return [
+      "Found no routes or server actions",
+      ...inFile.flatMap((item) => [", and ", ...item]),
+    ];
+  return ["Found ", ...listOf([...found, ...inFile])];
 }
 
 /**
@@ -92,7 +110,7 @@ export function methodWidth(origins: Iterable<Origin | undefined>): number {
  * route's method is padded to the list's methodWidth.
  */
 export function originDetail(origin: Origin | undefined, methods = 0): Text {
-  if (origin === undefined) return t.detail("only in koopla.json");
+  if (origin === undefined) return t.detail(ONLY_IN_FILE);
   switch (origin.kind) {
     case "sdk":
       return [
@@ -209,16 +227,45 @@ export const markersWarning: Warning = {
   fix: "Keep one <!-- koopla:begin --> and one <!-- koopla:end -->, or delete both.",
 };
 
+/** An action or event in koopla.json that no finder traces (§2.1). */
+export interface Stale {
+  readonly kind: "action" | "event";
+  readonly name: string;
+}
+
+/** A W-MANIFEST-STALE warning for an entry the written file keeps (§9.1). */
+export function staleWarning(entry: Stale): Warning {
+  return {
+    code: "W-MANIFEST-STALE",
+    at: pointer(entry.kind === "action" ? "actions" : "events", entry.name),
+    message: [
+      "koopla.json keeps ",
+      t.subject(entry.name),
+      ", and init can't find its code",
+    ],
+    fix: staleFix(1),
+    details: { kind: entry.kind, name: entry.name },
+  };
+}
+
+/** The one fix line under every W-MANIFEST-STALE. */
+export function staleFix(entries: number): Text {
+  return entries === 1
+    ? ["Remove it with ", t.koopla("init"), ", or restore its code."]
+    : ["Remove them with ", t.koopla("init"), ", or restore their code."];
+}
+
 /** A plan row for a change in koopla.json (spec cli-init §6.1). */
 export function planItem(
   change: Change,
   origin: Origin | undefined,
   methods: number,
+  stale: boolean,
 ): PlanItem {
   return {
     change: change.change,
     name: change.name,
-    detail: changeDetail(change, origin, methods),
+    detail: changeDetail(change, origin, methods, stale),
   };
 }
 
@@ -226,6 +273,7 @@ function changeDetail(
   change: Change,
   origin: Origin | undefined,
   methods: number,
+  stale: boolean,
 ): Text {
   const kind = t.detail(change.kind);
   switch (change.change) {
@@ -241,7 +289,11 @@ function changeDetail(
       return [
         kind,
         t.detail(
-          change.kind === "schema" ? "nothing uses it now" : "not chosen",
+          change.kind === "schema"
+            ? "nothing uses it now"
+            : stale
+              ? "no code found"
+              : "not chosen",
         ),
       ];
     case "changed": {

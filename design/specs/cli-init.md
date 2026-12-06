@@ -49,7 +49,7 @@ Line by line, where the board leaves a choice open:
 
 - **Header tagline:** `describe this app so other apps can use it`, as on the board.
 - **Detected:** the subject is the framework and its **major** version (`Next.js 15`, `Express 5`). Two frameworks: `Next.js 15 and Express 5`. The detail is the framework's detail (`app router`, none for Express), the language (`TypeScript` or `JavaScript`) and the package manager. It prints before TypeScript loads (ADR-0014 §2). With no framework found (the `E-FRAMEWORK-UNSUPPORTED` case), the subject is the language as an app: `✓ Detected a JavaScript app  npm`.
-- **Found** counts exactly what the actions question offers, by origin, so the line and the list always agree: `2 declared with the SDK`, `3 routes`, `1 server action`, joined as `A, B and C`, zero parts left out. Counts are bold. Nothing found: `✓ Found no routes or server actions  in 0.4s`. The board's `14 routes and 3 server actions` above a 4-item list is sample data that doesn't add up (Known issues).
+- **Found** counts every item the actions question offers, by origin, so its total always equals the number of choices, whether the question is asked or skipped (§3.2): `2 declared with the SDK`, `3 routes`, `1 server action`, `1 only in koopla.json`, in that order, joined as `A, B and C`, zero parts left out. Counts are bold. `only in koopla.json` counts every entry in `koopla.json` that no finder found (§2), so it appears on later runs only: `✓ Found 2 routes, 1 server action and 1 only in koopla.json  in 0.4s`. Nothing found and no such entries: `✓ Found no routes or server actions  in 0.4s`. Nothing found but entries in the file: `✓ Found no routes or server actions, and 3 only in koopla.json  in 0.4s`. Events aren't counted here: their list or question counts them. The board's `14 routes and 3 server actions` above a 4-item list is sample data that doesn't add up (Known issues).
 - **Spinner labels:** `Detecting project`, `Reading koopla.json` (later runs, §3), `Scanning routes and server actions`, `Building schemas from your TypeScript types`, `Adding @koopla/sdk`. Each is replaced by its result line (OUTPUT.md §6).
 - **Origin details** name where each item came from (board note 2):
 
@@ -93,13 +93,30 @@ Line by line, where the board leaves a choice open:
 
 This reproduces the board: `refund_order`, `get_order` and `create_discount` chosen, `list_products` not. Both "no" rows are one keypress away, and `a` selects all.
 
+### 2.1 Later runs, and entries whose code is gone
+
+On a later run, `koopla.json` decides first. The rule, per offered item, for actions and events alike:
+
+| Offered item                                         | Chosen by default    | Row detail            |
+| ---------------------------------------------------- | -------------------- | --------------------- |
+| declared with `app.action` or `app.event`            | yes                  | its origin (§1)       |
+| in `koopla.json`, and a finder found it              | yes                  | its origin            |
+| in `koopla.json`, and no finder found it (**stale**) | no. `--yes` keeps it | `only in koopla.json` |
+| any other candidate                                  | no (it's new, §3.2)  | its origin            |
+
+- **A stale entry** is an action or event the app declares in `koopla.json` that none of init's finders traces back to the code: its route was deleted, its server action renamed, its `app.action` removed. The app now declares something it may not serve, so other apps can call an action that fails, or wait for an event that never comes.
+- **Interactive:** stale entries are offered unchosen, so the question is asked (§3.2), and Enter puts `- refund_order  action · no code found` in the plan (§6.4). The plan's confirm is the last word. Choosing the entry keeps it, and keeps warning.
+- **`--yes`** never removes an entry (ADR-0014 §5), so it is the one answer that doesn't take this default: it keeps every stale entry and prints `W-MANIFEST-STALE` (§9). `--actions` and `--events` decide as usual: a stale name left out is removed, one named is kept and warned about.
+- **When the scan finds nothing at all,** init can't read this app's code, so it can't call anything stale: every entry in `koopla.json` is chosen by default, with the detail `only in koopla.json`, and no warning prints. This keeps a hand-written `koopla.json` in an app init doesn't read from being emptied by Enter.
+- **Init can be wrong:** a finder can miss code that exists (a route built at runtime, say). So no copy says the code was deleted: the row says `only in koopla.json`, the plan `no code found`, the warning `can't find its code`. Choosing the entry keeps it. Init keeps no state, so that choice is asked again on every run, as with a declined route (§3.2).
+
 ## 3. The questions
 
 ### 3.1 Order and shape
 
 All questions come after the scan and before the first write (ADR-0014 §7), in this order: app id (only when needed), actions, events, then the plan's confirm (later runs). Each one is answered by a flag or `--yes` (§5).
 
-**Actions** are always a `choose`, titled `Which of these should other apps be able to call?`. Items are in the order found: finder precedence, then path order. Entries that are only in `koopla.json` come last, in file order. Chosen by default: as ADR-0014 §5's table.
+**Actions** are always a `choose`, titled `Which of these should other apps be able to call?`. Items are in the order found: finder precedence, then path order. Entries that are only in `koopla.json` come last, in file order. Chosen by default: as §2 and §2.1.
 
 **Events:**
 
@@ -117,7 +134,7 @@ The board's title line, `Events · found in your webhook handlers and database w
 
 ### 3.2 Later runs ask only when there is something to decide
 
-On a later run a question is asked only when it offers an item that isn't in `koopla.json` and isn't declared through the SDK, so at least one item defaults to not chosen. Otherwise every item defaults to chosen, the answer is already known, and the question is skipped without a line. So re-running in an app with nothing new goes straight to the build.
+On a later run a question is asked only when at least one item defaults to not chosen (§2.1): an item that isn't in `koopla.json` and isn't declared through the SDK, or a stale entry. Otherwise every item defaults to chosen, the answer is already known, and the question is skipped without a line. So re-running in an app with nothing new goes straight to the build.
 
 Init keeps no state (ADR-0014 §5), so it can't tell a new route from one you declined last time. A declined route is offered again on every run, not chosen, and Enter keeps it out. That costs one Enter, and it is how a declined route can be added later.
 
@@ -193,14 +210,14 @@ The kit's catalogue summary for `W-SCHEMA-ANY` already reads "A schema accepts a
 
 The ADR's names stay. They are what the user sees in `koopla.json` (`--app`, `--actions`, `--events`) or what other tools use (`--dry-run`, `--no-install`, as in npm and create-next-app).
 
-| Flag                | Answers                                                              | Notes                                                                                                         |
-| ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `--actions <names>` | the actions question                                                 | comma-separated names. `--actions ""` chooses none. Any name not offered fails with `E-BAD-ARGUMENT` (exit 2) |
-| `--events <names>`  | the events question, whatever its shape (§3.1)                       | as `--actions`                                                                                                |
-| `--app <id>`        | the app id, when asked                                               | invalid: `E-BAD-ARGUMENT`. Ignored on a later run, where `koopla.json`'s `app` stands                         |
-| `--dry-run`         | the plan's confirm: nothing is written, and the SDK isn't added (§7) | the questions are still asked, or answered by flags and `--yes`                                               |
-| `--no-install`      | skips adding `@koopla/sdk`                                           | the add command becomes Next step 1                                                                           |
-| `--yes`             | every question with its default, the plan's confirm with yes         | global. Never removes an entry or adds an endpoint the code doesn't declare (ADR-0014 §5)                     |
+| Flag                | Answers                                                              | Notes                                                                                                                           |
+| ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `--actions <names>` | the actions question                                                 | comma-separated names. `--actions ""` chooses none. Any name not offered fails with `E-BAD-ARGUMENT` (exit 2)                   |
+| `--events <names>`  | the events question, whatever its shape (§3.1)                       | as `--actions`                                                                                                                  |
+| `--app <id>`        | the app id, when asked                                               | invalid: `E-BAD-ARGUMENT`. Ignored on a later run, where `koopla.json`'s `app` stands                                           |
+| `--dry-run`         | the plan's confirm: nothing is written, and the SDK isn't added (§7) | the questions are still asked, or answered by flags and `--yes`                                                                 |
+| `--no-install`      | skips adding `@koopla/sdk`                                           | the add command becomes Next step 1                                                                                             |
+| `--yes`             | every question with its default, the plan's confirm with yes         | global. Never removes an entry or adds an endpoint the code doesn't declare (ADR-0014 §5). Keeps stale entries and warns (§2.1) |
 
 The `E-BAD-ARGUMENT` for an unknown name lists what was offered in its `why`, so the fix is in the error: `--actions names refund, which isn't one of the choices` · why: `The choices are refund_order, get_order, list_products and create_discount.`
 
@@ -269,13 +286,13 @@ Docs koopla.dev/docs/cli/init · the app publishes it the next time it connects
 - **The plan** is the kit's plan block (OUTPUT.md §9.5), laid out as on the "koopla rules apply" board: only the word `Plan` bold at indent 2, then `for koopla.json · shop@0.1.0` dim (the board's `{w}Plan{/} {d}for hub.local · main@4f2a91c{/}`), items at indent 2, a blank line, the dim summary.
 - **Items, in this order:** added, changed, removed (as on the rules board). Within each: actions, events, schemas, then files, then each in document order. The name column follows OUTPUT.md §8 (aligned, capped at 32).
 
-  | Item               | `+` added                                                      | `~` changed                                     | `-` removed                    |
-  | ------------------ | -------------------------------------------------------------- | ----------------------------------------------- | ------------------------------ |
-  | action             | `action · POST /api/orders`                                    | what changed (below)                            | `action · not chosen`          |
-  | event              | `event · lib/refunds.ts:42`                                    | what changed                                    | `event · not chosen`           |
-  | entry in `schemas` | `schema · used by get_order.output`                            | `schema · ` and what changed                    | `schema · nothing uses it now` |
-  | `AGENTS.md`        | `creates it with the koopla block`, or `adds the koopla block` | `the koopla block · new text from koopla 0.2.0` | never                          |
-  | `@koopla/sdk`      | `pnpm add @koopla/sdk`                                         | never                                           | never                          |
+  | Item               | `+` added                                                      | `~` changed                                     | `-` removed                                                   |
+  | ------------------ | -------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
+  | action             | `action · POST /api/orders`                                    | what changed (below)                            | `action · not chosen`. Stale (§2.1): `action · no code found` |
+  | event              | `event · lib/refunds.ts:42`                                    | what changed                                    | `event · not chosen`. Stale: `event · no code found`          |
+  | entry in `schemas` | `schema · used by get_order.output`                            | `schema · ` and what changed                    | `schema · nothing uses it now`                                |
+  | `AGENTS.md`        | `creates it with the koopla block`, or `adds the koopla block` | `the koopla block · new text from koopla 0.2.0` | never                                                         |
+  | `@koopla/sdk`      | `pnpm add @koopla/sdk`                                         | never                                           | never                                                         |
 
 - **What changed,** relative to the entry, at most two items joined by `·`, then `+3 more`. The JSON `changes` list has all of them, and `git diff` shows the rest after the write.
 
@@ -344,6 +361,66 @@ A later run prints everything up to the plan and its `W-VERSION-UNCHANGED`, then
 - **Nothing to change** prints §6.2 as is: the dry run changes nothing there.
 - No SDK is added. If it would be, the plan lists `+ @koopla/sdk`.
 - Exit 0. JSON: `"dry_run": true`, every file `unchanged`, and `changes` as the plan.
+
+### 6.4 An entry whose code is gone
+
+The `next-shop` fixture after the first run of §1, with the refund route deleted. Interactive:
+
+```text
+✓ Detected Next.js 15  app router · TypeScript · pnpm
+✓ Read koopla.json  shop@0.1.0 · 3 actions · 2 events
+✓ Found 2 routes, 1 server action and 1 only in koopla.json  in 0.4s
+
+Which of these should other apps be able to call?
+  ◉ get_order          GET /api/orders/[id]
+  ◯ list_products      GET /api/products
+  ◉ create_discount    server action · lib/discounts.ts
+  ◯ refund_order       only in koopla.json
+  space to toggle · a for all · enter to confirm
+› 2 of 4 selected ✓
+
+✓ Built 4 schemas
+
+  Plan for koopla.json · shop@0.1.0
+
+  - refund_order    action · no code found
+  - Refund          schema · nothing uses it now
+
+  2 to remove · 8 unchanged
+
+! koopla.json changes, and version is still 0.1.0
+    If a hub already has 0.1.0, bump version: a major bump if it breaks callers.
+
+› Write these changes? (Y/n) yes
+
+✓ updated koopla.json     2 removed
+
+Docs koopla.dev/docs/cli/init · the app publishes it the next time it connects
+```
+
+The same app with `--yes`:
+
+```text
+✓ Detected Next.js 15  app router · TypeScript · pnpm
+✓ Read koopla.json  shop@0.1.0 · 3 actions · 2 events
+✓ Found 2 routes, 1 server action and 1 only in koopla.json  in 0.4s
+
+› Which of these should other apps be able to call? 3 of 4 selected ✓
+
+✓ Built 5 schemas
+
+✓ koopla.json is up to date  3 actions · 2 events · 5 schemas
+✓ AGENTS.md is up to date
+
+! koopla.json keeps refund_order, and init can't find its code
+    Remove it with npx koopla init, or restore its code.
+
+Docs koopla.dev/docs/cli/init · add --json for machine-readable output
+```
+
+- Found counts 4, and the question offers 4: the stale entry is counted as `only in koopla.json` (§1).
+- `--yes` answers the actions question with the defaults except the stale entry, which it keeps (§2.1). The question is answered rather than skipped because `list_products` is new and unchosen (§3.2), so its answered line prints. The kept entry keeps its schemas, so the counts don't move. In the interactive run, removing `refund_order` leaves its `Refund` schema unused, so the plan removes that too. If `--yes` also has changes to write, the plan and its confirm print as in §6.1, without a `-` line for the entry, and the warning prints after `updated koopla.json`.
+- A stale event works the same way, offered last in the events question with the same detail, and planned as `- order.shipped  event · no code found`.
 
 ## 7. JSON
 
@@ -470,14 +547,49 @@ The output shown is its last 5 non-empty lines, dim, at indent 4, cleaned as unt
 
 Each warning is one line, and a fix line at indent 4 in default fg when the fix isn't in the line itself (§4). None changes the exit code.
 
-| Code                  | Where it prints                        | Copy                                                                                                                                                                                                                                                                                                                   |
-| --------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `W-SCHEMA-ANY`        | under `Built`, one per gap             | §4                                                                                                                                                                                                                                                                                                                     |
-| `W-VERSION-UNCHANGED` | after the plan                         | `! koopla.json changes, and version is still 0.1.0` / `If a hub already has 0.1.0, bump version: a major bump if it breaks callers.`                                                                                                                                                                                   |
-| `W-MANIFEST-MISMATCH` | after the write lines                  | `! koopla.json names 2 things your code doesn't declare  list_products · order.shipped` / `Serve them with @koopla/sdk, or connect() fails. AGENTS.md says how.` The other way round: `! your code declares 1 thing koopla.json leaves out  refund` / `Choose it here or remove it from the code, or connect() fails.` |
-| `W-AGENTS-MD-MARKERS` | in place of the `AGENTS.md` write line | `! left AGENTS.md alone  its koopla markers don't pair up` / `Keep one <!-- koopla:begin --> and one <!-- koopla:end -->, or delete both.`                                                                                                                                                                             |
+| Code                  | Where it prints                                     | Copy                                                                                                                                                                                                                                                                                                                   |
+| --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `W-SCHEMA-ANY`        | under `Built`, one per gap                          | §4                                                                                                                                                                                                                                                                                                                     |
+| `W-VERSION-UNCHANGED` | after the plan                                      | `! koopla.json changes, and version is still 0.1.0` / `If a hub already has 0.1.0, bump version: a major bump if it breaks callers.`                                                                                                                                                                                   |
+| `W-MANIFEST-MISMATCH` | after the write lines                               | `! koopla.json names 2 things your code doesn't declare  list_products · order.shipped` / `Serve them with @koopla/sdk, or connect() fails. AGENTS.md says how.` The other way round: `! your code declares 1 thing koopla.json leaves out  refund` / `Choose it here or remove it from the code, or connect() fails.` |
+| `W-MANIFEST-STALE`    | after the write lines, before `W-MANIFEST-MISMATCH` | `! koopla.json keeps refund_order, and init can't find its code` / `Remove it with npx koopla init, or restore its code.` Several: one line each, then `Remove them with npx koopla init, or restore their code.` once                                                                                                 |
+| `W-AGENTS-MD-MARKERS` | in place of the `AGENTS.md` write line              | `! left AGENTS.md alone  its koopla markers don't pair up` / `Keep one <!-- koopla:begin --> and one <!-- koopla:end -->, or delete both.`                                                                                                                                                                             |
 
 The names in `W-MANIFEST-MISMATCH`'s detail are dropped from the end at narrow widths, as any detail is. Its JSON has every name in `details.only_in_manifest` and `details.only_in_code`.
+
+### 9.1 `W-MANIFEST-STALE`
+
+It prints for every stale entry (§2.1) that the written `koopla.json` still has: kept by `--yes`, chosen in the question, or named in `--actions` or `--events`. An entry the run removes isn't warned about: the plan's `-` line already says it. "After the write lines" means after `updated koopla.json` or `koopla.json is up to date`. A dry run prints it after the plan's summary, before `W-VERSION-UNCHANGED`, for the entries the plan keeps.
+
+```text
+! koopla.json keeps refund_order, and init can't find its code
+! koopla.json keeps order.shipped, and init can't find its code
+    Remove them with npx koopla init, or restore their code.
+```
+
+- **The line:** `!` yellow, the name bold, the rest default fg. No detail. The name is the subject, so it is never dropped. A name too long for the line wraps as OUTPUT.md §8 sets.
+- **The fix line** prints once, after the last entry, in default fg at indent 4 with `npx koopla init` green: it's the command that offers the removal (§2.1).
+- **No double warning:** a stale entry is left out of `W-MANIFEST-MISMATCH`'s `koopla.json names …` line and its `details.only_in_manifest`. Both would say the code lacks it, and this one says what to do.
+- **Plain:**
+
+  ```text
+  warn  koopla.json keeps refund_order, and init can't find its code
+        Remove it with npx koopla init, or restore its code.
+  ```
+
+- **JSON,** one entry per stale entry in `warnings`. As everywhere in JSON, the command is `koopla init`, without `npx`:
+
+  ```json
+  {
+    "code": "W-MANIFEST-STALE",
+    "at": "/actions/refund_order",
+    "message": "koopla.json keeps refund_order, and init can't find its code. Remove it with koopla init, or restore its code.",
+    "kind": "action",
+    "name": "refund_order"
+  }
+  ```
+
+- **Catalogue summary:** "koopla.json declares an action or event init can't find in the code, so other apps may rely on something this app no longer serves."
 
 **CLAUDE.md without `@AGENTS.md`** isn't a warning: a dim note at indent 2 under the AGENTS.md line, `Claude Code reads CLAUDE.md, which doesn't import AGENTS.md · add @AGENTS.md to it`. Init never edits CLAUDE.md (ADR-0014 §6).
 
@@ -524,4 +636,4 @@ Declare every action and event in `koopla.json` in code, with the same name. The
 
 ADR-0014 §9 lists the command tests. Each state below gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/init.<state>.<mode>.txt`, and the Designer reviews the pretty ones against this spec and the board:
 
-`first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `sixty-routes` (§3.4), and one per error of §8.
+`first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `stale-entry` (§6.4, interactive, the plan's `-` line), `stale-entry-yes` (§6.4, `--yes`), `sixty-routes` (§3.4), and one per error of §8. In every snapshot, Found's total equals the number of actions offered (§1).

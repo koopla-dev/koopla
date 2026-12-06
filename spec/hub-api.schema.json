@@ -705,7 +705,7 @@
     "Traffic": {
       "description": "GET /api/v1/traffic: the calls of every app and of the whole hub, computed from the call log at at. Every window ends at at.",
       "type": "object",
-      "required": ["at", "hub", "apps"],
+      "required": ["at", "hub", "apps", "rules"],
       "additionalProperties": false,
       "properties": {
         "at": {
@@ -732,6 +732,80 @@
           "items": {
             "$ref": "#/$defs/AppTraffic"
           }
+        },
+        "rules": {
+          "description": "Every rule of the active set, ordered by id. Empty when no set was applied.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleTraffic"
+          }
+        }
+      }
+    },
+    "RuleTraffic": {
+      "description": "One active rule's calls, from the log's rule column.",
+      "type": "object",
+      "required": ["rule", "callsPerMinute", "lastCall"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "callsPerMinute": {
+          "$ref": "#/$defs/AppTraffic/properties/callsPerMinute"
+        },
+        "lastCall": {
+          "description": "The rule's newest attempt, or null when the log, which keeps 7 days, has none.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/RuleCall"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "RuleCall": {
+      "description": "The newest attempt of a rule's calls.",
+      "type": "object",
+      "required": ["outcome", "at", "durationMs", "retrying"],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "description": "How the attempt ended: any outcome of README §7.",
+          "enum": [
+            "ok",
+            "app_error",
+            "output_invalid",
+            "bad_response",
+            "timeout",
+            "interrupted",
+            "unreachable",
+            "input_invalid",
+            "refused"
+          ]
+        },
+        "at": {
+          "description": "When the attempt started.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "durationMs": {
+          "description": "How long the attempt took, or null when nothing was sent (input_invalid, refused).",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retrying": {
+          "description": "Whether the attempt's delivery will be attempted again: it waits for its next attempt or has one in flight.",
+          "type": "boolean"
         }
       }
     },

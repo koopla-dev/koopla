@@ -3,10 +3,7 @@
     {d}pair{/} {d}publishes{/} {d}this{/} {d}app's{/} {d}koopla.json,{/} {d}so{/} {d}it{/} {d}has{/} {d}to{/} {d}be{/} {d}valid.{/} {d}Nothing{/} {d}was{/}
     {d}sent.{/}
 
-    {d}·{/} /version  must match pattern
-      "^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*
-[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-
-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$"
+    {d}·{/} /version  must be a semver version, such as 1.2.0
 
     {w}Try{/}
     {d}·{/} fix it, then: {g}npx koopla pair{/}

@@ -39,6 +39,9 @@ make check                                # before you push
 
 - A contract change is one PR that keeps the schema, the README prose, the fixtures, both checkers and the generated types in agreement. A new error code also goes into the code tables in ADR-0004 §1 and `fixtures/README.md`.
 - The Go and TypeScript checkers report the same `code` and `at` for every fixture. Run both conformance suites.
+- Every `pattern` in `manifest.schema.json` has a plain message in `manifest.patterns.json`, keyed by the pointer of its subschema, so neither checker shows a person a regular expression. Go reads it as `spec.ManifestPatterns`, TypeScript through `src/patterns.ts`. `test/patterns.test.ts` fails when one is missing or a key names no pattern; the Go checker panics on such a key.
+- Every rule on a name under `propertyNames` (a `pattern`, `minLength` or `maxLength`) has a plain message, so a bad name never shows just "property name must be valid". Length messages read the limit from the schema: `nameLengthMessages` in `src/problems.ts` and `characters` in `validate/problems.go`. `test/patterns.test.ts` fails when a name gets a rule without one.
+- `testdata/plain-messages.json` holds every plain-message problem of every invalid manifest fixture: patterns and name length limits. After changing a fixture or a message, regenerate it with `go test ./spec/validate -run TestPlainMessagesMatchTypeScript -update`; `test/patterns.test.ts` then fails if the TypeScript checker disagrees.
 - Every `json` block in `README.md` follows a `<!-- fixture: <path> -->` comment and equals that fixture; `spec_test.go` checks it.
 - Spec 0.1 is a draft and changes in place until the P3 release ([ADR-0003 §2](../docs/adr/0003-spec-layout-versioning-and-consumption.md#2-versioning)).
 

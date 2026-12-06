@@ -1,0 +1,10 @@
+--- stdout
+ok    koopla.json is up to date
+
+warn  koopla.json keeps refund_order, and init can't find its code
+warn  koopla.json keeps order.shipped, and init can't find its code
+      Remove them with koopla init, or restore their code.
+--- stderr
+(nothing)
+
+[exit 0]

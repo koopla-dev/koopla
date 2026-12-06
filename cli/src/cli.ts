@@ -85,6 +85,7 @@ export async function run(
       version,
       exec: host.exec,
       fetch: host.fetch,
+      yes: globals.yes,
     });
     if (host.signal.aborted) return cancelled(signalOf(host.signal));
     return finish(host, modes, session, outcome);

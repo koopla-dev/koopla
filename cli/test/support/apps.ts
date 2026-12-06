@@ -56,6 +56,11 @@ export function write(app: string, path: string, text: string): void {
   writeFileSync(join(app, path), text);
 }
 
+/** Deletes a file or folder in an app. */
+export function remove(app: string, path: string): void {
+  rmSync(join(app, path), { recursive: true });
+}
+
 export function read(app: string, path: string): string {
   return readFileSync(join(app, path), "utf8");
 }

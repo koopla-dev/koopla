@@ -29,7 +29,10 @@ const okTraffic = `{"at": "2026-12-06T15:20:15.091Z",
 		"lastFailure": {"action": "add_row", "outcome": "output_invalid", "at": "2026-12-06T15:18:02.410Z"},
 		"lastCallAt": "2026-12-06T15:18:02.410Z"},
 		{"app": "notes", "callsPerMinute": 0, "lastHour": {"bucketSeconds": 300, "counts": [0]}, "failingCalls": 0,
-		"lastFailure": null, "lastCallAt": null}]}`
+		"lastFailure": null, "lastCallAt": null}],
+	"rules": [{"rule": "invoice-on-order", "callsPerMinute": 0.2,
+		"lastCall": {"outcome": "refused", "at": "2026-12-06T15:18:02.410Z", "durationMs": null, "retrying": true}},
+		{"rule": "quiet", "callsPerMinute": 0, "lastCall": null}]}`
 
 // okPairingHead is a Pairing without its rules, and okPairing adds a
 // broken rule.
@@ -117,6 +120,11 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			name: "ok as a failure",
 			def:  "Traffic",
 			doc:  strings.Replace(okTraffic, `"outcome": "output_invalid"`, `"outcome": "ok"`, 1),
+		},
+		{
+			name: "a rule's last call with a negative duration",
+			def:  "Traffic",
+			doc:  strings.Replace(okTraffic, `"durationMs": null`, `"durationMs": -1`, 1),
 		},
 		{
 			name: "unknown topic",

@@ -1,6 +1,8 @@
 // koopla init in every state of spec cli-init §11, each in pretty, no-color
 // and json (ADR-0006 §9). The Designer reviews the pretty snapshots against
 // the init artboard and the spec.
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { init } from "../../src/commands/init/index.js";
 import { checkDocument } from "../../src/manifest/index.js";
@@ -11,6 +13,7 @@ import {
   edit,
   editPackage,
   read,
+  remove,
   runInit,
   tempDir,
   write,
@@ -23,6 +26,8 @@ import {
 } from "../support/modes.js";
 
 const DOWN = "\u001b[B";
+const REFUND_ROUTE = "app/api/orders/[id]/refund/route.ts";
+const STRIPE_ROUTE = "app/api/stripe/route.ts";
 const npx = { npm_command: "exec" };
 /** Enter on the actions list, then yes to the events. */
 const FIRST_RUN_ANSWERS = ["\r", "\r"];
@@ -75,6 +80,17 @@ async function initialised(
   // As if the SDK had been added.
   addSdk(app);
   return app;
+}
+
+/** The actions and events in an app's koopla.json. */
+function manifestOf(app: string): {
+  actions: Record<string, unknown>;
+  events: Record<string, unknown>;
+} {
+  return JSON.parse(read(app, "koopla.json")) as {
+    actions: Record<string, unknown>;
+    events: Record<string, unknown>;
+  };
 }
 
 afterAll(cleanApps);
@@ -336,6 +352,178 @@ describe("koopla init: later runs", () => {
       files: { "koopla.json": "unchanged", "AGENTS.md": "unchanged" },
       changes: [],
     });
+  });
+});
+
+describe("koopla init: entries whose code is gone (spec cli-init §2.1)", () => {
+  let gone: string;
+
+  beforeAll(async () => {
+    // The first run of §1, then the refund route is deleted.
+    gone = await initialised("next-shop");
+    remove(gone, REFUND_ROUTE);
+  });
+
+  it("stale-entry: offered unchosen, and the plan removes it", async () => {
+    const apps: string[] = [];
+    await state("stale-entry", {
+      app: () => {
+        const app = copyApp(gone);
+        apps.push(app);
+        return app;
+      },
+      answers: ["\r", "\r"],
+      json: ["--actions", "get_order,create_discount", "--yes"],
+    });
+    for (const app of apps)
+      expect(Object.keys(manifestOf(app).actions)).toEqual([
+        "get_order",
+        "create_discount",
+      ]);
+  });
+
+  it("stale-entry-yes: --yes keeps it and warns", async () => {
+    const app = copyApp(gone);
+    const before = read(app, "koopla.json");
+    await state("stale-entry-yes", {
+      app: () => app,
+      argv: ["--yes"],
+    });
+    expect(read(app, "koopla.json")).toBe(before);
+  });
+
+  it("--actions naming a stale entry keeps it, and warns", async () => {
+    const app = copyApp(gone);
+    const { exit, host } = await capture(
+      ["init", "--actions", "get_order,create_discount,refund_order", "--yes"],
+      "json",
+      { commands: [init], cwd: () => app },
+    );
+    expect(exit).toBe(0);
+    const out = JSON.parse(host.text("stdout")) as {
+      warnings: { code: string }[];
+    };
+    expect(out.warnings).toEqual([
+      {
+        code: "W-MANIFEST-STALE",
+        at: "/actions/refund_order",
+        message:
+          "koopla.json keeps refund_order, and init can't find its code. Remove it with koopla init, or restore its code.",
+        kind: "action",
+        name: "refund_order",
+      },
+    ]);
+    expect(Object.keys(manifestOf(app).actions)).toContain("refund_order");
+  });
+
+  it("a dry run warns about what its plan keeps, before the version", async () => {
+    const app = copyApp(gone);
+    const before = read(app, "koopla.json");
+    const { exit, host } = await capture(
+      ["init", "--dry-run", "--actions", "get_order,refund_order"],
+      "no-color",
+      { commands: [init], cwd: () => app, env: npx },
+    );
+    expect(exit).toBe(0);
+    const out = host.text("stdout");
+    const order = [
+      "del   create_discount",
+      "warn  koopla.json keeps refund_order, and init can't find its code",
+      "      Remove it with npx koopla init, or restore its code.",
+      "warn  koopla.json changes, and version is still 0.1.0",
+      "Dry run, nothing written",
+    ].map((line) => out.indexOf(line));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(read(app, "koopla.json")).toBe(before);
+  });
+
+  it("a stale event too: one line each, and one fix line", async () => {
+    const template = copyApp(gone);
+    remove(template, STRIPE_ROUTE);
+    const { exit, host } = await capture(["init", "--yes"], "no-color", {
+      commands: [init],
+      cwd: () => copyApp(template),
+      env: npx,
+    });
+    expect(exit).toBe(0);
+    expect(host.text("stdout")).toContain(
+      [
+        "warn  koopla.json keeps refund_order, and init can't find its code",
+        "warn  koopla.json keeps order.paid, and init can't find its code",
+        "      Remove them with npx koopla init, or restore their code.",
+      ].join("\n"),
+    );
+    // Interactive, the stale event is offered unchosen, last.
+    const asked = await capture(["init", "--dry-run"], "no-color", {
+      commands: [init],
+      cwd: () => copyApp(template),
+      env: npx,
+      answers: ["\r", "\r"],
+    });
+    expect(asked.exit).toBe(0);
+    expect(asked.host.text("stdout")).toMatch(
+      /del +order\.paid +event, no code found/u,
+    );
+  });
+
+  it("a scan that finds nothing calls nothing stale", async () => {
+    // init can't read this app's code: Enter must not empty koopla.json.
+    const template = copyApp(gone);
+    remove(template, "app");
+    remove(template, "lib");
+    const app = copyApp(template);
+    const before = read(app, "koopla.json");
+    const { exit, host } = await capture(["init"], "json", {
+      commands: [init],
+      cwd: () => app,
+    });
+    expect(exit).toBe(0);
+    expect(JSON.parse(host.text("stdout"))).toMatchObject({
+      files: { "koopla.json": "unchanged" },
+      changes: [],
+      warnings: [],
+    });
+    expect(read(app, "koopla.json")).toBe(before);
+    const shown = await capture(["init"], "no-color", {
+      commands: [init],
+      cwd: () => app,
+      env: npx,
+    });
+    expect(shown.host.text("stdout")).toContain(
+      "Found no routes or server actions, and 3 only in koopla.json",
+    );
+  });
+});
+
+describe("koopla init: Found counts the choices (spec cli-init §1)", () => {
+  const dir = fileURLToPath(
+    new URL("../__snapshots__/commands/", import.meta.url),
+  );
+  const question = "Which of these should other apps be able to call?";
+  /** The snapshots that answer the actions question, and its choices. */
+  const asked = readdirSync(dir)
+    .filter((name) => /^init\..*\.(?:no-color|piped)\.txt$/u.test(name))
+    .map((name) => {
+      const text = readFileSync(`${dir}${name}`, "utf8");
+      const at = text.indexOf(question);
+      const choices =
+        at < 0 ? undefined : / \d+ of (\d+) selected/u.exec(text.slice(at));
+      return [name, text, choices?.[1]] as const;
+    })
+    .filter(([, , choices]) => choices !== undefined);
+
+  it("reads the snapshots that ask the actions question", () => {
+    expect(asked.length).toBeGreaterThan(10);
+  });
+
+  it.each(asked)("%s", (_, text, choices) => {
+    const found = / Found (.*?) {2}in /u.exec(text)?.[1] ?? "";
+    const total = [...found.matchAll(/\d+/gu)].reduce(
+      (sum, [n]) => sum + Number(n),
+      0,
+    );
+    expect(String(total)).toBe(choices);
   });
 });
 

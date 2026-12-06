@@ -275,6 +275,7 @@ export interface Context<F extends FlagSpecs> {
   readonly exec: Exec; // runs a program, such as the package manager (ADR-0014 §7)
   readonly fetch: Fetch; // the WHATWG fetch, handed only to the hub client (ADR-0016 §1)
   readonly version: string; // the CLI's version, such as for a generated file's "new text from koopla 0.2.0"
+  readonly yes: boolean; // --yes was given. Prompts answer it themselves; a command reads it only where --yes's answer isn't the default (ADR-0014 §5)
 }
 
 export function done<R extends Result>(result: R): Outcome<R>; // exit 0

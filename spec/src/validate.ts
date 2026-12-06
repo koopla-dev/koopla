@@ -16,6 +16,7 @@ import manifestSchema from "../manifest.schema.json" with { type: "json" };
 import ruleSchema from "../rule.schema.json" with { type: "json" };
 import { manifestChecks, manifestSchemas } from "./checks.js";
 import { pointer } from "./jsonpointer.js";
+import { manifestPatterns } from "./patterns.js";
 import {
   Code,
   schemaProblems,
@@ -77,7 +78,7 @@ export function checkManifest(doc: unknown): ManifestCheck {
   });
 
   if (!schemas.manifest(doc)) {
-    return fail(schemaProblems(schemas.manifest.errors));
+    return fail(schemaProblems(schemas.manifest.errors, manifestPatterns));
   }
   const manifest = doc as Record<string, unknown>; // the schema requires an object
   const problems = manifestChecks(manifest);

@@ -3,6 +3,7 @@ package validate
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -16,8 +17,9 @@ import (
 var printer = message.NewPrinter(language.English)
 
 // schemaProblems turns the validator's error tree into problems by the rules
-// of ADR-0004 §1. err is the result of (*jsonschema.Schema).Validate.
-func schemaProblems(err error) []Problem {
+// of ADR-0004 §1. err is the result of (*jsonschema.Schema).Validate. A failed
+// pattern that patterns holds gets its plain message; patterns may be nil.
+func schemaProblems(err error, patterns patternMessages) []Problem {
 	if err == nil {
 		return nil
 	}
@@ -26,11 +28,11 @@ func schemaProblems(err error) []Problem {
 		return []Problem{{Code: CodeSchema, At: "", Message: err.Error()}}
 	}
 	var problems []Problem
-	collect(verr, &problems)
+	collect(verr, patterns, &problems)
 	return problems
 }
 
-func collect(e *jsonschema.ValidationError, problems *[]Problem) {
+func collect(e *jsonschema.ValidationError, patterns patternMessages, problems *[]Problem) {
 	at := jsonpointer.New(e.InstanceLocation...)
 	add := func(at, msg string) {
 		*problems = append(*problems, Problem{Code: CodeSchema, At: at, Message: msg})
@@ -45,23 +47,72 @@ func collect(e *jsonschema.ValidationError, problems *[]Problem) {
 			add(at, e.ErrorKind.LocalizedString(printer))
 		}
 		for _, c := range e.Causes {
-			collect(c, problems)
+			collect(c, patterns, problems)
 		}
 	case *kind.AdditionalProperties:
 		for _, name := range k.Properties {
 			add(at+jsonpointer.New(name), fmt.Sprintf("%q is not allowed", name))
 		}
 	case *kind.PropertyNames:
-		add(propertyNameAt(e.SchemaURL, k.Property), e.ErrorKind.LocalizedString(printer))
+		// A name that breaks propertyNames is one problem, at the member. When
+		// the name breaks rules with plain messages, such as a length limit or
+		// a pattern, those messages are the problem's.
+		msg := plainName(e.Causes, patterns)
+		if msg == "" {
+			msg = e.ErrorKind.LocalizedString(printer)
+		}
+		add(propertyNameAt(e.SchemaURL, k.Property), msg)
+	case *kind.Pattern:
+		msg, ok := patterns[k.Want]
+		if !ok {
+			msg = e.ErrorKind.LocalizedString(printer)
+		}
+		add(at, msg)
 	default:
 		// A keyword that failed. contains and minContains also hold the
 		// failures of the keyword inside them on each item, which are
 		// problems too.
 		add(at, e.ErrorKind.LocalizedString(printer))
 		for _, c := range e.Causes {
-			collect(c, problems)
+			collect(c, patterns, problems)
 		}
 	}
+}
+
+// plainName joins the plain messages of the rules a name broke inside
+// propertyNames, at any depth, such as through the $ref to $defs/actionName.
+// They come in the order the TypeScript checker gives them, Ajv's: length
+// limits, then the pattern. It returns "" when no broken rule has one.
+func plainName(causes []*jsonschema.ValidationError, patterns patternMessages) string {
+	var lengths, pattern []string
+	var walk func([]*jsonschema.ValidationError)
+	walk = func(causes []*jsonschema.ValidationError) {
+		for _, c := range causes {
+			switch k := c.ErrorKind.(type) {
+			case *kind.MaxLength:
+				lengths = append(lengths, "must be at most "+characters(k.Want))
+			case *kind.MinLength:
+				lengths = append(lengths, "must be at least "+characters(k.Want))
+			case *kind.Pattern:
+				if msg, ok := patterns[k.Want]; ok {
+					pattern = append(pattern, msg)
+				}
+			}
+			walk(c.Causes)
+		}
+	}
+	walk(causes)
+	return strings.Join(append(lengths, pattern...), "; ")
+}
+
+// characters says a name's length limit, which the validator read from the
+// schema, so no number is copied here. nameLengthMessages in src/problems.ts
+// words it the same; the golden test in patterns_test.go compares them.
+func characters(n int) string {
+	if n == 1 {
+		return "1 character"
+	}
+	return strconv.Itoa(n) + " characters"
 }
 
 // propertyNameAt works out where a propertyNames failure is.

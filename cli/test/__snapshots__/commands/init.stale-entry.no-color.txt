@@ -1,0 +1,35 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Next.js 16  app router, TypeScript, pnpm
+ok    Read koopla.json  shop@0.1.0, 3 actions, 2 events
+ok    Found 2 routes, 1 server action and 1 only in koopla.json  in <0.1s
+
+
+ok    Built 4 schemas
+
+  Plan for koopla.json, shop@0.1.0
+
+  del   refund_order    action, no code found
+  del   Refund          schema, nothing uses it now
+
+  2 to remove, 8 unchanged
+
+warn  koopla.json changes, and version is still 0.1.0
+      If a hub already has 0.1.0, bump version: a major bump if it breaks callers.
+
+
+ok    updated koopla.json     2 removed
+
+Docs koopla.dev/docs/cli/init, the app publishes it the next time it connects
+--- stderr
+Which of these should other apps be able to call?
+      [x] get_order          GET /api/orders/[id]
+      [ ] list_products      GET /api/products
+      [x] create_discount    server action, lib/discounts.ts
+      [ ] refund_order       only in koopla.json
+      space to toggle, a for all, enter to confirm
+ask   2 of 4 selected ok
+ask   Write these changes? (Y/n) yes
+
+[exit 0]

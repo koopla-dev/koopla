@@ -88,7 +88,7 @@ func NewTraffic(store Store, now func() time.Time) *Traffic
 func (t *Traffic) Read(ctx context.Context, who domain.Principal) (domain.Traffic, error)
 ```
 
-`domain.ComputeTraffic(now, apps, activity, failing, lastCalls)` is pure, so every window boundary can be tested without a store. `ReadTx` gains:
+`domain.ComputeTraffic(now, apps, activity, failing, lastCalls, rules)` is pure (BORG-446 added `rules`, §9), so every window boundary can be tested without a store. `ReadTx` gains:
 
 ```go
 // CallActivity counts attempts per app and minute that started at or after since.
@@ -253,8 +253,30 @@ Its read model is settled here, so it needs no ADR of its own:
   - For app X, the rules whose `call` names X come from apps that send to X.
   - The rules whose `on` names X are calls X makes.
 - **The numbers per rule** come from `Traffic`, which gains `rules`: each active rule's `callsPerMinute` and `lastCall` (`outcome`, `at`, `durationMs`), read from the log's `rule` column. It adds the index `calls_by_rule ON calls (rule, started_at) WHERE rule IS NOT NULL`.
-- **"↻ retrying"** needs to know whether a delivery is waiting for another attempt. That arrives with BORG-397, as a `retrying` member on `lastCall`.
-- The `rules` topic is BORG-396's.
+- **"↻ retrying"** needs to know whether a delivery is waiting for another attempt. BORG-397 landed first, so `lastCall` carries `retrying` from the start.
+
+As built in BORG-446:
+
+```jsonc
+"rules": [ // every rule of the active set, ordered by id; [] when none was applied
+  {
+    "rule": "invoice-on-order",
+    "callsPerMinute": 12.4, // as for an app, over the rule's attempts only
+    "lastCall": {           // null when the log has none
+      "outcome": "ok",      // any outcome of spec README §7, ok included
+      "at": "2026-12-06T15:20:11.002Z",
+      "durationMs": 59,     // null when nothing was sent: input_invalid, refused
+      "retrying": false,    // its delivery is pending, or sending another attempt
+    },
+  },
+]
+```
+
+- `CallActivity` groups by app, rule and minute, so `domain.CallMinute` gains `Rule` ("" for a call made for no rule) and every rule's rate is a sum of the same minutes as its app's. One read, no new window.
+- `ReadTx` gains `ActiveRuleCalls`: every rule of the highest revision, by id, with its newest attempt (one seek of `calls_by_rule` per rule; ties go to the higher id and attempt, as `domain` orders them) and whether that attempt's delivery is `pending` or `sending`.
+- `domain.ComputeTraffic` takes those rules as its last argument, and `core.Traffic.Read` makes its five reads in one `View`. Migration `0008_calls_by_rule.sql` adds the index.
+- `hub-api.schema.json` gains `RuleTraffic` and `RuleCall`, and `Traffic` requires `rules`.
+- The `rules` topic is BORG-396's. After an apply, the dashboard joins the new set with the traffic it has; a rule traffic doesn't list yet reads as no calls until the next `traffic`.
 
 So the "matches AppsRules" part of BORG-404's "Done when" moves to BORG-446.
 
@@ -265,7 +287,7 @@ The Designer's §7.3 list holds. "Hidden" means not built: no flags, and no code
 | Left out                                                                                | Built by                                        |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | "+ New rule"                                                                            | the Rules page (P2). In P1, rules come from git |
-| Active rules, the Rules panel, the app panel's Rules row, Focus connections, Rule lanes | BORG-446 (§9)                                   |
+| Active rules, the Rules panel, the app panel's Rules row, Focus connections, Rule lanes | BORG-446 (§9), built                            |
 | Overview's Event stream and the large hub's Live events                                 | BORG-405, whose scope now names them            |
 | "See the failing calls" going to `/events?app=…&outcome=failed`                         | BORG-405. Until then it goes to `/apps/{id}`    |
 | CONTRACT, "contract failing", Run contract test, Contract details                       | the contract checks (P2)                        |

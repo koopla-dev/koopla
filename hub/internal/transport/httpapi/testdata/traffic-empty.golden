@@ -71,5 +71,6 @@ Content-Type: application/json
       ]
     }
   },
-  "apps": []
+  "apps": [],
+  "rules": []
 }
