@@ -48,7 +48,7 @@ Docs koopla.dev/docs/quickstart · add --json for machine-readable output
 Line by line, where the board leaves a choice open:
 
 - **Header tagline:** `describe this app so other apps can use it`, as on the board.
-- **Detected:** the subject is the framework and its **major** version (`Next.js 15`, `Express 5`). Two frameworks: `Next.js 15 and Express 5`. The detail is the framework's detail (`app router`, none for Express), the language (`TypeScript` or `JavaScript`) and the package manager. It prints before TypeScript loads (ADR-0014 §2).
+- **Detected:** the subject is the framework and its **major** version (`Next.js 15`, `Express 5`). Two frameworks: `Next.js 15 and Express 5`. The detail is the framework's detail (`app router`, none for Express), the language (`TypeScript` or `JavaScript`) and the package manager. It prints before TypeScript loads (ADR-0014 §2). With no framework found (the `E-FRAMEWORK-UNSUPPORTED` case), the subject is the language as an app: `✓ Detected a JavaScript app  npm`.
 - **Found** counts exactly what the actions question offers, by origin, so the line and the list always agree: `2 declared with the SDK`, `3 routes`, `1 server action`, joined as `A, B and C`, zero parts left out. Counts are bold. Nothing found: `✓ Found no routes or server actions  in 0.4s`. The board's `14 routes and 3 server actions` above a 4-item list is sample data that doesn't add up (Known issues).
 - **Spinner labels:** `Detecting project`, `Reading koopla.json` (later runs, §3), `Scanning routes and server actions`, `Building schemas from your TypeScript types`, `Adding @koopla/sdk`. Each is replaced by its result line (OUTPUT.md §6).
 - **Origin details** name where each item came from (board note 2):
@@ -61,7 +61,7 @@ Line by line, where the board leaves a choice open:
   | database write (events)        | `lib/refunds.ts:42`                     |
   | entry in koopla.json, no match | `only in koopla.json` (later runs only) |
 
-  The method is padded to 4 cells (`GET  /api/…`), as on the board. Paths are relative to the app root with `/`.
+  The method is padded to the longest method in the list, so the paths line up: 4 cells with only `GET`, `POST` and `PUT` (`GET  /api/…`, as on the board), 6 once a `DELETE` is listed. Paths are relative to the app root with `/`.
 
 - **Writes:** the board's three lines, with these verbs and details:
 
@@ -174,18 +174,16 @@ A gap is a type init can't describe. ADR-0014 §4 leaves it open (`{}`, or `{"ty
         It accepts any value for now. Type it in code or set it in koopla.json.
   ```
 
-- **JSON,** one entry per gap in `warnings`:
+- **JSON,** one entry per gap in `warnings`, its facts at the top level as ADR-0006 sets:
 
   ```json
   {
     "code": "W-SCHEMA-ANY",
     "at": "/actions/refund_order/input/properties/reason",
     "message": "refund_order.input.reason is any. It accepts any value for now. Type it in code or set it in koopla.json.",
-    "details": {
-      "reason": "any",
-      "file": "app/api/orders/[id]/refund/route.ts",
-      "line": 9
-    }
+    "reason": "any",
+    "file": "app/api/orders/[id]/refund/route.ts",
+    "line": 9
   }
   ```
 
@@ -268,7 +266,7 @@ Docs koopla.dev/docs/cli/init · the app publishes it the next time it connects
 ```
 
 - **`Read koopla.json`** is a new step, between Detected and Found: the file's `app@version` and counts. It's where `E-MANIFEST-INVALID` and `E-MANIFEST-YAML` stop the run (§8).
-- **The plan** is the kit's plan block (OUTPUT.md §9.5), laid out as on the "koopla rules apply" board: a bold `Plan` title at indent 2 with a dim detail, items at indent 2, a blank line, the dim summary.
+- **The plan** is the kit's plan block (OUTPUT.md §9.5), laid out as on the "koopla rules apply" board: only the word `Plan` bold at indent 2, then `for koopla.json · shop@0.1.0` dim (the board's `{w}Plan{/} {d}for hub.local · main@4f2a91c{/}`), items at indent 2, a blank line, the dim summary.
 - **Items, in this order:** added, changed, removed (as on the rules board). Within each: actions, events, schemas, then files, then each in document order. The name column follows OUTPUT.md §8 (aligned, capped at 32).
 
   | Item               | `+` added                                                      | `~` changed                                     | `-` removed                    |
