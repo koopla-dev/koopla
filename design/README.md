@@ -17,7 +17,7 @@ The canvas is the target for layout, spacing, type, colour, copy and states. All
 | `render.js`         | Renders every artboard to its PNG.                                                                                                                                                                                                           |
 | `test/`             | Checks that `tokens.json` matches the artboards, that every artboard has its PNG, that the light theme is complete and passes contrast, and that `tailwind.css` is current.                                                                  |
 
-Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433).
+Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One change since, made in `source/` first because agents can't edit the canvas: BORG-447 gave every text field, select and search box the `color.border.field` border (`#5E6470`, was `#262A33` or `#1F2229`). The same edit on the canvas makes the next export match byte for byte.
 
 ## Artboards
 
@@ -125,5 +125,4 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: no command palette (⌘K). BORG-403 builds it from the shell spec §4. Add a board for its empty, typing, no-results and long-name states.
 - Dashboard: no reconnect banner. BORG-403 builds it from the shell spec §3 (reconnecting, lost, offline, back online). Add a board for its states.
 - Dashboard: no sign-in board and no signed-out hub card. BORG-445 builds them from `specs/dashboard-sign-in.md`. Add a board for the panel's default, error and session-ended states, and the "Signed out" row to the hub card.
-- Form fields: the input border (`border.control`) is 1.3:1 on `bg.surface` in dark and 1.5:1 in light, below the 3:1 that WCAG 1.4.11 asks of a component's boundary. Every field on the canvas uses it (Settings, sign-in). Each field has a visible label above it, so it stays identifiable, but the canvas should give fields a stronger border, then the dashboard follows in one change.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.
