@@ -1,0 +1,50 @@
+{
+  "koopla": "0.1",
+  "app": "shop",
+  "version": "2.4.1",
+  "transport": {
+    "kind": "http",
+    "url": "http://localhost:3000/api/koopla"
+  },
+  "actions": {
+    "refund_order": {
+      "description": "Refund a paid order",
+      "input": {
+        "type": "object",
+        "required": ["orderId"],
+        "properties": {
+          "orderId": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["refundId"],
+        "properties": { "refundId": { "type": "string" } }
+      },
+      "idempotent": true
+    }
+  },
+  "events": {
+    "order.paid": {
+      "payload": {
+        "type": "object",
+        "required": ["order", "customer", "total", "currency"],
+        "properties": {
+          "order": {
+            "type": "object",
+            "required": ["id"],
+            "properties": { "id": { "type": "string" } }
+          },
+          "customer": {
+            "type": "object",
+            "required": ["email"],
+            "properties": { "email": { "type": "string", "format": "email" } }
+          },
+          "total": { "type": "number", "exclusiveMinimum": 0 },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+        }
+      }
+    }
+  }
+}
