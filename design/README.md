@@ -12,7 +12,7 @@ The canvas is the target for layout, spacing, type, colour, copy and states. All
 | `tokens.json`       | The design tokens: the one source for colour, type, spacing, radii, shadows and motion ([ADR-0002](../docs/adr/0002-design-tokens.md)).                                                                                                      |
 | `tokens.light.json` | The light theme's colours, laid over `tokens.json`. Not from the canvas: the BORG-403 shell spec is their source ([ADR-0008 §7](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md#7-tokens-into-tailwind-and-the-light-theme)). |
 | `tailwind.css`      | Generated from both token files by `scripts/tailwind.ts`: the Tailwind 4 `@theme` every web UI imports.                                                                                                                                      |
-| `specs/`            | Designer specs for screens the canvas has no board for yet. Each is the target until its board exists.                                                                                                                                       |
+| `specs/`            | Designer specs for screens the canvas has no board for yet, and for the states a board doesn't show. Each is the target until a board shows it.                                                                                              |
 | `artboards.json`    | Which PNG each artboard renders to.                                                                                                                                                                                                          |
 | `render.js`         | Renders every artboard to its PNG.                                                                                                                                                                                                           |
 | `test/`             | Checks that `tokens.json` matches the artboards, that every artboard has its PNG, that the light theme is complete and passes contrast, and that `tailwind.css` is current.                                                                  |
@@ -60,11 +60,12 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | koopla --help and errors | `source/CliHelp.dc.html`  | `artboards/cli/help-and-errors.png` | 1280×980  | BORG-399 |
 | koopla dev (terminal UI) | `source/CliDev.dc.html`   | `artboards/cli/dev.png`             | 1440×940  | BORG-423 |
 
-### Specs without a board
+### Specs beyond the boards
 
-| Screen                                        | Spec                         | Built in |
-| --------------------------------------------- | ---------------------------- | -------- |
-| Dashboard sign-in and the signed-out hub card | `specs/dashboard-sign-in.md` | BORG-445 |
+| Screen                                                                        | Spec                         | Built in |
+| ----------------------------------------------------------------------------- | ---------------------------- | -------- |
+| Dashboard sign-in and the signed-out hub card                                 | `specs/dashboard-sign-in.md` | BORG-445 |
+| `koopla init`: later runs, the plan, `--dry-run`, errors, warnings, AGENTS.md | `specs/cli-init.md`          | BORG-400 |
 
 ### Reading an artboard
 
@@ -122,6 +123,8 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - `koopla test`: a red `●` marks "rules this would break", but `●` means live or online. BORG-409 uses `✕` there; fix the canvas.
 - Site: Docs: "Before you start" asks for Node 20+, but Node 20 reached end of life on 2026-04-30 and `@koopla/sdk` supports Node 22 and later ([ADR-0011 §8](../docs/adr/0011-js-sdk-public-api.md#8-package-layout-dependencies-and-runtimes)). Say Node 22+ when the docs site is built in P3, and fix the canvas.
 - Site: Docs: the "Add the SDK" sample never says where the hub's calls arrive. An app also needs one line that serves them: `export const POST = app.fetch` in a Next.js route, or `server.post("/koopla", expressHandler(app))` in Express ([ADR-0011 §5](../docs/adr/0011-js-sdk-public-api.md#5-serving-calls-the-core-and-the-adapters)). Show it per framework when the docs site is built in P3, and add it on the canvas.
+- `koopla init` and CLI style guide: a schema gap reads `set to string for now, edit it in koopla.json`. Init leaves a gap open (`{}`) instead of guessing a type ([ADR-0014 §4](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md#4-json-schema-from-typescript-types)), so the copy is now `is any` with the source file as the detail, and one fix line in default fg: `It accepts any value for now. Type it in code or set it in koopla.json.` ([`specs/cli-init.md`](specs/cli-init.md) §4). The style guide's sample becomes `is any · accepts any value for now`, and its "Instead of / Write" row `reason is any, accepts any value for now`. Fix both boards.
+- `koopla init`: `Found 14 routes and 3 server actions` sits above a list of 4. The line counts what the list offers, so the `next-shop` fixture prints `Found 3 routes and 1 server action`. The Next block's `Watch it live  npx koopla dev` names a P4 command: a Next step shows only once its command exists, as help does. `added @koopla/sdk · 1 dependency` shows the duration instead. Fix the board, and add the later-run plan from `specs/cli-init.md` §6.
 - CLI boards: commands to copy show `npx koopla` on some boards and `koopla` on others. The CLI picks the prefix from how it was launched ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §8), so either is right on a board.
 - Dashboard: no light theme. The dashboard has one, designed in the BORG-403 shell spec and kept in `tokens.light.json`. Add it to the canvas, then give `tokens.light.json` a canvas test like `tokens.json`'s.
 - Dashboard: no command palette (⌘K). BORG-403 builds it from the shell spec §4. Add a board for its empty, typing, no-results and long-name states.

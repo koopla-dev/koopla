@@ -72,12 +72,12 @@ Which text gets which colour, as on the boards:
 
 The mode is chosen **per stream**: stdout carries results, stderr carries progress, prompts and errors.
 
-| Mode          | When                                                                                     | What it looks like                                                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **pretty**    | the stream is a TTY, `NO_COLOR` is unset or empty, no `--no-color`, `TERM` is not `dumb` | symbols, colour, alignment, spinners on stderr, one blank line before the first line of output                                        |
-| **plain**     | `NO_COLOR` is non-empty, or `--no-color`, or the stream is not a TTY, or `TERM=dumb`     | words instead of symbols (table §1) in a fixed 6-character column, no ANSI, no spinner, no leading blank line, nothing truncated (§8) |
-| **json**      | `--json`                                                                                 | one JSON object on stdout and nothing on stderr. No prompts, no spinners, no ANSI ever                                                |
-| forced colour | `FORCE_COLOR` set and not `0`, with no `NO_COLOR` or `--no-color`                        | pretty on a non-TTY (CI log viewers that render ANSI), but no spinner animation                                                       |
+| Mode          | When                                                                                                                            | What it looks like                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **pretty**    | the stream is a TTY, `NO_COLOR` is unset or empty, no `--no-color`, `TERM` is not `dumb`                                        | symbols, colour, alignment, spinners on stderr, one blank line before the first line of output                                        |
+| **plain**     | `NO_COLOR` is non-empty, or `--no-color`, or the stream is not a TTY, or `TERM=dumb`, in each case unless forced colour applies | words instead of symbols (table §1) in a fixed 6-character column, no ANSI, no spinner, no leading blank line, nothing truncated (§8) |
+| **json**      | `--json`                                                                                                                        | one JSON object on stdout and nothing on stderr. No prompts, no spinners, no ANSI ever                                                |
+| forced colour | `FORCE_COLOR` set and not `0`, with no `NO_COLOR` or `--no-color`, and the stream is not a TTY or `TERM=dumb`                   | pretty on a non-TTY (CI log viewers that render ANSI) or a dumb terminal, but no spinner animation                                    |
 
 Precedence: `--json` > `--no-color` > `NO_COLOR` > `FORCE_COLOR` > TTY detection.
 
@@ -88,7 +88,7 @@ The style guide's sample in all three modes (this is the snapshot fixture):
 
 ✓ Published shop@2.4.1  3 actions · 2 events
 ✓ 2 rules use shop · all compatible
-! refund_order.input.reason is any · set to string for now
+! refund_order.input.reason is any · accepts any value for now
 
 ┃ Next  npx koopla dev
 ```
@@ -97,7 +97,7 @@ The style guide's sample in all three modes (this is the snapshot fixture):
 # plain (NO_COLOR, --no-color, piped)
 ok    Published shop@2.4.1  3 actions, 2 events
 ok    2 rules use shop, all compatible
-warn  refund_order.input.reason is any, set to string for now
+warn  refund_order.input.reason is any, accepts any value for now
 
 next  npx koopla dev
 ```
@@ -113,7 +113,7 @@ next  npx koopla dev
     {
       "code": "W-SCHEMA-ANY",
       "at": "/actions/refund_order/input/properties/reason",
-      "message": "refund_order.input.reason is any, set to string for now"
+      "message": "refund_order.input.reason is any, accepts any value for now"
     }
   ],
   "next": ["koopla dev"]

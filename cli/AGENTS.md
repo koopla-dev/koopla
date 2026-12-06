@@ -57,4 +57,6 @@ Each PNG shows its artboard's first state. The source's `Component` script lists
 | koopla test              | `design/artboards/cli/test.png`            | `design/source/CliTest.dc.html`  |
 | koopla dev (P4)          | `design/artboards/cli/dev.png`             | `design/source/CliDev.dc.html`   |
 
+`koopla init`'s states beyond its board (later runs, the plan, `--dry-run`, errors, warnings and the AGENTS.md block) are in [`design/specs/cli-init.md`](../design/specs/cli-init.md).
+
 Known gaps between these artboards and the spec are listed under "Known issues in the canvas" in [`design/README.md`](../design/README.md).
