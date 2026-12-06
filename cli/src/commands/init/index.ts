@@ -73,8 +73,11 @@ import {
   methodWidth,
   originDetail,
   planItem,
+  staleFix,
+  staleWarning,
   TAGLINE,
   versionWarning,
+  type Stale,
 } from "./copy.js";
 import {
   FrameworkUnsupportedError,
@@ -188,16 +191,21 @@ async function session(ctx: Context<Flags>) {
       return { scan, found: await findCandidates(scan) };
     },
   );
+  const file = existing?.document;
+  const offered = offersOf(found, file, ctx.yes);
+  const stale = staleOf(offered);
   ui.line(
     "done",
-    foundText(found.actions),
+    foundText(
+      found.actions,
+      offered.actions.filter((o) => o.origin === undefined).length,
+    ),
     [`in ${duration(ctx.now() - started)}`],
     {
       spaced: true,
     },
   );
 
-  const file = existing?.document;
   const app =
     file === undefined ? await appId(ui, project) : textOf(file["app"]);
   const version =
@@ -206,13 +214,14 @@ async function session(ctx: Context<Flags>) {
   // 3. and 4. Choose the actions, then confirm or choose the events.
   const actions = await chooseActions(
     ui,
-    found,
+    offered.actions,
     file,
     given.actions !== undefined,
   );
   const events = await chooseEvents(
     ui,
     found,
+    offered.events,
     file,
     given.events !== undefined,
   );
@@ -340,7 +349,8 @@ async function session(ctx: Context<Flags>) {
     !firstRun && !documentChanged && !agentsChanged && sdk !== "added";
   if (nothingToDo) {
     upToDate(ui, counts, agents);
-    mismatch(ui, found, merged);
+    warnStale(ui, stale, merged.document);
+    mismatch(ui, found, merged, stale);
     ui.note([
       t.detail("Docs koopla.dev/docs/cli/init"),
       t.detail("add --json for machine-readable output"),
@@ -350,10 +360,12 @@ async function session(ctx: Context<Flags>) {
   if (!firstRun || dryRun) {
     const originOf = (change: Change): Origin | undefined =>
       origins.get(`${change.kind}:${change.name}`);
+    const isStale = (change: Change): boolean =>
+      stale.some((s) => s.kind === change.kind && s.name === change.name);
     const methods = methodWidth(merged.changes.map(originOf));
     const items: PlanItem[] = [
       ...merged.changes.map((change) =>
-        planItem(change, originOf(change), methods),
+        planItem(change, originOf(change), methods, isStale(change)),
       ),
       ...agentsItems(agents, ctx.version),
       ...(sdk === "added"
@@ -377,6 +389,8 @@ async function session(ctx: Context<Flags>) {
       sortPlan(items),
       merged.unchanged,
     );
+    // A dry run writes nothing, so it warns about what the plan keeps here.
+    if (dryRun) warnStale(ui, stale, merged.document);
     if (!firstRun && documentChanged) {
       ui.blank();
       ui.warn(versionWarning(version));
@@ -489,7 +503,8 @@ async function session(ctx: Context<Flags>) {
       [install.verb, duration(ctx.now() - began)],
     );
   }
-  mismatch(ui, found, merged);
+  warnStale(ui, stale, merged.document);
+  mismatch(ui, found, merged, stale);
 
   // 10. The Next block, or the closing hint on a later run.
   if (firstRun) {
@@ -590,19 +605,46 @@ async function appId(ui: Ui<keyof Flags>, project: Project): Promise<string> {
 
 interface Offer {
   readonly name: string;
+  /** Undefined for an entry only in koopla.json. */
   readonly origin: Origin | undefined;
   readonly chosen: boolean;
+  /** In koopla.json, and no finder traces it to the code (spec §2.1). */
+  readonly stale: boolean;
+}
+
+interface Offered {
+  readonly actions: readonly Offer[];
+  readonly events: readonly Offer[];
+}
+
+/**
+ * What the actions and events questions offer. A scan that finds nothing at
+ * all can't read this app's code, so it calls nothing stale (spec §2.1).
+ */
+function offersOf(
+  found: Found,
+  file: JsonObject | undefined,
+  yes: boolean,
+): Offered {
+  const read = found.actions.length + found.events.length > 0;
+  return {
+    actions: offers(found.actions, file, "actions", read, yes),
+    events: offers(found.events, file, "events", read, yes),
+  };
 }
 
 /**
  * Candidates and entries only in koopla.json, offered together. Chosen by
  * default: what koopla.json has, what the SDK declares, and on a first run
- * each candidate's suggestion (ADR-0014 §5).
+ * each candidate's suggestion (ADR-0014 §5). A stale entry is the exception:
+ * not chosen, except under --yes, which never removes an entry.
  */
 function offers(
   candidates: readonly (ActionCandidate | EventCandidate)[],
   file: JsonObject | undefined,
   section: "actions" | "events",
+  read: boolean,
+  yes: boolean,
 ): Offer[] {
   const inFile = Object.keys(asObject(file?.[section]));
   return [
@@ -613,10 +655,27 @@ function offers(
         inFile.includes(candidate.name) ||
         candidate.origin.kind === "sdk" ||
         (file === undefined && candidate.suggested),
+      stale: false,
     })),
     ...inFile
       .filter((name) => !candidates.some((c) => c.name === name))
-      .map((name) => ({ name, origin: undefined, chosen: true })),
+      .map((name) => ({
+        name,
+        origin: undefined,
+        chosen: !read || yes,
+        stale: read,
+      })),
+  ];
+}
+
+function staleOf(offered: Offered): Stale[] {
+  return [
+    ...offered.actions
+      .filter((o) => o.stale)
+      .map((o) => ({ kind: "action" as const, name: o.name })),
+    ...offered.events
+      .filter((o) => o.stale)
+      .map((o) => ({ kind: "event" as const, name: o.name })),
   ];
 }
 
@@ -628,11 +687,10 @@ interface Answer {
 
 async function chooseActions(
   ui: Ui<keyof Flags>,
-  found: Found,
+  offered: readonly Offer[],
   file: JsonObject | undefined,
   flagGiven: boolean,
 ): Promise<Answer> {
-  const offered = offers(found.actions, file, "actions");
   const ask =
     flagGiven ||
     (offered.length > 0 &&
@@ -660,10 +718,10 @@ async function chooseActions(
 async function chooseEvents(
   ui: Ui<keyof Flags>,
   found: Found,
+  offered: readonly Offer[],
   file: JsonObject | undefined,
   flagGiven: boolean,
 ): Promise<Answer> {
-  const offered = offers(found.events, file, "events");
   const all = {
     names: new Set(offered.filter((o) => o.chosen).map((o) => o.name)),
     shown: false,
@@ -848,8 +906,35 @@ function upToDate(
   else ui.line("done", [t.subject(AGENTS_FILE), " is up to date"]);
 }
 
-/** W-MANIFEST-MISMATCH, when the code declares anything through the SDK. */
-function mismatch(ui: Ui<keyof Flags>, found: Found, merged: Merged): void {
+/**
+ * W-MANIFEST-STALE, for each stale entry the document keeps (spec §9.1).
+ * One fix line under them all.
+ */
+function warnStale(
+  ui: Ui<keyof Flags>,
+  stale: readonly Stale[],
+  document: JsonObject,
+): void {
+  const kept = stale.filter(
+    (entry) =>
+      entry.name in
+      asObject(document[entry.kind === "action" ? "actions" : "events"]),
+  );
+  if (kept.length === 0) return;
+  ui.blank();
+  ui.warnAll(kept.map(staleWarning), staleFix(kept.length));
+}
+
+/**
+ * W-MANIFEST-MISMATCH, when the code declares anything through the SDK.
+ * Stale entries are left out: W-MANIFEST-STALE already names them.
+ */
+function mismatch(
+  ui: Ui<keyof Flags>,
+  found: Found,
+  merged: Merged,
+  stale: readonly Stale[],
+): void {
   const declared = [...found.actions, ...found.events]
     .filter((c) => c.origin.kind === "sdk")
     .map((c) => c.name);
@@ -859,7 +944,10 @@ function mismatch(ui: Ui<keyof Flags>, found: Found, merged: Merged): void {
     ...Object.keys(asObject(merged.document["events"])),
   ];
   const warnings = mismatchWarnings(
-    named.filter((name) => !declared.includes(name)),
+    named.filter(
+      (name) =>
+        !declared.includes(name) && !stale.some((entry) => entry.name === name),
+    ),
     declared.filter((name) => !named.includes(name)),
   );
   if (warnings.length > 0) ui.blank();

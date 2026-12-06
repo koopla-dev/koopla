@@ -272,6 +272,28 @@ describe("result blocks", () => {
     });
   });
 
+  it("warnings of one kind, sharing one fix line", async () => {
+    await show("warnings-shared-fix", (ui) => {
+      ui.line("done", [t.subject("koopla.json"), " is up to date"]);
+      ui.blank();
+      const stale = (name: string, section: string) => ({
+        code: "W-MANIFEST-STALE" as const,
+        at: `/${section}/${name}`,
+        message: [
+          "koopla.json keeps ",
+          t.subject(name),
+          ", and init can't find its code",
+        ],
+        fix: ["Remove it with ", t.koopla("init"), ", or restore its code."],
+        details: { name },
+      });
+      ui.warnAll(
+        [stale("refund_order", "actions"), stale("order.shipped", "events")],
+        ["Remove them with ", t.koopla("init"), ", or restore their code."],
+      );
+    });
+  });
+
   it("key-value fields, with an empty value", async () => {
     await show("fields", (ui) => {
       ui.line("live", [

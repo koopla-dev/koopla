@@ -1,0 +1,21 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Next.js 16  app router, TypeScript, pnpm
+ok    Read koopla.json  shop@0.1.0, 3 actions, 2 events
+ok    Found 2 routes, 1 server action and 1 only in koopla.json  in <0.1s
+
+
+ok    Built 5 schemas
+
+ok    koopla.json is up to date  3 actions, 2 events, 5 schemas
+ok    AGENTS.md is up to date
+
+warn  koopla.json keeps refund_order, and init can't find its code
+      Remove it with npx koopla init, or restore its code.
+
+Docs koopla.dev/docs/cli/init, add --json for machine-readable output
+--- stderr
+ask   Which of these should other apps be able to call? 3 of 4 selected ok
+
+[exit 0]

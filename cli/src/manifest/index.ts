@@ -41,3 +41,4 @@ export {
 } from "./file.js";
 export type { Format, ManifestRead } from "./file.js";
 export { deepEqual, valueAt } from "./json.js";
+export { pointer } from "./pointer.js";
