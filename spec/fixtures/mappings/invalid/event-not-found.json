@@ -1,0 +1,18 @@
+{
+  "description": "shop's manifest declares no order.shipped event (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.shipped",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency"
+    }
+  },
+  "error": {
+    "code": "event_not_found",
+    "at": "/on"
+  }
+}

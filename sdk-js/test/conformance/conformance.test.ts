@@ -7,10 +7,12 @@ import { describe, it } from "vitest";
 describe("the SDK", () => {
   it.each(
     conformanceCases({
-      // TODO(BORG-398): the SDK checks manifests, calls and payloads itself.
+      // TODO(BORG-398): the SDK checks manifests, calls, payloads and event
+      // messages itself.
       manifest: checker.manifest,
       call: checker.call,
       payload: checker.payload,
+      event: checker.event,
     }),
   )("$name", ({ check }) => check());
 });

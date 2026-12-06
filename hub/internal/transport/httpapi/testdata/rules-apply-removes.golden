@@ -1,0 +1,14 @@
+200 OK
+Content-Type: application/json
+
+{
+  "basedOn": 1,
+  "revision": 2,
+  "appliedAt": "2026-12-06T15:23:15.091Z",
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "change": "removed"
+    }
+  ]
+}

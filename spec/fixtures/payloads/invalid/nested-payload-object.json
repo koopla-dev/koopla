@@ -6,7 +6,12 @@
     "order": {
       "id": "ord_7x2k",
       "lines": []
-    }
+    },
+    "customer": {
+      "email": "ana@example.com"
+    },
+    "total": 129.9,
+    "currency": "EUR"
   },
   "error": {
     "code": "schema",

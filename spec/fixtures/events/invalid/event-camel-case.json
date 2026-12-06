@@ -1,0 +1,26 @@
+{
+  "description": "Event names are noun.past_tense_verb in snake_case (§4).",
+  "error": {
+    "code": "schema",
+    "at": "/event"
+  },
+  "document": {
+    "event": "order.Paid",
+    "payload": {
+      "order": {
+        "id": "ord_7x2k",
+        "lines": [
+          {
+            "sku": "MUG-01",
+            "quantity": 2
+          }
+        ]
+      },
+      "customer": {
+        "email": "ana@example.com"
+      },
+      "total": 129.9,
+      "currency": "EUR"
+    }
+  }
+}

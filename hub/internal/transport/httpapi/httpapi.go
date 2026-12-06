@@ -2,8 +2,9 @@
 // manifest, send a heartbeat, read apps and their manifest versions
 // (ADR-0005 §7), pair apps, manage their tokens and sign the dashboard in
 // (ADR-0007 §9), read the hub's name and health, follow changes on a
-// Server-Sent Events stream (ADR-0008 §3, §4), and read the keys the hub
-// signs its calls with (ADR-0009 §8).
+// Server-Sent Events stream (ADR-0008 §3, §4), read the keys the hub signs
+// its calls with (ADR-0009 §8), publish events, and read, plan and apply the
+// rule set (ADR-0010 §9).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -15,6 +16,7 @@ package httpapi
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -46,6 +48,8 @@ const defaultReauthenticate = 5 * time.Second
 type Config struct {
 	Registry *core.Registry
 	Access   *core.Access
+	Events   *core.Events
+	Rules    *core.Rules
 	// Feed tells open streams what changed.
 	Feed *core.Feed
 	// Monitor holds the hub's health.
@@ -64,6 +68,8 @@ type Config struct {
 type api struct {
 	registry      *core.Registry
 	access        *core.Access
+	events        *core.Events
+	rules         *core.Rules
 	feed          *core.Feed
 	monitor       *core.Monitor
 	name, version string
@@ -83,6 +89,8 @@ func New(cfg Config) http.Handler {
 	a := &api{
 		registry:  cfg.Registry,
 		access:    cfg.Access,
+		events:    cfg.Events,
+		rules:     cfg.Rules,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
 		name:      cfg.Name,
@@ -102,6 +110,10 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/stream", a.authenticated(a.stream))
 	mux.Handle("POST /api/v1/manifests", a.authenticated(a.publish))
 	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
+	mux.Handle("POST /api/v1/apps/{app}/events", a.authenticated(a.publishEvent))
+	mux.Handle("GET /api/v1/rules", a.authenticated(a.activeRules))
+	mux.Handle("POST /api/v1/rules/plan", a.authenticated(a.planRules))
+	mux.Handle("PUT /api/v1/rules", a.authenticated(a.applyRules))
 	mux.Handle("GET /api/v1/apps", a.authenticated(a.apps))
 	mux.Handle("GET /api/v1/apps/{app}", a.authenticated(a.app))
 	mux.Handle("GET /api/v1/apps/{app}/manifests", a.authenticated(a.manifests))
@@ -182,6 +194,65 @@ func (a *api) heartbeat(w http.ResponseWriter, r *http.Request, who domain.Princ
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// publishEvent takes in an event (ADR-0010 §2). 202: the event and its
+// deliveries are stored, and no call waits for the answer.
+func (a *api) publishEvent(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	body, ok := a.readBody(w, r)
+	if !ok {
+		return
+	}
+	receipt, err := a.events.Publish(r.Context(), who, domain.AppID(r.PathValue("app")), body)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, eventReceipt{ID: string(receipt.ID), ReceivedAt: timestamp(receipt.ReceivedAt)})
+}
+
+func (a *api) activeRules(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	set, err := a.rules.Active(r.Context(), who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	body, err := ruleSet(set)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (a *api) planRules(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	a.rulePlan(w, r, who, a.rules.Plan, false)
+}
+
+func (a *api) applyRules(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	a.rulePlan(w, r, who, a.rules.Apply, true)
+}
+
+// rulePlan answers a plan or an apply, which take the same body and answer
+// with a RulePlan (ADR-0010 §9).
+func (a *api) rulePlan(w http.ResponseWriter, r *http.Request, who domain.Principal,
+	use func(context.Context, domain.Principal, domain.RuleSetRequest) (domain.RulePlan, error), applied bool,
+) {
+	body, ok := a.readBody(w, r)
+	if !ok {
+		return
+	}
+	req, err := domain.ParseRuleSetRequest(body)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	plan, err := use(r.Context(), who, req)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rulePlan(plan, applied))
 }
 
 func (a *api) apps(w http.ResponseWriter, r *http.Request, who domain.Principal) {

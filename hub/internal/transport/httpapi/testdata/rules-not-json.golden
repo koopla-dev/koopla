@@ -1,0 +1,10 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/not-json",
+  "title": "The request body is not JSON",
+  "status": 400,
+  "detail": "Send the request body as one JSON document of the shape the endpoint takes.",
+  "code": "not_json"
+}

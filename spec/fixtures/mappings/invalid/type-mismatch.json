@@ -1,0 +1,18 @@
+{
+  "description": "currency is a string, and amount wants a number (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.currency",
+      "currency": "$.currency"
+    }
+  },
+  "error": {
+    "code": "type_mismatch",
+    "at": "/map/amount"
+  }
+}

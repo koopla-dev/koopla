@@ -1,0 +1,20 @@
+{
+  "description": "An empty expression is no expression (§9).",
+  "error": {
+    "code": "schema",
+    "at": "/map/currency"
+  },
+  "document": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": ""
+    },
+    "retry": {
+      "attempts": 5
+    }
+  }
+}

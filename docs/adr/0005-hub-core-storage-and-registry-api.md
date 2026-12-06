@@ -143,7 +143,7 @@ The contract every adapter keeps:
 - **Update transactions are serialisable:** the result is as if they ran one at a time. An adapter may retry `fn` after a serialisation failure, so `fn` reads and writes only through `tx`. It sends nothing, calls nothing and publishes nothing. Side effects happen after `Update` returns.
 - A lookup that finds nothing returns a `*domain.NotFoundError` (§6). Any other failure is the adapter's own error, wrapped with context. Callers treat it as internal.
 - `fn` must not keep `tx` after it returns.
-- The port grows with the issues that need it, such as rules in BORG-396. It adds methods to `ReadTx` and `Tx`, not new stores, so a use case can change apps, manifests and rules in one transaction.
+- The port grows with the issues that need it, such as rules in BORG-396 ([ADR-0010 §8](0010-events-and-rules.md#8-storage)). It adds methods to `ReadTx` and `Tx`, not new stores, so a use case can change apps, manifests and rules in one transaction.
 
 One unit-of-work port, and not one atomic method per use case, keeps the business rules in `core`: idempotent republish, version conflicts and, later, pausing rules on a breaking change. The adapters stay plain reads and writes. That is also what makes a second adapter cheap.
 

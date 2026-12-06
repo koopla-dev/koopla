@@ -1,0 +1,10 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/contracts-changed",
+  "title": "A contract changed during the check",
+  "status": 409,
+  "detail": "An app published a new manifest while the rules were checked against it. Apply again.",
+  "code": "contracts_changed"
+}

@@ -1,0 +1,13 @@
+{
+  "description": "A path to an array in the payload gives that array, even with one item, so it fits an input that wants an array (§9).",
+  "manifests": ["manifests/valid/shop.json"],
+  "rule": {
+    "rule": "reorder-on-payment",
+    "on": "shop.order.paid",
+    "call": "shop.place_order",
+    "map": {
+      "id": "$.order.id",
+      "lines": "$.order.lines"
+    }
+  }
+}

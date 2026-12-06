@@ -53,6 +53,8 @@ func TestNotJSON(t *testing.T) {
 	for name, err := range map[string]error{
 		"Manifest":       func() error { _, err := validate.Manifest([]byte(`{"koopla":`)); return err }(),
 		"Call":           validate.Call([]byte(`{} {}`)),
+		"Event":          validate.Event([]byte(`{"event":`)),
+		"Rule":           validate.Rule([]byte(`rule: x`)),
 		"Manifest.Check": m.Check(validate.ActionInput("void_invoice"), []byte(`{id: 1}`)),
 	} {
 		if !errors.Is(err, validate.ErrNotJSON) {

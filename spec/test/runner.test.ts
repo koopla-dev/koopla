@@ -60,6 +60,36 @@ describe("conformanceCases", () => {
     }
   });
 
+  it("fails event and rule checks that accept everything, and only checks that mapping cases are well formed", async () => {
+    const none = (): readonly Problem[] => [];
+    const results = await outcomes(
+      conformanceCases({ event: none, rule: none }),
+    );
+
+    expect(results.has("mappings/invalid/source-not-found.json")).toBe(true);
+    for (const [name, failure] of results) {
+      if (isInvalid(name) && !name.startsWith("mappings/")) {
+        expect(failure, name).toMatch(/accepts an invalid fixture/);
+      } else {
+        expect(failure, name).toBeUndefined();
+      }
+    }
+  });
+
+  it("fails a mapping case whose rule the subject refuses", async () => {
+    const results = await outcomes(
+      conformanceCases({
+        rule: () => [{ code: "schema", at: "", message: "refused" }],
+      }),
+    );
+
+    for (const [name, failure] of results) {
+      if (name.startsWith("mappings/")) {
+        expect(failure, name).toMatch(/the case's rule is invalid/);
+      }
+    }
+  });
+
   it("fails a subject that reports the right code in the wrong place", async () => {
     const elsewhere = (problems: readonly Problem[]): readonly Problem[] =>
       problems.map((p) => ({ ...p, at: `${p.at}/elsewhere` }));

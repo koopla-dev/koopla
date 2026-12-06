@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koopla.dev/spec/0.1/rule.schema.json",
+  "title": "Koopla rule 0.1",
+  "description": "A rule wires one app's event to another app's action, mapping the event's payload to the action's input with JSONata. Rules live in git as YAML, one per file, and tools convert them to JSON. Specification: https://github.com/koopla-dev/koopla/blob/main/spec/README.md#9-rules",
+  "type": "object",
+  "required": ["rule", "on", "call"],
+  "properties": {
+    "$schema": {
+      "description": "For editors. The hub ignores it.",
+      "type": "string"
+    },
+    "rule": {
+      "description": "The rule's id, unique on the hub. It follows the app id's rules.",
+      "$ref": "manifest.schema.json#/$defs/appId"
+    },
+    "on": {
+      "description": "The event, as <app>.<event>: shop.order.paid. The pattern is manifest.schema.json's appId and eventName joined by a dot.",
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(_[a-z0-9]+)*\\.[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+    },
+    "call": {
+      "description": "The action, as <app>.<action>: invoicer.create_invoice. The pattern is manifest.schema.json's appId and actionName joined by a dot.",
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+    },
+    "map": {
+      "description": "For each input field to set, a JSONata expression over the event's payload. Leaving it out means {}. A literal string needs JSONata's quotes: '\"EUR\"'.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "retry": {
+      "description": "How the hub retries a call that fails.",
+      "type": "object",
+      "properties": {
+        "attempts": {
+          "description": "How many attempts in all, the first included.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 5
+        },
+        "backoff": {
+          "description": "How the wait between attempts grows.",
+          "enum": ["exponential"],
+          "default": "exponential"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

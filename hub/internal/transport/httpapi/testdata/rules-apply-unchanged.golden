@@ -1,0 +1,22 @@
+200 OK
+Content-Type: application/json
+
+{
+  "basedOn": 1,
+  "revision": 1,
+  "appliedAt": "2026-12-06T15:22:15.091Z",
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "change": "unchanged",
+      "from": "shop@4.0.1",
+      "to": "invoicer@1.2.0",
+      "fields": [
+        "amount",
+        "billTo",
+        "currency"
+      ],
+      "unchecked": []
+    }
+  ]
+}

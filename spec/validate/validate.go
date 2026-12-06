@@ -1,6 +1,6 @@
 // Package validate checks Koopla documents against the spec: manifests,
-// calls, values against a manifest's own schemas (ADR-0004 §4), and the
-// bodies of the hub's API (ADR-0008 §5).
+// calls, event messages, rules, values against a manifest's own schemas
+// (ADR-0004 §4), and the bodies of the hub's API (ADR-0008 §5).
 //
 // It is the only Go code that uses the JSON Schema validator. Every problem
 // it reports has a code and a JSON Pointer, normalised by the rules of
@@ -22,6 +22,8 @@ import (
 const (
 	manifestSchemaID = "https://koopla.dev/spec/0.1/manifest.schema.json"
 	callSchemaID     = "https://koopla.dev/spec/0.1/call.schema.json"
+	eventSchemaID    = "https://koopla.dev/spec/0.1/event.schema.json"
+	ruleSchemaID     = "https://koopla.dev/spec/0.1/rule.schema.json"
 	hubAPISchemaID   = "https://koopla.dev/spec/0.1/hub-api.schema.json"
 	// manifestResource is the URL a manifest's schemas are compiled under, so
 	// "#/schemas/Invoice" resolves against the manifest (ADR-0003 §3).
@@ -32,7 +34,12 @@ const (
 // build time, so a failure is a bug in spec/, not in the caller's input.
 var specSchemas = sync.OnceValue(func() compiledSpec {
 	c := jsonschema.NewCompiler()
-	for id, raw := range map[string][]byte{manifestSchemaID: spec.ManifestSchema, callSchemaID: spec.CallSchema} {
+	for id, raw := range map[string][]byte{
+		manifestSchemaID: spec.ManifestSchema,
+		callSchemaID:     spec.CallSchema,
+		eventSchemaID:    spec.EventSchema,
+		ruleSchemaID:     spec.RuleSchema,
+	} {
 		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 		if err != nil {
 			panic(fmt.Sprintf("validate: embedded %s: %v", id, err))
@@ -41,10 +48,15 @@ var specSchemas = sync.OnceValue(func() compiledSpec {
 			panic(fmt.Sprintf("validate: embedded %s: %v", id, err))
 		}
 	}
-	return compiledSpec{manifest: c.MustCompile(manifestSchemaID), call: c.MustCompile(callSchemaID)}
+	return compiledSpec{
+		manifest: c.MustCompile(manifestSchemaID),
+		call:     c.MustCompile(callSchemaID),
+		event:    c.MustCompile(eventSchemaID),
+		rule:     c.MustCompile(ruleSchemaID),
+	}
 })
 
-type compiledSpec struct{ manifest, call *jsonschema.Schema }
+type compiledSpec struct{ manifest, call, event, rule *jsonschema.Schema }
 
 // hubAPISchemas compiles every body that hub-api.schema.json defines, by its
 // name in $defs. Like specSchemas, a failure is a bug in spec/.
@@ -96,6 +108,29 @@ func Call(data []byte) error {
 	return invalid(schemaProblems(specSchemas().call.Validate(doc)))
 }
 
+// Event checks the message an app sends to publish an event against
+// event.schema.json (README §4). It returns nil, an *InvalidError, or an error
+// wrapping ErrNotJSON. Whether the app declares the event, and whether the
+// payload matches it, is the job of the app's CheckedManifest.
+func Event(data []byte) error {
+	doc, err := decode(data)
+	if err != nil {
+		return err
+	}
+	return invalid(schemaProblems(specSchemas().event.Validate(doc)))
+}
+
+// Rule checks a rule against rule.schema.json (README §9). It returns nil, an
+// *InvalidError, or an error wrapping ErrNotJSON. Its map is checked against
+// the apps' manifests by spec/mapping.
+func Rule(data []byte) error {
+	doc, err := decode(data)
+	if err != nil {
+		return err
+	}
+	return invalid(schemaProblems(specSchemas().rule.Validate(doc)))
+}
+
 // HubAPI checks one body of the hub's API, or one message of its live stream,
 // against the definition named def in hub-api.schema.json, such as "Hub" or
 // "StreamMessage". It returns nil, an *InvalidError, an error wrapping
@@ -116,6 +151,13 @@ func HubAPI(def string, doc []byte) error {
 // its actions and events compiled. It is safe for concurrent use.
 type CheckedManifest struct {
 	schemas map[string]*jsonschema.Schema // by JSON Pointer into the manifest
+	// resource holds the manifest's schemas, actions and events, as they
+	// were compiled. Lookup, Samples and CheckShape read it.
+	resource map[string]any
+
+	shapesMu      sync.Mutex
+	shapeCompiler *jsonschema.Compiler
+	shapes        map[string]*jsonschema.Schema // by JSON Pointer, compiled when first used
 }
 
 // Check checks a value against one of the manifest's schemas, named by its
@@ -161,7 +203,11 @@ func compileManifest(manifest map[string]any) (*CheckedManifest, error) {
 		return nil, fmt.Errorf("validate: add the manifest's schemas: %w", err)
 	}
 
-	m := &CheckedManifest{schemas: map[string]*jsonschema.Schema{}}
+	m := &CheckedManifest{
+		schemas:  map[string]*jsonschema.Schema{},
+		resource: resource,
+		shapes:   map[string]*jsonschema.Schema{},
+	}
 	var problems []Problem
 	for _, s := range manifestSchemas(manifest) {
 		if strings.HasPrefix(s.at, "/schemas/") {

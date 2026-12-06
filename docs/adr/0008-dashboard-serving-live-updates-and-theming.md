@@ -131,7 +131,7 @@ data: {"type":"invalidate","topics":["apps"]}
 | `invalidate` | After a change commits that alters what a list endpoint returns                                  | `topics`: the collections that changed               |
 | `activity`   | Reserved for the Events page (BORG-405): each event and call as it happens. It defines the body. | —                                                    |
 
-- **Topics are collection names, and they equal the first segment of the client's query keys** (§6). P1 has `apps`. Each later issue that adds a collection adds its topic and publishes it after its commit: `rules` (BORG-396), `tokens` and `pairing-codes` (BORG-394, BORG-438), `contracts` (P2).
+- **Topics are collection names, and they equal the first segment of the client's query keys** (§6). P1 has `apps`. Each later issue that adds a collection adds its topic and publishes it after its commit: `rules` (BORG-396, [ADR-0010 §6](0010-events-and-rules.md#6-rule-sets-plan-and-apply)), `tokens` and `pairing-codes` (BORG-394, BORG-438), `contracts` (P2).
 - **Clients ignore types and topics they don't know.** New ones are additive, as ADR-0005 §7 requires.
 - **Keep-alive:** a comment line (`: keep-alive`) every 15 seconds. It keeps proxies from closing an idle connection and lets the client notice a dead one (§6).
 - **No replay.** Messages carry no `id:` and the hub keeps no backlog. The stream says _what_ changed, and the client refetches it. On every connection, the first `hub` message tells the client to refetch everything it shows. That covers anything that changed while it was away, and anything that changed between its first fetch and its subscription. BORG-405 can add ids and a cursor for the event feed if it needs to resume.

@@ -27,6 +27,8 @@ var schemas = []struct {
 }{
 	{file: "manifest.schema.json", schema: spec.ManifestSchema},
 	{file: "call.schema.json", schema: spec.CallSchema},
+	{file: "event.schema.json", schema: spec.EventSchema},
+	{file: "rule.schema.json", schema: spec.RuleSchema},
 	{file: "hub-api.schema.json", schema: spec.HubAPISchema},
 }
 
@@ -45,6 +47,34 @@ func TestSchemaIDsNameTheSpecVersion(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: $id is %q, want %q", s.file, got, want)
 		}
+	}
+}
+
+// A pattern can't $ref another, so rule.schema.json writes the patterns of on
+// and call out in full. They must stay the app id's and the event or action
+// name's, joined by a dot (README §9).
+func TestRuleAddressesJoinManifestPatterns(t *testing.T) {
+	t.Parallel()
+
+	manifest := unmarshal(t, "manifest.schema.json", spec.ManifestSchema)
+	rule := unmarshal(t, "rule.schema.json", spec.RuleSchema)
+	def := func(name string) string {
+		t.Helper()
+		p, ok := lookup(manifest, "$defs", name, "pattern")
+		if !ok {
+			t.Fatalf("manifest.schema.json: $defs.%s has no pattern", name)
+		}
+		return strings.TrimSuffix(strings.TrimPrefix(p, "^"), "$")
+	}
+
+	for member, name := range map[string]string{"on": "eventName", "call": "actionName"} {
+		want := "^" + def("appId") + `\.` + def(name) + "$"
+		if got, _ := lookup(rule, "properties", member, "pattern"); got != want {
+			t.Errorf("rule.schema.json: %s's pattern is %q, want appId and %s joined by a dot, %q", member, got, name, want)
+		}
+	}
+	if got, _ := lookup(rule, "properties", "rule", "$ref"); got != "manifest.schema.json#/$defs/appId" {
+		t.Errorf(`rule.schema.json: rule's $ref is %q, want the app id's`, got)
 	}
 }
 

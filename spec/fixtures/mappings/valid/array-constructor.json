@@ -1,0 +1,13 @@
+{
+  "description": "[] keeps a sequence an array, so a built object per item is still an array when the order has one line (§9).",
+  "manifests": ["manifests/valid/shop.json"],
+  "rule": {
+    "rule": "reorder-on-payment",
+    "on": "shop.order.paid",
+    "call": "shop.place_order",
+    "map": {
+      "id": "$.order.id",
+      "lines": "$.order.lines[].{\"sku\": sku, \"quantity\": quantity}"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "description": "A path over a one-item array gives the item, so the built lines are an object when the order has one line, and place_order wants an array (§9).",
+  "manifests": ["manifests/valid/shop.json"],
+  "rule": {
+    "rule": "reorder-on-payment",
+    "on": "shop.order.paid",
+    "call": "shop.place_order",
+    "map": {
+      "id": "$.order.id",
+      "lines": "$.order.lines.{\"sku\": sku, \"quantity\": quantity}"
+    }
+  },
+  "error": {
+    "code": "type_mismatch",
+    "at": "/map/lines"
+  }
+}

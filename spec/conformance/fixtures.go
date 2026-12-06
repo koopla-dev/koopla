@@ -23,6 +23,11 @@ var layout = map[string][]string{
 	"calls":     {"valid", "invalid"},
 	"payloads":  {"valid", "invalid"},
 	"compat":    {"breaking", "safe"},
+	// Event messages, rules, and rules checked against manifests (README §4,
+	// §9, ADR-0010 §10).
+	"events":   {"valid", "invalid"},
+	"rules":    {"valid", "invalid"},
+	"mappings": {"valid", "invalid"},
 	// Signed calls (README §7, ADR-0009 §8).
 	"signatures": {"valid", "invalid"},
 }

@@ -1,0 +1,14 @@
+{
+  "rule": "ticket-on-refund",
+  "on": "shop.refund.requested",
+  "call": "helpdesk.open_ticket",
+  "map": {
+    "type": "\"support_ticket\"",
+    "subject": "\"Refund for \" & $.order.id",
+    "priority": "$.total > 500 ? \"high\" : \"normal\""
+  },
+  "retry": {
+    "attempts": 3,
+    "backoff": "exponential"
+  }
+}

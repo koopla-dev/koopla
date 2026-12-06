@@ -1,0 +1,21 @@
+{
+  "description": "The quickstart's order.paid payload matches the event's payload schema, through its $ref to Order (§4).",
+  "manifest": "manifests/valid/shop.json",
+  "schema": "/events/order.paid/payload",
+  "value": {
+    "order": {
+      "id": "ord_7x2k",
+      "lines": [
+        {
+          "sku": "MUG-01",
+          "quantity": 2
+        }
+      ]
+    },
+    "customer": {
+      "email": "ana@example.com"
+    },
+    "total": 129.9,
+    "currency": "EUR"
+  }
+}

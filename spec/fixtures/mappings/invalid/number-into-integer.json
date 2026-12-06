@@ -1,0 +1,17 @@
+{
+  "description": "total is any number, and quantity wants an integer (§9).",
+  "manifests": ["manifests/valid/shop.json"],
+  "rule": {
+    "rule": "reorder-on-payment",
+    "on": "shop.order.paid",
+    "call": "shop.place_order",
+    "map": {
+      "id": "$.order.id",
+      "lines": "$.order.lines[].{\"sku\": sku, \"quantity\": $$.total}"
+    }
+  },
+  "error": {
+    "code": "type_mismatch",
+    "at": "/map/lines"
+  }
+}

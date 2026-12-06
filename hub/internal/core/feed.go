@@ -14,6 +14,8 @@ const (
 	TopicApps Topic = "apps"
 	// TopicHub means the hub's own health changed.
 	TopicHub Topic = "hub"
+	// TopicRules means the active rule set changed (ADR-0010 §6).
+	TopicRules Topic = "rules"
 )
 
 // Feed fans changes out to subscribers, in memory. Use cases publish after
