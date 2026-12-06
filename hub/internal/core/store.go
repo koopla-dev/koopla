@@ -15,7 +15,7 @@ import (
 //   - A lookup that finds nothing returns the matching not-found error:
 //     *domain.NotFoundError, *domain.TokenNotFoundError,
 //     *domain.PairingCodeNotFoundError (ADR-0007 §10) or
-//     *domain.EventNotFoundError (ADR-0010 §8). Any other failure is
+//     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
@@ -64,6 +64,10 @@ type ReadTx interface {
 	ActiveRuleSet(ctx context.Context) (domain.RuleSetRecord, error)
 	// RuleSetRevision returns only the active revision's number, or 0.
 	RuleSetRevision(ctx context.Context) (int, error)
+	// Rule returns one rule of a revision, which need not be the active
+	// one. It returns a *domain.RuleNotFoundError for a rule it doesn't
+	// have.
+	Rule(ctx context.Context, revision int, id domain.RuleID) (domain.RuleRecord, error)
 	// PendingDeliveries returns up to limit pending deliveries, oldest
 	// event first.
 	PendingDeliveries(ctx context.Context, limit int) ([]domain.Delivery, error)

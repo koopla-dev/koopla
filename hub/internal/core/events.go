@@ -1,0 +1,242 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"sync"
+	"time"
+
+	"github.com/koopla-dev/koopla/hub/internal/domain"
+)
+
+// Events takes in the events apps publish, matches them against the active
+// rule set, and records each match as a delivery for the Dispatcher
+// (ADR-0010 §2). It is safe for concurrent use.
+type Events struct {
+	store     Store
+	now       func() time.Time
+	random    io.Reader
+	randomMu  sync.Mutex
+	wake      func()
+	contracts *contracts
+	ruleSets  *ruleSets
+}
+
+// NewEvents returns Events on store. now and random are as for NewAccess.
+// wake is called after an event with a pending delivery is stored; cmd
+// passes Dispatcher.Notify. It must not block.
+func NewEvents(store Store, now func() time.Time, random io.Reader, wake func()) *Events {
+	return &Events{
+		store:     store,
+		now:       now,
+		random:    random,
+		wake:      wake,
+		contracts: newContracts(),
+		ruleSets:  &ruleSets{},
+	}
+}
+
+// EventReceipt is what the hub answers a stored event with.
+type EventReceipt struct {
+	ID         domain.EventID
+	ReceivedAt time.Time
+}
+
+// intake is what Publish reads before it checks the event.
+type intake struct {
+	manifest domain.ManifestRecord // the app's current version
+	revision int
+	// compiled is the active set from the cache. When the cache doesn't
+	// hold the active revision, set is read instead.
+	compiled *compiledSet
+	set      domain.RuleSetRecord
+}
+
+// Publish takes in one event from app.
+//
+// who needs events:publish and must act for app; otherwise Publish fails
+// with a *domain.ForbiddenError. A message that isn't JSON fails with an
+// error matching domain.ErrEventNotJSON, and one that breaks
+// event.schema.json with a *domain.InvalidEventError without an ID. Neither
+// is recorded. An app the hub doesn't have is a *domain.NotFoundError.
+//
+// An event that breaks the app's contract is recorded with its problems and
+// matches no rule. Publish then fails with a *domain.InvalidEventError that
+// carries the event's ID.
+func (e *Events) Publish(ctx context.Context, who domain.Principal, app domain.AppID, doc []byte) (EventReceipt, error) {
+	if err := who.Require(domain.ScopeEventsPublish); err != nil {
+		return EventReceipt{}, err
+	}
+	if err := who.RequireApp(app); err != nil {
+		return EventReceipt{}, err
+	}
+	msg, err := domain.ParseEventMessage(doc)
+	if err != nil {
+		return EventReceipt{}, err
+	}
+	in, err := e.read(ctx, app)
+	if err != nil {
+		return EventReceipt{}, err
+	}
+
+	rec := domain.EventRecord{
+		App: app, Event: msg.Event, Version: in.manifest.Version, ReceivedAt: e.now(), Payload: msg.Payload,
+	}
+	contract, err := e.contracts.get(in.manifest.Manifest)
+	if err != nil {
+		return EventReceipt{}, err
+	}
+	var invalid *domain.InvalidEventError
+	switch err := contract.CheckMessage(msg); {
+	case errors.As(err, &invalid):
+		rec.Problems = invalid.Problems
+	case err != nil:
+		return EventReceipt{}, err
+	}
+	var matched []domain.Rule
+	if rec.Problems == nil && in.revision > 0 {
+		if in.compiled == nil {
+			if in.compiled, err = e.ruleSets.compile(in.set); err != nil {
+				return EventReceipt{}, err
+			}
+		}
+		rec.RuleSet, matched = in.revision, in.compiled.byOn[domain.EventAddress{App: app, Event: msg.Event}]
+	}
+	calls, err := e.drawIDs(&rec, len(matched))
+	if err != nil {
+		return EventReceipt{}, err
+	}
+	deliveries := make([]domain.Delivery, len(matched))
+	for i, r := range matched {
+		if deliveries[i], err = domain.Match(ctx, r, rec, calls[i]); err != nil {
+			return EventReceipt{}, err
+		}
+	}
+
+	if err := e.record(ctx, rec, deliveries); err != nil {
+		return EventReceipt{}, err
+	}
+	for _, d := range deliveries {
+		if d.State == domain.DeliveryPending {
+			e.wake()
+			break
+		}
+	}
+	if rec.Problems != nil {
+		return EventReceipt{}, &domain.InvalidEventError{ID: rec.ID, Problems: rec.Problems}
+	}
+	return EventReceipt{ID: rec.ID, ReceivedAt: rec.ReceivedAt}, nil
+}
+
+// read reads the app's current manifest and the active revision in one
+// View, and the active set too when the cache doesn't hold that revision.
+func (e *Events) read(ctx context.Context, app domain.AppID) (intake, error) {
+	var in intake
+	err := e.store.View(ctx, func(tx ReadTx) error {
+		a, err := tx.App(ctx, app)
+		if err != nil {
+			return err
+		}
+		if in.manifest, err = tx.Manifest(ctx, app, a.Current.String()); err != nil {
+			return err
+		}
+		if in.revision, err = tx.RuleSetRevision(ctx); err != nil {
+			return err
+		}
+		if in.revision == 0 {
+			return nil
+		}
+		if in.compiled = e.ruleSets.lookup(in.revision); in.compiled != nil {
+			return nil
+		}
+		in.set, err = tx.ActiveRuleSet(ctx)
+		return err
+	})
+	return in, err
+}
+
+// drawIDs draws the event's id and n call ids, before the transaction,
+// since Update may run its function again.
+func (e *Events) drawIDs(rec *domain.EventRecord, n int) ([]domain.CallID, error) {
+	e.randomMu.Lock()
+	defer e.randomMu.Unlock()
+	var b [domain.EventRandomBytes]byte
+	if _, err := io.ReadFull(e.random, b[:]); err != nil {
+		return nil, fmt.Errorf("read random bytes: %w", err)
+	}
+	rec.ID = domain.NewEventID(rec.ReceivedAt, b)
+	calls := make([]domain.CallID, n)
+	for i := range calls {
+		var c [domain.IDBytes]byte
+		if _, err := io.ReadFull(e.random, c[:]); err != nil {
+			return nil, fmt.Errorf("read random bytes: %w", err)
+		}
+		calls[i] = domain.NewCallID(c)
+	}
+	return calls, nil
+}
+
+// record stores the event and its deliveries, deletes up to pruneLimit
+// events past retention, and marks the app as seen. It reads the app again,
+// so it never undoes a publish made meanwhile.
+func (e *Events) record(ctx context.Context, rec domain.EventRecord, deliveries []domain.Delivery) error {
+	return e.store.Update(ctx, func(tx Tx) error {
+		if err := tx.AddEvent(ctx, rec, deliveries); err != nil {
+			return err
+		}
+		if err := tx.DeleteEvents(ctx, rec.ReceivedAt.Add(-domain.EventRetention), pruneLimit); err != nil {
+			return err
+		}
+		app, err := tx.App(ctx, rec.App)
+		if err != nil || !rec.ReceivedAt.After(app.LastSeen) {
+			return err
+		}
+		app.LastSeen = rec.ReceivedAt
+		return tx.PutApp(ctx, app)
+	})
+}
+
+// ruleSets caches one compiled rule set, the newest revision it has seen,
+// with each rule indexed by its on. A revision never changes, so the entry
+// is never stale (ADR-0010 §6).
+type ruleSets struct {
+	mu      sync.Mutex
+	current *compiledSet
+}
+
+type compiledSet struct {
+	revision int
+	byOn     map[domain.EventAddress][]domain.Rule // each sorted by id
+}
+
+// lookup returns the compiled set of revision, or nil when the cache holds
+// another revision.
+func (c *ruleSets) lookup(revision int) *compiledSet {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.current != nil && c.current.revision == revision {
+		return c.current
+	}
+	return nil
+}
+
+// compile compiles a rule set outside the lock, and caches it unless the
+// cache already holds a newer revision.
+func (c *ruleSets) compile(rec domain.RuleSetRecord) (*compiledSet, error) {
+	set := &compiledSet{revision: rec.Revision, byOn: map[domain.EventAddress][]domain.Rule{}}
+	for _, r := range rec.Rules {
+		rule, err := domain.DecodeRule(r)
+		if err != nil {
+			return nil, err
+		}
+		set.byOn[rule.On] = append(set.byOn[rule.On], rule)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.current == nil || c.current.revision < rec.Revision {
+		c.current = set
+	}
+	return set, nil
+}

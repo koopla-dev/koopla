@@ -101,4 +101,24 @@ func TestContractCheckEvent(t *testing.T) {
 	if err := c.CheckEvent("order.paid", []byte(valid)); err != nil {
 		t.Errorf("a valid payload: %v", err)
 	}
+
+	// CheckMessage points the problems into the message.
+	for name, tc := range map[string]struct {
+		msg  domain.EventMessage
+		code validate.Code
+		at   string
+	}{
+		"an undeclared event": {domain.EventMessage{Event: "order.shipped", Payload: []byte(`{}`)}, validate.CodeEventNotFound, "/event"},
+		"a bad payload":       {domain.EventMessage{Event: "order.paid", Payload: []byte(`[]`)}, validate.CodeSchema, "/payload"},
+		"a bad member":        {domain.EventMessage{Event: "line_item.added", Payload: []byte(`{"sku":1,"quantity":1}`)}, validate.CodeSchema, "/payload/sku"},
+	} {
+		var invalid *domain.InvalidEventError
+		if err := c.CheckMessage(tc.msg); !errors.As(err, &invalid) || invalid.ID != "" ||
+			invalid.Problems[0].Code != tc.code || invalid.Problems[0].At != tc.at {
+			t.Errorf("CheckMessage, %s: got %v, want %s at %s", name, err, tc.code, tc.at)
+		}
+	}
+	if err := c.CheckMessage(domain.EventMessage{Event: "order.paid", Payload: []byte(valid)}); err != nil {
+		t.Errorf("CheckMessage of a valid event: %v", err)
+	}
 }

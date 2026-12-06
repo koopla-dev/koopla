@@ -104,6 +104,25 @@ func TestRuleSetRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	err = store.View(ctx, func(tx core.ReadTx) error {
+		got, err := tx.Rule(ctx, 1, "b")
+		if err != nil {
+			return err
+		}
+		if diff := gocmp.Diff(first.Rules[1], got); diff != "" {
+			t.Errorf("Rule(1, b) of an older revision (-want +got):\n%s", diff)
+		}
+		_, err = tx.Rule(ctx, 2, "b")
+		var notFound *domain.RuleNotFoundError
+		if !errors.As(err, &notFound) || notFound.Revision != 2 || notFound.ID != "b" {
+			t.Errorf("Rule(2, b): got %v, want a *RuleNotFoundError", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	// Revision 1 keeps its rules, sorted by id.
 	if err := store.Update(ctx, func(tx core.Tx) error {
 		return tx.AddRuleSet(ctx, domain.RuleSetRecord{Revision: 3, AppliedAt: t0, AppliedBy: "tok_operator", Rules: []domain.RuleRecord{first.Rules[1], first.Rules[0]}})

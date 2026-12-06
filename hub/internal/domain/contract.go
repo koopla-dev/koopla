@@ -46,6 +46,34 @@ func (c *Contract) CheckOutput(action string, result []byte) error {
 	return c.check(action, validate.ActionOutput(action), result)
 }
 
+// CheckMessage checks an event message against the contract, as
+// Events.Publish does (ADR-0010 §2). It returns an *InvalidEventError without
+// an ID whose problems point into the message: event_not_found at /event for
+// an event the manifest doesn't declare, or the payload's problems under
+// /payload.
+func (c *Contract) CheckMessage(msg EventMessage) error {
+	err := c.CheckEvent(msg.Event, msg.Payload)
+	var invalid *InvalidPayloadError
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrEventNotFound):
+		return &InvalidEventError{Problems: []validate.Problem{{
+			Code: validate.CodeEventNotFound, At: "/event",
+			Message: fmt.Sprintf("%s %s declares no event %q", c.manifest.App, c.manifest.Version, msg.Event),
+		}}}
+	case errors.As(err, &invalid):
+		problems := make([]validate.Problem, len(invalid.Problems))
+		for i, p := range invalid.Problems {
+			p.At = "/payload" + p.At
+			problems[i] = p
+		}
+		return &InvalidEventError{Problems: problems}
+	default:
+		return err
+	}
+}
+
 // CheckEvent checks an event's payload against the event's payload schema,
 // as CheckInput does for an action's params. It returns an error matching
 // ErrEventNotFound for an event the manifest doesn't declare.

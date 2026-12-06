@@ -64,6 +64,22 @@ func (r readTx) RuleSetRevision(ctx context.Context) (int, error) {
 	return revision, nil
 }
 
+func (r readTx) Rule(ctx context.Context, revision int, id domain.RuleID) (domain.RuleRecord, error) {
+	rec := domain.RuleRecord{ID: id}
+	var document string
+	err := r.tx.QueryRowContext(ctx,
+		`SELECT source, digest, document FROM rules WHERE revision = ? AND id = ?`, revision, string(id),
+	).Scan(&rec.Source, &rec.Digest, &document)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.RuleRecord{}, &domain.RuleNotFoundError{Revision: revision, ID: id}
+	}
+	if err != nil {
+		return domain.RuleRecord{}, fmt.Errorf("sqlite: rule %s of revision %d: %w", id, revision, err)
+	}
+	rec.Document = []byte(document)
+	return rec, nil
+}
+
 func (r readTx) PendingDeliveries(ctx context.Context, limit int) ([]domain.Delivery, error) {
 	// Event ids sort by time, so the deliveries_pending index gives the
 	// oldest event first.

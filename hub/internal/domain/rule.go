@@ -373,3 +373,14 @@ func (e *RulesChangedError) Error() string {
 // ErrContractsChanged is returned when an app published a manifest while a
 // rule set was being checked, so the check is stale.
 var ErrContractsChanged = errors.New("an app's contract changed during the check")
+
+// RuleNotFoundError reports a rule that a revision of the rule set doesn't
+// hold.
+type RuleNotFoundError struct {
+	Revision int
+	ID       RuleID
+}
+
+func (e *RuleNotFoundError) Error() string {
+	return fmt.Sprintf("revision %d of the rule set has no rule %q", e.Revision, e.ID)
+}

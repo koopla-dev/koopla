@@ -1,6 +1,12 @@
 package domain
 
-import "github.com/koopla-dev/koopla/spec/validate"
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/koopla-dev/koopla/spec/validate"
+)
 
 // Delivery is one rule matched by one event: the call the rule makes for it
 // (ADR-0010 §7). It is what BORG-397 retries.
@@ -20,6 +26,25 @@ type Delivery struct {
 	// Params is nil. Then no call is made.
 	Problems []validate.Problem
 	State    DeliveryState
+}
+
+// Match makes the delivery of rule r for event e, which r matched, with the
+// call id drawn for it. Its map makes the call's input from the payload, and
+// the delivery is pending. A map that fails gives a done delivery with the
+// map's mapping_error problems. Any other error means the hub failed.
+func Match(ctx context.Context, r Rule, e EventRecord, call CallID) (Delivery, error) {
+	d := Delivery{Event: e.ID, Rule: r.ID, RuleSet: e.RuleSet, Call: call, State: DeliveryPending}
+	params, err := r.Map.Apply(ctx, e.Payload)
+	var invalid *validate.InvalidError
+	switch {
+	case errors.As(err, &invalid):
+		d.Problems, d.State = invalid.Problems, DeliveryDone
+	case err != nil:
+		return Delivery{}, fmt.Errorf("apply the map of %s to %s: %w", r.ID, e.ID, err)
+	default:
+		d.Params = params
+	}
+	return d, nil
 }
 
 // DeliveryState is where a delivery is.

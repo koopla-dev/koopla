@@ -196,6 +196,34 @@ func TestCheckRule(t *testing.T) {
 	}
 }
 
+func TestMatch(t *testing.T) {
+	t.Parallel()
+
+	r := parseRule(t, "r.yaml", quickstart)
+	e := domain.EventRecord{ID: "evt_1", RuleSet: 3, Payload: []byte(`{"customer":{"email":"a@b"},"total":2,"currency":"EUR"}`)}
+	got, err := domain.Match(context.Background(), r, e, "call_1")
+	if err != nil {
+		t.Fatalf("Match: %v", err)
+	}
+	want := domain.Delivery{
+		Event: "evt_1", Rule: "invoice-on-order", RuleSet: 3, Call: "call_1",
+		Params: []byte(`{"amount":2,"billTo":"a@b","currency":"EUR"}`), State: domain.DeliveryPending,
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Match (-want +got):\n%s", diff)
+	}
+
+	e.Payload = []byte(`{"total":"2"}`)
+	failing := parseRule(t, "r.yaml", `{"rule": "r", "on": "shop.order.paid", "call": "a.b", "map": {"amount": "$.total + 1"}}`)
+	got, err = domain.Match(context.Background(), failing, e, "call_2")
+	if err != nil {
+		t.Fatalf("Match: %v", err)
+	}
+	if got.State != domain.DeliveryDone || got.Params != nil || len(got.Problems) != 1 || got.Problems[0].Code != validate.CodeMappingError {
+		t.Errorf("Match of a failing map = %+v, want done with a mapping_error", got)
+	}
+}
+
 func TestNextStateIsDoneAfterOneAttempt(t *testing.T) {
 	t.Parallel()
 
