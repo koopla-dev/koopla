@@ -39,6 +39,7 @@ make check                                # before you push
 
 - A contract change is one PR that keeps the schema, the README prose, the fixtures, both checkers and the generated types in agreement. A new error code also goes into the code tables in ADR-0004 §1 and `fixtures/README.md`.
 - The Go and TypeScript checkers report the same `code` and `at` for every fixture. Run both conformance suites.
+- Every `pattern` in `manifest.schema.json` has a plain message in `src/patterns.ts`, keyed by the pointer of its subschema, so the TypeScript checker never shows a person a regular expression. `test/patterns.test.ts` fails when one is missing or a key names no pattern.
 - Every `json` block in `README.md` follows a `<!-- fixture: <path> -->` comment and equals that fixture; `spec_test.go` checks it.
 - Spec 0.1 is a draft and changes in place until the P3 release ([ADR-0003 §2](../docs/adr/0003-spec-layout-versioning-and-consumption.md#2-versioning)).
 
