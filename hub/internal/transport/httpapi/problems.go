@@ -167,6 +167,7 @@ func rulesProblem(err error) (problem, bool) {
 		event   *domain.InvalidEventError
 		rules   *domain.InvalidRulesError
 		changed *domain.RulesChangedError
+		missing *domain.RevisionNotFoundError
 	)
 	switch {
 	case errors.As(err, &event):
@@ -188,6 +189,12 @@ func rulesProblem(err error) (problem, bool) {
 			"The rules changed since the plan",
 			fmt.Sprintf("The plan was made against revision %d, and revision %d is active now. Plan again.", changed.BasedOn, changed.Revision))
 		p.Revision = &changed.Revision
+		return p, true
+	case errors.As(err, &missing):
+		p := newProblem(http.StatusNotFound, "revision_not_found",
+			"Revision not found",
+			fmt.Sprintf("The rule set has no revision %d.", missing.Revision))
+		p.Revision = &missing.Revision
 		return p, true
 	case errors.Is(err, domain.ErrContractsChanged):
 		return newProblem(http.StatusConflict, "contracts_changed",

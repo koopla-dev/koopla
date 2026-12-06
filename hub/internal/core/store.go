@@ -15,7 +15,8 @@ import (
 //   - A lookup that finds nothing returns the matching not-found error:
 //     *domain.NotFoundError, *domain.TokenNotFoundError,
 //     *domain.PairingCodeNotFoundError (ADR-0007 §10) or
-//     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8). Any other failure is
+//     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8)
+//     or *domain.RevisionNotFoundError (ADR-0017 §4). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
@@ -84,6 +85,14 @@ type ReadTx interface {
 	// rules, sorted by id. It returns revision 0, with no rules, when no set
 	// was ever applied.
 	ActiveRuleSet(ctx context.Context) (domain.RuleSetRecord, error)
+	// RuleSet returns one revision of the rule set with its rules, sorted by
+	// id, as ActiveRuleSet does. Revision 0 is the empty set. It returns a
+	// *domain.RevisionNotFoundError for a revision it doesn't have.
+	RuleSet(ctx context.Context, revision int) (domain.RuleSetRecord, error)
+	// RuleActivity returns, for each rule id that ever ran or has queued
+	// deliveries, across revisions, when it last ran and how many of its
+	// deliveries are pending or sending (ADR-0017 §6).
+	RuleActivity(ctx context.Context) (map[domain.RuleID]domain.RuleActivity, error)
 	// RuleSetRevision returns only the active revision's number, or 0.
 	RuleSetRevision(ctx context.Context) (int, error)
 	// Rule returns one rule of a revision, which need not be the active
@@ -159,7 +168,11 @@ type Tx interface {
 	// AddRuleSet stores a new revision of the rule set, with its rules. Its
 	// revision must be new.
 	AddRuleSet(ctx context.Context, s domain.RuleSetRecord) error
-	// AddEvent records an event and its deliveries. The event's app and
+	// AddAuditEntry appends an entry to the audit log. Entries can't be
+	// changed or deleted through the store (ADR-0017 §7).
+	AddAuditEntry(ctx context.Context, e domain.AuditEntry) error
+	// AddEvent records an event and its deliveries, and that each
+	// delivery's rule ran when the event was received. The event's app and
 	// the rules of its deliveries must exist.
 	AddEvent(ctx context.Context, e domain.EventRecord, ds []domain.Delivery) error
 	// The delivery moves below only from the state and attempt they name,

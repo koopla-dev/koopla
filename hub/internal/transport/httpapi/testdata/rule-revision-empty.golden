@@ -1,0 +1,9 @@
+200 OK
+Content-Type: application/json
+
+{
+  "revision": 0,
+  "appliedAt": null,
+  "commit": "",
+  "rules": []
+}

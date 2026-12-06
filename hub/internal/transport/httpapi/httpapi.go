@@ -25,6 +25,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -119,6 +120,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
 	mux.Handle("POST /api/v1/apps/{app}/events", a.authenticated(a.publishEvent))
 	mux.Handle("GET /api/v1/rules", a.authenticated(a.activeRules))
+	mux.Handle("GET /api/v1/rules/revisions/{revision}", a.authenticated(a.ruleRevision))
 	mux.Handle("POST /api/v1/rules/plan", a.authenticated(a.planRules))
 	mux.Handle("PUT /api/v1/rules", a.authenticated(a.applyRules))
 	mux.Handle("GET /api/v1/apps", a.authenticated(a.apps))
@@ -224,6 +226,26 @@ func (a *api) publishEvent(w http.ResponseWriter, r *http.Request, who domain.Pr
 
 func (a *api) activeRules(w http.ResponseWriter, r *http.Request, who domain.Principal) {
 	set, err := a.rules.Active(r.Context(), who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	body, err := ruleSet(set)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (a *api) ruleRevision(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	text := r.PathValue("revision")
+	revision, err := strconv.Atoi(text)
+	if err != nil || revision < 0 || strconv.Itoa(revision) != text {
+		writeProblem(w, problemNotFound(r.Method, r.URL.Path))
+		return
+	}
+	set, err := a.rules.Revision(r.Context(), who, revision)
 	if err != nil {
 		a.fail(w, r, err)
 		return

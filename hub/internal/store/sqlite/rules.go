@@ -20,19 +20,30 @@ const (
 )
 
 func (r readTx) ActiveRuleSet(ctx context.Context) (domain.RuleSetRecord, error) {
+	revision, err := r.RuleSetRevision(ctx)
+	if err != nil || revision == 0 {
+		return domain.RuleSetRecord{}, err
+	}
+	return r.RuleSet(ctx, revision)
+}
+
+func (r readTx) RuleSet(ctx context.Context, revision int) (domain.RuleSetRecord, error) {
+	if revision == 0 {
+		return domain.RuleSetRecord{}, nil
+	}
 	var (
-		s         domain.RuleSetRecord
+		s         = domain.RuleSetRecord{Revision: revision}
 		appliedAt int64
 		appliedBy string
 	)
 	err := r.tx.QueryRowContext(ctx,
-		`SELECT revision, applied_at, applied_by, commit_ref FROM rule_sets ORDER BY revision DESC LIMIT 1`,
-	).Scan(&s.Revision, &appliedAt, &appliedBy, &s.Commit)
+		`SELECT applied_at, applied_by, commit_ref FROM rule_sets WHERE revision = ?`, revision,
+	).Scan(&appliedAt, &appliedBy, &s.Commit)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.RuleSetRecord{}, nil
+		return domain.RuleSetRecord{}, &domain.RevisionNotFoundError{Revision: revision}
 	}
 	if err != nil {
-		return domain.RuleSetRecord{}, fmt.Errorf("sqlite: active rule set: %w", err)
+		return domain.RuleSetRecord{}, fmt.Errorf("sqlite: rule set %d: %w", revision, err)
 	}
 	s.AppliedAt, s.AppliedBy = fromMillis(appliedAt), domain.TokenID(appliedBy)
 
@@ -63,6 +74,38 @@ func (r readTx) RuleSetRevision(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("sqlite: rule set revision: %w", err)
 	}
 	return revision, nil
+}
+
+func (r readTx) RuleActivity(ctx context.Context) (map[domain.RuleID]domain.RuleActivity, error) {
+	// Queued deliveries come through the partial indexes on pending and
+	// sending ones; rule_runs is small, one row per rule id ever run.
+	rows, err := r.tx.QueryContext(ctx, `
+SELECT rule, max(last_ran_at), sum(queued) FROM (
+  SELECT rule, last_ran_at, 0 AS queued FROM rule_runs
+  UNION ALL
+  SELECT rule, NULL, count(*) FROM deliveries WHERE state IN ('pending', 'sending') GROUP BY rule
+) GROUP BY rule`)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: rule activity: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[domain.RuleID]domain.RuleActivity{}
+	for rows.Next() {
+		var (
+			rule    string
+			lastRan sql.NullInt64
+			a       domain.RuleActivity
+		)
+		if err := rows.Scan(&rule, &lastRan, &a.Queued); err != nil {
+			return nil, fmt.Errorf("sqlite: rule activity: %w", err)
+		}
+		a.LastRanAt = fromNullMillis(lastRan)
+		out[domain.RuleID(rule)] = a
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("sqlite: rule activity: %w", err)
+	}
+	return out, nil
 }
 
 func (r readTx) Rule(ctx context.Context, revision int, id domain.RuleID) (domain.RuleRecord, error) {
@@ -195,6 +238,25 @@ func (w writeTx) AddEvent(ctx context.Context, e domain.EventRecord, ds []domain
 		if err != nil {
 			return fmt.Errorf("sqlite: add delivery of %s by %s: %w", d.Event, d.Rule, err)
 		}
+		// "Last ran" outlives the event (ADR-0017 §6): the later time wins.
+		_, err = w.tx.ExecContext(ctx,
+			`INSERT INTO rule_runs (rule, last_ran_at) VALUES (?, ?)
+			 ON CONFLICT (rule) DO UPDATE SET last_ran_at = max(last_ran_at, excluded.last_ran_at)`,
+			string(d.Rule), e.ReceivedAt.UnixMilli())
+		if err != nil {
+			return fmt.Errorf("sqlite: record that %s ran: %w", d.Rule, err)
+		}
+	}
+	return nil
+}
+
+func (w writeTx) AddAuditEntry(ctx context.Context, e domain.AuditEntry) error {
+	_, err := w.tx.ExecContext(ctx,
+		`INSERT INTO audit_log (id, at, actor, token, app, action, detail) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		string(e.ID), e.At.UnixMilli(), string(e.Actor), nullString(string(e.Token)), nullString(string(e.App)),
+		string(e.Action), string(e.Detail))
+	if err != nil {
+		return fmt.Errorf("sqlite: add audit entry %s: %w", e.ID, err)
 	}
 	return nil
 }

@@ -328,7 +328,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		Registry:  core.NewRegistry(store, feed, c.Now, func() {}),
 		Access:    access,
 		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}, activity.Changed),
-		Rules:     core.NewRules(rulesStore, feed, c.Now),
+		Rules:     core.NewRules(rulesStore, feed, c.Now, &counterRandom{}),
 		Traffic:   core.NewTraffic(store, c.Now),
 		EventLog:  core.NewEventLog(store, c.Now),
 		Feed:      feed,

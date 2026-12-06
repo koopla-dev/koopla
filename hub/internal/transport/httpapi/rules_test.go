@@ -48,6 +48,14 @@ func TestGoldenRules(t *testing.T) {
 		{name: "rules-request-invalid", req: post("/api/v1/rules/plan", `{"rules": [{"rule": {}}]}`)},
 		{name: "rules-not-json", req: putRules(`{"rules":`)},
 		{name: "rules-changed", rules: quickstart, req: putRules(quickstart)},
+		{name: "rule-revision", rules: quickstart, req: get("/api/v1/rules/revisions/1"), body: "RuleSet"},
+		{name: "rule-revision-empty", rules: quickstart, req: get("/api/v1/rules/revisions/0"), body: "RuleSet"},
+		{name: "rule-revision-not-found", rules: quickstart, req: get("/api/v1/rules/revisions/7")},
+		{name: "rule-revision-not-a-number", req: get("/api/v1/rules/revisions/01")},
+		{name: "rules-plan-restore", rules: quickstart, req: post("/api/v1/rules/plan", `{"basedOn": 1, "restore": 0}`), body: "RulePlan"},
+		{name: "rules-apply-restore", rules: quickstart, req: putRules(`{"basedOn": 1, "restore": 0}`), body: "RulePlan"},
+		{name: "rules-restore-not-found", rules: quickstart, req: post("/api/v1/rules/plan", `{"basedOn": 1, "restore": 7}`)},
+		{name: "rules-restore-with-rules", req: post("/api/v1/rules/plan", `{"restore": 0, "rules": []}`)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -69,6 +77,21 @@ func TestGoldenContractsChanged(t *testing.T) {
 	invoicer := strings.Replace(string(fixture(t, "manifests/valid/invoicer.json")), `"1.2.0"`, `"1.3.0"`, 1)
 	e.rulesStore.before(func() { e.publish(t, invoicer) })
 	checkGolden(t, "contracts-changed", "", e.do(putRules(quickstart).as(e.operator)))
+}
+
+// TestGoldenRuleActivity pins lastRanAt and queued: the quickstart rule
+// matched one event, whose delivery is still pending.
+func TestGoldenRuleActivity(t *testing.T) {
+	t.Parallel()
+
+	e := newRulesEnv(t)
+	e.applyRules(t, quickstart)
+	rec := e.do(post("/api/v1/apps/shop/events", orderPaid).as(e.operator))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("publish: %d %s", rec.Code, rec.Body)
+	}
+	e.clock.Advance(time.Hour)
+	checkGolden(t, "rules-plan-ran", "RulePlan", e.do(post("/api/v1/rules/plan", `{"rules": []}`).as(e.operator)))
 }
 
 func TestEventsNeedTheirAppsToken(t *testing.T) {
