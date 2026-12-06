@@ -20,6 +20,17 @@ function focusHeading(): void {
   document.querySelector<HTMLElement>("main h1")?.focus();
 }
 
+/** The item a path names below its page, such as shop in /apps/shop. */
+function itemOf(pathname: string): string | undefined {
+  const segment = pathname.split("/")[2];
+  if (segment === undefined || segment === "") return undefined;
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /**
  * The layout around every page (spec §1): the skip link, the sidebar, and
  * main with the reconnect banner above the page. It owns the command
@@ -88,10 +99,14 @@ export function Shell({
     };
   }, [paletteOpen]);
 
+  // "Apps · hub · Koopla", or one item of a page first: "shop · Apps · …".
+  const item = page && itemOf(pathname);
   useEffect(() => {
     const label = signedOut ? "Sign in" : (page?.label ?? "Page not found");
-    document.title = [label, hub, "Koopla"].filter(Boolean).join(" · ");
-  }, [page, hub, signedOut]);
+    document.title = [signedOut ? undefined : item, label, hub, "Koopla"]
+      .filter(Boolean)
+      .join(" · ");
+  }, [item, page, hub, signedOut]);
 
   // Whether focus was last inside main. When main's content is swapped for
   // the sign-in panel or back, the focused element goes with it, and focus

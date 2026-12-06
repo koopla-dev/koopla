@@ -7,6 +7,7 @@ import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeHubApi, problem, token } from "./hub-api.js";
 import { app, renderDashboard, signedOut } from "./render.js";
+import { anApp, iso, MIN, NOW, someTraffic, trafficOf } from "./data.js";
 
 Element.prototype.scrollIntoView = vi.fn();
 
@@ -41,6 +42,39 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
     });
     await user.keyboard("{Control>}k{/Control}");
     await screen.findByRole("dialog");
+    expect(await violations()).toEqual([]);
+  });
+
+  it.each([
+    ["Overview at 8 apps", "/", 8],
+    ["Overview at 12 apps in groups", "/", 12],
+    ["Overview with no apps", "/", 0],
+    ["Apps, Focus", "/apps", 8],
+    ["Apps, Table with pairing open", "/apps?view=table&pair=true", 12],
+  ])("has no violations on %s", async (_, path, n) => {
+    document.documentElement.dataset["theme"] = theme;
+    const apps = Array.from({ length: n }, (_, i) =>
+      anApp(`app-${String(i)}`, {
+        ...(n > 8 && { group: i % 2 ? "Finance" : "Sales" }),
+        ...(i === 1 && {
+          presence: { status: "offline" as const, lastSeenAt: iso(NOW - MIN) },
+        }),
+      }),
+    );
+    await renderDashboard({
+      path,
+      apps,
+      traffic: trafficOf(
+        apps.map((a, i) =>
+          someTraffic(a.app, { failingCalls: i === 2 ? 2 : 0 }),
+        ),
+      ),
+      tokens: apps.map((a) =>
+        token(a.app, {
+          scopes: ["events:publish", "actions:serve", "calls:read"],
+        }),
+      ),
+    });
     expect(await violations()).toEqual([]);
   });
 

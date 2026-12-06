@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from "react";
 import { ApiError, NetworkError } from "../../api/errors.js";
@@ -13,16 +14,12 @@ import {
   pairingCodeQuery,
   queryKeys,
 } from "../../api/queries.js";
-import { roundDown, useClock } from "./clock.js";
+import { roundDown, useClock } from "../../ui/clock.js";
+import { Icon } from "../../ui/Icon.js";
+import { hoursMinutes } from "../../ui/time.js";
+import type { Announce } from "./announce.js";
 import { CopyButton } from "./CopyButton.js";
-import {
-  copyShortcut,
-  countdown,
-  hoursMinutes,
-  localExpiry,
-  spelled,
-} from "./format.js";
-import type { Announce } from "./PairingSection.js";
+import { copyShortcut, countdown, localExpiry, spelled } from "./format.js";
 import { useShownCode, type ShownCode } from "./shownCode.js";
 
 const DOTS = "KPL-•••-•••";
@@ -71,14 +68,29 @@ function createError(err: unknown): string {
   return `Couldn't create a code: ${err instanceof Error ? err.message : String(err)}`;
 }
 
-interface PairCardProps {
+export interface PairCardProps {
   announce: Announce;
   /** The Create pairing code button, which the token table may focus. */
-  buttonRef: RefObject<HTMLButtonElement | null>;
+  buttonRef?: Ref<HTMLButtonElement>;
+  /** Shows a Close button (Overview and Apps, BORG-404 spec §4). */
+  onClose?: () => void;
+  /** The h2, which takes focus when Apps opens the card. */
+  headingRef?: Ref<HTMLHeadingElement>;
+  /** The section's id, for the button that opens it. */
+  id?: string;
 }
 
-/** "Pair a new app" (Settings.dc.html; spec §2). */
-export function PairCard({ announce, buttonRef }: PairCardProps) {
+/**
+ * "Pair a new app" (Settings.dc.html; BORG-438 spec §2). Settings, Overview
+ * and Apps show this one card (ADR-0012 §6).
+ */
+export function PairCard({
+  announce,
+  buttonRef,
+  onClose,
+  headingRef,
+  id,
+}: PairCardProps) {
   const queryClient = useQueryClient();
   const [shown, setShown] = useShownCode();
   const status = useQuery({
@@ -168,12 +180,31 @@ export function PairCard({ announce, buttonRef }: PairCardProps) {
 
   return (
     <section
+      id={id}
       aria-labelledby="pair-heading"
-      className="rounded-16 border border-border-default bg-bg-surface p-22"
+      className="relative rounded-16 border border-border-default bg-bg-surface p-22"
     >
-      <div className="flex flex-wrap items-center justify-between gap-20">
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close pairing panel"
+          className="focus-ring absolute top-12 right-12 flex size-control items-center justify-center rounded-8 text-text-muted hover:bg-bg-hover hover:text-text-primary"
+        >
+          <Icon name="close" size={14} stroke={2} />
+        </button>
+      )}
+      {/* With a Close button, the code box keeps clear of it. */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-20 ${onClose ? "pr-32" : ""}`}
+      >
         <div className="max-w-pair-text min-w-0">
-          <h2 id="pair-heading" className="m-0 text-16 font-semibold">
+          <h2
+            id="pair-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            className="m-0 text-16 font-semibold outline-none"
+          >
             Pair a new app
           </h2>
           <p className="m-0 mt-8 text-13-5 leading-160 text-text-muted">
@@ -339,7 +370,7 @@ function StatusLine({ state }: { state: CardState }) {
           <span aria-hidden="true" className="text-accent-fg">
             ✓{" "}
           </span>
-          Used by {state.app} at {hoursMinutes(state.usedAt)}
+          Used by {state.app} at {hoursMinutes(Date.parse(state.usedAt))}
         </p>
       );
     case "expired":

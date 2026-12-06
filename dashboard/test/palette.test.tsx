@@ -132,6 +132,7 @@ describe("with no query", () => {
       "Contracts",
       "Audit log",
       "Settings",
+      "Pair an app",
       "docs-mcpMCP server",
       "field-notesdesktop app",
       "invoicerweb app",
@@ -164,7 +165,9 @@ describe("with no query", () => {
       {},
       { timeout: 3000 },
     );
-    const retry = screen.getByRole("button", { name: "Retry" });
+    const retry = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Retry",
+    });
     await user.tab();
     expect(document.activeElement).toBe(retry);
     await user.tab();
@@ -185,7 +188,7 @@ describe("the keyboard", () => {
     expect(active()).toBe("Use system theme");
     await user.keyboard("{ArrowDown}");
     expect(active()).toBe("Overview");
-    for (let i = 0; i < 7; i++) await user.keyboard("{ArrowDown}");
+    for (let i = 0; i < 8; i++) await user.keyboard("{ArrowDown}");
     expect(active()).toBe("docs-mcpMCP server");
     // The active row scrolls into view.
     expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
@@ -258,13 +261,22 @@ describe("typing", () => {
     ).toBeTruthy();
   });
 
-  it("opens an app on the Apps page, filtered to it", async () => {
+  it("opens an app on the Apps page", async () => {
     const user = userEvent.setup();
     const { input, router } = await open(user);
     await user.type(input, "invo");
     await user.keyboard("{Enter}");
     await screen.findByRole("heading", { level: 1, name: "Apps" });
-    expect(router.state.location.search).toEqual({ q: "invoicer" });
+    expect(router.state.location.pathname).toBe("/apps/invoicer");
+  });
+
+  it("opens the pairing panel on Apps", async () => {
+    const user = userEvent.setup();
+    const { input, router } = await open(user);
+    await user.type(input, "pair");
+    await user.keyboard("{Enter}");
+    await screen.findByRole("heading", { level: 1, name: "Apps" });
+    expect(router.state.location.search).toEqual({ pair: true });
   });
 
   it("caps a group at 8 and links to the rest", async () => {

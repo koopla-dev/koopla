@@ -109,7 +109,7 @@ LatestCallAt(ctx context.Context) (time.Time, bool, error)
 - `LastCallTimes` must seek once per app, not scan 7 days of log, so it gets an index. `SELECT app, MAX(started_at) … GROUP BY app` would scan it; a correlated `MAX` for each row of `apps` seeks.
 
 ```sql
--- migrations/NNNN_calls_by_app.sql: the next free number when it merges (BORG-396 takes 0005)
+-- migrations/0006_calls_by_app.sql
 CREATE INDEX calls_by_app ON calls (app, started_at);
 ```
 
@@ -181,19 +181,20 @@ The cost is that the developer chooses the label, not the operator. If operators
 - The SCOPES column shows the sorted union of the scopes of an app's active tokens. The dashboard derives it from `GET /api/v1/tokens` (ADR-0007 §9), which already lists every active token with its app and scopes.
   - No new endpoint, and no scopes on `App`. Tokens are access data, and their own resource keeps them out of the registry body.
   - An app with no active token shows "— not paired".
-- **A new topic, `tokens`.** `Access.Pair` and `Access.RevokeToken` publish it after their commit. The query key is `["tokens"]`.
+- **The `tokens` topic** keeps the column current: `Access.Pair` and `Access.RevokeToken` publish it after their commit, and the query key is `["tokens"]`. BORG-438 (Settings › Pairing and tokens) delivered the topic and the endpoint before this ADR's build.
 
 ### 6. Pairing from the dashboard
 
 - **Creating a code** is `POST /api/v1/pairing-codes` with `{}`, which grants the default scopes (ADR-0007 §4). The panel offers no choice of scopes, as on the artboard.
-- **"Used" reaches the panel through a new topic, `pairing-codes`.**
+- **"Used" reaches the panel through the `pairing-codes` topic**, which BORG-438 delivered.
   - `Access.CreatePairingCode` and `Access.Pair` publish it after their commit.
   - The panel's status query has the key `["pairing-codes", id]` and reads `GET /api/v1/pairing-codes/{id}`. A successful pairing therefore refetches it after one stream message, with no polling.
   - `apps` alone isn't enough. `Pair` publishes it only when the manifest created a record or changed the current version (ADR-0008 §3). An app re-paired with the same version, which ADR-0007 §4 allows, would never show as used.
   - A failed exchange changes no code, so it publishes nothing.
-- **Expiry is the client's job.** The countdown runs for `expiresAt − createdAt` from when the response arrives (the Designer's spec §4). At zero, the panel refetches the status once, so a code used in its last second shows as used, not expired.
+- **Expiry is the client's job.** The countdown runs for `expiresAt − createdAt` from when the response arrives (the Designer's spec §4). At zero it shows Expired without asking the hub; a code used in its last second shows as used as soon as the stream's `pairing-codes` message refetches its status.
 - **Creating a code never answers 429.** ADR-0007's attempt limit applies to exchanges (`POST /api/v1/pairings`), not to creating codes, which only the operator can do. The spec's 429 row is left out, and its general error row covers every other problem.
-- **The created code stays in memory.** Its `id`, `code`, `createdAt` and `expiresAt` live in a module-level store in `features/pairing/` (§8), not in the query cache. It isn't a resource the client can refetch, because the hub returns `code` only once.
+- **The created code stays in memory.** Its `id`, `code` and local expiry live in a store per query client in `features/pairing/` (§8), not in the query cache. It isn't a resource the client can refetch, because the hub returns `code` only once.
+- **One card everywhere.** Overview, Apps and Settings show the same `PairCard`, the one BORG-438 built for Settings, so a code created on one page shows on the others. Overview and Apps wrap it in `PairingPanel`, which adds its own live region; Apps also passes a Close button and focuses the heading when it opens.
 
 ### 7. The bodies move into `spec/`
 
@@ -201,8 +202,9 @@ The cost is that the developer chooses the label, not the operator. If operators
 
 - `Traffic`, `AppTraffic`, `Series` and `CallFailure` (§1)
 - `App.firstSeenAt`, required, and `App.group`, optional (§3)
-- `Token`, `TokenList`, `PairingCode` and `CreatedPairingCode` (ADR-0007 §4 and §9). The dashboard is their first TypeScript reader, so ADR-0005 §7's rule moves them now. BORG-438 reads the same bodies, and whichever PR lands first adds them.
-- `traffic`, `tokens` and `pairing-codes` in `Topic`. BORG-396 adds `rules`, and whichever PR lands second merges the enum.
+- `traffic` in `Topic`.
+
+`Token`, `TokenList`, `PairingCode` (whose `code` appears only in the answer that created it) and the `tokens` and `pairing-codes` topics came with BORG-438, and `rules` with BORG-396.
 
 `httpapi`'s golden tests check every new body against the schema, as ADR-0008 §5 requires.
 
@@ -211,14 +213,14 @@ The cost is that the developer chooses the label, not the operator. If operators
 Two parts of BORG-404 fit nowhere in ADR-0008 §6's layout:
 
 - `appHealth`, the ranking, the kind labels and the scope union, which Overview and Apps both use. A page can't import another page.
-- The pairing panel, which fetches data and appears on Overview, Apps and Settings (BORG-438). `ui/` holds only pieces without data.
+- The pairing card, which fetches data and appears on Overview, Apps and Settings. `ui/` holds only pieces without data.
 
 They go in a new folder:
 
 ```text
 dashboard/src/features/
 ├── apps/      appHealth, ranking, kind labels, the scope union, and useAppsView(), which joins the apps, traffic and tokens queries
-└── pairing/   PairingPanel, its code store and its countdown
+└── pairing/   PairCard, PairingPanel (the card with its own live region), the shown-code store and the card's text
 ```
 
 | Folder     | May import                                                     |
@@ -278,10 +280,10 @@ Tests come first, as in ADR-0005 §9.
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `domain`            | `ComputeTraffic` with a fixed clock: an attempt exactly at `at − 5 min` is in and one a millisecond earlier is out, for each window; the buckets sum to the window's total; a retried call counts once and stops counting when its latest attempt is `ok`; `lastFailure` is the newest; an app with no records gets zeros and `null`. `Manifest` decodes `group` |
 | `store/sqlite`      | Each new read on a seeded log and on an empty one. `LastCallTimes` uses `calls_by_app` (`EXPLAIN QUERY PLAN` shows a search, not a scan). `firstSeenAt` is the smallest `published_at`. Migrating a database made by the previous migration                                                                                                                      |
-| `core`              | `Traffic.Read` refuses an app token. The monitor, with a fake clock, publishes `traffic` while the newest attempt is under 61 minutes old, and not after that or on an empty log. An identical re-pair publishes `pairing-codes` and `tokens`. `CreatePairingCode` publishes `pairing-codes`. `RevokeToken` publishes `tokens`                                   |
-| `transport/httpapi` | Golden `GET /api/v1/traffic`, `GET /api/v1/apps` with `group` and `firstSeenAt`, and the token and pairing-code bodies, all checked with `validate.HubAPI`                                                                                                                                                                                                       |
+| `core`              | `Traffic.Read` refuses an app token. The monitor, with a fake clock, publishes `traffic` while the newest attempt is under 61 minutes old, and not after that or on an empty log. The `tokens` and `pairing-codes` publishes are BORG-438's tests                                                                                                                |
+| `transport/httpapi` | Golden `GET /api/v1/traffic`, `GET /api/v1/apps` with `group` and `firstSeenAt`, both checked with `validate.HubAPI`                                                                                                                                                                                                                                             |
 | `conformance`       | The new `group` fixtures, in both checkers and through the hub's publish                                                                                                                                                                                                                                                                                         |
-| `dashboard`         | `appHealth` and the ranking. Number and duration formatting. `useAppsView`'s join. The pairing panel through every state on fake timers, including a `pairing-codes` message moving it to Used. axe in both themes                                                                                                                                               |
+| `dashboard`         | `appHealth` and the ranking. Number and duration formatting. `useAppsView`'s join. The pairing card on Apps and Overview: its live region, a `pairing-codes` message moving it to Used, and the code kept across pages (its states are BORG-438's tests). axe in both themes                                                                                     |
 
 The Designer's screenshots, keyboard walkthrough and box measurements (spec §8) use ADR-0008 §10's Playwright script.
 
@@ -293,8 +295,8 @@ The Designer's screenshots, keyboard walkthrough and box measurements (spec §8)
 One PR, following the squad's rules, with this ADR as its first commit. The Engineer builds on the same branch, in this order of commits:
 
 1. **spec:** `group`, the new bodies and topics, and the fixtures
-2. **hub:** `firstSeenAt` and `group` on `App`, the traffic read and its index, the monitor's `traffic`, and the `tokens` and `pairing-codes` publishes
-3. **dashboard:** `features/`, Overview, Apps and the pairing panel
+2. **hub:** `firstSeenAt` and `group` on `App`, the traffic read and its index, and the monitor's `traffic`
+3. **dashboard:** `features/`, Overview, Apps, and Settings' pairing card moved to `features/pairing/`
 
 The Designer reviews the dashboard against the spec and the artboards before QA merges it.
 

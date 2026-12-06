@@ -31,12 +31,86 @@
   --size-copy: 24px; /* Copy code and Copy command (spec §2) */
   --min-width-token-table: 640px; /* the table scrolls below it */
 
+  /* Overview and Apps (BORG-404 spec). */
+  --width-app-list: 280px; /* AppsTable.dc.html left column; spec §3 */
+  --width-spark: 110px; /* AppsTable.dc.html LAST HOUR; spec §3 */
+  --min-width-apps-table: 860px; /* AppsTable.dc.html 760px, plus SCOPES; spec §3 */
+  /* The table's fixed columns, after AppsTable.dc.html's proportions; SCOPES
+     takes the rest, which at 1440 fits two scopes and "+N more" on one line.
+     Fixed layout keeps long ids from squeezing APP. */
+  --width-col-app: 148px;
+  --width-col-group: 96px;
+  --width-col-kind: 92px;
+  --width-col-calls: 76px;
+  --width-col-spark: 128px; /* --width-spark plus the 18px end padding */
+  --max-height-group-list: 380px; /* OverviewScale.dc.html group panel list; spec §2b */
+  --size-mark: 7px; /* AppsTable.dc.html list and table dots */
+  --size-mark-square: 8px; /* OverviewScale.dc.html group panel dots */
+  --size-badge: 24px; /* OverviewScale.dc.html Needs attention badge */
+  --size-control: 30px; /* spec §4 the pairing card's Close ×, as tall as --height-control */
+  --aspect-wiring: 720 / 360; /* Dashboard.dc.html .wire */
+  --aspect-clusters: 900 / 440; /* OverviewScale.dc.html and DashboardScale.dc.html .wire */
+  --grid-template-columns-facts: auto minmax(0, 1fr); /* Dashboard.dc.html app panel facts */
+  --grid-template-columns-overview: minmax(0, 1.65fr) minmax(0, 1fr); /* Dashboard.dc.html rows */
+  --grid-template-columns-apps: var(--width-app-list) minmax(0, 1fr); /* AppsTable.dc.html */
+  /* AppsTable.dc.html: the panes fill the viewport below the header, as the
+   * canvas's 100vh shell does: 22 + 24 padding, 52 header, 18 gap. */
+  --height-apps-pane: calc(100vh - 116px);
+
   /* Animations from the canvas, with its own timings. */
   --animate-beat: beat 1.8s ease-out infinite; /* Dashboard.dc.html "Hub online" */
   --animate-spin: spin 0.7s linear infinite; /* Dashboard.dc.html "Run contract test" */
   --animate-banner-in: banner-in var(--duration-200) var(--ease-out) both; /* spec §3 */
   --animate-palette-in: palette-in var(--duration-150) var(--ease-out) both; /* spec §4 */
   --animate-palette-out: fade-out var(--duration-150) var(--ease-out) both; /* spec §4 */
+  --animate-flow: flow 2.2s linear infinite; /* Dashboard.dc.html wires */
+  --animate-flow-selected: flow 1.1s linear infinite; /* Dashboard.dc.html selected wire */
+  --animate-ring: ring 3s ease-out infinite; /* Dashboard.dc.html hub tile */
+  --animate-alarm: alarm 1.6s ease-in-out infinite; /* OverviewScale.dc.html failing dot */
+  --animate-pop: pop var(--duration-400) var(--ease-out) both; /* OverviewScale.dc.html clusters */
+  --animate-rise: rise var(--duration-300) var(--ease-out) both; /* OverviewScale.dc.html list rows */
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -226;
+  }
+}
+
+@keyframes ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes alarm {
+  0%,
+  100% {
+    box-shadow: var(--shadow-pulse-danger-from);
+  }
+  50% {
+    box-shadow: 0 0 0 0.45cqw transparent;
+  }
+}
+
+/* Scale only: the nodes centre themselves with the translate property. */
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 @keyframes beat {
@@ -156,4 +230,159 @@
   @media (forced-colors: active) {
     outline: 1px solid CanvasText;
   }
+}
+
+/* The wiring boxes (Dashboard.dc.html, OverviewScale.dc.html): sizes in cqw
+ * of the box, so the graph scales as one picture. */
+@utility wire-host {
+  container-type: inline-size;
+}
+@utility wire-dots {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--color-text-primary) var(--opacity-0D), transparent)
+      1px,
+    transparent 1px
+  );
+  background-size: 18px 18px;
+}
+
+/* An app chip on the small Overview: 20cqw wide (Dashboard.dc.html). */
+@utility wire-chip {
+  width: 20cqw;
+  min-height: 24px;
+  gap: 1.4cqw;
+  padding: 1.4cqw 1.7cqw;
+  border-radius: 1.5cqw;
+}
+@utility wire-chip-name {
+  font-size: 1.95cqw;
+}
+@utility wire-chip-sub {
+  font-size: 1.55cqw;
+}
+@utility wire-chip-dot {
+  width: 1cqw;
+  height: 1cqw;
+}
+
+/* The hub tile in the centre: 13cqw square (Dashboard.dc.html). */
+@utility wire-hub {
+  width: 13cqw;
+}
+@utility wire-hub-inner {
+  gap: 0.8cqw;
+}
+@utility wire-hub-name {
+  font-size: 1.8cqw;
+}
+@utility wire-hub-sub {
+  font-size: 1.3cqw;
+}
+@utility wire-hub-logo {
+  width: 4.4cqw;
+  height: 3.2cqw;
+}
+
+/* A cluster on the large Overview: 24cqw wide (OverviewScale.dc.html). */
+@utility wire-cluster {
+  width: 24cqw;
+  gap: 0.9cqw;
+  padding: 1.5cqw 1.8cqw;
+  border-radius: 1.6cqw;
+}
+/*
+ * A cluster's name button: its ::after covers the card (the card is
+ * positioned by wire-node), and the focus ring draws round the card.
+ */
+@utility wire-cluster-hit {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 1.6cqw;
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible::after {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: 3px;
+  }
+}
+@utility wire-cluster-name {
+  font-size: 2cqw;
+}
+@utility wire-cluster-meta {
+  font-size: 1.35cqw;
+}
+@utility wire-cluster-note {
+  font-size: 1.3cqw;
+}
+/* Two rows of 10 at most (spec §2b). */
+@utility wire-cluster-dots {
+  display: grid;
+  grid-template-columns: repeat(10, 1.3cqw);
+  gap: 0.55cqw;
+}
+@utility wire-cluster-dot {
+  width: 1.3cqw;
+  height: 1.3cqw;
+  border-radius: 0.35cqw;
+}
+
+/* The focused app in the centre of Focus (DashboardScale.dc.html). */
+@utility wire-focus {
+  width: 20cqw;
+  gap: 0.6cqw;
+  padding: 2cqw;
+  border-radius: 1.8cqw;
+}
+@utility wire-focus-kind {
+  font-size: 1.3cqw;
+}
+@utility wire-focus-name {
+  font-size: 2.4cqw;
+}
+@utility wire-focus-status {
+  font-size: 1.4cqw;
+}
+
+/* The wiring's text would fall below 11px under 560px: there the chips
+ * stack as a plain list (spec §2a, WCAG 1.4.10). */
+@custom-variant wire-narrow (@container (width < 560px));
+@custom-variant wire-wide (@container (width >= 560px));
+
+/* A hollow offline mark: 1.5px text.hint outline (spec §1, §6). */
+@utility mark-hollow {
+  border: 1.5px solid var(--color-text-hint);
+  background: transparent;
+}
+
+/* A wire's moving dash (Dashboard.dc.html): solid at opacity.40 and still
+ * under reduced motion (spec §2a). */
+@utility wire-flow {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 6 220;
+  animation: var(--animate-flow);
+  @media (prefers-reduced-motion: reduce) {
+    stroke-dasharray: none;
+    animation: none;
+    opacity: var(--opacity-40);
+  }
+}
+
+/* A node placed by its centre: the style attribute sets left and top. */
+@utility wire-node {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+/* The hub tile, in the middle of its box. */
+@utility wire-centre {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
 }

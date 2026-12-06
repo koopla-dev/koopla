@@ -1,0 +1,300 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { manifestQuery } from "../../api/queries.js";
+import {
+  ago,
+  connectedVia,
+  count,
+  duration,
+  KIND_LABEL,
+  perMinute,
+  plural,
+} from "../../features/apps/format.js";
+import { OUTCOME_TEXT } from "../../features/apps/health.js";
+import type { AppView } from "../../features/apps/view.js";
+import { MoreList } from "../../ui/MoreList.js";
+import { hoursMinutes } from "../../ui/time.js";
+
+/** Why the panel shows this app (spec §2a). */
+export type Why = "attention" | "new" | "busiest" | "picked";
+
+const WHY: Record<Why, string> = {
+  attention:
+    "Shown first because it needs attention most. Click any app in the graph to switch.",
+  new: "Shown first because it was paired most recently. Click any app in the graph to switch.",
+  busiest:
+    "Shown first because it's the busiest. Click any app in the graph to switch.",
+  picked: "Picked by you. Click another app in the graph to switch.",
+};
+
+/** The reason the automatic pick is first in the ranking. */
+export function whyFirst(view: AppView): Why {
+  if (view.health.needsAttention) return "attention";
+  if (view.health.state === "new") return "new";
+  return "busiest";
+}
+
+export const DOCS_URL = "https://koopla.dev/docs";
+
+/**
+ * The selected app (Dashboard.dc.html's right column, spec §2a): its facts,
+ * its actions and events, and only the one thing that needs it most.
+ */
+export function AppPanel({
+  view,
+  why,
+  now,
+  id,
+}: {
+  view: AppView;
+  why: Why;
+  now: number;
+  id: string;
+}) {
+  const { app } = view;
+  const online = app.presence.status === "online";
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-name`}
+      className="flex min-w-0 flex-col gap-16 rounded-16 border border-border-default bg-bg-surface p-18"
+    >
+      <div className="flex items-start justify-between gap-12">
+        <div className="min-w-0">
+          <p className="m-0 font-mono text-12 text-text-subtle">
+            {KIND_LABEL[app.transport.kind]}
+          </p>
+          <h2
+            id={`${id}-name`}
+            title={app.app}
+            className="m-0 mt-4 line-clamp-2 text-22 font-semibold tracking--20 wrap-anywhere"
+          >
+            {app.app}
+          </h2>
+          <p className="m-0 mt-6 text-12 leading-150 text-text-subtle">
+            {WHY[why]}
+          </p>
+        </div>
+        <span
+          className={`flex shrink-0 items-center gap-6 rounded-pill border px-10 py-4 text-12 ${online ? "border-accent-fg/40 text-accent-fg" : "border-border-tag text-text-muted"}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`size-mark rounded-circle ${online ? "bg-accent-fg" : "bg-text-muted"}`}
+          />
+          {online ? "Online" : "Offline"}
+        </span>
+      </div>
+      <dl className="m-0 grid grid-cols-facts gap-x-16 gap-y-8 text-13">
+        <dt className="text-text-subtle">Connected via</dt>
+        <dd className="m-0 min-w-0 truncate">{connectedVia(app)}</dd>
+        <dt className="text-text-subtle">Manifest</dt>
+        <dd className="m-0 font-mono">v{app.current.version}</dd>
+        <dt className="text-text-subtle">Calls</dt>
+        <dd className="m-0">
+          {view.health.callsPerMinute === undefined
+            ? "–"
+            : `${perMinute(view.health.callsPerMinute)}/min`}
+        </dd>
+      </dl>
+      <ManifestNames app={app.app} version={app.current.version} />
+      <OneThing view={view} now={now} />
+      <div className="mt-auto flex">
+        <Link
+          to="/apps/$id"
+          params={{ id: app.app }}
+          className="focus-ring flex h-field items-center rounded-10 px-14 text-13 text-text-muted no-underline hover:text-text-primary"
+        >
+          Open in Apps →
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** Actions and events from the current manifest's document. */
+function ManifestNames({ app, version }: { app: string; version: string }) {
+  const manifest = useQuery(manifestQuery(app, version));
+  const doc = manifest.data?.manifest;
+  const actions = Object.keys(asRecord(doc?.["actions"]));
+  const events = Object.keys(asRecord(doc?.["events"]));
+  const pending = manifest.isPending;
+  return (
+    <>
+      <div>
+        <p className="m-0 mb-8 text-12 text-text-subtle">Actions</p>
+        {pending ? (
+          <Note>Loading…</Note>
+        ) : actions.length === 0 ? (
+          <Note>None declared</Note>
+        ) : (
+          <MoreList
+            items={actions}
+            shown={6}
+            label={(a) => `${a}()`}
+            render={(a) => (
+              <span
+                key={a}
+                className="rounded-6 border border-border-control bg-bg-raised px-8 py-4 font-mono text-12"
+              >
+                {a}()
+              </span>
+            )}
+          />
+        )}
+      </div>
+      <div>
+        <p className="m-0 mb-8 text-12 text-text-subtle">Events</p>
+        {pending ? (
+          <Note>Loading…</Note>
+        ) : events.length === 0 ? (
+          <Note>None published</Note>
+        ) : (
+          <MoreList
+            items={events}
+            shown={6}
+            label={(e) => e}
+            render={(e) => (
+              <span
+                key={e}
+                className="rounded-6 border border-dashed border-border-tag px-8 py-4 font-mono text-12 text-text-secondary"
+              >
+                {e}
+              </span>
+            )}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+const asRecord = (v: unknown): Record<string, unknown> =>
+  typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
+
+function Note({ children }: { children: ReactNode }) {
+  return <p className="m-0 text-12 text-text-subtle">{children}</p>;
+}
+
+/** The highest-ranked thing about the app, never a list (spec §2a). */
+function OneThing({ view, now }: { view: AppView; now: number }) {
+  const { health, app } = view;
+  const plain = "border-border-default bg-bg-surface";
+  switch (health.state) {
+    case "offline":
+      return (
+        <Box className={plain}>
+          <Title className="text-text-primary">
+            Offline for {duration(health.offlineFor ?? 0)}
+          </Title>
+          <Text>
+            Last seen {hoursMinutes(Date.parse(app.presence.lastSeenAt))}. Calls
+            to it wait in the retry queue.
+          </Text>
+          <BoxLink to={app.app}>Open in Apps →</BoxLink>
+        </Box>
+      );
+    case "failing": {
+      const last = health.lastFailure;
+      return (
+        <Box className="border-status-danger/40 bg-bg-danger-subtle">
+          <Title className="text-status-danger">
+            ✕ {plural(health.failingCalls, "call")} failed in the last 15 min
+          </Title>
+          {last && (
+            <Text>
+              Last: {last.action} · {OUTCOME_TEXT[last.outcome]} ·{" "}
+              {ago(now - Date.parse(last.at))}.
+            </Text>
+          )}
+          <Link
+            to="/apps/$id"
+            params={{ id: app.app }}
+            className="focus-ring mt-12 inline-flex h-32 items-center gap-6 rounded-8 border border-status-danger bg-bg-danger-subtle px-12 text-12-5 font-semibold text-status-danger no-underline"
+          >
+            See the failing calls →
+          </Link>
+        </Box>
+      );
+    }
+    case "new":
+    case "quiet":
+      return (
+        <Box className={plain}>
+          <Title className="text-text-primary">
+            {health.state === "new"
+              ? `Paired ${ago(health.pairedAgo)}`
+              : "No calls yet"}
+          </Title>
+          <Text>
+            No rule uses it yet. Rules live in git: add one, then run{" "}
+            <code className="font-mono">koopla rules apply</code>.
+          </Text>
+          <a
+            href={DOCS_URL}
+            className="focus-ring mt-8 inline-block rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
+          >
+            How rules work →
+          </a>
+        </Box>
+      );
+    case "healthy": {
+      const calls = view.traffic?.lastHour.counts.reduce((a, b) => a + b, 0);
+      return (
+        <Box className={plain}>
+          <Title className="text-accent-fg">✓ Calls succeeding</Title>
+          <Text>
+            {calls === undefined
+              ? "Loading calls…"
+              : `${count(calls)} ${calls === 1 ? "call" : "calls"} in the last hour, none failed.`}
+          </Text>
+        </Box>
+      );
+    }
+  }
+}
+
+function Box({
+  className,
+  children,
+}: {
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`rounded-12 border p-14 ${className}`}>{children}</div>
+  );
+}
+
+function Title({
+  className,
+  children,
+}: {
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <p
+      className={`m-0 flex items-center gap-8 text-13 font-medium ${className}`}
+    >
+      {children}
+    </p>
+  );
+}
+
+function Text({ children }: { children: ReactNode }) {
+  return <p className="m-0 mt-6 text-12-5 text-text-muted">{children}</p>;
+}
+
+function BoxLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to="/apps/$id"
+      params={{ id: to }}
+      className="focus-ring mt-8 inline-block rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
+    >
+      {children}
+    </Link>
+  );
+}
