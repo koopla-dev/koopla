@@ -1,5 +1,10 @@
 import type { ErrorObject } from "ajv/dist/2020.js";
 import { pointer } from "./jsonpointer.js";
+import {
+  lengthMessages,
+  type LengthMessages,
+  type PlainMessages,
+} from "./messages.js";
 
 /**
  * Which kind of rule a document breaks (ADR-0004 §1). The list is closed: a
@@ -73,54 +78,27 @@ const combinators = new Set([
 ]);
 
 /**
- * Plain messages for a schema's patterns, keyed by the pattern they replace
- * (see patterns.ts). A pattern it doesn't hold keeps Ajv's message.
- */
-export type PatternMessages = ReadonlyMap<string, string>;
-
-/**
- * Plain messages for the length limits of a name, keyed by the keyword that
- * sets the limit. Ajv reports the limit it read from the schema, so no number
- * is copied here. Outside propertyNames, Ajv's own message already names the
- * member and the limit.
- */
-export const nameLengthMessages: Readonly<
-  Record<"minLength" | "maxLength", (limit: number) => string>
-> = {
-  minLength: (limit) => `must be at least ${characters(limit)}`,
-  maxLength: (limit) => `must be at most ${characters(limit)}`,
-};
-
-function characters(n: number): string {
-  return n === 1 ? "1 character" : `${String(n)} characters`;
-}
-
-/**
  * Turns Ajv's errors into problems by the rules of ADR-0004 §1. A failed
- * pattern that patterns holds gets its plain message, and so does a name that
- * breaks a length limit (see nameLengthMessages).
+ * pattern or length limit that plain has a message for gets it. A name that
+ * breaks a length limit gets the plain message in any schema, since Ajv's
+ * message for it doesn't say what is wrong.
  */
 export function schemaProblems(
   errors: readonly ErrorObject[] | null | undefined,
-  patterns: PatternMessages = new Map(),
+  plain?: PlainMessages,
 ): Problem[] {
   const problems: Problem[] = [];
   const add = (at: string, message: string): void => {
     problems.push({ code: Code.Schema, at, message });
   };
-  const plain = (e: ErrorObject): string | undefined =>
+  const plainMessage = (e: ErrorObject): string | undefined =>
     e.keyword === "pattern"
-      ? patterns.get(String((e.params as Record<string, unknown>)["pattern"]))
-      : undefined;
-  const plainName = (e: ErrorObject): string | undefined => {
-    if (e.keyword === "minLength" || e.keyword === "maxLength") {
-      const limit = (e.params as Record<string, unknown>)["limit"];
-      return typeof limit === "number"
-        ? nameLengthMessages[e.keyword](limit)
-        : undefined;
-    }
-    return plain(e);
-  };
+      ? plain?.patterns.get(
+          String((e.params as Record<string, unknown>)["pattern"]),
+        )
+      : plain && lengthMessage(e, plain.lengths);
+  const plainName = (e: ErrorObject): string | undefined =>
+    lengthMessage(e, plain?.lengths ?? lengthMessages) ?? plainMessage(e);
 
   // A name that breaks propertyNames is one problem, at the member. When the
   // name breaks rules with plain messages, such as a length limit or a
@@ -135,7 +113,7 @@ export function schemaProblems(
   }
 
   for (const e of errors ?? []) {
-    const message = plain(e) ?? e.message ?? e.keyword;
+    const message = plainMessage(e) ?? e.message ?? e.keyword;
     if (e.propertyName !== undefined) {
       continue; // inside propertyNames: its propertyNames error is the problem
     }
@@ -176,6 +154,17 @@ export function schemaProblems(
     }
   }
   return problems;
+}
+
+function lengthMessage(
+  e: ErrorObject,
+  lengths: LengthMessages,
+): string | undefined {
+  if (e.keyword !== "minLength" && e.keyword !== "maxLength") {
+    return undefined;
+  }
+  const limit = (e.params as Record<string, unknown>)["limit"];
+  return typeof limit === "number" ? lengths[e.keyword](limit) : undefined;
 }
 
 /** Sorts problems and drops duplicates, so the output is stable. */

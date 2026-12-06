@@ -88,7 +88,7 @@ func Manifest(data []byte) (*CheckedManifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := invalid(schemaProblems(specSchemas().manifest.Validate(doc), manifestPatterns())); err != nil {
+	if err := invalid(schemaProblems(specSchemas().manifest.Validate(doc), manifestMessages())); err != nil {
 		return nil, err
 	}
 	manifest, _ := doc.(map[string]any) // the schema requires an object

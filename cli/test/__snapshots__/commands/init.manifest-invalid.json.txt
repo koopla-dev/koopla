@@ -14,6 +14,11 @@
     "problems": [
       {
         "code": "schema",
+        "at": "/group",
+        "message": "must be at most 40 characters"
+      },
+      {
+        "code": "schema",
         "at": "/version",
         "message": "must be a semver version, such as 1.2.0"
       }

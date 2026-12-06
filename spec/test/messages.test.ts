@@ -1,14 +1,19 @@
 // A manifest that breaks one of manifest.schema.json's patterns gets a message
 // a person can act on, not the regular expression (BORG-451). So does a name
-// that breaks a length limit, not "property name must be valid" (BORG-454).
-// The Go checker gives the same messages (BORG-453).
+// that breaks a length limit, not "property name must be valid" (BORG-454),
+// and any other value that breaks a length limit (BORG-455). The Go checker
+// gives the same messages (BORG-453).
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import manifestPatternTable from "../manifest.patterns.json" with { type: "json" };
+import manifestMessageTable from "../manifest.messages.json" with { type: "json" };
 import manifestSchema from "../manifest.schema.json" with { type: "json" };
 import { isObject, pointer, resolve } from "../src/jsonpointer.js";
-import { manifestPatterns, patternMessages } from "../src/patterns.js";
-import { nameLengthMessages, schemaProblems } from "../src/problems.js";
+import {
+  lengthMessages,
+  manifestMessages,
+  patternMessages,
+} from "../src/messages.js";
+import { schemaProblems } from "../src/problems.js";
 import { actionInput, checkManifest } from "../src/validate.js";
 
 interface Case {
@@ -59,6 +64,22 @@ function subschema(at: string): Record<string, unknown> {
   return typeof ref === "string" ? subschema(ref.slice(1)) : found.value;
 }
 
+/** "<pointer> <keyword>" for every minLength and maxLength in schema. */
+function lengthLimited(schema: unknown, at = ""): string[] {
+  if (Array.isArray(schema)) {
+    return schema.flatMap((item, i) =>
+      lengthLimited(item, at + pointer(String(i))),
+    );
+  }
+  if (!isObject(schema)) {
+    return [];
+  }
+  return Object.entries(schema).flatMap(([key, value]) => [
+    ...(key === "minLength" || key === "maxLength" ? [`${at} ${key}`] : []),
+    ...lengthLimited(value, at + pointer(key)),
+  ]);
+}
+
 /** The pointer of every propertyNames subschema in schema. */
 function propertyNames(schema: unknown, at = ""): string[] {
   if (!isObject(schema)) {
@@ -70,7 +91,9 @@ function propertyNames(schema: unknown, at = ""): string[] {
   ]);
 }
 
-describe("manifestPatterns", () => {
+const { patterns: manifestPatterns } = manifestMessages;
+
+describe("manifest patterns", () => {
   it("has a message for every pattern in manifest.schema.json", () => {
     const patterns = patterned(manifestSchema).map((at) => {
       const found = resolve(manifestSchema, at);
@@ -137,9 +160,9 @@ describe("manifestPatterns", () => {
 });
 
 // spec/testdata/plain-messages.json lists, for every invalid manifest
-// fixture, the problems that carry a plain message (a pattern's, a name's
-// length limit, or several joined by "; "), as the Go checker reports them:
-// spec/validate/patterns_test.go writes it with -update and checks it too. So
+// fixture, the problems that carry a plain message (a pattern's, a length
+// limit's, or several joined by "; "), as the Go checker reports them:
+// spec/validate/messages_test.go writes it with -update and checks it too. So
 // the build fails when the two checkers disagree.
 describe("agrees with the Go checker", () => {
   it("gives the same plain messages, at the same places, for every invalid manifest", () => {
@@ -150,15 +173,29 @@ describe("agrees with the Go checker", () => {
       ),
     ) as unknown;
     const patternMessages = new Set<string>(
-      Object.values(manifestPatternTable),
+      Object.values(manifestMessageTable.patterns),
     );
-    // How both checkers word a name's length limit; patterns_test.go matches
-    // the same words.
-    const lengthMessage = /^must be at (least|most) [0-9]+ characters?$/;
+    // Any limit in a length message from the table; messages_test.go matches
+    // the same way.
+    const lengthWords = Object.values(manifestMessageTable.lengths)
+      .flatMap(({ one, other }) => [one, other])
+      .map(
+        (words) =>
+          new RegExp(
+            `^${words
+              .split("{limit}")
+              .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+              .join("[0-9]+")}$`,
+          ),
+      );
     const isPlain = (message: string): boolean =>
       message
         .split("; ")
-        .every((part) => patternMessages.has(part) || lengthMessage.test(part));
+        .every(
+          (part) =>
+            patternMessages.has(part) ||
+            lengthWords.some((words) => words.test(part)),
+        );
     const got: Record<string, { at: string; message: string }[]> = {};
 
     for (const name of readdirSync(invalid).filter((n) =>
@@ -220,7 +257,7 @@ describe("pattern fallback", () => {
           message: 'must match pattern "^v[0-9]+$"',
         },
       ],
-      manifestPatterns,
+      manifestMessages,
     );
 
     expect(problems).toEqual([
@@ -254,7 +291,7 @@ describe("pattern fallback", () => {
           message: "property name must be valid",
         },
       ],
-      manifestPatterns,
+      manifestMessages,
     );
 
     expect(problems).toEqual([
@@ -283,7 +320,7 @@ describe("name length limits", () => {
           expect(manifestPatterns.has(String(schema[keyword])), at).toBe(true);
           continue;
         }
-        expect(Object.keys(nameLengthMessages), `${at}: ${keyword}`).toContain(
+        expect(Object.keys(lengthMessages), `${at}: ${keyword}`).toContain(
           keyword,
         );
       }
@@ -377,6 +414,92 @@ describe("name length limits", () => {
     ]);
 
     expect(problems).toEqual([{ code: "schema", at: "/schemas/ab", message }]);
+  });
+});
+
+describe("length limits", () => {
+  // The subschemas that only check names, which "name length limits" covers.
+  const nameDefs = new Set(
+    propertyNames(manifestSchema).map((at) => {
+      const found = resolve(manifestSchema, at);
+      const ref =
+        found.found && isObject(found.value) ? found.value["$ref"] : undefined;
+      return typeof ref === "string" ? ref.slice(1) : at;
+    }),
+  );
+  // One fixture in spec/fixtures per length limit outside a name, the same
+  // ones messages_test.go uses.
+  const cases: Readonly<Record<string, string>> = {
+    "/properties/version maxLength": "version-too-long.json",
+    "/properties/group minLength": "group-empty.json",
+    "/properties/group maxLength": "group-too-long.json",
+    "/$defs/url maxLength": "transport-url-too-long.json",
+    "/$defs/appId maxLength": "app-too-long.json",
+  };
+
+  it("has a case for every length limit in manifest.schema.json", () => {
+    const limits = lengthLimited(manifestSchema).filter(
+      (limit) => !nameDefs.has(limit.split(" ")[0] ?? ""),
+    );
+
+    expect(limits.length).toBeGreaterThan(0);
+    expect(Object.keys(cases).sort()).toEqual([...limits].sort());
+  });
+
+  // The limit in each message is the one in the schema, never a copy.
+  it.each(Object.entries(cases))("%s: %s", (limit, name) => {
+    const [at = "", keyword = ""] = limit.split(" ");
+    const n = subschema(at)[keyword];
+    if (typeof n !== "number") {
+      throw new Error(`${at} has no ${keyword}`);
+    }
+    const bound = keyword === "minLength" ? "least" : "most";
+    const unit = n === 1 ? "character" : "characters";
+    const { error, document } = fixture(name);
+
+    expect(problemsOf(document)).toContainEqual({
+      code: error.code,
+      at: error.at,
+      message: `must be at ${bound} ${String(n)} ${unit}`,
+    });
+  });
+
+  it("keeps Ajv's message for a length limit in an app's own schema", () => {
+    const result = checkManifest({
+      koopla: "0.1",
+      app: "forms",
+      version: "1.0.0",
+      transport: { kind: "websocket" },
+      actions: {
+        submit: {
+          input: {
+            type: "object",
+            properties: { code: { type: "string", maxLength: 3 } },
+          },
+          output: true,
+        },
+      },
+    });
+    if (!result.ok) {
+      throw new Error("want a valid manifest");
+    }
+
+    expect(
+      result.manifest.check(actionInput("submit"), { code: "abcd" }),
+    ).toEqual([
+      {
+        code: "schema",
+        at: "/code",
+        message: "must NOT have more than 3 characters",
+      },
+    ]);
+  });
+
+  it("puts the limit into every length message in manifest.messages.json", () => {
+    for (const { one, other } of Object.values(manifestMessageTable.lengths)) {
+      expect(one).toContain("{limit}");
+      expect(other).toContain("{limit}");
+    }
   });
 });
 

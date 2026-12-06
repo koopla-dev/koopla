@@ -1,6 +1,7 @@
-// A manifest that breaks one of manifest.schema.json's patterns gets the plain
-// message from manifest.patterns.json, and a name that breaks a length limit
-// says the limit: the same messages the TypeScript checker gives (BORG-453).
+// A manifest that breaks one of manifest.schema.json's patterns or length
+// limits gets the plain message from manifest.messages.json, and so does a
+// name that breaks a length limit: the same messages the TypeScript checker
+// gives (BORG-453, BORG-455).
 package validate_test
 
 import (
@@ -20,29 +21,32 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/koopla-dev/koopla/spec"
+	"github.com/koopla-dev/koopla/spec/internal/jsonpointer"
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
 var update = flag.Bool("update", false, "rewrite spec/testdata/plain-messages.json from the Go checker")
 
 // golden lists, for every invalid manifest fixture, the problems that carry a
-// plain message: a pattern's, a name's length limit, or several of them joined
-// by "; ". The TypeScript checker's test/patterns.test.ts reads the same file,
+// plain message: a pattern's, a length limit's, or several of them joined by
+// "; ". The TypeScript checker's test/messages.test.ts reads the same file,
 // so the build fails when the two checkers disagree.
 const golden = "../testdata/plain-messages.json"
 
-// lengthMessage is how both checkers word a name's length limit. The test in
-// test/patterns.test.ts matches the same words.
-var lengthMessage = regexp.MustCompile(`^must be at (least|most) [0-9]+ characters?$`)
-
-// isPlain reports whether every part of a message is a plain one.
-func isPlain(table map[string]string, message string) bool {
+// isPlain reports whether every part of a message is a plain one from table.
+func isPlain(table messageTable, message string) bool {
 	plain := map[string]bool{}
-	for _, m := range table {
+	for _, m := range table.Patterns {
 		plain[m] = true
 	}
+	var lengths []*regexp.Regexp
+	for _, p := range table.Lengths {
+		for _, m := range []string{p.One, p.Other} {
+			lengths = append(lengths, regexp.MustCompile("^"+strings.ReplaceAll(regexp.QuoteMeta(m), regexp.QuoteMeta("{limit}"), "[0-9]+")+"$"))
+		}
+	}
 	for part := range strings.SplitSeq(message, "; ") {
-		if !plain[part] && !lengthMessage.MatchString(part) {
+		if !plain[part] && !slices.ContainsFunc(lengths, func(re *regexp.Regexp) bool { return re.MatchString(part) }) {
 			return false
 		}
 	}
@@ -53,16 +57,66 @@ func isPlain(table map[string]string, message string) bool {
 func nameDef(t *testing.T, name string) map[string]any {
 	t.Helper()
 
-	var schema map[string]any
-	if err := json.Unmarshal(spec.ManifestSchema, &schema); err != nil {
-		t.Fatal(err)
-	}
-	defs, _ := schema["$defs"].(map[string]any)
-	def, ok := defs[name].(map[string]any)
+	def, ok := subschema(t, "/$defs/"+name)
 	if !ok {
 		t.Fatalf("manifest.schema.json has no $defs/%s", name)
 	}
 	return def
+}
+
+// subschema returns the subschema of manifest.schema.json at a JSON Pointer.
+func subschema(t *testing.T, at string) (map[string]any, bool) {
+	t.Helper()
+
+	var schema any
+	if err := json.Unmarshal(spec.ManifestSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	node, _ := jsonpointer.Resolve(schema, at)
+	def, ok := node.(map[string]any)
+	return def, ok
+}
+
+// lengthLimited returns "<pointer> <keyword>" for every minLength and
+// maxLength in node, a part of manifest.schema.json at the pointer at.
+func lengthLimited(node any, at string) []string {
+	var found []string
+	switch n := node.(type) {
+	case map[string]any:
+		for key, value := range n {
+			if key == "minLength" || key == "maxLength" {
+				found = append(found, at+" "+key)
+			}
+			found = append(found, lengthLimited(value, at+jsonpointer.New(key))...)
+		}
+	case []any:
+		for i, value := range n {
+			found = append(found, lengthLimited(value, at+jsonpointer.New(strconv.Itoa(i)))...)
+		}
+	}
+	return found
+}
+
+// names returns the pointer of every subschema a propertyNames in
+// manifest.schema.json refers to.
+func names(node any) map[string]bool {
+	found := map[string]bool{}
+	switch n := node.(type) {
+	case map[string]any:
+		if sub, ok := n["propertyNames"].(map[string]any); ok {
+			if ref, ok := sub["$ref"].(string); ok {
+				found[strings.TrimPrefix(ref, "#")] = true
+			}
+		}
+		for _, value := range n {
+			maps.Copy(found, names(value))
+		}
+	case []any:
+		for _, value := range n {
+			maps.Copy(found, names(value))
+		}
+	}
+	return found
 }
 
 type invalidCase struct {
@@ -103,14 +157,25 @@ func invalidManifests(t *testing.T) []string {
 	return names
 }
 
-// table is manifest.patterns.json: the plain messages, by the pointer of the
-// subschema whose pattern each replaces.
-func table(t *testing.T) map[string]string {
+// messageTable is manifest.messages.json.
+type messageTable struct {
+	// Patterns holds the plain messages, by the pointer of the subschema
+	// whose pattern each replaces.
+	Patterns map[string]string `json:"patterns"`
+	// Lengths holds the message for each length keyword, for a limit of one
+	// and any other, with "{limit}" where the limit goes.
+	Lengths map[string]struct {
+		One   string `json:"one"`
+		Other string `json:"other"`
+	} `json:"lengths"`
+}
+
+func table(t *testing.T) messageTable {
 	t.Helper()
 
-	var messages map[string]string
-	if err := json.Unmarshal(spec.ManifestPatterns, &messages); err != nil {
-		t.Fatalf("decode manifest.patterns.json: %v", err)
+	var messages messageTable
+	if err := json.Unmarshal(spec.ManifestMessages, &messages); err != nil {
+		t.Fatalf("decode manifest.messages.json: %v", err)
 	}
 	return messages
 }
@@ -129,9 +194,9 @@ func manifestProblems(t *testing.T, doc []byte) []validate.Problem {
 func TestManifestPatternMessages(t *testing.T) {
 	t.Parallel()
 
-	messages := table(t)
+	messages := table(t).Patterns
 	// One fixture in spec/fixtures per mapped pattern, the same ones
-	// test/patterns.test.ts uses. A name that breaks its pattern is reported
+	// test/messages.test.ts uses. A name that breaks its pattern is reported
 	// at the member, through propertyNames.
 	cases := map[string]string{
 		"/properties/version":                   "version-not-semver.json",
@@ -153,6 +218,65 @@ func TestManifestPatternMessages(t *testing.T) {
 
 			c := invalidManifest(t, name)
 			want := validate.Problem{Code: c.Error.Code, At: c.Error.At, Message: messages[at]}
+			if got := manifestProblems(t, c.Document); !slices.Contains(got, want) {
+				t.Errorf("problems = %v, want one that is %v", got, want)
+			}
+		})
+	}
+}
+
+// Every length limit in manifest.schema.json outside a name gets its plain
+// message, with the limit read from the schema (BORG-455). Names are covered
+// by TestNameLengthMessages.
+func TestManifestLengthMessages(t *testing.T) {
+	t.Parallel()
+
+	var schema any
+	if err := json.Unmarshal(spec.ManifestSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	nameDefs := names(schema)
+	var limits []string
+	for _, limit := range lengthLimited(schema, "") {
+		at, _, _ := strings.Cut(limit, " ")
+		if !nameDefs[at] {
+			limits = append(limits, limit)
+		}
+	}
+
+	// One fixture in spec/fixtures per length limit, the same ones
+	// test/messages.test.ts uses.
+	cases := map[string]string{
+		"/properties/version maxLength": "version-too-long.json",
+		"/properties/group minLength":   "group-empty.json",
+		"/properties/group maxLength":   "group-too-long.json",
+		"/$defs/url maxLength":          "transport-url-too-long.json",
+		"/$defs/appId maxLength":        "app-too-long.json",
+	}
+	if diff := cmp.Diff(slices.Sorted(slices.Values(limits)), slices.Sorted(maps.Keys(cases))); diff != "" {
+		t.Fatalf("a length limit has no case here (-schema +cases):\n%s", diff)
+	}
+
+	words := table(t).Lengths
+	for limit, name := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			at, keyword, _ := strings.Cut(limit, " ")
+			def, _ := subschema(t, at)
+			n, ok := def[keyword].(float64)
+			if !ok {
+				t.Fatalf("%s has no %s", at, keyword)
+			}
+			message := words[keyword].Other
+			if n == 1 {
+				message = words[keyword].One
+			}
+			c := invalidManifest(t, name)
+			want := validate.Problem{
+				Code: c.Error.Code, At: c.Error.At,
+				Message: strings.ReplaceAll(message, "{limit}", strconv.Itoa(int(n))),
+			}
 			if got := manifestProblems(t, c.Document); !slices.Contains(got, want) {
 				t.Errorf("problems = %v, want one that is %v", got, want)
 			}
@@ -258,6 +382,20 @@ func TestPatternFallback(t *testing.T) {
 		}
 	})
 
+	t.Run("a length limit in an app's own schema, which keeps the validator's message", func(t *testing.T) {
+		t.Parallel()
+
+		m, err := validate.Manifest(withInput(`{"type": "object", "properties": {"code": {"type": "string", "maxLength": 3}}}`))
+		if err != nil {
+			t.Fatalf("Manifest: %v", err)
+		}
+		got := problems(t, m.Check(validate.ActionInput("submit"), []byte(`{"code": "abcd"}`)))
+		want := []validate.Problem{{Code: validate.CodeSchema, At: "/code", Message: "maxLength: got 4, want 3"}}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("problems (-want +got):\n%s", diff)
+		}
+	})
+
 	// Every rule manifest.schema.json sets on a name has a plain message, so
 	// this is a rule it doesn't set, in an app's own schema.
 	t.Run("a name that breaks propertyNames otherwise", func(t *testing.T) {
@@ -338,7 +476,7 @@ func TestNameLengthMessages(t *testing.T) {
 
 		want := []validate.Problem{{
 			Code: validate.CodeSchema, At: "/actions/" + name,
-			Message: "must be at most " + strconv.Itoa(int(limit)) + " characters; " + table(t)["/$defs/actionName"],
+			Message: "must be at most " + strconv.Itoa(int(limit)) + " characters; " + table(t).Patterns["/$defs/actionName"],
 		}}
 		if diff := cmp.Diff(want, manifestProblems(t, raw)); diff != "" {
 			t.Errorf("problems (-want +got):\n%s", diff)

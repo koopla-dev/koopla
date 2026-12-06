@@ -587,6 +587,8 @@ describe("koopla init: errors", () => {
     });
   });
 
+  // Each problem has the checker's plain message: a pattern's for version and
+  // a length limit's for group (BORG-455).
   it("E-MANIFEST-INVALID, with the checker's problems", async () => {
     const template = copyApp("next-shop");
     write(
@@ -597,6 +599,7 @@ describe("koopla init: errors", () => {
           koopla: "0.1",
           app: "shop",
           version: "1.0",
+          group: "Billing, invoicing and payments for the EU shop",
           transport: { kind: "http", url: "http://localhost:3000/api/koopla" },
           actions: {
             refund: { input: { $ref: "#/schemas/Refund" }, output: {} },
