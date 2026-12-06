@@ -25,6 +25,8 @@ describe("generated types", () => {
           return m.hub.name;
         case "invalidate":
           return m.topics.join(",");
+        case "activity":
+          return m.events.map((e) => `${e.id}@${String(e.changes)}`).join(",");
       }
     };
     const topic: Topic = "apps";

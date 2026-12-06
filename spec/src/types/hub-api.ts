@@ -6,6 +6,133 @@
  */
 export type Timestamp = string;
 /**
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid and query_invalid. Each code is in README §9's table or ADR-0004 §1.
+ *
+ * @minItems 1
+ */
+export type Problems = {
+  code: string;
+  at: string;
+  message: string;
+}[];
+/**
+ * An event's status, derived from whether it broke its contract and from its deliveries; the worst delivery decides. failed: it broke its contract or a delivery failed. retrying: a delivery waits for or is making a second or later attempt. pending: a delivery waits for or is making its first. unmatched: it matched no rule. delivered: every delivery was delivered.
+ */
+export type EventStatus =
+  "failed" | "retrying" | "pending" | "unmatched" | "delivered";
+/**
+ * How an attempt ended (README §7).
+ */
+export type CallOutcome =
+  | "ok"
+  | "app_error"
+  | "output_invalid"
+  | "bad_response"
+  | "timeout"
+  | "interrupted"
+  | "unreachable"
+  | "input_invalid"
+  | "refused";
+/**
+ * One rule an event matched: the call the rule makes for it, with its attempts.
+ */
+export type DeliverySummary = {
+  rule: string;
+  /**
+   * The call's id, the same on every attempt.
+   */
+  call: string;
+  /**
+   * The called app.
+   */
+  app: string;
+  action: string;
+  /**
+   * The stored state. Retrying is pending or sending past the first attempt (EventStatus).
+   */
+  state: "pending" | "sending" | "delivered" | "failed";
+  /**
+   * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight.
+   */
+  attempts: number;
+  /**
+   * The retry.attempts of the rule revision it came from, 5 when the rule leaves it out.
+   */
+  maxAttempts: number;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  dueAt?: string;
+  /**
+   * Why the delivery failed. Set exactly when the state is failed.
+   */
+  reason?:
+    | "mapping_error"
+    | "not_retryable"
+    | "attempts_exhausted"
+    | "outcome_unknown"
+    | "expired";
+  /**
+   * The newest recorded attempt, or null before one is recorded.
+   */
+  last: AttemptSummary | null;
+};
+/**
+ * A DeliverySummary with the input it sends, or the map's problems when the map failed (reason mapping_error), and every recorded attempt.
+ */
+export type DeliveryDetail = {
+  rule: string;
+  /**
+   * The call's id, the same on every attempt.
+   */
+  call: string;
+  /**
+   * The called app.
+   */
+  app: string;
+  action: string;
+  /**
+   * The stored state. Retrying is pending or sending past the first attempt (EventStatus).
+   */
+  state: "pending" | "sending" | "delivered" | "failed";
+  /**
+   * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight.
+   */
+  attempts: number;
+  /**
+   * The retry.attempts of the rule revision it came from, 5 when the rule leaves it out.
+   */
+  maxAttempts: number;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  dueAt?: string;
+  /**
+   * Why the delivery failed. Set exactly when the state is failed.
+   */
+  reason?:
+    | "mapping_error"
+    | "not_retryable"
+    | "attempts_exhausted"
+    | "outcome_unknown"
+    | "expired";
+  /**
+   * The newest recorded attempt, or null before one is recorded.
+   */
+  last: AttemptSummary | null;
+  /**
+   * The input the rule's map made. Left out exactly when the map failed.
+   */
+  input?: {
+    [k: string]: unknown;
+  };
+  problems?: Problems;
+  /**
+   * Every recorded attempt, oldest first. Empty once the records are past retention.
+   */
+  calls: CallAttempt[];
+};
+/**
  * The scopes a token or pairing code grants, sorted and without duplicates. Each is area:verb, or area:verb:app for one that names another app.
  *
  * @minItems 1
@@ -14,11 +141,12 @@ export type Scopes = string[];
 /**
  * A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.
  */
-export type Topic = "apps" | "rules" | "tokens" | "pairing-codes" | "traffic";
+export type Topic =
+  "apps" | "rules" | "tokens" | "pairing-codes" | "traffic" | "event-stats";
 /**
  * The JSON object in one data: line of GET /api/v1/stream. Clients ignore types they don't know.
  */
-export type StreamMessage = HubMessage | InvalidateMessage;
+export type StreamMessage = HubMessage | InvalidateMessage | ActivityMessage;
 
 /**
  * One published version of an app's manifest, without the document.
@@ -184,16 +312,7 @@ export interface Problem {
    * The active revision of the rule set, for rules_changed.
    */
   revision?: number;
-  /**
-   * The checker's problems, for manifest_invalid, event_invalid and rules_invalid. Each code is in README §9's table or ADR-0004 §1.
-   *
-   * @minItems 1
-   */
-  problems?: {
-    code: string;
-    at: string;
-    message: string;
-  }[];
+  problems?: Problems;
 }
 /**
  * One of the hub's health checks. A failing check has a detail for people (the full error is in the hub's log) and the since time of its first failure in this run of failures.
@@ -255,6 +374,251 @@ export interface EventReceipt {
    */
   id: string;
   receivedAt: Timestamp;
+}
+/**
+ * The query of GET /api/v1/events, as a JSON object with one member per parameter. Filters combine with AND. A parameter given twice is an array, which breaks the schema.
+ */
+export interface EventQuery {
+  /**
+   * Events that came from the app or call it.
+   */
+  app?: string;
+  /**
+   * Events with a delivery for the rule.
+   */
+  rule?: string;
+  /**
+   * Events whose status is one of these, separated by commas.
+   */
+  status?: string;
+  /**
+   * Events whose <app>.<event> contains q in lower case, or whose id or one of whose call ids is q.
+   */
+  q?: string;
+  /**
+   * Only events older than this one. Left out, the list starts at the newest.
+   */
+  before?: string;
+  /**
+   * The most events in the page.
+   */
+  limit?: number;
+}
+/**
+ * The query of GET /api/v1/event-stats, as a JSON object.
+ */
+export interface EventStatsQuery {
+  /**
+   * How far back the stats reach. 1h when left out.
+   */
+  range?: "15m" | "1h" | "24h" | "7d";
+}
+/**
+ * A delivery's newest recorded attempt, without bodies.
+ */
+export interface AttemptSummary {
+  attempt: number;
+  outcome: CallOutcome;
+  startedAt: Timestamp;
+  /**
+   * From sending to the answer or the failure. 0 when nothing was sent.
+   */
+  durationMs: number;
+}
+/**
+ * One event with its deliveries: a row of the Events feed. It carries no bodies.
+ */
+export interface EventSummary {
+  /**
+   * evt_ and a ULID, which sorts by time.
+   */
+  id: string;
+  /**
+   * The app that published it.
+   */
+  app: string;
+  /**
+   * The event's name, without the app id.
+   */
+  event: string;
+  receivedAt: Timestamp;
+  /**
+   * false when the event broke its app's contract. Then it has no deliveries.
+   */
+  valid: boolean;
+  status: EventStatus;
+  /**
+   * How many times its deliveries have moved, summed. Of two copies of a row, the one with more changes is newer.
+   */
+  changes: number;
+  /**
+   * Sorted by rule.
+   */
+  deliveries: DeliverySummary[];
+}
+/**
+ * GET /api/v1/events: events newest first. A page can be shorter than limit and still have a next.
+ */
+export interface EventPage {
+  events: EventSummary[];
+  /**
+   * The before of the next page, or null when nothing older matches.
+   */
+  next: string | null;
+}
+/**
+ * One recorded attempt of a delivery's call (ADR-0009 §6). Members that don't apply are left out.
+ */
+export interface CallAttempt {
+  attempt: number;
+  startedAt: Timestamp;
+  /**
+   * From sending to the answer or the failure. 0 when nothing was sent.
+   */
+  durationMs: number;
+  outcome: CallOutcome;
+  /**
+   * Why the hub refused the call. Set exactly when the outcome is refused.
+   */
+  reason?:
+    | "app_not_found"
+    | "not_serving"
+    | "transport_unsupported"
+    | "action_not_found"
+    | "url_not_allowed";
+  /**
+   * The app's HTTP status, when there was one.
+   */
+  httpStatus?: number;
+  /**
+   * The JSON-RPC error code of an app_error.
+   */
+  errorCode?: number;
+  /**
+   * The manifest version the call was checked against.
+   */
+  version?: string;
+  /**
+   * The response body, when it was JSON.
+   */
+  response?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  problems?: Problems;
+  /**
+   * For people: a transport error, or why a response was bad.
+   */
+  detail?: string;
+}
+/**
+ * GET /api/v1/events/{id}: the row with everything the detail panel shows. problems are the contract problems, set exactly when valid is false.
+ */
+export interface EventDetail {
+  /**
+   * evt_ and a ULID, which sorts by time.
+   */
+  id: string;
+  /**
+   * The app that published it.
+   */
+  app: string;
+  /**
+   * The event's name, without the app id.
+   */
+  event: string;
+  receivedAt: Timestamp;
+  /**
+   * false when the event broke its app's contract. Then it has no deliveries.
+   */
+  valid: boolean;
+  status: EventStatus;
+  /**
+   * How many times its deliveries have moved, summed. Of two copies of a row, the one with more changes is newer.
+   */
+  changes: number;
+  /**
+   * The manifest version the event was checked against.
+   */
+  version: string;
+  /**
+   * The event's data as the app sent it.
+   */
+  payload:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  problems?: Problems;
+  /**
+   * The rule set revision the event was matched against, or null when none was active or it broke its contract.
+   */
+  ruleSet: number | null;
+  /**
+   * Sorted by rule.
+   */
+  deliveries: DeliveryDetail[];
+}
+/**
+ * The events received in one bucket, and of those, how many are delivered and failed now.
+ */
+export interface EventBucket {
+  events: number;
+  delivered: number;
+  failed: number;
+}
+/**
+ * GET /api/v1/event-stats: the Events page's header and chart, computed at at. The last bucket ends at at.
+ */
+export interface EventStats {
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  at: string;
+  /**
+   * How far back the stats reach. 1h when left out.
+   */
+  range: "15m" | "1h" | "24h" | "7d";
+  /**
+   * 15 for 15m, 60 for 1h, 1440 for 24h, 10800 for 7d.
+   */
+  bucketSeconds: number;
+  /**
+   * Oldest first: 60, or 56 for 7d.
+   */
+  buckets: EventBucket[];
+  /**
+   * Events received in the range.
+   */
+  events: number;
+  /**
+   * Of those, how many are failed now.
+   */
+  failed: number;
+  /**
+   * The share of the range's events that matched a rule and whose every delivery was delivered on its first attempt, or null when none matched a rule.
+   */
+  deliveredFirstTry: number | null;
+}
+/**
+ * The rows of events that were recorded or whose deliveries changed. A client upserts them, keeping the copy with more changes. gap means the hub dropped rows for this connection, and the client refetches.
+ */
+export interface ActivityMessage {
+  type: "activity";
+  /**
+   * @maxItems 200
+   */
+  events: EventSummary[];
+  gap?: true;
 }
 /**
  * The body of POST /api/v1/rules/plan and PUT /api/v1/rules: every rule in the repo. A rule the set leaves out is removed.
