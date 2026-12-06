@@ -59,6 +59,9 @@
       "control": {
         "$value": "#CDD2DA"
       },
+      "field": {
+        "$value": "#828893"
+      },
       "wire": {
         "$value": "#D9DDE3"
       },
