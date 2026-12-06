@@ -7,10 +7,11 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 - Name files `NNNN-kebab-title.md` and number them in order. A decision that replaces an older ADR gets a new ADR, and the old one's status changes to `Superseded by ADR-NNNN`.
 - Status is one of `Proposed`, `Accepted` or `Superseded by ADR-NNNN`.
 
-| ADR                                                     | Decision                                              | Status   |
-| ------------------------------------------------------- | ----------------------------------------------------- | -------- |
-| [0001](0001-monorepo-layout-and-toolchain.md)           | Monorepo layout and toolchain                         | Accepted |
-| [0002](0002-design-tokens.md)                           | Design tokens and the design folder                   | Accepted |
-| [0003](0003-spec-layout-versioning-and-consumption.md)  | The spec: layout, versioning and how packages use it  | Accepted |
-| [0004](0004-conformance-fixtures-checker-and-runner.md) | Conformance fixtures, the spec checker and the runner | Accepted |
-| [0005](0005-hub-core-storage-and-registry-api.md)       | Hub core, storage and the registry API                | Accepted |
+| ADR                                                        | Decision                                                           | Status   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ | -------- |
+| [0001](0001-monorepo-layout-and-toolchain.md)              | Monorepo layout and toolchain                                      | Accepted |
+| [0002](0002-design-tokens.md)                              | Design tokens and the design folder                                | Accepted |
+| [0003](0003-spec-layout-versioning-and-consumption.md)     | The spec: layout, versioning and how packages use it               | Accepted |
+| [0004](0004-conformance-fixtures-checker-and-runner.md)    | Conformance fixtures, the spec checker and the runner              | Accepted |
+| [0005](0005-hub-core-storage-and-registry-api.md)          | Hub core, storage and the registry API                             | Accepted |
+| [0007](0007-dashboard-serving-live-updates-and-theming.md) | The dashboard: serving, live updates, client structure and theming | Accepted |
