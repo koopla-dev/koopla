@@ -35,7 +35,7 @@ koopla/
 ├── .github/                CI workflow and a shared setup action (§8)
 ├── scripts/                repo-wide checks (check-todos.sh)
 ├── docs/adr/               ADRs, NNNN-kebab-title.md
-├── design/                 artboard exports and tokens (BORG-430)
+├── design/                 @koopla/design: artboards and design tokens (ADR-0002)
 ├── spec/                   manifest and protocol schemas and fixtures: a Go package and an npm package
 ├── hub/                    the hub binary (Go)
 ├── sdk-js/                 @koopla/sdk
@@ -90,11 +90,12 @@ Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for dif
 
 ### 3. TypeScript: one pnpm workspace
 
-`pnpm-workspace.yaml` lists `spec`, `sdk-js`, `cli`, `dashboard` and `examples/*`.
+`pnpm-workspace.yaml` lists `spec`, `design`, `sdk-js`, `cli`, `dashboard` and `examples/*`.
 
 | Folder       | Package                      | Build                              | Published?                  |
 | ------------ | ---------------------------- | ---------------------------------- | --------------------------- |
 | `spec`       | `@koopla/spec`               | none in P0 (it exports files)      | decided in BORG-390         |
+| `design`     | `@koopla/design`             | none (it exports `tokens.json`)    | never                       |
 | `sdk-js`     | `@koopla/sdk`                | `tsc -b` → `dist/` (ESM + `.d.ts`) | from P3                     |
 | `cli`        | `@koopla/cli` (bin `koopla`) | `tsc -b` → `dist/`                 | from P3                     |
 | `dashboard`  | `@koopla/dashboard`          | `vite build` → `dashboard/dist/`   | never (embedded in the hub) |
@@ -153,12 +154,13 @@ CI runs the same targets, so local runs match CI.
 
 ### 7. Licence per folder
 
-| Path                                                                      | Licence       | Why                                                                       |
-| ------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
-| `hub/`, `dashboard/`                                                      | AGPL-3.0-only | The dashboard ships inside the hub binary, so it takes the hub's licence. |
-| `spec/`                                                                   | Apache-2.0    | Owner decision.                                                           |
-| `sdk-js/`, `cli/`, `adapters/` (later), `examples/`                       | MIT           | Owner decision. Examples use MIT because they are meant to be copied.     |
-| Everything else (root config, `scripts/`, `docs/`, `design/`, `.github/`) | AGPL-3.0-only | Covered by the root `LICENSE`.                                            |
+| Path                                                           | Licence       | Why                                                                       |
+| -------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| `hub/`, `dashboard/`                                           | AGPL-3.0-only | The dashboard ships inside the hub binary, so it takes the hub's licence. |
+| `spec/`                                                        | Apache-2.0    | Owner decision.                                                           |
+| `sdk-js/`, `cli/`, `adapters/` (later), `examples/`            | MIT           | Owner decision. Examples use MIT because they are meant to be copied.     |
+| `design/`                                                      | MIT           | Every package, including the MIT CLI, may use the tokens (ADR-0002).      |
+| Everything else (root config, `scripts/`, `docs/`, `.github/`) | AGPL-3.0-only | Covered by the root `LICENSE`.                                            |
 
 - The root `LICENSE` holds the AGPL-3.0 text, so GitHub labels the repo by its main product. `LICENSING.md` lists this table, following the pattern Grafana uses.
 - Every folder named in the table carries its own full `LICENSE` file, because each published artefact must include its licence.
@@ -230,4 +232,4 @@ Each is written before its code:
 - **JS SDK public API**, including the Node versions it supports. P1.
 - **CLI command structure and output.** P1.
 - **How Go and TS types are derived from the `spec/` schemas.** Decided with BORG-390.
-- **Where the shared design tokens live and how the dashboard consumes them.** Decided with BORG-430.
+- **Where the shared design tokens live and how the dashboard consumes them.** Decided in [ADR-0002](0002-design-tokens.md).
