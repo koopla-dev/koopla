@@ -8,6 +8,14 @@ packages:
 
 # ADR-0001 §4: eslint-plugin-jsx-a11y 6.10.2 still declares eslint <=9 as its
 # peer. It is verified on ESLint 10; drop this rule once the plugin declares 10.
+minimumReleaseAgeExclude:
+  - "@fontsource/geist-mono@5.3.1"
+  - "@fontsource/geist@5.3.1"
+  - "@tanstack/query-core@5.108.6"
+  - "@tanstack/react-query@5.108.6"
+  - "@tanstack/react-router@1.171.0"
+  - "@tanstack/router-core@1.172.0"
+
 peerDependencyRules:
   allowedVersions:
     eslint-plugin-jsx-a11y>eslint: "10"

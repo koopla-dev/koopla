@@ -3,11 +3,13 @@
 import comments from "@eslint-community/eslint-plugin-eslint-comments/configs";
 import eslint from "@eslint/js";
 import prettier from "eslint-config-prettier";
+import tailwind from "eslint-plugin-better-tailwindcss";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import tokens from "./design/tokens.json" with { type: "json" };
 
 const conformanceRunner = {
   name: "@koopla/spec/conformance",
@@ -153,6 +155,117 @@ export default defineConfig(
     ],
     languageOptions: { globals: globals.browser },
   },
+  {
+    // theme.js runs before the app, as a classic script (ADR-0008 §8).
+    files: ["dashboard/public/*.js"],
+    languageOptions: { globals: globals.browser, sourceType: "script" },
+  },
+
+  // The dashboard's folders import inward only (ADR-0008 §6).
+  ...dashboardFolders(),
+
+  {
+    // Only token utilities: no class that produces nothing, no arbitrary
+    // value, and no bare value that isn't a token key (ADR-0008 §7).
+    files: ["dashboard/src/**/*.tsx"],
+    plugins: { "better-tailwindcss": tailwind },
+    settings: {
+      "better-tailwindcss": {
+        // Tailwind is the dashboard's dependency, not the root's.
+        cwd: "dashboard",
+        entryPoint: "src/styles/index.css",
+      },
+    },
+    rules: {
+      "better-tailwindcss/no-unknown-classes": "error",
+      "better-tailwindcss/no-restricted-classes": [
+        "error",
+        { restrict: restrictedClasses() },
+      ],
+    },
+  },
 
   prettier,
 );
+
+/**
+ * One no-restricted-imports override per dashboard folder, from ADR-0008
+ * §6's table. Each folder may import the folders listed, itself and
+ * packages; everything else under src/ is refused.
+ */
+function dashboardFolders() {
+  const allowed = {
+    api: [],
+    live: ["api"],
+    theme: [],
+    ui: [],
+    shell: ["api", "live", "theme", "ui"],
+    pages: ["api", "live", "ui"],
+  };
+  const folders = Object.keys(allowed);
+  return folders.map((folder) => {
+    const refused = folders.filter(
+      (f) => f !== folder && !allowed[folder].includes(f),
+    );
+    const patterns = [
+      {
+        group: [
+          ...refused.map((f) => `**/${f}/*`),
+          "**/routes.js",
+          "**/main.js",
+        ],
+        message: `dashboard/src/${folder} may import only ${allowed[folder].join(", ") || "packages"} (ADR-0008 §6).`,
+      },
+    ];
+    if (folder === "api") {
+      patterns.push({
+        regex: "^@koopla/spec(?!/types$)",
+        message: "api/ imports only @koopla/spec/types (ADR-0008 §6).",
+      });
+    }
+    if (folder === "pages") {
+      patterns.push({
+        regex: "^\\.\\./(?!\\.\\./)",
+        message: "A page never imports another page (ADR-0008 §6).",
+      });
+    }
+    return {
+      files: [`dashboard/src/${folder}/**/*.{ts,tsx}`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { paths: [conformanceRunner], patterns },
+        ],
+      },
+    };
+  });
+}
+
+/**
+ * Tailwind classes the dashboard may not use: arbitrary values, and bare
+ * values for duration, delay and opacity that aren't token keys.
+ */
+function restrictedClasses() {
+  const keys = (group) => Object.keys(group).filter((k) => !k.startsWith("$"));
+  const durations = keys(tokens.motion.duration).join("|");
+  const opacities = keys(tokens.opacity).join("|");
+  return [
+    {
+      pattern: "^.*(?:\\[.*\\]|\\(.*\\)).*$",
+      message:
+        "$0: arbitrary values are not allowed; use a token (ADR-0002 §4).",
+    },
+    {
+      pattern: `^(?:.*:)?(?:duration|delay)-(?!(?:${durations})$).*$`,
+      message: "$0: not a motion.duration token (ADR-0008 §7).",
+    },
+    {
+      pattern: `^(?:.*:)?opacity-(?!(?:${opacities})$).*$`,
+      message: "$0: not an opacity token (ADR-0008 §7).",
+    },
+    {
+      pattern: `^[^/]+/(?!(?:${opacities})$).+$`,
+      message: "$0: not an opacity token (ADR-0008 §7).",
+    },
+  ];
+}

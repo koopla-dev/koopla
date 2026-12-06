@@ -1,0 +1,55 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { appsQuery } from "../api/queries.js";
+import { Icon } from "../ui/Icon.js";
+import type { ShellPage } from "./pages.js";
+
+/** A count as the nav shows it: up to 999, then 999+ (spec §2). */
+export function countText(n: number): string {
+  return n > 999 ? "999+" : String(n);
+}
+
+/**
+ * The main nav (spec §2). The current item is the page whose first path
+ * segment matches; Overview only on /. Counts show once their list loaded,
+ * and nothing while loading or after an error.
+ */
+export function Nav({ pages }: { pages: readonly ShellPage[] }) {
+  const apps = useQuery(appsQuery);
+  const counts = { apps: apps.data?.length };
+
+  return (
+    <nav
+      aria-label="Main"
+      className="-mx-4 flex min-h-0 flex-col gap-2 overflow-y-auto px-4"
+    >
+      {pages.map((page) => {
+        const count = page.count && counts[page.count];
+        return (
+          <Link
+            key={page.to}
+            to={page.to}
+            activeOptions={{ exact: page.to === "/", includeSearch: false }}
+            className="focus-ring flex items-center gap-12 rounded-9 px-10 py-9 text-14 no-underline transition-colors duration-200"
+            activeProps={{
+              "aria-current": "page",
+              className: "forced-current bg-bg-selected text-text-primary",
+            }}
+            inactiveProps={{
+              className:
+                "text-text-muted hover:bg-bg-hover hover:text-text-primary",
+            }}
+          >
+            <Icon name={page.icon} size={18} />
+            <span className="flex-1">{page.label}</span>
+            {count !== undefined && (
+              <span className="font-mono text-12 text-text-subtle">
+                {countText(count)}
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

@@ -1,6 +1,6 @@
 # dashboard/: guide for coding agents
 
-`@koopla/dashboard`: the hub's web UI, in React, Vite and Tailwind 4. AGPL-3.0, private, and shipped inside the hub binary. In P0 it renders a placeholder heading.
+`@koopla/dashboard`: the hub's web UI, in React, Vite and Tailwind 4. AGPL-3.0, private, and shipped inside the hub binary. Today it has the shell (sidebar, hub card, navigation, reconnect banner, ⌘K palette, light and dark themes) with a placeholder for every page, built to the BORG-403 shell spec.
 
 ## Commands
 
@@ -9,7 +9,8 @@ Run from the repo root.
 ```sh
 pnpm --filter @koopla/dashboard dev      # Vite dev server; /api goes to a hub on 127.0.0.1:7400
 pnpm --filter @koopla/dashboard build    # builds to dashboard/dist
-pnpm --filter @koopla/dashboard test     # Vitest with jsdom and Testing Library
+pnpm --filter @koopla/dashboard test     # Vitest with jsdom, Testing Library and axe
+pnpm --filter @koopla/dashboard e2e      # builds the hub, drives it in Chrome, writes screenshots and dashboard/e2e-output/report.md
 pnpm exec tsc -b dashboard
 pnpm exec eslint --max-warnings 0 dashboard    # includes react-hooks and jsx-a11y strict
 pnpm exec prettier --check dashboard
@@ -19,10 +20,13 @@ make check                               # before you push
 ## Boundaries
 
 - It knows nothing about the hub's code and talks to the hub over HTTP only. The hub embeds `dist/` ([ADR-0001 §6](../docs/adr/0001-monorepo-layout-and-toolchain.md#6-how-the-dashboard-is-embedded)). No other package imports the dashboard.
-- Every colour, size, space, radius, shadow and motion value comes from `@koopla/design/tokens.json`, through the Tailwind `@theme` that BORG-403 generates from it. Use token utilities such as `bg-surface` or `p-12`. Arbitrary values such as `p-[13px]` are not allowed ([ADR-0002 §4](../docs/adr/0002-design-tokens.md#4-how-each-consumer-uses-the-tokens)).
+- Every colour, size, space, radius, shadow and motion value comes from `@koopla/design`, through the generated `@koopla/design/tailwind.css` that `src/styles/index.css` imports. Use token utilities such as `bg-bg-surface` or `p-12`. ESLint (better-tailwindcss) rejects unknown classes, arbitrary values such as `p-[13px]`, and durations, opacities and `/NN` modifiers that aren't tokens ([ADR-0002 §4](../docs/adr/0002-design-tokens.md#4-how-each-consumer-uses-the-tokens)). Sizes that aren't tokens are named once in `src/styles/theme.css` (ADR-0008 §7).
+- Folders: `api/` (HTTP and queries), `live/` (the stream and connection status), `theme/`, `ui/` (pieces with no data), `shell/` (the frame around every page), `pages/<page>/`. ESLint's `no-restricted-imports` enforces ADR-0008's import rules; a page never imports another page.
+- Routes are in `src/routes.tsx`, one per entry in `PAGES`. A page renders inside `Shell`, starts with one `h1`, and gets focus on navigation.
 - [ADR-0008](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md) sets how the hub serves the build, the live stream, the folder layout and its import rules, routing and data fetching, the light theme, and where sizes that aren't tokens live. Read it before you add code.
 - The target is WCAG 2.1 AA. Each page's design spec from the Designer covers its states (empty, loading, error, long or odd data) and keyboard use.
-- Tests query by role and accessible name with Testing Library.
+- Tests query by role and accessible name with Testing Library. `test/render.tsx` renders the whole dashboard at a path with a fake connection and app list.
+- `pnpm e2e` needs Google Chrome installed; set `CHROME` to another binary or `SKIP_BUILD=1` to reuse `bin/koopla-hub`. It runs locally only, not in CI. Its output is ignored by git.
 
 ## Designs
 

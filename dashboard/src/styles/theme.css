@@ -1,0 +1,104 @@
+/* The dashboard's theme layer (ADR-0008 §7): the values it needs that are not
+ * canvas tokens, in one reviewed file. Each names the artboard or the BORG-403
+ * shell spec section it comes from. Everything else comes from
+ * @koopla/design/tailwind.css. */
+
+@theme {
+  /* Resets such as min-w-0 and top-0. The one step not on the canvas. */
+  --spacing-0: 0px;
+
+  /* Component sizes. A size is named once and reused. */
+  --width-sidebar: 220px; /* Dashboard.dc.html aside; spec §1 */
+  --width-search: 210px; /* Dashboard.dc.html header search; spec §4 */
+  --width-palette: 560px; /* spec §4 */
+  --height-field: 38px; /* Dashboard.dc.html header search and buttons */
+  --height-control: 30px; /* Dashboard.dc.html Pause; spec §3 Retry */
+  --height-palette-input: 48px; /* spec §4 input row */
+  --size-hub-tile: 30px; /* Dashboard.dc.html hub card tile */
+  --size-dot: 8px; /* Dashboard.dc.html "Hub online" dot; spec §2, §3, §4 */
+  --size-spinner: 12px; /* spec §3 banner spinner */
+  --max-height-palette-results: 360px; /* spec §4 results */
+  --spacing-palette-top: 15vh; /* spec §4: the palette sits 15vh from the top */
+
+  /* Animations from the canvas, with its own timings. */
+  --animate-beat: beat 1.8s ease-out infinite; /* Dashboard.dc.html "Hub online" */
+  --animate-spin: spin 0.7s linear infinite; /* Dashboard.dc.html "Run contract test" */
+  --animate-banner-in: banner-in var(--duration-200) var(--ease-out) both; /* spec §3 */
+  --animate-palette-in: palette-in var(--duration-150) var(--ease-out) both; /* spec §4 */
+  --animate-palette-out: fade-out var(--duration-150) var(--ease-out) both; /* spec §4 */
+}
+
+@keyframes beat {
+  0% {
+    box-shadow: var(--shadow-pulse-from);
+  }
+  100% {
+    box-shadow: var(--shadow-pulse-to);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* The theme (ADR-0008 §8): the system's by default, or the saved choice that
+ * public/theme.js sets before first paint. */
+:root {
+  color-scheme: light dark;
+}
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Side by side from here; below it the sidebar stacks above the page, as the
+ * canvas's flex-wrap does (spec §1). */
+@custom-variant wide (@media (width >= 780px));
+
+/* The focus ring (spec §6): an outline, so it survives forced colours. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: 2px;
+  }
+}
+
+/* The palette's backdrop: base.black at opacity.AA in dark, opacity.30 in
+ * light (spec §4). */
+@utility bg-backdrop {
+  background-color: light-dark(
+    color-mix(in srgb, var(--color-base-black) var(--opacity-30), transparent),
+    color-mix(in srgb, var(--color-base-black) var(--opacity-AA), transparent)
+  );
+}
+
+/* The current nav item's tint disappears under forced colours (spec §6). */
+@utility forced-current {
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+  }
+}
