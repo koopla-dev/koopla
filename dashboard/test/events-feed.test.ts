@@ -3,7 +3,7 @@
 import type { EventPage, EventSummary } from "@koopla/spec/types";
 import { describe, expect, it, vi } from "vitest";
 import type { EventsQuery } from "../src/api/queries.js";
-import { EventFeed } from "../src/features/events/feed.js";
+import { EventFeed, MAX_WAITING } from "../src/features/events/feed.js";
 import { event, eventId, page, schemaMismatch } from "./events-data.js";
 
 const never = () => new Promise<EventPage>(() => undefined);
@@ -279,8 +279,52 @@ describe("pause", () => {
   it("adds the counted rows on Resume", () => {
     const f = paused();
     f.receiveRows([event(3)]);
-    f.setPaused(false);
+    expect(f.setPaused(false)).toBe(false);
     expect(ids(f)).toEqual([eventId(3), eventId(2), eventId(1)]);
+  });
+
+  const many = (from: number, n: number): EventSummary[] =>
+    Array.from({ length: n }, (_, i) => event(from + i));
+
+  it("holds at most 1,000 new rows, then drops them and reads 999+", () => {
+    const f = paused();
+    f.receiveRows(many(3, MAX_WAITING));
+    expect(f.getSnapshot().newCount).toBe(MAX_WAITING);
+    f.receiveRows(many(3 + MAX_WAITING, 500));
+    expect(f.getSnapshot().newCount).toBe(MAX_WAITING);
+    expect(ids(f)).toEqual([eventId(2), eventId(1)]);
+  });
+
+  it("asks for the first page on Resume after dropping rows, and adds none", () => {
+    const f = paused();
+    f.receiveRows(many(3, MAX_WAITING + 1));
+    expect(f.setPaused(false)).toBe(true);
+    expect(ids(f)).toEqual([eventId(2), eventId(1)]);
+    expect(f.getSnapshot().newCount).toBe(0);
+    f.receivePage(page(many(3, 5).reverse()), nextStamp());
+    expect(ids(f)[0]).toBe(eventId(7));
+  });
+
+  it("needs no refetch when a deferred page already replaced the list", () => {
+    const f = paused();
+    f.receiveRows(many(3, MAX_WAITING + 1));
+    f.receivePage(page([event(9)]), nextStamp());
+    expect(f.setPaused(false)).toBe(false);
+    expect(ids(f)[0]).toBe(eventId(9));
+  });
+});
+
+describe("scrolled down past the cap", () => {
+  it("holds at most 1,000 new rows, and asks for the first page back at the top", () => {
+    const f = feed({}, { hold: 1 });
+    f.receivePage(page([event(1)]), nextStamp());
+    f.setAtTop(false);
+    f.receiveRows([event(2), event(3), event(4)]);
+    f.receiveRows(
+      Array.from({ length: MAX_WAITING + 1 }, (_, i) => event(10 + i)),
+    );
+    expect(f.getSnapshot().newCount).toBe(3 + MAX_WAITING);
+    expect(f.setAtTop(true)).toBe(true);
   });
 });
 

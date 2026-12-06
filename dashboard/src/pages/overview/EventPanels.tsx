@@ -256,6 +256,7 @@ function Lines({
                 className="w-line-time shrink-0 font-mono text-12 text-text-subtle"
               >
                 {sameDay(at, now) ? time : shortDate(at)}
+                <span className="name-comma">, </span>
               </span>
               <span
                 title={
@@ -263,7 +264,6 @@ function Lines({
                 }
                 className="min-w-0 flex-1 truncate font-mono text-12-5"
               >
-                <span className="sr-only">, </span>
                 <span className="text-text-primary">{ev}</span>
                 {line.action !== undefined && (
                   <>
@@ -274,8 +274,9 @@ function Lines({
                     <span className="text-text-muted">{line.action}</span>
                   </>
                 )}
+                <span className="name-comma">, </span>
               </span>
-              <span className="sr-only">, {line.pill.spoken}</span>
+              <span className="sr-only">{line.pill.spoken}</span>
               <StatusPill pill={line.pill} size={pillSize} />
             </Link>
           </li>

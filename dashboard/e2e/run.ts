@@ -1030,8 +1030,16 @@ async function eventsPages(browser: Browser): Promise<number> {
         colorScheme: theme,
       });
       const page = await context.newPage();
-      const at = async (path: string, name: string, full = false) => {
+      const at = async (
+        path: string,
+        name: string,
+        full = false,
+        waitFor: readonly string[] = [],
+      ) => {
         await visit(page, `${fake.base}${path}`);
+        // An error shows after the query's one retry, a second later.
+        for (const text of waitFor)
+          await page.getByText(text).waitFor({ timeout: 5_000 });
         await shot(page, `${name}-${theme}`, full ? "full" : undefined);
         bad += await axe(page, `${name} ${theme}`);
       };
@@ -1079,7 +1087,10 @@ async function eventsPages(browser: Browser): Promise<number> {
       await at("/events", "events-loading");
       fake.answers.list = "error";
       fake.answers.stats = "error";
-      await at("/events", "events-error");
+      await at("/events", "events-error", false, [
+        "Couldn't load events.",
+        "Couldn't load the chart.",
+      ]);
       reset();
       await at(`/events?event=evt_${"0".repeat(26)}`, "events-gone");
 
@@ -1177,14 +1188,20 @@ async function eventsPages(browser: Browser): Promise<number> {
       await context.close();
     }
 
-    note("\n## Smoothness: 50 events a second for 60 s (ADR-0015 §13)");
+    note(
+      "\n## Smoothness: 50 events a second for 60 s live, then 30 s paused (ADR-0015 §13)",
+    );
     fake.apps = eightApps(now);
     fake.events = board;
     const context = await browser.newContext({
       viewport: { width: WIDTH, height: HEIGHT },
       colorScheme: "dark",
     });
-    const r = await smoothness(context, fake, { seconds: 60, rate: 50 });
+    const r = await smoothness(context, fake, {
+      seconds: 60,
+      rate: 50,
+      pausedSeconds: 30,
+    });
     await context.close();
     const longest = Math.round(Math.max(0, ...r.longTasks));
     note(`  events sent: ${String(r.sent)}`);
@@ -1195,6 +1212,9 @@ async function eventsPages(browser: Browser): Promise<number> {
       `  row elements every 5 s: ${r.rows.join(", ")} (limit ${String(LIMITS.rows)})`,
     );
     note(`  heap every 5 s, MB: ${r.heapMB.join(", ")}`);
+    note(`  paused, row elements every 5 s: ${r.pausedRows.join(", ")}`);
+    note(`  paused, heap every 5 s, MB: ${r.pausedHeapMB.join(", ")}`);
+    note(`  paused, the button reads "${r.pausedButton}"`);
     const failed = verdict(r);
     note(`  ${failed.length === 0 ? "smooth" : `✗ ${failed.join("; ")}`}`);
     bad += failed.length;

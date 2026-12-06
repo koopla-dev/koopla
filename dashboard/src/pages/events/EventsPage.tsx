@@ -282,8 +282,13 @@ function StatsLine({
   range: EventRange;
   stats: EventStats | undefined;
 }) {
+  // Empty, it keeps one line's height, so the chart below doesn't move.
   if (stats === undefined)
-    return <p className="m-0 mt-6 min-h-16 text-13 text-text-muted" />;
+    return (
+      <p aria-hidden="true" className="m-0 mt-6 text-13 text-text-muted">
+        {"\u00a0"}
+      </p>
+    );
   const rate = stats.deliveredFirstTry;
   return (
     <p className="m-0 mt-6 flex flex-wrap gap-14 text-13 text-text-muted">

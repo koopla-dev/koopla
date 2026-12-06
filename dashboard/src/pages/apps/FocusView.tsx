@@ -66,7 +66,16 @@ function Focus({ view }: { view: AppView }) {
             <code className="font-mono">koopla rules apply</code>.
           </p>
         </div>
-        <span className="font-mono text-12 text-text-muted">{meta}</span>
+        <div className="flex flex-col items-end gap-4">
+          <span className="font-mono text-12 text-text-muted">{meta}</span>
+          <Link
+            to="/events"
+            search={{ app: view.id }}
+            className="focus-ring rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
+          >
+            See its events →
+          </Link>
+        </div>
       </div>
       <div className="px-18 pb-18">
         <div className="wire-host">

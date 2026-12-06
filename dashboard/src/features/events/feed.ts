@@ -46,6 +46,13 @@ export const MAX_ANIMATED = 5;
 const SCROLLED_CAP = 4;
 
 /**
+ * The most new rows held while paused or scrolled down. Past it they are
+ * all dropped, the button reads "999+ new events", and Resume refetches
+ * the first page instead of adding them.
+ */
+export const MAX_WAITING = 1_000;
+
+/**
  * The Events feed (ADR-0015 §11): the rows of one filter, from its first
  * page, older pages and the stream's activity rows. It has no React, so it
  * is tested on its own.
@@ -83,6 +90,8 @@ export class EventFeed {
   private atTop = true;
   private above = 0;
   private unknown = false;
+  /** More than MAX_WAITING new rows arrived: they were dropped. */
+  private overflowed = false;
   private pendingPage: EventPage | undefined;
   private lastStamp: number | undefined;
   private loadingOlder = false;
@@ -162,7 +171,12 @@ export class EventFeed {
         continue;
       }
       if (this.paused || this.full()) {
-        if (this.olderThanHeld(row)) continue;
+        if (this.olderThanHeld(row) || this.overflowed) continue;
+        if (this.waiting.size >= MAX_WAITING) {
+          this.waiting.clear();
+          this.overflowed = true;
+          continue;
+        }
         this.waiting.set(row.id, row);
         continue;
       }
@@ -185,11 +199,16 @@ export class EventFeed {
     this.emit();
   }
 
-  /** Pauses or resumes. Resume applies a waiting reset and new rows. */
-  setPaused(paused: boolean): void {
-    if (paused === this.paused) return;
+  /**
+   * Pauses or resumes. Resume applies a waiting reset and new rows. Returns
+   * true when new rows were dropped while paused, so the caller refetches
+   * the first page.
+   */
+  setPaused(paused: boolean): boolean {
+    if (paused === this.paused) return false;
     this.paused = paused;
     this.endBatch();
+    let stale = false;
     if (!paused) {
       const page = this.pendingPage;
       const waiting = [...this.waiting.values()];
@@ -199,29 +218,47 @@ export class EventFeed {
         if (top === undefined || row.id > top)
           this.add(row, this.next !== null);
       }
-      this.waiting.clear();
+      stale = this.takeOverflow(page !== undefined);
       this.unknown = false;
       this.prune();
       this.trimIfLive();
     }
     this.emit();
+    return stale;
   }
 
-  /** Whether the list is scrolled to the top. */
-  setAtTop(atTop: boolean): void {
-    if (atTop === this.atTop) return;
+  /**
+   * Whether the list is scrolled to the top. Returns true when new rows
+   * were dropped while scrolled down, so the caller refetches the first
+   * page.
+   */
+  setAtTop(atTop: boolean): boolean {
+    if (atTop === this.atTop) return false;
     this.atTop = atTop;
     this.endBatch();
+    let stale = false;
     if (atTop) {
       this.above = 0;
       if (!this.paused) {
         for (const row of this.waiting.values())
           this.add(row, this.next !== null);
-        this.waiting.clear();
+        stale = this.takeOverflow(false);
         this.trimIfLive();
       }
     }
     this.emit();
+    return stale;
+  }
+
+  /**
+   * Clears the new rows once they are shown, and reports whether some were
+   * dropped and no fresh page has replaced the list since.
+   */
+  private takeOverflow(refreshed: boolean): boolean {
+    const stale = this.overflowed && !refreshed;
+    this.waiting.clear();
+    this.overflowed = false;
+    return stale;
   }
 
   /**
@@ -289,6 +326,7 @@ export class EventFeed {
     this.next = page.next;
     this.streamed.clear();
     this.waiting.clear();
+    this.overflowed = false;
     this.pendingPage = undefined;
     this.unknown = false;
     this.above = 0;
@@ -369,8 +407,9 @@ export class EventFeed {
 
   private build(): FeedSnapshot {
     let newCount: number | undefined = 0;
-    if (this.paused) newCount = this.unknown ? undefined : this.waiting.size;
-    else if (!this.atTop) newCount = this.above + this.waiting.size;
+    const waiting = this.overflowed ? MAX_WAITING : this.waiting.size;
+    if (this.paused) newCount = this.unknown ? undefined : waiting;
+    else if (!this.atTop) newCount = this.above + waiting;
     return {
       rows: [...this.rows],
       loaded: this.loaded,

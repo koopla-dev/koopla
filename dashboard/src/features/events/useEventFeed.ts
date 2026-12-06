@@ -60,8 +60,8 @@ export function useEventFeed(
   }, [feed, data, dataUpdatedAt]);
 
   useEffect(() => {
-    feed.setPaused(paused);
-  }, [feed, paused]);
+    if (feed.setPaused(paused)) void refetch();
+  }, [feed, paused, refetch]);
 
   const kept = keep.join("\n");
   useEffect(() => {
@@ -86,7 +86,7 @@ export function useEventFeed(
       feed.searchFurther();
     },
     setAtTop: (atTop) => {
-      feed.setAtTop(atTop);
+      if (feed.setAtTop(atTop)) void refetch();
     },
   };
 }

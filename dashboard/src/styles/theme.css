@@ -226,6 +226,14 @@
 @custom-variant wide (@media (width >= 780px));
 
 /* Settings: the sub-nav column, then the content (Settings.dc.html). */
+/* A comma between an Events option's or an Overview line's cells, heard
+ * but not seen (Events spec §7). sr-only is absolutely positioned, so
+ * Chrome puts the cell break before it ("19:03:11 , shop.order.paid");
+ * inline text at font-size 0 stays at the end of its cell. */
+@utility name-comma {
+  font-size: 0;
+}
+
 @utility grid-cols-settings {
   grid-template-columns: var(--width-settings-nav) minmax(0, 1fr);
 }

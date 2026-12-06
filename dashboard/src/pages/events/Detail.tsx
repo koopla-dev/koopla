@@ -259,6 +259,8 @@ interface Step {
   subClass: string;
   dot: string;
   hollow: boolean;
+  /** Below the sub line: an invalid event's contract problems. */
+  problems?: readonly { at: string; message: string }[];
 }
 
 function Body({
@@ -306,6 +308,11 @@ function Body({
                 >
                   {s.sub}
                 </p>
+                {s.problems && (
+                  <div className="mt-6">
+                    <Problems problems={s.problems} />
+                  </div>
+                )}
               </div>
             </li>
           ))}
@@ -352,6 +359,7 @@ function timeline(
       subClass: "text-status-danger",
       dot: "text-status-danger",
       hollow: false,
+      ...(detail.problems && { problems: detail.problems }),
     });
     return steps;
   }

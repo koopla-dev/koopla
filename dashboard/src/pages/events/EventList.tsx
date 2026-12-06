@@ -362,13 +362,14 @@ function Row({
           <span className="sr-only">{parts.date}, </span>
         )}
         {parts.time}
+        <span className="name-comma">, </span>
       </span>
       <span
         title={ev}
         className="truncate font-mono text-12-5 text-text-primary"
       >
-        <span className="sr-only">, </span>
         {ev}
+        <span className="name-comma">, </span>
       </span>
       <span
         aria-hidden="true"
@@ -384,7 +385,7 @@ function Row({
         {rulesColumn(row)}
       </span>
       <span className="min-w-0 justify-self-start">
-        <span className="sr-only">, {parts.rest}</span>
+        <span className="sr-only">{parts.rest}</span>
         <StatusPill pill={rowPill(row, offline)} />
       </span>
     </div>

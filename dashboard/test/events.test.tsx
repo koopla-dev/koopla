@@ -317,6 +317,27 @@ describe("selection and the detail (spec §5, §7)", () => {
     });
   });
 
+  it("lists why an invalid event wasn't routed", async () => {
+    const row = event(4, {
+      valid: false,
+      status: "failed",
+      deliveries: [],
+    });
+    hub.events = [row];
+    hub.details.set(row.id, detailOf(row));
+    await open(`/events?event=${row.id}`);
+    const detail = await screen.findByRole("region", {
+      name: "shop.order.paid",
+    });
+    expect(within(detail).getByText("Not routed")).toBeTruthy();
+    expect(
+      within(detail).getByText("The payload breaks shop's contract v1.2.0"),
+    ).toBeTruthy();
+    expect(
+      within(detail).getByText("/payload/id: id is required"),
+    ).toBeTruthy();
+  });
+
   it("says when the detail fails, with a Retry", async () => {
     const rows = three();
     hub.detailAnswer = problem(500, "internal", "Store down.");

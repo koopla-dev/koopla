@@ -1,6 +1,8 @@
 // ADR-0015 §9 and §13's smoothness check: the Events page, live, while the
 // fake hub streams real activity messages at 50 events a second for 60
 // seconds. It records long tasks, counts row elements and samples the heap.
+// Then it pauses the list and streams on, so the heap shows that a paused
+// list holds a bounded number of new rows (Events spec §3).
 import type { BrowserContext } from "playwright-core";
 import type { FakeHub } from "./fake-hub.ts";
 import { streamedEvent } from "./fixtures.ts";
@@ -9,6 +11,8 @@ export interface SmoothnessOptions {
   seconds: number;
   /** Events a second. */
   rate: number;
+  /** How long to stream on while paused, after the live part. */
+  pausedSeconds: number;
 }
 
 export interface Smoothness {
@@ -20,6 +24,12 @@ export interface Smoothness {
   heapMB: number[];
   /** Events sent. */
   sent: number;
+  /** While paused: the used JS heap, in MB, sampled every 5 s. */
+  pausedHeapMB: number[];
+  /** While paused: row elements, sampled every 5 s. */
+  pausedRows: number[];
+  /** The new-events button's text at the end of the paused part. */
+  pausedButton: string;
 }
 
 /** The limits ADR-0015 §9 sets. */
@@ -43,7 +53,7 @@ declare global {
 export async function smoothness(
   context: BrowserContext,
   hub: FakeHub,
-  { seconds, rate }: SmoothnessOptions,
+  { seconds, rate, pausedSeconds }: SmoothnessOptions,
 ): Promise<Smoothness> {
   const page = await context.newPage();
   await page.addInitScript(() => {
@@ -66,30 +76,53 @@ export async function smoothness(
   };
   const rowCount = () => page.locator('[role="option"]').count();
 
-  const result: Smoothness = { longTasks: [], rows: [], heapMB: [], sent: 0 };
-  const start = Date.now();
-  let owed = 0;
-  let nextSample = start + SAMPLE_MS;
-  while (Date.now() - start < seconds * 1_000) {
-    owed += (rate * TICK_MS) / 1_000;
-    const n = Math.floor(owed);
-    owed -= n;
-    const at = Date.now();
-    hub.activity(
-      Array.from({ length: n }, (_, i) =>
-        streamedEvent(at + i, result.sent + i),
-      ),
-    );
-    result.sent += n;
-    if (Date.now() >= nextSample) {
-      nextSample += SAMPLE_MS;
-      // The header and chart refetch at most every 5 s (§9).
-      hub.send({ type: "invalidate", topics: ["event-stats"] });
-      result.rows.push(await rowCount());
-      result.heapMB.push(await heap());
+  const result: Smoothness = {
+    longTasks: [],
+    rows: [],
+    heapMB: [],
+    sent: 0,
+    pausedHeapMB: [],
+    pausedRows: [],
+    pausedButton: "",
+  };
+  const stream = async (
+    forSeconds: number,
+    sample: { rows: number[]; heapMB: number[] },
+  ) => {
+    const start = Date.now();
+    let owed = 0;
+    let nextSample = start + SAMPLE_MS;
+    while (Date.now() - start < forSeconds * 1_000) {
+      owed += (rate * TICK_MS) / 1_000;
+      const n = Math.floor(owed);
+      owed -= n;
+      const at = Date.now();
+      hub.activity(
+        Array.from({ length: n }, (_, i) =>
+          streamedEvent(at + i, result.sent + i),
+        ),
+      );
+      result.sent += n;
+      if (Date.now() >= nextSample) {
+        nextSample += SAMPLE_MS;
+        // The header and chart refetch at most every 5 s (§9).
+        hub.send({ type: "invalidate", topics: ["event-stats"] });
+        sample.rows.push(await rowCount());
+        sample.heapMB.push(await heap());
+      }
+      await new Promise((resolve) => setTimeout(resolve, TICK_MS));
     }
-    await new Promise((resolve) => setTimeout(resolve, TICK_MS));
-  }
+  };
+  await stream(seconds, result);
+  await page.getByRole("button", { name: "Live, pause" }).click();
+  await stream(pausedSeconds, {
+    rows: result.pausedRows,
+    heapMB: result.pausedHeapMB,
+  });
+  result.pausedButton =
+    (await page
+      .getByRole("button", { name: /new events? · Resume$/ })
+      .textContent()) ?? "";
   result.longTasks = await page.evaluate(() => window.longTasks ?? []);
   await page.close();
   return result;
@@ -107,7 +140,20 @@ export function verdict(r: Smoothness): string[] {
   if (most > LIMITS.rows)
     bad.push(`${String(most)} row elements (at most ${String(LIMITS.rows)})`);
   // Samples from 20 s on: the 500-row hold fills in 10 s at 50 a second.
-  const settled = r.heapMB.slice(3);
+  bad.push(...growth("heap", r.heapMB.slice(3)));
+  // Paused, the 1,000 new rows it holds fill in 20 s at 50 a second, and
+  // are dropped on the next: samples from 25 s on.
+  bad.push(...growth("paused heap", r.pausedHeapMB.slice(4)));
+  const pausedMost = Math.max(0, ...r.pausedRows);
+  if (pausedMost > LIMITS.rows)
+    bad.push(`${String(pausedMost)} row elements while paused`);
+  if (r.pausedButton !== "999+ new events · Resume")
+    bad.push(`the paused button read "${r.pausedButton}"`);
+  return bad;
+}
+
+/** A heap that grew more than LIMITS.heapGrowth across settled samples. */
+function growth(what: string, settled: readonly number[]): string[] {
   const first = settled[0];
   const last = settled.at(-1);
   if (
@@ -115,6 +161,6 @@ export function verdict(r: Smoothness): string[] {
     last !== undefined &&
     last > first * (1 + LIMITS.heapGrowth)
   )
-    bad.push(`heap grew from ${String(first)} MB to ${String(last)} MB`);
-  return bad;
+    return [`${what} grew from ${String(first)} MB to ${String(last)} MB`];
+  return [];
 }
