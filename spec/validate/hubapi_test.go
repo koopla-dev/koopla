@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	okToken = `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a",
+	okListEntry = `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a",
 		"scopes": ["actions:serve", "contracts:publish", "events:publish"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`
 	okCode = `"id": "pc_4be27a10c9d3e865", "scopes": ["actions:serve"],
 		"createdAt": "2026-12-06T15:20:15.091Z", "expiresAt": "2026-12-06T15:30:15.091Z"`
@@ -29,7 +29,7 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["apps"]}`},
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["tokens", "pairing-codes"]}`},
 		{def: "TokenList", doc: `{"tokens": []}`},
-		{def: "TokenList", doc: `{"tokens": [` + okToken + `]}`},
+		{def: "TokenList", doc: `{"tokens": [` + okListEntry + `]}`},
 		{def: "Token", doc: `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a",
 			"scopes": ["actions:call:notes"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": "2026-12-06T15:22:00.000Z"}`},
 		{def: "PairingCode", doc: `{` + okCode + `, "code": "KPL-7Q4-M2X", "status": "active"}`},

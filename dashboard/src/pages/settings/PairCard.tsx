@@ -187,12 +187,15 @@ export function PairCard({ announce, buttonRef }: PairCardProps) {
               </span>
               <span ref={commandText}>{command}</span>
             </span>
+            {/* Inside the pill's line height, so the pill keeps its size. */}
             {active && (
-              <CopyButton
-                label="Copy command"
-                copied={copied === "command"}
-                onCopy={() => void copy("command", command)}
-              />
+              <span className="-my-5 flex">
+                <CopyButton
+                  label="Copy command"
+                  copied={copied === "command"}
+                  onCopy={() => void copy("command", command)}
+                />
+              </span>
             )}
           </p>
         </div>

@@ -22,7 +22,7 @@ export function SettingsPage(): ReactNode {
   return (
     <>
       <PageHeader title="Settings" subtitle={subtitle} />
-      <div className="grid items-start gap-20 wide:grid-cols-settings">
+      <div className="grid grid-cols-1 items-start gap-20 wide:grid-cols-settings">
         <nav aria-label="Settings sections" className="flex flex-col gap-2">
           <Link
             to="/settings/pairing"

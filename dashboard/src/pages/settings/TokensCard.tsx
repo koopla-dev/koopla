@@ -138,13 +138,14 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
         )}
       </div>
       {/* Focusable, so a keyboard can scroll it below 640px (axe
-          scrollable-region-focusable). */}
+          scrollable-region-focusable). Relative, so the sr-only text inside
+          scrolls with it instead of widening the page. */}
       <div
         role="region"
         aria-label="App tokens"
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll container must take focus to scroll by keyboard (WCAG 2.1.1)
         tabIndex={0}
-        className="focus-ring overflow-x-auto"
+        className="focus-ring relative overflow-x-auto"
       >
         <table
           aria-busy={tokens.isPending || undefined}
