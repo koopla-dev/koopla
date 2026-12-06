@@ -1,0 +1,5 @@
+
+    {d}name{/}          shop
+    {d}description{/}   {d}none{/}
+
+[exit 0]

@@ -1,0 +1,230 @@
+// Errors are classes, one per code, and each builds its own copy from facts
+// (ADR-0006 §5). cli.ts is the one place that catches them.
+import { errorCodes, type ErrorCode, type ExitCode } from "./codes.js";
+import { itemsOf, t, type Span, type Text } from "./text.js";
+
+export type JsonValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly JsonValue[]
+  | { readonly [key: string]: JsonValue };
+export type JsonObject = Readonly<Record<string, JsonValue>>;
+
+export interface Try {
+  /** "start one" */
+  readonly label: Text;
+  /** t.command("docker run -p 7400:7400 koopla/hub") */
+  readonly command?: Span;
+}
+
+export interface ErrorParts {
+  /** What happened, one line. */
+  readonly title: Text;
+  /** The likely cause. */
+  readonly why?: Text;
+  /** Facts under the cause, such as each manifest problem. */
+  readonly list?: readonly Text[];
+  /** What to try, most likely first. */
+  readonly tries?: readonly Try[];
+  /** Facts for --json. */
+  readonly details?: JsonObject;
+}
+
+/** The text of a Text, without styles: Error.message and JSON use it. */
+export function plainText(text: Text): string {
+  if (typeof text === "string") return text;
+  if ("role" in text)
+    return text.role === "koopla" ? `koopla ${text.text}` : text.text;
+  return text.map(plainText).join("");
+}
+
+export abstract class CliError extends Error {
+  abstract readonly code: ErrorCode;
+  readonly title: Text;
+  readonly why: Text | undefined;
+  readonly list: readonly Text[];
+  readonly tries: readonly Try[];
+  readonly details: JsonObject;
+
+  constructor(parts: ErrorParts, options?: ErrorOptions) {
+    super(plainText(parts.title), options);
+    this.name = new.target.name;
+    this.title = parts.title;
+    this.why = parts.why;
+    this.list = parts.list ?? [];
+    this.tries = parts.tries ?? [];
+    this.details = parts.details ?? {};
+  }
+}
+
+export function exitCodeOf(error: CliError): ExitCode {
+  return errorCodes[error.code].exit;
+}
+
+const helpTry = (): Try => ({
+  label: "see every command",
+  command: t.koopla("--help"),
+});
+
+export class UnknownCommandError extends CliError {
+  readonly code = "E-UNKNOWN-COMMAND";
+  /** input: the words typed; suggestion: the closest command path. */
+  constructor(input: string, suggestion?: string) {
+    super({
+      title: `Unknown command "${input}"`,
+      why:
+        suggestion === undefined
+          ? ["Run ", t.koopla("--help"), " to see every command."]
+          : ["Did you mean ", t.koopla(...suggestion.split(" ")), "?"],
+      details: suggestion === undefined ? { input } : { input, suggestion },
+    });
+  }
+}
+
+export class UnknownFlagError extends CliError {
+  readonly code = "E-UNKNOWN-FLAG";
+  /** flag: as typed, e.g. "--hbu"; command: the command's path, if any. */
+  constructor(flag: string, command: string | undefined, suggestion?: string) {
+    const help =
+      command === undefined ? ["--help"] : [...command.split(" "), "--help"];
+    super({
+      title: `Unknown flag ${flag}`,
+      why:
+        suggestion === undefined
+          ? ["Run ", t.koopla(...help), " to see its flags."]
+          : ["Did you mean ", t.subject(suggestion), "?"],
+      details: suggestion === undefined ? { flag } : { flag, suggestion },
+    });
+  }
+}
+
+export class BadArgumentError extends CliError {
+  readonly code = "E-BAD-ARGUMENT";
+  /** name: the argument or flag, e.g. "--hub"; reason: why it's bad. */
+  constructor(name: string, reason: Text, command?: string) {
+    super({
+      title: [t.subject(name), " ", ...itemsOf(reason)],
+      tries:
+        command === undefined
+          ? [helpTry()]
+          : [
+              {
+                label: "see its arguments and flags",
+                command: t.koopla(...command.split(" "), "--help"),
+              },
+            ],
+      details: { argument: name },
+    });
+  }
+}
+
+export class NeedsAnswerError extends CliError {
+  readonly code = "E-NEEDS-ANSWER";
+  /**
+   * question: what koopla would have asked; flag: the flag that answers it,
+   * or undefined for a confirmation; hasDefault: whether --yes answers it.
+   */
+  constructor(question: Text, flag: string | undefined, hasDefault: boolean) {
+    const tries: Try[] = [];
+    if (flag !== undefined) {
+      tries.push({
+        label: "answer it with",
+        command: t.command(`--${flag} <value>`),
+      });
+    }
+    if (flag === undefined || hasDefault) {
+      tries.push({
+        label: flag === undefined ? "say yes with" : "take the default with",
+        command: t.command("--yes"),
+      });
+    }
+    super({
+      title: ["Can't ask: ", ...itemsOf(question)],
+      why: "There's no terminal to ask in.",
+      tries,
+      details: flag === undefined ? {} : { flag: `--${flag}` },
+    });
+  }
+}
+
+/** Why nothing answered: refused, no such host, TLS failed, or timed out. */
+export type Unreachable = "refused" | "dns" | "tls" | "timeout";
+
+export class HubUnreachableError extends CliError {
+  readonly code = "E-HUB-UNREACHABLE";
+  constructor(hub: string, reason: Unreachable, options?: ErrorOptions) {
+    super(
+      {
+        title: ["Can't reach a hub at ", hub],
+        why: unreachableWhy(hub, reason),
+        tries: [
+          {
+            label: "start one",
+            command: t.command("docker run -p 7400:7400 koopla/hub"),
+          },
+          {
+            label: "or use another hub",
+            command: t.koopla("pair", "--hub", "https://hub.acme.internal"),
+          },
+        ],
+        details: { hub, reason },
+      },
+      options,
+    );
+  }
+}
+
+function unreachableWhy(hub: string, reason: Unreachable): string {
+  const url = URL.parse(hub);
+  const host = url?.hostname ?? hub;
+  const port =
+    url === null ? "" : url.port || (url.protocol === "https:" ? "443" : "80");
+  switch (reason) {
+    case "refused":
+      return `Nothing is listening on port ${port}.`;
+    case "dns":
+      return `No address found for ${host}.`;
+    case "tls":
+      return `The TLS handshake with ${host} failed.`;
+    case "timeout":
+      return `${host} didn't answer in time.`;
+  }
+}
+
+export class InternalError extends CliError {
+  readonly code = "E-INTERNAL";
+  constructor(options: ErrorOptions) {
+    const cause = options.cause;
+    super(
+      {
+        title: "Something went wrong inside koopla",
+        why: cause instanceof Error ? cause.message : String(cause),
+        tries: [
+          {
+            label: "run it again with",
+            command: t.command("KOOPLA_DEBUG=1"),
+          },
+          {
+            label: "report it",
+            command: t.link("https://github.com/koopla-dev/koopla/issues"),
+          },
+        ],
+      },
+      options,
+    );
+  }
+}
+
+export type CancelSignal = "SIGINT" | "SIGTERM";
+
+/** A signal stopped the run. Prints nothing; exits 130 or 143. */
+export class CancelledError extends Error {
+  readonly signal: CancelSignal;
+  constructor(signal: CancelSignal) {
+    super(`cancelled by ${signal}`);
+    this.name = "CancelledError";
+    this.signal = signal;
+  }
+}

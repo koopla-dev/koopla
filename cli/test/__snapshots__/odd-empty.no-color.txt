@@ -1,0 +1,7 @@
+--- stdout
+    name          shop
+    description   none
+--- stderr
+(nothing)
+
+[exit 0]

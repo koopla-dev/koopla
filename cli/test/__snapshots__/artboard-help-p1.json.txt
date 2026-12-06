@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "commands": [
+    {
+      "command": "init",
+      "group": "start",
+      "summary": "Describe this app in koopla.json"
+    },
+    {
+      "command": "pair",
+      "group": "start",
+      "summary": "Connect this app to a hub"
+    },
+    {
+      "command": "rules apply",
+      "group": "rules",
+      "summary": "Apply rule files to the hub"
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

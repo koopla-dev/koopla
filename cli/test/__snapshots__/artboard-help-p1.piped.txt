@@ -1,0 +1,15 @@
+--- stdout
+  koopla 0.1.0, wire your apps together
+
+  Start
+    init             Describe this app in koopla.json
+    pair             Connect this app to a hub
+
+  Rules
+    rules apply      Apply rule files to the hub
+
+  koopla <command> --help for options, koopla.dev/docs
+--- stderr
+(nothing)
+
+[exit 0]

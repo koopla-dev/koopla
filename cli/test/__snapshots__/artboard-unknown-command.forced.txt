@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+
+  {r}✕{/} {w}Unknown command "rule apply"{/}
+    {d}Did you mean {/}{g}koopla rules apply{/}{d}?{/}
+
+  {d}E-UNKNOWN-COMMAND · koopla.dev/docs/errors/unknown-command{/}
+
+[exit 2]

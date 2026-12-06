@@ -1,0 +1,8 @@
+--- stdout
+ok    Published shop  0 actions, 0 events
+ok    Published shop  1 action, 1 event
+ok    Published shop  2 actions, 2 events
+--- stderr
+(nothing)
+
+[exit 0]

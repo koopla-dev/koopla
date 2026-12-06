@@ -1,0 +1,15 @@
+--- stdout
+(nothing)
+--- stderr
+
+  {r}✕{/} {w}koopla.json isn't a valid manifest{/}
+    {d}2 problems{/}
+    {d}·{/} {b}/actions/refund/input{/}  $ref names nothing in this manifest
+    {d}·{/} {b}/events/order.paid{/}  has no payload
+
+    {w}Try{/}
+    {d}·{/} check it: {g}koopla init --check{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

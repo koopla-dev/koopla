@@ -9,6 +9,35 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const conformanceRunner = {
+  name: "@koopla/spec/conformance",
+  message:
+    "The conformance runner is test support: import it only from test/ (ADR-0004 §4).",
+};
+
+// The CLI prints only through its output kit (ADR-0006 §8).
+const onlyMain = (name) => ({
+  name,
+  message: "Only cli/src/main.ts touches the process (ADR-0006 §4).",
+});
+const processModules = ["node:process", "process", "node:tty", "tty"].map(
+  onlyMain,
+);
+const readlineModules = ["node:readline", "readline"].map((name) => ({
+  name,
+  message:
+    "Prompts go through the kit's ui.confirm, ui.input and ui.choose (ADR-0006 §3.3).",
+}));
+const kitThroughIndex = {
+  group: ["**/kit/*", "!**/kit/index.js"],
+  message: "Import the output kit only through kit/index.js (ADR-0006 §1).",
+};
+const outputGlyphs = "[\\u001b✓✕↻●○┃◉◯]";
+const printThroughKit = {
+  message:
+    "Escape sequences and status glyphs belong to the kit: use ctx.ui's blocks and t.symbol() (ADR-0006 §8).",
+};
+
 export default defineConfig(
   globalIgnores(["**/dist/", "**/coverage/"]),
 
@@ -40,18 +69,65 @@ export default defineConfig(
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/test/**"],
     rules: {
+      "no-restricted-imports": ["error", { paths: [conformanceRunner] }],
+    },
+  },
+
+  {
+    files: ["cli/src/**/*.ts"],
+    rules: {
+      "no-console": "error",
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "process",
+          message: "Only cli/src/main.ts touches the process (ADR-0006 §4).",
+        },
+      ],
       "no-restricted-imports": [
         "error",
         {
-          paths: [
+          paths: [conformanceRunner, ...processModules, ...readlineModules],
+          patterns: [kitThroughIndex],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        { selector: `Literal[value=/${outputGlyphs}/]`, ...printThroughKit },
+        {
+          selector: `TemplateElement[value.cooked=/${outputGlyphs}/]`,
+          ...printThroughKit,
+        },
+      ],
+    },
+  },
+  {
+    files: ["cli/src/main.ts"],
+    rules: {
+      "no-restricted-globals": "off",
+      "no-restricted-imports": [
+        "error",
+        { paths: [conformanceRunner], patterns: [kitThroughIndex] },
+      ],
+    },
+  },
+  {
+    files: ["cli/src/kit/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [conformanceRunner, ...processModules],
+          patterns: [
             {
-              name: "@koopla/spec/conformance",
+              group: ["../*"],
               message:
-                "The conformance runner is test support: import it only from test/ (ADR-0004 §4).",
+                "The kit knows nothing about commands or the hub: it imports only from kit/ (ADR-0006 §1).",
             },
           ],
         },
       ],
+      "no-restricted-syntax": "off",
     },
   },
 

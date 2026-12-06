@@ -1,0 +1,11 @@
+--- stdout
+(nothing)
+--- stderr
+error koopla.json isn't a valid manifest
+      why: 2 problems
+      - /actions/refund/input  $ref names nothing in this manifest
+      - /events/order.paid  has no payload
+      try: check it: koopla init --check
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

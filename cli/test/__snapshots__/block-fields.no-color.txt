@@ -1,0 +1,9 @@
+--- stdout
+live  shop is paired with hub.local
+    scopes        actions:serve, events:publish
+    dashboard     http://localhost:7400/apps/shop
+    description   none
+--- stderr
+(nothing)
+
+[exit 0]

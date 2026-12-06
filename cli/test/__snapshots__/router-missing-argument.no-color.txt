@@ -1,0 +1,8 @@
+--- stdout
+(nothing)
+--- stderr
+error <dir> is missing
+      try: see its arguments and flags: koopla rules apply --help
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

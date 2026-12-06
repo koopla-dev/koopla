@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-UNKNOWN-FLAG",
+    "message": "Unknown flag --hbu",
+    "why": "Did you mean --hub?",
+    "try": [],
+    "docs": "https://koopla.dev/docs/errors/unknown-flag",
+    "flag": "--hbu",
+    "suggestion": "--hub"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

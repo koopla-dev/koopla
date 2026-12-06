@@ -1,0 +1,9 @@
+--- stdout
+  Apps
+    live  ショップ     日本の店
+    live  mailer 📬    sends mail
+    off   café         e with a combining accent
+--- stderr
+(nothing)
+
+[exit 0]

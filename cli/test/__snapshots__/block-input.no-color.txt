@@ -1,0 +1,6 @@
+--- stdout
+ok    Using http://localhost:7400
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+
+[exit 0]

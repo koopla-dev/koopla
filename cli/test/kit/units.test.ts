@@ -1,0 +1,310 @@
+// Unit tests for the kit's tables and helpers (ADR-0006 §7).
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { describe, expect, it } from "vitest";
+import {
+  BadArgumentError,
+  HubUnreachableError,
+  InternalError,
+  NeedsAnswerError,
+  UnknownCommandError,
+  UnknownFlagError,
+  count,
+  detectModes,
+  docsUrl,
+  duration,
+  errorCodes,
+  exitCodeOf,
+  runnerOf,
+  shellQuote,
+  t,
+  warningCodes,
+  type CliError,
+} from "../../src/kit/index.js";
+import { CODE_FORMAT } from "../../src/kit/codes.js";
+import { escapeData } from "../../src/kit/render.js";
+import { paint, roleColor, sgr } from "../../src/kit/style.js";
+import { symbols } from "../../src/kit/symbols.js";
+
+describe("format helpers", () => {
+  it.each([
+    [0, "0 actions"],
+    [1, "1 action"],
+    [2, "2 actions"],
+    [1000, "1000 actions"],
+  ])("count(%i)", (n, expected) => {
+    expect(count(n, "action")).toBe(expected);
+  });
+
+  it("count takes an irregular plural", () => {
+    expect(count(2, "entry", "entries")).toBe("2 entries");
+  });
+
+  it.each([
+    [0, "<0.1s"],
+    [99, "<0.1s"],
+    [300, "0.3s"],
+    [59_940, "59.9s"],
+    [59_960, "1m 0s"],
+    [72_000, "1m 12s"],
+  ])("duration(%i)", (ms, expected) => {
+    expect(duration(ms)).toBe(expected);
+  });
+
+  it.each([
+    ["rules/", "rules/"],
+    ["my rules/", '"my rules/"'],
+    ["https://hub.acme.internal", "https://hub.acme.internal"],
+    ['say "hi" $HOME', '"say \\"hi\\" \\$HOME"'],
+    ["", '""'],
+  ])("shellQuote(%j)", (arg, expected) => {
+    expect(shellQuote(arg)).toBe(expected);
+  });
+
+  it("t.koopla quotes its arguments", () => {
+    expect(t.koopla("rules", "apply", "my rules/")).toEqual({
+      role: "koopla",
+      text: 'rules apply "my rules/"',
+    });
+  });
+
+  it.each([
+    [{ npm_command: "exec" }, "npx koopla"],
+    [{ npm_command: "dlx" }, "npx koopla"],
+    [{ npm_command: "run-script" }, "koopla"],
+    [{}, "koopla"],
+  ])("runnerOf(%j)", (env, expected) => {
+    expect(runnerOf(env)).toBe(expected);
+  });
+});
+
+describe("modes, per stream (ADR-0006 §2)", () => {
+  const tty = { isTTY: true, columns: 120 };
+  const pipe = { isTTY: false };
+  const utf8 = { LANG: "en_US.UTF-8" };
+  const modes = (overrides: Partial<Parameters<typeof detectModes>[0]>) =>
+    detectModes({
+      json: false,
+      noColor: false,
+      env: utf8,
+      stdout: tty,
+      stderr: tty,
+      stdin: tty,
+      ...overrides,
+    });
+
+  it("pretty and live in a terminal, capped at 100 columns", () => {
+    expect(modes({})).toEqual({
+      stdout: { kind: "pretty", live: true, glyphs: true, width: 100 },
+      stderr: { kind: "pretty", live: true, glyphs: true, width: 100 },
+      interactive: true,
+    });
+  });
+
+  it("narrower terminals keep their width", () => {
+    expect(
+      modes({ stdout: { isTTY: true, columns: 60 } }).stdout,
+    ).toMatchObject({ width: 60 });
+  });
+
+  it("--json wins over everything, and is never interactive", () => {
+    expect(
+      modes({ json: true, noColor: true, env: { ...utf8, FORCE_COLOR: "1" } }),
+    ).toEqual({
+      stdout: { kind: "json" },
+      stderr: { kind: "json" },
+      interactive: false,
+    });
+  });
+
+  it.each([
+    ["--no-color", { noColor: true }],
+    ["NO_COLOR", { env: { ...utf8, NO_COLOR: "1" } }],
+    [
+      "NO_COLOR over FORCE_COLOR",
+      { env: { ...utf8, NO_COLOR: "1", FORCE_COLOR: "1" } },
+    ],
+    ["TERM=dumb", { env: { ...utf8, TERM: "dumb" } }],
+  ])("plain with %s", (_, overrides) => {
+    expect(modes(overrides).stdout).toEqual({ kind: "plain" });
+  });
+
+  it("an empty NO_COLOR doesn't count", () => {
+    expect(modes({ env: { ...utf8, NO_COLOR: "" } }).stdout.kind).toBe(
+      "pretty",
+    );
+  });
+
+  it("each stream has its own mode", () => {
+    const piped = modes({ stdout: pipe });
+    expect(piped.stdout).toEqual({ kind: "plain" });
+    expect(piped.stderr.kind).toBe("pretty");
+    expect(piped.interactive).toBe(true);
+  });
+
+  it("FORCE_COLOR colours a pipe, without animation, at 80 columns", () => {
+    expect(
+      modes({ stdout: pipe, env: { ...utf8, FORCE_COLOR: "1" } }).stdout,
+    ).toEqual({
+      kind: "pretty",
+      live: false,
+      glyphs: true,
+      width: 80,
+    });
+    expect(
+      modes({ stdout: pipe, env: { ...utf8, FORCE_COLOR: "0" } }).stdout,
+    ).toEqual({ kind: "plain" });
+  });
+
+  it("is interactive only when stdin and stderr are terminals", () => {
+    expect(modes({ stdin: pipe }).interactive).toBe(false);
+    expect(modes({ stderr: pipe }).interactive).toBe(false);
+    expect(modes({ stdout: pipe }).interactive).toBe(true);
+  });
+
+  it.each([
+    [{ LANG: "en_US.UTF-8" }, true],
+    [{ LANG: "en_US.utf8" }, true],
+    [{ LC_ALL: "C", LANG: "en_US.UTF-8" }, false],
+    [{ LC_CTYPE: "UTF-8", LANG: "C" }, true],
+    [{}, false],
+    [{ WT_SESSION: "1" }, true],
+  ])("glyphs follow the effective locale %j", (env, glyphs) => {
+    expect(modes({ env }).stdout).toMatchObject({ glyphs });
+  });
+});
+
+describe("colour", () => {
+  it("has a style for exactly the terminal colours in design/tokens.json", () => {
+    const require = createRequire(import.meta.url);
+    const tokens = JSON.parse(
+      readFileSync(require.resolve("@koopla/design/tokens.json"), "utf8"),
+    ) as {
+      color: { terminal: Record<string, unknown> };
+    };
+    const names = Object.keys(tokens.color.terminal).filter(
+      (key) => !key.startsWith("$"),
+    );
+    expect(Object.keys(sgr).sort()).toEqual(names.sort());
+  });
+
+  it("maps each role and colour to its SGR code (OUTPUT.md §2)", () => {
+    expect(sgr).toEqual({
+      green: "32",
+      red: "31",
+      yellow: "33",
+      blue: "34",
+      "bright-black": "90",
+      "bold-white": "1",
+    });
+    expect(roleColor).toEqual({
+      subject: "bold-white",
+      detail: "bright-black",
+      command: "green",
+      koopla: "green",
+      path: "blue",
+      link: "blue",
+      type: "blue",
+      bad: "red",
+    });
+  });
+
+  it("closes every span with a reset", () => {
+    expect(paint("✓", "green")).toBe("\u001b[32m✓\u001b[0m");
+    expect(paint("koopla.json", "bold-white")).toBe(
+      "\u001b[1mkoopla.json\u001b[0m",
+    );
+    expect(paint("body", null)).toBe("body");
+  });
+
+  it("gives every symbol one glyph and one plain word", () => {
+    const glyphs = Object.values(symbols).map((s) => s.glyph);
+    const words = Object.values(symbols).map((s) => s.word);
+    expect(new Set(glyphs).size).toBe(glyphs.length);
+    expect(new Set(words).size).toBe(words.length);
+    for (const word of words) expect(word.length).toBeLessThan(6);
+  });
+});
+
+describe("escaping data", () => {
+  it.each([
+    ["shop\u001b[2J", "shop"],
+    ["\u001b[31mred\u001b[0m", "red"],
+    ["\u001b]8;;https://evil.example\u0007link\u001b]8;;\u0007", "link"],
+    ["\u001b]0;title\u001b\\", ""],
+    ["line\nforged", "line\\x0aforged"],
+    ["tab\there", "tab\\x09here"],
+    ["bell\u0007", "bell\\x07"],
+    ["c1\u009b2J", "c1"],
+    ["del\u007f", "del\\x7f"],
+    ["lone \u001b", "lone \\x1b"],
+    ["ショップ 📬 café", "ショップ 📬 café"],
+  ])("escapeData(%j)", (input, expected) => {
+    expect(escapeData(input)).toBe(expected);
+  });
+});
+
+describe("the code catalogue (ADR-0006 §5)", () => {
+  const codes = [...Object.keys(errorCodes), ...Object.keys(warningCodes)];
+
+  it.each(codes)("%s is E- or W- and upper-kebab", (code) => {
+    expect(code).toMatch(CODE_FORMAT);
+  });
+
+  it("derives a unique docs page from each code", () => {
+    expect(docsUrl("E-HUB-UNREACHABLE")).toBe(
+      "https://koopla.dev/docs/errors/hub-unreachable",
+    );
+    expect(docsUrl("W-SCHEMA-ANY")).toBe(
+      "https://koopla.dev/docs/errors/schema-any",
+    );
+    const urls = codes.map((code) => docsUrl(code as never));
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  const errors: readonly CliError[] = [
+    new UnknownCommandError("rule apply", "rules apply"),
+    new UnknownFlagError("--hbu", "pair", "--hub"),
+    new BadArgumentError("--hub", "isn't a URL"),
+    new NeedsAnswerError("Hub address", "hub", true),
+    new HubUnreachableError("http://localhost:7400", "refused"),
+    new InternalError({ cause: new Error("boom") }),
+  ];
+
+  it("has one error class per catalogued code", () => {
+    expect(errors.map((e) => e.code).sort()).toEqual(
+      Object.keys(errorCodes).sort(),
+    );
+  });
+
+  it.each(errors.map((e) => [e.code, e] as const))(
+    "%s exits with its catalogued code",
+    (_, error) => {
+      expect(exitCodeOf(error)).toBe(errorCodes[error.code].exit);
+    },
+  );
+
+  it("maps usage to 2, an unreachable hub to 3 and the rest to 1", () => {
+    expect(errorCodes["E-UNKNOWN-COMMAND"].exit).toBe(2);
+    expect(errorCodes["E-NEEDS-ANSWER"].exit).toBe(2);
+    expect(errorCodes["E-HUB-UNREACHABLE"].exit).toBe(3);
+    expect(errorCodes["E-INTERNAL"].exit).toBe(1);
+  });
+
+  it.each([
+    ["refused", "Nothing is listening on port 7400."],
+    ["dns", "No address found for localhost."],
+    ["tls", "The TLS handshake with localhost failed."],
+    ["timeout", "localhost didn't answer in time."],
+  ] as const)("explains an unreachable hub: %s", (reason, why) => {
+    expect(new HubUnreachableError("http://localhost:7400", reason).why).toBe(
+      why,
+    );
+  });
+
+  it("Error.message is the plain title", () => {
+    expect(
+      new BadArgumentError("--hub", ["isn't ", t.subject("a URL")]).message,
+    ).toBe("--hub isn't a URL");
+  });
+});

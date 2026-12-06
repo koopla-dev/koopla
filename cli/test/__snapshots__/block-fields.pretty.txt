@@ -1,0 +1,7 @@
+
+{g}●{/} {w}shop{/} is paired with {w}hub.local{/}
+    {d}scopes{/}        {d}actions:serve · events:publish{/}
+    {d}dashboard{/}     {b}http://localhost:7400/apps/shop{/}
+    {d}description{/}   {d}none{/}
+
+[exit 0]

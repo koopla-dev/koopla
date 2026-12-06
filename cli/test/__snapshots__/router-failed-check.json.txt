@@ -1,0 +1,14 @@
+{
+  "ok": false,
+  "breaking": 4,
+  "passed": 2,
+  "error": {
+    "code": "E-INTERNAL",
+    "message": "4 breaking changes",
+    "docs": "https://koopla.dev/docs/errors/internal"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

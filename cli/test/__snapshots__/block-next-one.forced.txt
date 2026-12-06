@@ -1,0 +1,9 @@
+--- stdout
+
+{g}✓{/} Applied in {w}0.3s{/}
+
+{g}┃{/} {w}Next{/}  {g}npx koopla dev{/}
+--- stderr
+(nothing)
+
+[exit 0]

@@ -1,0 +1,6 @@
+--- stdout
+ok    Code accepted, single use, now spent
+--- stderr
+retry Can't reach the hub, trying again in 2s (2 of 5)
+
+[exit 0]

@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error Something went wrong inside koopla
+      why: Cannot read properties of undefined (reading 'name')
+      try: run it again with: KOOPLA_DEBUG=1
+      try: report it: https://github.com/koopla-dev/koopla/issues
+      code: E-INTERNAL  docs: https://koopla.dev/docs/errors/internal
+
+[exit 1]

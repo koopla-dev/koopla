@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--hub isn't a URL",
+    "try": [
+      {
+        "label": "see every command",
+        "command": "koopla --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--hub"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

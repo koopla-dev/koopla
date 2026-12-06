@@ -1,0 +1,7 @@
+--- stdout
+
+{g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
+--- stderr
+(nothing)
+
+[exit 0]

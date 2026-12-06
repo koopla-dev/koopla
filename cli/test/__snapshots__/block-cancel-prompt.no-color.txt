@@ -1,0 +1,6 @@
+--- stdout
+(nothing)
+--- stderr
+ask   Apply to hub.local? (y/N)
+
+[exit 130]

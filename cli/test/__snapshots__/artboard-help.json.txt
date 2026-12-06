@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "commands": [
+    {
+      "command": "init",
+      "group": "start",
+      "summary": "Describe this app in koopla.json"
+    },
+    {
+      "command": "pair",
+      "group": "start",
+      "summary": "Connect this app to a hub"
+    },
+    {
+      "command": "dev",
+      "group": "start",
+      "summary": "Watch apps, events and rules live"
+    },
+    {
+      "command": "rules apply",
+      "group": "rules",
+      "summary": "Apply rule files to the hub"
+    },
+    {
+      "command": "rules test",
+      "group": "rules",
+      "summary": "Dry-run rules against sample events"
+    },
+    {
+      "command": "test",
+      "group": "contracts",
+      "summary": "Check this app against its live contract"
+    },
+    {
+      "command": "hub start",
+      "group": "hub",
+      "summary": "Run a hub on this machine"
+    },
+    {
+      "command": "status",
+      "group": "hub",
+      "summary": "Hub health, offline apps and failing rules"
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

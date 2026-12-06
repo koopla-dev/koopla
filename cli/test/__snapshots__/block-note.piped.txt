@@ -1,0 +1,6 @@
+--- stdout
+The SDK connects when your app starts. Run koopla dev to watch traffic.
+--- stderr
+(nothing)
+
+[exit 0]

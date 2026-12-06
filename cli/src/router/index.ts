@@ -1,0 +1,19 @@
+// The router's public API.
+export { defineCommand, done, failed, groups, nameOf } from "./command.js";
+export type {
+  ArgSpec,
+  Command,
+  CommandSpec,
+  Context,
+  Failure,
+  FlagSpec,
+  FlagSpecs,
+  FlagValues,
+  Group,
+  Outcome,
+  Result,
+} from "./command.js";
+export { commandHelp, rootHelp, TAGLINE } from "./help.js";
+export { globalFlags, globalsOf, rootFlags, route } from "./route.js";
+export type { Globals, Route } from "./route.js";
+export { closest, distance } from "./suggest.js";

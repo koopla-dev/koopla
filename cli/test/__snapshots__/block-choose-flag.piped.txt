@@ -1,0 +1,6 @@
+--- stdout
+ok    Publishing get_order, list_products
+--- stderr
+ask   Which of these should other apps be able to call? 2 of 4 selected ok
+
+[exit 0]

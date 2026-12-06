@@ -1,0 +1,8 @@
+--- stdout
+(nothing)
+--- stderr
+error --hub isn't a URL
+      try: see its arguments and flags: koopla pair --help
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

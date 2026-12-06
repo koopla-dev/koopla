@@ -1,0 +1,4 @@
+
+{g}›{/} Apply to hub.local? {d}(y/N){/}
+
+[exit 130]

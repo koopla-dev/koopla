@@ -1,0 +1,8 @@
+--- stdout
+(nothing)
+--- stderr
+error Unknown flag --hbu
+      why: Did you mean --hub?
+      code: E-UNKNOWN-FLAG  docs: https://koopla.dev/docs/errors/unknown-flag
+
+[exit 2]

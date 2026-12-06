@@ -1,0 +1,6 @@
+
+{w}Pick{/}
+{g}›{/} {g}◉{/} one
+  {d}space to toggle · a for all · enter to confirm{/}
+
+[exit 130]
