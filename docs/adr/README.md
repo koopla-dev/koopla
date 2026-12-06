@@ -1,0 +1,12 @@
+# Architecture Decision Records
+
+An ADR records one decision about a boundary: the context, the decision, the options we rejected and the consequences.
+
+- Write the ADR before the code that depends on it.
+- If code has to diverge from an ADR, update the ADR in the same PR.
+- Name files `NNNN-kebab-title.md` and number them in order. A decision that replaces an older ADR gets a new ADR, and the old one's status changes to `Superseded by ADR-NNNN`.
+- Status is one of `Proposed`, `Accepted` or `Superseded by ADR-NNNN`.
+
+| ADR                                           | Decision                      | Status   |
+| --------------------------------------------- | ----------------------------- | -------- |
+| [0001](0001-monorepo-layout-and-toolchain.md) | Monorepo layout and toolchain | Accepted |
