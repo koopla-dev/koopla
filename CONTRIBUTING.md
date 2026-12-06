@@ -28,6 +28,10 @@ On Windows, use WSL.
 | `make check`       | `lint` plus `make`: everything CI enforces. Run it before you push. |
 | `make clean`       | Removes build outputs                                               |
 
+## Guides for coding agents
+
+[`AGENTS.md`](AGENTS.md) at the root describes the architecture on one page. Each package has its own `AGENTS.md` with its commands, boundaries and the artboards it implements, plus a `CLAUDE.md` that imports it. A PR that changes any of those updates the matching `AGENTS.md`.
+
 ## Architecture decisions
 
 Boundaries such as the repo layout, hub internals, storage, transport, the SDK's public API and the CLI's commands are decided in ADRs under [`docs/adr/`](docs/adr/).

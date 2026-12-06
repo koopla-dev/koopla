@@ -1,0 +1,43 @@
+# spec/: guide for coding agents
+
+The Koopla contract: the manifest and call JSON Schemas, the specification, the shared conformance fixtures, and the checker and runner every implementation uses. It is one Go package tree (`github.com/koopla-dev/koopla/spec/...`) and one npm package (`@koopla/spec`) over the same files. Apache-2.0.
+
+Read before changing anything here:
+
+- [`README.md`](README.md): the specification itself
+- [`fixtures/README.md`](fixtures/README.md): the fixture folders and case format
+- [ADR-0003](../docs/adr/0003-spec-layout-versioning-and-consumption.md): layout, versioning, and how packages read the spec
+- [ADR-0004](../docs/adr/0004-conformance-fixtures-checker-and-runner.md): error codes and locations, the checker and the runner
+
+## Commands
+
+Run from the repo root.
+
+```sh
+make build-spec                           # tsc -b spec: builds dist/, which the SDK and CLI conformance tests import
+go test -race -shuffle=on ./spec/...      # Go unit and conformance tests
+pnpm --filter @koopla/spec test           # TS unit tests
+pnpm --filter @koopla/spec conformance    # TS conformance tests
+golangci-lint run ./spec/...
+pnpm exec eslint --max-warnings 0 spec
+pnpm exec prettier --check spec
+make check                                # before you push
+```
+
+## Boundaries
+
+- It imports nothing else in the repo, and every implementation depends on it. A change here reaches the hub, SDK and CLI in the same PR.
+- Apache-2.0, so it never imports AGPL code.
+- The JSON Schema validators stay inside the checker: `santhosh-tekuri/jsonschema` only in `validate/` (depguard), Ajv only in `src/`.
+- The runner (`conformance/`, `@koopla/spec/conformance`) is test support. Production code imports the checker; only tests import the runner (depguard, ESLint).
+
+## Changing the contract
+
+- A contract change is one PR that keeps the schema, the README prose, the fixtures and both checkers in agreement. A new error code also goes into the code tables in ADR-0004 §1 and `fixtures/README.md`.
+- The Go and TypeScript checkers report the same `code` and `at` for every fixture. Run both conformance suites.
+- Every `json` block in `README.md` follows a `<!-- fixture: <path> -->` comment and equals that fixture; `spec_test.go` checks it.
+- Spec 0.1 is a draft and changes in place until the P3 release ([ADR-0003 §2](../docs/adr/0003-spec-layout-versioning-and-consumption.md#2-versioning)).
+
+## Designs
+
+- `design/source/Spec.dc.html` (`design/artboards/site/spec.png`): `README.md` carries this artboard's content. The page itself belongs to the website (P3), which renders it from `README.md`.
