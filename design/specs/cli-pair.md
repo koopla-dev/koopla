@@ -29,7 +29,7 @@ The SDK connects when your app starts, so restart it if it's running.
 
 Line by line, where the board leaves a choice open:
 
-- **Header:** `Pair <app> with a hub`, the word `Pair` and the app id bold, at indent 2. No version line: the board has none, and the header names the job.
+- **Header:** `Pair <app> with a hub`, the whole line bold, at indent 2, as on the board. No version line: the board has none, and the header names the job.
 - **The three step lines** come from one `201` (ADR-0016 §4), under one spinner, `Checking the code`. They print together when it returns.
   - `Code accepted` has no subject, so its detail follows `·`, as on the board.
   - `Published shop@2.4.1` ends with its subject, so its detail follows two spaces. That is the style guide's own sample (OUTPUT.md §4), which wins over the pair board's `·`.
@@ -81,12 +81,12 @@ The help board's state, exactly, for the default address:
 - **The why** follows the reason, as the kit already writes it: `Nothing is listening on port 7400.`, `No address found for hub.acme.internal.`, `The TLS handshake with hub.acme.internal failed.`, `hub.acme.internal didn't answer in time.`
 - **A configured address** adds where it came from to the why, and its tries change, because "start one" may be wrong for a remote hub. `details.source` carries the source in JSON.
 
-  | Source                       | Why, after the reason                   | Try                                                                                                               |
-  | ---------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-  | localhost                    | none                                    | the board's two                                                                                                   |
-  | `KOOPLA_HUB` in the env      | `KOOPLA_HUB points here.`               | `· check the address in KOOPLA_HUB` · `· or use the local hub: koopla pair --hub http://localhost:7400`           |
-  | `KOOPLA_HUB` in `.env.local` | `KOOPLA_HUB in .env.local points here.` | `· check KOOPLA_HUB in .env.local` · `· or use the local hub: koopla pair --hub http://localhost:7400`            |
-  | `--hub`, or a typed answer   | none                                    | loopback: `· start one: docker run -p 7400:7400 koopla/hub`. Elsewhere: `· check that a hub runs at that address` |
+  | Source                       | Why, after the reason                   | Try                                                                                                                                          |
+  | ---------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+  | localhost                    | none                                    | the board's two                                                                                                                              |
+  | `KOOPLA_HUB` in the env      | `KOOPLA_HUB points here.`               | `· check the address in KOOPLA_HUB` · `· or use the local hub: koopla pair --hub http://localhost:7400`                                      |
+  | `KOOPLA_HUB` in `.env.local` | `KOOPLA_HUB in .env.local points here.` | `· check KOOPLA_HUB in .env.local` · `· or use the local hub: koopla pair --hub http://localhost:7400`                                       |
+  | `--hub`, or a typed answer   | none                                    | loopback: `· start one: docker run -p <port>:7400 koopla/hub`, with the address's port. Elsewhere: `· check that a hub runs at that address` |
 
   The "local hub" try is left out when the configured address is already `http://localhost:7400`.
 
@@ -142,7 +142,8 @@ Pairing has happened, so the token is saved and the paired block prints (ADR-001
 - **The problems go in the error block, not under the rules line.** The block is what the user reads last and acts on, and it already has the problem layout `E-MANIFEST-INVALID` uses (OUTPUT.md §5). Printing them in both places would double every line.
 - **Per broken rule:** its name bold at indent 4, then the flow dim (`<on> → <call>`, the `→` glyph). Under it, one item per problem: dim `·`, the pointer padded to the longest pointer in the block plus 2 (capped at 32, OUTPUT.md §8), then the hub's message in default fg. The message is needed to act, so it isn't dim. Rules are in the hub's order, problems in theirs. A blank line separates two rules. Nothing is capped.
 - **Untrusted text:** rule names, pointers and messages come from the hub, and are cleaned as OUTPUT.md §8 sets.
-- **Headline:** `shop@2.4.1 breaks 1 rule that uses it`, or `breaks 3 of the 5 rules that use it` when some still pass.
+- **Headline:** `shop@2.4.1 breaks 1 rule that uses it`, `breaks 3 of the 5 rules that use it` when some still pass, or `breaks all 2 rules that use it`.
+- **Counts** in the rules line are bold, as on the board (`✓ 2 rules use shop`). In a rule's flow the app and event or action names are dim and `→` is default fg (OUTPUT.md §1).
 - **Tries:** the `rules apply` try appears only once BORG-402 registers the command, the same rule as Next steps. Until then the second try stands alone, without `or `. It has no command: the fix is in the app's code or `koopla.json`, and the SDK publishes the new version when the app starts.
 - **No closing line.** The error block ends the output, and its tries are the next step. Exit 1.
 - **JSON** is ADR-0016 §8's result with `"ok": false`, `rules.broken` filled, and the `error` object, whose `problems` are the broken rules with their `problems`, unchanged.
@@ -192,53 +193,40 @@ Prints right after the token line, one warning per variable, each with its fix l
 
 The ADR's names stay: `--hub` and `--code` say what they answer, and `--hub` is already on the help board.
 
-| Flag            | Answers                            | Notes                                                                                         |
-| --------------- | ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| `--hub <url>`   | "Hub address". Probed, never asked | an invalid address is `E-BAD-ARGUMENT` (exit 2), its why the address rule it breaks           |
-| `--code <code>` | "Pairing code"                     | normalised and checked locally first (ADR-0016 §4). Invalid: `E-BAD-ARGUMENT`                 |
-| `--yes`         | "Hub address" with the hub found   | global. Doesn't answer the code, which has no default: without `--code` it's `E-NEEDS-ANSWER` |
+| Flag            | Answers                            | Notes                                                                                                                                                             |
+| --------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--hub <url>`   | "Hub address". Probed, never asked | an invalid address is `E-BAD-ARGUMENT` (exit 2): headline `--hub hub.acme.internal?x=1 isn't a hub address`, why `Use http:// or https://, with no query.`        |
+| `--code <code>` | "Pairing code"                     | normalised and checked locally first (ADR-0016 §4). Invalid: `E-BAD-ARGUMENT`, headline `--code KPL-7Q4 isn't a pairing code`, why `Codes look like KPL-7Q4-M2X.` |
+| `--yes`         | "Hub address" with the hub found   | global. Doesn't answer the code, which has no default: without `--code` it's `E-NEEDS-ANSWER`                                                                     |
 
 **Invalid answers in place** (OUTPUT.md §7), never spending one of the hub's attempts:
 
 - `✕ hub.acme.internal?x=1 isn't a hub address · use http:// or https://, with no query`
 - `✕ KPL-7Q4 isn't a pairing code · codes look like KPL-7Q4-M2X`
 
-**Per-command help** (`koopla pair --help`):
-
-```text
-
-  koopla pair · Connect this app to a hub
-
-  Usage  koopla pair [options]
-
-  Options
-    --hub <url>      The hub's address, instead of looking for one
-    --code <code>    The pairing code from Settings › Pairing
-    --yes            Take the hub found without asking
-    --json           Print one JSON result
-
-  Docs koopla.dev/docs/cli/pair
-```
+**Per-command help** (`koopla pair --help`) is the router's generated help, as for every command: `Options` lists `--hub <url>` (`The hub's address, instead of looking for one`) and `--code <code>` (`The pairing code from Settings › Pairing`), and `Global options` lists the kit's global flags.
 
 ## 6. Errors
 
 Every error has the layout of OUTPUT.md §5. Each why says whether the code was spent, because that decides whether the user needs a new one. Codes and exits are ADR-0016 §8's.
 
-| Code                     | Headline                                                    | Why                                                                                                                              | Try                                                                                                       |
-| ------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `E-MANIFEST-MISSING`     | `No koopla.json in this folder`                             | `pair publishes this app's koopla.json, so it runs in the app's root.`                                                           | `· describe this app first: koopla init`                                                                  |
-| `E-NOT-A-HUB`            | `http://localhost:3000 isn't a Koopla hub`                  | `It answered 200 where a hub asks for a token.` Redirect: `It redirects to <url>, and pair doesn't follow redirects.`            | `· use the hub's address: koopla pair --hub http://localhost:7400`                                        |
-| `E-PAIRING-CODE-INVALID` | `The hub at http://localhost:7400 doesn't know KPL-7Q4-M2X` | `It may be mistyped, or from another hub. The code isn't spent.`                                                                 | `· check it, or get a new one in Settings › Pairing, then: koopla pair`                                   |
-| `E-PAIRING-CODE-EXPIRED` | `KPL-7Q4-M2X has expired`                                   | `A code lasts 10 minutes.`                                                                                                       | `· get a new one in Settings › Pairing, then: koopla pair`                                                |
-| `E-PAIRING-CODE-USED`    | `KPL-7Q4-M2X was already used`                              | `A code pairs one app, once.`                                                                                                    | as expired                                                                                                |
-| `E-TOO-MANY-ATTEMPTS`    | `The hub is refusing codes for 42s`                         | `Too many codes failed in the last minute. Yours isn't spent.`                                                                   | `· wait, then run it again: koopla pair --code KPL-7Q4-M2X`                                               |
-| `E-SCOPE-MISSING`        | `This code doesn't grant events:publish`                    | `shop's koopla.json needs it. A token keeps its scopes for life.`                                                                | `· create a code that grants it in Settings › Pairing, then: koopla pair`                                 |
-| `E-VERSION-CONFLICT`     | `The hub already has shop@2.4.1, and it's different`        | `A published version can't change. The code isn't spent.`                                                                        | `· bump version in koopla.json, then: koopla pair --code KPL-7Q4-M2X`                                     |
-| `E-MANIFEST-INVALID`     | `The hub refused koopla.json`                               | `The code isn't spent.` Then the problems, as in `init`                                                                          | `· fix it, then: koopla pair --code KPL-7Q4-M2X`                                                          |
-| `E-HUB-ERROR`            | `The hub couldn't pair shop`                                | the problem's `detail`, cleaned, then `(<problem code>)`                                                                         | `· run it again: koopla pair`                                                                             |
-| `E-ENV-FILE-TRACKED`     | `Git tracks .env.local, so the token would be committed`    | `pair won't write a secret to a tracked file. The code isn't spent.`                                                             | `· stop tracking it: git rm --cached .env.local` · `· then: koopla pair`                                  |
-| `E-FILE-UNWRITABLE`      | `Can't write .env.local`                                    | before the exchange: the reason (`It's read-only.`, `It's a folder.`, `This folder is read-only.`), then `The code isn't spent.` | `· fix its permissions, then: koopla pair`                                                                |
-| `E-FILE-UNWRITABLE`      | `Can't write .env.local, and the code is spent`             | after the exchange: `The new token kpl_live_3f9a exists, but isn't saved anywhere.`                                              | `· revoke kpl_live_3f9a in Settings › Pairing` · `· fix the file, then pair with a new code: koopla pair` |
+| Code                     | Headline                                                              | Why                                                                                                                              | Try                                                                                                                                                                                                                               |
+| ------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `E-MANIFEST-MISSING`     | `No koopla.json in this folder`                                       | `pair publishes this app's koopla.json, so it runs in the app's root.`                                                           | `· describe this app first: koopla init`                                                                                                                                                                                          |
+| `E-NOT-A-HUB`            | `http://localhost:3000 isn't a Koopla hub`                            | `It answered 200 where a hub asks for a token.` Redirect: `It redirects to <url>, and pair doesn't follow redirects.`            | `· use the hub's address: koopla pair --hub http://localhost:7400`. When the address is already `http://localhost:7400`: `· check what runs on port 7400` and `· or use another hub: koopla pair --hub https://hub.acme.internal` |
+| `E-PAIRING-CODE-INVALID` | `The hub at http://localhost:7400 doesn't know KPL-7Q4-M2X`           | `It may be mistyped, or from another hub. The code isn't spent.`                                                                 | `· check it, or get a new one in Settings › Pairing, then: koopla pair`                                                                                                                                                           |
+| `E-PAIRING-CODE-EXPIRED` | `KPL-7Q4-M2X has expired`                                             | `A code lasts 10 minutes.`                                                                                                       | `· get a new one in Settings › Pairing, then: koopla pair`                                                                                                                                                                        |
+| `E-PAIRING-CODE-USED`    | `KPL-7Q4-M2X was already used`                                        | `A code pairs one app, once.`                                                                                                    | as expired                                                                                                                                                                                                                        |
+| `E-TOO-MANY-ATTEMPTS`    | `The hub is refusing codes for 42s`                                   | `Too many codes failed in the last minute. Yours isn't spent.`                                                                   | `· wait, then run it again: koopla pair --code KPL-7Q4-M2X`                                                                                                                                                                       |
+| `E-SCOPE-MISSING`        | `This code doesn't grant events:publish`                              | `shop's koopla.json needs it. A token keeps its scopes for life.`                                                                | `· create a code that grants it in Settings › Pairing, then: koopla pair`                                                                                                                                                         |
+| `E-VERSION-CONFLICT`     | `The hub already has shop@2.4.1, and it's different`                  | `A published version can't change. The code isn't spent.`                                                                        | `· bump version in koopla.json, then: koopla pair --code KPL-7Q4-M2X`                                                                                                                                                             |
+| `E-MANIFEST-INVALID`     | `The hub refused koopla.json`                                         | `The code isn't spent.` Then the problems, as in `init`                                                                          | `· fix it, then: koopla pair --code KPL-7Q4-M2X`                                                                                                                                                                                  |
+| `E-MANIFEST-INVALID`     | local, before anything is asked: `koopla.json isn't a valid manifest` | `pair publishes this app's koopla.json, so it has to be valid. Nothing was sent.` Then the problems                              | `· fix it, then: koopla pair`                                                                                                                                                                                                     |
+| `E-MANIFEST-YAML`        | `This app has koopla.yaml, and pair publishes koopla.json`            | `The SDK reads koopla.json only.`                                                                                                | `· convert it to koopla.json, then: koopla pair`                                                                                                                                                                                  |
+| `E-HUB-ERROR`            | `The hub couldn't pair shop`                                          | the problem's `detail`, cleaned, then `(<problem code>)`                                                                         | `· run it again: koopla pair`                                                                                                                                                                                                     |
+| `E-ENV-FILE-TRACKED`     | `Git tracks .env.local, so the token would be committed`              | `pair won't write a secret to a tracked file. The code isn't spent.`                                                             | `· stop tracking it: git rm --cached .env.local` · `· then: koopla pair`                                                                                                                                                          |
+| `E-FILE-UNWRITABLE`      | `Can't write .env.local`                                              | before the exchange: the reason (`It's read-only.`, `It's a folder.`, `This folder is read-only.`), then `The code isn't spent.` | `· fix its permissions, then: koopla pair`                                                                                                                                                                                        |
+| `E-FILE-UNWRITABLE`      | `Can't write .env.local, and the code is spent`                       | after the exchange: `The new token kpl_live_3f9a exists, but isn't saved anywhere.`                                              | `· revoke kpl_live_3f9a in Settings › Pairing` · `· fix the file, then pair with a new code: koopla pair`                                                                                                                         |
 
 - **The code in a try** (`--code KPL-7Q4-M2X`) appears only where the code is still good: a version conflict, an invalid manifest, too many attempts. The code isn't a long-lived secret, so it may print (ADR-0007 §4: 10 minutes, single use).
 - **`.gitignore`** is named in place of `.env.local` when it's the file that can't be written.
@@ -249,6 +237,8 @@ Every error has the layout of OUTPUT.md §5. Each why says whether the code was 
 ## 7. Long and odd data
 
 - **Long hub addresses and app ids** are atomic (OUTPUT.md §8): the line wraps, and the address is never cut. `hub.name` is a subject, never truncated.
+- **An answered prompt whose answer is wider than the line** keeps the question and its hint whole on the first line, and puts the answer on its own line at indent 2 (OUTPUT.md §8). The hint is never split: `› Hub address (from --hub)`, then the address.
+- **Plain mode** uses the kit's plain rules in the paired block too: the status line starts at column 0 with its word (`ok    shop is paired with hub.local`), the keys sit under the word column, and the scopes are joined by `, ` (OUTPUT.md §1).
 - **A hub with a path** shows it everywhere: hint, answer, dashboard link (`https://acme.dev/koopla/apps/shop`).
 - **Untrusted text:** `hub.name`, rule names and every hub message are cleaned before printing. Covered by a snapshot with an ANSI-injection hub name.
 - **Counts** pluralise: `1 action · 1 event`, `0 events`, `1 rule uses shop`.
