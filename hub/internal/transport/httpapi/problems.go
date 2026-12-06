@@ -55,7 +55,7 @@ func writeProblem(w http.ResponseWriter, p problem) {
 	writeBody(w, p.Status, "application/problem+json", p)
 }
 
-// problemFor maps an error from core to its problem (ADR-0005 §6, ADR-0006
+// problemFor maps an error from core to its problem (ADR-0005 §6, ADR-0007
 // §8). known is false for errors the API has no problem for; they become
 // internal.
 func problemFor(err error) (p problem, known bool) {
@@ -98,7 +98,7 @@ func problemFor(err error) (p problem, known bool) {
 }
 
 // accessProblem maps the errors of authentication, authorisation and
-// pairing (ADR-0006 §8).
+// pairing (ADR-0007 §8).
 func accessProblem(err error) (problem, bool) {
 	var (
 		forbidden *domain.ForbiddenError

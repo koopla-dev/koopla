@@ -2,7 +2,7 @@ package domain
 
 import "slices"
 
-// PrincipalKind is who a request acts for (ADR-0006 §1).
+// PrincipalKind is who a request acts for (ADR-0007 §1).
 type PrincipalKind uint8
 
 // The kinds of principal. The zero value is neither, and allows nothing.
@@ -17,7 +17,7 @@ const (
 
 // Principal is who a request acts for. Transports get one from
 // core.Access.Authenticate; every core use case takes one and checks it
-// first (ADR-0006 §6). The zero value allows nothing.
+// first (ADR-0007 §6). The zero value allows nothing.
 type Principal struct {
 	Kind PrincipalKind
 	// App is the app an app principal acts for. Empty for the operator.

@@ -19,7 +19,7 @@ const lastUsedPrecision = time.Minute
 
 // Access authenticates requests and manages the credentials behind them:
 // the operator token, dashboard sessions, pairing codes and app tokens
-// (ADR-0006).
+// (ADR-0007).
 type Access struct {
 	store    Store
 	now      func() time.Time
@@ -52,7 +52,7 @@ type Paired struct {
 
 // Authenticate returns the principal a secret acts for. Every request
 // checks the store, with no cache, so a revoked token fails on its next
-// request (ADR-0006 §7). It fails with domain.ErrUnauthenticated for a
+// request (ADR-0007 §7). It fails with domain.ErrUnauthenticated for a
 // secret that is unknown, revoked or expired.
 func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Principal, error) {
 	if secret == "" {
@@ -132,7 +132,7 @@ func (a *Access) EnsureOperator(ctx context.Context) (secret string, created boo
 
 // ResetOperator revokes the operator token and every session, and returns
 // a new operator token. It is how an operator who lost the token gets back
-// in (ADR-0006 §3).
+// in (ADR-0007 §3).
 func (a *Access) ResetOperator(ctx context.Context) (string, error) {
 	token, secret, err := a.newToken(domain.TokenOperator)
 	if err != nil {
@@ -289,7 +289,7 @@ func (a *Access) createPairingCode(ctx context.Context, scopes []domain.Scope) (
 	return CreatedCode{Code: domain.FormatPairingCode(text), PairingCode: code}, nil
 }
 
-// appExists checks that the app a scope names is on this hub (ADR-0006 §5).
+// appExists checks that the app a scope names is on this hub (ADR-0007 §5).
 func appExists(ctx context.Context, tx ReadTx, app domain.AppID, s domain.Scope) error {
 	_, err := tx.App(ctx, app)
 	var notFound *domain.NotFoundError
@@ -339,7 +339,7 @@ func (a *Access) PairingCode(ctx context.Context, who domain.Principal, id domai
 }
 
 // Pair exchanges a pairing code for an app token and publishes the
-// manifest that comes with it, in one transaction (ADR-0006 §4). The code is
+// manifest that comes with it, in one transaction (ADR-0007 §4). The code is
 // the credential, so Pair takes no principal.
 //
 // It fails with domain.ErrPairingCodeInvalid, ErrPairingCodeExpired or

@@ -1,6 +1,6 @@
 # hub/: guide for coding agents
 
-The hub: one Go binary, `koopla-hub`, that registers apps and their manifests, routes calls and events between them by rules, checks contracts and serves the dashboard. AGPL-3.0. Today it keeps every app and manifest version it is sent, tracks presence, and serves the registry API under `/api/v1` ([ADR-0005](../docs/adr/0005-hub-core-storage-and-registry-api.md)). Apps join with a one-time pairing code and then use their own scoped token; the operator uses the operator token the hub prints on its first start ([ADR-0006](../docs/adr/0006-hub-authentication-pairing-tokens-and-scopes.md)).
+The hub: one Go binary, `koopla-hub`, that registers apps and their manifests, routes calls and events between them by rules, checks contracts and serves the dashboard. AGPL-3.0. Today it keeps every app and manifest version it is sent, tracks presence, and serves the registry API under `/api/v1` ([ADR-0005](../docs/adr/0005-hub-core-storage-and-registry-api.md)). Apps join with a one-time pairing code and then use their own scoped token; the operator uses the operator token the hub prints on its first start ([ADR-0007](../docs/adr/0007-hub-authentication-pairing-tokens-and-scopes.md)).
 
 ## Commands
 
@@ -42,8 +42,8 @@ make check                                                 # before you push
 
 - **A use case** is a `core.Registry` or `core.Access` method around one `Store.View` or `Store.Update`. It takes `who domain.Principal` after `ctx` and authorises it first. Business rules live there or in `domain`, never in an adapter. `Update` may be retried, so its function only reads and writes through the transaction: draw random bytes before it.
 - **Migrations** are `internal/store/sqlite/migrations/NNNN_snake_name.sql`, numbered with no gaps and forward-only. Never edit a merged one: add the next number.
-- **The API's bodies** are pinned by the golden files in `internal/transport/httpapi/testdata/`. A change to them is a change to the contract in ADR-0005 §7 or ADR-0006 §9.
-- **Routes need a credential**, except the ones `httpapi.New` lists as public (only `POST /api/v1/pairings`). A new public route needs an update to ADR-0006 §6.
+- **The API's bodies** are pinned by the golden files in `internal/transport/httpapi/testdata/`. A change to them is a change to the contract in ADR-0005 §7 or ADR-0007 §9.
+- **Routes need a credential**, except the ones `httpapi.New` lists as public (only `POST /api/v1/pairings`). A new public route needs an update to ADR-0007 §6.
 - **Tests that need a store** open SQLite in `t.TempDir()`, never `:memory:`, with a fake clock, and a deterministic `io.Reader` in place of `crypto/rand`.
 
 ## Conformance

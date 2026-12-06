@@ -8,7 +8,7 @@ import (
 	"unicode"
 )
 
-// Lifetimes of credentials (ADR-0006 §2, §4).
+// Lifetimes of credentials (ADR-0007 §2, §4).
 const (
 	// PairingCodeLifetime is how long a pairing code works.
 	PairingCodeLifetime = 10 * time.Minute
@@ -84,7 +84,7 @@ type Secret struct {
 }
 
 // NewSecret makes a secret of kind from random bytes: the kind's prefix and
-// 64 lowercase hex characters (ADR-0006 §2).
+// 64 lowercase hex characters (ADR-0007 §2).
 func NewSecret(kind TokenKind, random [SecretBytes]byte) Secret {
 	prefix := secretPrefix(kind)
 	digits := hex.EncodeToString(random[:])

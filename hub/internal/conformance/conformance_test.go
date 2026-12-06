@@ -42,7 +42,7 @@ func TestHub(t *testing.T) {
 
 // publisher sends each manifest through the hub's real request path: it
 // POSTs the document to the HTTP API on a fresh store as the operator, then
-// reads the version back (ADR-0005 §9, ADR-0006 §11).
+// reads the version back (ADR-0005 §9, ADR-0007 §11).
 type publisher struct{ dir string }
 
 func (p publisher) publish(doc []byte) (err error) {

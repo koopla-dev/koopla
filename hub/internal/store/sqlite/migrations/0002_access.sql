@@ -1,4 +1,4 @@
--- Authentication (ADR-0006 §10): the operator token, dashboard sessions and
+-- Authentication (ADR-0007 §10): the operator token, dashboard sessions and
 -- app tokens, and the pairing codes apps exchange for their tokens. Secrets
 -- are never stored, only their hashes.
 

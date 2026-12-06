@@ -6,7 +6,7 @@ import (
 )
 
 // Scope names one thing an app token may do: area ":" verb [ ":" app-id ]
-// (ADR-0006 §5). The token's own app is the resource; a third part names
+// (ADR-0007 §5). The token's own app is the resource; a third part names
 // another app.
 type Scope string
 

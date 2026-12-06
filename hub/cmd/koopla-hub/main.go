@@ -6,7 +6,7 @@
 // serves the HTTP API until SIGINT or SIGTERM.
 //
 // With --reset-operator-token it replaces the operator token instead, and
-// exits (ADR-0006 §3).
+// exits (ADR-0007 §3).
 package main
 
 import (
@@ -49,7 +49,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print the version and exit")
 	// Loopback by default: the hub doesn't terminate TLS, and a token sent
-	// over plain HTTP on a network can be read on the way (ADR-0006 §10).
+	// over plain HTTP on a network can be read on the way (ADR-0007 §10).
 	listen := flags.String("listen", "127.0.0.1:7400", "the address the hub serves its API on")
 	dbPath := flags.String("db", "koopla-hub.db", "the SQLite database file; created when missing")
 	resetOperator := flags.Bool("reset-operator-token", false,
@@ -161,7 +161,7 @@ func reset(ctx context.Context, stderr io.Writer, dbPath string) (err error) {
 }
 
 // printOperatorToken shows the operator token once, with fmt rather than the
-// logger, so it never reaches structured logs (ADR-0006 §3).
+// logger, so it never reaches structured logs (ADR-0007 §3).
 func printOperatorToken(w io.Writer, heading, secret, dbPath string) error {
 	_, err := fmt.Fprintf(w, `%s
 

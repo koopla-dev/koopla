@@ -11,7 +11,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Tokens and pairing codes (ADR-0006 §10, migrations/0002_access.sql).
+// Tokens and pairing codes (ADR-0007 §10, migrations/0002_access.sql).
 
 //nolint:gosec // G101: a list of column names, not a credential
 const tokenColumns = `id, hash, kind, app, scopes, prefix, created_at, expires_at, last_used_at, revoked_at`

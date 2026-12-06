@@ -132,7 +132,7 @@ func TestFailedMigrationLeavesDatabaseAsItWas(t *testing.T) {
 }
 
 // TestMigrateKeepsRegistry opens a database that 0001 created and holds an
-// app, and pairs a token with that app after the upgrade (ADR-0006 §11).
+// app, and pairs a token with that app after the upgrade (ADR-0007 §11).
 func TestMigrateKeepsRegistry(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

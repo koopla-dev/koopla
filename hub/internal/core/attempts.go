@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// The budget of failed pairing exchanges (ADR-0006 §4): 10 at most, and one
+// The budget of failed pairing exchanges (ADR-0007 §4): 10 at most, and one
 // more every 6 seconds, for the whole hub.
 const (
 	attemptBudget   = 10

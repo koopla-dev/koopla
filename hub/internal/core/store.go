@@ -14,7 +14,7 @@ import (
 //     has no other side effects.
 //   - A lookup that finds nothing returns the matching not-found error:
 //     *domain.NotFoundError, *domain.TokenNotFoundError or
-//     *domain.PairingCodeNotFoundError (ADR-0006 §10). Any other failure is
+//     *domain.PairingCodeNotFoundError (ADR-0007 §10). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {

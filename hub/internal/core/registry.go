@@ -2,7 +2,7 @@
 // implement and depends only on domain (ADR-0005 §3, §4).
 //
 // Every use case takes the principal it acts for as the argument after ctx
-// and authorises it before doing anything else (ADR-0006 §6).
+// and authorises it before doing anything else (ADR-0007 §6).
 package core
 
 import (

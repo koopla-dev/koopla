@@ -1,14 +1,14 @@
 // Package httpapi is the hub's own HTTP API under /api/v1: publish a
 // manifest, send a heartbeat, read apps and their manifest versions
 // (ADR-0005 §7), and pair apps, manage their tokens and sign the dashboard in
-// (ADR-0006 §9).
+// (ADR-0007 §9).
 //
 // Bodies are JSON with camelCase members. Errors are RFC 9457 problem
 // details with a stable "code".
 //
 // The package authenticates and never authorises: it turns the request's
 // credential into a domain.Principal and hands it to core, whose use cases
-// check it (ADR-0006 §6).
+// check it (ADR-0007 §6).
 package httpapi
 
 import (
@@ -49,7 +49,7 @@ func New(registry *core.Registry, access *core.Access, log *slog.Logger) http.Ha
 	mux := http.NewServeMux()
 
 	// The only public route: the pairing code in the body is the credential.
-	// Adding a public route means updating ADR-0006 §6.
+	// Adding a public route means updating ADR-0007 §6.
 	mux.HandleFunc("POST /api/v1/pairings", a.pair)
 
 	mux.Handle("POST /api/v1/manifests", a.authenticated(a.publish))
@@ -254,7 +254,7 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request, who domain.Principa
 		a.fail(w, r, err)
 		return
 	}
-	//nolint:gosec // G124: Secure is set when the request came over TLS; the hub serves plain HTTP on loopback by default (ADR-0006 §3)
+	//nolint:gosec // G124: Secure is set when the request came over TLS; the hub serves plain HTTP on loopback by default (ADR-0007 §3)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    secret,

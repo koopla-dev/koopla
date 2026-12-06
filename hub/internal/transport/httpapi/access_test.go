@@ -17,7 +17,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 )
 
-// TestGoldenAccess pins the endpoints and problems of ADR-0006 §8 and §9 to
+// TestGoldenAccess pins the endpoints and problems of ADR-0007 §8 and §9 to
 // testdata/<name>.golden. Each case prepares the hub, then returns the
 // request whose response is pinned.
 func TestGoldenAccess(t *testing.T) {

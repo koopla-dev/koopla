@@ -56,7 +56,7 @@ func (e *NotFoundError) Error() string {
 
 // ErrUnauthenticated is returned for a request whose credential is missing,
 // malformed, unknown, revoked or expired. The cases are not told apart: that
-// would help only an attacker (ADR-0006 §8).
+// would help only an attacker (ADR-0007 §8).
 var ErrUnauthenticated = errors.New("not authenticated")
 
 // ForbiddenError reports a principal that may not do what it asked. Scope is

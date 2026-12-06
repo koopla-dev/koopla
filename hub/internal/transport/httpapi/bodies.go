@@ -101,8 +101,8 @@ func writeBody(w http.ResponseWriter, status int, contentType string, body any) 
 	_, _ = w.Write(buf.Bytes()) // the client went away; nothing left to tell it
 }
 
-// The bodies of ADR-0006 §4 and §9. BORG-401 moves the pairing bodies into
-// spec/, and BORG-438 the code and token bodies (ADR-0006 §12).
+// The bodies of ADR-0007 §4 and §9. BORG-401 moves the pairing bodies into
+// spec/, and BORG-438 the code and token bodies (ADR-0007 §12).
 
 type pairingCodeBody struct {
 	ID string `json:"id"`
