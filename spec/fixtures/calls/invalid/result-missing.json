@@ -1,0 +1,11 @@
+{
+  "description": "A response has a result or an error (§7).",
+  "error": {
+    "code": "schema",
+    "at": ""
+  },
+  "document": {
+    "jsonrpc": "2.0",
+    "id": "call_8f2k1"
+  }
+}

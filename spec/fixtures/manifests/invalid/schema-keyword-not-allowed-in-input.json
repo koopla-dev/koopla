@@ -1,0 +1,32 @@
+{
+  "description": "The keyword rules of §5 apply inside an action's input too, at every depth.",
+  "error": {
+    "code": "schema",
+    "at": "/actions/void_invoice/input/allOf/0/$schema"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": {
+          "type": "object",
+          "allOf": [
+            {
+              "$schema": "https://json-schema.org/draft/2019-09/schema",
+              "required": ["id"]
+            }
+          ]
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    }
+  }
+}

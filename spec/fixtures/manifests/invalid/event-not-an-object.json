@@ -1,0 +1,19 @@
+{
+  "description": "An event is an object (§4).",
+  "error": {
+    "code": "schema",
+    "at": "/events/invoice.paid"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "events": {
+      "invoice.paid": "paid"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "description": "Schemas don't use $schema: a schema is identified by where it sits in the manifest (§5).",
+  "error": {
+    "code": "schema",
+    "at": "/schemas/Invoice/properties/id/$schema"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

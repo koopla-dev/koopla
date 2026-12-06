@@ -1,0 +1,30 @@
+{
+  "description": "Schemas are JSON Schema 2020-12, so required is an array of names (§5).",
+  "error": {
+    "code": "schema",
+    "at": "/schemas/Invoice/required"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": "id",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

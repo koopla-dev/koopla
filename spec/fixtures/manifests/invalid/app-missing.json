@@ -1,0 +1,15 @@
+{
+  "description": "app is a required top-level field (§2).",
+  "error": {
+    "code": "schema",
+    "at": ""
+  },
+  "document": {
+    "koopla": "0.1",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

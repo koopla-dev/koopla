@@ -1,0 +1,23 @@
+{
+  "description": "An event name has exactly two parts (§4).",
+  "error": {
+    "code": "schema",
+    "at": "/events/invoice.line.added"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "events": {
+      "invoice.line.added": {
+        "payload": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "description": "quantity 12 is a number and an integer of at least 10, so it matches both oneOf branches and the oneOf is the problem.",
+  "manifest": "manifests/valid/forms.json",
+  "schema": "/actions/submit_order/input",
+  "value": {
+    "quantity": 12,
+    "nickname": "ana",
+    "tags": ["web", "mobile"],
+    "card": "4242",
+    "cvc": "123",
+    "country": "NL",
+    "postcode": "1011 AB"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/quantity"
+  }
+}

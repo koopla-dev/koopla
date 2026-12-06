@@ -1,0 +1,30 @@
+{
+  "description": "A shared schema's name uses letters, digits and underscores (§5).",
+  "error": {
+    "code": "schema",
+    "at": "/schemas/Invoice-Input"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "schemas": {
+      "Invoice-Input": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "koopla": "0.1",
+  "app": "a-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b-b",
+  "version": "0.0.0",
+  "transport": {
+    "kind": "http",
+    "url": "https://boundaries.example/koopla"
+  },
+  "actions": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "input": {
+        "type": "object"
+      },
+      "output": true,
+      "idempotent": false,
+      "timeoutMs": 300000
+    },
+    "fast": {
+      "input": {
+        "type": "object"
+      },
+      "output": false,
+      "timeoutMs": 1
+    }
+  },
+  "events": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "payload": true
+    }
+  },
+  "schemas": {
+    "A______________________________________________________________9": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "koopla names a spec version, and this schema accepts only 0.1 (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/koopla"
+  },
+  "document": {
+    "koopla": "0.2",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

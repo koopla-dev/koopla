@@ -1,0 +1,11 @@
+{
+  "description": "InvoiceInput does not forbid other fields, so an extra one passes.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/input",
+  "value": {
+    "billTo": "ana@example.com",
+    "amount": 129.9,
+    "currency": "EUR",
+    "note": "thanks"
+  }
+}

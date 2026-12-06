@@ -1,0 +1,23 @@
+{
+  "description": "An event name is noun.past_tense_verb (§4).",
+  "error": {
+    "code": "schema",
+    "at": "/events/invoice_paid"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "events": {
+      "invoice_paid": {
+        "payload": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

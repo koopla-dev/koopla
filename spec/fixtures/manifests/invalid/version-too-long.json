@@ -1,0 +1,16 @@
+{
+  "description": "version is at most 128 characters (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/version"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

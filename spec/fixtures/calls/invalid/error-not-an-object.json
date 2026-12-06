@@ -1,0 +1,12 @@
+{
+  "description": "An error is an object with a code and a message (§7).",
+  "error": {
+    "code": "schema",
+    "at": "/error"
+  },
+  "document": {
+    "jsonrpc": "2.0",
+    "id": "call_8f2k1",
+    "error": "amount must be a number"
+  }
+}

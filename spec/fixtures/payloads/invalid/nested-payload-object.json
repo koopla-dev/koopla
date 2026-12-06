@@ -1,0 +1,15 @@
+{
+  "description": "order.paid's payload holds a whole Order, which needs at least one line.",
+  "manifest": "manifests/valid/shop.json",
+  "schema": "/events/order.paid/payload",
+  "value": {
+    "order": {
+      "id": "ord_7x2k",
+      "lines": []
+    }
+  },
+  "error": {
+    "code": "schema",
+    "at": "/order/lines"
+  }
+}

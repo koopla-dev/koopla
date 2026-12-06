@@ -1,0 +1,9 @@
+{
+  "koopla": "0.1",
+  "app": "invoicer",
+  "version": "2.0.0-rc.1+build.5",
+  "transport": {
+    "kind": "http",
+    "url": "http://localhost:8080/koopla"
+  }
+}

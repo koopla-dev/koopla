@@ -1,0 +1,30 @@
+{
+  "description": "schemas is a map of name to JSON Schema (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/schemas"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "schemas": [
+      {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      }
+    ]
+  }
+}

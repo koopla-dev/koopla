@@ -1,0 +1,22 @@
+{
+  "description": "meta.attempt is 1 on the first try (§7).",
+  "error": {
+    "code": "schema",
+    "at": "/meta/attempt"
+  },
+  "document": {
+    "jsonrpc": "2.0",
+    "id": "call_8f2k1",
+    "method": "create_invoice",
+    "params": {
+      "billTo": "ana@example.com",
+      "amount": 129.9,
+      "currency": "EUR"
+    },
+    "meta": {
+      "rule": "invoice-on-order",
+      "event": "evt_01J8Z3",
+      "attempt": 0
+    }
+  }
+}

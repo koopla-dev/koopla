@@ -1,0 +1,8 @@
+{
+  "description": "void_invoice's input is declared in place.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/void_invoice/input",
+  "value": {
+    "id": "INV-2041"
+  }
+}

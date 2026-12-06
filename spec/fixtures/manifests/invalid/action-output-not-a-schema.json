@@ -1,0 +1,30 @@
+{
+  "description": "An action's output is a JSON Schema: an object or a boolean (§3, §5).",
+  "error": {
+    "code": "schema",
+    "at": "/actions/void_invoice/output"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        },
+        "output": 42
+      }
+    }
+  }
+}

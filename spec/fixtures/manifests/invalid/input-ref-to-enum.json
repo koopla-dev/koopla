@@ -1,0 +1,43 @@
+{
+  "description": "An action's input declares \"type\": \"object\", here in the shared schema its $ref names (§5 check 2): VoidRequest is an enum.",
+  "error": {
+    "code": "input_not_object",
+    "at": "/actions/void_invoice/input"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": {
+          "$ref": "#/schemas/VoidRequest"
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      },
+      "VoidRequest": {
+        "enum": ["INV-1", "INV-2"]
+      }
+    }
+  }
+}

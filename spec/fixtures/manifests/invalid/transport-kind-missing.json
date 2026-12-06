@@ -1,0 +1,15 @@
+{
+  "description": "transport always has a kind (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/transport"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

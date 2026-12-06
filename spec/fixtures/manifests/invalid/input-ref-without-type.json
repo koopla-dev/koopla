@@ -1,0 +1,48 @@
+{
+  "description": "The shared schema an input's $ref names declares \"type\": \"object\" itself (§5 check 2): VoidRequest only lists properties.",
+  "error": {
+    "code": "input_not_object",
+    "at": "/actions/void_invoice/input"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": {
+          "$ref": "#/schemas/VoidRequest"
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    },
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          }
+        }
+      },
+      "VoidRequest": {
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

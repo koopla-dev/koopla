@@ -1,0 +1,15 @@
+{
+  "description": "An http transport has a url (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/transport"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "description": "line_item.added's payload is a $ref into Order's $defs (§5).",
+  "manifest": "manifests/valid/shop.json",
+  "schema": "/events/line_item.added/payload",
+  "value": {
+    "sku": "mug-blue",
+    "quantity": 2
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "description": "A transport field the spec does not define is an error (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/transport/timeout"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla",
+      "timeout": 5000
+    }
+  }
+}

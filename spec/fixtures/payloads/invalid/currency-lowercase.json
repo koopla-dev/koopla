@@ -1,0 +1,14 @@
+{
+  "description": "currency is three capital letters (pattern).",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/input",
+  "value": {
+    "billTo": "ana@example.com",
+    "amount": 129.9,
+    "currency": "eur"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/currency"
+  }
+}

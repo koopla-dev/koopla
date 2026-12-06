@@ -1,0 +1,19 @@
+{
+  "description": "An action is an object (§3).",
+  "error": {
+    "code": "schema",
+    "at": "/actions/void_invoice"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": true
+    }
+  }
+}

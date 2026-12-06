@@ -4,10 +4,11 @@
 GOLANGCI_LINT_VERSION := 2.15.0
 
 GO_TEST_FLAGS := -race -shuffle=on
-CONFORMANCE_PKG := ./hub/internal/conformance
+# The Go conformance suites (ADR-0004 §5): the spec checker itself, and the hub.
+CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install build test conformance lint lint-go lint-ts fmt check clean
+.PHONY: all install build build-spec test conformance lint lint-go lint-ts fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
@@ -23,14 +24,18 @@ build:
 	go build ./...
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
 
+## build-spec: build @koopla/spec, whose checker and runner the TS tests import.
+build-spec:
+	pnpm exec tsc -b spec
+
 ## test: unit tests for every package, without conformance.
-test:
-	go test $(GO_TEST_FLAGS) $$(go list ./... | grep -v '/hub/internal/conformance$$')
+test: build-spec
+	go test $(GO_TEST_FLAGS) $$(go list ./... | grep -v -e '/spec/conformance$$' -e '/hub/internal/conformance$$')
 	pnpm -r test
 
 ## conformance: only the suites that run against spec/fixtures.
-conformance:
-	go test $(GO_TEST_FLAGS) -v $(CONFORMANCE_PKG)
+conformance: build-spec
+	go test $(GO_TEST_FLAGS) -v $(CONFORMANCE_PKGS)
 	pnpm -r --if-present conformance
 
 ## lint: golangci-lint, tsc, ESLint, Prettier and check-todos.sh, with zero warnings.
@@ -62,5 +67,5 @@ check: lint all
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin sdk-js/dist cli/dist dashboard/dist
+	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

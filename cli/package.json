@@ -12,9 +12,11 @@
     "dist"
   ],
   "scripts": {
-    "test": "vitest run --dir test"
+    "test": "vitest run --dir test --exclude '**/conformance/**'",
+    "conformance": "vitest run --dir test/conformance"
   },
   "devDependencies": {
+    "@koopla/spec": "workspace:*",
     "@types/node": "24.19.4",
     "vitest": "5.1.2"
   }

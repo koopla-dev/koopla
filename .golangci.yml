@@ -61,6 +61,24 @@ linters:
               desc: core declares ports; HTTP belongs in a transport adapter
             - pkg: database/sql
               desc: core declares ports; SQL belongs in a store adapter
+        # The conformance runner is test support (ADR-0004 §4).
+        conformance:
+          files:
+            - $all
+            - "!$test"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/spec/conformance
+              desc: the conformance runner is test support; import it only from _test.go files (ADR-0004 §4)
+        # Only spec/validate uses the JSON Schema validator (ADR-0004 §4).
+        validator:
+          files:
+            - $all
+            - "!**/spec/validate/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/santhosh-tekuri/jsonschema/v6
+              desc: check documents with github.com/koopla-dev/koopla/spec/validate (ADR-0004 §4)
         store:
           files:
             - "**/hub/internal/store/**"

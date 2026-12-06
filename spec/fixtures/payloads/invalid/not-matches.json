@@ -1,0 +1,18 @@
+{
+  "description": "nickname must not be empty: nothing fails inside a not, so the not is the problem.",
+  "manifest": "manifests/valid/forms.json",
+  "schema": "/actions/submit_order/input",
+  "value": {
+    "quantity": 2.5,
+    "nickname": "",
+    "tags": ["web", "mobile"],
+    "card": "4242",
+    "cvc": "123",
+    "country": "NL",
+    "postcode": "1011 AB"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/nickname"
+  }
+}

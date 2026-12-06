@@ -1,0 +1,10 @@
+{
+  "description": "format is an annotation, so a billTo that is not an email address still passes (§5).",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/input",
+  "value": {
+    "billTo": "not-an-email",
+    "amount": 10,
+    "currency": "EUR"
+  }
+}

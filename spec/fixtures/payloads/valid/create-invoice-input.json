@@ -1,0 +1,10 @@
+{
+  "description": "The params of §7's request match create_invoice's input, through its $ref to InvoiceInput.",
+  "manifest": "manifests/valid/invoicer.json",
+  "schema": "/actions/create_invoice/input",
+  "value": {
+    "billTo": "ana@example.com",
+    "amount": 129.9,
+    "currency": "EUR"
+  }
+}

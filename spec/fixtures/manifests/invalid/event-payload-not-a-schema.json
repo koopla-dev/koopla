@@ -1,0 +1,21 @@
+{
+  "description": "An event's payload is a JSON Schema: an object or a boolean (§4, §5).",
+  "error": {
+    "code": "schema",
+    "at": "/events/invoice.paid/payload"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "events": {
+      "invoice.paid": {
+        "payload": "Invoice"
+      }
+    }
+  }
+}

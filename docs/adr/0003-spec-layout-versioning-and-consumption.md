@@ -25,17 +25,22 @@ spec/
 ├── call.schema.json       JSON Schema for the JSON-RPC messages of one action call
 ├── spec.go                Go package spec: embeds the schemas and the fixtures
 ├── spec_test.go           checks that schemas, fixtures and README agree (§5)
+├── validate/              Go checker (ADR-0004)
+├── conformance/           Go conformance runner (ADR-0004)
+├── src/, test/            TypeScript checker and runner (ADR-0004)
 ├── package.json           @koopla/spec: ships the same files to TypeScript
-└── fixtures/
+└── fixtures/              see fixtures/README.md and ADR-0004
     ├── README.md
-    ├── manifests/valid/   manifests every implementation accepts
-    └── calls/valid/       call messages every implementation accepts
+    ├── manifests/         valid/ and invalid/
+    ├── calls/             valid/ and invalid/
+    ├── payloads/          valid/ and invalid/
+    └── compat/            breaking/ and safe/
 ```
 
 - `README.md` is the specification. The schemas check every rule JSON Schema can express. README §5 lists the few rules it can't, and implementations check those in code. When the prose and a schema disagree, one of them has a bug, and the fix goes into `spec/` in one PR.
 - The website's spec page (BORG-416) is rendered from `README.md`, not written a second time.
 - There is one schema per kind of document. Apps publish manifests, and the hub and apps exchange calls at runtime. `call.schema.json` takes the action-name rule from `manifest.schema.json` through `$ref` instead of repeating it.
-- Fixture folders are named `<kind>/valid/` and `<kind>/invalid/`, where the kind matches a schema. BORG-391 adds `invalid/` folders and any new kinds, such as compatibility pairs for §6, and defines how an invalid fixture names the error it expects.
+- Fixture folders are named `<kind>/valid/` and `<kind>/invalid/`, where the kind matches a schema. [ADR-0004](0004-conformance-fixtures-checker-and-runner.md) adds `invalid/` folders, payloads and compatibility pairs, says how an invalid fixture names the error it expects, and adds the checker and runner packages to `spec/`.
 
 ### 2. Versioning
 
@@ -71,13 +76,13 @@ spec/
 
 **Validators.** Both support JSON Schema 2020-12 with `$dynamicRef`, which the extension in §3 needs, and both were run on the same 45 valid and invalid manifests and calls while writing this ADR. They agreed on every one. The Go validator also compiled action schemas against the example manifest the way §3 describes.
 
-- Go: `santhosh-tekuri/jsonschema/v6` (Apache-2.0, pure Go) bundles the meta-schemas, so it never fetches from the network. Register each schema under its `$id` before compiling, so `call.schema.json` can resolve its reference into `manifest.schema.json`. It doesn't assert `format` unless asked to. This ADR approves it for the hub. The hub core ADR decides which package uses it and adds it to depguard.
-- TypeScript: Ajv 8 with `new Ajv2020({ validateFormats: false })`. Both schemas compile with no warnings in Ajv's default strict mode. Leave Ajv's opt-in `strictRequired` off, because it flags the input-schema rule in §3.
+- Go: `santhosh-tekuri/jsonschema/v6` (Apache-2.0, pure Go) bundles the meta-schemas, so it never fetches from the network. Register each schema under its `$id` before compiling, so `call.schema.json` can resolve its reference into `manifest.schema.json`. It doesn't assert `format` unless asked to. This ADR approves it for the hub. The hub uses it only through `spec/validate` (ADR-0004).
+- TypeScript: Ajv 8 with `new Ajv2020({ validateFormats: false, allErrors: true })` (`allErrors` added by ADR-0004). Both schemas compile with no warnings in Ajv's default strict mode. Leave Ajv's opt-in `strictRequired` off, because it flags the input-schema rule in §3.
 
 **Types.**
 
-- **Go: no generated structs.** The hub's `domain` package defines its own manifest types, with validated value types such as the app id, event name and version. It decodes a manifest only after the schema has accepted it, so the structure is checked against `spec/`, not re-implemented in Go. BORG-391's conformance tests check that every valid fixture decodes and every invalid one is refused. Generated Go structs would mirror the JSON (pointer fields, `any` for the transport union) rather than the domain. The manifest's own shape is small and only changes with a spec version.
-- **TypeScript: generated and committed.** A script in `@koopla/spec` generates `.d.ts` types from the schemas with `json-schema-to-typescript`, mapping embedded schemas to a single `JSONSchema` type. The output is committed, and CI fails when it is stale. The SDK and CLI import `Manifest` and its parts from `@koopla/spec`, and nobody writes those interfaces by hand. Committing the output keeps `@koopla/spec` free of a build step (ADR-0001 §3), and type changes show up in PR diffs. The generator lands with the first package that imports the types (BORG-398, the JS SDK), not before.
+- **Go: no generated structs.** The hub's `domain` package defines its own manifest types, with validated value types such as the app id, event name and version. It decodes a manifest only after the schema has accepted it, so the structure is checked against `spec/`, not re-implemented in Go. From BORG-393 on, the hub's conformance subject checks that every valid fixture decodes and every invalid one is refused (ADR-0004 §5). Generated Go structs would mirror the JSON (pointer fields, `any` for the transport union) rather than the domain. The manifest's own shape is small and only changes with a spec version.
+- **TypeScript: generated and committed.** A script in `@koopla/spec` generates `.d.ts` types from the schemas with `json-schema-to-typescript`, mapping embedded schemas to a single `JSONSchema` type. The output is committed, and CI fails when it is stale. The SDK and CLI import `Manifest` and its parts from `@koopla/spec`, and nobody writes those interfaces by hand. Committing the output makes type changes show up in PR diffs. They compile with the rest of `@koopla/spec` (ADR-0004). The generator lands with the first package that imports the types (BORG-398, the JS SDK), not before.
 
 **Publishing.** `@koopla/spec` is published from P3 together with the SDK and CLI, because both depend on it at runtime: the CLI validates manifests with the schema, and the SDK's types come from it. Two MIT packages depending on an Apache-2.0 package is fine. ADR-0001 §7 is reworded in this PR to say that permissive licences may depend on each other.
 
@@ -86,12 +91,9 @@ spec/
 `spec/spec_test.go` runs in `make test` and fails when:
 
 - a schema doesn't compile, which includes failing the 2020-12 meta-schema, or its `$id` doesn't match its file name and the spec version in `koopla`
-- a file in `fixtures/<kind>/valid/` doesn't pass its kind's schema, a `valid/` folder is empty, or a folder in `fixtures/` has no schema assigned
 - a `json` code block in `README.md` isn't preceded by a `<!-- fixture: <path> -->` comment, or isn't equal as JSON to that fixture
 
-So every JSON example in the README is a fixture, and every fixture passes the schema. Examples can't drift from fixtures, and fixtures can't drift from the schemas.
-
-This check runs in Go only, because the Go validator has the most complete 2020-12 support and `spec/` has no TypeScript build or tests. TypeScript validation joins when BORG-391 makes the conformance runners in the hub and the SDK validate every fixture. From then on, both languages check every fixture.
+The conformance runners ([ADR-0004](0004-conformance-fixtures-checker-and-runner.md)) check every fixture against the schemas and the folder layout, in Go and in TypeScript. So every JSON example in the README is a fixture, and every fixture passes the schema. Examples can't drift from fixtures, and fixtures can't drift from the schemas.
 
 ## Options considered
 

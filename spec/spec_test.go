@@ -1,10 +1,11 @@
-// The spec checks itself (ADR-0003 §5): the schemas compile, every valid
-// fixture passes its schema, and every JSON example in README.md is a fixture.
+// The spec checks itself (ADR-0003 §5): the schema ids name the spec version,
+// every JSON example in README.md is a fixture, and every §6 row has a
+// compatibility pair. The fixtures themselves run through spec/conformance
+// (ADR-0004 §4).
 package spec_test
 
 import (
 	"bufio"
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -15,19 +16,17 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/koopla-dev/koopla/spec"
 )
 
-// kinds pairs each fixture folder with the schema its documents follow.
-var kinds = []struct {
-	folder string // under spec/fixtures
-	file   string // the schema's file name in spec/
+// schemas are the spec's JSON Schemas, by file name.
+var schemas = []struct {
+	file   string
 	schema []byte
 }{
-	{folder: "manifests", file: "manifest.schema.json", schema: spec.ManifestSchema},
-	{folder: "calls", file: "call.schema.json", schema: spec.CallSchema},
+	{file: "manifest.schema.json", schema: spec.ManifestSchema},
+	{file: "call.schema.json", schema: spec.CallSchema},
 }
 
 func TestSchemaIDsNameTheSpecVersion(t *testing.T) {
@@ -39,55 +38,11 @@ func TestSchemaIDsNameTheSpecVersion(t *testing.T) {
 		t.Fatal(`manifest.schema.json: properties.koopla has no "const" spec version`)
 	}
 
-	for _, k := range kinds {
-		want := "https://koopla.dev/spec/" + version + "/" + k.file
-		got, _ := lookup(unmarshal(t, k.file, k.schema), "$id")
+	for _, s := range schemas {
+		want := "https://koopla.dev/spec/" + version + "/" + s.file
+		got, _ := lookup(unmarshal(t, s.file, s.schema), "$id")
 		if got != want {
-			t.Errorf("%s: $id is %q, want %q", k.file, got, want)
-		}
-	}
-}
-
-func TestValidFixturesPassTheirSchema(t *testing.T) {
-	t.Parallel()
-
-	schemas := compile(t)
-	for _, k := range kinds {
-		files := jsonFiles(t, k.folder+"/valid")
-		if len(files) == 0 {
-			t.Errorf("fixtures/%s/valid has no fixtures", k.folder)
-		}
-		for _, name := range files {
-			t.Run(name, func(t *testing.T) {
-				t.Parallel()
-
-				raw, err := fs.ReadFile(spec.Fixtures, name)
-				if err != nil {
-					t.Fatalf("read %s: %v", name, err)
-				}
-				doc := unmarshal(t, name, raw)
-				if err := schemas[k.folder].Validate(doc); err != nil {
-					t.Errorf("%s does not pass %s:\n%v", name, k.file, err)
-				}
-			})
-		}
-	}
-}
-
-func TestEveryFixtureFolderHasASchema(t *testing.T) {
-	t.Parallel()
-
-	known := make(map[string]bool, len(kinds))
-	for _, k := range kinds {
-		known[k.folder] = true
-	}
-	entries, err := fs.ReadDir(spec.Fixtures, ".")
-	if err != nil {
-		t.Fatalf("read fixtures: %v", err)
-	}
-	for _, e := range entries {
-		if e.IsDir() && !known[e.Name()] {
-			t.Errorf("fixtures/%s has no schema: add it to kinds in spec_test.go", e.Name())
+			t.Errorf("%s: $id is %q, want %q", s.file, got, want)
 		}
 	}
 }
@@ -129,42 +84,11 @@ func TestReadmeExamplesAreFixtures(t *testing.T) {
 	}
 }
 
-// compile adds every schema under its $id, so references between them resolve
-// without a network, then compiles each one. Compiling also checks a schema
-// against the JSON Schema 2020-12 meta-schema.
-func compile(t *testing.T) map[string]*jsonschema.Schema {
-	t.Helper()
-
-	c := jsonschema.NewCompiler()
-	ids := make(map[string]string, len(kinds))
-	for _, k := range kinds {
-		doc := unmarshal(t, k.file, k.schema)
-		id, ok := lookup(doc, "$id")
-		if !ok {
-			t.Fatalf("%s has no $id", k.file)
-		}
-		if err := c.AddResource(id, doc); err != nil {
-			t.Fatalf("add %s: %v", k.file, err)
-		}
-		ids[k.folder] = id
-	}
-
-	schemas := make(map[string]*jsonschema.Schema, len(kinds))
-	for _, k := range kinds {
-		sch, err := c.Compile(ids[k.folder])
-		if err != nil {
-			t.Fatalf("compile %s: %v", k.file, err)
-		}
-		schemas[k.folder] = sch
-	}
-	return schemas
-}
-
 func unmarshal(t *testing.T, name string, raw []byte) any {
 	t.Helper()
 
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-	if err != nil {
+	var doc any
+	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatalf("%s is not valid JSON: %v", name, err)
 	}
 	return doc
@@ -183,24 +107,67 @@ func lookup(doc any, keys ...string) (string, bool) {
 	return s, ok
 }
 
-// jsonFiles lists the *.json files under dir in spec.Fixtures.
-func jsonFiles(t *testing.T, dir string) []string {
-	t.Helper()
+func TestEveryCompatibilityRowHasAPair(t *testing.T) {
+	t.Parallel()
 
-	var files []string
-	err := fs.WalkDir(spec.Fixtures, dir, func(name string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && path.Ext(name) == ".json" {
-			files = append(files, name)
-		}
-		return nil
-	})
+	readme, err := os.ReadFile("README.md")
 	if err != nil {
-		t.Fatalf("walk fixtures/%s: %v", dir, err)
+		t.Fatalf("read README.md: %v", err)
 	}
-	return files
+	rows := compatRows(string(readme))
+	if len(rows) == 0 {
+		t.Fatal("README.md §6 has no table of changes")
+	}
+
+	// Each pair's description starts with the row it covers (ADR-0004 §2).
+	covered := map[string]bool{}
+	for _, folder := range []string{"breaking", "safe"} {
+		dir := path.Join("compat", folder)
+		entries, err := fs.ReadDir(spec.Fixtures, dir)
+		if err != nil {
+			t.Fatalf("read fixtures/%s: %v", dir, err)
+		}
+		for _, e := range entries {
+			raw, err := fs.ReadFile(spec.Fixtures, path.Join(dir, e.Name()))
+			if err != nil {
+				t.Fatalf("read %s: %v", e.Name(), err)
+			}
+			var pair struct {
+				Description string `json:"description"`
+			}
+			if err := json.Unmarshal(raw, &pair); err != nil {
+				t.Fatalf("%s/%s: %v", dir, e.Name(), err)
+			}
+			row, _, _ := strings.Cut(pair.Description, " (§6)")
+			if kind, ok := rows[row]; !ok || kind != folder {
+				t.Errorf("%s/%s: the description must start with a %s row of §6 and \" (§6)\", got %q", dir, e.Name(), folder, pair.Description)
+			}
+			covered[row] = true
+		}
+	}
+	for row, kind := range rows {
+		if !covered[row] {
+			t.Errorf("§6 row %q has no pair in fixtures/compat/%s", row, kind)
+		}
+	}
+}
+
+// compatRow matches a row of the §6 table, such as
+// "| Remove an action or event | breaking · major |".
+var compatRow = regexp.MustCompile(`^\| ([^|]+?) +\| (breaking|safe) · (major|minor) +\|$`)
+
+// compatRows returns the changes in README §6 and whether each is breaking or
+// safe.
+func compatRows(markdown string) map[string]string {
+	rows := map[string]string{}
+	_, section, _ := strings.Cut(markdown, "\n## 6. ")
+	section, _, _ = strings.Cut(section, "\n## ")
+	for line := range strings.Lines(section) {
+		if m := compatRow.FindStringSubmatch(strings.TrimRight(line, "\n")); m != nil {
+			rows[m[1]] = m[2]
+		}
+	}
+	return rows
 }
 
 // example is a json code block in the README and the fixture it stands for.

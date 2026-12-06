@@ -1,0 +1,22 @@
+{
+  "description": "meta.rule names a rule, so it is not empty (§7).",
+  "error": {
+    "code": "schema",
+    "at": "/meta/rule"
+  },
+  "document": {
+    "jsonrpc": "2.0",
+    "id": "call_8f2k1",
+    "method": "create_invoice",
+    "params": {
+      "billTo": "ana@example.com",
+      "amount": 129.9,
+      "currency": "EUR"
+    },
+    "meta": {
+      "rule": "",
+      "event": "evt_01J8Z3",
+      "attempt": 1
+    }
+  }
+}

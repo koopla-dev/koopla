@@ -1,0 +1,24 @@
+{
+  "description": "An action's input is an object schema; true would accept any value (§3, §5).",
+  "error": {
+    "code": "schema",
+    "at": "/actions/void_invoice/input"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    },
+    "actions": {
+      "void_invoice": {
+        "input": true,
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    }
+  }
+}

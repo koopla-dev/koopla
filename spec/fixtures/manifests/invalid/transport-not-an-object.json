@@ -1,0 +1,13 @@
+{
+  "description": "transport is an object with a kind (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/transport"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "transport": "https://invoicer.example/koopla"
+  }
+}

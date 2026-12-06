@@ -6,5 +6,12 @@
     "types": ["node"]
   },
   "include": ["test"],
-  "references": [{ "path": "./tsconfig.lib.json" }]
+  "references": [
+    {
+      "path": "./tsconfig.lib.json"
+    },
+    {
+      "path": "../spec/tsconfig.lib.json"
+    }
+  ]
 }

@@ -1,0 +1,36 @@
+{
+  "koopla": "0.1",
+  "app": "docs-search",
+  "version": "3.1.4",
+  "transport": {
+    "kind": "mcp",
+    "url": "https://docs-search.example/mcp"
+  },
+  "actions": {
+    "search": {
+      "description": "Search the docs",
+      "input": {
+        "type": "object",
+        "required": ["query"],
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "hits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "events": {}
+}

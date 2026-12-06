@@ -1,0 +1,19 @@
+{
+  "description": "No property outside properties and allOf is allowed (unevaluatedProperties), so the member is the problem.",
+  "manifest": "manifests/valid/forms.json",
+  "schema": "/actions/submit_order/input",
+  "value": {
+    "quantity": 2.5,
+    "nickname": "ana",
+    "tags": ["web", "mobile"],
+    "card": "4242",
+    "cvc": "123",
+    "country": "NL",
+    "postcode": "1011 AB",
+    "coupon": "SPRING"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/coupon"
+  }
+}
