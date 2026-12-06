@@ -72,17 +72,41 @@ const combinators = new Set([
   "$dynamicRef",
 ]);
 
-/** Turns Ajv's errors into problems by the rules of ADR-0004 §1. */
+/**
+ * Plain messages for a schema's patterns, keyed by the pattern they replace
+ * (see patterns.ts). A pattern it doesn't hold keeps Ajv's message.
+ */
+export type PatternMessages = ReadonlyMap<string, string>;
+
+/**
+ * Turns Ajv's errors into problems by the rules of ADR-0004 §1. A failed
+ * pattern that patterns holds gets its plain message.
+ */
 export function schemaProblems(
   errors: readonly ErrorObject[] | null | undefined,
+  patterns: PatternMessages = new Map(),
 ): Problem[] {
   const problems: Problem[] = [];
   const add = (at: string, message: string): void => {
     problems.push({ code: Code.Schema, at, message });
   };
+  const plain = (e: ErrorObject): string | undefined =>
+    e.keyword === "pattern"
+      ? patterns.get(String((e.params as Record<string, unknown>)["pattern"]))
+      : undefined;
+
+  // A name that breaks propertyNames is one problem, at the member. When the
+  // name breaks a pattern with a plain message, that message is the problem's.
+  const names = new Map<string, string>();
+  for (const e of errors ?? []) {
+    const message = e.propertyName === undefined ? undefined : plain(e);
+    if (e.propertyName !== undefined && message !== undefined) {
+      names.set(e.instancePath + pointer(e.propertyName), message);
+    }
+  }
 
   for (const e of errors ?? []) {
-    const message = e.message ?? e.keyword;
+    const message = plain(e) ?? e.message ?? e.keyword;
     if (e.propertyName !== undefined) {
       continue; // inside propertyNames: its propertyNames error is the problem
     }
@@ -100,9 +124,11 @@ export function schemaProblems(
           message,
         );
         break;
-      case "propertyNames":
-        add(e.instancePath + pointer(String(params["propertyName"])), message);
+      case "propertyNames": {
+        const at = e.instancePath + pointer(String(params["propertyName"]));
+        add(at, names.get(at) ?? message);
         break;
+      }
       case "not":
         // Nothing fails inside a not, so the not is the problem.
         add(e.instancePath, message);
