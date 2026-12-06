@@ -44,7 +44,7 @@
           "minLength": 1
         },
         "attempt": {
-          "description": "1 on the first try, then one more on each retry.",
+          "description": "1 on the first try, then one more on each retry. The hub never sends the same id and attempt twice.",
           "type": "integer",
           "minimum": 1
         }
@@ -86,7 +86,7 @@
       "additionalProperties": false
     },
     "id": {
-      "description": "Identifies one call. It stays the same on every attempt.",
+      "description": "Identifies one call, and is its idempotency key. It stays the same on every attempt.",
       "type": "string",
       "minLength": 1,
       "maxLength": 128
