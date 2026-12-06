@@ -21,6 +21,16 @@
   --max-height-palette-results: 360px; /* spec §4 results */
   --spacing-palette-top: 15vh; /* spec §4: the palette sits 15vh from the top */
 
+  /* Settings (Settings.dc.html; BORG-438 spec). */
+  --width-settings-nav: 210px; /* the sub-nav column */
+  --max-width-settings: 880px; /* the content column */
+  --max-width-pair-text: 420px; /* "Pair a new app" text */
+  --width-pair-code: 230px; /* the code box and its button */
+  --height-pair-button: 34px; /* Create pairing code */
+  --height-compact: 28px; /* Revoke, and the confirmation row's buttons */
+  --size-copy: 24px; /* Copy code and Copy command (spec §2) */
+  --min-width-token-table: 640px; /* the table scrolls below it */
+
   /* Animations from the canvas, with its own timings. */
   --animate-beat: beat 1.8s ease-out infinite; /* Dashboard.dc.html "Hub online" */
   --animate-spin: spin 0.7s linear infinite; /* Dashboard.dc.html "Run contract test" */
@@ -90,6 +100,17 @@
 /* Side by side from here; below it the sidebar stacks above the page, as the
  * canvas's flex-wrap does (spec §1). */
 @custom-variant wide (@media (width >= 780px));
+
+/* Settings: the sub-nav column, then the content (Settings.dc.html). */
+@utility grid-cols-settings {
+  grid-template-columns: var(--width-settings-nav) minmax(0, 1fr);
+}
+
+/* The token table's columns: app, scopes, created, last used, action
+ * (Settings.dc.html). */
+@utility grid-cols-tokens {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 110px 120px 90px;
+}
 
 /* The focus ring (spec §6): an outline, so it survives forced colours. */
 @utility focus-ring {

@@ -96,6 +96,8 @@ interface Options {
   apps?: App[] | Error | "loading";
   /** How POST /api/v1/session answers. Unset, it never answers. */
   session?: () => Promise<Response>;
+  /** Answers every other request; without it they never answer. */
+  api?: (url: string, init?: RequestInit) => Promise<Response>;
 }
 
 interface Rendered {
@@ -115,6 +117,7 @@ export async function renderDashboard({
   status,
   apps = [],
   session,
+  api,
 }: Options = {}): Promise<Rendered> {
   const live = new FakeLive({ ...online, ...status });
   const queryClient = newQueryClient();
@@ -124,17 +127,19 @@ export async function renderDashboard({
     (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
       session && input === "/api/v1/session" && init?.method === "POST"
         ? session()
-        : apps instanceof Error
-          ? Promise.resolve(
-              new Response(
-                JSON.stringify({ code: "internal", title: "x", status: 500 }),
-                {
-                  status: 500,
-                  headers: { "Content-Type": "application/problem+json" },
-                },
-              ),
-            )
-          : new Promise<Response>(() => undefined),
+        : api && input !== "/api/v1/apps"
+          ? api(String(input), init)
+          : apps instanceof Error
+            ? Promise.resolve(
+                new Response(
+                  JSON.stringify({ code: "internal", title: "x", status: 500 }),
+                  {
+                    status: 500,
+                    headers: { "Content-Type": "application/problem+json" },
+                  },
+                ),
+              )
+            : new Promise<Response>(() => undefined),
   );
   vi.stubGlobal("fetch", fetch);
   if (Array.isArray(apps)) queryClient.setQueryData(queryKeys.apps, apps);

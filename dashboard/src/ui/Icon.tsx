@@ -14,6 +14,8 @@ const PATHS = {
   check: "M5 12l5 5L20 7",
   theme: "M12 3a9 9 0 1 0 9 9a7 7 0 0 1-9-9",
   retry: "M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4",
+  // Not on the canvas: Settings has no copy control (BORG-438 spec §2).
+  copy: "M9 9h10v10H9zM5 15V5h10",
 } as const;
 
 export type IconName = keyof typeof PATHS;
