@@ -55,7 +55,7 @@ spec/
 └── fixtures/            + events/, rules/, mappings/ (§10)
 
 hub/internal/
-├── domain/              + EventID, EventMessage, EventRecord, Rule, RuleSet, Delivery, their errors
+├── domain/              + EventID, EventMessage, EventRecord, Rule, RuleSetRecord, Delivery, their errors
 ├── core/                + Events (intake), Rules (read, plan, apply), Dispatcher (§2, §6, §7)
 ├── store/sqlite/        + migrations/0005_rules_events.sql (§8)
 └── transport/httpapi/   + the routes in §9
@@ -102,15 +102,15 @@ Content-Type: application/json
 - **The app comes from the path,** as it does for the heartbeat (ADR-0005 §7).
 - **Who may publish:** a token for `{app}` with `events:publish` (ADR-0007 §5), or the operator. The operator may publish any app's events, which tests and `koopla test` use.
 
-**`core.Events.Publish(ctx, who, app, doc)`** runs these steps:
+`core.NewEvents(store, now, random, wake)` takes `wake`, which `cmd` sets to the dispatcher's `Notify`. **`core.Events.Publish(ctx, who, app, doc)`** runs these steps:
 
 1. **Authorise.** `who` needs `events:publish` and must act for `app`. Otherwise `Publish` returns a `*ForbiddenError` and records nothing.
 2. **Check the message** with `validate.Event`. A body that isn't JSON is `not_json`. A message that breaks the schema is an `*InvalidEventError` without an id. Neither is recorded, because each is a bug in the client, not a breach of the app's contract.
-3. **Read**, in one `View`, the app, its current manifest record and the active rule set's revision (§6). A missing app is `app_not_found`.
-4. **Check the event** outside any transaction, against the cached contract (ADR-0009 §3):
+3. **Read**, in one `View`, the app, its current manifest record and the active rule set's revision (§6), and the active set itself when the cache (§6) doesn't hold that revision. A missing app is `app_not_found`.
+4. **Check the event** outside any transaction, against the cached contract (ADR-0009 §3), with `Contract.CheckMessage`:
    - The current manifest must declare the event. Otherwise the problem is `event_not_found` at `/event`.
    - The payload must match the event's `payload` schema. Otherwise the problems point into `/payload`.
-5. **Match,** if step 4 passed. From the compiled rule set (§6), take every rule whose `on` is `<app>.<event>`. Apply each rule's map to the payload (§4). The result is the call's input, or the map's `mapping_error` problems.
+5. **Match,** if step 4 passed. From the compiled rule set (§6), take every rule whose `on` is `<app>.<event>`. `domain.Match` applies each rule's map to the payload (§4). The result is the call's input, or the map's `mapping_error` problems.
 6. **Draw ids** before the transaction: the event's id, and one call id for each matched rule.
 7. **Record**, in one `Update`:
    - the event, with the version it was checked against, the revision it was matched against, and its problems if step 4 failed
@@ -157,7 +157,8 @@ retry:
 - **`rule.schema.json`** checks the document.
   - As in a manifest's actions and events, unknown fields are errors, so a typo like `retries:` is caught.
   - `$schema` is allowed and ignored, for editors.
-  - The app id, event name and action name patterns come from `manifest.schema.json` through `$ref`. For that, the app id pattern moves into its `$defs`.
+  - `rule` takes the app id pattern from `manifest.schema.json` through `$ref`. For that, the app id pattern moves into its `$defs`.
+  - `on` and `call` join an app id and a name in one string, and JSON Schema can't join two patterns. So they write the joined pattern out, and a test in `spec/` keeps it in step with the manifest's patterns.
 - **YAML is for people, JSON travels.** The CLI converts each file to JSON before sending it, as it does with `koopla.yaml` (spec §2). The hub never parses YAML.
 - **The CLI parses YAML 1.2,** where `on` is an ordinary key. A YAML 1.1 parser reads `on` as `true`.
 - **Every `map` value is a string,** because it is an expression. A YAML number such as `quantity: 1` is a schema problem; write `quantity: "1"`.
@@ -234,7 +235,7 @@ A `*Mapping` is safe for concurrent use. Domain code holds it inside `domain.Rul
 
 ### 5. The apply-time check
 
-The check runs when a rule set is planned or applied (§6), against each app's current manifest. It reports every problem at once, so the CLI can print them all. The hub does step 1, because it knows which apps exist. `Compile` does step 2 when the rule is parsed, and `Mapping.Check` does steps 3 to 6.
+The check runs when a rule set is planned or applied (§6), against each app's current manifest. It reports every problem at once, so the CLI can print them all. The hub reports `app_not_found` in step 1, because it knows which apps exist, and `Mapping.Check` reports the rest of step 1, since it reads the manifests anyway. `Compile` does step 2 when the rule is parsed, and `Mapping.Check` does steps 3 to 6.
 
 1. **The two ends.**
    - `on`'s app must exist, and its current manifest must declare the event.
@@ -270,7 +271,7 @@ The check runs when a rule set is planned or applied (§6), against each app's c
 4. its `default`
 5. a placeholder: `"text"` for a string, `1` for an integer, `true` for a boolean, and `1.5` for a number, so a number sent to an integer field is caught
 
-Three more rules apply. `oneOf` and `anyOf` take their first branch. A value whose schema has no `type` is left out, and the fields that read it are unchecked. Recursion stops at depth 8.
+Three more rules apply. `oneOf` and `anyOf` take their first branch. A value whose schema has no `type`, `const` or `enum` is left out, and the fields that read it are unchecked. Recursion stops at depth 8.
 
 **Shapes.** A schema's shape keeps only what decides a value's structure. That is `type`, `properties`, `required`, `additionalProperties`, `patternProperties`, `items`, `prefixItems`, `$ref`, `allOf` and `anyOf`, with `oneOf` read as `anyOf`.
 
@@ -297,11 +298,15 @@ The second "done when" is `source_not_found`: a rule that maps `billTo: $.custom
 
 ```go
 // Lookup reports whether the schema at pointer declares path, stepping into
-// arrays implicitly, and whether the value there has a declared type.
+// arrays implicitly. A member is declared by properties, a matching
+// patternProperties, or an additionalProperties schema. Anything below a
+// value with no type, const or enum counts as declared, and unchecked.
+// Field says whether the value is typed and which members it requires.
 func (m *CheckedManifest) Lookup(schema string, path []string) (Field, bool)
 
-// Samples builds the one, two and least samples of the schema at pointer.
-func (m *CheckedManifest) Samples(schema string) (Samples, error)
+// Samples builds the one, two and least samples of the schema at pointer,
+// each named.
+func (m *CheckedManifest) Samples(schema string) ([]Sample, error)
 
 // CheckShape checks a value against the shape of the schema at pointer. It
 // returns nil or an *InvalidError whose problems point into value.
@@ -324,9 +329,9 @@ func (m *CheckedManifest) CheckShape(schema string, value []byte) error
 **`core.Rules`:**
 
 ```go
-func NewRules(store Store, feed *Feed, now func() time.Time, log *slog.Logger) *Rules
+func NewRules(store Store, feed *Feed, now func() time.Time) *Rules
 
-func (r *Rules) Active(ctx context.Context, who domain.Principal) (domain.RuleSet, error)
+func (r *Rules) Active(ctx context.Context, who domain.Principal) (domain.RuleSetRecord, error)
 func (r *Rules) Plan(ctx context.Context, who domain.Principal, req domain.RuleSetRequest) (domain.RulePlan, error)
 func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.RuleSetRequest) (domain.RulePlan, error)
 ```
@@ -334,7 +339,7 @@ func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.Rule
 **`Plan`** checks every rule and compares the set with the active one:
 
 1. **Authorise.** Only the operator may plan or apply (`RequireOperator`, ADR-0009 §5).
-2. **Parse** every rule with `domain.ParseRule`, which runs `validate.Rule`, decodes the rule and compiles its map. Ids must be unique within the set: a repeat is `rule_duplicate` at `/rules/<i>/rule/rule`.
+2. **Parse** every rule with `domain.ParseRule`, which runs `validate.Rule`, decodes the rule and compiles its map. Ids must be unique within the set: a repeat is `rule_duplicate` at `/rules/<i>/rule/rule`. That code is the hub's own, in `domain`: only a set can break it, and sets exist only on the hub.
 3. **Read**, in one `View`, the active revision with its rules, and each named app with its current manifest.
 4. **Check** every rule against those manifests (§5), with the cached contracts.
 5. **Classify** each rule by id. It is `changed` when its document's digest or its `source` differs, and otherwise `added`, `removed` or `unchanged`.
@@ -343,7 +348,7 @@ Problems point into the request, such as `/rules/3/rule/map/billTo`. If any rule
 
 **`Apply`** runs the same steps, then one `Update`:
 
-- The active revision must still be `req.BasedOn`. Otherwise it returns a `*RulesChangedError` (409 `rules_changed`): someone applied after this plan, and the CLI plans again.
+- The active revision must still be `req.BasedOn`, and the one the plan read. Otherwise it returns a `*RulesChangedError` (409 `rules_changed`): someone applied after this plan, and the CLI plans again.
 - Each app's current manifest must still be the one checked. Otherwise it returns `ErrContractsChanged` (409 `contracts_changed`): an app published during the check.
 - If the set differs from the active one, it adds the new revision.
 
@@ -403,6 +408,7 @@ func (d *Dispatcher) Notify()
   - `meta.rule` and `meta.event` are always set, so the JSON-RPC adapter always sends them.
 
 - **After the attempt,** one `Update` sets the delivery's next state. One function, `domain.NextState(delivery, record)`, decides it. In BORG-396 it returns `done` whatever the outcome. That function is BORG-397's seam (§11).
+- **The rule a delivery runs** is read with `Store.Rule(revision, id)`, since a pending delivery may name an older revision than the active one.
 - **After a crash.** If the hub stops after the call is recorded but before the delivery is `done`, the delivery is still `pending` and the log already has the record. Before sending, a worker reads `CallRecords(call)`. If there is a record, it sets the delivery to `done` without sending again. A crash before the record is written can send the same first attempt twice. BORG-397 decides how to handle that (§11).
 - **Shutdown.** `cmd` cancels `Run`'s context when the server stops. Sends in progress end as `interrupted` (ADR-0009 §2), and their deliveries become `done`.
 
@@ -470,6 +476,7 @@ CREATE INDEX deliveries_pending ON deliveries (event) WHERE state = 'pending';
 // ReadTx
 ActiveRuleSet(ctx context.Context) (domain.RuleSetRecord, error) // the highest revision and its rules; revision 0 when none
 RuleSetRevision(ctx context.Context) (int, error)                // only the number, for the cache
+Rule(ctx context.Context, revision int, id domain.RuleID) (domain.RuleRecord, error) // for the dispatcher (§7)
 PendingDeliveries(ctx context.Context, limit int) ([]domain.Delivery, error) // oldest event first
 Event(ctx context.Context, id domain.EventID) (domain.EventRecord, []domain.Delivery, error)
 
@@ -518,7 +525,8 @@ The routes follow ADR-0005 §7's conventions and ADR-0007's authentication:
 }
 ```
 
-- `basedOn` is the revision the plan was made against, 0 when the hub has no rules. `PUT` requires it, and plan ignores it.
+- `basedOn` is the revision the plan was made against, 0 when the hub has no rules. Plan ignores it. Left out, it is 0, so a `PUT` without it applies only on a hub that has no rules yet.
+- The hub checks the body against `RuleSetRequest` in `hub-api.schema.json` (`domain.ParseRuleSetRequest`), so its limits come from the spec. Each rule is then checked by `rule.schema.json`, with problems under `/rules/<i>/rule`.
 - `commit` is optional, at most 100 characters.
 - `source` is required, at most 1024 characters.
 - `rule` follows `rule.schema.json`.
@@ -546,19 +554,20 @@ The routes follow ADR-0005 §7's conventions and ADR-0007's authentication:
 ```
 
 - `change` is `added`, `changed`, `removed` or `unchanged`. Rules are ordered by id.
-- `from` and `to` are the versions checked against, which the quickstart prints as `shop@2.4.1 → invoicer@1.2.0`. A removed rule has neither, nor `fields` or `unchecked`.
+- `from` and `to` are the versions checked against, which the quickstart prints as `shop@2.4.1 → invoicer@1.2.0`. A removed rule has neither, nor `fields` or `unchecked`. Other rules always have all four, with empty lists when there is nothing to list.
 - How to word each change, such as "adds map.lines" or "retry.attempts 3 → 5", is the CLI's job. It compares documents from `GET /api/v1/rules` with its files.
 
 **`RuleSet`** is `{ "revision", "appliedAt", "commit", "rules": [...] }`. Each rule holds `rule`, `on`, `call`, `source`, `digest` and `definition`, the rule document. When nothing has been applied, `revision` is 0 and `appliedAt` is `null`.
 
 **Errors** extend ADR-0005 §6 and ADR-0007 §8:
 
-| Go error (package `domain`)        | From                        | HTTP | API `code`                                                             |
-| ---------------------------------- | --------------------------- | ---- | ---------------------------------------------------------------------- |
-| `*InvalidEventError{ID, Problems}` | `Events.Publish`            | 422  | `event_invalid`, with `problems`, and `id` when the event was recorded |
-| `*InvalidRulesError{Problems}`     | `Rules.Plan`, `Rules.Apply` | 422  | `rules_invalid`, with `problems`                                       |
-| `*RulesChangedError{Revision}`     | `Rules.Apply`               | 409  | `rules_changed`, with the active `revision`                            |
-| `ErrContractsChanged`              | `Rules.Apply`               | 409  | `contracts_changed`                                                    |
+| Go error (package `domain`)          | From                                    | HTTP | API `code`                                                             |
+| ------------------------------------ | --------------------------------------- | ---- | ---------------------------------------------------------------------- |
+| `*InvalidEventError{ID, Problems}`   | `Events.Publish`                        | 422  | `event_invalid`, with `problems`, and `id` when the event was recorded |
+| `ErrEventNotJSON`, `ErrRulesNotJSON` | `Events.Publish`, `ParseRuleSetRequest` | 400  | `not_json`                                                             |
+| `*InvalidRulesError{Problems}`       | `Rules.Plan`, `Rules.Apply`             | 422  | `rules_invalid`, with `problems`                                       |
+| `*RulesChangedError{Revision}`       | `Rules.Apply`                           | 409  | `rules_changed`, with the active `revision`                            |
+| `ErrContractsChanged`                | `Rules.Apply`                           | 409  | `contracts_changed`                                                    |
 
 - Publishing to an app the hub doesn't have is the existing `404 app_not_found`. Inside `rules_invalid`, `app_not_found` is a problem code (§5), not a status.
 - `Problem` in `hub-api.schema.json` gains `id` and `revision`, and its `problems` describe every code in §5.
@@ -572,7 +581,7 @@ All of this lands in the implementation PR, before the code that reads it (ADR-0
 - **The README.**
   - §4 gains "Publishing an event": the message, what the hub checks and the receipt.
   - A new §9, "Rules", holds §3's format, §4's semantics of a map, §5's checks and codes, and the absence of order between deliveries.
-  - §7's example ids follow the formats here.
+  - §7's example event ids follow the format here. Its call id `call_8f2k1` stays: the signature example and its fixtures are built on it.
   - §8's table gains the new bodies.
 - **`hub-api.schema.json`** gains `EventReceipt`, `RuleSetRequest`, `RulePlan` and `RuleSet`, the new `Problem` members, and `rules` in `Topic`.
 - **The TypeScript types** for the two new schemas are generated (ADR-0003 §4), for the SDK (BORG-398) and the CLI (BORG-402).
@@ -608,6 +617,7 @@ A mapping case:
 - **The quickstart's rule is a valid case.** For that, `shop.json`'s `order.paid` payload gains the quickstart's required fields: `customer.email`, `total` and `currency`. Payload fixtures that the change breaks are updated in the same commit.
 - **The runners.**
   - The Go `Subject` gains `Event func(doc []byte) error`, `Rule func(doc []byte) error` and `Mapping func(rule []byte, manifests [][]byte) error`. Go's `Checker()` fills all three, from `spec/validate` and `spec/mapping`.
+  - Before a mapping case runs, the Go runner checks its rule and manifests with the checker, not the subject. The hub's `Rule` also compiles the map, so it would refuse the `mapping_syntax` case before its `Mapping` ran.
   - The TypeScript `Subject` gains `event` and `rule`. It checks that `mappings/` cases are well formed, but has no subject for them until a TypeScript reader exists.
 
 **Who runs which kind** (ADR-0004 §5):

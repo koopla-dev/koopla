@@ -30,7 +30,7 @@ func (r runner) validMapping(t *testing.T, raw []byte) {
 	if err != nil {
 		t.Fatalf("fixture: %v", err)
 	}
-	manifests := r.mappingManifests(t, c)
+	manifests := mappingManifests(t, c)
 	accepts(t, r.s.Mapping(c["rule"], manifests))
 }
 
@@ -45,24 +45,19 @@ func (r runner) invalidMapping(t *testing.T, raw []byte) {
 	if err != nil {
 		t.Fatalf("fixture: %v", err)
 	}
-	manifests := r.mappingManifests(t, c)
+	manifests := mappingManifests(t, c)
 	refuses(t, r.s.Mapping(c["rule"], manifests), want)
 }
 
 // mappingManifests reads the manifest fixtures a mapping case names, and
-// checks that the rule and the manifests are valid, with the subject's Rule
-// and Manifest when it has them and the checker's otherwise.
-func (r runner) mappingManifests(t *testing.T, c map[string]json.RawMessage) [][]byte {
+// checks with the spec's checker that the rule and the manifests are valid.
+// That checks the fixture, not the subject: a subject's Rule may do more
+// than rule.schema.json, such as compile the map, which is what the case
+// tests.
+func mappingManifests(t *testing.T, c map[string]json.RawMessage) [][]byte {
 	t.Helper()
 
-	checkRule, checkManifest := r.s.Rule, r.s.Manifest
-	if checkRule == nil {
-		checkRule = validate.Rule
-	}
-	if checkManifest == nil {
-		checkManifest = func(doc []byte) error { _, err := validate.Manifest(doc); return err }
-	}
-	if err := checkRule(c["rule"]); err != nil {
+	if err := validate.Rule(c["rule"]); err != nil {
 		t.Fatalf("fixture: the case's rule is invalid: %v", err)
 	}
 
@@ -79,7 +74,7 @@ func (r runner) mappingManifests(t *testing.T, c map[string]json.RawMessage) [][
 		if err != nil {
 			t.Fatalf("fixture: read its manifest: %v", err)
 		}
-		if err := checkManifest(doc); err != nil {
+		if _, err := validate.Manifest(doc); err != nil {
 			t.Fatalf("the subject refuses the case's manifest %s: %v", name, err)
 		}
 		out = append(out, doc)
