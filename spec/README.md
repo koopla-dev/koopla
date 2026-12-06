@@ -361,6 +361,8 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `RuleSet` (`ActiveRule`)                            | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                       |
 | `RuleSetRequest`                                    | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                |
 | `RulePlan` (`PlannedRule`)                          | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                  |
+| `PairingCode`                                       | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                  |
+| `TokenList`, `Token`                                | `GET /api/v1/tokens`: the active app tokens                                     |
 | `StreamMessage` (`HubMessage`, `InvalidateMessage`) | each `data:` line of `GET /api/v1/stream`                                       |
 | `Problem`                                           | every error                                                                     |
 

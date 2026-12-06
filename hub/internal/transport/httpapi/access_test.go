@@ -19,7 +19,9 @@ import (
 
 // TestGoldenAccess pins the endpoints and problems of ADR-0007 §8 and §9 to
 // testdata/<name>.golden. Each case prepares the hub, then returns the
-// request whose response is pinned.
+// request whose response is pinned. The bodies the dashboard reads, the
+// pairing code and the token list, are checked against hub-api.schema.json
+// (ADR-0007 §12); the rest are pinned by their golden files only.
 func TestGoldenAccess(t *testing.T) {
 	t.Parallel()
 
@@ -30,63 +32,63 @@ func TestGoldenAccess(t *testing.T) {
 	}
 
 	tests := []struct {
-		name string
-		req  func(t *testing.T, e *env) request
+		name, def string
+		req       func(t *testing.T, e *env) request
 	}{
-		{"pairing-code-created", func(_ *testing.T, e *env) request {
+		{"pairing-code-created", "PairingCode", func(_ *testing.T, e *env) request {
 			return post("/api/v1/pairing-codes", `{}`).as(e.operator)
 		}},
-		{"pairing-code-created-scopes", func(t *testing.T, e *env) request {
+		{"pairing-code-created-scopes", "PairingCode", func(t *testing.T, e *env) request {
 			e.publish(t, notes)
 			return post("/api/v1/pairing-codes", `{"scopes":["events:publish","actions:call:notes","events:publish"]}`).as(e.operator)
 		}},
-		{"pairing-code-scope-invalid", func(_ *testing.T, e *env) request {
+		{"pairing-code-scope-invalid", notInSpec, func(_ *testing.T, e *env) request {
 			return post("/api/v1/pairing-codes", `{"scopes":["actions:serve","contracts:check"]}`).as(e.operator)
 		}},
-		{"pairing-code-scope-unknown-app", func(_ *testing.T, e *env) request {
+		{"pairing-code-scope-unknown-app", notInSpec, func(_ *testing.T, e *env) request {
 			return post("/api/v1/pairing-codes", `{"scopes":["actions:call:nope"]}`).as(e.operator)
 		}},
-		{"pairing-code-not-json", func(_ *testing.T, e *env) request {
+		{"pairing-code-not-json", notInSpec, func(_ *testing.T, e *env) request {
 			return post("/api/v1/pairing-codes", `{"scopes":"all"}`).as(e.operator)
 		}},
-		{"pairing-code-active", func(t *testing.T, e *env) request {
+		{"pairing-code-active", "PairingCode", func(t *testing.T, e *env) request {
 			_, id := e.createCode(t)
 			e.clock.Advance(time.Minute)
 			return get("/api/v1/pairing-codes/" + id).as(e.operator)
 		}},
-		{"pairing-code-used", func(t *testing.T, e *env) request {
+		{"pairing-code-used", "PairingCode", func(t *testing.T, e *env) request {
 			code, id := e.createCode(t)
 			e.clock.Advance(time.Minute)
 			e.pair(t, code, notes)
 			return get("/api/v1/pairing-codes/" + id).as(e.operator)
 		}},
-		{"pairing-code-expired", func(t *testing.T, e *env) request {
+		{"pairing-code-expired", "PairingCode", func(t *testing.T, e *env) request {
 			_, id := e.createCode(t)
 			e.clock.Advance(10 * time.Minute)
 			return get("/api/v1/pairing-codes/" + id).as(e.operator)
 		}},
-		{"pairing-code-not-found", func(_ *testing.T, e *env) request {
+		{"pairing-code-not-found", "Problem", func(_ *testing.T, e *env) request {
 			return get("/api/v1/pairing-codes/pc_0000000000000000").as(e.operator)
 		}},
-		{"pairing-created", func(t *testing.T, e *env) request {
+		{"pairing-created", notInSpec, func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t)
 			e.clock.Advance(time.Minute)
 			return pairing(code, invoicer)
 		}},
-		{"pairing-code-invalid", func(_ *testing.T, _ *env) request {
+		{"pairing-code-invalid", notInSpec, func(_ *testing.T, _ *env) request {
 			return pairing("KPL-AAA-AAA", invoicer)
 		}},
-		{"pairing-code-expired-exchange", func(t *testing.T, e *env) request {
+		{"pairing-code-expired-exchange", notInSpec, func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t)
 			e.clock.Advance(10 * time.Minute)
 			return pairing(code, invoicer)
 		}},
-		{"pairing-code-used-exchange", func(t *testing.T, e *env) request {
+		{"pairing-code-used-exchange", notInSpec, func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t)
 			e.pair(t, code, notes)
 			return pairing(code, notes)
 		}},
-		{"pairing-too-many-attempts", func(t *testing.T, e *env) request {
+		{"pairing-too-many-attempts", notInSpec, func(t *testing.T, e *env) request {
 			for range 10 {
 				if rec := e.do(pairing("KPL-AAA-AAA", notes)); rec.Code != http.StatusBadRequest {
 					t.Fatalf("wrong code: %d %s", rec.Code, rec.Body)
@@ -96,18 +98,18 @@ func TestGoldenAccess(t *testing.T) {
 			code, _ := e.createCode(t)
 			return pairing(code, notes)
 		}},
-		{"pairing-forbidden", func(t *testing.T, e *env) request {
+		{"pairing-forbidden", notInSpec, func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t, "contracts:publish", "events:publish")
 			return pairing(code, invoicer)
 		}},
-		{"pairing-manifest-invalid", func(t *testing.T, e *env) request {
+		{"pairing-manifest-invalid", notInSpec, func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t)
 			return pairing(code, invalidDocument(t, "manifests/invalid/action-unknown-field.json"))
 		}},
-		{"pairing-not-json", func(_ *testing.T, _ *env) request {
+		{"pairing-not-json", notInSpec, func(_ *testing.T, _ *env) request {
 			return post("/api/v1/pairings", `{"code":`)
 		}},
-		{"tokens", func(t *testing.T, e *env) request {
+		{"tokens", "TokenList", func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t)
 			e.clock.Advance(time.Minute)
 			shop := e.pair(t, code, notes)
@@ -120,43 +122,43 @@ func TestGoldenAccess(t *testing.T) {
 			}
 			return get("/api/v1/tokens").as(e.operator)
 		}},
-		{"tokens-empty", func(_ *testing.T, e *env) request {
+		{"tokens-empty", "TokenList", func(_ *testing.T, e *env) request {
 			return get("/api/v1/tokens").as(e.operator)
 		}},
-		{"token-revoked", func(t *testing.T, e *env) request {
+		{"token-revoked", "", func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t)
 			paired := e.pair(t, code, notes)
 			return del("/api/v1/tokens/" + paired.Token.ID).as(e.operator)
 		}},
-		{"token-not-found", func(_ *testing.T, e *env) request {
+		{"token-not-found", "Problem", func(_ *testing.T, e *env) request {
 			return del("/api/v1/tokens/tok_0000000000000000").as(e.operator)
 		}},
-		{"session-created", func(_ *testing.T, e *env) request {
+		{"session-created", notInSpec, func(_ *testing.T, e *env) request {
 			return request{method: http.MethodPost, path: "/api/v1/session", bearer: e.operator}
 		}},
-		{"session-deleted", func(t *testing.T, e *env) request {
+		{"session-deleted", notInSpec, func(t *testing.T, e *env) request {
 			return request{method: http.MethodDelete, path: "/api/v1/session", cookie: e.signIn(t)}
 		}},
-		{"unauthenticated", func(_ *testing.T, _ *env) request {
+		{"unauthenticated", notInSpec, func(_ *testing.T, _ *env) request {
 			return get("/api/v1/apps")
 		}},
-		{"forbidden-operator", func(t *testing.T, e *env) request {
+		{"forbidden-operator", notInSpec, func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t)
 			return get("/api/v1/apps").as(e.pair(t, code, notes).Secret)
 		}},
-		{"forbidden-scope", func(t *testing.T, e *env) request {
+		{"forbidden-scope", notInSpec, func(t *testing.T, e *env) request {
 			code, _ := e.createCode(t, "contracts:publish")
 			paired := e.pair(t, code, notes)
 			withEvents := `{"koopla":"0.1","app":"notes","version":"0.2.0","transport":{"kind":"websocket"},` +
 				`"events":{"note.created":{"payload":{"type":"object"}}}}`
 			return post("/api/v1/manifests", withEvents).as(paired.Secret)
 		}},
-		{"forbidden-app", func(t *testing.T, e *env) request {
+		{"forbidden-app", notInSpec, func(t *testing.T, e *env) request {
 			e.publish(t, invoicer)
 			code, _ := e.createCode(t)
 			return post("/api/v1/apps/invoicer/heartbeat", "").as(e.pair(t, code, notes).Secret)
 		}},
-		{"cross-origin", func(_ *testing.T, e *env) request {
+		{"cross-origin", notInSpec, func(_ *testing.T, e *env) request {
 			r := post("/api/v1/pairing-codes", `{}`).as(e.operator)
 			r.header = http.Header{"Sec-Fetch-Site": {"cross-site"}}
 			return r
@@ -166,7 +168,7 @@ func TestGoldenAccess(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
-			checkGolden(t, tt.name, notInSpec, e.do(tt.req(t, e)))
+			checkGolden(t, tt.name, tt.def, e.do(tt.req(t, e)))
 		})
 	}
 }

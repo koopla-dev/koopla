@@ -3,6 +3,7 @@ import {
   createRoute,
   createRouter,
   Outlet,
+  redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -13,6 +14,7 @@ import { EventsPage } from "./pages/events/EventsPage.js";
 import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
 import { OverviewPage } from "./pages/overview/OverviewPage.js";
 import { RulesPage } from "./pages/rules/RulesPage.js";
+import { PairingSection } from "./pages/settings/PairingSection.js";
 import { SettingsPage } from "./pages/settings/SettingsPage.js";
 import type { ShellPage } from "./shell/pages.js";
 import { Shell } from "./shell/Shell.js";
@@ -66,6 +68,32 @@ const appsRoute = createRoute({
       : {},
 });
 
+/**
+ * Settings and its sections. /settings opens the first section, which is
+ * the only one until General, Members and Notifications have an API
+ * (BORG-438 spec §1).
+ */
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: SettingsPage,
+});
+
+const settingsIndexRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/",
+  beforeLoad: (): never => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing its redirect object
+    throw redirect({ to: "/settings/pairing", replace: true });
+  },
+});
+
+const pairingRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/pairing",
+  component: PairingSection,
+});
+
 const routeTree = rootRoute.addChildren([
   page("/", OverviewPage),
   appsRoute,
@@ -73,7 +101,7 @@ const routeTree = rootRoute.addChildren([
   page("/events", EventsPage),
   page("/contracts", ContractsPage),
   page("/audit", AuditPage),
-  page("/settings", SettingsPage),
+  settingsRoute.addChildren([settingsIndexRoute, pairingRoute]),
 ]);
 
 /** The router. Tests pass a memory history. */

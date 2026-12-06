@@ -16,6 +16,11 @@ const (
 	TopicHub Topic = "hub"
 	// TopicRules means the active rule set changed (ADR-0010 §6).
 	TopicRules Topic = "rules"
+	// TopicTokens means the app token list changed: a pairing added a token,
+	// one was revoked, or a token's lastUsedAt moved.
+	TopicTokens Topic = "tokens"
+	// TopicPairingCodes means a pairing code was created or used.
+	TopicPairingCodes Topic = "pairing-codes"
 )
 
 // Feed fans changes out to subscribers, in memory. Use cases publish after

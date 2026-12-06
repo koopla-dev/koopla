@@ -307,9 +307,9 @@ func newRequest(r request) *http.Request {
 	return req
 }
 
-// notInSpec marks a response that only its golden file pins: the
-// authentication bodies and problems, which move into spec/ with their first
-// TypeScript reader (ADR-0007 §12).
+// notInSpec marks a response that only its golden file pins: the pairing
+// exchange, the session and the authentication problems, which move into
+// spec/ with their first TypeScript reader, BORG-401 (ADR-0007 §12).
 const notInSpec = "-"
 
 // checkGolden compares the response with testdata/<name>.golden: the status,

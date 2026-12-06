@@ -1,6 +1,13 @@
-import type { App, AppList, Topic } from "@koopla/spec/types";
+import type {
+  App,
+  AppList,
+  PairingCode,
+  Token,
+  TokenList,
+  Topic,
+} from "@koopla/spec/types";
 import { QueryClient, queryOptions } from "@tanstack/react-query";
-import { getJSON } from "./client.js";
+import { deleteResource, getJSON, postJSON } from "./client.js";
 import { ApiError } from "./errors.js";
 
 /**
@@ -9,6 +16,8 @@ import { ApiError } from "./errors.js";
  */
 export const queryKeys = {
   apps: ["apps"] satisfies [Topic],
+  tokens: ["tokens"] satisfies [Topic],
+  pairingCode: (id: string) => ["pairing-codes", id] satisfies [Topic, string],
 } as const;
 
 /** Every registered app, ordered by id. */
@@ -17,6 +26,37 @@ export const appsQuery = queryOptions({
   queryFn: ({ signal }): Promise<App[]> =>
     getJSON<AppList>("/api/v1/apps", signal).then((list) => list.apps),
 });
+
+/** The active app tokens, by app id and newest first within an app. */
+export const tokensQuery = queryOptions({
+  queryKey: queryKeys.tokens,
+  queryFn: ({ signal }): Promise<Token[]> =>
+    getJSON<TokenList>("/api/v1/tokens", signal).then((list) => list.tokens),
+});
+
+/** A pairing code's status: active, used or expired. It has no code text. */
+export const pairingCodeQuery = (id: string) =>
+  queryOptions({
+    queryKey: queryKeys.pairingCode(id),
+    queryFn: ({ signal }): Promise<PairingCode> =>
+      getJSON<PairingCode>(
+        `/api/v1/pairing-codes/${encodeURIComponent(id)}`,
+        signal,
+      ),
+  });
+
+/**
+ * Creates a pairing code with the default scopes. Its answer is the only one
+ * that holds the code's text (ADR-0007 §4).
+ */
+export function createPairingCode(): Promise<PairingCode> {
+  return postJSON<PairingCode>("/api/v1/pairing-codes", {});
+}
+
+/** Revokes an app token, for good (ADR-0007 §7). */
+export function revokeToken(id: string): Promise<void> {
+  return deleteResource(`/api/v1/tokens/${encodeURIComponent(id)}`);
+}
 
 /**
  * The dashboard's query client. Data stays fresh until the stream says it

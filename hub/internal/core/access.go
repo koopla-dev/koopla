@@ -29,8 +29,10 @@ type Access struct {
 	attempts *attempts
 }
 
-// NewAccess returns an Access on store. A pairing that changes the app list
-// publishes TopicApps on feed, as Registry.Publish does. now is the hub's
+// NewAccess returns an Access on store. Its use cases publish what they
+// change on feed after they commit: TopicTokens and TopicPairingCodes, and
+// TopicApps for a pairing that changes the app list, as Registry.Publish
+// does (ADR-0008 §3). now is the hub's
 // clock, as for NewRegistry. random is the source of every secret and id:
 // crypto/rand in the hub, fixed bytes in tests.
 func NewAccess(store Store, feed *Feed, now func() time.Time, random io.Reader) *Access {
@@ -87,6 +89,10 @@ func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Princi
 	})
 	if err != nil {
 		return domain.Principal{}, err
+	}
+	if token.Kind == domain.TokenApp {
+		// The token list shows lastUsedAt; other tokens aren't listed.
+		a.feed.Publish(TopicTokens)
 	}
 	return token.Principal(), nil
 }
@@ -339,6 +345,7 @@ func (a *Access) createPairingCode(ctx context.Context, scopes []domain.Scope) (
 	if err != nil {
 		return CreatedCode{}, err
 	}
+	a.feed.Publish(TopicPairingCodes)
 	return CreatedCode{Code: domain.FormatPairingCode(text), PairingCode: code}, nil
 }
 
@@ -478,6 +485,8 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	if changed {
 		a.feed.Publish(TopicApps)
 	}
+	a.feed.Publish(TopicTokens)
+	a.feed.Publish(TopicPairingCodes)
 	return out, nil
 }
 
@@ -518,7 +527,8 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 		return err
 	}
 	now := a.now()
-	return a.store.Update(ctx, func(tx Tx) error {
+	revoked := false
+	err := a.store.Update(ctx, func(tx Tx) error {
 		t, err := tx.Token(ctx, id)
 		if err != nil {
 			return err
@@ -527,11 +537,20 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 			return &domain.TokenNotFoundError{ID: id}
 		}
 		if !t.RevokedAt.IsZero() {
+			revoked = false
 			return nil
 		}
 		t.RevokedAt = now
+		revoked = true
 		return tx.PutToken(ctx, t)
 	})
+	if err != nil {
+		return err
+	}
+	if revoked {
+		a.feed.Publish(TopicTokens)
+	}
+	return nil
 }
 
 // newToken makes a token of kind, created now, with its secret. Random

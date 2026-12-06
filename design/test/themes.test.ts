@@ -68,6 +68,12 @@ const PAIRS: { fg: string; on: string[]; min: number; use: string }[] = [
     use: "text on the accent fill",
   },
   {
+    fg: "text.on-accent",
+    on: ["status.danger-fill"],
+    min: TEXT,
+    use: "text on a destructive button (BORG-438 §3)",
+  },
+  {
     fg: "accent.fg",
     on: ["bg.canvas", "bg.surface"],
     min: NON_TEXT,

@@ -38,6 +38,7 @@
   --color-accent-fg: light-dark(#3e6a08, #c5f26b);
   --color-status-success: #c5f26b;
   --color-status-danger: light-dark(#a8321f, #ff8a7a);
+  --color-status-danger-fill: #ff8a7a;
   --color-status-warning: light-dark(#7a5000, #f5c26b);
   --color-status-info: light-dark(#2f5bd3, #9db7ff);
   --color-terminal-green: #c5f26b;
