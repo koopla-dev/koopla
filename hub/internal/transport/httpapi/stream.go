@@ -17,7 +17,9 @@ import (
 // it shows on every hub message.
 //
 // Only the operator may follow it: reading the hub's health checks that,
-// before any header is sent.
+// before any header is sent. It authenticates the request's credential again
+// every few seconds and ends once that fails, so a revoked session or a
+// reset of the operator token closes it (ADR-0007 §7).
 //
 // It returns when the client goes away or the feed closes.
 func (a *api) stream(w http.ResponseWriter, r *http.Request, who domain.Principal) {
@@ -41,10 +43,17 @@ func (a *api) stream(w http.ResponseWriter, r *http.Request, who domain.Principa
 	}
 	keepAlive := time.NewTicker(a.keepAlive)
 	defer keepAlive.Stop()
+	reauth := time.NewTicker(a.reauth)
+	defer reauth.Stop()
+	secret, _ := credential(r)
 	for {
 		select {
 		case <-sub.Done():
 			return
+		case <-reauth.C:
+			if _, err := a.access.Authenticate(r.Context(), secret); err != nil {
+				return
+			}
 		case <-keepAlive.C:
 			if !write(w, rc, ": keep-alive\n\n") {
 				return
