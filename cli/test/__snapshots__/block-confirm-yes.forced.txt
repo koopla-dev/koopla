@@ -1,0 +1,8 @@
+--- stdout
+
+{g}✓{/} Applied
+--- stderr
+
+{g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
+
+[exit 0]

@@ -1,0 +1,10 @@
+--- stdout
+
+{g}●{/} {w}shop{/} is paired with {w}hub.local{/}
+    {d}scopes{/}        actions:serve · events:publish
+    {d}dashboard{/}     {b}http://localhost:7400/apps/shop{/}
+    {d}description{/}   {d}none{/}
+--- stderr
+(nothing)
+
+[exit 0]

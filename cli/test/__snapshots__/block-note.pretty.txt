@@ -1,0 +1,4 @@
+
+{d}The SDK connects when your app starts. Run {/}{g}koopla dev{/}{d} to watch traffic.{/}
+
+[exit 0]

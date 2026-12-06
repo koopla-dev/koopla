@@ -1,0 +1,5 @@
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}https://hub.acme.internal{/}
+{g}✓{/} Using {b}https://hub.acme.internal{/}
+
+[exit 0]

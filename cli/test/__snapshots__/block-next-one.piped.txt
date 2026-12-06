@@ -1,0 +1,8 @@
+--- stdout
+ok    Applied in 0.3s
+
+next  npx koopla dev
+--- stderr
+(nothing)
+
+[exit 0]

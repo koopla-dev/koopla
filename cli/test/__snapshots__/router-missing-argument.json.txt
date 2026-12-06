@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "<dir> is missing",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla rules apply --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "<dir>"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

@@ -16,8 +16,12 @@
     "conformance": "vitest run --dir test/conformance"
   },
   "devDependencies": {
+    "@koopla/design": "workspace:*",
     "@koopla/spec": "workspace:*",
     "@types/node": "24.19.4",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "string-width": "9.0.0"
   }
 }

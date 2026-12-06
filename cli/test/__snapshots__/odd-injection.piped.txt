@@ -1,0 +1,7 @@
+--- stdout
+live  shop is paired, link
+  rule\x07\x0d\x0aforged    tab\x09here
+--- stderr
+(nothing)
+
+[exit 0]

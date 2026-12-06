@@ -1,0 +1,440 @@
+// The blocks of OUTPUT.md §9, each laid out for a non-JSON look. A block
+// returns its lines; the Ui decides the stream and the blank lines between.
+import type { CliError } from "./errors.js";
+import { docsUrl } from "./codes.js";
+import {
+  cells,
+  fit,
+  leadPiece,
+  padTo,
+  paintPieces,
+  piece,
+  piecesOf,
+  separator,
+  symbolPiece,
+  widthOf,
+  type Look,
+  type Piece,
+} from "./render.js";
+import { ERROR_WORD, WORD_COLUMN } from "./symbols.js";
+import { itemsOf, type Span, type SymbolName, type Text } from "./text.js";
+
+export interface Row {
+  readonly symbol?: SymbolName;
+  /** All but the last are padded to the block's widest, up to 32 cells. */
+  readonly cells: readonly [Text, ...Text[]];
+}
+export interface PlanItem {
+  readonly change: "added" | "changed" | "removed";
+  readonly name: string;
+  readonly detail: Text;
+}
+export interface NextStep {
+  /** "Pair this app" */
+  readonly label?: string;
+  /** t.koopla("pair") or t.command("docker run -p 7400:7400 koopla/hub") */
+  readonly command: Span;
+}
+export interface SectionOptions {
+  /** The first column's minimum width, in cells: help uses 17. */
+  readonly column?: number;
+}
+
+/** A name column never grows past this; longer names break alignment. */
+export const COLUMN_CAP = 32;
+const SECTION_GAP = 4;
+const FIELDS_GAP = 3;
+const NEXT_GAP = 5;
+
+const indent = (n: number): Piece => piece(" ".repeat(n));
+const dim = (look: Look): "bright-black" | null =>
+  look.color ? "bright-black" : null;
+const bold = (look: Look): "bold-white" | null =>
+  look.color ? "bold-white" : null;
+
+/** koopla 0.1.0 · wire your apps together */
+export function headerLines(
+  version: string,
+  tagline: Text,
+  look: Look,
+): string[] {
+  return fit(
+    {
+      lead: [indent(2)],
+      hang: 2,
+      body: [
+        piece("koopla", bold(look)),
+        piece(` ${version}`, dim(look)),
+        separator(look),
+        ...piecesOf(tagline, look, dim(look)),
+      ],
+    },
+    look,
+  );
+}
+
+/**
+ * A result, warning or status line: symbol, text, then its details. Trailing
+ * detail spans of the text count as details. They follow two spaces when the
+ * text ends with its subject ("Published shop@2.4.1  3 actions"), and a
+ * separator otherwise ("2 rules use shop · all compatible").
+ */
+export function lineLines(
+  symbol: SymbolName | null,
+  text: Text,
+  details: readonly Text[],
+  look: Look,
+  at = 0,
+): string[] {
+  const items = [...itemsOf(text)];
+  const trailing: Text[] = [];
+  for (let last = items.at(-1); isDetail(last); last = items.at(-1)) {
+    trailing.unshift(last);
+    items.pop();
+  }
+  const all = [...trailing, ...details];
+  const lead = [indent(at), ...leadPiece(symbol, look)].filter(
+    (p) => p.text !== "",
+  );
+  const endsWithSubject = (() => {
+    const last = items.at(-1);
+    return typeof last === "object" && last.role === "subject";
+  })();
+  return fit(
+    {
+      lead,
+      hang: widthOf(lead),
+      body: piecesOf(items, look),
+      details: all.map((d) => piecesOf(d, look, dim(look))),
+      gap: endsWithSubject ? [piece("  ")] : [separator(look)],
+    },
+    look,
+  );
+}
+
+function isDetail(item: string | Span | undefined): item is Span {
+  return typeof item === "object" && item.role === "detail";
+}
+
+/** A bold title and aligned rows: help groups, results under a step. */
+export function sectionLines(
+  title: Text | null,
+  rows: readonly Row[],
+  look: Look,
+  options: SectionOptions = {},
+): string[] {
+  const lines: string[] = [];
+  if (title !== null) lines.push(...titleLines(title, look));
+  lines.push(
+    ...table(
+      rows.map((row) => ({
+        lead: row.symbol === undefined ? [] : leadPiece(row.symbol, look),
+        cells: row.cells.map((cell) => piecesOf(cell, look)),
+      })),
+      title === null ? 2 : 4,
+      SECTION_GAP,
+      options.column ?? 0,
+      look,
+    ),
+  );
+  return lines;
+}
+
+function titleLines(title: Text, look: Look): string[] {
+  return fit(
+    { lead: [indent(2)], hang: 2, body: piecesOf(title, look, bold(look)) },
+    look,
+  );
+}
+
+/** + ~ - rows and the "1 to add · 2 to change" summary. */
+export function planLines(
+  title: Text,
+  items: readonly PlanItem[],
+  unchanged: number,
+  look: Look,
+): string[] {
+  const tally = (change: PlanItem["change"]): number =>
+    items.filter((item) => item.change === change).length;
+  const parts = [
+    [tally("added"), "to add"],
+    [tally("changed"), "to change"],
+    [tally("removed"), "to remove"],
+  ] as const;
+  const summary = parts
+    .filter(([n]) => n > 0)
+    .map(([n, what]) => `${String(n)} ${what}`);
+  if (unchanged > 0) summary.push(`${String(unchanged)} unchanged`);
+  if (summary.length === 0) summary.push("nothing to change");
+  return [
+    ...titleLines(title, look),
+    "",
+    ...table(
+      items.map((item) => ({
+        lead: leadPiece(item.change, look),
+        cells: [
+          [piece(item.name, bold(look))],
+          piecesOf(item.detail, look, dim(look)),
+        ],
+      })),
+      2,
+      SECTION_GAP,
+      0,
+      look,
+    ),
+    "",
+    ...fit(
+      {
+        lead: [indent(2)],
+        hang: 2,
+        body: summary.flatMap((part, i) => [
+          ...(i > 0 ? [separator(look)] : []),
+          piece(part, dim(look), false),
+        ]),
+      },
+      look,
+    ),
+  ];
+}
+
+/** scopes      actions:serve · events:publish */
+export function fieldsLines(
+  entries: readonly (readonly [key: string, value: Text])[],
+  look: Look,
+): string[] {
+  return table(
+    entries.map(([key, value]) => ({
+      lead: [],
+      cells: [[piece(escape(key), dim(look))], valuePieces(value, look)],
+    })),
+    4,
+    FIELDS_GAP,
+    0,
+    look,
+  );
+}
+
+/** An empty value prints "none", so columns don't collapse. */
+function valuePieces(value: Text, look: Look): Piece[] {
+  const pieces = piecesOf(value, look);
+  return widthOf(pieces) === 0 ? [piece("none", dim(look))] : pieces;
+}
+
+/** The closing hint: detail style, with commands in green. */
+export function noteLines(text: Text, look: Look): string[] {
+  return fit(
+    { lead: [], hang: 0, body: piecesOf(text, look, dim(look)) },
+    look,
+  );
+}
+
+/** ┃ Next  npx koopla dev, or a numbered list. */
+export function nextLines(steps: readonly NextStep[], look: Look): string[] {
+  const bar = symbolPiece("next", look);
+  const command = (step: NextStep): Piece[] => piecesOf(step.command, look);
+  const [only] = steps;
+  if (steps.length === 1 && only !== undefined && only.label === undefined) {
+    const lead = look.glyphs
+      ? [bar, piece(" "), piece("Next", bold(look)), piece("  ")]
+      : [bar, piece(" ".repeat(WORD_COLUMN - cells(bar.text)))];
+    return fit({ lead, hang: widthOf(lead), body: command(only) }, look);
+  }
+  const labels = steps.map((step) => piece(escape(step.label ?? ""), null));
+  const column = Math.min(
+    Math.max(...labels.map((l) => widthOf([l]))),
+    COLUMN_CAP,
+  );
+  const rowLead = look.glyphs
+    ? [bar, piece(" ")]
+    : [bar, piece(" ".repeat(WORD_COLUMN - cells(bar.text)))];
+  const lines = look.glyphs
+    ? [paintPieces([bar, piece(" "), piece("Next", bold(look))], look)]
+    : [];
+  steps.forEach((step, i) => {
+    const label = labels[i] ?? piece("");
+    const number = piece(String(i + 1), dim(look));
+    const labelled =
+      column === 0
+        ? []
+        : widthOf([label]) > column
+          ? [label, piece("  ")]
+          : padTo([label], column + NEXT_GAP);
+    const lead = [...rowLead, number, piece("  "), ...labelled];
+    lines.push(
+      ...fit({ lead, hang: widthOf(lead), body: command(step) }, look),
+    );
+  });
+  return lines;
+}
+
+/** The error block of OUTPUT.md §5, in the help artboard's layout. */
+export function errorLines(error: CliError, look: Look): string[] {
+  const docs = docsUrl(error.code);
+  if (!look.pretty) {
+    const head = [piece(ERROR_WORD.padEnd(WORD_COLUMN))];
+    const sub = (label: string, text: readonly Piece[]): string =>
+      paintPieces([indent(WORD_COLUMN), piece(`${label}: `), ...text], look);
+    return [
+      paintPieces([...head, ...piecesOf(error.title, look)], look),
+      ...(error.suggestion === undefined
+        ? []
+        : [sub("try", piecesOf(error.suggestion.command, look))]),
+      ...(error.why === undefined
+        ? []
+        : [sub("why", piecesOf(error.why, look))]),
+      ...error.list.map((item) =>
+        sub("-", piecesOf(item, look)).replace("-: ", "- "),
+      ),
+      ...error.tries.map((attempt) =>
+        sub("try", tryPieces(attempt.label, attempt.command, look)),
+      ),
+      paintPieces(
+        [indent(WORD_COLUMN), piece(`code: ${error.code}  docs: ${docs}`)],
+        look,
+      ),
+    ];
+  }
+  const lead = [indent(2), symbolPiece("failed", look), piece(" ")];
+  const bullet = [
+    indent(4),
+    piece(look.glyphs ? "·" : "-", dim(look)),
+    piece(" "),
+  ];
+  const lines = [
+    ...fit(
+      { lead, hang: 4, body: piecesOf(error.title, look, bold(look)) },
+      look,
+    ),
+  ];
+  if (error.suggestion !== undefined) {
+    lines.push(
+      ...fit(
+        {
+          lead: [indent(4)],
+          hang: 4,
+          body: piecesOf(error.suggestion.line, look),
+        },
+        look,
+      ),
+    );
+  }
+  if (error.why !== undefined) {
+    lines.push(
+      ...fit(
+        {
+          lead: [indent(4)],
+          hang: 4,
+          body: piecesOf(error.why, look, dim(look)),
+        },
+        look,
+      ),
+    );
+  }
+  for (const item of error.list) {
+    lines.push(
+      ...fit({ lead: bullet, hang: 6, body: piecesOf(item, look) }, look),
+    );
+  }
+  if (error.tries.length > 0) {
+    lines.push("", paintPieces([indent(4), piece("Try", bold(look))], look));
+    for (const attempt of error.tries) {
+      lines.push(
+        ...fit(
+          {
+            lead: bullet,
+            hang: 6,
+            body: tryPieces(attempt.label, attempt.command, look),
+          },
+          look,
+        ),
+      );
+    }
+  }
+  lines.push(
+    "",
+    ...fit(
+      {
+        lead: [indent(2)],
+        hang: 2,
+        body: [
+          piece(error.code, dim(look)),
+          separator(look),
+          ...piecesOf({ role: "link", text: docs }, look).map((p) => ({
+            ...p,
+            color: dim(look),
+          })),
+        ],
+      },
+      look,
+    ),
+  );
+  return lines;
+}
+
+function tryPieces(
+  label: Text,
+  command: Span | undefined,
+  look: Look,
+): Piece[] {
+  const labelPieces = piecesOf(label, look);
+  return command === undefined
+    ? labelPieces
+    : [...labelPieces, piece(": ", null, false), ...piecesOf(command, look)];
+}
+
+interface TableRow {
+  readonly lead: readonly Piece[];
+  readonly cells: readonly (readonly Piece[])[];
+}
+
+/**
+ * Aligned rows: every cell but the last is padded to its column's widest,
+ * capped at 32 cells plus the gap. A longer cell keeps a two-space gap on its
+ * own row instead of pushing the whole block right. Plain mode aligns too, but
+ * never wraps.
+ */
+function table(
+  rows: readonly TableRow[],
+  at: number,
+  gap: number,
+  minColumn: number,
+  look: Look,
+): string[] {
+  const columns = Math.max(0, ...rows.map((row) => row.cells.length - 1));
+  // A cell over the cap doesn't count, so it can't push the block right.
+  const widths = Array.from({ length: columns }, (_, c) =>
+    Math.max(
+      0,
+      ...rows
+        .map((row) =>
+          c < row.cells.length - 1 ? widthOf(row.cells[c] ?? []) : 0,
+        )
+        .filter((w) => w <= COLUMN_CAP),
+    ),
+  );
+  return rows.flatMap((row) => {
+    const lead: Piece[] = [indent(at), ...row.lead];
+    row.cells.slice(0, -1).forEach((cell, c) => {
+      const width = Math.max((widths[c] ?? 0) + gap, c === 0 ? minColumn : 0);
+      lead.push(
+        ...(widthOf(cell) > width - gap
+          ? [...cell, piece("  ")]
+          : padTo(cell, width)),
+      );
+    });
+    const last = row.cells.at(-1) ?? [];
+    return fit({ lead, hang: widthOf(lead), body: last }, look);
+  });
+}
+
+function escape(text: string): string {
+  return piecesOf(text, {
+    pretty: false,
+    color: false,
+    glyphs: false,
+    width: null,
+    runner: "",
+  })
+    .map((p) => p.text)
+    .join("");
+}

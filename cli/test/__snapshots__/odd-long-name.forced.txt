@@ -1,0 +1,9 @@
+--- stdout
+
+  short              {d}aligned{/}
+  a-rule-name-that-is-longer-than-the-cap  {d}keeps a two-space gap{/}
+  mid-length-name    {d}aligned{/}
+--- stderr
+(nothing)
+
+[exit 0]

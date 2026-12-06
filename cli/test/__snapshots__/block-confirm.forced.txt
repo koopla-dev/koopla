@@ -1,0 +1,13 @@
+--- stdout
+(nothing)
+--- stderr
+
+  {r}✕{/} {w}Can't ask: Apply to hub.local?{/}
+    {d}There's no terminal to ask in.{/}
+
+    {w}Try{/}
+    {d}·{/} say yes with: {g}--yes{/}
+
+  {d}E-NEEDS-ANSWER · koopla.dev/docs/errors/needs-answer{/}
+
+[exit 2]

@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}2 flags have invalid values{/}
+    {d}·{/} {w}--hub{/}  isn't a URL
+    {d}·{/} {w}--timeout{/}  isn't a number of seconds
+
+    {w}Try{/}
+    {d}·{/} see its flags: {g}koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

@@ -1,0 +1,12 @@
+--- stdout
+(nothing)
+--- stderr
+
+  {r}✕{/} {w}--hub isn't a URL{/}
+
+    {w}Try{/}
+    {d}·{/} see every command: {g}koopla --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

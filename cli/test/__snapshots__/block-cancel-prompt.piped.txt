@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error Can't ask: Apply to hub.local?
+      why: There's no terminal to ask in.
+      try: say yes with: --yes
+      code: E-NEEDS-ANSWER  docs: https://koopla.dev/docs/errors/needs-answer
+
+[exit 2]

@@ -1,0 +1,5 @@
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}✓{/} Using {b}http://localhost:7400{/}
+
+[exit 0]

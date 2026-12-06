@@ -1,0 +1,6 @@
+--- stdout
+ok    Published shop@2.4.1  3 actions, 2 events
+--- stderr
+(nothing)
+
+[exit 0]

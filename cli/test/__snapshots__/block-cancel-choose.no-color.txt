@@ -1,0 +1,8 @@
+--- stdout
+(nothing)
+--- stderr
+Pick
+ask   [x] one
+      space to toggle, a for all, enter to confirm
+
+[exit 130]

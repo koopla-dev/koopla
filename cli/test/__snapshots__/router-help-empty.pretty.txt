@@ -1,0 +1,6 @@
+
+  {w}koopla{/}{d} 0.1.0 · wire your apps together{/}
+
+  {d}koopla <command> --help for options · koopla.dev/docs{/}
+
+[exit 0]

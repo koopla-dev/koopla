@@ -1,0 +1,8 @@
+--- stdout
+ok    Found 14 routes and 3 server actions in the app router and the pages folder, in 0.4s, 2 skipped, 1 needs a look, cached
+ok    wrote apps/very-long-folder-name/very-long-folder-name/very-long-folder-name/very-long-folder-name/very-long-folder-name/very-long-folder-name/src  3 actions, 2 events
+warn  Rule notify-on-refund maps a field that the app doesn't publish any more, so the hub will skip it
+--- stderr
+(nothing)
+
+[exit 0]

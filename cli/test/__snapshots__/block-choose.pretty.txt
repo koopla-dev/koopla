@@ -1,0 +1,11 @@
+
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} refund_order       {d}POST /api/orders/[id]/refund{/}
+  {g}◉{/} get_order          {d}GET  /api/orders/[id]{/}
+  {g}◉{/} list_products      {d}GET  /api/products{/}
+  {d}◯ create_discount    server action · lib/discounts.ts{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 3 of 4 selected {g}✓{/}
+{g}✓{/} Publishing {w}refund_order, get_order, list_products{/}
+
+[exit 0]

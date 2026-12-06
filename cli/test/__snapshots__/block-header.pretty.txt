@@ -1,0 +1,4 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+[exit 0]

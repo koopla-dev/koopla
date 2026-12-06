@@ -1,0 +1,43 @@
+// The output kit's public API (ADR-0006 §3). The only kit file other folders
+// import.
+export { t, count, duration, shellQuote } from "./text.js";
+export type { Role, Span, SymbolName, Text } from "./text.js";
+export { ExitCode, errorCodes, warningCodes, docsUrl } from "./codes.js";
+export type { ErrorCode, WarningCode } from "./codes.js";
+export {
+  CliError,
+  UnknownCommandError,
+  UnknownFlagError,
+  BadArgumentError,
+  NeedsAnswerError,
+  HubUnreachableError,
+  InternalError,
+  CancelledError,
+  exitCodeOf,
+  plainText,
+} from "./errors.js";
+export type {
+  CancelSignal,
+  ErrorParts,
+  JsonObject,
+  JsonValue,
+  Try,
+  Unreachable,
+} from "./errors.js";
+export { detectModes } from "./mode.js";
+export type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";
+export type { NextStep, PlanItem, Row, SectionOptions } from "./blocks.js";
+export type { Choice } from "./prompt.js";
+export { createUi } from "./ui.js";
+export type {
+  ChoosePrompt,
+  ConfirmPrompt,
+  InputPrompt,
+  Step,
+  Ui,
+  UiOptions,
+  UiSession,
+  Warning,
+} from "./ui.js";
+export { envelope, errorJson, failureJson } from "./envelope.js";
+export { runnerOf } from "./runner.js";

@@ -1,0 +1,8 @@
+--- stdout
+ok    Using https://hub.acme.internal
+--- stderr
+ask   Hub address (found one running on localhost:7400) nope
+  fail  nope isn't a URL
+ask   Hub address (found one running on localhost:7400) https://hub.acme.internal
+
+[exit 0]

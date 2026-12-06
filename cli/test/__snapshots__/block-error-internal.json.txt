@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-INTERNAL",
+    "message": "Something went wrong inside koopla",
+    "why": "Cannot read properties of undefined (reading 'name')",
+    "try": [
+      {
+        "label": "run it again with",
+        "command": "KOOPLA_DEBUG=1 koopla error-internal --json"
+      },
+      {
+        "label": "report it",
+        "command": "https://github.com/koopla-dev/koopla/issues"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/internal"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

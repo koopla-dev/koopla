@@ -1,0 +1,7 @@
+
+  {w}Apps{/}
+    {g}●{/} ショップ     {d}日本の店{/}
+    {g}●{/} mailer 📬    {d}sends mail{/}
+    {d}○{/} café         {d}e with a combining accent{/}
+
+[exit 0]

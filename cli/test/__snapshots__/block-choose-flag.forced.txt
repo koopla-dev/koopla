@@ -1,0 +1,8 @@
+--- stdout
+
+{g}✓{/} Publishing {w}get_order, list_products{/}
+--- stderr
+
+{g}›{/} Which of these should other apps be able to call? 2 of 4 selected {g}✓{/}
+
+[exit 0]

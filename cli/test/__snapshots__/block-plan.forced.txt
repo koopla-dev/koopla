@@ -1,0 +1,14 @@
+--- stdout
+
+  {w}Plan {/}{d}for hub.local · main@4f2a91c{/}
+
+  {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created → mailer.send_email{/}
+  {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines (sku, qty, price){/}
+  {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3 → 5{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran 41 days ago{/}
+
+  {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
+--- stderr
+(nothing)
+
+[exit 0]

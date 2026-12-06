@@ -1,0 +1,8 @@
+--- stdout
+  short              aligned
+  a-rule-name-that-is-longer-than-the-cap  keeps a two-space gap
+  mid-length-name    aligned
+--- stderr
+(nothing)
+
+[exit 0]
