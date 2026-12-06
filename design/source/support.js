@@ -12,6 +12,10 @@
 // - on* attributes bind to the function the expression names.
 // - setState() re-renders by patching the live DOM in place, so running CSS
 //   animations are not restarted on every state change.
+//
+// Opened with ?settle (render.js does this), it also jumps every finite CSS
+// animation and transition to its end, so a screenshot never catches an
+// entrance animation part-way. Looping animations and timers keep running.
 (() => {
   "use strict";
 
@@ -177,6 +181,15 @@
     }
   }
 
+  // Finishes every animation and transition that ends; skips the ones that
+  // loop forever.
+  function settle() {
+    for (const animation of document.getAnimations()) {
+      const { endTime } = animation.effect?.getComputedTiming() ?? {};
+      if (Number.isFinite(endTime)) animation.finish();
+    }
+  }
+
   function defaultProps(script) {
     const spec = JSON.parse(script.dataset.props ?? "{}");
     const props = {};
@@ -208,12 +221,19 @@
       `${script.textContent}\nreturn Component;`,
     )(DCLogic);
     const component = new Component(defaultProps(script));
+    const settling = new URLSearchParams(location.search).has("settle");
     component.dcRender = () => {
       const scope = component.renderVals();
       patchChildren(root, buildChildren(template.content, scope, []));
+      if (settling) settle();
     };
     component.dcRender();
     component.componentDidMount?.();
+    if (settling) {
+      document.addEventListener("animationstart", settle);
+      document.addEventListener("transitionrun", settle);
+      document.fonts.ready.then(settle, settle);
+    }
   }
 
   if (document.readyState === "loading") {

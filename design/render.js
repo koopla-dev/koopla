@@ -23,8 +23,9 @@ const canvas = JSON.parse(
 );
 const images = JSON.parse(readFileSync(join(here, "artboards.json"), "utf8"));
 
-// Long enough for entrance animations to finish and for the live boards'
-// timers to tick a few times, as they would on the canvas.
+// Long enough for fonts to load and for the live boards' timers to tick a few
+// times, as they would on the canvas. ?settle (support.js) ends the entrance
+// animations, so the screenshot never depends on this timing.
 const SETTLE_MS = 6000;
 
 function findChrome() {
@@ -65,7 +66,7 @@ try {
         `--window-size=${String(board.w)},${String(board.h)}`,
         `--virtual-time-budget=${String(SETTLE_MS)}`,
         `--screenshot=${out}`,
-        pathToFileURL(join(here, "source", file)).href,
+        `${pathToFileURL(join(here, "source", file)).href}?settle`,
       ],
       { encoding: "utf8" },
     );

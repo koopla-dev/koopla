@@ -96,6 +96,11 @@ When the canvas changes, update this folder in one PR, so the repo copy never fa
 
 Each artboard loads `./support.js`, which the canvas viewer provides. The export does not include it, so `source/support.js` is a small stand-in. It implements what the artboards use: the `Component` script and its state, `{{…}}` values, `<sc-for>`, `<sc-if>` and click and change handlers. Opening an artboard in Chrome, or running `render.js`, uses it.
 
+`render.js` opens each artboard with `?settle`. In that mode `support.js` jumps every animation and transition that ends to its end state as soon as it starts, so the screenshot never catches a row part-way through its entrance animation. Without it, rows that fade in (`rise`) came out faded or missing, depending on machine timing. Animations that loop (pulses, tickers) and the live boards' timers keep running.
+
+Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every animation off under reduced motion, and some content only appears through an animation, such as the landing page's `koopla init` terminal (see below), so those parts would render empty.
+
 ## Known issues in the canvas
 
+- Landing page: under `prefers-reduced-motion`, the `koopla init` terminal stays empty. Its lines start at `opacity: 0` or `max-width: 0`, and only an animation reveals them, but every artboard turns animations off under reduced motion. That fails WCAG 2.1 for people who ask for less motion. Show the final state without animation when BORG-415 builds the page, and fix the canvas.
 - `koopla dev`: the panel titles (`[1] Apps`, `[2] Live events`, `Budget details`) sit on the panel border, but the panels clip them (`overflow: hidden`). Fix this when BORG-423 builds the view, and on the canvas.
