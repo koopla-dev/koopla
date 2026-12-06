@@ -1,0 +1,12 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/version-conflict",
+  "title": "This version is already published",
+  "status": 409,
+  "detail": "invoicer 1.2.0 is already published with a different manifest. A version never changes: publish the change under a new version.",
+  "code": "version_conflict",
+  "app": "invoicer",
+  "version": "1.2.0"
+}

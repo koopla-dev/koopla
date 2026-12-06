@@ -58,7 +58,7 @@ flowchart LR
 Two functions build a `Manifest`:
 
 - **`ParseManifest(doc []byte) (Manifest, error)`** is for input from outside. It checks `doc` with `validate.Manifest` from `spec/validate`, the only manifest validation in the hub. Then it computes the canonical form and digest, and decodes. The hub never copies a spec pattern or schema into Go, so an app id from a URL is looked up as it is: it can only exist if a checked manifest created it.
-- **`DecodeManifest(document []byte) (Manifest, error)`** is for documents the store already holds. They passed `ParseManifest` when they were published, so it only decodes.
+- **`DecodeManifest(document []byte) (Manifest, error)`** is for documents the store already holds. They passed `ParseManifest` when they were published, so it only decodes them and hashes the bytes for `Digest`.
 
 BORG-393 decodes only what it uses: the app, the version, the transport and the action and event names. Later issues add fields when their code reads them.
 
@@ -265,7 +265,7 @@ That is an `App`; its `current` is a `ManifestSummary`. `transport` comes from t
 ```
 
 - `type` is `https://koopla.dev/docs/errors/` followed by the `code` with hyphens, the same docs links the CLI prints ("CLI help and errors" artboard). The pages arrive with the docs site in P3. Until then the URLs are names only, like the schema `$id`s.
-- `title` says what happened and `detail` says why. Together with the docs link, that gives the CLI's error kit (BORG-399) its three parts. A `version_conflict` also carries `app` and `version`, and its `detail` says to publish the change under a new version.
+- `title` says what happened and `detail` says why. Together with the docs link, that gives the CLI's error kit (BORG-399) its three parts. A `version_conflict` also carries `app` and `version`, and its `detail` says to publish the change under a new version. `app_not_found` carries `app`, and `manifest_not_found` carries `app` and `version`.
 - Clients branch on `code` and ignore members they don't know.
 
 **Conventions for every endpoint, now and later:**
@@ -303,13 +303,13 @@ Starting the hub then works like this:
 
 The tests are written before the code they cover:
 
-| Package             | Tests                                                                                                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain`            | `Version.Compare` against the semver 2.0.0 precedence examples; canonical form and digest (key order, whitespace, unknown fields kept); `Online` at the 90-second boundary             |
-| `store/sqlite`      | Black-box against the port: round trips, `NotFoundError`, a rolled-back `Update` writes nothing, migrations from empty and from every earlier version, `SchemaTooNewError`             |
-| `core`              | Package `core_test`, on the SQLite adapter in `t.TempDir()` with a fake clock: identical republish, version conflict, current follows the last publish, presence, both not-found cases |
-| `transport/httpapi` | Golden tests of each endpoint's status, headers and body, including every error in §6                                                                                                  |
-| `conformance`       | See below                                                                                                                                                                              |
+| Package             | Tests                                                                                                                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`            | `Version.Compare` against the semver 2.0.0 precedence examples; canonical form and digest (key order, whitespace, unknown fields kept); `Online` at the 90-second boundary                   |
+| `store/sqlite`      | Black-box against the port: round trips, `NotFoundError`, a rolled-back `Update` writes nothing, migrations from empty and from every earlier version, `SchemaTooNewError`                   |
+| `core`              | Package `core_test`, on the SQLite adapter in `t.TempDir()` with a fake clock: identical republish, version conflict, current follows the last publish, presence, both not-found cases       |
+| `transport/httpapi` | Golden tests of each endpoint's status, headers and body, including every error in §6, on the SQLite adapter in `t.TempDir()`. The `transport` depguard rule skips `_test.go` files for this |
+| `conformance`       | See below                                                                                                                                                                                    |
 
 The manifest subject in `hub/internal/conformance` switches from the checker to the hub (ADR-0004 §5), and the `TODO(BORG-393)` stand-in goes:
 

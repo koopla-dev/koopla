@@ -4,3 +4,5 @@ bin/
 *.tsbuildinfo
 coverage/
 .DS_Store
+# The hub's default database (--db), with its WAL files
+koopla-hub.db*

@@ -1,0 +1,10 @@
+500 Internal Server Error
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/internal",
+  "title": "Something went wrong",
+  "status": 500,
+  "detail": "The hub could not complete the request. Its log has the details.",
+  "code": "internal"
+}
