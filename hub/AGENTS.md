@@ -1,6 +1,6 @@
 # hub/: guide for coding agents
 
-The hub: one Go binary, `koopla-hub`, that registers apps and their manifests, routes calls and events between them by rules, checks contracts and serves the dashboard. AGPL-3.0. Today it keeps every app and manifest version it is sent, tracks presence, and serves the registry API under `/api/v1` ([ADR-0005](../docs/adr/0005-hub-core-storage-and-registry-api.md)). Apps join with a one-time pairing code and then use their own scoped token; the operator uses the operator token the hub prints on its first start ([ADR-0007](../docs/adr/0007-hub-authentication-pairing-tokens-and-scopes.md)).
+The hub: one Go binary, `koopla-hub`, that registers apps and their manifests, routes calls and events between them by rules, checks contracts and serves the dashboard. AGPL-3.0. Today it keeps every app and manifest version it is sent, tracks presence, and serves the registry API under `/api/v1` ([ADR-0005](../docs/adr/0005-hub-core-storage-and-registry-api.md)). Apps join with a one-time pairing code and then use their own scoped token; the operator uses the operator token the hub prints on its first start ([ADR-0007](../docs/adr/0007-hub-authentication-pairing-tokens-and-scopes.md)). It calls apps' actions over JSON-RPC, checks each call against the app's current manifest, and logs every attempt for 7 days ([ADR-0009](../docs/adr/0009-hub-calls-to-apps.md)); the rule engine (BORG-396) is the first to use it.
 
 ## Commands
 
@@ -12,11 +12,13 @@ go run ./hub/cmd/koopla-hub --version
 go run ./hub/cmd/koopla-hub                                # serves 127.0.0.1:7400, database ./koopla-hub.db; the first start prints the operator token
 go run ./hub/cmd/koopla-hub --listen 127.0.0.1:0 --db /tmp/hub.db --name hub.local
 go run ./hub/cmd/koopla-hub --db /tmp/hub.db --reset-operator-token  # new operator token; works while the hub runs
+go run ./hub/cmd/koopla-hub --allow-http-apps              # call http:// apps on any host (Docker, LAN); otherwise only loopback
 curl -H "Authorization: Bearer $KOOPLA_OPERATOR_TOKEN" http://127.0.0.1:7400/api/v1/apps
 make build && bin/koopla-hub                               # the binary with the dashboard embedded, at http://127.0.0.1:7400
 curl -N -H "Authorization: Bearer $KOOPLA_OPERATOR_TOKEN" 127.0.0.1:7400/api/v1/stream  # watch the live stream
 go test -race -shuffle=on ./hub/...                        # unit and conformance tests
 go test -race -shuffle=on -v ./hub/internal/conformance    # only the shared fixtures
+go test -race -shuffle=on -run TestEndToEnd ./hub/internal/transport/jsonrpc  # calls on SQLite through the real adapter
 go test ./hub/internal/transport/httpapi -run TestGolden -update  # rewrite the API golden files, then review the diff
 golangci-lint run ./hub/...                                # needs the version pinned in the Makefile
 make check                                                 # before you push
@@ -34,17 +36,18 @@ make check                                                 # before you push
 
 ## Packages
 
-| Package                      | Job                                                                                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cmd/koopla-hub`             | Flags (`--listen`, `--db`, `--name`, `--reset-operator-token`, `--version`), opens the store, prints a new operator token, wires everything, serves `/api/` and `/` |
-| `internal/domain`            | Pure model: `AppID`, `Version`, `Manifest`, `App`, presence, `Principal`, `Scope`, `Token`, `PairingCode`, the typed errors. Its types carry no JSON tags or SQL    |
-| `internal/core`              | The `Registry` and `Access` use cases, the `Store` port, the `Feed` of changes and the health and presence `Monitor`                                                |
-| `internal/store/sqlite`      | `core.Store` on SQLite (`modernc.org/sqlite`, no cgo) and its migrations                                                                                            |
-| `internal/transport/httpapi` | The HTTP API under `/api/v1`: authentication, routes, response bodies, RFC 9457 problems and the live stream                                                        |
-| `internal/dashboard`         | Serves the embedded dashboard build: SPA fallback, caching and security headers. Imports nothing from the hub                                                       |
-| `internal/conformance`       | Tests only: runs the hub against `spec/fixtures`                                                                                                                    |
+| Package                      | Job                                                                                                                                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cmd/koopla-hub`             | Flags (`--listen`, `--db`, `--name`, `--reset-operator-token`, `--allow-http-apps`, `--version`), opens the store, prints a new operator token, wires everything, serves `/api/` and `/`                         |
+| `internal/domain`            | Pure model: `AppID`, `Version`, `Manifest`, `Action`, `Contract`, `App`, presence, `Principal`, `Scope`, `Token`, `PairingCode`, calls and their outcomes, the typed errors. Its types carry no JSON tags or SQL |
+| `internal/core`              | The `Registry`, `Access` and `Calls` use cases, the `Store` and `Caller` ports, the `Feed` of changes and the health and presence `Monitor`                                                                      |
+| `internal/store/sqlite`      | `core.Store` on SQLite (`modernc.org/sqlite`, no cgo) and its migrations                                                                                                                                         |
+| `internal/transport/httpapi` | The HTTP API under `/api/v1`: authentication, routes, response bodies, RFC 9457 problems and the live stream                                                                                                     |
+| `internal/transport/jsonrpc` | `core.Caller` for `http` apps: JSON-RPC 2.0 over HTTPS, the URLs it may dial, and the response checks of `call.schema.json`                                                                                      |
+| `internal/dashboard`         | Serves the embedded dashboard build: SPA fallback, caching and security headers. Imports nothing from the hub                                                                                                    |
+| `internal/conformance`       | Tests only: runs the hub against `spec/fixtures`                                                                                                                                                                 |
 
-- **A use case** is a `core.Registry` or `core.Access` method around one `Store.View` or `Store.Update`. It takes `who domain.Principal` after `ctx` and authorises it first. Business rules live there or in `domain`, never in an adapter. `Update` may be retried, so its function only reads and writes through the transaction: draw random bytes before it.
+- **A use case** is a `core.Registry`, `core.Access` or `core.Calls` method around one `Store.View` or `Store.Update`. It takes `who domain.Principal` after `ctx` and authorises it first. Business rules live there or in `domain`, never in an adapter. `Update` may be retried, so its function only reads and writes through the transaction: draw random bytes before it.
 - **Migrations** are `internal/store/sqlite/migrations/NNNN_snake_name.sql`, numbered with no gaps and forward-only. Never edit a merged one: add the next number.
 - **The API's bodies** are definitions in `spec/hub-api.schema.json`. The golden files in `internal/transport/httpapi/testdata/` pin them, and the tests check every body and stream message against the schema with `validate.HubAPI`. A change to them is a change to the contract: change the schema in the same PR. The authentication bodies of ADR-0007 §9 are pinned by their golden files only, until their first TypeScript reader moves them into `spec/` (ADR-0007 §12).
 - **Routes need a credential**, except the ones `httpapi.New` lists as public (only `POST /api/v1/pairings`). A new public route needs an update to ADR-0007 §6.
@@ -54,7 +57,7 @@ make check                                                 # before you push
 
 ## Conformance
 
-`internal/conformance` runs the hub against `spec/fixtures`. Manifests go through the hub's real request path: each one is `POST`ed to the API on a fresh store with its operator token and read back, and a 422's `problems` are compared with the fixture. The spec's checker still stands in for the other kinds until the hub has its own code for them: calls and payloads in BORG-395, compatibility in BORG-407. The PR that adds that code switches the kind's subject to it and removes the stand-in's marker ([ADR-0004 §5](../docs/adr/0004-conformance-fixtures-checker-and-runner.md#5-who-runs-the-suite)).
+`internal/conformance` runs the hub against `spec/fixtures`. Manifests go through the hub's real request path: each one is `POST`ed to the API on a fresh store with its operator token and read back, and a 422's `problems` are compared with the fixture. Call responses go through the JSON-RPC adapter's real `Send`, served by an `httptest` app, and action payloads through `domain.Contract` ([ADR-0009 §9](../docs/adr/0009-hub-calls-to-apps.md#9-conformance)). Request fixtures stay on the spec's checker for good, because the hub never reads a request. The checker still stands in for event payloads until BORG-396 and for compatibility until BORG-407. The PR that adds that code switches the kind's subject to it and removes the stand-in's marker ([ADR-0004 §5](../docs/adr/0004-conformance-fixtures-checker-and-runner.md#5-who-runs-the-suite)).
 
 ## Designs
 

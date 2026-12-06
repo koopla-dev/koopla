@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -25,21 +26,24 @@ func TestParseManifest(t *testing.T) {
 		App       domain.AppID
 		Version   string
 		Transport domain.Transport
-		Actions   []string
+		Actions   []domain.Action
 		Events    []string
 	}{m.App, m.Version.String(), m.Transport, m.Actions, m.Events}
 	want := struct {
 		App       domain.AppID
 		Version   string
 		Transport domain.Transport
-		Actions   []string
+		Actions   []domain.Action
 		Events    []string
 	}{
 		App:       "invoicer",
 		Version:   "1.2.0",
 		Transport: domain.Transport{Kind: domain.TransportHTTP, URL: "https://invoicer.acme.internal/koopla"},
-		Actions:   []string{"create_invoice", "void_invoice"},
-		Events:    []string{"invoice.paid"},
+		Actions: []domain.Action{
+			{Name: "create_invoice", Timeout: 10 * time.Second},
+			{Name: "void_invoice", Timeout: 5 * time.Second},
+		},
+		Events: []string{"invoice.paid"},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("ParseManifest mismatch (-want +got):\n%s", diff)

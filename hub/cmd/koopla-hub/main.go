@@ -2,9 +2,10 @@
 //
 // It is the one package that wires the hub's adapters together (ADR-0001 §2,
 // ADR-0005 §8, ADR-0008 §1): it opens the store, which runs its migrations,
-// builds the registry, access, the feed and the health monitor, creates the
-// operator token on the first start, and serves the HTTP API under /api/ and
-// the dashboard at / until SIGINT or SIGTERM.
+// builds the registry, access, the feed, the health monitor, and calls with
+// their JSON-RPC caller (ADR-0009), creates the operator token on the first
+// start, and serves the HTTP API under /api/ and the dashboard at / until
+// SIGINT or SIGTERM.
 //
 // With --reset-operator-token it replaces the operator token instead, and
 // exits (ADR-0007 §3).
@@ -28,8 +29,10 @@ import (
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
 	"github.com/koopla-dev/koopla/hub/internal/dashboard"
+	"github.com/koopla-dev/koopla/hub/internal/domain"
 	"github.com/koopla-dev/koopla/hub/internal/store/sqlite"
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
+	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 )
 
 // version is set at release time with -ldflags "-X main.version=...".
@@ -46,6 +49,8 @@ const (
 // config is what the flags set.
 type config struct {
 	listen, dbPath, name string
+	// allowHTTPApps lets the hub call http:// apps on any host.
+	allowHTTPApps bool
 }
 
 func main() {
@@ -68,6 +73,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	name := flags.String("name", defaultName(), "the hub's name, as the dashboard shows it")
 	resetOperator := flags.Bool("reset-operator-token", false,
 		"revoke the operator token and every dashboard session, print a new operator token and exit; works while the hub runs")
+	allowHTTPApps := flags.Bool("allow-http-apps", false,
+		"call apps at http:// URLs on any host, such as on a Docker network or a LAN; without it, http:// works only for loopback hosts")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -94,7 +101,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	if err := serve(ctx, log, stderr, config{listen: *listen, dbPath: *dbPath, name: *name}); err != nil {
+	if err := serve(ctx, log, stderr, config{listen: *listen, dbPath: *dbPath, name: *name, allowHTTPApps: *allowHTTPApps}); err != nil {
 		log.Error("koopla-hub stopped", "error", err)
 		return 1
 	}
@@ -111,6 +118,14 @@ func defaultName() string {
 
 // now is the hub's clock: UTC, truncated to milliseconds.
 func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+
+// callers returns the hub's callers by transport kind: JSON-RPC over HTTPS
+// for "http" apps (ADR-0009 §4).
+func callers(allowHTTPApps bool) map[domain.TransportKind]core.Caller {
+	return map[domain.TransportKind]core.Caller{
+		domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: version, AllowHTTP: allowHTTPApps}),
+	}
+}
 
 func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) (err error) {
 	store, err := sqlite.Open(ctx, cfg.dbPath)
@@ -141,6 +156,10 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		stopMonitor()
 		monitoring.Wait()
 	}()
+
+	// TODO(BORG-396): the rule engine takes calls; nothing else sends calls in P1.
+	calls := core.NewCalls(store, callers(cfg.allowHTTPApps), now, rand.Reader, log)
+	_ = calls
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{

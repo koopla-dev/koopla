@@ -108,6 +108,23 @@ linters:
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/dashboard
               desc: adapters never import each other
+        # The transports are adapters too, so they never import each other
+        # (ADR-0009 §1). The transport rule above lets their tests use the
+        # store; this one holds in tests as well.
+        transport-jsonrpc:
+          files:
+            - "**/hub/internal/transport/jsonrpc/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/httpapi
+              desc: adapters never import each other
+        transport-httpapi:
+          files:
+            - "**/hub/internal/transport/httpapi/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc
+              desc: adapters never import each other
         dashboard:
           files:
             - "**/hub/internal/dashboard/**"

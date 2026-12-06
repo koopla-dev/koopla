@@ -88,7 +88,7 @@ func TestPublishVersionConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diff := cmp.Diff([]string{"create_invoice"}, m.Actions); diff != "" {
+	if diff := cmp.Diff([]string{"create_invoice"}, actionNames(m.Manifest)); diff != "" {
 		t.Errorf("the conflicting publish changed the stored version (-want +got):\n%s", diff)
 	}
 }
@@ -135,7 +135,7 @@ func TestTwoVersionsCanBothBeFetched(t *testing.T) {
 			t.Errorf("Manifest(%s): %v", version, err)
 			continue
 		}
-		if diff := cmp.Diff(actions, m.Actions); diff != "" {
+		if diff := cmp.Diff(actions, actionNames(m.Manifest)); diff != "" {
 			t.Errorf("Manifest(%s).Actions mismatch (-want +got):\n%s", version, diff)
 		}
 	}
@@ -343,6 +343,14 @@ func mustPublish(t *testing.T, reg *core.Registry, doc []byte) core.Published {
 		t.Fatalf("Publish: %v", err)
 	}
 	return p
+}
+
+func actionNames(m domain.Manifest) []string {
+	out := make([]string, len(m.Actions))
+	for i, a := range m.Actions {
+		out[i] = a.Name
+	}
+	return out
 }
 
 var versionText = cmp.Comparer(func(a, b domain.Version) bool { return a.String() == b.String() })

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/koopla-dev/koopla/spec/validate"
@@ -30,13 +31,25 @@ type Transport struct {
 	URL  string
 }
 
+// DefaultActionTimeout is how long the hub waits for an action that sets no
+// "timeoutMs" (spec README §3).
+const DefaultActionTimeout = 10 * time.Second
+
+// Action is one action a manifest declares. Its schemas live in the
+// manifest's Contract.
+type Action struct {
+	Name string
+	// Timeout is the action's "timeoutMs", or DefaultActionTimeout.
+	Timeout time.Duration
+}
+
 // Manifest is one checked manifest version. Document is its canonical form
 // and Digest identifies that form.
 type Manifest struct {
 	App       AppID
 	Version   Version
 	Transport Transport
-	Actions   []string // names, sorted
+	Actions   []Action // sorted by name
 	Events    []string // names, sorted
 	Document  []byte
 	Digest    string // "sha256:" and the hex SHA-256 of Document
@@ -92,7 +105,7 @@ func DecodeManifest(document []byte) (Manifest, error) {
 		App:       AppID(d.App),
 		Version:   version,
 		Transport: Transport{Kind: kind, URL: d.Transport.URL},
-		Actions:   names(d.Actions),
+		Actions:   actions(d.Actions),
 		Events:    names(d.Events),
 		Document:  document,
 		Digest:    "sha256:" + hex.EncodeToString(sum[:]),
@@ -108,8 +121,36 @@ type manifestDocument struct {
 		Kind string `json:"kind"`
 		URL  string `json:"url"`
 	} `json:"transport"`
-	Actions map[string]json.RawMessage `json:"actions"`
+	Actions map[string]actionDocument  `json:"actions"`
 	Events  map[string]json.RawMessage `json:"events"`
+}
+
+type actionDocument struct {
+	TimeoutMs *int64 `json:"timeoutMs"`
+}
+
+// Action returns the action the manifest declares under name.
+func (m Manifest) Action(name string) (Action, bool) {
+	i, ok := slices.BinarySearchFunc(m.Actions, name, func(a Action, name string) int {
+		return strings.Compare(a.Name, name)
+	})
+	if !ok {
+		return Action{}, false
+	}
+	return m.Actions[i], true
+}
+
+func actions(m map[string]actionDocument) []Action {
+	out := make([]Action, 0, len(m))
+	for name, d := range m {
+		timeout := DefaultActionTimeout
+		if d.TimeoutMs != nil {
+			timeout = time.Duration(*d.TimeoutMs) * time.Millisecond
+		}
+		out = append(out, Action{Name: name, Timeout: timeout})
+	}
+	slices.SortFunc(out, func(a, b Action) int { return strings.Compare(a.Name, b.Name) })
+	return out
 }
 
 func names(m map[string]json.RawMessage) []string {

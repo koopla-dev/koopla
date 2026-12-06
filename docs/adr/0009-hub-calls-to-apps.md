@@ -144,9 +144,9 @@ The rules:
 - **Which version.** An attempt is checked against the app's current manifest when the attempt starts. That is the version the app last published (ADR-0005 §2). The record keeps the `version`, so the Events page can say "output breaks contract v3.1.0". Pinning a rule to an older version is BORG-408 (P2).
 - **`domain.Contract`** is a manifest version ready to check values:
   - `NewContract(m Manifest) (*Contract, error)` runs `validate.Manifest` on the stored document again. It keeps the `*validate.CheckedManifest` that returns, which holds the compiled schemas and is safe for concurrent use.
-  - It has `Action(name) (Action, bool)`, `CheckInput(action, params)` and `CheckOutput(action, result)`.
+  - It has `Manifest()`, `Action(name) (Action, bool)`, `CheckInput(action, params)` and `CheckOutput(action, result)`.
   - A failed check returns `*domain.InvalidPayloadError{Problems}`. It unwraps to the checker's `*validate.InvalidError`, as `InvalidManifestError` does. Problems point into the value, such as `/amount`, not into the manifest.
-- **`Manifest.Actions` becomes `[]Action`,** each with a `Name` and a `Timeout`. `Timeout` is `timeoutMs`, or 10 seconds when it's absent (spec §3). ADR-0005 §2 has later issues decode the fields they read, so `idempotent` waits for BORG-397.
+- **`Manifest.Actions` becomes `[]Action`,** sorted by name, each with a `Name` and a `Timeout`. `Manifest.Action(name)` looks one up. `Timeout` is `timeoutMs`, or 10 seconds when it's absent (spec §3). ADR-0005 §2 has later issues decode the fields they read, so `idempotent` waits for BORG-397.
 - **A cache in `core`** keeps one `*Contract` per app and replaces it when the current manifest's digest changes:
   - a digest names one document forever, so an entry is never stale
   - there are never more entries than apps
@@ -171,7 +171,8 @@ package domain
 
 // Answer is a JSON-RPC response to the call. Exactly one of Result and Error is set.
 type Answer struct {
-	Body   []byte // the whole response, as received
+	HTTPStatus int    // 200 over HTTPS; 0 for a transport without statuses
+	Body       []byte // the whole response, as received
 	Result []byte // the "result" member; "null" is a result
 	Error  *AppError
 }
@@ -188,12 +189,12 @@ type AppError struct {
 - `Send` returns an `Answer` when the app answered with a JSON-RPC response to this call, whatever the response says.
 - Otherwise it returns one of these errors, and `core` maps it to an outcome:
 
-  | Error                                                                                                             | Outcome                      |
-  | ----------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-  | `*domain.UnreachableError{HTTPStatus}`, with `HTTPStatus` 0 when the connection failed                            | `unreachable`                |
-  | `*domain.BadResponseError{HTTPStatus, Problems, Reason}`. With `Problems`, it unwraps to `*validate.InvalidError` | `bad_response`               |
-  | an error wrapping `domain.ErrURLNotAllowed`                                                                       | `refused`, `url_not_allowed` |
-  | any error once `ctx` has ended                                                                                    | `timeout` or `interrupted`   |
+  | Error                                                                                                                                                            | Outcome                      |
+  | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+  | `*domain.UnreachableError{HTTPStatus}`, with `HTTPStatus` 0 when the connection failed                                                                           | `unreachable`                |
+  | `*domain.BadResponseError{HTTPStatus, Problems, Reason, Body}`. With `Problems`, it unwraps to `*validate.InvalidError`. `Body` is the response when it was JSON | `bad_response`               |
+  | an error wrapping `domain.ErrURLNotAllowed`                                                                                                                      | `refused`, `url_not_allowed` |
+  | any error once `ctx` has ended                                                                                                                                   | `timeout` or `interrupted`   |
 
 - `core` set the deadline itself, so it can tell a `timeout` (its deadline passed) from an `interrupted` call (the caller's context ended first).
 - **The adapter checks the protocol** (`call.schema.json`). **`core` checks the contract** (the manifest). Neither does the other's job.
@@ -239,21 +240,21 @@ The implementation PR adds this to spec §7. It is the contract the SDK (BORG-39
 
 There is one record per attempt, in one table:
 
-| Field (`domain.CallRecord`) | Column              | Holds                                                                                                       |
-| --------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `ID`, `Attempt`             | `id`, `attempt`     | The call's id and the attempt number. Together they are the key                                             |
-| `App`, `Action`             | `app`, `action`     | What was called                                                                                             |
-| `Version`                   | `version`           | The manifest version checked against. `NULL` only when the app doesn't exist                                |
-| `Rule`, `Event`             | `rule`, `event`     | From `meta`. `NULL` when no rule made the call                                                              |
-| `StartedAt`                 | `started_at`        | When the attempt started                                                                                    |
-| `Duration`                  | `duration_ms`       | From sending to the answer or the failure. `NULL` when nothing was sent                                     |
-| `Outcome`, `Reason`         | `outcome`, `reason` | See §2. `reason` is set only for `refused`                                                                  |
-| `HTTPStatus`                | `http_status`       | The app's HTTP status, when there was one                                                                   |
-| `ErrorCode`                 | `error_code`        | The JSON-RPC error code, for `app_error`                                                                    |
-| `Params`                    | `params`            | The input as it was sent, or refused                                                                        |
-| `Response`                  | `response`          | The response body when it was JSON, otherwise `NULL`                                                        |
-| `Problems`                  | `problems`          | For `input_invalid`, `output_invalid` and `bad_response`: `[{code, at, message}]`, as in `manifest_invalid` |
-| `Detail`                    | `detail`            | For people: a transport error, or why a response was bad. Clients never branch on it                        |
+| Field (`domain.CallRecord`) | Column              | Holds                                                                                                          |
+| --------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `ID`, `Attempt`             | `id`, `attempt`     | The call's id and the attempt number. Together they are the key                                                |
+| `App`, `Action`             | `app`, `action`     | What was called                                                                                                |
+| `Version`                   | `version`           | The manifest version checked against. `NULL` only when the app doesn't exist                                   |
+| `Rule`, `Event`             | `rule`, `event`     | From `meta`. `NULL` when no rule made the call                                                                 |
+| `StartedAt`                 | `started_at`        | When the attempt started                                                                                       |
+| `Duration`                  | `duration_ms`       | From sending to the answer or the failure. `NULL` when nothing was sent                                        |
+| `Outcome`, `Reason`         | `outcome`, `reason` | See §2. `reason` is set only for `refused`                                                                     |
+| `HTTPStatus`                | `http_status`       | The app's HTTP status, when there was one                                                                      |
+| `ErrorCode`                 | `error_code`        | The JSON-RPC error code, for `app_error`                                                                       |
+| `Params`                    | `params`            | The input as it was sent, or refused                                                                           |
+| `Response`                  | `response`          | The response body when it was JSON, otherwise `NULL`                                                           |
+| `Problems`                  | `problems`          | For `input_invalid`, `output_invalid` and `bad_response`: `[{code, at, message}]`, as in `manifest_invalid`    |
+| `Detail`                    | `detail`            | For people: a transport error, or why a response was bad when `Problems` don't say. Clients never branch on it |
 
 ```sql
 -- migrations/0003_calls.sql
@@ -266,7 +267,7 @@ CREATE TABLE calls (
   rule        TEXT,
   event       TEXT,
   started_at  INTEGER NOT NULL,          -- Unix milliseconds, UTC
-  duration_ms INTEGER,
+  duration_ms INTEGER CHECK (duration_ms >= 0),  -- NULL when nothing was sent
   outcome     TEXT    NOT NULL CHECK (outcome IN ('ok', 'app_error', 'output_invalid', 'bad_response',
                 'timeout', 'interrupted', 'unreachable', 'input_invalid', 'refused')),
   reason      TEXT    CHECK ((outcome = 'refused') = (reason IS NOT NULL)),
@@ -276,6 +277,7 @@ CREATE TABLE calls (
   response    TEXT,
   problems    TEXT,                      -- a JSON array
   detail      TEXT    NOT NULL DEFAULT '',
+  CHECK ((outcome IN ('input_invalid', 'refused')) = (duration_ms IS NULL)),
   PRIMARY KEY (id, attempt)
 ) STRICT;
 

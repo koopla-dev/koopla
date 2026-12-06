@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
 func TestRunFlags(t *testing.T) {
@@ -302,4 +305,28 @@ func (h *runningHub) open(t *testing.T, path, token string) *http.Response {
 		t.Fatal(err)
 	}
 	return resp
+}
+
+// TestAllowHTTPAppsReachesTheAdapter sends a call to an http:// URL on
+// another host (TEST-NET-1, where nothing answers) through the caller each
+// setting of --allow-http-apps builds.
+func TestAllowHTTPAppsReachesTheAdapter(t *testing.T) {
+	t.Parallel()
+
+	var stderr bytes.Buffer
+	run(t.Context(), []string{"--help"}, io.Discard, &stderr)
+	if !strings.Contains(stderr.String(), "-allow-http-apps") {
+		t.Errorf("--help does not show -allow-http-apps:\n%s", stderr.String())
+	}
+
+	to := domain.Transport{Kind: domain.TransportHTTP, URL: "http://192.0.2.1/koopla"}
+	req := domain.CallRequest{ID: "call_0000000000000001", App: "a", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
+	for _, allow := range []bool{false, true} {
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		_, err := callers(allow)[domain.TransportHTTP].Send(ctx, to, req)
+		cancel()
+		if refused := errors.Is(err, domain.ErrURLNotAllowed); refused == allow {
+			t.Errorf("--allow-http-apps=%t: refused = %t (%v), want %t", allow, refused, err, !allow)
+		}
+	}
 }
