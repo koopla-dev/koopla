@@ -79,8 +79,26 @@ const combinators = new Set([
 export type PatternMessages = ReadonlyMap<string, string>;
 
 /**
+ * Plain messages for the length limits of a name, keyed by the keyword that
+ * sets the limit. Ajv reports the limit it read from the schema, so no number
+ * is copied here. Outside propertyNames, Ajv's own message already names the
+ * member and the limit.
+ */
+export const nameLengthMessages: Readonly<
+  Record<"minLength" | "maxLength", (limit: number) => string>
+> = {
+  minLength: (limit) => `must be at least ${characters(limit)}`,
+  maxLength: (limit) => `must be at most ${characters(limit)}`,
+};
+
+function characters(n: number): string {
+  return n === 1 ? "1 character" : `${String(n)} characters`;
+}
+
+/**
  * Turns Ajv's errors into problems by the rules of ADR-0004 §1. A failed
- * pattern that patterns holds gets its plain message.
+ * pattern that patterns holds gets its plain message, and so does a name that
+ * breaks a length limit (see nameLengthMessages).
  */
 export function schemaProblems(
   errors: readonly ErrorObject[] | null | undefined,
@@ -94,14 +112,25 @@ export function schemaProblems(
     e.keyword === "pattern"
       ? patterns.get(String((e.params as Record<string, unknown>)["pattern"]))
       : undefined;
+  const plainName = (e: ErrorObject): string | undefined => {
+    if (e.keyword === "minLength" || e.keyword === "maxLength") {
+      const limit = (e.params as Record<string, unknown>)["limit"];
+      return typeof limit === "number"
+        ? nameLengthMessages[e.keyword](limit)
+        : undefined;
+    }
+    return plain(e);
+  };
 
   // A name that breaks propertyNames is one problem, at the member. When the
-  // name breaks a pattern with a plain message, that message is the problem's.
-  const names = new Map<string, string>();
+  // name breaks rules with plain messages, such as a length limit or a
+  // pattern, those messages are the problem's, in Ajv's order.
+  const names = new Map<string, string[]>();
   for (const e of errors ?? []) {
-    const message = e.propertyName === undefined ? undefined : plain(e);
+    const message = e.propertyName === undefined ? undefined : plainName(e);
     if (e.propertyName !== undefined && message !== undefined) {
-      names.set(e.instancePath + pointer(e.propertyName), message);
+      const at = e.instancePath + pointer(e.propertyName);
+      names.set(at, [...(names.get(at) ?? []), message]);
     }
   }
 
@@ -126,7 +155,7 @@ export function schemaProblems(
         break;
       case "propertyNames": {
         const at = e.instancePath + pointer(String(params["propertyName"]));
-        add(at, names.get(at) ?? message);
+        add(at, names.get(at)?.join("; ") ?? message);
         break;
       }
       case "not":

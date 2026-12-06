@@ -1,11 +1,12 @@
 // A manifest that breaks one of manifest.schema.json's patterns gets a message
-// a person can act on, not the regular expression (BORG-451).
+// a person can act on, not the regular expression (BORG-451). So does a name
+// that breaks a length limit, not "property name must be valid" (BORG-454).
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import manifestSchema from "../manifest.schema.json" with { type: "json" };
 import { isObject, pointer, resolve } from "../src/jsonpointer.js";
 import { manifestPatterns, patternMessages } from "../src/patterns.js";
-import { schemaProblems } from "../src/problems.js";
+import { nameLengthMessages, schemaProblems } from "../src/problems.js";
 import { actionInput, checkManifest } from "../src/validate.js";
 
 interface Case {
@@ -44,6 +45,27 @@ function patterned(schema: unknown, at = ""): string[] {
       patterned(value, at + pointer(key)),
     ),
   ];
+}
+
+/** The subschema at a pointer into manifest.schema.json, through its $ref. */
+function subschema(at: string): Record<string, unknown> {
+  const found = resolve(manifestSchema, at);
+  if (!found.found || !isObject(found.value)) {
+    throw new Error(`no subschema at ${at}`);
+  }
+  const ref = found.value["$ref"];
+  return typeof ref === "string" ? subschema(ref.slice(1)) : found.value;
+}
+
+/** The pointer of every propertyNames subschema in schema. */
+function propertyNames(schema: unknown, at = ""): string[] {
+  if (!isObject(schema)) {
+    return [];
+  }
+  return Object.entries(schema).flatMap(([key, value]) => [
+    ...(key === "propertyNames" ? [at + pointer(key)] : []),
+    ...propertyNames(value, at + pointer(key)),
+  ]);
 }
 
 describe("manifestPatterns", () => {
@@ -167,10 +189,127 @@ describe("pattern fallback", () => {
     ]);
   });
 
+  // Every rule manifest.schema.json sets on a name has a plain message (see
+  // "name length limits"), so this one is Ajv's errors for a rule it doesn't.
   it("keeps the generic message for a name that breaks propertyNames otherwise", () => {
-    expect(problemsOf(fixture("action-name-too-long.json").document)).toEqual([
-      expect.objectContaining({ message: "property name must be valid" }),
+    const name = "refund";
+    const problems = schemaProblems(
+      [
+        {
+          keyword: "enum",
+          instancePath: "/actions",
+          schemaPath: "#/properties/actions/propertyNames/enum",
+          params: { allowedValues: ["void_invoice"] },
+          message: "must be equal to one of the allowed values",
+          propertyName: name,
+        },
+        {
+          keyword: "propertyNames",
+          instancePath: "/actions",
+          schemaPath: "#/properties/actions/propertyNames",
+          params: { propertyName: name },
+          message: "property name must be valid",
+        },
+      ],
+      manifestPatterns,
+    );
+
+    expect(problems).toEqual([
+      {
+        code: "schema",
+        at: "/actions/refund",
+        message: "property name must be valid",
+      },
     ]);
+  });
+});
+
+describe("name length limits", () => {
+  // Annotations, and type, which a name (always a string) can't break.
+  const cannotFail = new Set(["description", "type"]);
+
+  it("has a plain message for every rule on a name in manifest.schema.json", () => {
+    const names = propertyNames(manifestSchema);
+    expect(names.length).toBeGreaterThan(0);
+
+    for (const at of names) {
+      const schema = subschema(at);
+      for (const keyword of Object.keys(schema)) {
+        if (cannotFail.has(keyword)) continue;
+        if (keyword === "pattern") {
+          expect(manifestPatterns.has(String(schema[keyword])), at).toBe(true);
+          continue;
+        }
+        expect(Object.keys(nameLengthMessages), `${at}: ${keyword}`).toContain(
+          keyword,
+        );
+      }
+    }
+  });
+
+  // The limit in each message is the one in the schema, never a copy.
+  it.each([
+    ["action-name-too-long.json", "/$defs/actionName"],
+    ["event-name-too-long.json", "/$defs/eventName"],
+    ["schema-name-too-long.json", "/$defs/schemaName"],
+  ])("%s: says the limit in %s", (name, def) => {
+    const { error, document } = fixture(name);
+    const limit = subschema(def)["maxLength"];
+    expect(typeof limit).toBe("number");
+
+    expect(problemsOf(document)).toEqual([
+      {
+        code: error.code,
+        at: error.at,
+        message: `must be at most ${String(limit)} characters`,
+      },
+    ]);
+  });
+
+  it("gives every broken rule of one name in one problem", () => {
+    const limit = Number(subschema("/$defs/actionName")["maxLength"]);
+    const name = `Void${"X".repeat(limit)}`;
+    const document = {
+      ...(fixture("action-name-too-long.json").document as object),
+      actions: {
+        [name]: { input: { type: "object" }, output: true },
+      },
+    };
+
+    expect(problemsOf(document)).toEqual([
+      {
+        code: "schema",
+        at: pointer("actions", name),
+        message: `must be at most ${String(limit)} characters; must be snake_case, starting with a letter, such as void_invoice`,
+      },
+    ]);
+  });
+
+  it.each([
+    ["minLength", 1, "must be at least 1 character"],
+    ["minLength", 3, "must be at least 3 characters"],
+    ["maxLength", 1, "must be at most 1 character"],
+    ["maxLength", 64, "must be at most 64 characters"],
+  ] as const)("%s %d: %s", (keyword, limit, message) => {
+    const problems = schemaProblems([
+      {
+        keyword,
+        instancePath: "/schemas",
+        schemaPath: `#/$defs/schemaName/${keyword}`,
+        params: { limit },
+        message: "Ajv's message",
+        propertyName: "ab",
+      },
+      {
+        keyword: "propertyNames",
+        instancePath: "/schemas",
+        schemaPath: "#/properties/schemas/propertyNames",
+        params: { propertyName: "ab" },
+        message: "property name must be valid",
+      },
+    ]);
+
+    expect(problems).toEqual([{ code: "schema", at: "/schemas/ab", message }]);
   });
 });
 
