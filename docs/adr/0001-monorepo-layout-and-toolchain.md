@@ -88,7 +88,7 @@ A directory is created when its first code lands. P0 creates only `cmd/koopla-hu
 | `store/*`, `transport/*`, `dashboard` | `core`, `domain`, `spec` and the libraries for their own technology. Never each other.               |
 | `hub/cmd/*`                           | anything                                                                                             |
 
-Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for diffs. There is no assertion framework. Tests run with `go test -race -shuffle=on`. The `domain` and `core` rules skip `_test.go` files, so tests there can use go-cmp.
+Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for diffs. There is no assertion framework. Tests run with `go test -race -shuffle=on`. The `domain`, `core` and `transport` rules skip `_test.go` files, so tests there can use go-cmp, and the `core` and `transport` tests can run on the SQLite store ([ADR-0005 §9](0005-hub-core-storage-and-registry-api.md#9-tests)).
 
 ### 3. TypeScript: one pnpm workspace
 

@@ -1,0 +1,10 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/not-found",
+  "title": "Not found",
+  "status": 404,
+  "detail": "No API endpoint answers DELETE /api/v1/apps.",
+  "code": "not_found"
+}

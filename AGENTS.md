@@ -35,7 +35,7 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 These are named here only. Each arrives with its ADR or issue:
 
-- inside `hub/internal/`: `domain`, `core`, `store/sqlite`, `transport/httpapi` ([ADR-0005](docs/adr/0005-hub-core-storage-and-registry-api.md)), `transport/jsonrpc` and `dashboard` (P1)
+- inside `hub/internal/`: `transport/jsonrpc` and `dashboard` (P1)
 - the WebSocket transport, the local daemon and a Python SDK (P4)
 - `adapters/`, MIT (Later)
 - the website and docs site (P3). Its folder needs an update to ADR-0001 §1 first. It implements:

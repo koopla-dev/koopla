@@ -1,0 +1,23 @@
+200 OK
+Content-Type: application/json
+
+{
+  "manifests": [
+    {
+      "app": "invoicer",
+      "version": "1.2.0",
+      "digest": "sha256:03e71e7406285ed9fda14e684202505ee31859bd71ab12889dc86581c1175455",
+      "publishedAt": "2026-12-06T15:20:15.091Z",
+      "actions": 2,
+      "events": 1
+    },
+    {
+      "app": "invoicer",
+      "version": "1.1.0",
+      "digest": "sha256:85749eeb789fd19fe6901e61e269356446923ee03f36b21063363d9748152b78",
+      "publishedAt": "2026-12-06T15:21:15.091Z",
+      "actions": 2,
+      "events": 1
+    }
+  ]
+}
