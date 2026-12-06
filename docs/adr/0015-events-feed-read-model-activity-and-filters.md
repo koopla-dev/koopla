@@ -345,12 +345,12 @@ dashboard/src/
   - It merges rows that arrive while the first page loads into it.
   - `loadOlder()` fetches the next page with `before`.
   - While live and scrolled to the top, it drops rows past its hold limit from the bottom.
-  - Paused, it keeps its rows where they are and counts new ones (`newCount`). Pausing is the page's state (ADR-0008 Options); the hub doesn't know.
+  - Paused, it keeps its rows where they are and counts new ones (`newCount`). Rows it holds still take newer copies, so their status stays true. A refetch or a `gap` while paused waits for Resume ([Events spec §3](../../design/specs/dashboard-events.md#what-pause-freezes)). Pausing is the page's state (ADR-0008 Options); the hub doesn't know.
 - **`matches(row, filter)`** is §4's table in TypeScript. Its tests use the same cases as the store's.
 - **The detail query's key** is `["events", "detail", id, changes]`. When the selected row's `changes` grows, the panel fetches the detail again, with no extra message.
 - **There is no `events` topic.** Activity keeps the feed current, and a reconnect refetches it.
 - **The URL:** `/events?app=&rule=&status=&q=&range=&event=`, checked with `validateSearch` (ADR-0008 §6).
-  - `status` is one of `delivered`, `retrying`, `failed` and `problems`, where `problems` sends `failed,retrying` to the API.
+  - `status` is `problems`, or a comma list of `delivered`, `retrying` and `failed` in that order, because the status chips are toggles ([Events spec §4](../../design/specs/dashboard-events.md#4-filters)). `problems` is Retrying and Failed together and sends `failed,retrying` to the API.
   - `event` selects a row, so one event can be linked to.
 - **The deep link** from an app's failing calls is `/events?app={id}&status=problems`. `failingCalls` (ADR-0012 §1) counts calls whose latest attempt failed, retrying ones included, and `problems` shows exactly those. ADR-0012 §10 wrote `outcome=failed`, but an outcome belongs to an attempt, not an event, and "failed" alone would hide the retrying calls. The Overview panels' Problems chip uses the same filter, and "All events →" goes to `/events`.
 - **JSON in the detail** is formatted from the parsed value. JavaScript puts integer-like keys first, the one case where the order differs from what the app sent. That is accepted.

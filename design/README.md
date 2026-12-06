@@ -66,6 +66,12 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | --------------------------------------------- | ---------------------------- | -------- |
 | Dashboard sign-in and the signed-out hub card | `specs/dashboard-sign-in.md` | BORG-445 |
 
+### Specs that extend a board
+
+| Screen                                                     | Spec                        | Built in |
+| ---------------------------------------------------------- | --------------------------- | -------- |
+| Events, and Overview's Event stream and Live events panels | `specs/dashboard-events.md` | BORG-405 |
+
 ### Reading an artboard
 
 - The PNG shows the artboard's first state. Most artboards are interactive: tabs, filters, toggles, expanded rows, empty and error states. To see the other states, open the `*.dc.html` in a browser, or read its markup and its `Component` script. The script lists every state and its copy.
@@ -136,4 +142,5 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: Overview: chip and cluster names don't truncate and overflow their boxes with long names. BORG-404 gives them one line with an ellipsis and the full name in `title`. Fix the canvas.
 - Dashboard: Apps (Focus, Rule lanes, Table): no way to pair an app and no empty-hub state. BORG-404 adds a "Pair an app" button with the Settings pairing panel, and "No apps yet" with that panel. Add both to the boards.
 - Dashboard: Apps, Table: the table stops at 14 rows ("Showing 14 of 56"). BORG-404 lists every app that passes the filter. Fix the canvas.
+- Dashboard: Events: the board has no empty, loading, error or "deleted after 7 days" states, no app or rule filter, no pending or unmatched rows, and no input or response per call. Its Live toggle's name changes with its state. BORG-405 builds them from `specs/dashboard-events.md`. Add them to the board.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.
