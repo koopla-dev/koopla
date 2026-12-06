@@ -1,0 +1,26 @@
+{
+  "name": "@koopla/sdk",
+  "version": "0.0.0",
+  "description": "Koopla SDK for JavaScript and TypeScript apps.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "test": "vitest run --dir test --exclude '**/conformance/**'",
+    "conformance": "vitest run --dir test/conformance"
+  },
+  "devDependencies": {
+    "@koopla/spec": "workspace:*",
+    "@types/node": "24.19.4",
+    "vitest": "5.1.2"
+  }
+}

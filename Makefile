@@ -1,0 +1,66 @@
+# The single entry point for building, testing and linting (ADR-0001 §5).
+# CI runs these same targets. Keep this file compatible with GNU Make 3.81.
+
+GOLANGCI_LINT_VERSION := 2.15.0
+
+GO_TEST_FLAGS := -race -shuffle=on
+CONFORMANCE_PKG := ./hub/internal/conformance
+
+.DEFAULT_GOAL := all
+.PHONY: all install build test conformance lint lint-go lint-ts fmt check clean
+
+## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
+all: install build test conformance
+
+## install: install JS dependencies from the lockfile. Go modules download on demand.
+install:
+	pnpm install --frozen-lockfile
+
+## build: typecheck and build every package, plus the hub binary in bin/.
+build:
+	pnpm exec tsc -b
+	pnpm --filter @koopla/dashboard build
+	go build ./...
+	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
+
+## test: unit tests for every package, without conformance.
+test:
+	go test $(GO_TEST_FLAGS) $$(go list ./... | grep -v '/hub/internal/conformance$$')
+	pnpm -r test
+
+## conformance: only the suites that run against spec/fixtures.
+conformance:
+	go test $(GO_TEST_FLAGS) -v $(CONFORMANCE_PKG)
+	pnpm -r --if-present conformance
+
+## lint: golangci-lint, tsc, ESLint, Prettier and check-todos.sh, with zero warnings.
+lint: lint-go lint-ts
+	scripts/check-todos.sh
+
+lint-go:
+	@installed=$$(golangci-lint version --short 2>/dev/null || true); \
+	if [ "$$installed" != "$(GOLANGCI_LINT_VERSION)" ]; then \
+		echo "make lint needs golangci-lint $(GOLANGCI_LINT_VERSION), found '$${installed:-none}'." >&2; \
+		echo "Install it: curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b \$$(go env GOPATH)/bin v$(GOLANGCI_LINT_VERSION)" >&2; \
+		exit 1; \
+	fi
+	golangci-lint run ./...
+
+lint-ts:
+	pnpm exec tsc -b
+	pnpm exec eslint --max-warnings 0 .
+	pnpm exec prettier --check .
+
+## fmt: rewrite Go, TS and other files in their canonical format.
+fmt:
+	golangci-lint fmt ./...
+	pnpm exec prettier --write .
+	pnpm exec eslint --fix .
+
+## check: everything CI enforces.
+check: lint all
+
+## clean: remove build outputs.
+clean:
+	rm -rf bin sdk-js/dist cli/dist dashboard/dist
+	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
