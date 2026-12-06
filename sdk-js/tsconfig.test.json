@@ -5,7 +5,7 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["test"],
+  "include": ["test", "vitest.config.ts"],
   "references": [
     {
       "path": "./tsconfig.lib.json"

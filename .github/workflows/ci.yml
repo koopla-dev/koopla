@@ -49,10 +49,23 @@ jobs:
       - uses: ./.github/actions/setup
       - run: make build
 
+  # @koopla/sdk supports Node 22 as well as .nvmrc's version (ADR-0011 §8).
+  sdk-node-22:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          node-version: "22"
+      - run: make build-spec
+      - run: pnpm --filter @koopla/sdk test
+      - run: pnpm --filter @koopla/sdk conformance
+
   # The one check to require: passes only when every job above passed.
   ci:
     if: always()
-    needs: [lint, test, conformance, build]
+    needs: [lint, test, conformance, build, sdk-node-22]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
