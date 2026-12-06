@@ -14,8 +14,18 @@ func ExecForTest(ctx context.Context, s *Store, query string) error {
 
 // LastCallTimesPlanForTest returns the detail of each step of
 // LastCallTimes' query plan, as EXPLAIN QUERY PLAN reports it.
-func LastCallTimesPlanForTest(ctx context.Context, s *Store) (_ []string, err error) {
-	rows, err := s.reader.QueryContext(ctx, "EXPLAIN QUERY PLAN "+lastCallTimesQuery)
+func LastCallTimesPlanForTest(ctx context.Context, s *Store) ([]string, error) {
+	return planForTest(ctx, s, lastCallTimesQuery)
+}
+
+// ActiveRuleCallsPlanForTest is LastCallTimesPlanForTest for the query of
+// ActiveRuleCalls that finds each rule's newest attempt.
+func ActiveRuleCallsPlanForTest(ctx context.Context, s *Store) ([]string, error) {
+	return planForTest(ctx, s, ruleLastCallsQuery)
+}
+
+func planForTest(ctx context.Context, s *Store, query string) (_ []string, err error) {
+	rows, err := s.reader.QueryContext(ctx, "EXPLAIN QUERY PLAN "+query)
 	if err != nil {
 		return nil, err
 	}
