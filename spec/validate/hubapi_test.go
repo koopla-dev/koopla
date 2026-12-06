@@ -31,6 +31,18 @@ const okTraffic = `{"at": "2026-12-06T15:20:15.091Z",
 		{"app": "notes", "callsPerMinute": 0, "lastHour": {"bucketSeconds": 300, "counts": [0]}, "failingCalls": 0,
 		"lastFailure": null, "lastCallAt": null}]}`
 
+// okPairingHead is a Pairing without its rules, and okPairing adds a
+// broken rule.
+const (
+	okPairingHead = `{"secret": "kpl_live_3f9a` + zeros60 + `", "token": ` + okListEntry + `,
+	"manifest": {"app": "shop", "version": "2.4.1", "digest": "sha256:` + zeros64 + `", "publishedAt": "2026-12-06T15:21:40.502Z", "actions": 3, "events": 2},
+	"hub": {"name": "hub.local"}`
+	okPairing = okPairingHead + `, "rules": {"using": 2, "broken": [{"rule": "invoice-on-order", "on": "shop.order.paid",
+		"call": "invoicer.create_invoice", "problems": [{"code": "source_not_found", "at": "/map/billTo", "message": "no."}]}]}}`
+)
+
+const zeros60 = "000000000000000000000000000000000000000000000000000000000000"
+
 const okHub = `{"name": "hub.local", "version": "0.1.0", "health": {"status": "ok", "checks": [{"name": "store", "status": "ok"}]}}`
 
 func TestHubAPIAcceptsEachBody(t *testing.T) {
@@ -57,6 +69,12 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "AppList", doc: `{"apps": [` + okApp + `]}`},
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["traffic"]}`},
 		{def: "Traffic", doc: okTraffic},
+		{def: "PairingCodeText", doc: `"KPL-7Q4-M2X"`},
+		{def: "PairingRequest", doc: `{"code": "7q4 m2x", "manifest": {"koopla": "0.1"}}`},
+		{def: "Pairing", doc: okPairing},
+		{def: "Pairing", doc: okPairingHead + `, "rules": {"using": 0, "broken": []}}`},
+		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/forbidden", "title": "Forbidden", "status": 403,
+			"detail": "No.", "code": "forbidden", "scope": "actions:serve"}`},
 	} {
 		if err := validate.HubAPI(tt.def, []byte(tt.doc)); err != nil {
 			t.Errorf("HubAPI(%s, %s): %v", tt.def, tt.doc, err)
@@ -131,6 +149,44 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			name: "a token that shows its secret",
 			def:  "Token",
 			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a2c0000", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`,
+		},
+		{
+			name: "a pairing code in lower case",
+			def:  "PairingCodeText",
+			doc:  `"kpl-7q4-m2x"`,
+		},
+		{
+			name: "a pairing code without its second group",
+			def:  "PairingCodeText",
+			doc:  `"KPL-7Q4"`,
+		},
+		{
+			name: "a pairing code with letters people confuse",
+			def:  "PairingCodeText",
+			doc:  `"KPL-OIL-012"`,
+		},
+		{
+			name: "a pairing request without a manifest",
+			def:  "PairingRequest",
+			doc:  `{"code": "KPL-7Q4-M2X"}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'manifest'"}},
+		},
+		{
+			name: "a pairing without its rules",
+			def:  "Pairing",
+			doc:  okPairingHead + `}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'rules'"}},
+		},
+		{
+			name: "a broken rule without problems",
+			def:  "Pairing",
+			doc:  strings.Replace(okPairing, `[{"code": "source_not_found", "at": "/map/billTo", "message": "no."}]`, `[]`, 1),
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "/rules/broken/0/problems", Message: "minItems: got 0, want 1"}},
+		},
+		{
+			name: "a pairing with a secret of another kind",
+			def:  "Pairing",
+			doc:  strings.Replace(okPairing, `"kpl_live_3f9a`, `"kpl_op_3f9a`, 1),
 		},
 		{
 			name: "unknown message type",

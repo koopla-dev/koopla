@@ -262,26 +262,34 @@
           "type": "integer",
           "minimum": 0
         },
+        "scope": {
+          "description": "The scope the request lacks, for forbidden, or the scope the hub doesn't grant, for scope_invalid.",
+          "type": "string"
+        },
         "problems": {
           "description": "The checker's problems, for manifest_invalid, event_invalid and rules_invalid. Each code is in README §9's table or ADR-0004 §1.",
           "type": "array",
           "minItems": 1,
           "items": {
-            "type": "object",
-            "required": ["code", "at", "message"],
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            }
+            "$ref": "#/$defs/CheckProblem"
           }
+        }
+      }
+    },
+    "CheckProblem": {
+      "description": "One problem a checker found in a document: its code, an RFC 6901 pointer into the document, and a message for people.",
+      "type": "object",
+      "required": ["code", "at", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
         }
       }
     },
@@ -727,6 +735,11 @@
         }
       }
     },
+    "PairingCodeText": {
+      "description": "A pairing code in its canonical form, such as KPL-7Q4-M2X: KPL and two groups of 3 characters from an alphabet without 0, 1, I, L and O.",
+      "type": "string",
+      "pattern": "^KPL-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{3}-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{3}$"
+    },
     "PairingCode": {
       "description": "POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token. It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. A used code names the app it paired and the token it created.",
       "type": "object",
@@ -739,8 +752,7 @@
         },
         "code": {
           "description": "The code itself, such as KPL-7Q4-M2X.",
-          "type": "string",
-          "pattern": "^KPL-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{3}-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{3}$"
+          "$ref": "#/$defs/PairingCodeText"
         },
         "scopes": {
           "$ref": "#/$defs/Scopes"
@@ -788,6 +800,100 @@
               "required": ["tokenId"]
             }
           ]
+        }
+      }
+    },
+    "PairingRequest": {
+      "description": "POST /api/v1/pairings: exchanges a pairing code for an app token and publishes the manifest (ADR-0007 §4). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.",
+      "type": "object",
+      "required": ["code", "manifest"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "manifest": {
+          "description": "The app's manifest, checked against manifest.schema.json.",
+          "type": "object"
+        }
+      }
+    },
+    "Pairing": {
+      "description": "The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app checked against it (ADR-0016 §4).",
+      "type": "object",
+      "required": ["secret", "token", "manifest", "hub", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "secret": {
+          "description": "The app token, shown only here.",
+          "type": "string",
+          "pattern": "^kpl_live_[0-9a-f]{64}$"
+        },
+        "token": {
+          "$ref": "#/$defs/Token"
+        },
+        "manifest": {
+          "$ref": "#/$defs/ManifestSummary"
+        },
+        "hub": {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/Hub/properties/name"
+            }
+          }
+        },
+        "rules": {
+          "$ref": "#/$defs/AppRules"
+        }
+      }
+    },
+    "AppRules": {
+      "description": "The active rules that use an app, in its on or its call, checked against the manifest just published. It is advice: a rule applied meanwhile isn't in it.",
+      "type": "object",
+      "required": ["using", "broken"],
+      "additionalProperties": false,
+      "properties": {
+        "using": {
+          "description": "How many rules use the app.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "broken": {
+          "description": "The rules that break with the new manifest, in rule order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BrokenRule"
+          }
+        }
+      }
+    },
+    "BrokenRule": {
+      "description": "A rule that breaks with a manifest, and why. problems are domain.CheckRule's, pointing into the rule, with the codes of ADR-0010 §5.",
+      "type": "object",
+      "required": ["rule", "on", "call", "problems"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "description": "The rule's id.",
+          "type": "string"
+        },
+        "on": {
+          "description": "The event it waits for, as app.event.",
+          "type": "string"
+        },
+        "call": {
+          "description": "The action it calls, as app.action.",
+          "type": "string"
+        },
+        "problems": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/CheckProblem"
+          }
         }
       }
     },

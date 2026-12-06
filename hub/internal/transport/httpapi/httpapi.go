@@ -352,11 +352,7 @@ func (a *api) pair(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, pairedBody{
-		Secret:   paired.Secret,
-		Token:    token(paired.Token),
-		Manifest: summary(paired.Published.Record),
-	})
+	writeJSON(w, http.StatusCreated, pairedResponse(paired, a.name))
 }
 
 func (a *api) tokens(w http.ResponseWriter, r *http.Request, who domain.Principal) {

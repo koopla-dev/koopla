@@ -67,6 +67,17 @@ func TestParseRule(t *testing.T) {
 	}
 }
 
+func TestRuleUses(t *testing.T) {
+	t.Parallel()
+
+	r := parseRule(t, "rules/a.yaml", quickstart)
+	for app, want := range map[domain.AppID]bool{"shop": true, "invoicer": true, "notes": false} {
+		if got := r.Uses(app); got != want {
+			t.Errorf("Uses(%s) = %t, want %t", app, got, want)
+		}
+	}
+}
+
 func TestParseRuleRefuses(t *testing.T) {
 	t.Parallel()
 

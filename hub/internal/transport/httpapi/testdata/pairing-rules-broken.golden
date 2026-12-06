@@ -1,0 +1,46 @@
+201 Created
+Content-Type: application/json
+
+{
+  "secret": "kpl_live_23d7f42b1cdc1f0d492ebd756ed0fe8003995dda554d99418d47a81813650207",
+  "token": {
+    "id": "tok_f13ee6ed54ea2aae",
+    "app": "invoicer",
+    "prefix": "kpl_live_23d7",
+    "scopes": [
+      "actions:serve",
+      "contracts:publish",
+      "events:publish"
+    ],
+    "createdAt": "2026-12-06T15:23:15.091Z",
+    "lastUsedAt": null
+  },
+  "manifest": {
+    "app": "invoicer",
+    "version": "2.0.0",
+    "digest": "sha256:586f05d3faf2f5922afc6da08d255764663fdb03622b3a75cdc804e1fd5056ec",
+    "publishedAt": "2026-12-06T15:23:15.091Z",
+    "actions": 2,
+    "events": 1
+  },
+  "hub": {
+    "name": "hub.local"
+  },
+  "rules": {
+    "using": 1,
+    "broken": [
+      {
+        "rule": "invoice-on-order",
+        "on": "shop.order.paid",
+        "call": "invoicer.create_invoice",
+        "problems": [
+          {
+            "code": "action_not_found",
+            "at": "/call",
+            "message": "the app declares no action \"create_invoice\""
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -12,6 +12,10 @@ export type Timestamp = string;
  */
 export type Scopes = string[];
 /**
+ * A pairing code in its canonical form, such as KPL-7Q4-M2X: KPL and two groups of 3 characters from an alphabet without 0, 1, I, L and O.
+ */
+export type PairingCodeText = string;
+/**
  * A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.
  */
 export type Topic = "apps" | "rules" | "tokens" | "pairing-codes" | "traffic";
@@ -185,15 +189,23 @@ export interface Problem {
    */
   revision?: number;
   /**
+   * The scope the request lacks, for forbidden, or the scope the hub doesn't grant, for scope_invalid.
+   */
+  scope?: string;
+  /**
    * The checker's problems, for manifest_invalid, event_invalid and rules_invalid. Each code is in README §9's table or ADR-0004 §1.
    *
    * @minItems 1
    */
-  problems?: {
-    code: string;
-    at: string;
-    message: string;
-  }[];
+  problems?: CheckProblem[];
+}
+/**
+ * One problem a checker found in a document: its code, an RFC 6901 pointer into the document, and a message for people.
+ */
+export interface CheckProblem {
+  code: string;
+  at: string;
+  message: string;
 }
 /**
  * One of the hub's health checks. A failing check has a detail for people (the full error is in the hub's log) and the since time of its first failure in this run of failures.
@@ -424,6 +436,70 @@ export interface PairingCode {
   usedAt?: Timestamp;
   app?: string;
   tokenId?: string;
+}
+/**
+ * POST /api/v1/pairings: exchanges a pairing code for an app token and publishes the manifest (ADR-0007 §4). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.
+ */
+export interface PairingRequest {
+  code: string;
+  /**
+   * The app's manifest, checked against manifest.schema.json.
+   */
+  manifest: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app checked against it (ADR-0016 §4).
+ */
+export interface Pairing {
+  /**
+   * The app token, shown only here.
+   */
+  secret: string;
+  token: Token;
+  manifest: ManifestSummary;
+  hub: {
+    /**
+     * The hub's name: its --name flag, or the machine's host name.
+     */
+    name: string;
+  };
+  rules: AppRules;
+}
+/**
+ * The active rules that use an app, in its on or its call, checked against the manifest just published. It is advice: a rule applied meanwhile isn't in it.
+ */
+export interface AppRules {
+  /**
+   * How many rules use the app.
+   */
+  using: number;
+  /**
+   * The rules that break with the new manifest, in rule order.
+   */
+  broken: BrokenRule[];
+}
+/**
+ * A rule that breaks with a manifest, and why. problems are domain.CheckRule's, pointing into the rule, with the codes of ADR-0010 §5.
+ */
+export interface BrokenRule {
+  /**
+   * The rule's id.
+   */
+  rule: string;
+  /**
+   * The event it waits for, as app.event.
+   */
+  on: string;
+  /**
+   * The action it calls, as app.action.
+   */
+  call: string;
+  /**
+   * @minItems 1
+   */
+  problems: CheckProblem[];
 }
 /**
  * Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.

@@ -322,10 +322,9 @@ func writeBody(w http.ResponseWriter, status int, contentType string, body any) 
 	_, _ = w.Write(buf.Bytes()) // the client went away; nothing left to tell it
 }
 
-// The bodies of ADR-0007 §4 and §9. pairingCodeBody is PairingCode, and
-// tokenList and tokenBody are TokenList and Token, in hub-api.schema.json
-// (BORG-438). BORG-401 moves the pairing exchange's body into spec/
-// (ADR-0007 §12).
+// The bodies of ADR-0007 §4 and §9. pairingCodeBody is PairingCode,
+// tokenList and tokenBody are TokenList and Token, and pairedBody is
+// Pairing, in hub-api.schema.json (ADR-0007 §12, ADR-0016 §4).
 
 type pairingCodeBody struct {
 	ID string `json:"id"`
@@ -360,6 +359,41 @@ type pairedBody struct {
 	Secret   string          `json:"secret"`
 	Token    tokenBody       `json:"token"`
 	Manifest manifestSummary `json:"manifest"`
+	Hub      pairedHub       `json:"hub"`
+	Rules    appRules        `json:"rules"`
+}
+
+// pairedHub names the hub, which an app token can't read otherwise.
+type pairedHub struct {
+	Name string `json:"name"`
+}
+
+type appRules struct {
+	Using  int          `json:"using"`
+	Broken []brokenRule `json:"broken"`
+}
+
+type brokenRule struct {
+	Rule     string        `json:"rule"`
+	On       string        `json:"on"`
+	Call     string        `json:"call"`
+	Problems []problemItem `json:"problems"`
+}
+
+func pairedResponse(p core.Paired, hubName string) pairedBody {
+	rules := appRules{Using: p.Rules.Using, Broken: make([]brokenRule, len(p.Rules.Broken))}
+	for i, b := range p.Rules.Broken {
+		rules.Broken[i] = brokenRule{
+			Rule: string(b.Rule), On: b.On.String(), Call: b.Call.String(), Problems: problemItems(b.Problems),
+		}
+	}
+	return pairedBody{
+		Secret:   p.Secret,
+		Token:    token(p.Token),
+		Manifest: summary(p.Published.Record),
+		Hub:      pairedHub{Name: hubName},
+		Rules:    rules,
+	}
 }
 
 func pairingCode(s core.CodeStatus) pairingCodeBody {
