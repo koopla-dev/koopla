@@ -563,12 +563,12 @@ const problem = (status: number, title: string) => ({
 });
 
 /**
- * Answers the app list, traffic, tokens and manifests from a fixture hub;
- * the real hub still serves the session, the hub card and the stream.
+ * Answers the app list, traffic, tokens, rules and manifests from a fixture
+ * hub; the real hub still serves the session, the hub card and the stream.
  */
 async function serve(context: BrowserContext, fixture: FixtureHub) {
   await context.route(
-    /\/api\/v1\/(apps|traffic|tokens)(\/[^?]*)?(\?.*)?$/,
+    /\/api\/v1\/(apps|traffic|tokens|rules)(\/[^?]*)?(\?.*)?$/,
     (route: Route) => {
       const path = new URL(route.request().url()).pathname;
       const manifest = /^\/api\/v1\/apps\/([^/]+)\/manifests\/[^/]+$/.exec(
@@ -581,9 +581,11 @@ async function serve(context: BrowserContext, fixture: FixtureHub) {
             ? fixture.traffic
             : path === "/api/v1/tokens"
               ? { tokens: fixture.tokens }
-              : manifest?.[1] !== undefined
-                ? fixture.manifests[decodeURIComponent(manifest[1])]
-                : undefined;
+              : path === "/api/v1/rules"
+                ? fixture.rules
+                : manifest?.[1] !== undefined
+                  ? fixture.manifests[decodeURIComponent(manifest[1])]
+                  : undefined;
       return body === undefined
         ? route.fulfill(problem(404, "Not found."))
         : route.fulfill({ json: body });
@@ -623,8 +625,7 @@ async function visit(page: Page, url: string) {
 /**
  * Boxes on Overview's artboards, in CSS pixels, measured in Chrome at 1440
  * wide on Dashboard.dc.html (8 apps) and OverviewScale.dc.html (56 apps).
- * Stat cards are compared by height only: the spec has 3 cards where the
- * artboards have 4.
+ * Stat cards are compared by height only.
  */
 const OVERVIEW_BOXES = {
   "stat card height, 8 apps": 138,
@@ -714,6 +715,8 @@ async function pages(browser: Browser, hub: Hub): Promise<number> {
         [`Build, ${theme}`, join(out, `apps-focus-${theme}.png`)],
         ["Artboard (dark only)", art("apps-focus")],
       );
+      await visit(page, `${hub.base}/apps/invoicer`);
+      await shot(page, `apps-focus-8-invoicer-${theme}`, "full");
       await visit(page, `${hub.base}/apps/no-such-app`);
       await shot(page, `apps-unknown-id-${theme}`);
       await context.close();
@@ -775,6 +778,28 @@ async function pages(browser: Browser, hub: Hub): Promise<number> {
       );
       await visit(page, `${hub.base}/apps?group=Finance`);
       await shot(page, `apps-focus-60-finance-${theme}`);
+      // DashboardScale.dc.html focuses invoicer; AppsRules.dc.html lists lanes.
+      await visit(page, `${hub.base}/apps/invoicer`);
+      await shot(page, `apps-focus-60-invoicer-${theme}`);
+      bad += await axe(page, `apps focus 60 invoicer ${theme}`);
+      await sideBySide(
+        context,
+        `apps-focus-60-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `apps-focus-60-invoicer-${theme}.png`)],
+        ["Artboard (dark only)", art("apps-focus")],
+      );
+      await shot(page, `apps-focus-60-invoicer-table-${theme}`, "full");
+      await visit(page, `${hub.base}/apps?view=lanes`);
+      await shot(page, `apps-rule-lanes-${theme}`);
+      bad += await axe(page, `apps rule lanes ${theme}`);
+      await sideBySide(
+        context,
+        `apps-rule-lanes-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `apps-rule-lanes-${theme}.png`)],
+        ["Artboard (dark only)", art("apps-rule-lanes")],
+      );
+      await visit(page, `${hub.base}/apps?view=lanes&q=old`);
+      await shot(page, `apps-rule-lanes-filtered-${theme}`);
       await context.close();
     }
 
@@ -793,7 +818,9 @@ async function pages(browser: Browser, hub: Hub): Promise<number> {
       await shot(page, `apps-table-8-scopes-expanded-${theme}`);
       bad += await axe(page, `apps table expanded ${theme}`);
       await visit(page, `${hub.base}/apps/${LONG_ID}`);
-      await shot(page, `apps-focus-long-id-${theme}`);
+      await shot(page, `apps-focus-long-id-${theme}`, "full");
+      await visit(page, `${hub.base}/apps?view=lanes`);
+      await shot(page, `apps-rule-lanes-long-${theme}`);
       await context.close();
     }
     {
@@ -811,6 +838,15 @@ async function pages(browser: Browser, hub: Hub): Promise<number> {
       bad += await axe(page, `overview 0 apps ${theme}`);
       await visit(page, `${hub.base}/apps`);
       await shot(page, `apps-0-apps-${theme}`);
+      await context.close();
+    }
+    {
+      // Apps but no rule set yet.
+      const { context, page } = await at(longChips(Date.now()));
+      await visit(page, `${hub.base}/apps?view=lanes`);
+      await shot(page, `apps-rule-lanes-empty-${theme}`);
+      await visit(page, `${hub.base}/`);
+      await shot(page, `overview-no-rules-${theme}`, "full");
       await context.close();
     }
 
@@ -937,6 +973,29 @@ async function pages(browser: Browser, hub: Hub): Promise<number> {
         `  Enter → ${page.url().replace(hub.base, "")}, focus ${await focused(page)}`,
       );
 
+      // Focus's connections: through the nodes, then Enter on one.
+      await visit(page, `${hub.base}/apps/invoicer`);
+      const graph = page.getByRole("group", {
+        name: "Connections of invoicer",
+      });
+      await graph.getByRole("button").first().focus();
+      note(`  focus the first connection → ${await focused(page)}`);
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press("Tab");
+        note(`  Tab → ${await focused(page)}`);
+      }
+      await graph.getByRole("button").first().focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(100);
+      note(
+        `  Enter → ${page.url().replace(hub.base, "")}, focus ${await focused(page)}`,
+      );
+      await page.getByRole("tab", { name: "Focus" }).focus();
+      await page.keyboard.press("ArrowRight");
+      note(
+        `  → on the tabs → ${page.url().replace(hub.base, "")}, focus ${await focused(page)}`,
+      );
+
       // Pair an app → Create → Copy → Close, by keyboard only.
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.getByRole("button", { name: "Pair an app" }).focus();
@@ -991,6 +1050,22 @@ async function pages(browser: Browser, hub: Hub): Promise<number> {
         `  Enter on "+6 more" → focus ${await focused(large.page)}, expanded ${String(await large.page.locator("[aria-expanded=true]", { hasText: "Show less" }).count())}`,
       );
       await large.context.close();
+
+      // "+N more" on a side of the graph focuses the full table.
+      const busy = await at(sixtyApps(Date.now()));
+      await visit(busy.page, `${hub.base}/apps/warehouse-sync`);
+      const moreNode = busy.page.getByRole("button", {
+        name: /more apps send to warehouse-sync/,
+      });
+      await moreNode.focus();
+      note(`  focus "+N more" → ${await focused(busy.page)}`);
+      await busy.page.keyboard.press("Enter");
+      await busy.page.waitForTimeout(100);
+      note(
+        `  Enter → focus ${await focused(busy.page)}, ${String((await busy.page.getByRole("table", { name: "Connections of warehouse-sync" }).getByRole("row").count()) - 1)} rows`,
+      );
+      await shot(busy.page, `apps-focus-more-${theme}`);
+      await busy.context.close();
     }
   }
   return bad;

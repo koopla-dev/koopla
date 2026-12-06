@@ -34,12 +34,26 @@ func TrafficSince(at time.Time) time.Time { return at.Add(-TrafficHistory) }
 // FailingCalls starts for ComputeTraffic.
 func FailingSince(at time.Time) time.Time { return at.Add(-TrafficFailingWindow) }
 
-// CallMinute counts the attempts to one app that started in one minute,
-// [Start, Start + 1 min).
+// CallMinute counts the attempts to one app for one rule that started in one
+// minute, [Start, Start + 1 min).
 type CallMinute struct {
-	App      AppID
+	App AppID
+	// Rule is the rule the attempts were made for, or "" for calls made for
+	// no rule.
+	Rule     RuleID
 	Start    time.Time
 	Attempts int
+}
+
+// RuleCall is a rule of the active set and its newest attempt, as a store
+// reads them for ComputeTraffic.
+type RuleCall struct {
+	Rule RuleID
+	// Last is the rule's newest attempt in the log, or nil when it has none.
+	Last *CallSummary
+	// Retrying reports that Last's delivery waits for another attempt, or
+	// has one in flight (ADR-0013 §2).
+	Retrying bool
 }
 
 // CallSummary is a CallRecord without its bodies: Params, Response,
@@ -95,13 +109,26 @@ type AppTraffic struct {
 	LastCallAt time.Time
 }
 
-// Traffic is the calls of every app and of the whole hub, computed from the
-// call log at At (ADR-0012 §1).
+// RuleTraffic is the calls one active rule made (ADR-0012 §9).
+type RuleTraffic struct {
+	Rule RuleID
+	// CallsPerMinute is as in HubTraffic, over the rule's attempts only.
+	CallsPerMinute float64
+	// LastCall is the rule's newest attempt, or nil when the log has none.
+	LastCall *CallSummary
+	// Retrying is as in RuleCall.
+	Retrying bool
+}
+
+// Traffic is the calls of every app, of every active rule and of the whole
+// hub, computed from the call log at At (ADR-0012 §1).
 type Traffic struct {
 	At  time.Time
 	Hub HubTraffic
 	// Apps holds every registered app, ordered by id.
 	Apps []AppTraffic
+	// Rules holds every rule of the active set, ordered by id.
+	Rules []RuleTraffic
 }
 
 // ComputeTraffic builds the traffic at at from what a store read:
@@ -113,15 +140,25 @@ type Traffic struct {
 //     of one call, only the latest counts, and only when it is not ok and
 //     started in the failing window.
 //   - lastCalls is LastCallTimes. Apps that aren't in apps are ignored.
+//   - rules is ActiveRuleCalls: every rule of the active set. Minutes of
+//     rules that aren't in it count for their app and the hub only.
 //
-// Every app in apps is in the result, ordered by id, with zeros when it has
-// no calls.
-func ComputeTraffic(at time.Time, apps []App, activity []CallMinute, failing []CallSummary, lastCalls map[AppID]time.Time) Traffic {
+// Every app in apps and every rule in rules is in the result, ordered by id,
+// with zeros when it has no calls.
+func ComputeTraffic(at time.Time, apps []App, activity []CallMinute, failing []CallSummary, lastCalls map[AppID]time.Time, rules []RuleCall) Traffic {
 	const minutes = int(TrafficHistory / time.Minute)
 	since := TrafficSince(at)
 
 	hub := make([]int, minutes)
 	perApp := map[AppID][]int{}
+	perRule := map[RuleID][]int{}
+	add := func(perMinute []int, k, n int) []int {
+		if perMinute == nil {
+			perMinute = make([]int, minutes)
+		}
+		perMinute[k] += n
+		return perMinute
+	}
 	for _, m := range activity {
 		d := m.Start.Sub(since)
 		if d < 0 || d >= TrafficHistory {
@@ -129,10 +166,10 @@ func ComputeTraffic(at time.Time, apps []App, activity []CallMinute, failing []C
 		}
 		k := int(d / time.Minute)
 		hub[k] += m.Attempts
-		if perApp[m.App] == nil {
-			perApp[m.App] = make([]int, minutes)
+		perApp[m.App] = add(perApp[m.App], k, m.Attempts)
+		if m.Rule != "" {
+			perRule[m.Rule] = add(perRule[m.Rule], k, m.Attempts)
 		}
-		perApp[m.App][k] += m.Attempts
 	}
 
 	ids := make([]AppID, len(apps))
@@ -143,9 +180,10 @@ func ComputeTraffic(at time.Time, apps []App, activity []CallMinute, failing []C
 	failures := failingByApp(at, failing)
 
 	out := Traffic{
-		At:   at,
-		Hub:  HubTraffic{CallsPerMinute: callsPerMinute(hub), LastHour: series(hub, HubTrafficBucket)},
-		Apps: make([]AppTraffic, 0, len(ids)),
+		At:    at,
+		Hub:   HubTraffic{CallsPerMinute: callsPerMinute(hub), LastHour: series(hub, HubTrafficBucket)},
+		Apps:  make([]AppTraffic, 0, len(ids)),
+		Rules: make([]RuleTraffic, 0, len(rules)),
 	}
 	for _, id := range ids {
 		counts := perApp[id]
@@ -164,6 +202,13 @@ func ComputeTraffic(at time.Time, apps []App, activity []CallMinute, failing []C
 			app.LastFailure = &newest
 		}
 		out.Apps = append(out.Apps, app)
+	}
+	for _, r := range slices.SortedFunc(slices.Values(rules), func(a, b RuleCall) int { return strings.Compare(string(a.Rule), string(b.Rule)) }) {
+		rate := 0.0
+		if counts := perRule[r.Rule]; counts != nil {
+			rate = callsPerMinute(counts)
+		}
+		out.Rules = append(out.Rules, RuleTraffic{Rule: r.Rule, CallsPerMinute: rate, LastCall: r.Last, Retrying: r.Retrying})
 	}
 	return out
 }

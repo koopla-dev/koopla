@@ -404,6 +404,54 @@ export interface Traffic {
    * Every registered app, ordered by id.
    */
   apps: AppTraffic[];
+  /**
+   * Every rule of the active set, ordered by id. Empty when no set was applied.
+   */
+  rules: RuleTraffic[];
+}
+/**
+ * One active rule's calls, from the log's rule column.
+ */
+export interface RuleTraffic {
+  rule: string;
+  /**
+   * Attempts that started in the last 5 minutes, divided by 5. Not rounded.
+   */
+  callsPerMinute: number;
+  /**
+   * The rule's newest attempt, or null when the log, which keeps 7 days, has none.
+   */
+  lastCall: RuleCall | null;
+}
+/**
+ * The newest attempt of a rule's calls.
+ */
+export interface RuleCall {
+  /**
+   * How the attempt ended: any outcome of README §7.
+   */
+  outcome:
+    | "ok"
+    | "app_error"
+    | "output_invalid"
+    | "bad_response"
+    | "timeout"
+    | "interrupted"
+    | "unreachable"
+    | "input_invalid"
+    | "refused";
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  at: string;
+  /**
+   * How long the attempt took, or null when nothing was sent (input_invalid, refused).
+   */
+  durationMs: number | null;
+  /**
+   * Whether the attempt's delivery will be attempted again: it waits for its next attempt or has one in flight.
+   */
+  retrying: boolean;
 }
 /**
  * POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token. It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. A used code names the app it paired and the token it created.

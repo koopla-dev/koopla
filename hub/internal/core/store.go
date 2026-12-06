@@ -56,9 +56,10 @@ type ReadTx interface {
 	// CallRecords returns every attempt of one call, in any order. It
 	// returns none, and no error, for a call it does not have.
 	CallRecords(ctx context.Context, id domain.CallID) ([]domain.CallRecord, error)
-	// CallActivity counts attempts per app and minute that started at or
-	// after since, in any order. Minute k covers [since + k min,
-	// since + (k+1) min); minutes with no attempts are left out.
+	// CallActivity counts attempts per app, rule and minute that started at
+	// or after since, in any order. Minute k covers [since + k min,
+	// since + (k+1) min); minutes with no attempts are left out. Attempts
+	// made for no rule have the Rule "".
 	CallActivity(ctx context.Context, since time.Time) ([]domain.CallMinute, error)
 	// FailingCalls returns, for each call whose latest attempt started at or
 	// after since and did not end ok, that attempt without its bodies, in
@@ -67,6 +68,11 @@ type ReadTx interface {
 	// LastCallTimes returns when each app's newest attempt started, for the
 	// apps that have one. Apps the hub doesn't know are left out.
 	LastCallTimes(ctx context.Context) (map[domain.AppID]time.Time, error)
+	// ActiveRuleCalls returns every rule of the active set, sorted by id,
+	// with its newest attempt in the log and whether that attempt's
+	// delivery will be attempted again. It returns none when no set was
+	// ever applied.
+	ActiveRuleCalls(ctx context.Context) ([]domain.RuleCall, error)
 	// LatestCallAt returns when the newest attempt in the log started, and
 	// false when the log is empty.
 	LatestCallAt(ctx context.Context) (time.Time, bool, error)

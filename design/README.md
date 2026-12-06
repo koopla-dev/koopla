@@ -38,7 +38,7 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | Hub dashboard (Overview)                    | `source/Dashboard.dc.html`             | `artboards/dashboard/overview.png`               | 1440×1320 | BORG-403, BORG-404 |
 | Hub: Overview at 56 apps                    | `source/OverviewScale.dc.html`         | `artboards/dashboard/overview-56-apps.png`       | 1440×1180 | BORG-404           |
 | Hub dashboard at 56 apps (Apps, Focus view) | `source/DashboardScale.dc.html`        | `artboards/dashboard/apps-focus.png`             | 1440×900  | BORG-404           |
-| Hub: Apps, Rule lanes view                  | `source/AppsRules.dc.html`             | `artboards/dashboard/apps-rule-lanes.png`        | 1440×900  | BORG-404           |
+| Hub: Apps, Rule lanes view                  | `source/AppsRules.dc.html`             | `artboards/dashboard/apps-rule-lanes.png`        | 1440×900  | BORG-446           |
 | Hub: Apps, Table view                       | `source/AppsTable.dc.html`             | `artboards/dashboard/apps-table.png`             | 1440×900  | BORG-404           |
 | Hub: Events                                 | `source/Events.dc.html`                | `artboards/dashboard/events.png`                 | 1440×1000 | BORG-405           |
 | Hub: Rules                                  | `source/Rules.dc.html`                 | `artboards/dashboard/rules.png`                  | 1440×1000 | BORG-412           |
@@ -139,4 +139,6 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: Overview: chip and cluster names don't truncate and overflow their boxes with long names. BORG-404 gives them one line with an ellipsis and the full name in `title`. Fix the canvas.
 - Dashboard: Apps (Focus, Rule lanes, Table): no way to pair an app and no empty-hub state. BORG-404 adds a "Pair an app" button with the Settings pairing panel, and "No apps yet" with that panel. Add both to the boards.
 - Dashboard: Apps, Table: the table stops at 14 rows ("Showing 14 of 56"). BORG-404 lists every app that passes the filter. Fix the canvas.
+- Dashboard: Overview: the Rules panel's rows have on/off toggles and count runs "today". P1 rules come from git and nothing pauses them yet, so BORG-446 leaves the toggles out and shows each rule's calls per minute, as the rest of the page does. Until BORG-405 adds the Event stream, the panel spans the bottom row. Its "View all" opens Apps › Rule lanes, which lists every rule, until the Rules page (BORG-412) replaces the placeholder. Fix the canvas when the Rules page (P2) designs pausing.
+- Dashboard: Apps, Rule lanes: the board stops at 9 lanes ("Busiest 9 of 212 rules"). BORG-446 lists every rule that touches the filtered apps (spec §3), and colours a lane by its own last call rather than its apps'. Fix the canvas.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.

@@ -21,9 +21,9 @@ func NewTraffic(store Store, now func() time.Time) *Traffic {
 }
 
 // Read computes the traffic now. Only the operator reads it; anyone else
-// gets a *domain.ForbiddenError. It makes four reads in one View, so the
-// apps and their calls are one snapshot, and builds the result with
-// domain.ComputeTraffic.
+// gets a *domain.ForbiddenError. It makes five reads in one View, so the
+// apps, the rules and their calls are one snapshot, and builds the result
+// with domain.ComputeTraffic.
 func (t *Traffic) Read(ctx context.Context, who domain.Principal) (domain.Traffic, error) {
 	if err := who.RequireOperator(); err != nil {
 		return domain.Traffic{}, err
@@ -34,6 +34,7 @@ func (t *Traffic) Read(ctx context.Context, who domain.Principal) (domain.Traffi
 		activity  []domain.CallMinute
 		failing   []domain.CallSummary
 		lastCalls map[domain.AppID]time.Time
+		rules     []domain.RuleCall
 	)
 	err := t.store.View(ctx, func(tx ReadTx) error {
 		var err error
@@ -46,11 +47,14 @@ func (t *Traffic) Read(ctx context.Context, who domain.Principal) (domain.Traffi
 		if failing, err = tx.FailingCalls(ctx, domain.FailingSince(at)); err != nil {
 			return err
 		}
-		lastCalls, err = tx.LastCallTimes(ctx)
+		if lastCalls, err = tx.LastCallTimes(ctx); err != nil {
+			return err
+		}
+		rules, err = tx.ActiveRuleCalls(ctx)
 		return err
 	})
 	if err != nil {
 		return domain.Traffic{}, err
 	}
-	return domain.ComputeTraffic(at, apps, activity, failing, lastCalls), nil
+	return domain.ComputeTraffic(at, apps, activity, failing, lastCalls, rules), nil
 }

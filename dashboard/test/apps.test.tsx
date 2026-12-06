@@ -133,7 +133,7 @@ describe("the list and filters", () => {
 });
 
 describe("the views", () => {
-  it("moves between Focus and Table with the arrows", async () => {
+  it("moves between Focus, Rule lanes and Table with the arrows", async () => {
     const user = userEvent.setup();
     const { router } = await renderDashboard({
       path: "/apps",
@@ -144,6 +144,8 @@ describe("the views", () => {
     const focus = screen.getByRole("tab", { name: "Focus" });
     expect(focus.getAttribute("aria-selected")).toBe("true");
     focus.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(router.state.location.search).toEqual({ view: "lanes" });
     await user.keyboard("{ArrowRight}");
     expect(router.state.location.search).toEqual({ view: "table" });
     const table = screen.getByRole("tab", { name: "Table" });

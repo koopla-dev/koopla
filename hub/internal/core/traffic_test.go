@@ -80,9 +80,54 @@ func TestTrafficRead(t *testing.T) {
 			},
 			{App: "notes", LastHour: domain.Series{Bucket: 5 * time.Minute, Counts: make([]int, 12)}},
 		},
+		Rules: []domain.RuleTraffic{},
 	}
 	if diff := cmp.Diff(want, got, versionText); diff != "" {
 		t.Errorf("Read (-want +got):\n%s", diff)
+	}
+}
+
+// TestTrafficReadRules reads the numbers of each active rule from the same
+// snapshot as the apps' (ADR-0012 §9).
+func TestTrafficReadRules(t *testing.T) {
+	t.Parallel()
+	h := newRuleHub(t)
+	h.apply(t, quickstartRule)
+	at := h.clock.Now()
+	traffic := core.NewTraffic(h.store, h.clock.Now)
+
+	newest := domain.CallRecord{
+		ID: "call_2", Attempt: 1, App: "invoicer", Action: "create_invoice", Rule: "invoice-on-order",
+		StartedAt: at.Add(-time.Minute), Duration: 59 * time.Millisecond, Outcome: domain.CallOK, Params: []byte(`{}`),
+	}
+	older := newest
+	older.ID, older.StartedAt = "call_1", at.Add(-4*time.Minute)
+	err := h.store.Update(t.Context(), func(tx core.Tx) error {
+		for _, r := range []domain.CallRecord{older, newest} {
+			if err := tx.AddCallRecord(t.Context(), r); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := traffic.Read(t.Context(), h.operator)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	want := []domain.RuleTraffic{{
+		Rule:           "invoice-on-order",
+		CallsPerMinute: 2.0 / 5,
+		LastCall: &domain.CallSummary{
+			ID: newest.ID, Attempt: 1, App: "invoicer", Action: "create_invoice", Rule: "invoice-on-order",
+			StartedAt: newest.StartedAt, Duration: newest.Duration, Outcome: domain.CallOK,
+		},
+	}}
+	if diff := cmp.Diff(want, got.Rules, versionText); diff != "" {
+		t.Errorf("Read's Rules (-want +got):\n%s", diff)
 	}
 }
 
