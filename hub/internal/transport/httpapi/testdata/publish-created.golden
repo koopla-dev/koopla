@@ -1,0 +1,12 @@
+201 Created
+Content-Type: application/json
+Location: /api/v1/apps/invoicer/manifests/1.2.0
+
+{
+  "app": "invoicer",
+  "version": "1.2.0",
+  "digest": "sha256:03e71e7406285ed9fda14e684202505ee31859bd71ab12889dc86581c1175455",
+  "publishedAt": "2026-12-06T15:20:15.091Z",
+  "actions": 2,
+  "events": 1
+}

@@ -1,0 +1,102 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/koopla-dev/koopla/hub/internal/core"
+	"github.com/koopla-dev/koopla/hub/internal/domain"
+)
+
+// The response bodies of ADR-0005 §7. Golden tests pin them until they move
+// into a JSON Schema in spec/ (BORG-398 or BORG-401).
+
+type appList struct {
+	Apps []appBody `json:"apps"`
+}
+
+type appBody struct {
+	App       string          `json:"app"`
+	Transport transportBody   `json:"transport"`
+	Presence  presenceBody    `json:"presence"`
+	Current   manifestSummary `json:"current"`
+}
+
+type transportBody struct {
+	Kind string `json:"kind"`
+	URL  string `json:"url,omitempty"`
+}
+
+type presenceBody struct {
+	Status     string `json:"status"` // "online" or "offline"
+	LastSeenAt string `json:"lastSeenAt"`
+}
+
+type manifestList struct {
+	Manifests []manifestSummary `json:"manifests"`
+}
+
+type manifestSummary struct {
+	App         string `json:"app"`
+	Version     string `json:"version"`
+	Digest      string `json:"digest"`
+	PublishedAt string `json:"publishedAt"`
+	Actions     int    `json:"actions"`
+	Events      int    `json:"events"`
+}
+
+type manifestDetail struct {
+	manifestSummary
+	// Manifest is the canonical document, sent as it is stored.
+	Manifest json.RawMessage `json:"manifest"`
+}
+
+func app(s core.AppStatus) appBody {
+	presence := "offline"
+	if s.Online {
+		presence = "online"
+	}
+	return appBody{
+		App:       string(s.App.ID),
+		Transport: transportBody{Kind: string(s.Current.Transport.Kind), URL: s.Current.Transport.URL},
+		Presence:  presenceBody{Status: presence, LastSeenAt: timestamp(s.App.LastSeen)},
+		Current:   summary(s.Current),
+	}
+}
+
+func summary(m domain.ManifestRecord) manifestSummary {
+	return manifestSummary{
+		App:         string(m.App),
+		Version:     m.Version.String(),
+		Digest:      m.Digest,
+		PublishedAt: timestamp(m.PublishedAt),
+		Actions:     len(m.Actions),
+		Events:      len(m.Events),
+	}
+}
+
+// timestamp formats a time as RFC 3339 in UTC with milliseconds.
+func timestamp(t time.Time) string {
+	return t.UTC().Format("2006-01-02T15:04:05.000Z07:00")
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	writeBody(w, status, "application/json", body)
+}
+
+func writeBody(w http.ResponseWriter, status int, contentType string, body any) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	// Keep the stored manifest's bytes as they are: no < for '<'.
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(body); err != nil {
+		// Every body type here encodes; reaching this is a bug.
+		http.Error(w, `{"code":"internal"}`, http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.WriteHeader(status)
+	_, _ = w.Write(buf.Bytes()) // the client went away; nothing left to tell it
+}

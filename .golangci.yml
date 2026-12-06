@@ -79,6 +79,15 @@ linters:
           deny:
             - pkg: github.com/santhosh-tekuri/jsonschema/v6
               desc: check documents with github.com/koopla-dev/koopla/spec/validate (ADR-0004 §4)
+        # Only the SQLite store adapter uses the SQLite driver (ADR-0005 §1).
+        sqlite-driver:
+          files:
+            - $all
+            - "!**/hub/internal/store/sqlite/**"
+          list-mode: lax
+          deny:
+            - pkg: modernc.org/sqlite
+              desc: only hub/internal/store/sqlite uses the SQLite driver; go through core.Store (ADR-0005 §1)
         store:
           files:
             - "**/hub/internal/store/**"
@@ -91,6 +100,8 @@ linters:
         transport:
           files:
             - "**/hub/internal/transport/**"
+            # Tests run the API on the SQLite store, as cmd wires it (ADR-0005 §9).
+            - "!$test"
           list-mode: lax
           deny:
             - pkg: github.com/koopla-dev/koopla/hub/internal/store
