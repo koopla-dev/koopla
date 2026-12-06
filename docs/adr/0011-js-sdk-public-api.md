@@ -140,11 +140,13 @@ export interface Logger {
 
 export class ActionError extends Error {} // (code, message, data?): §7
 export abstract class KooplaError extends Error {} // and its subclasses: §7
-export type { Json, JsonObject, EventReceipt, Problem };
+export type { KooplaErrorCode, Mismatch, Problem, EventReceipt };
 export const VERSION: string;
 ```
 
 `@koopla/sdk/express` exports `expressHandler(app)` (§5).
+
+`Json` and `JsonObject` are not exported: nothing in the API takes or returns one. A handler returns `unknown`, which is sent as JSON, and `ActionError`'s `data` is `unknown` for the same reason.
 
 - **Handlers may return a value or a promise.** The result is sent as JSON, and `undefined` becomes `null`.
 - **`app.event` returns an `Event` handle,** so publishing is typed by the event's schema. `app.publish(name, payload)` is the untyped form the issue names. Both run the same code. TypeScript can't type `app.publish` by name, because `app.event(...)` is a statement, not a chain, and assertion signatures would make every app annotate `const app: App`.
@@ -294,7 +296,7 @@ export function expressHandler(
 - **The event name is the short one,** `order.paid`. The hub adds the app id.
 - **One attempt, no queue in the SDK.** A hub that's down gives `HubUnreachableError`, and the app decides what to do. An in-process queue would lose events on restart and send duplicates after a timeout. Once the hub has accepted an event, delivering it is the hub's job (BORG-397).
 - **The hub checks the event again,** against the version it holds. Its `422 event_invalid` becomes a `PayloadInvalidError` with the hub's problems and the event's `id`, because the hub recorded the event. That happens when the hub has a different version of the manifest than the running code, for example during a deploy.
-- **`EventReceipt` comes from `@koopla/spec/types`,** which BORG-396 generates from `hub-api.schema.json`. If BORG-396 merges with a different shape, the build PR follows it and updates this section.
+- **`EventReceipt` comes from `@koopla/spec/types`,** which BORG-396 generates from `hub-api.schema.json`. Until BORG-396 adds it, `hub.ts` declares the two fields of §2 itself, under `TODO(BORG-396)`. If BORG-396 merges with a different shape, the SDK follows it.
 
 ### 7. Errors
 
@@ -303,7 +305,7 @@ export function expressHandler(
 | Class                   | `code`                | Thrown by                    | When                                                                                                              | Carries                                            |
 | ----------------------- | --------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | `ConfigError`           | `config_invalid`      | `connect`                    | No token; a URL that isn't absolute `http(s)`; no readable `koopla.json`; not an `http` transport                 | `setting`                                          |
-| `DeclarationError`      | `declaration_invalid` | `action`, `event`, `publish` | A duplicate name; declaring after `connect` started; publishing an undeclared event; a schema without `~standard` | `name`                                             |
+| `DeclarationError`      | `declaration_invalid` | `action`, `event`, `publish` | A duplicate name; declaring after `connect` started; publishing an undeclared event; a schema without `~standard` | `declared`, the action's or event's name           |
 | `ManifestInvalidError`  | `manifest_invalid`    | `connect`                    | `koopla.json` fails the spec's checker, locally or as the hub's `422`                                             | `problems`                                         |
 | `ManifestMismatchError` | `manifest_mismatch`   | `connect`                    | `name` isn't `koopla.json`'s `app`, or the declared names differ (§2)                                             | `mismatches: { kind, name, missingFrom }[]`        |
 | `VersionConflictError`  | `version_conflict`    | `connect`                    | The hub's `409`: this version was published with a different document. The message says to bump `version`         | `app`, `version`                                   |
@@ -315,6 +317,7 @@ export function expressHandler(
 | `BodyConsumedError`     | `body_consumed`       | `expressHandler`             | A body parser read the body first (§5)                                                                            | none                                               |
 
 - **The hub's problems map by their `code`,** never by status alone or by text. An unknown code is a `HubError`, so a new hub code never breaks an older SDK.
+- **`DeclarationError` carries `declared`, not `name`,** because `name` is every `Error`'s class name, which callers and loggers read.
 - **`ActionError` is not a `KooplaError`.** Handlers throw it to answer with a JSON-RPC error: `throw new ActionError(4090, "Order already refunded", { orderId })`. Its constructor throws a `RangeError` for a code that isn't an integer, or that sits in -32768 to -32000 and isn't one of the five codes spec §7 lists.
 - **Problems** are `@koopla/spec`'s `Problem` type: the checker's problems as they are, and the code schema's issues as code `schema` (§2).
 
@@ -336,7 +339,7 @@ sdk-js/src/
 └── express.ts          @koopla/sdk/express
 ```
 
-- **Dependencies point inward.** Only `app.ts` imports `hub.ts`, `serve.ts` and `manifest.ts`, and they don't import each other's internals. `express.ts` imports only the `App` type. `index.ts` re-exports and holds no logic.
+- **Dependencies point inward.** Only `app.ts` imports `hub.ts`, `serve.ts` and `manifest.ts`, and they don't import each other's internals; `serve.ts` uses only the `Contract` type from `manifest.ts`. `express.ts` imports the `App` type, the body limit from `serve.ts` and `BodyConsumedError`. `index.ts` re-exports and holds no logic.
 - **Runtime dependencies:**
   - `@koopla/spec`, for `validate`, `callsig` and `types`. It moves from `devDependencies` to `dependencies`.
   - `@standard-schema/spec`, types only, MIT.
@@ -367,6 +370,7 @@ Tests come first, as in ADR-0005 §9. Integration tests run against a fake hub i
 | `config`      | Each setting: option over environment over default. No `process`. A bad URL. A missing token fails on connect, not in `koopla()`                                                                                                                                                                                                                                                                                   |
 | `manifest`    | The manifest fixtures. A missing file; a `koopla.yaml` only; a non-`http` transport. `name` against `app`. Each kind of name mismatch. `url` replaces `transport.url` and changes nothing else                                                                                                                                                                                                                     |
 | `schema`      | A minimal hand-written Standard Schema, sync and async. Issues with nested and numeric paths become pointers. A real Zod 4 schema: types (with `expectTypeOf`) and a transform                                                                                                                                                                                                                                     |
+| `replay`      | The 10-minute window and the capacity, dropping the oldest                                                                                                                                                                                                                                                                                                                                                         |
 | `serve`       | Every row of §5, including the `Allow` header, a body of exactly 1 MiB and one byte more, each `VerifyCode`, a refetch on an unknown key (and not twice within a minute), a replay, and an expired replay entry. `ActionError` codes, including a `RangeError` for reserved ones. A thrown `Error` whose message isn't sent. `undefined` → `null`. An invalid output sent with one warning, and no body in any log |
 | `hub`         | Each problem code → its class. An unknown code → `HubError`. A timeout, a refused connection, a `502` with HTML                                                                                                                                                                                                                                                                                                    |
 | `app`         | `connect()`: the steps in order, single flight, idempotent, a failed attempt retried by the next call, lazy connection from `fetch` and `publish`. The heartbeat every 30 s, and on `401` and `404`. `close()`. `DeclarationError` for each case. `publish`: both checks, nothing sent on failure, the answer returned                                                                                             |
