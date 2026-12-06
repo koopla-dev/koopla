@@ -4,20 +4,26 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/koopla-dev/koopla/hub/internal/core"
 	"github.com/koopla-dev/koopla/hub/internal/domain"
+	"github.com/koopla-dev/koopla/hub/internal/store/sqlite"
+	"github.com/koopla-dev/koopla/spec"
 	"github.com/koopla-dev/koopla/spec/callsig"
 )
 
@@ -383,4 +389,117 @@ func TestCallKeyKeptAcrossStarts(t *testing.T) {
 	if _, _, again := second.fetch(t, "/api/v1/call-keys", first.token); again != keys {
 		t.Errorf("the second start serves other keys:\n%s\nwant\n%s", again, keys)
 	}
+}
+
+// TestShutdownDrainsCalls: a call the dispatcher has in flight when the hub
+// stops gets to finish, and its delivery is recorded before the store
+// closes (ADR-0013 §7).
+func TestShutdownDrainsCalls(t *testing.T) {
+	t.Parallel()
+	db := filepath.Join(t.TempDir(), "hub.db")
+	h := start(t, db)
+
+	arrived := make(chan struct{})
+	var once sync.Once
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID string `json:"id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		once.Do(func() { close(arrived) })
+		time.Sleep(300 * time.Millisecond) // the hub stops meanwhile
+		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":"`+req.ID+`","result":{"id":"INV-1","status":"sent"}}`)
+	}))
+	defer app.Close()
+
+	shop, err := fs.ReadFile(spec.Fixtures, "manifests/valid/shop.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shopToken := h.pair(t, string(shop))
+	h.pair(t, `{"koopla":"0.1","app":"invoicer","version":"1.0.0","transport":{"kind":"http","url":"`+app.URL+`"},
+		"actions":{"create_invoice":{"input":{"type":"object"},"output":{"type":"object"}}}}`)
+	rules := `{"commit":"main@4f2a91c","rules":[{"source":"rules/invoice-on-order.yaml",
+		"rule":{"rule":"invoice-on-order","on":"shop.order.paid","call":"invoicer.create_invoice"}}]}`
+	if status, body := h.call(t, http.MethodPut, "/api/v1/rules", h.token, rules); status != http.StatusOK {
+		t.Fatalf("apply: %d %s", status, body)
+	}
+	event := `{"event":"order.paid","payload":{"order":{"id":"ord_1","lines":[{"sku":"A","quantity":1}]},
+		"customer":{"email":"ana@example.com"},"total":129.9,"currency":"EUR"}}`
+	status, body := h.call(t, http.MethodPost, "/api/v1/apps/shop/events", shopToken, event)
+	if status != http.StatusAccepted {
+		t.Fatalf("publish: %d %s", status, body)
+	}
+	var receipt struct {
+		ID domain.EventID `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(body), &receipt); err != nil {
+		t.Fatal(err)
+	}
+
+	<-arrived
+	h.stop(t)
+
+	store, err := sqlite.Open(t.Context(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	err = store.View(t.Context(), func(tx core.ReadTx) error {
+		_, ds, err := tx.Event(t.Context(), receipt.ID)
+		if err == nil && (len(ds) != 1 || ds[0].State != domain.DeliveryDelivered) {
+			t.Errorf("deliveries after the stop = %+v, want one delivered: the drain let the call finish", ds)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// pair pairs manifest with a new pairing code, and returns the app's token.
+func (h *runningHub) pair(t *testing.T, manifest string) string {
+	t.Helper()
+	status, body := h.call(t, http.MethodPost, "/api/v1/pairing-codes", h.token, `{}`)
+	var code struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal([]byte(body), &code); err != nil || status != http.StatusCreated {
+		t.Fatalf("create a pairing code: %d %s", status, body)
+	}
+	status, body = h.call(t, http.MethodPost, "/api/v1/pairings", "", `{"code":"`+code.Code+`","manifest":`+manifest+`}`)
+	var paired struct {
+		Secret string `json:"secret"`
+	}
+	if err := json.Unmarshal([]byte(body), &paired); err != nil || status != http.StatusCreated {
+		t.Fatalf("pair: %d %s", status, body)
+	}
+	return paired.Secret
+}
+
+// call sends body to path, and returns the status and the response body.
+func (h *runningHub) call(t *testing.T, method, path, token, body string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, h.base+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, string(raw)
 }

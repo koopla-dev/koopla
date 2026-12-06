@@ -259,9 +259,10 @@ func (d *Dispatcher) send(ctx, work context.Context, p domain.Delivery) error {
 		return err
 	}
 	n := p.Attempts + 1
-	// Stopping: claim nothing more.
-	if ctx.Err() != nil {
-		return nil
+	select {
+	case <-ctx.Done():
+		return nil // stopping: claim nothing more
+	default:
 	}
 	var claimed bool
 	err = d.store.Update(work, func(tx Tx) error {
@@ -270,7 +271,9 @@ func (d *Dispatcher) send(ctx, work context.Context, p domain.Delivery) error {
 		return err
 	})
 	if err != nil || !claimed {
-		// Not claimed: something else moved it, such as the expiry.
+		// Not claimed: something else moved it, such as the expiry, or
+		// its app became unreachable or has its probe in flight since the
+		// read. The next look reads it again.
 		return err
 	}
 

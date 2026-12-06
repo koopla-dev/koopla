@@ -175,7 +175,9 @@ func retried(rec *CallRecord, idempotent bool) bool {
 		return true
 	case CallTimeout, CallBadResponse, CallInterrupted:
 		return idempotent
-	default: // ok, output_invalid, input_invalid and refused
+	case CallOK, CallOutputInvalid, CallInputInvalid, CallRefused:
+		return false
+	default:
 		return false
 	}
 }

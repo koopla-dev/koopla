@@ -142,7 +142,7 @@ The reasons behind the table:
 - **An answered error is retried, whatever the flag.** The app answered, so it knows the action failed, and the `id` tells it the retry is the same call. Only the four codes spec §7 forbids are final, so an app whose input is wrong answers -32602 and isn't called again. A "don't retry" signal for the app's own codes can be added to spec §7 later without breaking anything.
 - **A status other than `200` is retried, whatever the flag,** because spec §7 says the app didn't take the call. That covers a PaaS edge's `502` or `503` while an app is down, and the SDK's `503 not_connected`. An app behind a proxy that can time out after forwarding the request should be idempotent.
 - **A contract failure is never retried.** The action ran, and the same version gives the same shape again. P2 pauses the rule (BORG-408).
-- **`idempotent` is read from the manifest the attempt runs against.** The dispatcher reads the app's current manifest in the same `View` that reads the rule, through the contract cache `Calls` keeps (ADR-0009 §3), and decodes `Action.Idempotent` (ADR-0009 §3 left it for this issue). A publish between that read and the attempt can change the flag; the next attempt reads it again.
+- **`idempotent` is read from the manifest the attempt runs against.** The dispatcher reads the app's current manifest in the same `View` that reads the rule. The store already decodes it, `Action.Idempotent` included (ADR-0009 §3 left it for this issue), so no contract is compiled. A publish between that read and the attempt can change the flag; the next attempt reads it again.
 
 ### 4. Backoff, and where attempts are set
 
@@ -193,8 +193,8 @@ Presence (online for 90 seconds after contact) stays what the dashboard shows. I
 **How a reconnect wakes the dispatcher:**
 
 - `core.NewRegistry` takes a `wake func()`, as `NewEvents` already does. `Heartbeat` and `Publish` call it after their commit when the app was unreachable before it. `cmd` passes the dispatcher's `Notify`.
-- An event already wakes it (ADR-0010 §2), and an answered call ends a send, which wakes it too.
-- The 5-second tick catches anything else.
+- An event wakes it when it has a pending delivery (ADR-0010 §2), and also when it makes its unreachable app reachable. An answered call ends a send, which wakes it too.
+- The 5-second tick catches anything else, such as an app that pairs again.
 
 **An app that never contacts the hub** except by answering calls, and gets no new deliveries, keeps its held retries until the expiry. Spec §7 gains a SHOULD for heartbeats (§8), and the SDK already sends them.
 
@@ -202,7 +202,7 @@ Presence (online for 90 seconds after contact) stays what the dashboard shows. I
 
 - It bounds the queue for an app that never comes back. Without it, retention would keep that app's events for good (ADR-0010 §8).
 - 72 hours covers a weekend, with four of the seven retention days left to see and replay the dead letter.
-- The dispatcher expires up to 100 deliveries on each tick, in one `Update`.
+- The dispatcher expires up to 100 deliveries in one `Update`, at most once every 5 seconds of the hub's clock.
 - `sending` deliveries never expire. They finish first.
 
 ### 6. The idempotency key
@@ -245,15 +245,14 @@ func (d *Dispatcher) Run(ctx context.Context, drain time.Duration)
 
 **Each look (`fill`)** reads, in one `View`:
 
-- **due deliveries:** `pending`, `due_at` reached, and not held (§5), earliest `due_at` first, then oldest event
+- **due deliveries:** `pending`, `due_at` reached, and not held (§5), earliest `due_at` first, then oldest event. For an unreachable app the store returns only its probe: its first attempt due earliest, and none while one of its deliveries is `sending` (§9). Second attempts to an unreachable app never reach the dispatcher.
 - **orphans:** `sending` deliveries this process isn't sending (below)
-- for each, whether its app is unreachable
 
-It then fills the free workers. It skips deliveries already in flight, deliveries in hub backoff (below), and second attempts to an unreachable app (§5). **It must read past what it skips,** so a skipped delivery never hides a sendable one behind it.
+It then fills the free workers, orphans first. It skips deliveries a worker already has and deliveries in hub backoff (below). **It reads past what it skips:** it asks for as many rows as it has workers plus deliveries in hub backoff, so a skipped delivery never hides a sendable one behind it.
 
 **Claim and crash.** Each attempt is claimed before it is sent:
 
-1. **Claim.** One `Update` moves the delivery from `pending` with `attempts = n − 1` to `sending` with `attempts = n`. If no row matches, something else moved it, such as the expiry, and the worker stops.
+1. **Claim.** One `Update` moves the delivery from `pending` with `attempts = n − 1` to `sending` with `attempts = n`. The claim also checks the hold and the one probe of §5 again: while the app is unreachable it claims only a first attempt, and only when none of the app's deliveries is `sending`. `fill`'s read can be older than another worker's claim, and a newer event can become the earliest first attempt, so the read alone would let two probes out at once. If no row matches, something else moved it, such as the expiry, or the hold applies, and the worker stops. The next look reads the delivery again.
 2. **Send** through `Calls.Call` with `Meta.Attempt = n`. Its own `Update` records the attempt and marks the app seen or unreached.
 3. **Next state.** One `Update` moves the delivery from `sending` at `n` to what `NextState` says.
 
@@ -270,7 +269,7 @@ Claiming first gives these guarantees:
 - A hub error before the claim leaves the delivery as it was and puts it in **hub backoff**. That includes a store read that fails, a rule that won't decode, or a claim `Update` that fails.
 - **An error from `Calls.Call` says whether anything was sent.** `Call` wraps the errors it returns before the request goes out, including a failed `Update` for a `refused` or `input_invalid` record, in `domain.ErrNotSent`. The dispatcher then undoes the claim (`sending` at `n` back to `pending` at `n − 1`) and backs off: no attempt is spent, because the app saw nothing.
 - Any other error after the claim leaves an orphan, and resolving it waits for the backoff. So does an undo that fails.
-- **Hub backoff** is `min(1 s × 2^(k−1), 5 min)`, where `k` counts that delivery's hub failures in a row. It is kept in memory, keyed by call id, and cleared when the delivery leaves `pending` or `sending`.
+- **Hub backoff** is `min(1 s × 2^(k−1), 5 min)`, where `k` counts that delivery's hub failures in a row. It is kept in memory, keyed by call id, and cleared when a worker ends without a hub error, or when the delivery expires.
 - It spends no attempts. The app did nothing wrong.
 - It is in memory because the store may be what is failing, so a write to it could fail too. A restart forgets it, and the next look tries again.
 - It is per delivery, not dispatcher-wide, so one undecodable rule doesn't stall every other delivery.
@@ -320,7 +319,7 @@ CREATE TABLE deliveries_new (
   reason   TEXT    CHECK (reason IN ('mapping_error', 'not_retryable', 'attempts_exhausted',
                                      'outcome_unknown', 'expired')),
   CHECK ((params IS NULL) = (problems IS NOT NULL)),
-  CHECK (problems IS NULL OR reason = 'mapping_error'),
+  CHECK (problems IS NULL OR reason IS 'mapping_error'),  -- IS: a NULL reason must fail it
   CHECK ((state = 'pending') = (due_at IS NOT NULL)),
   CHECK ((state = 'failed') = (reason IS NOT NULL)),
   CHECK (state NOT IN ('sending', 'delivered') OR attempts >= 1),
@@ -331,20 +330,20 @@ CREATE TABLE deliveries_new (
 
 **Copying the old rows:**
 
-| Column     | From                                                                                                              |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| `app`      | the rule's `call`, up to the dot: `json_extract(rules.document, '$.call')`                                        |
-| `attempts` | the highest `attempt` in `calls` for the delivery's call, or 0                                                    |
-| `state`    | `pending` stays `pending`. `done` becomes `delivered` when that attempt's outcome is `ok`, and `failed` otherwise |
-| `reason`   | `mapping_error` when `problems` is set. Otherwise `attempts_exhausted`, because BORG-396 allowed one attempt      |
-| `due_at`   | the event's `received_at`, for `pending`                                                                          |
+| Column     | From                                                                                                                                                                                                                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app`      | the rule's `call`, up to the dot: `json_extract(rules.document, '$.call')`                                                                                                                                                                                                                                                           |
+| `attempts` | the highest `attempt` in `calls` for the delivery's call, or 0                                                                                                                                                                                                                                                                       |
+| `state`    | `pending` with no record stays `pending`. `pending` with a record is a hub that stopped between recording the attempt and setting the state, so it becomes `sending` at that attempt: an orphan the dispatcher resolves from the record (§7). `done` becomes `delivered` when that attempt's outcome is `ok`, and `failed` otherwise |
+| `reason`   | `mapping_error` when `problems` is set. Otherwise `attempts_exhausted`, because BORG-396 allowed one attempt                                                                                                                                                                                                                         |
+| `due_at`   | the event's `received_at`, for `pending`                                                                                                                                                                                                                                                                                             |
 
 **Indexes:**
 
-- `deliveries_due ON deliveries (due_at, event) WHERE state = 'pending'` replaces `deliveries_pending`.
-- `deliveries_sending ON deliveries (call) WHERE state = 'sending'` finds orphans.
-- `deliveries_by_app ON deliveries (app, attempts) WHERE state = 'pending'` finds an app's held deliveries and first attempts.
-- Held deliveries must not be scanned on every look. With many queued for one app, the query has to reach the reachable rest through an index. The store tests check the plan.
+- `deliveries_due ON deliveries (app, due_at) WHERE state = 'pending'` replaces `deliveries_pending`. It finds a reachable app's due deliveries.
+- `deliveries_first ON deliveries (app, due_at) WHERE state = 'pending' AND attempts = 0` finds an unreachable app's probe.
+- `deliveries_sending ON deliveries (app) WHERE state = 'sending'` finds orphans, and whether an app has an attempt in flight.
+- Held deliveries are never scanned. `DueDeliveries` keeps `apps` as the outer loop (`CROSS JOIN`) and reaches each app's deliveries through the two partial indexes, so however many are queued for an unreachable app, the query reads only its probe. The store test checks the plan.
 
 **Retention** (ADR-0010 §8) keeps every event with a `pending` or `sending` delivery. Expiry fails the rest after 72 hours, so retention can delete them four days later.
 
@@ -352,17 +351,18 @@ CREATE TABLE deliveries_new (
 
 ```go
 // ReadTx
-DueDeliveries(ctx context.Context, now time.Time, limit int) ([]domain.DueDelivery, error) // replaces PendingDeliveries
-SendingDeliveries(ctx context.Context, limit int) ([]domain.Delivery, error)                // orphan candidates
+DueDeliveries(ctx context.Context, now time.Time, limit int) ([]domain.Delivery, error) // replaces PendingDeliveries
+SendingDeliveries(ctx context.Context, limit int) ([]domain.Delivery, error)            // orphan candidates
 
 // Tx
-ClaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error)   // pending at attempt−1 → sending at attempt
-UnclaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error) // sending at attempt → pending at attempt−1
+ClaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error)                     // pending at attempt−1 → sending at attempt
+UnclaimDelivery(ctx context.Context, call domain.CallID, attempt int, dueAt time.Time) (bool, error) // sending at attempt → pending at attempt−1, due at dueAt
 SetDelivery(ctx context.Context, call domain.CallID, attempt int, next domain.Delivery) (bool, error) // from sending at attempt
-ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) error
+ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.CallID, error)  // returns what it expired
 ```
 
-- `domain.DueDelivery` is a `Delivery` with `AppUnreachable bool`.
+- `DueDeliveries` returns plain deliveries: the store applies the hold and the one-probe rule itself (§7), so the dispatcher needs no `AppUnreachable` flag.
+- `UnclaimDelivery` takes the `due_at` to restore, because `sending` stores none. `ExpireDeliveries` returns the calls it expired, so the dispatcher can drop their hub backoff.
 - `SetDeliveryState` goes.
 - `PutApp` and `App` carry `UnreachedAt`.
 - `Event` returns the new fields, which is what BORG-405 reads.
@@ -383,10 +383,10 @@ Tests come first, as in ADR-0005 §9:
 | Package          | Tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `domain`         | `Backoff` at each attempt with `r` 0 and near 1, and the cap. `NextState` for every row of §3, with and without `idempotent`, at the last attempt and before it, and with no record. `Unreachable` before, at and after `LastSeen`. `NewCallID` is 37 characters and passes `validate.Call` in a request. `Action.Idempotent` decoded, `false` when absent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `store/sqlite`   | Migrating a database created by `0005` with a pending delivery, a delivered one, a failed call and a failed map. Every new `CHECK`. A claim or set that expects the wrong state or attempt changes nothing. `DueDeliveries` leaves out held deliveries, keeps first attempts to an unreachable app, and orders by `due_at`. Its plan uses the indexes. Expiry keeps to its limit and skips `sending`. Retention skips `sending`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `store/sqlite`   | Migrating a database created by `0005` with a pending delivery, a delivered one, a failed call and a failed map. Every new `CHECK`. A claim or set that expects the wrong state or attempt changes nothing. A claim keeps the hold and the one probe. `DueDeliveries` leaves out held deliveries, keeps first attempts to an unreachable app, and orders by `due_at`. Its plan reaches deliveries only through the indexes, so held ones are never scanned. Expiry keeps to its limit and skips `sending`. Retention skips `sending`                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `core`           | On SQLite in `t.TempDir()`, with a fake clock, a fixed `random` and a fake `Caller`. Each retryable outcome is sent again with the next `meta.attempt` after its backoff, and not before. Each final outcome fails with its reason. Attempts stop at `retry.attempts` from the delivery's revision, not the active one. A `timeout` on an idempotent action is retried, and on another one fails. An unreachable app: its retries are held and spend nothing, its first attempts go one at a time, and one heartbeat releases everything and wakes the dispatcher. 100 first attempts to an unreachable app don't hold up a reachable app's delivery. Expiry at 72 hours. Orphans with a record and without one. A store that fails, and a rule that won't decode, back off at 1 s, 2 s, 4 s, spend no attempts, and never loop (the fake store counts reads). A stop drains, then interrupts. `Calls` sets `UnreachedAt` only for `unreachable` and `timeout`, and never moves it back |
 | end to end       | In `transport/jsonrpc` (package `jsonrpc_test`), as in ADR-0010: `core` on SQLite with the real adapter and `httptest` apps. **Offline:** the invoicer's server is closed, an event is published, the first attempt fails as `unreachable`, the clock moves past every backoff and nothing more is sent, then the server starts again, the app sends a heartbeat, and the call arrives with `meta.attempt` 2 and the same `id` and `webhook-id`. **Restart:** pending and `sending` deliveries in a database are all delivered by a new dispatcher on the same file, with no `(id, attempt)` sent twice                                                                                                                                                                                                                                                                                                                                                                                 |
-| `cmd/koopla-hub` | The drain reaches `Run`. The Registry's wake is the dispatcher's `Notify`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `cmd/koopla-hub` | The drain reaches `Run`: a call in flight when the hub stops is answered and recorded. The Registry's wake is tested in `core` and end to end, because with the real clock a retry is 30 seconds away                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 The two end-to-end tests prove the first two "done when" items, and the hub-failure test in `core` proves the third.
 

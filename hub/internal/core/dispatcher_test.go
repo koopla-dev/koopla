@@ -49,11 +49,12 @@ func (h *ruleHub) waitFor(t *testing.T, id domain.EventID, what string, cond fun
 	return d
 }
 
-// retrying waits until the event's delivery is pending at attempts.
-func (h *ruleHub) retrying(t *testing.T, id domain.EventID, attempts int) domain.Delivery {
+// afterFirst waits until the event's delivery is pending after its first
+// attempt: retrying, or held.
+func (h *ruleHub) afterFirst(t *testing.T, id domain.EventID) domain.Delivery {
 	t.Helper()
-	return h.waitFor(t, id, fmt.Sprintf("pending at attempt %d", attempts), func(d domain.Delivery) bool {
-		return d.State == domain.DeliveryPending && d.Attempts == attempts
+	return h.waitFor(t, id, "pending after attempt 1", func(d domain.Delivery) bool {
+		return d.State == domain.DeliveryPending && d.Attempts == 1
 	})
 }
 
@@ -222,7 +223,7 @@ func TestDispatcherRetries(t *testing.T) {
 			h.run(t)
 
 			id := h.publishOrderPaid(t).ID
-			d := h.retrying(t, id, 1)
+			d := h.afterFirst(t, id)
 			first := h.records(t, d.Call)
 			if len(first) != 1 {
 				t.Fatalf("records = %+v, want attempt 1", first)
@@ -315,7 +316,7 @@ func TestDispatcherAttemptsComeFromTheDeliverysRevision(t *testing.T) {
 	h.run(t)
 
 	id := h.publishOrderPaid(t).ID
-	d := h.retrying(t, id, 1)
+	d := h.afterFirst(t, id)
 	h.apply(t, quickstartRule) // 5 attempts from now on
 	h.clock.Advance(d.DueAt.Sub(h.clock.Now()))
 	h.dispatcher.Notify()
@@ -346,7 +347,11 @@ func TestDispatcherHoldsAnUnreachableAppsCalls(t *testing.T) {
 	h.caller.serveWith(func(_ context.Context, req domain.CallRequest) (domain.Answer, error) {
 		n := inFlight.Add(1)
 		defer inFlight.Add(-1)
-		for seen := maxSeen.Load(); n > seen && !maxSeen.CompareAndSwap(seen, n); seen = maxSeen.Load() {
+		for {
+			seen := maxSeen.Load()
+			if n <= seen || maxSeen.CompareAndSwap(seen, n) {
+				break
+			}
 		}
 		if !down.Load() {
 			return ok(req), nil
@@ -360,13 +365,13 @@ func TestDispatcherHoldsAnUnreachableAppsCalls(t *testing.T) {
 
 	// The first attempt finds the invoicer unreachable.
 	ids := []domain.EventID{h.publishOrderPaid(t).ID}
-	h.retrying(t, ids[0], 1)
+	h.afterFirst(t, ids[0])
 	maxSeen.Store(0)
 	for range 3 {
 		ids = append(ids, h.publishOrderPaid(t).ID)
 	}
 	for _, id := range ids {
-		h.retrying(t, id, 1)
+		h.afterFirst(t, id)
 	}
 	if n := maxSeen.Load(); n != 1 {
 		t.Errorf("%d attempts were in flight at once to the unreachable app, want 1", n)
@@ -379,7 +384,7 @@ func TestDispatcherHoldsAnUnreachableAppsCalls(t *testing.T) {
 		t.Fatalf("sent %d calls, want the 4 first attempts only", n)
 	}
 	for _, id := range ids {
-		if d := h.retrying(t, id, 1); d.State != domain.DeliveryPending {
+		if d := h.afterFirst(t, id); d.State != domain.DeliveryPending {
 			t.Errorf("held delivery = %+v", d)
 		}
 	}
@@ -426,7 +431,7 @@ func TestDispatcherProbesDontHoldUpOtherApps(t *testing.T) {
 	h.run(t)
 	defer close(release)
 
-	h.retrying(t, h.publishOrderPaid(t).ID, 1) // the invoicer is unreachable
+	h.afterFirst(t, h.publishOrderPaid(t).ID) // the invoicer is unreachable
 	for range 100 {
 		h.publishOrderPaid(t)
 	}
@@ -459,11 +464,11 @@ func TestDispatcherExpires(t *testing.T) {
 	h.run(t)
 
 	id := h.publishOrderPaid(t).ID
-	h.retrying(t, id, 1)
+	h.afterFirst(t, id)
 	// Expiry runs at most once each 5 seconds of the hub's clock.
 	h.clock.Advance(domain.DeliveryExpiry - 10*time.Second)
 	h.quiet()
-	h.retrying(t, id, 1)
+	h.afterFirst(t, id)
 
 	h.clock.Advance(10*time.Second + time.Millisecond)
 	h.dispatcher.Notify()
@@ -535,7 +540,7 @@ func TestDispatcherResolvesOrphans(t *testing.T) {
 		h.addRecord(t, d, domain.CallUnreachable)
 
 		h.run(t)
-		got := h.retrying(t, d.Event, 1)
+		got := h.afterFirst(t, d.Event)
 		if want := h.clock.Now().Add(domain.Backoff(1, 0)); !got.DueAt.Equal(want) {
 			t.Errorf("due %s, want %s", got.DueAt, want)
 		}
@@ -569,7 +574,7 @@ func TestDispatcherResolvesOrphans(t *testing.T) {
 		d := h.claimed(t)
 
 		h.run(t)
-		h.retrying(t, d.Event, 1)
+		h.afterFirst(t, d.Event)
 		h.clock.Advance(domain.Backoff(1, 0))
 		h.dispatcher.Notify()
 		ds := h.final(t, d.Event)
@@ -772,7 +777,7 @@ func TestDispatcherDrainsOnStop(t *testing.T) {
 		h := newRuleHub(t)
 		h.apply(t, quickstartRule)
 		started, finish := make(chan struct{}), make(chan struct{})
-		h.caller.serveWith(func(ctx context.Context, req domain.CallRequest) (domain.Answer, error) {
+		h.caller.serveWith(func(_ context.Context, req domain.CallRequest) (domain.Answer, error) {
 			close(started)
 			<-finish
 			return ok(req), nil
