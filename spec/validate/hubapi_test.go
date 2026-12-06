@@ -9,6 +9,13 @@ import (
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
+const (
+	okToken = `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a",
+		"scopes": ["actions:serve", "contracts:publish", "events:publish"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`
+	okCode = `"id": "pc_4be27a10c9d3e865", "scopes": ["actions:serve"],
+		"createdAt": "2026-12-06T15:20:15.091Z", "expiresAt": "2026-12-06T15:30:15.091Z"`
+)
+
 const okHub = `{"name": "hub.local", "version": "0.1.0", "health": {"status": "ok", "checks": [{"name": "store", "status": "ok"}]}}`
 
 func TestHubAPIAcceptsEachBody(t *testing.T) {
@@ -20,6 +27,16 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 			{"name": "store", "status": "failing", "detail": "The database can't be read.", "since": "2026-12-06T14:27:46.120Z"}]}}`},
 		{def: "StreamMessage", doc: `{"type": "hub", "hub": ` + okHub + `}`},
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["apps"]}`},
+		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["tokens", "pairing-codes"]}`},
+		{def: "TokenList", doc: `{"tokens": []}`},
+		{def: "TokenList", doc: `{"tokens": [` + okToken + `]}`},
+		{def: "Token", doc: `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a",
+			"scopes": ["actions:call:notes"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": "2026-12-06T15:22:00.000Z"}`},
+		{def: "PairingCode", doc: `{` + okCode + `, "code": "KPL-7Q4-M2X", "status": "active"}`},
+		{def: "PairingCode", doc: `{` + okCode + `, "status": "active"}`},
+		{def: "PairingCode", doc: `{` + okCode + `, "status": "expired"}`},
+		{def: "PairingCode", doc: `{` + okCode + `, "status": "used",
+			"usedAt": "2026-12-06T15:21:40.502Z", "app": "shop", "tokenId": "tok_5d1c0b7e9a2f4c11"}`},
 		{def: "AppList", doc: `{"apps": []}`},
 		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/not-found", "title": "Not found", "status": 404, "detail": "No.", "code": "not_found"}`},
 	} {
@@ -52,6 +69,33 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			name: "unknown topic",
 			def:  "StreamMessage",
 			doc:  `{"type": "invalidate", "topics": ["rulez"]}`,
+		},
+		{
+			name: "a used code without its token",
+			def:  "PairingCode",
+			doc:  `{` + okCode + `, "status": "used", "usedAt": "2026-12-06T15:21:40.502Z", "app": "shop"}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'tokenId'"}},
+		},
+		{
+			name: "an active code that names an app",
+			def:  "PairingCode",
+			doc:  `{` + okCode + `, "status": "active", "app": "shop"}`,
+		},
+		{
+			name: "a code in another format",
+			def:  "PairingCode",
+			doc:  `{` + okCode + `, "status": "active", "code": "KPL-OOO-111"}`,
+		},
+		{
+			name: "a token without lastUsedAt",
+			def:  "Token",
+			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z"}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'lastUsedAt'"}},
+		},
+		{
+			name: "a token that shows its secret",
+			def:  "Token",
+			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a2c0000", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`,
 		},
 		{
 			name: "unknown message type",
