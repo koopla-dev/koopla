@@ -3,7 +3,7 @@
 --- stderr
 error Something went wrong inside koopla
       why: Cannot read properties of undefined (reading 'name')
-      try: run it again with: KOOPLA_DEBUG=1
+      try: run it again with: KOOPLA_DEBUG=1 koopla error-internal
       try: report it: https://github.com/koopla-dev/koopla/issues
       code: E-INTERNAL  docs: https://koopla.dev/docs/errors/internal
 

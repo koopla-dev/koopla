@@ -1,6 +1,6 @@
 // Help is generated from the registry and the flag specs, never written by
 // hand, and printed with the same blocks as everything else (ADR-0006 §4).
-import { t, type Row, type Text, type Ui } from "../kit/index.js";
+import { plainText, t, type Row, type Text, type Ui } from "../kit/index.js";
 import {
   groups,
   nameOf,
@@ -15,6 +15,8 @@ import { globalFlags } from "./route.js";
 export const TAGLINE = "wire your apps together";
 /** The command column of koopla --help, as on the artboard. */
 const HELP_COLUMN = 17;
+/** The gap after the widest flag, as sections use. */
+const FLAG_GAP = 4;
 
 const titles: Readonly<Record<Group, string>> = {
   start: "Start",
@@ -83,16 +85,23 @@ export function commandHelp(ui: Ui, command: Command): Result {
       })),
     );
   }
+  // Options and Global options share one description column.
+  const flagColumn =
+    Math.max(
+      ...Object.entries({ ...command.flags, ...globalFlags }).map(
+        ([flag, spec]) => plainText(flagLabel(flag, spec)).length,
+      ),
+    ) + FLAG_GAP;
   const flagRows = (specs: FlagSpecs): Row[] =>
     Object.entries(specs).map(([flag, spec]) => ({
       cells: [flagLabel(flag, spec), t.detail(spec.help)],
     }));
   if (Object.keys(command.flags).length > 0) {
     ui.blank();
-    ui.section("Options", flagRows(command.flags));
+    ui.section("Options", flagRows(command.flags), { column: flagColumn });
   }
   ui.blank();
-  ui.section("Global options", flagRows(globalFlags));
+  ui.section("Global options", flagRows(globalFlags), { column: flagColumn });
   ui.blank();
   ui.section(null, [{ cells: [["Docs ", t.link(docs)]] }]);
   return {

@@ -45,12 +45,22 @@ export function errorJson(error: CliError): JsonObject {
     code: error.code,
     message: jsonText(error.title),
     ...(error.why === undefined ? {} : { why: jsonText(error.why) }),
-    try: error.tries.map((attempt) => ({
-      label: jsonText(attempt.label),
-      ...(attempt.command === undefined
-        ? {}
-        : { command: plainText(attempt.command) }),
-    })),
+    try: [
+      ...(error.suggestion === undefined
+        ? []
+        : [
+            {
+              label: error.suggestion.label,
+              command: plainText(error.suggestion.command),
+            },
+          ]),
+      ...error.tries.map((attempt) => ({
+        label: jsonText(attempt.label),
+        ...(attempt.command === undefined
+          ? {}
+          : { command: plainText(attempt.command) }),
+      })),
+    ],
     docs: docsUrl(error.code),
     ...error.details,
   };

@@ -4,7 +4,13 @@ import stringWidth from "string-width";
 import type { PlainMode, PrettyMode } from "./mode.js";
 import { paint, roleColor, type Color } from "./style.js";
 import { marks, symbols, type SymbolLook } from "./symbols.js";
-import { itemsOf, type Span, type SymbolName, type Text } from "./text.js";
+import {
+  itemsOf,
+  kooplaLine,
+  type Span,
+  type SymbolName,
+  type Text,
+} from "./text.js";
 
 /** How a non-JSON stream looks. */
 export interface Look {
@@ -136,7 +142,7 @@ function spanPiece(span: Span, look: Look): Piece {
   const text = escapeData(span.text);
   switch (span.role) {
     case "koopla":
-      return piece(text === "" ? look.runner : `${look.runner} ${text}`, color);
+      return piece(kooplaLine({ ...span, text }, look.runner), color);
     case "link":
       return piece(
         look.pretty ? text.replace(/^https:\/\/(?=koopla\.dev\b)/u, "") : text,

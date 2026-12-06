@@ -1,6 +1,6 @@
 
 {g}›{/} Hub address {d}(found one running on localhost:7400){/} {r}nope{/}
-  {r}✕{/} isn't a URL
+  {r}✕{/} {w}nope{/} isn't a URL
 {g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}https://hub.acme.internal{/}
 {g}✓{/} Using {b}https://hub.acme.internal{/}
 

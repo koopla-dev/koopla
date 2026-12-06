@@ -34,7 +34,7 @@ import {
 } from "./prompt.js";
 import { lookOf, paintPieces, piece, piecesOf, type Look } from "./render.js";
 import { Spinner } from "./spinner.js";
-import { t, type Span, type SymbolName, type Text } from "./text.js";
+import { itemsOf, t, type Span, type SymbolName, type Text } from "./text.js";
 
 export interface Warning {
   readonly code: WarningCode;
@@ -411,7 +411,11 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
             ),
           );
           if (problem === undefined) return value;
-          err.print(lineLines("failed", problem, [], term.look, 2));
+          const what =
+            value === ""
+              ? itemsOf(problem)
+              : [t.subject(value), " ", ...itemsOf(problem)];
+          err.print(lineLines("failed", what, [], term.look, 2));
         }
       });
     },

@@ -3,7 +3,7 @@
 --- stderr
 
   {r}✕{/} {w}Unknown flag --hbu{/}
-    {d}Did you mean {/}{w}--hub{/}{d}?{/}
+    Did you mean {w}--hub{/}?
 
   {d}E-UNKNOWN-FLAG · koopla.dev/docs/errors/unknown-flag{/}
 

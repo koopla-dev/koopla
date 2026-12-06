@@ -86,6 +86,7 @@ export function route(
       { ...globalFlags, ...rootFlags },
       undefined,
       false,
+      argv,
     ).values;
     return flags["version"] === true && flags["help"] !== true
       ? { kind: "version" }
@@ -102,6 +103,7 @@ export function route(
     { ...globalFlags, ...command.flags },
     name,
     true,
+    argv,
   );
   if (values["help"] === true) return { kind: "help", command };
 
@@ -181,6 +183,7 @@ function parse(
   specs: FlagSpecs,
   command: string | undefined,
   allowPositionals: boolean,
+  argv: readonly string[],
 ): Parsed {
   const options: ParseArgsOptionsConfig = Object.fromEntries(
     Object.entries(specs).map(([name, spec]) => [
@@ -201,7 +204,7 @@ function parse(
     });
     return { values, positionals };
   } catch (error) {
-    throw parseError(error, specs, command);
+    throw parseError(error, specs, command, argv);
   }
 }
 
@@ -209,18 +212,28 @@ function parseError(
   error: unknown,
   specs: FlagSpecs,
   command: string | undefined,
+  argv: readonly string[],
 ): Error {
   if (!(error instanceof Error) || !("code" in error))
     return error instanceof Error ? error : new Error(String(error));
   const flag = /'(-{1,2}[^' ]+)/u.exec(error.message)?.[1];
   switch (error.code) {
     case "ERR_PARSE_ARGS_UNKNOWN_OPTION": {
-      const typed = flag ?? "";
+      const typed = (flag ?? "").split("=")[0] ?? "";
       const names = Object.keys(specs).map((name) => `--${name}`);
+      const suggestion = closest(typed, names);
+      // The whole command line again, with the flag corrected.
+      const corrected = argv.map((token) =>
+        token === typed || token.startsWith(`${typed}=`)
+          ? `${suggestion ?? typed}${token.slice(typed.length)}`
+          : token,
+      );
       return new UnknownFlagError(
         typed,
         command,
-        closest(typed.split("=")[0] ?? typed, names),
+        suggestion === undefined
+          ? undefined
+          : { flag: suggestion, argv: corrected },
       );
     }
     case "ERR_PARSE_ARGS_INVALID_OPTION_VALUE": {

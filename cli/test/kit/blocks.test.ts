@@ -179,7 +179,7 @@ describe("result blocks", () => {
         t.subject("hub.local"),
       ]);
       ui.fields([
-        ["scopes", [t.detail("actions:serve"), t.detail("events:publish")]],
+        ["scopes", "actions:serve · events:publish"],
         ["dashboard", t.link("http://localhost:7400/apps/shop")],
         ["description", ""],
       ]);
@@ -362,32 +362,22 @@ describe("prompts", () => {
 });
 
 describe("errors", () => {
-  class ManifestLike extends CliError {
+  class ListedProblems extends CliError {
     readonly code = "E-BAD-ARGUMENT";
   }
 
   it("an error with a list of problems", async () => {
     await show("error-list", () => {
-      throw new ManifestLike({
-        title: [t.subject("koopla.json"), " isn't a valid manifest"],
-        why: "2 problems",
+      throw new ListedProblems({
+        title: "2 flags have invalid values",
         list: [
-          [
-            t.path("/actions/refund/input"),
-            "  $ref names nothing in this manifest",
-          ],
-          [t.path("/events/order.paid"), "  has no payload"],
+          [t.subject("--hub"), "  isn't a URL"],
+          [t.subject("--timeout"), "  isn't a number of seconds"],
         ],
-        tries: [{ label: "check it", command: t.koopla("init", "--check") }],
-        details: {
-          problems: [
-            {
-              code: "unresolved_ref",
-              at: "/actions/refund/input",
-              message: "$ref names nothing in this manifest",
-            },
-          ],
-        },
+        tries: [
+          { label: "see its flags", command: t.koopla("pair", "--help") },
+        ],
+        details: { flags: ["--hub", "--timeout"] },
       });
     });
   });

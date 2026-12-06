@@ -3,8 +3,12 @@
   "error": {
     "code": "E-UNKNOWN-COMMAND",
     "message": "Unknown command \"deploy\"",
-    "why": "Run koopla --help to see every command.",
-    "try": [],
+    "try": [
+      {
+        "label": "see every command",
+        "command": "koopla --help"
+      }
+    ],
     "docs": "https://koopla.dev/docs/errors/unknown-command",
     "input": "deploy"
   },

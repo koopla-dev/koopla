@@ -2,7 +2,7 @@
 (nothing)
 --- stderr
 error Unknown command "deploy"
-      why: Run koopla --help to see every command.
+      try: koopla --help
       code: E-UNKNOWN-COMMAND  docs: https://koopla.dev/docs/errors/unknown-command
 
 [exit 2]

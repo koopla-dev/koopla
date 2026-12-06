@@ -264,11 +264,14 @@ describe("the code catalogue (ADR-0006 §5)", () => {
 
   const errors: readonly CliError[] = [
     new UnknownCommandError("rule apply", "rules apply"),
-    new UnknownFlagError("--hbu", "pair", "--hub"),
+    new UnknownFlagError("--hbu", "pair", {
+      flag: "--hub",
+      argv: ["pair", "--hub"],
+    }),
     new BadArgumentError("--hub", "isn't a URL"),
     new NeedsAnswerError("Hub address", "hub", true),
     new HubUnreachableError("http://localhost:7400", "refused"),
-    new InternalError({ cause: new Error("boom") }),
+    new InternalError({ cause: new Error("boom") }, ["pair"]),
   ];
 
   it("has one error class per catalogued code", () => {

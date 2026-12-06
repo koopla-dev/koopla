@@ -123,7 +123,7 @@ describe("koopla --help and errors", () => {
       [
         "",
         '  {r}✕{/} {w}Unknown command "rule apply"{/}',
-        "    {d}Did you mean {/}{g}koopla rules apply{/}{d}?{/}",
+        "    Did you mean {g}koopla rules apply{/}?",
         "",
         "  {d}E-UNKNOWN-COMMAND · koopla.dev/docs/errors/unknown-command{/}",
         "",
@@ -131,6 +131,24 @@ describe("koopla --help and errors", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  it("the suggestion is the first thing to try in plain mode and JSON", async () => {
+    const piped = await capture(["rule", "apply"], "piped", {
+      commands: p1Commands,
+    });
+    expect(piped.host.text("stderr")).toContain(
+      "      try: koopla rules apply\n",
+    );
+    const json = await capture(["rule", "apply"], "json", {
+      commands: p1Commands,
+    });
+    expect(JSON.parse(json.host.text("stdout"))).toMatchObject({
+      error: {
+        try: [{ label: "did you mean", command: "koopla rules apply" }],
+        suggestion: "rules apply",
+      },
+    });
   });
 
   it("koopla pair can't reach a hub", async () => {

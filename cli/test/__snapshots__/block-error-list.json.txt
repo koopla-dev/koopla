@@ -2,21 +2,17 @@
   "ok": false,
   "error": {
     "code": "E-BAD-ARGUMENT",
-    "message": "koopla.json isn't a valid manifest",
-    "why": "2 problems",
+    "message": "2 flags have invalid values",
     "try": [
       {
-        "label": "check it",
-        "command": "koopla init --check"
+        "label": "see its flags",
+        "command": "koopla pair --help"
       }
     ],
     "docs": "https://koopla.dev/docs/errors/bad-argument",
-    "problems": [
-      {
-        "code": "unresolved_ref",
-        "at": "/actions/refund/input",
-        "message": "$ref names nothing in this manifest"
-      }
+    "flags": [
+      "--hub",
+      "--timeout"
     ]
   },
   "warnings": [],

@@ -31,6 +31,8 @@ export interface Span {
   readonly role: Role | "symbol";
   /** The data, or the symbol's name when the role is "symbol". */
   readonly text: string;
+  /** For a koopla command: environment set before it, "KOOPLA_DEBUG=1". */
+  readonly env?: string;
 }
 
 /** A plain string is body text in the terminal's default foreground. */
@@ -55,6 +57,13 @@ export const t = {
   bad: span("bad"),
   symbol: (name: SymbolName): Span => ({ role: "symbol", text: name }),
 } as const;
+
+/** A koopla span as a command line, with its environment and runner. */
+export function kooplaLine(span: Span, runner: string): string {
+  return [span.env, runner, span.text]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" ");
+}
 
 /** The items of a Text, in order. */
 export function itemsOf(text: Text): readonly (string | Span)[] {

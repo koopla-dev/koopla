@@ -2,7 +2,7 @@
 (nothing)
 --- stderr
 error Unknown command "rule apply"
-      why: Did you mean koopla rules apply?
+      try: koopla rules apply
       code: E-UNKNOWN-COMMAND  docs: https://koopla.dev/docs/errors/unknown-command
 
 [exit 2]

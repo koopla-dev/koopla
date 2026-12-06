@@ -12,10 +12,10 @@
         --dry-run      Show the plan without applying it
 
   Global options
-        --json        Print one JSON object on stdout
-        --no-color    Print words instead of symbols and colour
-    -y, --yes         Answer yes, or the default, to every question
-    -h, --help        Show this help
+        --json         Print one JSON object on stdout
+        --no-color     Print words instead of symbols and colour
+    -y, --yes          Answer yes, or the default, to every question
+    -h, --help         Show this help
 
   Docs https://koopla.dev/docs/cli/rules-apply
 --- stderr

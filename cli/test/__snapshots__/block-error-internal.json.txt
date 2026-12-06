@@ -7,7 +7,7 @@
     "try": [
       {
         "label": "run it again with",
-        "command": "KOOPLA_DEBUG=1"
+        "command": "KOOPLA_DEBUG=1 koopla error-internal --json"
       },
       {
         "label": "report it",

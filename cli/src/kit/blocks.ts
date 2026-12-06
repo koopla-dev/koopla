@@ -276,6 +276,9 @@ export function errorLines(error: CliError, look: Look): string[] {
       paintPieces([indent(WORD_COLUMN), piece(`${label}: `), ...text], look);
     return [
       paintPieces([...head, ...piecesOf(error.title, look)], look),
+      ...(error.suggestion === undefined
+        ? []
+        : [sub("try", piecesOf(error.suggestion.command, look))]),
       ...(error.why === undefined
         ? []
         : [sub("why", piecesOf(error.why, look))]),
@@ -303,6 +306,18 @@ export function errorLines(error: CliError, look: Look): string[] {
       look,
     ),
   ];
+  if (error.suggestion !== undefined) {
+    lines.push(
+      ...fit(
+        {
+          lead: [indent(4)],
+          hang: 4,
+          body: piecesOf(error.suggestion.line, look),
+        },
+        look,
+      ),
+    );
+  }
   if (error.why !== undefined) {
     lines.push(
       ...fit(

@@ -3,8 +3,12 @@
   "error": {
     "code": "E-UNKNOWN-FLAG",
     "message": "Unknown flag --hbu",
-    "why": "Did you mean --hub?",
-    "try": [],
+    "try": [
+      {
+        "label": "did you mean",
+        "command": "koopla rules apply x --hub y --json"
+      }
+    ],
     "docs": "https://koopla.dev/docs/errors/unknown-flag",
     "flag": "--hbu",
     "suggestion": "--hub"

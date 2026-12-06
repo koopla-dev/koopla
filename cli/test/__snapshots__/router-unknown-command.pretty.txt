@@ -1,6 +1,6 @@
 
   {r}✕{/} {w}Unknown command "deploy"{/}
-    {d}Run {/}{g}koopla --help{/}{d} to see every command.{/}
+    Run {g}koopla --help{/} to see every command.
 
   {d}E-UNKNOWN-COMMAND · koopla.dev/docs/errors/unknown-command{/}
 

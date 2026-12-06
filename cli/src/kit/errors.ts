@@ -1,7 +1,7 @@
 // Errors are classes, one per code, and each builds its own copy from facts
 // (ADR-0006 §5). cli.ts is the one place that catches them.
 import { errorCodes, type ErrorCode, type ExitCode } from "./codes.js";
-import { itemsOf, t, type Span, type Text } from "./text.js";
+import { itemsOf, kooplaLine, t, type Span, type Text } from "./text.js";
 
 export type JsonValue =
   | null
@@ -19,9 +19,24 @@ export interface Try {
   readonly command?: Span;
 }
 
+/**
+ * The one thing most likely to fix it, such as a did-you-mean. A terminal
+ * shows its line under the title in the default foreground; plain mode and
+ * JSON give its command first among what to try.
+ */
+export interface Suggestion {
+  /** "Did you mean koopla rules apply?" */
+  readonly line: Text;
+  /** Its label in JSON: "did you mean" */
+  readonly label: string;
+  /** The whole command to run instead. */
+  readonly command: Span;
+}
+
 export interface ErrorParts {
   /** What happened, one line. */
   readonly title: Text;
+  readonly suggestion?: Suggestion;
   /** The likely cause. */
   readonly why?: Text;
   /** Facts under the cause, such as each manifest problem. */
@@ -36,13 +51,14 @@ export interface ErrorParts {
 export function plainText(text: Text): string {
   if (typeof text === "string") return text;
   if ("role" in text)
-    return text.role === "koopla" ? `koopla ${text.text}` : text.text;
+    return text.role === "koopla" ? kooplaLine(text, "koopla") : text.text;
   return text.map(plainText).join("");
 }
 
 export abstract class CliError extends Error {
   abstract readonly code: ErrorCode;
   readonly title: Text;
+  readonly suggestion: Suggestion | undefined;
   readonly why: Text | undefined;
   readonly list: readonly Text[];
   readonly tries: readonly Try[];
@@ -52,6 +68,7 @@ export abstract class CliError extends Error {
     super(plainText(parts.title), options);
     this.name = new.target.name;
     this.title = parts.title;
+    this.suggestion = parts.suggestion;
     this.why = parts.why;
     this.list = parts.list ?? [];
     this.tries = parts.tries ?? [];
@@ -72,12 +89,24 @@ export class UnknownCommandError extends CliError {
   readonly code = "E-UNKNOWN-COMMAND";
   /** input: the words typed; suggestion: the closest command path. */
   constructor(input: string, suggestion?: string) {
+    const command =
+      suggestion === undefined
+        ? t.koopla("--help")
+        : t.koopla(...suggestion.split(" "));
     super({
       title: `Unknown command "${input}"`,
-      why:
+      suggestion:
         suggestion === undefined
-          ? ["Run ", t.koopla("--help"), " to see every command."]
-          : ["Did you mean ", t.koopla(...suggestion.split(" ")), "?"],
+          ? {
+              line: ["Run ", command, " to see every command."],
+              label: "see every command",
+              command,
+            }
+          : {
+              line: ["Did you mean ", command, "?"],
+              label: "did you mean",
+              command,
+            },
       details: suggestion === undefined ? { input } : { input, suggestion },
     });
   }
@@ -85,17 +114,37 @@ export class UnknownCommandError extends CliError {
 
 export class UnknownFlagError extends CliError {
   readonly code = "E-UNKNOWN-FLAG";
-  /** flag: as typed, e.g. "--hbu"; command: the command's path, if any. */
-  constructor(flag: string, command: string | undefined, suggestion?: string) {
-    const help =
-      command === undefined ? ["--help"] : [...command.split(" "), "--help"];
+  /**
+   * flag: as typed, e.g. "--hbu"; command: the command's path, if any;
+   * suggestion: the closest flag, with the whole command line corrected.
+   */
+  constructor(
+    flag: string,
+    command: string | undefined,
+    suggestion?: { readonly flag: string; readonly argv: readonly string[] },
+  ) {
+    const help = t.koopla(
+      ...(command === undefined ? [] : command.split(" ")),
+      "--help",
+    );
     super({
       title: `Unknown flag ${flag}`,
-      why:
+      suggestion:
         suggestion === undefined
-          ? ["Run ", t.koopla(...help), " to see its flags."]
-          : ["Did you mean ", t.subject(suggestion), "?"],
-      details: suggestion === undefined ? { flag } : { flag, suggestion },
+          ? {
+              line: ["Run ", help, " to see its flags."],
+              label: "see its flags",
+              command: help,
+            }
+          : {
+              line: ["Did you mean ", t.subject(suggestion.flag), "?"],
+              label: "did you mean",
+              command: t.koopla(...suggestion.argv),
+            },
+      details:
+        suggestion === undefined
+          ? { flag }
+          : { flag, suggestion: suggestion.flag },
     });
   }
 }
@@ -195,7 +244,8 @@ function unreachableWhy(hub: string, reason: Unreachable): string {
 
 export class InternalError extends CliError {
   readonly code = "E-INTERNAL";
-  constructor(options: ErrorOptions) {
+  /** argv: the arguments koopla ran with, to run again with debugging on. */
+  constructor(options: ErrorOptions, argv: readonly string[]) {
     const cause = options.cause;
     super(
       {
@@ -204,7 +254,7 @@ export class InternalError extends CliError {
         tries: [
           {
             label: "run it again with",
-            command: t.command("KOOPLA_DEBUG=1"),
+            command: { ...t.koopla(...argv), env: "KOOPLA_DEBUG=1" },
           },
           {
             label: "report it",

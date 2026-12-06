@@ -86,7 +86,7 @@ export async function run(
     if (host.signal.aborted) return cancelled(signalOf(host.signal));
     return finish(host, modes, session, outcome);
   } catch (error) {
-    return fail(host, modes, session, error);
+    return fail(host, modes, session, error, args);
   } finally {
     session.close();
   }
@@ -116,11 +116,14 @@ function fail(
   modes: Modes,
   session: UiSession,
   thrown: unknown,
+  args: readonly string[],
 ): ExitCode {
   if (thrown instanceof CancelledError) return cancelled(thrown.signal);
   if (host.signal.aborted) return cancelled(signalOf(host.signal));
   const error =
-    thrown instanceof CliError ? thrown : new InternalError({ cause: thrown });
+    thrown instanceof CliError
+      ? thrown
+      : new InternalError({ cause: thrown }, args);
   if (modes.stdout.kind === "json")
     write(host, session, undefined, errorJson(error));
   else session.error(error);

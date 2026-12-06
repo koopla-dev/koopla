@@ -3,8 +3,12 @@
   "error": {
     "code": "E-UNKNOWN-COMMAND",
     "message": "Unknown command \"rule apply\"",
-    "why": "Did you mean koopla rules apply?",
-    "try": [],
+    "try": [
+      {
+        "label": "did you mean",
+        "command": "koopla rules apply"
+      }
+    ],
     "docs": "https://koopla.dev/docs/errors/unknown-command",
     "input": "rule apply",
     "suggestion": "rules apply"

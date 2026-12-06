@@ -192,6 +192,35 @@ describe("run", () => {
     await snapshot(name, argv, { commands });
   });
 
+  // E-INTERNAL stands in for a check's code until BORG-409 adds the first one.
+  it("an unknown flag suggests the whole corrected command", async () => {
+    const { host } = await capture(
+      ["rules", "apply", "x", "--hbu=y"],
+      "piped",
+      { commands },
+    );
+    expect(host.text("stderr")).toContain(
+      "      try: koopla rules apply x --hub=y\n",
+    );
+  });
+
+  it("an unexpected error suggests running the same command with KOOPLA_DEBUG", async () => {
+    const boom = defineCommand({
+      path: ["boom"],
+      group: "start",
+      summary: "Throws",
+      flags: {},
+      run: () => Promise.reject(new Error("boom")),
+    });
+    const { host } = await capture(["boom", "--yes"], "piped", {
+      commands: [boom],
+      env: { npm_command: "exec" },
+    });
+    expect(host.text("stderr")).toContain(
+      "try: run it again with: KOOPLA_DEBUG=1 npx koopla boom --yes\n",
+    );
+  });
+
   it("a failed check exits with its code and puts error in the JSON", async () => {
     const check = defineCommand({
       path: ["check"],
