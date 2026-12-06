@@ -1,0 +1,158 @@
+{
+  "action-name-camel-case.json": [
+    {
+      "at": "/actions/voidInvoice",
+      "message": "must be snake_case, starting with a letter, such as void_invoice"
+    }
+  ],
+  "action-name-too-long.json": [
+    {
+      "at": "/actions/void_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "message": "must be at most 64 characters"
+    }
+  ],
+  "action-name-with-app-id.json": [
+    {
+      "at": "/actions/invoicer.void_invoice",
+      "message": "must be snake_case, starting with a letter, such as void_invoice"
+    }
+  ],
+  "app-starts-with-digit.json": [
+    {
+      "at": "/app",
+      "message": "must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync"
+    }
+  ],
+  "app-trailing-hyphen.json": [
+    {
+      "at": "/app",
+      "message": "must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync"
+    }
+  ],
+  "app-uppercase.json": [
+    {
+      "at": "/app",
+      "message": "must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync"
+    }
+  ],
+  "event-name-camel-case.json": [
+    {
+      "at": "/events/invoice.Paid",
+      "message": "must be two snake_case parts joined by a dot, such as invoice.paid"
+    }
+  ],
+  "event-name-three-parts.json": [
+    {
+      "at": "/events/invoice.line.added",
+      "message": "must be two snake_case parts joined by a dot, such as invoice.paid"
+    }
+  ],
+  "event-name-too-long.json": [
+    {
+      "at": "/events/invoice.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+      "message": "must be at most 64 characters"
+    }
+  ],
+  "event-name-without-dot.json": [
+    {
+      "at": "/events/invoice_paid",
+      "message": "must be two snake_case parts joined by a dot, such as invoice.paid"
+    }
+  ],
+  "group-empty.json": [
+    {
+      "at": "/group",
+      "message": "must have no control characters and no white space at either end"
+    }
+  ],
+  "group-leading-space.json": [
+    {
+      "at": "/group",
+      "message": "must have no control characters and no white space at either end"
+    }
+  ],
+  "group-trailing-space.json": [
+    {
+      "at": "/group",
+      "message": "must have no control characters and no white space at either end"
+    }
+  ],
+  "group-with-newline.json": [
+    {
+      "at": "/group",
+      "message": "must have no control characters and no white space at either end"
+    }
+  ],
+  "ref-outside-schemas.json": [
+    {
+      "at": "/actions/void_invoice/output/$ref",
+      "message": "must point into this manifest's schemas, such as #/schemas/Invoice"
+    }
+  ],
+  "ref-relative-file.json": [
+    {
+      "at": "/actions/void_invoice/output/$ref",
+      "message": "must point into this manifest's schemas, such as #/schemas/Invoice"
+    }
+  ],
+  "ref-remote-nested.json": [
+    {
+      "at": "/schemas/Invoice/properties/lines/items/$ref",
+      "message": "must point into this manifest's schemas, such as #/schemas/Invoice"
+    }
+  ],
+  "ref-remote.json": [
+    {
+      "at": "/actions/void_invoice/output/$ref",
+      "message": "must point into this manifest's schemas, such as #/schemas/Invoice"
+    }
+  ],
+  "schema-name-starts-with-digit.json": [
+    {
+      "at": "/schemas/2Invoice",
+      "message": "must be letters, digits and underscores, starting with a letter, such as Invoice"
+    }
+  ],
+  "schema-name-too-long.json": [
+    {
+      "at": "/schemas/InvoiceXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "message": "must be at most 64 characters"
+    }
+  ],
+  "schema-name-with-hyphen.json": [
+    {
+      "at": "/schemas/Invoice-Input",
+      "message": "must be letters, digits and underscores, starting with a letter, such as Invoice"
+    }
+  ],
+  "transport-url-not-http.json": [
+    {
+      "at": "/transport/url",
+      "message": "must be an http or https URL without spaces, such as https://invoicer.example/koopla"
+    }
+  ],
+  "transport-url-with-space.json": [
+    {
+      "at": "/transport/url",
+      "message": "must be an http or https URL without spaces, such as https://invoicer.example/koopla"
+    }
+  ],
+  "transport-websocket-with-url.json": [
+    {
+      "at": "/transport/url",
+      "message": "must be an http or https URL without spaces, such as https://invoicer.example/koopla"
+    }
+  ],
+  "version-leading-zero.json": [
+    {
+      "at": "/version",
+      "message": "must be a semver version, such as 1.2.0"
+    }
+  ],
+  "version-not-semver.json": [
+    {
+      "at": "/version",
+      "message": "must be a semver version, such as 1.2.0"
+    }
+  ]
+}

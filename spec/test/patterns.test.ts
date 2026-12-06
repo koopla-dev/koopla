@@ -1,8 +1,10 @@
 // A manifest that breaks one of manifest.schema.json's patterns gets a message
 // a person can act on, not the regular expression (BORG-451). So does a name
 // that breaks a length limit, not "property name must be valid" (BORG-454).
+// The Go checker gives the same messages (BORG-453).
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import manifestPatternTable from "../manifest.patterns.json" with { type: "json" };
 import manifestSchema from "../manifest.schema.json" with { type: "json" };
 import { isObject, pointer, resolve } from "../src/jsonpointer.js";
 import { manifestPatterns, patternMessages } from "../src/patterns.js";
@@ -131,6 +133,47 @@ describe("manifestPatterns", () => {
         expect.stringContaining("must match pattern"),
       );
     }
+  });
+});
+
+// spec/testdata/plain-messages.json lists, for every invalid manifest
+// fixture, the problems that carry a plain message (a pattern's, a name's
+// length limit, or several joined by "; "), as the Go checker reports them:
+// spec/validate/patterns_test.go writes it with -update and checks it too. So
+// the build fails when the two checkers disagree.
+describe("agrees with the Go checker", () => {
+  it("gives the same plain messages, at the same places, for every invalid manifest", () => {
+    const golden = JSON.parse(
+      readFileSync(
+        new URL("../testdata/plain-messages.json", import.meta.url),
+        "utf8",
+      ),
+    ) as unknown;
+    const patternMessages = new Set<string>(
+      Object.values(manifestPatternTable),
+    );
+    // How both checkers word a name's length limit; patterns_test.go matches
+    // the same words.
+    const lengthMessage = /^must be at (least|most) [0-9]+ characters?$/;
+    const isPlain = (message: string): boolean =>
+      message
+        .split("; ")
+        .every((part) => patternMessages.has(part) || lengthMessage.test(part));
+    const got: Record<string, { at: string; message: string }[]> = {};
+
+    for (const name of readdirSync(invalid).filter((n) =>
+      n.endsWith(".json"),
+    )) {
+      const result = checkManifest(fixture(name).document);
+      const problems = (result.ok ? [] : result.problems)
+        .filter((p) => isPlain(p.message))
+        .map(({ at, message }) => ({ at, message }));
+      if (problems.length > 0) {
+        got[name] = problems;
+      }
+    }
+
+    expect(got).toEqual(golden);
   });
 });
 
@@ -282,6 +325,30 @@ describe("name length limits", () => {
         at: pointer("actions", name),
         message: `must be at most ${String(limit)} characters; must be snake_case, starting with a letter, such as void_invoice`,
       },
+    ]);
+  });
+
+  // The Go checker says it too (TestNameLengthMessages), at the root until
+  // BORG-435.
+  it("says the limit for a name in an app's own schema", () => {
+    const result = checkManifest({
+      koopla: "0.1",
+      app: "forms",
+      version: "1.0.0",
+      transport: { kind: "websocket" },
+      actions: {
+        submit: {
+          input: { type: "object", propertyNames: { maxLength: 3 } },
+          output: true,
+        },
+      },
+    });
+    if (!result.ok) {
+      throw new Error("want a valid manifest");
+    }
+
+    expect(result.manifest.check(actionInput("submit"), { abcd: 1 })).toEqual([
+      { code: "schema", at: "/abcd", message: "must be at most 3 characters" },
     ]);
   });
 

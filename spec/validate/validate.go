@@ -88,7 +88,7 @@ func Manifest(data []byte) (*CheckedManifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := invalid(schemaProblems(specSchemas().manifest.Validate(doc))); err != nil {
+	if err := invalid(schemaProblems(specSchemas().manifest.Validate(doc), manifestPatterns())); err != nil {
 		return nil, err
 	}
 	manifest, _ := doc.(map[string]any) // the schema requires an object
@@ -105,7 +105,7 @@ func Call(data []byte) error {
 	if err != nil {
 		return err
 	}
-	return invalid(schemaProblems(specSchemas().call.Validate(doc)))
+	return invalid(schemaProblems(specSchemas().call.Validate(doc), nil))
 }
 
 // Event checks the message an app sends to publish an event against
@@ -117,7 +117,7 @@ func Event(data []byte) error {
 	if err != nil {
 		return err
 	}
-	return invalid(schemaProblems(specSchemas().event.Validate(doc)))
+	return invalid(schemaProblems(specSchemas().event.Validate(doc), nil))
 }
 
 // Rule checks a rule against rule.schema.json (README §9). It returns nil, an
@@ -128,7 +128,7 @@ func Rule(data []byte) error {
 	if err != nil {
 		return err
 	}
-	return invalid(schemaProblems(specSchemas().rule.Validate(doc)))
+	return invalid(schemaProblems(specSchemas().rule.Validate(doc), nil))
 }
 
 // HubAPI checks one body of the hub's API, or one message of its live stream,
@@ -144,7 +144,7 @@ func HubAPI(def string, doc []byte) error {
 	if err != nil {
 		return err
 	}
-	return invalid(schemaProblems(sch.Validate(v)))
+	return invalid(schemaProblems(sch.Validate(v), nil))
 }
 
 // CheckedManifest is a manifest that passed every check, with the schemas of
@@ -173,7 +173,7 @@ func (m *CheckedManifest) Check(schema string, value []byte) error {
 	if err != nil {
 		return err
 	}
-	return invalid(schemaProblems(sch.Validate(doc)))
+	return invalid(schemaProblems(sch.Validate(doc), nil))
 }
 
 // ActionInput is the JSON Pointer of an action's input schema.

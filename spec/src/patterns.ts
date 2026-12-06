@@ -1,5 +1,6 @@
 // Plain messages for the patterns of the spec's schemas, so a person reads
 // "must be a semver version, such as 1.2.0" instead of a regular expression.
+import manifestPatternTable from "../manifest.patterns.json" with { type: "json" };
 import manifestSchema from "../manifest.schema.json" with { type: "json" };
 import { isObject, resolve } from "./jsonpointer.js";
 import type { PatternMessages } from "./problems.js";
@@ -30,24 +31,11 @@ export function patternMessages(
   return messages;
 }
 
-/** Every pattern in manifest.schema.json, with its message. */
+/**
+ * Every pattern in manifest.schema.json, with its message from
+ * manifest.patterns.json, the table the Go checker reads too.
+ */
 export const manifestPatterns: PatternMessages = patternMessages(
   manifestSchema,
-  {
-    "/properties/version": "must be a semver version, such as 1.2.0",
-    "/properties/group":
-      "must have no control characters and no white space at either end",
-    "/$defs/url":
-      "must be an http or https URL without spaces, such as https://invoicer.example/koopla",
-    "/$defs/appId":
-      "must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync",
-    "/$defs/actionName":
-      "must be snake_case, starting with a letter, such as void_invoice",
-    "/$defs/eventName":
-      "must be two snake_case parts joined by a dot, such as invoice.paid",
-    "/$defs/schemaName":
-      "must be letters, digits and underscores, starting with a letter, such as Invoice",
-    "/$defs/schema/anyOf/1/properties/$ref":
-      "must point into this manifest's schemas, such as #/schemas/Invoice",
-  },
+  manifestPatternTable,
 );
