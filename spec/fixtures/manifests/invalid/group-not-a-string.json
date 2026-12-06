@@ -1,0 +1,17 @@
+{
+  "description": "A group is a string (§2).",
+  "error": {
+    "code": "schema",
+    "at": "/group"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.0.0",
+    "group": 7,
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.example/koopla"
+    }
+  }
+}

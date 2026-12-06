@@ -1,6 +1,7 @@
 /**
  * Checks Koopla documents against the spec: manifests, calls, event messages,
- * rules, and values against a manifest's own schemas (ADR-0004 §4).
+ * rules, the hub API's bodies, and values against a manifest's own schemas
+ * (ADR-0004 §4).
  *
  * Every problem has a code and a JSON Pointer, normalised by the rules of
  * ADR-0004 §1 so that TypeScript and Go report the same locations.
@@ -10,6 +11,7 @@
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import callSchema from "../call.schema.json" with { type: "json" };
 import eventSchema from "../event.schema.json" with { type: "json" };
+import hubApiSchema from "../hub-api.schema.json" with { type: "json" };
 import manifestSchema from "../manifest.schema.json" with { type: "json" };
 import ruleSchema from "../rule.schema.json" with { type: "json" };
 import { manifestChecks, manifestSchemas } from "./checks.js";
@@ -110,6 +112,29 @@ export function checkRule(doc: unknown): readonly Problem[] {
   return rule(doc) ? [] : sortProblems(schemaProblems(rule.errors));
 }
 
+/** Thrown when hub-api.schema.json has no definition by that name. */
+export class UnknownDefinitionError extends Error {
+  constructor(readonly definition: string) {
+    super(`no such definition in hub-api.schema.json: "${definition}"`);
+    this.name = "UnknownDefinitionError";
+  }
+}
+
+/**
+ * Checks a parsed body of the hub's API against the definition named def in
+ * hub-api.schema.json, such as "AppList" or "Traffic" (README §8).
+ *
+ * @throws {UnknownDefinitionError} if there is no such definition.
+ */
+export function checkHubAPI(def: string, doc: unknown): readonly Problem[] {
+  const { hubApi } = specSchemas();
+  const validate = Object.hasOwn(hubApiSchema.$defs, def)
+    ? hubApi.getSchema(`${hubApiSchema.$id}#/$defs/${def}`)
+    : undefined;
+  if (validate === undefined) throw new UnknownDefinitionError(def);
+  return validate(doc) ? [] : sortProblems(schemaProblems(validate.errors));
+}
+
 const options = { validateFormats: false, allErrors: true } as const;
 
 interface SpecSchemas {
@@ -117,6 +142,8 @@ interface SpecSchemas {
   readonly call: ValidateFunction;
   readonly event: ValidateFunction;
   readonly rule: ValidateFunction;
+  /** Holds hub-api.schema.json, whose definitions compile when first used. */
+  readonly hubApi: Ajv2020;
 }
 
 let compiled: SpecSchemas | undefined;
@@ -125,12 +152,14 @@ function specSchemas(): SpecSchemas {
   if (compiled === undefined) {
     const ajv = new Ajv2020(options);
     ajv.addSchema(manifestSchema);
+    ajv.addSchema(hubApiSchema);
     compiled = {
       manifest:
         ajv.getSchema(manifestSchema.$id) ?? unreachable(manifestSchema.$id),
       call: ajv.compile(callSchema),
       event: ajv.compile(eventSchema),
       rule: ajv.compile(ruleSchema),
+      hubApi: ajv,
     };
   }
   return compiled;

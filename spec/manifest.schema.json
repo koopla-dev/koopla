@@ -20,6 +20,13 @@
       "maxLength": 128,
       "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
     },
+    "group": {
+      "description": "A label for people that groups apps in a hub's dashboard, shown as written. Two apps share a group when their groups are equal. 1 to 40 characters, no control characters, and no white space at either end.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[^\\p{Cc}\\p{Z}]([^\\p{Cc}]*[^\\p{Cc}\\p{Z}])?$"
+    },
     "transport": {
       "description": "How the hub reaches the app. See §7.",
       "oneOf": [

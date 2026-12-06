@@ -33,15 +33,16 @@ An app publishes its manifest when it connects. The hub records each version, ch
 
 A manifest is a JSON object with these top-level fields. Unknown fields **MUST** be ignored by the hub.
 
-| Field       | Type   | Required | Description                                                                                                          |
-| ----------- | ------ | -------- | -------------------------------------------------------------------------------------------------------------------- |
-| `koopla`    | string | yes      | Spec version this manifest follows, for example `"0.1"`.                                                             |
-| `app`       | string | yes      | Unique app id. Lowercase letters, digits and hyphens, starting with a letter. At most 63 characters.                 |
-| `version`   | string | yes      | [Semantic version](https://semver.org/spec/v2.0.0.html) of this manifest. See [§6](#6-versioning-and-compatibility). |
-| `transport` | object | yes      | How the hub reaches the app: `http`, `websocket` or `mcp`. See [§7](#7-transport).                                   |
-| `actions`   | object | no       | Map of action name to action. See [§3](#3-actions).                                                                  |
-| `events`    | object | no       | Map of event name to event. See [§4](#4-events).                                                                     |
-| `schemas`   | object | no       | Shared JSON Schemas, referenced with `$ref`. See [§5](#5-schemas).                                                   |
+| Field       | Type   | Required | Description                                                                                                                                                                                      |
+| ----------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `koopla`    | string | yes      | Spec version this manifest follows, for example `"0.1"`.                                                                                                                                         |
+| `app`       | string | yes      | Unique app id. Lowercase letters, digits and hyphens, starting with a letter. At most 63 characters.                                                                                             |
+| `version`   | string | yes      | [Semantic version](https://semver.org/spec/v2.0.0.html) of this manifest. See [§6](#6-versioning-and-compatibility).                                                                             |
+| `group`     | string | no       | A label that groups apps in a hub's dashboard, such as `"Finance"`. 1 to 40 characters, no control characters, and no white space at either end. Apps share a group when their groups are equal. |
+| `transport` | object | yes      | How the hub reaches the app: `http`, `websocket` or `mcp`. See [§7](#7-transport).                                                                                                               |
+| `actions`   | object | no       | Map of action name to action. See [§3](#3-actions).                                                                                                                                              |
+| `events`    | object | no       | Map of event name to event. See [§4](#4-events).                                                                                                                                                 |
+| `schemas`   | object | no       | Shared JSON Schemas, referenced with `$ref`. See [§5](#5-schemas).                                                                                                                               |
 
 <!-- fixture: manifests/valid/invoicer.json -->
 
@@ -357,6 +358,7 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `ManifestList`, `ManifestDetail`                    | `GET /api/v1/apps/{app}/manifests[/{version}]`                                  |
 | `Hub`                                               | `GET /api/v1/hub`: the hub's name, version, health                              |
 | `CallKeyList`                                       | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication)) |
+| `Traffic` (`AppTraffic`, `Series`, `CallFailure`) | `GET /api/v1/traffic`: calls per minute, the last hour and failing calls, per app and for the hub |
 | `EventReceipt`                                      | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                   |
 | `RuleSet` (`ActiveRule`)                            | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                       |
 | `RuleSetRequest`                                    | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                |
