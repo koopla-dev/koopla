@@ -8,17 +8,17 @@ Sources: the "CLI style guide" artboard (`design/artboards/cli/style-guide.png`,
 
 ## 1. Symbols, one meaning each
 
-| Glyph | Meaning              | Colour       | Plain word (§4) | Notes                                          |
-| ----- | -------------------- | ------------ | --------------- | ---------------------------------------------- |
-| `✓`   | done                 | green        | `ok`            |                                                |
-| `✕`   | failed               | red          | `fail`          | heads an error block too (word: `error`)       |
-| `!`   | needs a look         | yellow       | `warn`          | never changes the exit code                    |
-| `↻`   | retrying             | default fg   | `retry`         | progress, so it goes to stderr                 |
-| `●`   | live, online         | green        | `live`          | only this meaning (see canvas issue C2)        |
-| `○`   | offline              | bright black | `off`           |                                                |
-| `›`   | your answer (prompt) | green        | —               | prompts exist only in a TTY                    |
-| `→`   | flows to             | default fg   | `->`            | e.g. `shop.refund.created → mailer.send_email` |
-| `┃`   | next steps           | green        | `next`          |                                                |
+| Glyph | Meaning              | Colour       | Plain word (§4) | Notes                                                                                                                |
+| ----- | -------------------- | ------------ | --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `✓`   | done                 | green        | `ok`            |                                                                                                                      |
+| `✕`   | failed               | red          | `fail`          | heads an error block too (word: `error`)                                                                             |
+| `!`   | needs a look         | yellow       | `warn`          | never changes the exit code                                                                                          |
+| `↻`   | retrying             | default fg   | `retry`         | progress, so it goes to stderr                                                                                       |
+| `●`   | live, online         | green        | `live`          | only this meaning (see canvas issue C2)                                                                              |
+| `○`   | offline              | bright black | `off`           |                                                                                                                      |
+| `›`   | your answer (prompt) | green        | —               | prompts exist only in a TTY                                                                                          |
+| `→`   | flows to; becomes    | default fg   | `->`            | e.g. `shop.refund.created → mailer.send_email`. In a plan's change detail it reads "becomes": `retry.attempts 3 → 5` |
+| `┃`   | next steps           | green        | `next`          |                                                                                                                      |
 
 These glyphs come from the other boards. They are allowed only in the role shown:
 
