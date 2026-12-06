@@ -265,6 +265,15 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  design:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
   sdk-js:
     devDependencies:
       '@koopla/spec':

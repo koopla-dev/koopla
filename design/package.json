@@ -1,0 +1,23 @@
+{
+  "name": "@koopla/design",
+  "version": "0.0.0",
+  "description": "Koopla design tokens, with the design canvas artboards they come from.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./package.json": "./package.json",
+    "./tokens.json": "./tokens.json"
+  },
+  "files": [
+    "tokens.json"
+  ],
+  "scripts": {
+    "render": "node render.js",
+    "test": "vitest run --dir test"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "vitest": "5.1.2"
+  }
+}

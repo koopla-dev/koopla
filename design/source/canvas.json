@@ -1,0 +1,290 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-06T11:05:00Z"
+  },
+  "title": "Koopla: site and dashboard",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [
+    {
+      "id": "main",
+      "name": "Site and dashboard"
+    },
+    {
+      "id": "cli",
+      "name": "CLI"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 4420,
+      "title": "koopla.dev landing page",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Dashboard.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1320,
+      "title": "Hub dashboard",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "DashboardScale.dc.html": {
+      "x": 1520,
+      "y": 1440,
+      "w": 1440,
+      "h": 900,
+      "title": "Hub dashboard at 56 apps",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Rules.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Hub: Rules",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Events.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Hub: Events",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Contracts.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 980,
+      "title": "Hub: Contracts",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Audit.dc.html": {
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 1040,
+      "title": "Hub: Audit log",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Settings.dc.html": {
+      "x": 9120,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Hub: Settings",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Docs.dc.html": {
+      "x": -1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2900,
+      "title": "Site: Docs",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Spec.dc.html": {
+      "x": -3040,
+      "y": 0,
+      "w": 1440,
+      "h": 3600,
+      "title": "Site: Spec",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Changelog.dc.html": {
+      "x": -4560,
+      "y": 0,
+      "w": 1440,
+      "h": 2400,
+      "title": "Site: Changelog",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Repo.dc.html": {
+      "x": -6080,
+      "y": 0,
+      "w": 1440,
+      "h": 2100,
+      "title": "Site: GitHub README",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "OverviewScale.dc.html": {
+      "x": 1520,
+      "y": 2600,
+      "w": 1440,
+      "h": 1180,
+      "title": "Hub: Overview at 56 apps",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AppsRules.dc.html": {
+      "x": 3040,
+      "y": 1440,
+      "w": 1440,
+      "h": 900,
+      "title": "Hub: Apps, Rule lanes view",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AppsTable.dc.html": {
+      "x": 4560,
+      "y": 1440,
+      "w": 1440,
+      "h": 900,
+      "title": "Hub: Apps, Table view",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SettingsMembers.dc.html": {
+      "x": 9120,
+      "y": 1020,
+      "w": 1440,
+      "h": 760,
+      "title": "Hub: Settings, Members",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SettingsNotifications.dc.html": {
+      "x": 9120,
+      "y": 1900,
+      "w": 1440,
+      "h": 760,
+      "title": "Hub: Settings, Notifications",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "CliInit.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 900,
+      "title": "koopla init",
+      "page": "cli",
+      "is_interactive": true
+    },
+    "CliPair.dc.html": {
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 820,
+      "title": "koopla pair",
+      "page": "cli",
+      "is_interactive": true
+    },
+    "CliTest.dc.html": {
+      "x": 0,
+      "y": 1180,
+      "w": 1280,
+      "h": 880,
+      "title": "koopla test",
+      "page": "cli",
+      "is_interactive": true
+    },
+    "CliRules.dc.html": {
+      "x": 1360,
+      "y": 1180,
+      "w": 1280,
+      "h": 880,
+      "title": "koopla rules apply",
+      "page": "cli",
+      "is_interactive": true
+    },
+    "CliHelp.dc.html": {
+      "x": 2720,
+      "y": 1180,
+      "w": 1280,
+      "h": 980,
+      "title": "koopla --help and errors",
+      "page": "cli",
+      "is_interactive": true
+    },
+    "CliDev.dc.html": {
+      "x": 0,
+      "y": 2300,
+      "w": 1440,
+      "h": 940,
+      "title": "koopla dev (terminal UI)",
+      "page": "cli",
+      "is_interactive": true
+    },
+    "CliStyle.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 1060,
+      "title": "CLI style guide",
+      "page": "cli",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Dashboard.dc.html",
+    "DashboardScale.dc.html",
+    "Rules.dc.html",
+    "Events.dc.html",
+    "Contracts.dc.html",
+    "Audit.dc.html",
+    "Settings.dc.html",
+    "Docs.dc.html",
+    "Spec.dc.html",
+    "Changelog.dc.html",
+    "Repo.dc.html",
+    "OverviewScale.dc.html",
+    "AppsRules.dc.html",
+    "AppsTable.dc.html",
+    "SettingsMembers.dc.html",
+    "SettingsNotifications.dc.html",
+    "CliInit.dc.html",
+    "CliPair.dc.html",
+    "CliTest.dc.html",
+    "CliRules.dc.html",
+    "CliHelp.dc.html",
+    "CliDev.dc.html",
+    "CliStyle.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": -6080,
+      "y": -300,
+      "text": "koopla.dev website",
+      "kind": "title1",
+      "maxW": 7520
+    },
+    "t2": {
+      "x": 1520,
+      "y": -300,
+      "text": "Hub dashboard",
+      "kind": "title1",
+      "maxW": 9040
+    },
+    "t3": {
+      "x": 0,
+      "y": -300,
+      "text": "Koopla CLI",
+      "kind": "title1",
+      "maxW": 4000,
+      "page": "cli"
+    }
+  },
+  "designSystems": []
+}

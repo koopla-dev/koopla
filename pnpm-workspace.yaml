@@ -1,5 +1,6 @@
 packages:
   - spec
+  - design
   - sdk-js
   - cli
   - dashboard

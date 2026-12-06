@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>koopla dev terminal UI</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes inA { from { opacity: 0; background: #C5F26B22; } to { opacity: 1; background: transparent; } }
+@keyframes inB { from { opacity: 0; background: #C5F26B22; } to { opacity: 1; background: transparent; } }
+@keyframes toast { 0% { opacity: 0; transform: translateY(4px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.key { transition: background .15s, color .15s; } .key:hover { background: #262A33 !important; color: #ECEDEF !important; }
+.row { transition: background .15s; } .row:hover { background: #15181E; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 940px; box-sizing: border-box; padding: 36px 40px; display: flex; flex-direction: column; gap: 16px; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px">
+<div>
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 12px; letter-spacing: .06em; color: {{accent}}">CLI · koopla dev</p>
+<h1 style="margin: 8px 0 0; font-size: 30px; letter-spacing: -0.03em; font-weight: 600">The hub, live, in your terminal</h1>
+<p style="margin: 6px 0 0; font-size: 14.5px; color: #9BA1AC">A full-screen view for development. Click the keys in the bar at the bottom: they work like the real shortcuts.</p>
+</div>
+<p style="margin: 0; max-width: 360px; font-size: 13px; line-height: 1.55; color: #7D8390">Same data as the dashboard, in a layout that fits next to your editor. Falls back to a plain log when the terminal is narrower than 100 columns.</p>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #262A33; border-radius: 14px; background: #0C0E11; box-shadow: 0 30px 80px -30px #000000; overflow: hidden; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.6">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #1A1D23; background: #0E1014; font-family: Geist, sans-serif">
+<span style="width: 11px; height: 11px; border-radius: 50%; background: #2A2E37"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #2A2E37"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #2A2E37"></span>
+<span style="flex: 1; text-align: center; font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">~/shop · koopla dev · 160×44</span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 0; background: {{accent}}; color: #0A0B0D; font-weight: 600; white-space: nowrap; overflow: hidden">
+<span style="padding: 2px 12px; background: #0A0B0D; color: {{accent}}">koopla dev</span>
+<span style="padding: 2px 12px">hub.local ● online</span><span style="opacity: .5">│</span>
+<span style="padding: 2px 12px">8 apps · 1 offline</span><span style="opacity: .5">│</span>
+<span style="padding: 2px 12px">14 rules</span><span style="opacity: .5">│</span>
+<span style="padding: 2px 12px">{{rate}} ev/s <span style="font-weight: 500; letter-spacing: -1px">{{rateSpark}}</span></span>
+<span style="margin-left: auto; padding: 2px 12px">{{clock}}</span>
+</div>
+
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 330px minmax(0, 1fr) 390px; gap: 10px; padding: 12px">
+
+<section style="position: relative; border: 1px solid {{appsBorder}}; border-radius: 4px; padding: 14px 0 6px; min-height: 0; overflow: hidden; transition: border-color .2s">
+<span style="position: absolute; top: -10px; left: 10px; padding: 0 6px; background: #0C0E11; color: {{appsTitle}}">[1] Apps</span>
+<sc-for list="{{apps}}" as="a" hint-placeholder-count="8">
+<button class="row" onClick="{{a.pick}}" aria-pressed="{{a.pressed}}" style="width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) 72px 64px; gap: 6px; padding: 1px 12px; border: none; background: {{a.bg}}; color: {{a.color}}; font: inherit; text-align: left; cursor: pointer">
+<span style="color: {{a.dotColor}}">{{a.dot}}</span><span style="white-space: nowrap; overflow: hidden">{{a.name}}</span><span style="color: {{a.sparkColor}}; letter-spacing: -1px">{{a.spark}}</span><span style="text-align: right; color: {{a.metaColor}}">{{a.meta}}</span>
+</button>
+</sc-for>
+<p style="margin: 10px 12px 0; color: #4A4F5A">↑↓ select · enter open</p>
+</section>
+
+<section style="position: relative; border: 1px solid {{eventsBorder}}; border-radius: 4px; padding: 14px 0 6px; min-height: 0; overflow: hidden; display: flex; flex-direction: column; transition: border-color .2s">
+<span style="position: absolute; top: -10px; left: 10px; padding: 0 6px; background: #0C0E11; color: {{eventsTitle}}">[2] Live events{{pausedNote}}</span>
+<sc-if value="{{filtering}}" hint-placeholder-val="{{ false }}"><p style="margin: 0 12px 6px; padding: 2px 8px; background: #15181E; color: #ECEDEF">/ filter: <span style="color: {{accent}}">budget</span><span style="display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: middle; background: #ECEDEF; animation: blink 1s steps(1) infinite"></span> <span style="color: #7D8390">· {{filterCount}} match</span></p></sc-if>
+<div style="flex: 1; min-height: 0; overflow: hidden">
+<sc-for list="{{events}}" as="e" hint-placeholder-count="18">
+<div style="display: grid; grid-template-columns: 74px minmax(0, 1fr) 118px; gap: 8px; padding: 0 12px; white-space: nowrap; animation: {{e.anim}} .6s ease-out both">
+<span style="color: #6E7480">{{e.t}}</span>
+<span style="overflow: hidden; text-overflow: ellipsis"><span style="color: #ECEDEF">{{e.ev}}</span><span style="color: #4A4F5A"> → </span><span style="color: #9BA1AC">{{e.act}}</span></span>
+<span style="color: {{e.color}}">{{e.status}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section style="position: relative; border: 1px solid {{detailBorder}}; border-radius: 4px; padding: 14px 14px 8px; min-height: 0; overflow: hidden; transition: border-color .2s">
+<span style="position: absolute; top: -10px; left: 10px; padding: 0 6px; background: #0C0E11; color: {{detailTitle}}">{{detailLabel}}</span>
+<sc-if value="{{showApp}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; color: #ECEDEF; font-weight: 600">{{app.name}} <span style="color: #7D8390; font-weight: 400">v{{app.ver}} · {{app.kind}}</span></p>
+<p style="margin: 0; color: #7D8390">{{app.via}}</p>
+<p style="margin: 12px 0 0; color: #6E7480">ACTIONS</p>
+<sc-for list="{{app.actions}}" as="x"><p style="margin: 0; color: #C9CDD4">  {{x.t}}()</p></sc-for>
+<p style="margin: 10px 0 0; color: #6E7480">EVENTS</p>
+<sc-for list="{{app.events}}" as="x"><p style="margin: 0; color: #C9CDD4">  {{x.t}}</p></sc-for>
+<p style="margin: 10px 0 0; color: #6E7480">CONTRACT</p>
+<p style="margin: 0; color: {{app.cColor}}">  {{app.contract}}</p>
+<sc-for list="{{app.cLines}}" as="x"><p style="margin: 0; color: #9BA1AC">    {{x.t}}</p></sc-for>
+<p style="margin: 10px 0 0; color: #6E7480">LAST 5 MIN</p>
+<p style="margin: 0; color: #C9CDD4">  <span style="color: {{accent}}">{{app.ok}} ok</span>  <span style="color: {{app.failColor}}">{{app.fail}} failed</span>  <span style="color: #7D8390">p95 {{app.p95}}</span></p>
+</sc-if>
+<sc-if value="{{showRules}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{rules}}" as="r"><div style="display: grid; grid-template-columns: 16px minmax(0, 1fr) 70px; gap: 6px; white-space: nowrap"><span style="color: {{r.color}}">{{r.dot}}</span><span style="overflow: hidden; text-overflow: ellipsis; color: #C9CDD4">{{r.name}}</span><span style="text-align: right; color: {{r.metaColor}}">{{r.meta}}</span></div></sc-for>
+<p style="margin: 12px 0 0; color: #4A4F5A">t test · e edit in $EDITOR · a apply</p>
+</sc-if>
+</section>
+</div>
+
+<div style="display: flex; align-items: center; gap: 4px; padding: 6px 12px; border-top: 1px solid #1A1D23; background: #0E1014; flex-wrap: wrap">
+<sc-for list="{{keys}}" as="k" hint-placeholder-count="8"><button class="key" onClick="{{k.press}}" aria-pressed="{{k.pressed}}" style="display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: none; border-radius: 4px; background: {{k.bg}}; color: {{k.color}}; font: inherit; cursor: pointer"><span style="padding: 0 5px; border-radius: 3px; background: #262A33; color: #ECEDEF">{{k.key}}</span>{{k.label}}</button></sc-for>
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><span style="margin-left: auto; color: {{toastColor}}; animation: toast 2.6s ease-out both">{{toast}}</span></sc-if>
+</div>
+</div>
+
+<sc-if value="{{showHelp}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); width: 520px; padding: 18px 22px; border: 1px solid {{accent}}; border-radius: 6px; background: #0C0E11; box-shadow: 0 20px 60px #000000cc; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.8">
+<p style="margin: 0 0 8px; color: {{accent}}">Keys</p>
+<sc-for list="{{helpLines}}" as="h"><div style="display: grid; grid-template-columns: 90px 1fr"><span style="color: #ECEDEF">{{h.k}}</span><span style="color: #9BA1AC">{{h.v}}</span></div></sc-for>
+<button onClick="{{closeHelp}}" style="margin-top: 10px; padding: 2px 8px; border: 1px solid #262A33; border-radius: 4px; background: none; color: #9BA1AC; font: inherit; cursor: pointer">esc close</button>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.n = 0;
+    const evs = [];
+    for (let i = 0; i < 18; i++) evs.push(this.make(i * 1700 + 400));
+    this.state = { sel: 'budget', focus: 'apps', paused: false, filter: false, help: false, events: evs, toast: null, toastKey: 0, now: Date.now(), hist: [7, 9, 8, 11, 10, 12, 13, 11, 12, 14, 12, 13] };
+  }
+  pool() {
+    return [
+      ['shop.order.paid', 'invoicer.create_invoice', 'ok', 38], ['invoicer.invoice.paid', 'mailer.send_receipt', 'ok', 64],
+      ['invoicer.invoice.created', 'budget.add_row', 'fail', 0], ['stock.level.low', 'calendar.create_event', 'ok', 51],
+      ['notes.entry.saved', 'crm.upsert_contact', 'retry', 0], ['shop.refund.created', 'invoicer.void_invoice', 'ok', 29],
+      ['mailer.reply.received', 'notes.create_entry', 'ok', 112], ['shop.order.paid', 'invoicer.create_invoice', 'ok', 41],
+      ['stock.level.low', 'shop.set_stock_flag', 'ok', 17], ['shop.order.paid', 'stock.reserve_item', 'ok', 22]
+    ];
+  }
+  make(ago) {
+    const P = this.pool();
+    const p = P[(this.n * 7) % P.length];
+    this.n += 1;
+    return { id: 'e' + this.n, k: this.n, t: new Date(Date.now() - ago).toTimeString().slice(0, 8), ev: p[0], act: p[1], st: p[2], ms: p[3] };
+  }
+  componentDidMount() {
+    this.iv = setInterval(() => {
+      this.setState((s) => {
+        const out = { now: Date.now() };
+        if (!s.paused) {
+          out.events = [this.make(0)].concat(s.events).slice(0, 18);
+          out.hist = s.hist.slice(1).concat([8 + ((this.n * 5) % 7)]);
+        }
+        return out;
+      });
+    }, 1100);
+  }
+  componentWillUnmount() { clearInterval(this.iv); }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const CORAL = '#FF8A7A';
+    const s = this.state || {};
+    const BL = '▁▂▃▄▅▆▇█';
+    const spark = (arr) => { const mx = Math.max.apply(null, arr), mn = Math.min.apply(null, arr); return arr.map((v) => BL.charAt(Math.round((v - mn) / Math.max(1, mx - mn) * 7))).join(''); };
+    const APPS = [
+      ['shop', 'Shop', 'web app', '2.4.1', 'HTTP + webhooks', 'online', ['get_order', 'refund_order'], ['order.paid', 'refund.created'], 92],
+      ['invoicer', 'Invoicer', 'web app', '1.2.0', 'HTTP + webhooks', 'online', ['create_invoice', 'void_invoice'], ['invoice.created', 'invoice.paid'], 71],
+      ['notes', 'Field Notes', 'desktop', '0.9.3', 'WebSocket, dials out', 'online', ['create_entry', 'search'], ['entry.saved'], 14],
+      ['crm', 'Old CRM', 'adapter', '0.3.0', 'polling every 60 s', 'offline', ['upsert_contact'], ['contact.updated'], 0],
+      ['mailer', 'Mailer', 'mcp', '1.0.0', 'MCP tools', 'online', ['send_receipt', 'send_email'], ['reply.received'], 66],
+      ['budget', 'Budget', 'desktop', '3.1.0', 'WebSocket, dials out', 'fail', ['add_row', 'sync_row'], [], 21],
+      ['stock', 'Stock', 'web app', '1.7.2', 'HTTP + webhooks', 'online', ['reserve_item', 'set_stock_flag'], ['level.low'], 38],
+      ['cal', 'Calendar', 'os bridge', '0.2.0', 'AppleScript bridge', 'online', ['create_event'], [], 6]
+    ];
+    const sel = s.sel || 'budget';
+    const apps = APPS.map((a, i) => {
+      const on = a[0] === sel && s.focus !== 'rules';
+      const series = []; for (let j = 0; j < 7; j++) series.push(a[8] ? (a[8] * (0.6 + ((i * 3 + j * 5 + (s.hist || [])[j % 12]) % 7) / 10)) : 0);
+      return {
+        name: a[1], dot: a[5] === 'offline' ? '○' : '●', dotColor: on ? '#0A0B0D' : (a[5] === 'fail' ? CORAL : (a[5] === 'offline' ? '#6E7480' : A)),
+        spark: a[8] ? spark(series) : '·······', sparkColor: on ? '#0A0B0D' : (a[5] === 'fail' ? CORAL + 'AA' : '#4A4F5A'),
+        meta: a[5] === 'offline' ? 'offline' : (a[5] === 'fail' ? 'contract' : a[8] + '/m'), metaColor: on ? '#0A0B0D' : (a[5] === 'fail' ? CORAL : '#7D8390'),
+        bg: on ? A : 'transparent', color: on ? '#0A0B0D' : '#C9CDD4', pressed: on ? 'true' : 'false',
+        pick: () => this.setState({ sel: a[0], focus: 'apps' })
+      };
+    });
+    const a = APPS.find((x) => x[0] === sel);
+    const fail = a[5] === 'fail';
+    const app = {
+      name: a[1], ver: a[3], kind: a[2], via: a[4],
+      actions: a[6].map((t) => ({ t: t })), events: (a[7].length ? a[7] : ['none']).map((t) => ({ t: t })),
+      contract: fail ? '✕ v3.1.0 breaks 2 rules' : (a[5] === 'offline' ? '– not checked while offline' : '✓ v' + a[3] + ' passing'),
+      cColor: fail ? CORAL : (a[5] === 'offline' ? '#7D8390' : A),
+      cLines: fail ? [{ t: 'add_row.output.amount  number → string' }, { t: 'add_row.output.currency  removed' }, { t: '+2 more · run koopla test' }] : [],
+      ok: fail ? 0 : (a[8] * 5), fail: fail ? 41 : 0, failColor: fail ? CORAL : '#7D8390', p95: a[8] ? (20 + a[8] % 60) + ' ms' : '—'
+    };
+    const RULES = [['invoice-on-order', 'ok', '148/m'], ['receipt-on-paid', 'ok', '131/m'], ['notes-to-crm', 'retry', 'retrying'], ['low-stock-reminder', 'paused', 'paused'], ['invoice-to-budget', 'fail', 'paused'], ['refund-void', 'ok', '22/m'], ['reply-to-notes', 'ok', '9/m'], ['stock-flag', 'ok', '17/m']];
+    const rules = RULES.map((r) => ({ name: r[0], dot: r[1] === 'paused' ? '❚' : '●', color: r[1] === 'fail' ? CORAL : (r[1] === 'ok' ? A : '#6E7480'), meta: r[2], metaColor: r[1] === 'fail' ? CORAL : '#7D8390' }));
+    const evAll = s.events || [];
+    const evs = s.filter ? evAll.filter((e) => e.act.indexOf('budget') >= 0 || e.ev.indexOf('budget') >= 0) : evAll;
+    const first = evAll[0];
+    const events = evs.map((e) => ({
+      t: e.t, ev: e.ev, act: e.act,
+      status: e.st === 'ok' ? '✓ ' + e.ms + ' ms' : (e.st === 'fail' ? '✕ schema' : '↻ retry 2/5'),
+      color: e.st === 'ok' ? A : (e.st === 'fail' ? CORAL : '#9BA1AC'),
+      anim: first && e.id === first.id && !s.paused ? (e.k % 2 ? 'inA' : 'inB') : 'none'
+    }));
+    const focus = s.focus || 'apps';
+    const bord = (f) => (focus === f ? A : '#2A2E37');
+    const ttl = (f) => (focus === f ? A : '#7D8390');
+    const toast = (msg) => this.setState((x) => ({ toast: msg, toastKey: x.toastKey + 1 }));
+    const KEYS = [
+      ['1', 'apps', () => this.setState({ focus: 'apps' }), focus === 'apps'],
+      ['2', 'events', () => this.setState({ focus: 'events' }), focus === 'events'],
+      ['3', 'rules', () => this.setState({ focus: 'rules' }), focus === 'rules'],
+      ['/', 'filter', () => this.setState((x) => ({ filter: !x.filter, focus: 'events' })), !!s.filter],
+      ['p', s.paused ? 'resume' : 'pause', () => this.setState((x) => ({ paused: !x.paused })), !!s.paused],
+      ['r', 'replay failed', () => toast(fail ? '↻ replayed 3 calls to budget.add_row · still failing: contract v3.1.0' : '✓ nothing to replay for ' + a[1]), false],
+      ['o', 'open in browser', () => toast('→ opened http://localhost:7400/apps/' + a[0]), false],
+      ['?', 'help', () => this.setState((x) => ({ help: !x.help })), !!s.help],
+      ['q', 'quit', () => toast('press q again to quit · ctrl+c also works'), false]
+    ];
+    const keys = KEYS.map((k) => ({ key: k[0], label: k[1], press: k[2], pressed: k[3] ? 'true' : 'false', bg: k[3] ? '#1A1D23' : 'transparent', color: k[3] ? '#ECEDEF' : '#9BA1AC' }));
+    const nowS = new Date(s.now || Date.now()).toTimeString().slice(0, 8);
+    const hist = s.hist || [10];
+    return {
+      accent: A, apps: apps, app: app, rules: rules, events: events, keys: keys,
+      rate: (hist[hist.length - 1] + 0.4).toFixed(1), rateSpark: spark(hist), clock: nowS,
+      appsBorder: bord('apps'), appsTitle: ttl('apps'), eventsBorder: bord('events'), eventsTitle: ttl('events'),
+      detailBorder: bord('rules') === A ? A : (focus === 'apps' ? '#3A3F4A' : '#2A2E37'), detailTitle: focus === 'rules' ? A : '#7D8390',
+      detailLabel: focus === 'rules' ? '[3] Rules' : a[1] + ' details',
+      showApp: focus !== 'rules', showRules: focus === 'rules',
+      pausedNote: s.paused ? ' · paused' : '', filtering: !!s.filter, filterCount: String(evs.length),
+      hasToast: !!s.toast, toast: s.toast || '', toastColor: (s.toast || '').indexOf('still failing') >= 0 ? CORAL : A,
+      showHelp: !!s.help, closeHelp: () => this.setState({ help: false }),
+      helpLines: [['1 2 3', 'focus apps, events, rules'], ['↑ ↓', 'move the selection'], ['/', 'filter events'], ['p', 'pause or resume the stream'], ['r', 'replay failed calls for the app'], ['o', 'open the app in the dashboard'], ['t', 'test the selected rule'], ['q', 'quit']].map((h) => ({ k: h[0], v: h[1] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

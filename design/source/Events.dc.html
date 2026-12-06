@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Koopla hub events</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+a { color: #C5F26B; } a:hover { color: #E3FBAE; }
+@keyframes flow { to { stroke-dashoffset: -226; } }
+@keyframes ring { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #C5F26B66; } 100% { box-shadow: 0 0 0 7px #C5F26B00; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes march { to { background-position: 24px 0; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.hov { transition: background .2s, color .2s, border-color .2s; } .hov:hover { background: #15181E !important; color: #ECEDEF !important; }
+.btn { transition: transform .15s, filter .2s, border-color .2s; } .btn:hover { transform: translateY(-1px); filter: brightness(1.1); } .btn:active { transform: translateY(1px) scale(.98); }
+.nl { color: #9BA1AC; text-decoration: none; transition: color .2s; } .nl:hover { color: #ECEDEF; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr !important; } .hide-sm { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@keyframes riseA { from { opacity: 0; transform: translateY(-6px); background: #C5F26B14; } to { opacity: 1; transform: none; } }
+@keyframes riseB { from { opacity: 0; transform: translateY(-6px); background: #C5F26B14; } to { opacity: 1; transform: none; } }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap; -webkit-font-smoothing: antialiased">
+<aside style="flex: 1 1 220px; box-sizing: border-box; padding: 20px 14px; border-right: 1px solid #191C22; background: #0C0E11; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 600; font-size: 18px; letter-spacing: -0.02em"><svg width="26" height="18" viewBox="0 0 28 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill: none; stroke: #ECEDEF; stroke-width: 2.2"></circle><circle cx="18" cy="10" r="7" style="fill: none; stroke: {{accent}}; stroke-width: 2.2"></circle></svg>koopla</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #1F2229; border-radius: 12px; background: #0E1014"><span style="width: 30px; height: 30px; border-radius: 8px; background: #1A1D23; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{accent}}">H</span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">hub.local</span><span style="font-size: 12px; color: #7D8390">self-hosted · v0.1.0</span></span></div>
+<nav style="display: flex; flex-direction: column; gap: 2px" aria-label="Main">
+<a href="OverviewScale.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Overview</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390"></span></a>
+<a href="DashboardScale.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Apps</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">56</span></a>
+<a href="Rules.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a2 2 0 1 0 0 4a2 2 0 1 0 0-4M18 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Rules</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">212</span></a>
+<a href="Events.dc.html" class="hov" aria-current="page" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: #171A20; color: #ECEDEF; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Events</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390"></span></a>
+<a href="Contracts.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Contracts</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #FF8A7A">1</span></a>
+<a href="Audit.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Audit log</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390"></span></a>
+<a href="Settings.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Settings</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390"></span></a>
+</nav>
+<div style="margin-top: auto; padding: 14px 10px 0; border-top: 1px solid #191C22; display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 28px; height: 28px; border-radius: 50%; background: #262A33; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">AN</span><span style="display: flex; flex-direction: column"><span>Alex N.</span><span style="font-size: 12px; color: #7D8390">Owner</span></span></div>
+</aside>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 22px 28px 32px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div>
+<h1 style="margin: 0; font-size: 24px; letter-spacing: -0.025em; font-weight: 600">Events</h1>
+<p style="margin: 6px 0 0; display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: #9BA1AC"><span><span style="color: #ECEDEF">{{rangeTotal}}</span> events in {{rangeName}}</span><span><span style="color: {{accent}}">{{rangeRate}}</span> delivered first try</span><span><span style="color: #FF8A7A">{{rangeFails}}</span> failed</span></p>
+</div>
+<div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+<div style="display: flex; padding: 3px; border: 1px solid #1F2229; border-radius: 10px; gap: 2px; background: #0E1014">
+<sc-for list="{{ranges}}" as="g" hint-placeholder-count="4"><button onClick="{{g.pick}}" aria-pressed="{{g.pressed}}" style="border: none; border-radius: 7px; padding: 6px 12px; font-family: inherit; font-size: 12.5px; cursor: pointer; color: {{g.color}}; background: {{g.bg}}; transition: all .2s">{{g.label}}</button></sc-for>
+</div>
+<button class="btn" onClick="{{toggleLive}}" aria-pressed="{{livePressed}}" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border: 1px solid {{liveBorder}}; border-radius: 10px; background: #0E1014; color: #ECEDEF; font-family: inherit; font-size: 13px; cursor: pointer"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{liveDot}}; animation: {{liveAnim}}"></span>{{liveLabel}}</button>
+</div>
+</div>
+
+<section style="border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; padding: 16px 18px 12px">
+<div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #9BA1AC"><span>Events per {{bucketName}}</span><span style="display: flex; gap: 14px"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; border-radius: 2px; background: {{accent}}"></span>delivered</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; border-radius: 2px; background: #FF8A7A"></span>failed</span></span></div>
+<div aria-label="{{chartLabel}}" role="img" style="margin-top: 12px; height: 120px; display: flex; align-items: flex-end; gap: 3px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="60"><div title="{{b.tip}}" style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; transform-origin: bottom; animation: grow .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: {{b.delay}}"><div style="height: {{b.fail}}; background: #FF8A7A; border-radius: 2px 2px 0 0; transition: height .5s cubic-bezier(.2,.8,.2,1)"></div><div style="height: {{b.ok}}; background: {{b.okColor}}; border-radius: {{b.radius}}; transition: height .5s cubic-bezier(.2,.8,.2,1)"></div></div></sc-for>
+</div>
+<div style="margin-top: 8px; display: flex; justify-content: space-between; font-family: 'Geist Mono', monospace; font-size: 11px; color: #7D8390"><span>{{axisStart}}</span><span>{{axisMid}}</span><span>now</span></div>
+</section>
+
+<div class="cols" style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start">
+<section style="border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; overflow: hidden">
+<div style="display: flex; gap: 10px; padding: 12px; border-bottom: 1px solid #1A1D23; flex-wrap: wrap; align-items: center">
+<label style="flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid #1F2229; border-radius: 9px; background: #0A0B0D; color: #7D8390"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round"></path></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Filter events</span><input type="search" onChange="{{onSearch}}" placeholder="Filter by event, app or id" style="flex: 1; min-width: 0; background: none; border: none; outline: none; color: #ECEDEF; font-family: inherit; font-size: 13px"></label>
+<sc-for list="{{statusChips}}" as="c" hint-placeholder-count="4"><button onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="border: 1px solid {{c.border}}; border-radius: 999px; padding: 5px 11px; font-family: inherit; font-size: 12px; cursor: pointer; color: {{c.color}}; background: {{c.bg}}; transition: all .2s">{{c.label}}</button></sc-for>
+</div>
+<div class="hide-sm" style="display: grid; grid-template-columns: 70px minmax(0, 1.6fr) minmax(0, 0.8fr) 60px 120px; gap: 12px; padding: 10px 16px; font-family: 'Geist Mono', monospace; font-size: 11px; color: #7D8390; letter-spacing: .04em"><span>TIME</span><span>EVENT</span><span>FROM</span><span>RULES</span><span>STATUS</span></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+<button class="hov" onClick="{{r.pick}}" aria-pressed="{{r.pressed}}" style="width: 100%; display: grid; grid-template-columns: 70px minmax(0, 1.6fr) minmax(0, 0.8fr) 60px 120px; gap: 12px; align-items: center; padding: 10px 16px; border: none; border-top: 1px solid #15181D; border-left: 2px solid {{r.edge}}; background: {{r.bg}}; color: #C9CDD4; font-family: inherit; font-size: 13px; text-align: left; cursor: pointer; animation: {{r.anim}} .5s cubic-bezier(.2,.8,.2,1) both">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">{{r.t}}</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12.5px; color: #ECEDEF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.ev}}</span>
+<span style="color: #9BA1AC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.app}}</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #9BA1AC">{{r.rules}}</span>
+<span style="justify-self: start; font-family: 'Geist Mono', monospace; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; border: 1px solid {{r.border}}; color: {{r.color}}; white-space: nowrap">{{r.label}}</span>
+</button>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 26px 16px; font-size: 13px; color: #7D8390; text-align: center">No events match these filters.</p></sc-if>
+</section>
+
+<section style="border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; padding: 18px; display: flex; flex-direction: column; gap: 16px">
+<div>
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">{{ev.id}}</p>
+<h2 style="margin: 4px 0 0; font-family: 'Geist Mono', monospace; font-size: 17px; font-weight: 500">{{ev.ev}}</h2>
+<p style="margin: 6px 0 0; font-size: 12.5px; color: #9BA1AC">from {{ev.app}} · received {{ev.t}}</p>
+</div>
+<div>
+<p style="margin: 0 0 10px; font-size: 12px; color: #7D8390">Delivery</p>
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px; animation: rise .35s both; animation-delay: {{s.delay}}">
+<div style="display: flex; flex-direction: column; align-items: center; width: 14px; flex: none"><span style="width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; border: 2px solid {{s.color}}; background: {{s.fill}}; box-sizing: border-box"></span><span style="flex: 1; width: 1px; min-height: 14px; background: {{s.line}}"></span></div>
+<div style="padding-bottom: 12px; min-width: 0"><p style="margin: 0; font-size: 13px; color: #ECEDEF">{{s.title}}</p><p style="margin: 3px 0 0; font-family: 'Geist Mono', monospace; font-size: 11.5px; color: {{s.subColor}}">{{s.sub}}</p></div>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ev.canReplay}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button class="btn" onClick="{{replay}}" style="flex: 1; height: 36px; border: none; border-radius: 9px; background: #FF8A7A; color: #0A0B0D; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">↻ Replay now</button>
+<a href="Contracts.dc.html" class="btn" style="display: flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid #2E323B; color: #ECEDEF; text-decoration: none; font-size: 13px">View contract</a>
+</div>
+</sc-if>
+<div>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px"><p style="margin: 0; font-size: 12px; color: #7D8390">Payload</p><button onClick="{{copyPayload}}" style="border: none; background: none; color: {{copyColor}}; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer">{{copyLabel}}</button></div>
+<div style="padding: 12px 14px; border-radius: 10px; background: #0A0B0D; border: 1px solid #1A1D23; font-family: 'Geist Mono', monospace; font-size: 12px; line-height: 1.7; white-space: pre; overflow-x: auto"><sc-for list="{{payload}}" as="p" hint-placeholder-count="7"><div><span style="color: #ECEDEF">{{p.k}}</span><span style="color: {{p.vc}}">{{p.v}}</span></div></sc-for></div>
+</div>
+</section>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.n = 0;
+    const evs = [];
+    for (let i = 0; i < 12; i++) evs.push(this.make(i * 5300 + 900));
+    this.state = { range: '1h', live: true, filter: 'all', q: '', sel: evs[1].id, events: evs, replayed: {}, replaying: null, copied: false };
+  }
+  pool() {
+    return [
+      { ev: 'shop.order.paid', app: 'Shop', st: 'ok', p: [['orderId', '"ord_8812"'], ['customer.email', '"ana@example.com"'], ['total', '129.90'], ['currency', '"EUR"'], ['items', '[3 items]']],
+        d: [['invoice-on-order', 'invoicer.create_invoice', 'ok', '200 OK in 38 ms'], ['track-orders', 'analytics.track', 'ok', '202 Accepted in 12 ms']] },
+      { ev: 'invoicer.invoice.created', app: 'Invoicer', st: 'fail', p: [['id', '"INV-2041"'], ['amount', '129.90'], ['currency', '"EUR"'], ['issuedAt', '"2026-12-06"']],
+        d: [['invoice-to-budget', 'budget.add_row', 'fail', 'output breaks contract v3.1.0 · attempt 1 of 5']] },
+      { ev: 'invoicer.invoice.paid', app: 'Invoicer', st: 'ok', p: [['id', '"INV-2038"'], ['billTo', '"jo@acme.io"'], ['amount', '48.00']],
+        d: [['receipt-on-paid', 'mailer.send_receipt', 'ok', '200 OK in 64 ms']] },
+      { ev: 'notes.entry.saved', app: 'Field Notes', st: 'retry', p: [['contact.email', '"li@farm.de"'], ['text', '"Wants a demo in Jan"']],
+        d: [['notes-to-crm', 'old-crm.upsert_contact', 'retry', 'target offline · retry 2 of 5 in 42 s']] },
+      { ev: 'stock.level.low', app: 'Stock', st: 'ok', p: [['sku', '"MUG-BLK-12"'], ['level', '6'], ['reorderQty', '48']],
+        d: [['reorder-from-supplier', 'purchasing.create_po', 'ok', '200 OK in 91 ms'], ['low-stock-reminder', 'calendar.create_event', 'skip', 'skipped · rule paused']] },
+      { ev: 'helpdesk.ticket.opened', app: 'Helpdesk', st: 'ok', p: [['ticketId', '"T-5521"'], ['requester.email', '"jo@acme.io"'], ['subject', '"Login loop on iOS"']],
+        d: [['ticket-to-crm', 'crm.log_activity', 'ok', '200 OK in 57 ms']] },
+      { ev: 'shipping.label.created', app: 'Shipping', st: 'ok', p: [['shipmentId', '"shp_2210"'], ['recipient.email', '"ana@example.com"'], ['carrier', '"DHL"']],
+        d: [['notify-customer', 'mailer.send_email', 'ok', '200 OK in 70 ms']] },
+      { ev: 'scanner.item.scanned', app: 'Scanner', st: 'ok', p: [['sku', '"CUP-WHT-08"'], ['delta', '-1']],
+        d: [['update-stock', 'stock.adjust_level', 'ok', '200 OK in 9 ms']] }
+    ];
+  }
+  make(agoMs) {
+    const P = this.pool();
+    const order = [0, 1, 2, 4, 3, 5, 0, 6, 7, 2, 0, 5];
+    const p = P[order[this.n % order.length]];
+    this.n += 1;
+    const t = new Date(Date.now() - agoMs).toTimeString().slice(0, 8);
+    const id = 'evt_01J' + (482000 + this.n * 317).toString(36).toUpperCase();
+    return Object.assign({ id: id, t: t, k: this.n }, p);
+  }
+  componentDidMount() {
+    this.iv = setInterval(() => {
+      if (!this.state.live) return;
+      const e = this.make(0);
+      this.setState((s) => ({ events: [e].concat(s.events).slice(0, 12) }));
+    }, 3200);
+  }
+  componentWillUnmount() { clearInterval(this.iv); clearTimeout(this.t1); clearTimeout(this.t2); }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const CORAL = '#FF8A7A';
+    const s = this.state || {};
+    const RANGES = {
+      '15m': ['the last 15 min', 131, 1, '15 seconds', '15 min ago', '7 min ago'],
+      '1h': ['the last hour', 512, 4, 'minute', '60 min ago', '30 min ago'],
+      '24h': ['the last 24 h', 12480, 51, '24 minutes', '24 h ago', '12 h ago'],
+      '7d': ['the last 7 days', 84210, 302, '3 hours', '7 days ago', '3.5 days ago']
+    };
+    const range = s.range || '1h';
+    const R = RANGES[range];
+    const seed = { '15m': 3, '1h': 7, '24h': 11, '7d': 17 }[range];
+    const vals = [];
+    for (let i = 0; i < 60; i++) {
+      const wave = range === '24h' || range === '7d' ? 0.55 + 0.4 * Math.sin((i / 60) * Math.PI * (range === '7d' ? 14 : 2) - 1.2) : 0.7;
+      const noise = ((i * 37 + seed * 13) % 23) / 23;
+      vals.push(Math.max(0.12, wave * 0.75 + noise * 0.3));
+    }
+    const max = Math.max.apply(null, vals);
+    const failAt = {};
+    for (let i = 0; i < Math.min(R[2], 9); i++) failAt[(i * 13 + seed * 5) % 60] = 0.06 + ((i * 7) % 5) / 40;
+    const per = Math.round(R[1] / 60);
+    const bars = vals.map((v, i) => {
+      const total = v / max * 100;
+      const f = failAt[i] ? failAt[i] * 100 : 0;
+      return {
+        ok: (total - f).toFixed(1) + '%', fail: f.toFixed(1) + '%', okColor: i === 59 ? A : A + 'B3',
+        radius: f ? '0' : '2px 2px 0 0', delay: (i * 0.008).toFixed(3) + 's',
+        tip: Math.round(v / max * per * 1.4) + ' events' + (f ? ', some failed' : '')
+      };
+    });
+    const ranges = ['15m', '1h', '24h', '7d'].map((k) => ({
+      label: k, pressed: range === k ? 'true' : 'false', pick: () => this.setState({ range: k }),
+      color: range === k ? '#0A0B0D' : '#9BA1AC', bg: range === k ? '#ECEDEF' : 'transparent'
+    }));
+
+    const replayed = s.replayed || {};
+    const stOf = (e) => (replayed[e.id] ? 'ok' : e.st);
+    const filter = s.filter || 'all';
+    const q = (s.q || '').toLowerCase();
+    const evs = (s.events || []).filter((e) => {
+      const st = stOf(e);
+      if (filter === 'ok' && st !== 'ok') return false;
+      if (filter === 'retry' && st !== 'retry') return false;
+      if (filter === 'fail' && st !== 'fail') return false;
+      return !q || (e.ev + ' ' + e.app + ' ' + e.id).toLowerCase().indexOf(q) >= 0;
+    });
+    const sel = s.sel;
+    const first = (s.events || [])[0];
+    const rows = evs.map((e) => {
+      const st = stOf(e);
+      const d0 = e.d[0];
+      const label = st === 'ok' ? (replayed[e.id] ? '✓ replayed' : '✓ ' + d0[3].split(' in ')[1]) : (st === 'fail' ? '✕ failed' : '↻ retrying');
+      return {
+        t: e.t, ev: e.ev, app: e.app, rules: String(e.d.length), label: label,
+        color: st === 'ok' ? A : (st === 'fail' ? CORAL : '#C9CDD4'), border: st === 'ok' ? A + '40' : (st === 'fail' ? CORAL + '66' : '#3A3F4A'),
+        pick: () => this.setState({ sel: e.id }), pressed: e.id === sel ? 'true' : 'false',
+        bg: e.id === sel ? '#15181E' : 'transparent', edge: e.id === sel ? A : 'transparent',
+        anim: first && e.id === first.id && s.live ? (e.k % 2 ? 'riseA' : 'riseB') : 'none'
+      };
+    });
+    const statusChips = [['all', 'All'], ['ok', 'Delivered'], ['retry', 'Retrying'], ['fail', 'Failed']].map((c) => ({
+      label: c[1], pressed: filter === c[0] ? 'true' : 'false', pick: () => this.setState({ filter: c[0] }),
+      color: filter === c[0] ? '#0A0B0D' : '#9BA1AC', bg: filter === c[0] ? (c[0] === 'fail' ? CORAL : '#ECEDEF') : 'transparent',
+      border: filter === c[0] ? 'transparent' : '#2E323B'
+    }));
+
+    const e = (s.events || []).find((x) => x.id === sel) || (s.events || [])[0];
+    const isReplayed = !!replayed[e.id];
+    const replaying = s.replaying === e.id;
+    const steps = [
+      { title: 'Received from ' + e.app, sub: e.t + '.214 · schema ✓', c: A },
+      { title: 'Matched ' + e.d.length + (e.d.length === 1 ? ' rule' : ' rules'), sub: e.d.map((d) => d[0]).join(', '), c: A }
+    ].concat(e.d.map((d) => ({
+      title: d[1], sub: d[3],
+      c: d[2] === 'ok' ? A : (d[2] === 'fail' ? CORAL : '#7D8390')
+    })));
+    if (replaying) steps.push({ title: 'Replaying…', sub: 'sent by you just now', c: '#9BA1AC' });
+    if (isReplayed) steps.push({ title: 'Replayed by you', sub: '✓ 200 OK in 44 ms', c: A });
+    const stepsOut = steps.map((x, i) => ({
+      title: x.title, sub: x.sub, color: x.c, fill: x.c === '#7D8390' || x.c === '#9BA1AC' ? 'transparent' : x.c,
+      subColor: x.c === CORAL ? CORAL : '#7D8390', line: i === steps.length - 1 ? 'transparent' : '#262A33',
+      delay: (i * 0.06).toFixed(2) + 's'
+    }));
+    const ev = { id: e.id, ev: e.ev, app: e.app, t: e.t, canReplay: e.st === 'fail' && !isReplayed && !replaying };
+    const replay = () => {
+      this.setState({ replaying: e.id });
+      clearTimeout(this.t1);
+      this.t1 = setTimeout(() => this.setState((x) => ({ replaying: null, replayed: Object.assign({}, x.replayed, { [e.id]: true }) })), 1200);
+    };
+    const payload = [{ k: '{', v: '', vc: '#7D8390' }].concat(e.p.map((p, i) => ({
+      k: '  "' + p[0] + '": ', v: p[1] + (i < e.p.length - 1 ? ',' : ''), vc: p[1].charAt(0) === '"' ? A : '#C9CDD4'
+    }))).concat([{ k: '}', v: '', vc: '#7D8390' }]);
+    const copyPayload = () => {
+      try { if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(e.p)); } catch (err) {}
+      this.setState({ copied: true });
+      clearTimeout(this.t2);
+      this.t2 = setTimeout(() => this.setState({ copied: false }), 1400);
+    };
+
+    return {
+      accent: A, ranges: ranges, rangeName: R[0], rangeTotal: R[1].toLocaleString('en-US'), rangeFails: String(R[2]),
+      rangeRate: (100 - R[2] / R[1] * 100 - 0.3).toFixed(1) + '%', bucketName: R[3], axisStart: R[4], axisMid: R[5],
+      chartLabel: 'Events per ' + R[3] + ' over ' + R[0], bars: bars,
+      toggleLive: () => this.setState((x) => ({ live: !x.live })), livePressed: s.live ? 'true' : 'false',
+      liveLabel: s.live ? 'Live' : 'Paused', liveDot: s.live ? A : '#4A4F5A', liveAnim: s.live ? 'beat 1.8s ease-out infinite' : 'none', liveBorder: s.live ? A + '55' : '#262A33',
+      onSearch: (x) => this.setState({ q: x && x.target ? x.target.value : '' }),
+      statusChips: statusChips, rows: rows, empty: rows.length === 0, ev: ev, steps: stepsOut, replay: replay,
+      payload: payload, copyPayload: copyPayload, copyLabel: s.copied ? 'Copied' : 'Copy', copyColor: s.copied ? A : '#9BA1AC'
+    };
+  }
+}
+</script>
+</body>
+</html>

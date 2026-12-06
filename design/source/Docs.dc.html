@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Koopla docs quickstart</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+a { color: #C5F26B; } a:hover { color: #E3FBAE; }
+@keyframes flow { to { stroke-dashoffset: -226; } }
+@keyframes ring { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #C5F26B66; } 100% { box-shadow: 0 0 0 7px #C5F26B00; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes march { to { background-position: 24px 0; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.hov { transition: background .2s, color .2s, border-color .2s; } .hov:hover { background: #15181E !important; color: #ECEDEF !important; }
+.btn { transition: transform .15s, filter .2s, border-color .2s; } .btn:hover { transform: translateY(-1px); filter: brightness(1.1); } .btn:active { transform: translateY(1px) scale(.98); }
+.nl { color: #9BA1AC; text-decoration: none; transition: color .2s; } .nl:hover { color: #ECEDEF; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr !important; } .hide-sm { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<header style="position: sticky; top: 0; z-index: 5; border-bottom: 1px solid #191C22; background: #0A0B0Dee; backdrop-filter: blur(10px)">
+<div style="max-width: 1360px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #ECEDEF; text-decoration: none; font-weight: 600; font-size: 18px; letter-spacing: -0.02em"><svg width="26" height="18" viewBox="0 0 28 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill: none; stroke: #ECEDEF; stroke-width: 2.2"></circle><circle cx="18" cy="10" r="7" style="fill: none; stroke: {{accent}}; stroke-width: 2.2"></circle></svg>koopla</a>
+<nav style="display: flex; gap: 24px; font-size: 14px; flex-wrap: wrap"><a href="Docs.dc.html" class="nl" style="color: #ECEDEF;">Docs</a><a href="Spec.dc.html" class="nl" style="">Spec</a><a href="Changelog.dc.html" class="nl" style="">Changelog</a><a href="Repo.dc.html" class="nl" style="">GitHub</a></nav>
+<label style="margin-left: auto; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid #1F2229; border-radius: 9px; background: #0E1014; color: #7D8390"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round"></path></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search docs</span><input type="search" placeholder="Search docs" style="width: 180px; background: none; border: none; outline: none; color: #ECEDEF; font-family: inherit; font-size: 13px"><span style="font-family: 'Geist Mono', monospace; font-size: 11px; padding: 2px 6px; border: 1px solid #262A33; border-radius: 5px">⌘K</span></label>
+<a href="Main.dc.html" class="btn" style="padding: 8px 14px; border-radius: 9px; background: {{accent}}; color: #0A0B0D; text-decoration: none; font-size: 13px; font-weight: 600">Get started</a>
+</div>
+</header>
+<div class="cols" style="max-width: 1360px; margin: 0 auto; padding: 0 28px; display: grid; grid-template-columns: 240px minmax(0, 1fr) 210px; gap: 48px; align-items: start">
+
+<nav aria-label="Docs" style="padding: 32px 0 60px; display: flex; flex-direction: column; gap: 22px; font-size: 14px">
+<sc-for list="{{nav}}" as="g" hint-placeholder-count="4">
+<div>
+<p style="margin: 0 0 8px; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: .06em; color: #7D8390">{{g.title}}</p>
+<div style="display: flex; flex-direction: column; gap: 1px; border-left: 1px solid #1F2229">
+<sc-for list="{{g.items}}" as="i"><a href="#top" class="hov" aria-current="{{i.current}}" style="margin-left: -1px; padding: 6px 12px; border-left: 2px solid {{i.edge}}; color: {{i.color}}; text-decoration: none; font-weight: {{i.weight}}">{{i.label}}</a></sc-for>
+</div>
+</div>
+</sc-for>
+</nav>
+
+<article id="top" style="padding: 32px 0 80px; min-width: 0; max-width: 760px">
+<p style="margin: 0; font-size: 13px; color: #7D8390">Getting started <span style="color: #4A4F5A">/</span> <span style="color: #C9CDD4">Quickstart</span></p>
+<h1 style="margin: 12px 0 0; font-size: 44px; line-height: 1.05; letter-spacing: -0.035em; font-weight: 600">Quickstart</h1>
+<p style="margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: #9BA1AC">Wire two apps together: run a hub, add the SDK to both apps, pair them and write one rule. No AI runs anywhere in this setup.</p>
+
+<div style="margin-top: 28px; display: flex; gap: 12px; padding: 14px 16px; border: 1px solid #262A33; border-radius: 12px; background: #0E1014">
+<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8v.01M11 12h1v5h1" style="fill: none; stroke: #9BA1AC; stroke-width: 2; stroke-linecap: round"></path></svg>
+<p id="prerequisites" style="margin: 0; font-size: 14px; line-height: 1.6; color: #C9CDD4"><strong style="color: #ECEDEF; font-weight: 600">Before you start:</strong> Docker or the <code style="font-family: 'Geist Mono', monospace">koopla</code> binary for the hub, and Node 20+ or Python 3.11+ for your apps.</p>
+</div>
+
+<h2 id="hub" style="margin: 48px 0 0; display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: -0.02em; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 8px; background: {{accent}}; color: #0A0B0D; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 14px">1</span>Run the hub</h2>
+<p style="margin: 12px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">The hub is a single binary. It stores apps, rules and events in its data folder, so keep that on a volume.</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b1.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b1.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b1.copyColor}}">{{b1.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b1.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+<p style="margin: 14px 0 0; font-size: 15px; line-height: 1.7; color: #9BA1AC">Then open <code style="font-family: 'Geist Mono', monospace; color: #ECEDEF">http://localhost:7400</code> to see the dashboard.</p>
+
+<h2 id="sdk" style="margin: 48px 0 0; display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: -0.02em; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 8px; background: {{accent}}; color: #0A0B0D; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 14px">2</span>Add the SDK</h2>
+<p style="margin: 12px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">In each app's folder, run <code style="font-family: 'Geist Mono', monospace; color: #ECEDEF">koopla init</code>. It reads your routes, writes <code style="font-family: 'Geist Mono', monospace; color: #ECEDEF">koopla.json</code> and adds an <code style="font-family: 'Geist Mono', monospace; color: #ECEDEF">AGENTS.md</code> so your coding tool keeps the manifest current.</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b2.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b2.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b2.copyColor}}">{{b2.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b2.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+<p style="margin: 18px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Then declare what the app can do. Each action and event gets a schema, which becomes the app's contract.</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b3.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b3.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b3.copyColor}}">{{b3.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b3.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+
+<h2 id="pair" style="margin: 48px 0 0; display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: -0.02em; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 8px; background: {{accent}}; color: #0A0B0D; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 14px">3</span>Pair the app</h2>
+<p style="margin: 12px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Create a pairing code under Settings in the dashboard, then run:</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b4.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b4.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b4.copyColor}}">{{b4.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b4.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+<div style="margin-top: 16px; display: flex; gap: 12px; padding: 14px 16px; border: 1px solid {{accent}}55; border-radius: 12px; background: #11140D">
+<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3" style="fill: none; stroke: {{accent}}; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"></path></svg>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #C9CDD4">Pairing writes the app's token to <code style="font-family: 'Geist Mono', monospace; color: #ECEDEF">.env.local</code>. Keep that file out of git.</p>
+</div>
+
+<h2 id="rule" style="margin: 48px 0 0; display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: -0.02em; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 8px; background: {{accent}}; color: #0A0B0D; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 14px">4</span>Write a rule</h2>
+<p style="margin: 12px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Rules live in your repo. This one creates an invoice whenever the shop gets paid:</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b5.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b5.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b5.copyColor}}">{{b5.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b5.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Apply it. The hub checks every mapped field against both apps' schemas before it accepts the rule.</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b6.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b6.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b6.copyColor}}">{{b6.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b6.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+
+<h2 id="watch" style="margin: 48px 0 0; display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: -0.02em; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 8px; background: {{accent}}; color: #0A0B0D; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 14px">5</span>Watch it run</h2>
+<p style="margin: 12px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Pay for a test order in the shop. In the dashboard under <a href="Events.dc.html">Events</a> you'll see it arrive and the invoice call go out:</p>
+<div style="margin-top: 16px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0E1014; font-family: 'Geist Mono', monospace; font-size: 12.5px; flex-wrap: wrap">
+<span style="color: #7D8390">11:42:07</span><span>shop.order.paid</span><span style="color: #4A4F5A">→</span><span style="color: #9BA1AC">invoicer.create_invoice</span><span style="margin-left: auto; padding: 3px 8px; border-radius: 6px; border: 1px solid {{accent}}55; color: {{accent}}">✓ 38 ms</span>
+</div>
+
+<h2 id="next" style="margin: 56px 0 0; font-size: 24px; letter-spacing: -0.02em; font-weight: 600">Next steps</h2>
+<div class="cols" style="margin-top: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<a href="Spec.dc.html" class="hov" style="display: block; padding: 18px; border: 1px solid #1F2229; border-radius: 12px; text-decoration: none; color: #ECEDEF"><span style="display: block; font-size: 15px; font-weight: 600">Manifest spec</span><span style="display: block; margin-top: 6px; font-size: 13px; line-height: 1.5; color: #9BA1AC">Every field an app can declare.</span></a>
+<a href="#top" class="hov" style="display: block; padding: 18px; border: 1px solid #1F2229; border-radius: 12px; text-decoration: none; color: #ECEDEF"><span style="display: block; font-size: 15px; font-weight: 600">Desktop apps</span><span style="display: block; margin-top: 6px; font-size: 13px; line-height: 1.5; color: #9BA1AC">Connect apps that dial out.</span></a>
+<a href="#top" class="hov" style="display: block; padding: 18px; border: 1px solid #1F2229; border-radius: 12px; text-decoration: none; color: #ECEDEF"><span style="display: block; font-size: 15px; font-weight: 600">Contract tests</span><span style="display: block; margin-top: 6px; font-size: 13px; line-height: 1.5; color: #9BA1AC">Catch breaking changes in CI.</span></a>
+</div>
+
+<div style="margin-top: 56px; padding-top: 20px; border-top: 1px solid #1A1D23; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 13.5px; color: #9BA1AC">
+<span style="display: flex; align-items: center; gap: 10px">{{helpfulText}}<sc-if value="{{askHelpful}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{yes}}" style="height: 30px; padding: 0 12px; border: 1px solid #262A33; border-radius: 8px; background: none; color: #ECEDEF; font-family: inherit; font-size: 13px; cursor: pointer">Yes</button><button class="btn" onClick="{{no}}" style="height: 30px; padding: 0 12px; border: 1px solid #262A33; border-radius: 8px; background: none; color: #ECEDEF; font-family: inherit; font-size: 13px; cursor: pointer">No</button></sc-if></span>
+<a href="Repo.dc.html" class="nl">Edit this page on GitHub</a>
+</div>
+</article>
+
+<aside class="hide-sm" style="position: sticky; top: 80px; padding: 32px 0; font-size: 13px">
+<p style="margin: 0 0 10px; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: .06em; color: #7D8390">ON THIS PAGE</p>
+<div style="display: flex; flex-direction: column; gap: 2px; border-left: 1px solid #1F2229">
+<sc-for list="{{toc}}" as="t" hint-placeholder-count="7"><a href="{{t.href}}" onClick="{{t.pick}}" style="margin-left: -1px; padding: 5px 12px; border-left: 2px solid {{t.edge}}; color: {{t.color}}; text-decoration: none; transition: color .2s, border-color .2s">{{t.label}}</a></sc-for>
+</div>
+</aside>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1440,"height":2900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tabs: {}, copied: null, toc: 'hub', helpful: null };
+  }
+  componentWillUnmount() { clearTimeout(this.t1); }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const s = this.state || {};
+    const KW = /^(import|from|const|await|async|return|def|let|export)$/;
+    const hl = (line, mode) => {
+      if (!line) return [{ t: ' ', c: '#9BA1AC' }];
+      if (mode === 'sh') {
+        if (line.charAt(0) === '✓') return [{ t: '✓', c: A }, { t: line.slice(1), c: '#9BA1AC' }];
+        if (/^\d/.test(line)) return [{ t: line, c: '#9BA1AC' }];
+        return line.split(/( )/).map((tok, i) => ({ t: tok, c: i === 0 ? A : (tok.charAt(0) === '-' ? '#9BA1AC' : '#ECEDEF') }));
+      }
+      if (mode === 'yaml') {
+        const m = line.match(/^(\s*)([\w.-]+)(:)(.*)$/);
+        if (!m) return [{ t: line, c: '#C9CDD4' }];
+        return [{ t: m[1], c: '#7D8390' }, { t: m[2], c: '#ECEDEF' }, { t: m[3], c: '#7D8390' }, { t: m[4], c: A }];
+      }
+      const out = [];
+      const re = /('[^']*'|"[^"]*"|\/\/.*$|#.*$|[A-Za-z_@][\w.]*|\s+|.)/g;
+      let mm;
+      while ((mm = re.exec(line))) {
+        const t = mm[0];
+        let c = '#C9CDD4';
+        if (t.charAt(0) === "'" || t.charAt(0) === '"') c = A;
+        else if (t.indexOf('//') === 0 || (t.charAt(0) === '#' && mode === 'py')) c = '#7D8390';
+        else if (KW.test(t)) c = '#9DB7FF';
+        else if (t.charAt(0) === '@') c = '#9DB7FF';
+        out.push({ t: t, c: c });
+      }
+      return out;
+    };
+    const B = {
+      b1: [['Docker', 'sh', ['docker run -d -p 7400:7400 \\', '  -v koopla-data:/data \\', '  koopla/hub:0.1']],
+           ['Binary', 'sh', ['curl -fsSL https://koopla.dev/install.sh | sh', 'koopla hub start --data ./koopla-data']]],
+      b2: [['npm', 'sh', ['npm install @koopla/sdk', 'npx koopla init']], ['pnpm', 'sh', ['pnpm add @koopla/sdk', 'pnpm koopla init']], ['pip', 'sh', ['pip install koopla', 'koopla init']]],
+      b3: [['TypeScript', 'ts', ["import { koopla } from '@koopla/sdk'", "import { OrderPaid, RefundInput } from './schemas'", '', "const app = koopla({ name: 'shop' })", '', '// events this app publishes', "app.event('order.paid', OrderPaid)", '', '// actions other apps can call', "app.action('refund_order', RefundInput, async (input) => {", '  return refunds.create(input)', '})', '', 'await app.connect()  // uses KOOPLA_TOKEN']],
+           ['Python', 'py', ['from koopla import Koopla', 'from .schemas import OrderPaid, RefundInput', '', 'app = Koopla(name="shop")', '', '# events this app publishes', 'app.event("order.paid", OrderPaid)', '', '# actions other apps can call', '@app.action("refund_order", RefundInput)', 'def refund_order(input):', '    return refunds.create(input)', '', 'app.connect()  # uses KOOPLA_TOKEN']]],
+      b4: [['Terminal', 'sh', ['koopla pair --hub http://localhost:7400 --code KPL-7Q4-M2X', '✓ paired as shop', '✓ token saved to .env.local']]],
+      b5: [['rules/invoice-on-order.yaml', 'yaml', ['rule: invoice-on-order', 'on: shop.order.paid', 'call: invoicer.create_invoice', 'map:', '  billTo: $.customer.email', '  amount: $.total', '  currency: $.currency', 'retry:', '  attempts: 5']]],
+      b6: [['Terminal', 'sh', ['koopla rules apply rules/', '✓ invoice-on-order  4 fields match shop@2.4.1 → invoicer@1.2.0', '1 rule applied']]]
+    };
+    const tabsState = s.tabs || {};
+    const out = {};
+    Object.keys(B).forEach((id) => {
+      const idx = Math.min(tabsState[id] || 0, B[id].length - 1);
+      const cur = B[id][idx];
+      const copied = s.copied === id;
+      out[id] = {
+        tabs: B[id].map((t, i) => ({
+          label: t[0], pressed: i === idx ? 'true' : 'false', color: i === idx ? '#ECEDEF' : '#7D8390', bg: i === idx ? '#1A1D23' : 'transparent',
+          pick: () => this.setState((x) => ({ tabs: Object.assign({}, x.tabs, { [id]: i }) }))
+        })),
+        lines: cur[2].map((l) => ({ s: hl(l, cur[1]) })),
+        copy: () => {
+          try { if (navigator.clipboard) navigator.clipboard.writeText(cur[2].join('\n')); } catch (e) {}
+          this.setState({ copied: id });
+          clearTimeout(this.t1);
+          this.t1 = setTimeout(() => this.setState({ copied: null }), 1400);
+        },
+        copyLabel: copied ? 'Copied' : 'Copy', copyColor: copied ? A : '#7D8390'
+      };
+    });
+    const NAV = [
+      ['GETTING STARTED', ['Introduction', 'Quickstart', 'Concepts']],
+      ['GUIDES', ['Web apps', 'Desktop apps', 'MCP servers', 'Adapters', 'OS bridges']],
+      ['REFERENCE', ['Manifest', 'Rules', 'CLI', 'Hub API']],
+      ['RUNNING KOOPLA', ['Self-hosting', 'Security', 'Upgrading']]
+    ];
+    const nav = NAV.map((g) => ({
+      title: g[0], items: g[1].map((label) => {
+        const on = label === 'Quickstart';
+        return { label: label, current: on ? 'page' : 'false', edge: on ? A : 'transparent', color: on ? '#ECEDEF' : '#9BA1AC', weight: on ? '500' : '400' };
+      })
+    }));
+    const TOC = [['prerequisites', 'Before you start'], ['hub', 'Run the hub'], ['sdk', 'Add the SDK'], ['pair', 'Pair the app'], ['rule', 'Write a rule'], ['watch', 'Watch it run'], ['next', 'Next steps']];
+    const toc = TOC.map((t) => ({
+      label: t[1], href: '#' + t[0], edge: s.toc === t[0] ? A : 'transparent', color: s.toc === t[0] ? '#ECEDEF' : '#7D8390',
+      pick: () => this.setState({ toc: t[0] })
+    }));
+    return Object.assign({
+      accent: A, nav: nav, toc: toc,
+      askHelpful: s.helpful === null || s.helpful === undefined,
+      helpfulText: s.helpful === 'yes' ? 'Thanks, glad it helped.' : (s.helpful === 'no' ? 'Thanks. We read every answer.' : 'Was this page helpful?'),
+      yes: () => this.setState({ helpful: 'yes' }), no: () => this.setState({ helpful: 'no' })
+    }, out);
+  }
+}
+</script>
+</body>
+</html>

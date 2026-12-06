@@ -1,0 +1,106 @@
+# Koopla designs
+
+This folder is the repo copy of the design canvas ([claude.ai artifact](https://claude.ai/artifact/7MwsfsQB4vyBkgS9xWnXdm), "Koopla: site and dashboard"). The canvas is where designers edit. Everyone else reads the designs from here, without a browser session.
+
+The canvas is the target for layout, spacing, type, colour, copy and states. All sample data in it is made up.
+
+| Path                | What it is                                                                                                                              |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `artboards/`        | A PNG of every artboard, at its board size. Start here.                                                                                 |
+| `source/`           | The canvas export, unchanged: `canvas.json` (pages, board sizes) and one `*.dc.html` per artboard. Exact values and states.             |
+| `source/support.js` | Our stand-in for the canvas viewer's runtime, so the artboards open in a plain browser (see [Rendering](#rendering)).                   |
+| `tokens.json`       | The design tokens: the one source for colour, type, spacing, radii, shadows and motion ([ADR-0002](../docs/adr/0002-design-tokens.md)). |
+| `artboards.json`    | Which PNG each artboard renders to.                                                                                                     |
+| `render.js`         | Renders every artboard to its PNG.                                                                                                      |
+| `test/`             | Checks that `tokens.json` matches the artboards and that every artboard has its PNG.                                                    |
+
+Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433).
+
+## Artboards
+
+### Site
+
+| Artboard                | Source                     | Image                              | Size      | Built in |
+| ----------------------- | -------------------------- | ---------------------------------- | --------- | -------- |
+| koopla.dev landing page | `source/Main.dc.html`      | `artboards/site/landing.png`       | 1440×4420 | BORG-415 |
+| Site: Docs              | `source/Docs.dc.html`      | `artboards/site/docs.png`          | 1440×2900 | BORG-416 |
+| Site: Spec              | `source/Spec.dc.html`      | `artboards/site/spec.png`          | 1440×3600 | BORG-416 |
+| Site: Changelog         | `source/Changelog.dc.html` | `artboards/site/changelog.png`     | 1440×2400 | BORG-416 |
+| Site: GitHub README     | `source/Repo.dc.html`      | `artboards/site/github-readme.png` | 1440×2100 | BORG-417 |
+
+### Hub dashboard
+
+| Artboard                                    | Source                                 | Image                                            | Size      | Built in           |
+| ------------------------------------------- | -------------------------------------- | ------------------------------------------------ | --------- | ------------------ |
+| Hub dashboard (Overview)                    | `source/Dashboard.dc.html`             | `artboards/dashboard/overview.png`               | 1440×1320 | BORG-403, BORG-404 |
+| Hub: Overview at 56 apps                    | `source/OverviewScale.dc.html`         | `artboards/dashboard/overview-56-apps.png`       | 1440×1180 | BORG-404           |
+| Hub dashboard at 56 apps (Apps, Focus view) | `source/DashboardScale.dc.html`        | `artboards/dashboard/apps-focus.png`             | 1440×900  | BORG-404           |
+| Hub: Apps, Rule lanes view                  | `source/AppsRules.dc.html`             | `artboards/dashboard/apps-rule-lanes.png`        | 1440×900  | BORG-404           |
+| Hub: Apps, Table view                       | `source/AppsTable.dc.html`             | `artboards/dashboard/apps-table.png`             | 1440×900  | BORG-404           |
+| Hub: Events                                 | `source/Events.dc.html`                | `artboards/dashboard/events.png`                 | 1440×1000 | BORG-405           |
+| Hub: Rules                                  | `source/Rules.dc.html`                 | `artboards/dashboard/rules.png`                  | 1440×1000 | BORG-412           |
+| Hub: Contracts                              | `source/Contracts.dc.html`             | `artboards/dashboard/contracts.png`              | 1440×980  | BORG-413           |
+| Hub: Audit log                              | `source/Audit.dc.html`                 | `artboards/dashboard/audit-log.png`              | 1440×1040 | BORG-411           |
+| Hub: Settings                               | `source/Settings.dc.html`              | `artboards/dashboard/settings.png`               | 1440×900  | BORG-427           |
+| Hub: Settings, Members                      | `source/SettingsMembers.dc.html`       | `artboards/dashboard/settings-members.png`       | 1440×760  | BORG-427           |
+| Hub: Settings, Notifications                | `source/SettingsNotifications.dc.html` | `artboards/dashboard/settings-notifications.png` | 1440×760  | BORG-427           |
+
+### CLI
+
+| Artboard                 | Source                    | Image                               | Size      | Built in |
+| ------------------------ | ------------------------- | ----------------------------------- | --------- | -------- |
+| CLI style guide          | `source/CliStyle.dc.html` | `artboards/cli/style-guide.png`     | 1280×1060 | BORG-399 |
+| koopla init              | `source/CliInit.dc.html`  | `artboards/cli/init.png`            | 1280×900  | BORG-400 |
+| koopla pair              | `source/CliPair.dc.html`  | `artboards/cli/pair.png`            | 1280×820  | BORG-401 |
+| koopla rules apply       | `source/CliRules.dc.html` | `artboards/cli/rules-apply.png`     | 1280×880  | BORG-402 |
+| koopla test              | `source/CliTest.dc.html`  | `artboards/cli/test.png`            | 1280×880  | BORG-409 |
+| koopla --help and errors | `source/CliHelp.dc.html`  | `artboards/cli/help-and-errors.png` | 1280×980  | BORG-399 |
+| koopla dev (terminal UI) | `source/CliDev.dc.html`   | `artboards/cli/dev.png`             | 1440×940  | BORG-423 |
+
+### Reading an artboard
+
+- The PNG shows the artboard's first state. Most artboards are interactive: tabs, filters, toggles, expanded rows, empty and error states. To see the other states, open the `*.dc.html` in a browser, or read its markup and its `Component` script. The script lists every state and its copy.
+- Exact values are in the `style` attributes and the `<style>` block of each artboard. Build with the tokens, not with values copied from the markup.
+- The PNGs of live boards (Overview, Events, `koopla dev`) show timestamps from when they were rendered.
+
+## Tokens
+
+`tokens.json` uses the [W3C Design Tokens format](https://www.designtokens.org/) (DTCG): each token has a `$value`, and its `$type` comes from the token or its group. Colours have semantic names (`color.bg.surface`, `color.text.muted`, `color.status.danger`). The size, spacing and radius scales are keyed by their value (`spacing.12` is `12px`, `font.size.12-5` is `12.5px`), because the canvas uses many fine steps.
+
+`test/tokens.test.ts` keeps the file honest in both directions:
+
+- every colour, opacity, font size, weight, line height, letter spacing, gap, padding, margin, radius, shadow, transition duration and easing on the artboards has a token
+- no token holds a value that the canvas does not use
+
+Two kinds of value are left out on purpose. Sizes in `cqw` scale with the graph widgets that use them, and belong to those components. The alternative accent colours in each artboard's `data-props` are options in the canvas editor, not part of the design.
+
+Packages read the tokens through the workspace package, never through a relative path:
+
+```ts
+import tokens from "@koopla/design/tokens.json" with { type: "json" };
+```
+
+How the dashboard turns them into Tailwind theme values is set in [ADR-0002](../docs/adr/0002-design-tokens.md).
+
+## Updating from the canvas
+
+When the canvas changes, update this folder in one PR, so the repo copy never falls behind:
+
+1. Export the canvas source. Any Claude session with access to the artifact can pull it, as in BORG-433.
+2. Replace `source/canvas.json` and `source/*.dc.html` with the export. Keep `source/support.js`.
+3. Add any new board to `artboards.json`, and to the tables above with the issue that builds it.
+4. Run `pnpm --filter @koopla/design render` to re-render the PNGs. It needs Google Chrome or Chromium; set `CHROME` if it is not found.
+5. Run `pnpm --filter @koopla/design test`. Each failure names a value that is new or gone: add, rename or remove the token, and update the code that uses a removed one.
+
+## Rendering
+
+Each artboard loads `./support.js`, which the canvas viewer provides. The export does not include it, so `source/support.js` is a small stand-in. It implements what the artboards use: the `Component` script and its state, `{{…}}` values, `<sc-for>`, `<sc-if>` and click and change handlers. Opening an artboard in Chrome, or running `render.js`, uses it.
+
+`render.js` opens each artboard with `?settle`. In that mode `support.js` jumps every animation and transition that ends to its end state as soon as it starts, so the screenshot never catches a row part-way through its entrance animation. Without it, rows that fade in (`rise`) came out faded or missing, depending on machine timing. Animations that loop (pulses, tickers) and the live boards' timers keep running.
+
+Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every animation off under reduced motion, and some content only appears through an animation, such as the landing page's `koopla init` terminal (see below), so those parts would render empty.
+
+## Known issues in the canvas
+
+- Landing page: under `prefers-reduced-motion`, the `koopla init` terminal stays empty. Its lines start at `opacity: 0` or `max-width: 0`, and only an animation reveals them, but every artboard turns animations off under reduced motion. That fails WCAG 2.1 for people who ask for less motion. Show the final state without animation when BORG-415 builds the page, and fix the canvas.
+- `koopla dev`: the panel titles (`[1] Apps`, `[2] Live events`, `Budget details`) sit on the panel border, but the panels clip them (`overflow: hidden`). Fix this when BORG-423 builds the view, and on the canvas.
