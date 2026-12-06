@@ -25,6 +25,9 @@ func TestRoundTrip(t *testing.T) {
 	v2 := record(t, "invoicer", "1.1.0+build.7", t0.Add(time.Minute))
 	other := record(t, "crm", "0.1.0", t0)
 	app := domain.App{ID: "invoicer", Current: v2.Version, LastSeen: t0.Add(2 * time.Minute), UnreachedAt: t0.Add(3 * time.Minute)}
+	// FirstSeen is read, never written: the earliest publish.
+	wantApp := app
+	wantApp.FirstSeen = t0
 
 	err := store.Update(ctx, func(tx core.Tx) error {
 		for _, m := range []domain.ManifestRecord{v1, v2, other} {
@@ -49,7 +52,7 @@ func TestRoundTrip(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if diff := cmp.Diff(app, gotApp, versionText); diff != "" {
+		if diff := cmp.Diff(wantApp, gotApp, versionText); diff != "" {
 			t.Errorf("App mismatch (-want +got):\n%s", diff)
 		}
 
@@ -84,6 +87,47 @@ func TestRoundTrip(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("View: %v", err)
+	}
+}
+
+// TestFirstSeenIsTheEarliestPublish checks that an app's FirstSeen is the
+// smallest published_at of its manifests, whichever was stored first or is
+// current (ADR-0012 §3).
+func TestFirstSeenIsTheEarliestPublish(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := open(t, filepath.Join(t.TempDir(), "hub.db"))
+
+	earliest := t0.Add(-24 * time.Hour)
+	put(t, store, record(t, "invoicer", "2.0.0", t0))
+	put(t, store, record(t, "invoicer", "1.0.0", earliest))
+	put(t, store, record(t, "invoicer", "3.0.0", t0.Add(time.Hour)))
+	put(t, store, record(t, "crm", "0.1.0", t0.Add(time.Minute)))
+
+	err := store.View(ctx, func(tx core.ReadTx) error {
+		app, err := tx.App(ctx, "invoicer")
+		if err != nil {
+			return err
+		}
+		if !app.FirstSeen.Equal(earliest) {
+			t.Errorf("App(invoicer).FirstSeen = %s, want %s", app.FirstSeen, earliest)
+		}
+		apps, err := tx.Apps(ctx)
+		if err != nil {
+			return err
+		}
+		got := map[domain.AppID]time.Time{}
+		for _, a := range apps {
+			got[a.ID] = a.FirstSeen
+		}
+		want := map[domain.AppID]time.Time{"crm": t0.Add(time.Minute), "invoicer": earliest}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("Apps' FirstSeen (-want +got):\n%s", diff)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -3,6 +3,7 @@ Content-Type: application/json
 
 {
   "app": "invoicer",
+  "firstSeenAt": "2026-12-06T15:20:15.091Z",
   "transport": {
     "kind": "http",
     "url": "https://invoicer.acme.internal/koopla"

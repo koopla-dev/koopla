@@ -16,6 +16,10 @@ type App struct {
 	// LastSeen is the last contact, in UTC: a publish, a heartbeat, an
 	// event or an answered call.
 	LastSeen time.Time
+	// FirstSeen is when the app's first manifest was published: the
+	// earliest PublishedAt among its versions (ADR-0012 §3). Stores derive
+	// it from the manifests; it is never written.
+	FirstSeen time.Time
 	// UnreachedAt is when the last attempt that didn't reach the app
 	// started: one that was unreachable or timed out. It is zero when no
 	// attempt ever missed it (ADR-0013 §5).

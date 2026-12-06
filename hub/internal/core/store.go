@@ -30,8 +30,10 @@ type Store interface {
 
 // ReadTx reads the hub's state inside a transaction.
 type ReadTx interface {
+	// App returns an app. Its FirstSeen is the earliest PublishedAt of its
+	// manifests.
 	App(ctx context.Context, id domain.AppID) (domain.App, error)
-	// Apps returns every app, ordered by id.
+	// Apps returns every app as App does, ordered by id.
 	Apps(ctx context.Context) ([]domain.App, error)
 	Manifest(ctx context.Context, id domain.AppID, version string) (domain.ManifestRecord, error)
 	// Manifests returns every version of an app, in any order.
@@ -54,6 +56,20 @@ type ReadTx interface {
 	// CallRecords returns every attempt of one call, in any order. It
 	// returns none, and no error, for a call it does not have.
 	CallRecords(ctx context.Context, id domain.CallID) ([]domain.CallRecord, error)
+	// CallActivity counts attempts per app and minute that started at or
+	// after since, in any order. Minute k covers [since + k min,
+	// since + (k+1) min); minutes with no attempts are left out.
+	CallActivity(ctx context.Context, since time.Time) ([]domain.CallMinute, error)
+	// FailingCalls returns, for each call whose latest attempt started at or
+	// after since and did not end ok, that attempt without its bodies, in
+	// any order.
+	FailingCalls(ctx context.Context, since time.Time) ([]domain.CallSummary, error)
+	// LastCallTimes returns when each app's newest attempt started, for the
+	// apps that have one. Apps the hub doesn't know are left out.
+	LastCallTimes(ctx context.Context) (map[domain.AppID]time.Time, error)
+	// LatestCallAt returns when the newest attempt in the log started, and
+	// false when the log is empty.
+	LatestCallAt(ctx context.Context) (time.Time, bool, error)
 
 	// CallKeys returns the keys the hub signs its calls with, newest first.
 	CallKeys(ctx context.Context) ([]domain.CallKey, error)
@@ -86,7 +102,8 @@ type ReadTx interface {
 // Tx reads and writes the hub's state inside a transaction.
 type Tx interface {
 	ReadTx
-	// PutApp inserts the app or replaces it.
+	// PutApp inserts the app or replaces it. Its FirstSeen is ignored:
+	// stores derive it from the app's manifests.
 	PutApp(ctx context.Context, app domain.App) error
 	// AddManifest stores a new version of an app.
 	AddManifest(ctx context.Context, m domain.ManifestRecord) error

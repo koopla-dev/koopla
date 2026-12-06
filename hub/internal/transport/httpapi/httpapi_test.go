@@ -23,6 +23,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
+	"github.com/koopla-dev/koopla/hub/internal/domain"
 	"github.com/koopla-dev/koopla/hub/internal/store/sqlite"
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 	"github.com/koopla-dev/koopla/spec"
@@ -69,6 +70,7 @@ func TestGolden(t *testing.T) {
 
 	invoicer := string(fixture(t, "manifests/valid/invoicer.json"))
 	notes := string(fixture(t, "manifests/valid/minimal.json"))
+	budget := string(fixture(t, "manifests/valid/group.json"))
 	invoicer110 := strings.Replace(invoicer, `"1.2.0"`, `"1.1.0"`, 1)
 	invoicerChanged := strings.Replace(invoicer, `"Create and send an invoice"`, `"Create an invoice"`, 1)
 	invalid := invalidDocument(t, "manifests/invalid/action-unknown-field.json")
@@ -93,7 +95,7 @@ func TestGolden(t *testing.T) {
 		{name: "heartbeat-app-not-found", req: post("/api/v1/apps/nope/heartbeat", "")},
 		{name: "heartbeat-unsupported-media-type", setup: []string{invoicer}, req: request{method: http.MethodPost, path: "/api/v1/apps/invoicer/heartbeat"}},
 		{name: "apps-empty", req: get("/api/v1/apps"), body: "AppList"},
-		{name: "apps", setup: []string{notes, invoicer}, req: get("/api/v1/apps"), body: "AppList"},
+		{name: "apps", setup: []string{notes, invoicer, budget}, req: get("/api/v1/apps"), body: "AppList"},
 		{name: "app", setup: []string{invoicer, invoicer110}, req: get("/api/v1/apps/invoicer"), body: "App"},
 		{name: "app-not-found", req: get("/api/v1/apps/nope")},
 		{name: "manifests", setup: []string{invoicer, invoicer110}, req: get("/api/v1/apps/invoicer/manifests"), body: "ManifestList"},
@@ -101,6 +103,7 @@ func TestGolden(t *testing.T) {
 		{name: "manifest", setup: []string{notes}, req: get("/api/v1/apps/notes/manifests/0.1.0"), body: "ManifestDetail"},
 		{name: "manifest-app-not-found", req: get("/api/v1/apps/nope/manifests/1.0.0")},
 		{name: "manifest-not-found", setup: []string{invoicer}, req: get("/api/v1/apps/invoicer/manifests/9.9.9")},
+		{name: "traffic-empty", req: get("/api/v1/traffic"), body: "Traffic"},
 		{name: "hub", req: get("/api/v1/hub"), body: "Hub"},
 		{name: "call-keys", req: get("/api/v1/call-keys"), body: "CallKeyList", callKey: true},
 		{name: "not-found", req: get("/api/v1/nope")},
@@ -127,6 +130,55 @@ func TestGolden(t *testing.T) {
 	}
 }
 
+// TestGoldenTraffic pins GET /api/v1/traffic on a log with calls to known
+// apps, retries, failures and a call to an app the hub doesn't know.
+func TestGoldenTraffic(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+	for _, name := range []string{"manifests/valid/invoicer.json", "manifests/valid/minimal.json", "manifests/valid/group.json"} {
+		e.publish(t, string(fixture(t, name)))
+	}
+	e.clock.Advance(2 * time.Hour)
+	at := e.clock.Now()
+
+	call := func(id domain.CallID, attempt int, app domain.AppID, outcome domain.CallOutcome, ago time.Duration) domain.CallRecord {
+		r := domain.CallRecord{
+			ID: id, Attempt: attempt, App: app, Action: "create_invoice", StartedAt: at.Add(-ago),
+			Outcome: outcome, Params: []byte(`{}`), Duration: 40 * time.Millisecond,
+		}
+		if outcome == domain.CallRefused {
+			r.Reason = domain.RefusedAppNotFound
+		}
+		return r
+	}
+	var records []domain.CallRecord
+	for i := range 9 {
+		ago := time.Duration(i)*7*time.Minute + 30*time.Second
+		records = append(records, call(domain.CallID(fmt.Sprintf("call_%016d", i)), 1, "invoicer", domain.CallOK, ago))
+	}
+	records = append(records,
+		call("call_retried00000001", 1, "invoicer", domain.CallTimeout, 4*time.Minute),
+		call("call_retried00000001", 2, "invoicer", domain.CallOutputInvalid, 3*time.Minute+500*time.Millisecond),
+		call("call_healed000000001", 1, "invoicer", domain.CallUnreachable, 2*time.Minute),
+		call("call_healed000000001", 2, "invoicer", domain.CallOK, time.Minute),
+		call("call_ghost0000000001", 1, "ghost", domain.CallRefused, 10*time.Second),
+	)
+	err := e.store.Update(t.Context(), func(tx core.Tx) error {
+		for _, r := range records {
+			if err := tx.AddCallRecord(t.Context(), r); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkGolden(t, "traffic", "Traffic", e.do(get("/api/v1/traffic").as(e.operator)))
+}
+
 // TestGoldenInternal checks that an unexpected failure is logged, and that
 // neither its details reach the client nor the credential reaches the log.
 func TestGoldenInternal(t *testing.T) {
@@ -139,6 +191,7 @@ func TestGoldenInternal(t *testing.T) {
 	handler := httpapi.New(httpapi.Config{
 		Registry: core.NewRegistry(failingStore{}, feed, now, func() {}),
 		Access:   core.NewAccess(failingStore{}, feed, now, &counterRandom{}),
+		Traffic:  core.NewTraffic(failingStore{}, now),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(failingStore{}, feed, now, log),
 		Name:     "hub.local",
@@ -217,6 +270,8 @@ type env struct {
 	// rulesStore is the store Rules uses, so a test can change the store
 	// during an apply.
 	rulesStore *hookStore
+	// store is the hub's store, for tests that seed it directly.
+	store *sqlite.Store
 }
 
 func newEnv(t *testing.T) *env {
@@ -257,6 +312,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		Access:    access,
 		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}),
 		Rules:     core.NewRules(rulesStore, feed, c.Now),
+		Traffic:   core.NewTraffic(store, c.Now),
 		Feed:      feed,
 		Monitor:   monitor,
 		Name:      "hub.local",
@@ -266,7 +322,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	})
 	return &env{
 		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor,
-		rulesStore: rulesStore,
+		rulesStore: rulesStore, store: store,
 	}
 }
 

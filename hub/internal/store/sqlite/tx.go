@@ -11,8 +11,14 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// appColumns are the columns scanApp reads.
+// appColumns are an app's stored columns, which PutApp writes.
 const appColumns = `app, current_version, last_seen_at, unreached_at`
+
+// appSelect is what scanApp reads: the stored columns, then first_seen_at,
+// computed from the app's manifests through their primary key (ADR-0012
+// §3). The foreign key on current_version means every app has a manifest.
+const appSelect = appColumns + `,
+	(SELECT MIN(published_at) FROM manifests WHERE manifests.app = apps.app) AS first_seen_at`
 
 type readTx struct{ tx *sql.Tx }
 
@@ -25,7 +31,7 @@ var (
 
 func (r readTx) App(ctx context.Context, id domain.AppID) (domain.App, error) {
 	row := r.tx.QueryRowContext(ctx,
-		`SELECT `+appColumns+` FROM apps WHERE app = ?`, string(id))
+		`SELECT `+appSelect+` FROM apps WHERE app = ?`, string(id))
 	app, err := scanApp(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.App{}, &domain.NotFoundError{App: id}
@@ -38,7 +44,7 @@ func (r readTx) App(ctx context.Context, id domain.AppID) (domain.App, error) {
 
 func (r readTx) Apps(ctx context.Context) ([]domain.App, error) {
 	rows, err := r.tx.QueryContext(ctx,
-		`SELECT `+appColumns+` FROM apps ORDER BY app`)
+		`SELECT `+appSelect+` FROM apps ORDER BY app`)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: apps: %w", err)
 	}
@@ -124,8 +130,9 @@ func scanApp(s scanner) (domain.App, error) {
 		id, current string
 		lastSeen    int64
 		unreachedAt sql.NullInt64
+		firstSeen   int64
 	)
-	if err := s.Scan(&id, &current, &lastSeen, &unreachedAt); err != nil {
+	if err := s.Scan(&id, &current, &lastSeen, &unreachedAt, &firstSeen); err != nil {
 		return domain.App{}, err
 	}
 	version, err := domain.ParseVersion(current)
@@ -133,7 +140,11 @@ func scanApp(s scanner) (domain.App, error) {
 		return domain.App{}, fmt.Errorf("current version: %w", err)
 	}
 	return domain.App{
-		ID: domain.AppID(id), Current: version, LastSeen: fromMillis(lastSeen), UnreachedAt: fromNullMillis(unreachedAt),
+		ID:          domain.AppID(id),
+		Current:     version,
+		LastSeen:    fromMillis(lastSeen),
+		UnreachedAt: fromNullMillis(unreachedAt),
+		FirstSeen:   fromMillis(firstSeen),
 	}, nil
 }
 
