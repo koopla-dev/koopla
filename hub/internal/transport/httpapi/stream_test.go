@@ -172,7 +172,7 @@ func TestStreamKeepAlive(t *testing.T) {
 	t.Parallel()
 	env := newEnv(t)
 	handler := httpapi.New(httpapi.Config{
-		Registry:  core.NewRegistry(failingStore{}, env.feed, env.clock.Now),
+		Registry:  core.NewRegistry(failingStore{}, env.feed, env.clock.Now, func() {}),
 		Access:    env.access,
 		Feed:      env.feed,
 		Monitor:   env.monitor,
@@ -210,7 +210,7 @@ func TestStreamEndsWhenTheCredentialStopsWorking(t *testing.T) {
 	t.Parallel()
 	env := newEnv(t)
 	handler := httpapi.New(httpapi.Config{
-		Registry:       core.NewRegistry(failingStore{}, env.feed, env.clock.Now),
+		Registry:       core.NewRegistry(failingStore{}, env.feed, env.clock.Now, func() {}),
 		Access:         env.access,
 		Feed:           env.feed,
 		Monitor:        env.monitor,

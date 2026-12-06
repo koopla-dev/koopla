@@ -20,13 +20,16 @@ type Registry struct {
 	store Store
 	feed  *Feed
 	now   func() time.Time
+	wake  func()
 }
 
 // NewRegistry returns a registry on store that publishes changes to the app
 // list on feed. now is the hub's clock; it returns UTC truncated to
-// milliseconds.
-func NewRegistry(store Store, feed *Feed, now func() time.Time) *Registry {
-	return &Registry{store: store, feed: feed, now: now}
+// milliseconds. wake is called after a publish or a heartbeat makes an
+// unreachable app reachable again, so its held deliveries go out
+// (ADR-0013 §5); cmd passes Dispatcher.Notify. It must not block.
+func NewRegistry(store Store, feed *Feed, now func() time.Time, wake func()) *Registry {
+	return &Registry{store: store, feed: feed, now: now, wake: wake}
 }
 
 // Published is the outcome of a publish.
@@ -46,7 +49,8 @@ type AppStatus struct {
 // Publish checks a manifest and stores it as a new version of its app. The
 // app becomes current at that version and is marked as seen. When that
 // created a record or changed the app's current version, it publishes
-// TopicApps after the commit.
+// TopicApps after the commit, and when the app was unreachable, it wakes
+// the dispatcher (ADR-0013 §5).
 //
 // who needs contracts:publish, checked before the manifest is parsed. Then
 // it must act for the manifest's app, with actions:serve if it declares
@@ -72,12 +76,12 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 	now := r.now()
 
 	var (
-		out     Published
-		changed bool
+		out               Published
+		changed, released bool
 	)
 	err = r.store.Update(ctx, func(tx Tx) error {
 		var err error
-		out, changed, err = publish(ctx, tx, m, now)
+		out, changed, released, err = publish(ctx, tx, m, now)
 		return err
 	})
 	if err != nil {
@@ -86,6 +90,9 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 	if changed {
 		r.feed.Publish(TopicApps)
 	}
+	if released {
+		r.wake()
+	}
 	return out, nil
 }
 
@@ -93,8 +100,9 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 // manifest as a new version of its app, makes it current and marks the app
 // as seen. changed reports whether the app list changed: a new app, a new
 // record or another current version. The caller publishes TopicApps for it
-// after the commit.
-func publish(ctx context.Context, tx Tx, m domain.Manifest, now time.Time) (out Published, changed bool, err error) {
+// after the commit. released reports whether the app was unreachable, so
+// the caller can wake the dispatcher.
+func publish(ctx context.Context, tx Tx, m domain.Manifest, now time.Time) (out Published, changed, released bool, err error) {
 	var notFound *domain.NotFoundError
 	app, err := tx.App(ctx, m.App)
 	switch {
@@ -103,47 +111,60 @@ func publish(ctx context.Context, tx Tx, m domain.Manifest, now time.Time) (out 
 	case errors.As(err, &notFound):
 		changed = true
 	default:
-		return Published{}, false, err
+		return Published{}, false, false, err
 	}
 
 	stored, err := tx.Manifest(ctx, m.App, m.Version.String())
 	switch {
 	case err == nil:
 		if stored.Digest != m.Digest {
-			return Published{}, false, &domain.VersionConflictError{App: m.App, Version: m.Version.String()}
+			return Published{}, false, false, &domain.VersionConflictError{App: m.App, Version: m.Version.String()}
 		}
 		out = Published{Record: stored}
 	case errors.As(err, &notFound):
 		out = Published{Record: domain.ManifestRecord{Manifest: m, PublishedAt: now}, Created: true}
 		if err := tx.AddManifest(ctx, out.Record); err != nil {
-			return Published{}, false, err
+			return Published{}, false, false, err
 		}
 	default:
-		return Published{}, false, err
+		return Published{}, false, false, err
 	}
-	if err := tx.PutApp(ctx, domain.App{ID: m.App, Current: m.Version, LastSeen: now}); err != nil {
-		return Published{}, false, err
+	// UnreachedAt stays: the new LastSeen makes the app reachable.
+	updated := domain.App{ID: m.App, Current: m.Version, LastSeen: now, UnreachedAt: app.UnreachedAt}
+	if err := tx.PutApp(ctx, updated); err != nil {
+		return Published{}, false, false, err
 	}
-	return out, changed || out.Created, nil
+	return out, changed || out.Created, app.Unreachable() && !updated.Unreachable(), nil
 }
 
 // Heartbeat marks an app as seen. who must act for the app; no scope is
 // needed, since every app has presence. It publishes nothing: the Monitor
-// notices when that brings an app back online (ADR-0008 §3). It fails with a
-// *domain.NotFoundError for an app that never published.
+// notices when that brings an app back online (ADR-0008 §3). When the app
+// was unreachable, it wakes the dispatcher after the commit (ADR-0013 §5).
+// It fails with a *domain.NotFoundError for an app that never published.
 func (r *Registry) Heartbeat(ctx context.Context, who domain.Principal, id domain.AppID) error {
 	if err := who.RequireApp(id); err != nil {
 		return err
 	}
 	now := r.now()
-	return r.store.Update(ctx, func(tx Tx) error {
+	var released bool
+	err := r.store.Update(ctx, func(tx Tx) error {
 		app, err := tx.App(ctx, id)
 		if err != nil {
 			return err
 		}
-		app.LastSeen = now
-		return tx.PutApp(ctx, app)
+		updated := app
+		updated.LastSeen = now
+		released = app.Unreachable() && !updated.Unreachable()
+		return tx.PutApp(ctx, updated)
 	})
+	if err != nil {
+		return err
+	}
+	if released {
+		r.wake()
+	}
+	return nil
 }
 
 // Apps returns every app, ordered by id. Only the operator reads the

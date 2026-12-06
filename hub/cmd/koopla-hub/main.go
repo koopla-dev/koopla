@@ -40,8 +40,9 @@ import (
 var version = "dev"
 
 const (
-	// shutdownTimeout is how long in-flight requests get to finish on
-	// shutdown.
+	// shutdownTimeout is how long in-flight requests, and the calls the
+	// dispatcher has in flight, get to finish on shutdown: the default
+	// action timeout (ADR-0013 §7).
 	shutdownTimeout = 10 * time.Second
 	// checkEvery is how often the monitor checks health and presence.
 	checkEvery = 5 * time.Second
@@ -165,12 +166,13 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	}()
 
 	calls := core.NewCalls(store, callers(cfg.allowHTTPApps, callKey), now, rand.Reader, log)
-	dispatcher := core.NewDispatcher(store, calls, log, core.DefaultWorkers)
+	dispatcher := core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
-	dispatching.Go(func() { dispatcher.Run(dispatchCtx) })
-	// Sends in progress end as interrupted, and their deliveries are
-	// recorded before the store closes (ADR-0010 §7).
+	dispatching.Go(func() { dispatcher.Run(dispatchCtx, shutdownTimeout) })
+	// Calls in flight get shutdownTimeout to finish, then end as
+	// interrupted, and their deliveries are recorded before the store
+	// closes (ADR-0013 §7).
 	defer func() {
 		stopDispatcher()
 		dispatching.Wait()
@@ -178,7 +180,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, now),
+		Registry: core.NewRegistry(store, feed, now, dispatcher.Notify),
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify),
 		Rules:    core.NewRules(store, feed, now),
