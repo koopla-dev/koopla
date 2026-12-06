@@ -72,7 +72,7 @@ Checkers turn validator output into problems the same way in every language:
 - A combining keyword with nothing failing inside it is the problem itself, at its value: a `not` whose schema matched, or a `oneOf` that more than one branch matched.
 - `contains` is a problem at the array. When it fails, the keyword inside it failed on each item, and those failures are problems too, as Ajv reports them. `maxContains` has no failures inside.
 - `additionalProperties`, `unevaluatedProperties` and `propertyNames` give one problem per member, at the member.
-- Each problem also has a `message` for people. Messages are never compared.
+- Each problem also has a `message` for people. Fixtures never compare messages. The one exception is plain messages, which both checkers give in the same words. A failed `pattern` of the manifest schema gets the message from `spec/manifest.patterns.json` ([ADR-0003 §4](0003-spec-layout-versioning-and-consumption.md#4-how-packages-use-the-spec)). A name that breaks `propertyNames` gets the plain messages of the rules it broke, length limits first and then the pattern, joined by `; `. A length limit says the limit the validator read from the schema, such as "must be at most 64 characters". `spec/testdata/plain-messages.json` lists these messages for every invalid manifest fixture, and a test in each language compares its checker with it, so the two can't drift. Patterns in calls, rules and an app's own schemas keep the validator's message.
 
 With these rules, the two validators produced the same set of locations for all 31 documents above and for 8 values checked against a manifest's schemas. The checkers built in BORG-391 produce the same set of locations as each other for every fixture: 155 manifests, calls and payloads.
 

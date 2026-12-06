@@ -16,6 +16,15 @@ import (
 //go:embed manifest.schema.json
 var ManifestSchema []byte
 
+// ManifestPatterns is manifest.patterns.json: a plain message for every
+// pattern in ManifestSchema, keyed by the JSON Pointer of the subschema that
+// holds it, such as "/properties/version". Both checkers read it, so a person
+// never sees a regular expression and gets the same words in Go and
+// TypeScript.
+//
+//go:embed manifest.patterns.json
+var ManifestPatterns []byte
+
 // CallSchema is call.schema.json: the JSON Schema for the JSON-RPC messages of
 // one action call. It refers to ManifestSchema by $id, so register both.
 //
