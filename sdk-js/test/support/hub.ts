@@ -2,11 +2,7 @@
 // port with the four endpoints the SDK calls, and a key that signs calls the
 // way the hub does.
 import { sign } from "@koopla/spec/callsig";
-import type {
-  CallKeyList,
-  ManifestSummary,
-  Problem,
-} from "@koopla/spec/types";
+import type { CallKeyList, ManifestSummary, Problem } from "@koopla/spec/types";
 import {
   createServer,
   type IncomingMessage,
@@ -40,7 +36,7 @@ export async function newKeyPair(): Promise<KeyPair> {
   const pair = (await crypto.subtle.generateKey("Ed25519", true, [
     "sign",
     "verify",
-  ])) as CryptoKeyPair;
+  ])) as import("node:crypto").webcrypto.CryptoKeyPair;
   const pkcs8 = new Uint8Array(
     await crypto.subtle.exportKey("pkcs8", pair.privateKey),
   );
@@ -84,15 +80,17 @@ export class FakeHub {
 
   static async start(): Promise<FakeHub> {
     const keys = await newKeyPair();
-    let hub: FakeHub | undefined;
+    // The server exists before the hub that answers its requests.
+    const ref: { hub?: FakeHub } = {};
     const server = createServer((req, res) => {
-      void hub?.handle(req, res);
+      void ref.hub?.handle(req, res);
     });
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
     });
     const { port } = server.address() as AddressInfo;
-    hub = new FakeHub(`http://127.0.0.1:${String(port)}`, keys, server);
+    const hub = new FakeHub(`http://127.0.0.1:${String(port)}`, keys, server);
+    ref.hub = hub;
     return hub;
   }
 
@@ -107,7 +105,9 @@ export class FakeHub {
 
   /** The requests to one endpoint, in order. */
   requests(endpoint: Endpoint): Received[] {
-    return this.received.filter((r) => endpointOf(r.method, r.path) === endpoint);
+    return this.received.filter(
+      (r) => endpointOf(r.method, r.path) === endpoint,
+    );
   }
 
   /** The endpoints the SDK called, in order. */
@@ -244,7 +244,7 @@ function endpointOf(method: string, path: string): Endpoint | undefined {
 
 function summary(manifest: Record<string, unknown>): ManifestSummary {
   const count = (member: string): number =>
-    Object.keys((manifest[member] ?? {}) as object).length;
+    Object.keys(manifest[member] ?? {}).length;
   return {
     app: String(manifest["app"]),
     version: String(manifest["version"]),

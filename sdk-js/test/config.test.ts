@@ -107,9 +107,7 @@ describe("checkConfig", () => {
   });
 
   it("refuses a missing token, naming KOOPLA_TOKEN", () => {
-    const error = catchError(() =>
-      checkConfig({ ...base, token: undefined }),
-    );
+    const error = catchError(() => checkConfig({ ...base, token: undefined }));
 
     expect(error).toBeInstanceOf(ConfigError);
     expect(error).toMatchObject({ setting: "token" });

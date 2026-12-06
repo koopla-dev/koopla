@@ -60,12 +60,18 @@ describe("connect()", () => {
     });
   });
 
-  it("runs once at a time", async () => {
-    const first = app.connect();
-    const second = app.connect();
+  it("runs one attempt at a time, which every caller shares", async () => {
+    hub.answers.set("call-keys", { status: 503 });
 
-    expect(second).toBe(first);
-    await first;
+    const results = await Promise.allSettled([app.connect(), app.connect()]);
+
+    expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    expect(
+      results.map((r) => (r as PromiseRejectedResult).reason as unknown),
+    ).toEqual([
+      expect.any(HubUnreachableError),
+      expect.any(HubUnreachableError),
+    ]);
     expect(hub.requests("manifests")).toHaveLength(1);
   });
 
@@ -270,7 +276,7 @@ describe("declarations", () => {
       catchError(() => {
         app.event("order.paid", anything());
       }),
-    ).toMatchObject({ code: "declaration_invalid", name: "order.paid" });
+    ).toMatchObject({ code: "declaration_invalid", declared: "order.paid" });
   });
 
   it("refuses a schema without ~standard", () => {
@@ -294,7 +300,7 @@ describe("declarations", () => {
       catchError(() => {
         app.action("cancel_order", anything(), () => null);
       }),
-    ).toMatchObject({ name: "cancel_order" });
+    ).toMatchObject({ declared: "cancel_order" });
     expect(
       catchError(() => {
         app.event("order.shipped", anything());
@@ -304,7 +310,9 @@ describe("declarations", () => {
   });
 
   it("refuses to publish an undeclared event, sending nothing", async () => {
-    const error = await app.publish("order.shipped", {}).catch((e: unknown) => e);
+    const error = await app
+      .publish("order.shipped", {})
+      .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(DeclarationError);
     expect(hub.received).toEqual([]);

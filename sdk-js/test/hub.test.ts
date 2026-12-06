@@ -98,7 +98,12 @@ describe("the hub's problems", () => {
       ManifestInvalidError,
       { problems: [{ code: "schema", at: "/app", message: "bad" }] },
     ],
-  ] as const)("%i %s → its class", async (status, code, type, extra) => {
+  ] as [
+    number,
+    string,
+    new (...args: never[]) => Error,
+    Record<string, unknown>,
+  ][])("%i %s → its class", async (status, code, type, extra) => {
     hub.answers.set("manifests", {
       status,
       body: problem(status, code, extra),

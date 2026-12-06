@@ -40,7 +40,11 @@ function manifest(doc: unknown): readonly Problem[] {
 }
 
 /** The check serving and publishing run on each value. */
-function payload(doc: unknown, schema: string, value: unknown): readonly Problem[] {
+function payload(
+  doc: unknown,
+  schema: string,
+  value: unknown,
+): readonly Problem[] {
   return loadContract(doc).check(schema, value) as readonly Problem[];
 }
 
@@ -74,9 +78,13 @@ async function call(doc: unknown): Promise<readonly Problem[]> {
   const app = testApp("conformance", "create_invoice");
   try {
     const id = (doc as { id?: unknown }).id;
-    const request = await hub.signedRequest("conformance", JSON.stringify(doc), {
-      id: typeof id === "string" && id !== "" ? id : "call_conformance",
-    });
+    const request = await hub.signedRequest(
+      "conformance",
+      JSON.stringify(doc),
+      {
+        id: typeof id === "string" && id !== "" ? id : "call_conformance",
+      },
+    );
     const body = (await (await app.fetch(request)).json()) as {
       error?: { code: number; data?: { problems: Problem[] } };
     };

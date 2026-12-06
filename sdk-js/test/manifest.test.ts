@@ -28,13 +28,13 @@ describe("loadContract", () => {
     expect(contract.app).toBe("shop");
     expect(
       contract.check("/actions/refund_order/input", { orderId: 1 }),
-    ).toEqual([
-      expect.objectContaining({ code: "schema", at: "/orderId" }),
-    ]);
+    ).toEqual([expect.objectContaining({ code: "schema", at: "/orderId" })]);
   });
 
   it("refuses an invalid manifest with its problems", () => {
-    const error = catchError(() => loadContract({ ...shopManifest(), app: "Shop" }));
+    const error = catchError(() =>
+      loadContract({ ...shopManifest(), app: "Shop" }),
+    );
 
     expect(error).toBeInstanceOf(ManifestInvalidError);
     expect(error).toMatchObject({
@@ -52,7 +52,7 @@ describe("prepareContract", () => {
   });
 
   it.each(["websocket", "mcp"])("refuses a %s transport", (kind) => {
-    const doc = {
+    const doc: Record<string, unknown> = {
       ...shopManifest(),
       transport:
         kind === "websocket"

@@ -40,7 +40,10 @@ describe("issueProblems", () => {
     const issues: StandardSchemaV1.Issue[] = [
       { message: "no path" },
       { message: "nested", path: ["order", "lines", 0, "sku"] },
-      { message: "segments", path: [{ key: "a/b" }, { key: "c~d" }, { key: 3 }] },
+      {
+        message: "segments",
+        path: [{ key: "a/b" }, { key: "c~d" }, { key: 3 }],
+      },
     ];
 
     expect(issueProblems(issues)).toEqual([
@@ -68,8 +71,9 @@ describe("a Zod 4 schema", () => {
   });
 
   it("parses with its transforms, and reports its issues", async () => {
-    await expect(parse(RefundInput, { orderId: "o1", cents: "250" })).resolves
-      .toEqual({ ok: true, value: { orderId: "o1", cents: 250 } });
+    await expect(
+      parse(RefundInput, { orderId: "o1", cents: "250" }),
+    ).resolves.toEqual({ ok: true, value: { orderId: "o1", cents: 250 } });
 
     const failed = await parse(RefundInput, { orderId: 7, cents: "1" });
 
@@ -91,11 +95,11 @@ describe("a Zod 4 schema", () => {
       z.object({ total: z.number().default(0) }),
     );
 
-    expectTypeOf(orderPaid.publish)
-      .parameter(0)
-      .toEqualTypeOf<{ total?: number | undefined }>();
-    expectTypeOf(orderPaid.publish).returns.toEqualTypeOf<
-      Promise<EventReceipt>
-    >();
+    expect(orderPaid.name).toBe("order.paid");
+    type Publish = typeof orderPaid.publish;
+    expectTypeOf<Parameters<Publish>[0]>().toEqualTypeOf<{
+      total?: number | undefined;
+    }>();
+    expectTypeOf<ReturnType<Publish>>().toEqualTypeOf<Promise<EventReceipt>>();
   });
 });

@@ -1,9 +1,5 @@
 import express from "express";
-import {
-  createServer,
-  request as httpRequest,
-  type Server,
-} from "node:http";
+import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { expressHandler } from "../src/express.js";
@@ -48,7 +44,9 @@ function withSignal(): App {
   return made;
 }
 
-async function listen(handler: Parameters<typeof createServer>[1]): Promise<string> {
+async function listen(
+  handler: Parameters<typeof createServer>[1],
+): Promise<string> {
   server = createServer(handler);
   await new Promise<void>((resolve) => server?.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
@@ -115,6 +113,7 @@ describe("expressHandler", () => {
         error: unknown,
         _req: express.Request,
         res: express.Response,
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Express knows an error handler by its four parameters
         _next: express.NextFunction,
       ) => {
         seen = error;

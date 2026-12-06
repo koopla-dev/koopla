@@ -3,14 +3,9 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
-  "include": [
-    "test",
-    "vitest.config.ts"
-  ],
+  "include": ["test", "vitest.config.ts"],
   "references": [
     {
       "path": "./tsconfig.lib.json"

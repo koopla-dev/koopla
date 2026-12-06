@@ -12,6 +12,7 @@ const app = koopla({ name: "shop" });
 app.event("order.paid", OrderPaid);
 
 // actions other apps can call
+// eslint-disable-next-line @typescript-eslint/require-await -- the artboard's sample, as it is
 app.action("refund_order", RefundInput, async (input) => {
   return refunds.create(input);
 });

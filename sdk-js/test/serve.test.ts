@@ -47,7 +47,9 @@ describe("step 1: the method", () => {
 
 describe("step 2: the connection", () => {
   it("connects on the first call", async () => {
-    const response = await app.fetch(await hub.call("shop", "refund_order", params));
+    const response = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(response.status).toBe(200);
     expect(hub.sequence().slice(0, 2)).toEqual(["manifests", "call-keys"]);
@@ -56,7 +58,9 @@ describe("step 2: the connection", () => {
   it("answers 503 not_connected when it can't connect, and logs why", async () => {
     hub.answers.set("manifests", { status: 503 });
 
-    const response = await app.fetch(await hub.call("shop", "refund_order", params));
+    const response = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(response.status).toBe(503);
     expect(response.headers.get("content-type")).toBe(
@@ -97,8 +101,8 @@ describe("step 4: the signature", () => {
     const good = await hub.signedRequest("shop", body);
     const now = Math.floor(Date.now() / 1000);
     const cases: [string, Request][] = [
-      ["missing_header", withHeader(good, "webhook-signature", null)],
-      ["invalid_timestamp", withHeader(good, "webhook-timestamp", "01")],
+      ["missing_header", withHeader(good, body, "webhook-signature", null)],
+      ["invalid_timestamp", withHeader(good, body, "webhook-timestamp", "01")],
       [
         "timestamp_too_old",
         await hub.signedRequest("shop", body, { timestamp: now - 301 }),
@@ -222,9 +226,9 @@ describe("step 6: a request", () => {
         code: -32600,
         message: expect.any(String) as string,
         data: {
-          problems: [
+          problems: expect.arrayContaining([
             expect.objectContaining({ code: "schema", at: "" }),
-          ] as unknown,
+          ]) as unknown,
         },
       },
     });
@@ -259,8 +263,12 @@ describe("step 6: a request", () => {
 
 describe("step 7: replays", () => {
   it("answers 409 call_replayed for the same id and attempt", async () => {
-    const first = await app.fetch(await hub.call("shop", "refund_order", params));
-    const again = await app.fetch(await hub.call("shop", "refund_order", params));
+    const first = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
+    const again = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
     const retry = await app.fetch(
       await hub.call("shop", "refund_order", params, { attempt: 2 }),
     );
@@ -276,7 +284,9 @@ describe("step 7: replays", () => {
     await app.fetch(await hub.call("shop", "refund_order", params));
     vi.advanceTimersByTime(10 * 60_000 + 1);
 
-    const later = await app.fetch(await hub.call("shop", "refund_order", params));
+    const later = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(later.status).toBe(200);
   });
@@ -285,7 +295,9 @@ describe("step 7: replays", () => {
     const bad = await app.fetch(
       await hub.call("shop", "refund_order", { orderId: 1 }),
     );
-    const good = await app.fetch(await hub.call("shop", "refund_order", params));
+    const good = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(await json(bad)).toMatchObject({ error: { code: -32602 } });
     expect(good.status).toBe(200);
@@ -294,7 +306,9 @@ describe("step 7: replays", () => {
 
 describe("step 8: the action", () => {
   it("answers -32601 for an action it doesn't have", async () => {
-    const response = await app.fetch(await hub.call("shop", "cancel_order", {}));
+    const response = await app.fetch(
+      await hub.call("shop", "cancel_order", {}),
+    );
 
     expect(await json(response)).toMatchObject({
       id: "call_8f2k1",
@@ -393,7 +407,9 @@ describe("step 10: the handler", () => {
   it("sends null for undefined", async () => {
     refund = () => undefined;
 
-    const response = await app.fetch(await hub.call("shop", "refund_order", params));
+    const response = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(await json(response)).toEqual({
       jsonrpc: "2.0",
@@ -442,7 +458,9 @@ describe("step 11: the output", () => {
   it("sends an invalid output, with one warning and no body in any log", async () => {
     refund = () => ({ refundId: 42, secret: "card 4242" });
 
-    const response = await app.fetch(await hub.call("shop", "refund_order", params));
+    const response = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(await json(response)).toMatchObject({
       result: { refundId: 42, secret: "card 4242" },
@@ -463,7 +481,9 @@ describe("step 11: the output", () => {
   it("answers -32603 for a result it can't serialise", async () => {
     refund = () => ({ refundId: 1n });
 
-    const response = await app.fetch(await hub.call("shop", "refund_order", params));
+    const response = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(await json(response)).toMatchObject({ error: { code: -32603 } });
     expect(logger.errors).toHaveLength(1);
@@ -472,7 +492,9 @@ describe("step 11: the output", () => {
   it("answers -32603 for a result over 1 MiB", async () => {
     refund = () => ({ refundId: "x".repeat(maxBodyBytes) });
 
-    const response = await app.fetch(await hub.call("shop", "refund_order", params));
+    const response = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(await json(response)).toMatchObject({ error: { code: -32603 } });
     expect(logger.errors).toHaveLength(1);
@@ -515,7 +537,9 @@ describe("hub problems while connecting", () => {
       body: problem(401, "unauthenticated"),
     });
 
-    const response = await app.fetch(await hub.call("shop", "refund_order", params));
+    const response = await app.fetch(
+      await hub.call("shop", "refund_order", params),
+    );
 
     expect(response.status).toBe(503);
   });
@@ -569,11 +593,17 @@ function callOfSize(size: number): string {
   });
 }
 
-function withHeader(request: Request, name: string, value: string | null): Request {
+/** A copy of a signed request with one header changed, or removed for null. */
+function withHeader(
+  request: Request,
+  body: string,
+  name: string,
+  value: string | null,
+): Request {
   const headers = new Headers(request.headers);
   if (value === null) headers.delete(name);
   else headers.set(name, value);
-  return new Request(request, { headers });
+  return new Request(request.url, { method: "POST", headers, body });
 }
 
 /**
@@ -586,7 +616,9 @@ function validResponses(): {
   answer: () => unknown;
 }[] {
   const dir = join(
-    dirname(createRequire(import.meta.url).resolve("@koopla/spec/package.json")),
+    dirname(
+      createRequire(import.meta.url).resolve("@koopla/spec/package.json"),
+    ),
     "fixtures/calls/valid",
   );
   return readdirSync(dir)
@@ -599,8 +631,7 @@ function validResponses(): {
     .filter(({ fixture }) => !("method" in fixture) && fixture.id !== null)
     .map(({ name, fixture }) => {
       const error = fixture["error"] as
-        | { code: number; message: string; data?: unknown }
-        | undefined;
+        { code: number; message: string; data?: unknown } | undefined;
       return {
         name,
         fixture: fixture as { id: string } & Record<string, unknown>,

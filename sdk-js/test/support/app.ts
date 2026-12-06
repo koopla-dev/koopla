@@ -1,7 +1,12 @@
 // Shared pieces for the SDK's tests: the quickstart's shop manifest, a
 // hand-written Standard Schema and a logger that records what it is told.
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { koopla, type App, type KooplaOptions, type Logger } from "../../src/index.js";
+import {
+  koopla,
+  type App,
+  type KooplaOptions,
+  type Logger,
+} from "../../src/index.js";
 import type { FakeHub } from "./hub.js";
 
 /** The shop app of the Docs quickstart, as its koopla.json. */
@@ -53,9 +58,7 @@ export function shopManifest(): Record<string, unknown> {
 export function standard<Out = unknown>(
   validate: (
     value: unknown,
-  ) =>
-    | StandardSchemaV1.Result<Out>
-    | Promise<StandardSchemaV1.Result<Out>>,
+  ) => StandardSchemaV1.Result<Out> | Promise<StandardSchemaV1.Result<Out>>,
 ): StandardSchemaV1<unknown, Out> {
   return { "~standard": { version: 1, vendor: "test", validate } };
 }
@@ -115,7 +118,9 @@ export function shopApp(
 }
 
 /** Reads a JSON response body. */
-export async function json(response: Response): Promise<Record<string, unknown>> {
+export async function json(
+  response: Response,
+): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
 
