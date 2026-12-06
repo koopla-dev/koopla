@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Koopla hub apps: table view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+a { color: #C5F26B; } a:hover { color: #E3FBAE; }
+@keyframes flow { to { stroke-dashoffset: -226; } }
+@keyframes ring { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -50%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #C5F26B66; } 100% { box-shadow: 0 0 0 7px #C5F26B00; } }
+.hov { transition: background .2s, color .2s; } .hov:hover { background: #15181E !important; color: #ECEDEF !important; }
+.node { transition: border-color .25s, background .25s, transform .3s cubic-bezier(.2,.8,.2,1); } .node:hover { transform: translate(-50%,-50%) scale(1.04) !important; }
+.btn { transition: transform .15s, filter .2s; } .btn:hover { transform: translateY(-1px); filter: brightness(1.1); } .btn:active { transform: translateY(1px) scale(.98); }
+.wire { container-type: inline-size; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr !important; } .shell { height: auto !important; } .fill { height: auto !important; max-height: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</helmet>
+<div class="shell" style="height: 100vh; min-height: 600px; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap; -webkit-font-smoothing: antialiased">
+
+<aside style="flex: 1 1 220px; box-sizing: border-box; padding: 20px 14px; border-right: 1px solid #191C22; background: #0C0E11; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 600; font-size: 18px; letter-spacing: -0.02em">
+<svg width="26" height="18" viewBox="0 0 28 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill: none; stroke: #ECEDEF; stroke-width: 2.2"></circle><circle cx="18" cy="10" r="7" style="fill: none; stroke: {{accent}}; stroke-width: 2.2"></circle></svg>
+koopla</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #1F2229; border-radius: 12px; background: #0E1014">
+<span style="width: 30px; height: 30px; border-radius: 8px; background: #1A1D23; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{accent}}">A</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">acme-prod</span><span style="font-size: 12px; color: #7D8390">hub cluster · 3 nodes</span></span>
+</div>
+<nav style="display: flex; flex-direction: column; gap: 2px; font-size: 14px" aria-label="Main">
+<a href="OverviewScale.dc.html" class="hov" style="padding: 9px 10px; border-radius: 9px; color: #9BA1AC; text-decoration: none">Overview</a>
+<a href="DashboardScale.dc.html" class="hov" aria-current="page" style="padding: 9px 10px; border-radius: 9px; color: #ECEDEF; background: #171A20; text-decoration: none; display: flex; justify-content: space-between">Apps<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">56</span></a>
+<a href="Rules.dc.html" class="hov" style="padding: 9px 10px; border-radius: 9px; color: #9BA1AC; text-decoration: none; display: flex; justify-content: space-between">Rules<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">212</span></a>
+<a href="Events.dc.html" class="hov" style="padding: 9px 10px; border-radius: 9px; color: #9BA1AC; text-decoration: none">Events</a>
+<a href="Contracts.dc.html" class="hov" style="padding: 9px 10px; border-radius: 9px; color: #9BA1AC; text-decoration: none; display: flex; justify-content: space-between">Contracts<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #FF8A7A">1</span></a>
+<a href="Audit.dc.html" class="hov" style="padding: 9px 10px; border-radius: 9px; color: #9BA1AC; text-decoration: none">Audit log</a>
+<a href="Settings.dc.html" class="hov" style="padding: 9px 10px; border-radius: 9px; color: #9BA1AC; text-decoration: none">Settings</a>
+</nav>
+</aside>
+
+<main class="fill" style="flex: 999 1 560px; min-width: 0; height: 100%; box-sizing: border-box; padding: 22px 28px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div>
+<h1 style="margin: 0; font-size: 24px; letter-spacing: -0.025em; font-weight: 600">Apps</h1>
+<p style="margin: 6px 0 0; display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: #9BA1AC"><span><span style="color: #ECEDEF">56</span> apps</span><span><span style="color: {{accent}}">53</span> online</span><span><span style="color: #ECEDEF">2</span> offline</span><span><span style="color: #FF8A7A">1</span> contract failing</span><span><span style="color: #ECEDEF">{{totalEpm}}</span> events/min</span></p>
+</div>
+<div role="tablist" aria-label="View" style="display: flex; padding: 4px; border: 1px solid #1F2229; border-radius: 11px; gap: 2px; background: #0E1014">
+<sc-for list="{{views}}" as="v" hint-placeholder-count="4">
+<button role="tab" aria-selected="{{v.pressed}}" onClick="{{v.pick}}" style="border: none; border-radius: 8px; padding: 8px 14px; font-family: inherit; font-size: 13px; cursor: pointer; color: {{v.color}}; background: {{v.bg}}; transition: background .2s, color .2s">{{v.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<div class="cols fill" style="flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px">
+
+<section class="fill" style="height: 100%; min-height: 0; box-sizing: border-box; border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; overflow: hidden; display: flex; flex-direction: column">
+<div style="padding: 12px; border-bottom: 1px solid #1A1D23; display: flex; flex-direction: column; gap: 10px">
+<label style="display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 36px; border: 1px solid #1F2229; border-radius: 9px; background: #0A0B0D; color: #7D8390">
+<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round"></path></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Filter apps</span>
+<input type="search" placeholder="Filter 56 apps" onChange="{{onSearch}}" style="flex: 1; min-width: 0; background: none; border: none; outline: none; color: #ECEDEF; font-family: inherit; font-size: 13px">
+</label>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #7D8390">Group<select onChange="{{onGroup}}" value="{{groupValue}}" style="flex: 1; height: 32px; padding: 0 8px; border: 1px solid #262A33; border-radius: 8px; background: #0A0B0D; color: #ECEDEF; font-family: inherit; font-size: 13px"><sc-for list="{{clusterChips}}" as="k" hint-placeholder-count="7"><option value="{{k.value}}">{{k.label}}</option></sc-for></select></label>
+</div>
+<div class="fill" style="flex: 1; min-height: 0; overflow-y: auto">
+<sc-for list="{{list}}" as="a" hint-placeholder-count="12">
+<sc-if value="{{a.header}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 10px 14px 6px; display: flex; justify-content: space-between; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: .05em; color: #7D8390; background: #0C0E11; border-bottom: 1px solid #15181D"><span>{{a.groupName}}</span><span>{{a.groupCount}}</span></p></sc-if>
+<button class="hov" onClick="{{a.pick}}" aria-pressed="{{a.pressed}}" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: none; border-left: 2px solid {{a.edge}}; background: {{a.bg}}; color: #C9CDD4; font-family: inherit; text-align: left; cursor: pointer">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: {{a.dot}}; flex: none"></span>
+<span style="flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.name}}</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: #7D8390">{{a.epm}}/m</span>
+</button>
+</sc-for>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 20px 14px; font-size: 13px; color: #7D8390">No apps match.</p></sc-if>
+</div>
+</section>
+
+<section class="fill" style="height: 100%; min-height: 0; box-sizing: border-box; border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; overflow-y: auto">
+
+<sc-if value="{{isFocus}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; flex-wrap: wrap">
+<div><h2 style="margin: 0; font-size: 15px; font-weight: 600">Focus: {{focus.name}}</h2><p style="margin: 4px 0 0; font-size: 12.5px; color: #7D8390">Showing 1 app and its {{focus.count}} direct connections. The other {{focus.rest}} apps are hidden.</p></div>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #9BA1AC">{{focus.clName}} · {{focus.kind}}</span>
+</div>
+<div style="padding: 0 18px 18px">
+<div class="wire" style="position: relative; aspect-ratio: 900 / 440; border-radius: 12px; background-color: #0B0D10; background-image: radial-gradient(#ffffff0d 1px, transparent 1px); background-size: 18px 18px">
+<svg viewBox="0 0 900 440" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%">
+<path d="{{f0.d}}" style="fill: none; stroke: #262A33; stroke-width: 1.5; opacity: {{f0.base}}"></path>
+<path d="{{f1.d}}" style="fill: none; stroke: #262A33; stroke-width: 1.5; opacity: {{f1.base}}"></path>
+<path d="{{f2.d}}" style="fill: none; stroke: #262A33; stroke-width: 1.5; opacity: {{f2.base}}"></path>
+<path d="{{f3.d}}" style="fill: none; stroke: #262A33; stroke-width: 1.5; opacity: {{f3.base}}"></path>
+<path d="{{f4.d}}" style="fill: none; stroke: #262A33; stroke-width: 1.5; opacity: {{f4.base}}"></path>
+<path d="{{f5.d}}" style="fill: none; stroke: #262A33; stroke-width: 1.5; opacity: {{f5.base}}"></path>
+<path d="{{f6.d}}" style="fill: none; stroke: #262A33; stroke-width: 1.5; opacity: {{f6.base}}"></path>
+<path d="{{f7.d}}" style="fill: none; stroke: #262A33; stroke-width: 1.5; opacity: {{f7.base}}"></path>
+<path d="{{f0.d}}" style="fill: none; stroke: {{f0.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{f0.dur}} linear infinite; animation-delay: {{f0.delay}}; opacity: {{f0.op}}"></path>
+<path d="{{f1.d}}" style="fill: none; stroke: {{f1.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{f1.dur}} linear infinite; animation-delay: {{f1.delay}}; opacity: {{f1.op}}"></path>
+<path d="{{f2.d}}" style="fill: none; stroke: {{f2.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{f2.dur}} linear infinite; animation-delay: {{f2.delay}}; opacity: {{f2.op}}"></path>
+<path d="{{f3.d}}" style="fill: none; stroke: {{f3.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{f3.dur}} linear infinite; animation-delay: {{f3.delay}}; opacity: {{f3.op}}"></path>
+<path d="{{f4.d}}" style="fill: none; stroke: {{f4.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{f4.dur}} linear infinite; animation-delay: {{f4.delay}}; opacity: {{f4.op}}"></path>
+<path d="{{f5.d}}" style="fill: none; stroke: {{f5.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{f5.dur}} linear infinite; animation-delay: {{f5.delay}}; opacity: {{f5.op}}"></path>
+<path d="{{f6.d}}" style="fill: none; stroke: {{f6.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{f6.dur}} linear infinite; animation-delay: {{f6.delay}}; opacity: {{f6.op}}"></path>
+<path d="{{f7.d}}" style="fill: none; stroke: {{f7.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{f7.dur}} linear infinite; animation-delay: {{f7.delay}}; opacity: {{f7.op}}"></path>
+</svg>
+<span style="position: absolute; left: 16.7%; top: 4%; transform: translateX(-50%); font-family: 'Geist Mono', monospace; font-size: 1.35cqw; color: #7D8390; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap">sends to {{focus.name}}</span>
+<span style="position: absolute; left: 83.3%; top: 4%; transform: translateX(-50%); font-family: 'Geist Mono', monospace; font-size: 1.35cqw; color: #7D8390; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap">{{focus.name}} calls</span>
+<div style="position: absolute; left: 50%; top: 50%; width: 20cqw; transform: translate(-50%, -50%); animation: pop .4s cubic-bezier(.2,.8,.2,1) both">
+<div aria-hidden="true" style="position: absolute; inset: 0; border: 1px solid {{focus.color}}; border-radius: 1.8cqw; animation: ring 3s ease-out infinite"></div>
+<div style="position: relative; padding: 2cqw; background: #13161B; border: 1px solid {{focus.color}}; border-radius: 1.8cqw; display: flex; flex-direction: column; gap: 0.6cqw">
+<span style="font-size: 1.3cqw; color: #9BA1AC; font-family: 'Geist Mono', monospace">{{focus.kind}}</span>
+<span style="font-size: 2.4cqw; font-weight: 600; letter-spacing: -0.02em">{{focus.name}}</span>
+<span style="font-size: 1.4cqw; color: {{focus.color}}">{{focus.status}}</span>
+</div>
+</div>
+<sc-for list="{{focusNodes}}" as="n" hint-placeholder-count="6">
+<button class="node" onClick="{{n.pick}}" style="position: absolute; left: {{n.left}}; top: {{n.top}}; transform: translate(-50%, -50%); width: 21cqw; box-sizing: border-box; display: flex; align-items: center; gap: 1.2cqw; padding: 1.3cqw 1.6cqw; background: #111318; border: 1px solid #262A33; border-radius: 1.4cqw; color: #ECEDEF; font-family: inherit; text-align: left; cursor: pointer; animation: pop .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: {{n.delay}}">
+<span style="width: 0.9cqw; height: 0.9cqw; border-radius: 50%; background: {{n.dot}}; flex: none"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3cqw"><span style="font-size: 1.75cqw; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.name}}</span><span style="font-size: 1.3cqw; color: #9BA1AC; font-family: 'Geist Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.via}}</span></span>
+</button>
+</sc-for>
+</div>
+<div style="margin-top: 14px; border: 1px solid #1F2229; border-radius: 12px; overflow: hidden">
+<div style="display: grid; grid-template-columns: 70px minmax(0, 1fr) minmax(0, 1.2fr) 80px 110px; gap: 12px; padding: 9px 14px; background: #0B0D10; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: .04em; color: #7D8390"><span>DIR</span><span>APP</span><span>RULE</span><span style="text-align: right">PER MIN</span><span>LAST CALL</span></div>
+<sc-for list="{{conns}}" as="c" hint-placeholder-count="7"><div style="display: grid; grid-template-columns: 70px minmax(0, 1fr) minmax(0, 1.2fr) 80px 110px; gap: 12px; align-items: center; padding: 9px 14px; border-top: 1px solid #15181D; font-size: 13px; animation: rise .3s both; animation-delay: {{c.delay}}"><span style="font-family: 'Geist Mono', monospace; font-size: 11.5px; color: #9BA1AC">{{c.dir}}</span><span style="color: #ECEDEF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.app}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #9BA1AC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.rule}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; text-align: right">{{c.epm}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 11.5px; color: {{c.color}}">{{c.last}}</span></div></sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isRules}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 16px 18px; border-bottom: 1px solid #1A1D23"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Rule lanes</h2><p style="margin: 4px 0 0; font-size: 12.5px; color: #7D8390">Busiest 9 of 212 rules. Reads left to right: event, rule, action.</p></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) 40px minmax(0, 1fr) 120px; align-items: center; gap: 0; padding: 10px 18px; font-family: 'Geist Mono', monospace; font-size: 11px; color: #7D8390; letter-spacing: .04em"><span>EVENT</span><span></span><span>RULE</span><span></span><span>ACTION</span><span style="text-align: right">RUNS / MIN</span></div>
+<sc-for list="{{lanes}}" as="l" hint-placeholder-count="9">
+<div class="hov" style="display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) 40px minmax(0, 1fr) 120px; align-items: center; padding: 9px 18px; border-top: 1px solid #15181D; animation: rise .4s both; animation-delay: {{l.delay}}">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; padding: 6px 9px; border: 1px dashed #2E323B; border-radius: 7px; color: #C9CDD4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.ev}}</span>
+<span aria-hidden="true" style="height: 1px; background: {{l.line}}"></span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; padding: 6px 9px; border: 1px solid {{l.ruleBorder}}; border-radius: 7px; background: #111318; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.rule}}</span>
+<span aria-hidden="true" style="height: 1px; background: {{l.line}}"></span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; padding: 6px 9px; border: 1px solid #262A33; border-radius: 7px; color: {{l.actColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.act}}</span>
+<span style="display: flex; align-items: center; justify-content: flex-end; gap: 8px"><span style="width: 56px; height: 4px; border-radius: 2px; background: #1A1D23; overflow: hidden"><span style="display: block; height: 100%; width: {{l.bar}}; background: {{l.barColor}}; border-radius: 2px"></span></span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #C9CDD4; width: 36px; text-align: right">{{l.rpm}}</span></span>
+</div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{isTable}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 16px 18px; border-bottom: 1px solid #1A1D23; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap"><div><h2 style="margin: 0; font-size: 15px; font-weight: 600">All apps</h2><p style="margin: 4px 0 0; font-size: 12.5px; color: #7D8390">Problems first, then busiest. Showing {{tableCount}} of {{listCount}}.</p></div></div>
+<div style="overflow-x: auto">
+<div style="min-width: 760px">
+<div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) 80px 110px; gap: 12px; padding: 10px 18px; font-family: 'Geist Mono', monospace; font-size: 11px; color: #7D8390; letter-spacing: .04em"><span>APP</span><span>GROUP</span><span>KIND</span><span>CONTRACT</span><span style="text-align: right">EV/MIN</span><span>LAST HOUR</span></div>
+<sc-for list="{{table}}" as="t" hint-placeholder-count="14">
+<button class="hov" onClick="{{t.pick}}" style="width: 100%; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) 80px 110px; gap: 12px; align-items: center; padding: 10px 18px; border: none; border-top: 1px solid #15181D; background: transparent; color: #C9CDD4; font-family: inherit; font-size: 13px; text-align: left; cursor: pointer">
+<span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{t.dot}}; flex: none"></span><span style="color: #ECEDEF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.name}}</span></span>
+<span style="color: #9BA1AC">{{t.cl}}</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #9BA1AC">{{t.kind}}</span>
+<span style="font-size: 12.5px; color: {{t.cColor}}">{{t.contract}}</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; text-align: right">{{t.epm}}</span>
+<svg viewBox="0 0 110 24" preserveAspectRatio="none" aria-hidden="true" style="width: 110px; height: 22px"><polyline points="{{t.spark}}" style="fill: none; stroke: {{t.sparkColor}}; stroke-width: 1.5; stroke-linejoin: round"></polyline></svg>
+</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { view: 'table', sel: 'invoicer', q: '', cl: null };
+  }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const CORAL = '#FF8A7A';
+    const s = this.state || {};
+    const CL = [
+      ['finance', 'Finance', ['Invoicer', 'Budget', 'Payroll', 'Expenses', 'Tax Export', 'Ledger', 'Payouts', 'Subscriptions', 'Refunds', 'FX Rates', 'Receipts', 'Billing Portal']],
+      ['sales', 'Sales', ['Shop', 'CRM', 'Old CRM', 'Quotes', 'Leads', 'Pricing', 'Partner Portal', 'Contracts', 'Demo Booker']],
+      ['ops', 'Ops', ['Stock', 'Shipping', 'Returns', 'Scanner', 'Suppliers', 'Purchasing', 'Fleet', 'Calendar', 'Field Notes', 'Rota', 'Assets']],
+      ['support', 'Support', ['Helpdesk', 'Mailer', 'Chat Widget', 'Status Page', 'Feedback', 'Knowledge Base', 'Surveys']],
+      ['data', 'Data', ['Analytics', 'Warehouse Sync', 'Reports', 'Forecasts', 'Exports', 'Metrics', 'Audit', 'Backups']],
+      ['internal', 'Internal', ['Onboarding', 'Access Requests', 'Wiki', 'Hiring', 'Desk Booking', 'Lunch Orders', 'Holidays', 'Inventory Sheet', 'Notes']]
+    ];
+    const KINDS = ['web app', 'desktop app', 'mcp server', 'web app', 'adapter', 'web app', 'os bridge'];
+    const hash = (str) => { let h = 7; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 100003; return h; };
+    const apps = [];
+    CL.forEach((c) => c[2].forEach((name) => {
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const h = hash(name);
+      let st = 'online';
+      if (name === 'Old CRM' || name === 'Fleet') st = 'offline';
+      if (name === 'Budget') st = 'fail';
+      apps.push({ id: id, name: name, cl: c[0], clName: c[1], kind: KINDS[h % KINDS.length], st: st, epm: st === 'offline' ? 0 : 4 + (h % 170), h: h });
+    }));
+    const byId = {};
+    apps.forEach((a) => { byId[a.id] = a; });
+    const dotOf = (a) => (a.st === 'fail' ? CORAL : (a.st === 'offline' ? '#4A4F5A' : A));
+    const total = apps.reduce((n, a) => n + a.epm, 0);
+    const sel = byId[s.sel] ? s.sel : 'invoicer';
+    const go = (id) => () => this.setState({ sel: id, view: 'focus' });
+
+    const q = (s.q || '').trim().toLowerCase();
+    const filtered = apps.filter((a) => (!s.cl || a.cl === s.cl) && (!q || a.name.toLowerCase().indexOf(q) >= 0 || a.clName.toLowerCase().indexOf(q) >= 0));
+    const list = filtered.map((a, i) => ({
+      header: i === 0 || filtered[i - 1].cl !== a.cl, groupName: a.clName.toUpperCase(), groupCount: String(apps.filter((x) => x.cl === a.cl).length),
+      name: a.name, epm: a.epm, dot: dotOf(a), pick: go(a.id),
+      pressed: a.id === sel ? 'true' : 'false',
+      bg: a.id === sel ? '#15181E' : 'transparent', edge: a.id === sel ? A : 'transparent'
+    }));
+    const clusterChips = [['', 'All groups (' + apps.length + ')']].concat(CL.map((c) => [c[0], c[1] + ' (' + c[2].length + ')'])).map((c) => ({
+      value: c[0], label: c[1], selected: (s.cl || '') === c[0]
+    }));
+    const onGroup = (e) => this.setState({ cl: e && e.target && e.target.value ? e.target.value : null });
+
+    const SPECIAL = {
+      invoicer: { inn: ['shop', 'subscriptions', 'quotes'], out: ['mailer', 'budget', 'ledger', 'analytics'] },
+      budget: { inn: ['invoicer', 'expenses', 'payroll'], out: ['reports', 'forecasts'] }
+    };
+    const pickN = (a, n, salt) => {
+      const out = [];
+      let k = (a.h * salt) % apps.length;
+      while (out.length < n) { const b = apps[k % apps.length]; if (b.id !== a.id && out.indexOf(b.id) < 0) out.push(b.id); k += 7 + salt; }
+      return out;
+    };
+    const fa = byId[sel];
+    const nb = SPECIAL[sel] || { inn: pickN(fa, 2 + fa.h % 3, 3), out: pickN(fa, 2 + (fa.h >> 2) % 3, 11) };
+    const focusNodes = [];
+    const fw = {};
+    for (let i = 0; i < 8; i++) fw['f' + i] = { d: 'M0 0', base: 0, op: 0, c: A, dur: '2s', delay: '0s' };
+    const place = (ids, side) => {
+      ids.slice(0, 4).forEach((id, i) => {
+        const b = byId[id];
+        const n = Math.min(ids.length, 4);
+        const y = 220 + (i - (n - 1) / 2) * 96;
+        const x = side === 'L' ? 150 : 750;
+        const broken = b.st === 'fail' || fa.st === 'fail';
+        focusNodes.push({ name: b.name, via: b.clName + ' · ' + b.kind, dot: dotOf(b), left: (x / 900 * 100).toFixed(2) + '%', top: (y / 440 * 100).toFixed(2) + '%', pick: go(b.id), delay: (0.05 + i * 0.05 + (side === 'L' ? 0 : 0.1)).toFixed(2) + 's' });
+        const d = side === 'L' ? 'M245 ' + y + ' C 300 ' + y + ', 300 220, 360 220' : 'M540 220 C 600 220, 600 ' + y + ', 655 ' + y;
+        fw['f' + (side === 'L' ? i : i + 4)] = { d: d, base: 1, op: b.st === 'offline' ? 0 : 1, c: broken ? CORAL : A, dur: (1.8 + i * 0.3).toFixed(2) + 's', delay: (i * 0.35).toFixed(2) + 's' };
+      });
+    };
+    place(nb.inn, 'L');
+    place(nb.out, 'R');
+    const conn = Math.min(nb.inn.length, 4) + Math.min(nb.out.length, 4);
+    const conns = nb.inn.slice(0, 4).map((id) => ['in', byId[id], byId[id].id + '-to-' + fa.id]).concat(nb.out.slice(0, 4).map((id) => ['out', byId[id], fa.id + '-to-' + byId[id].id])).map((x, i) => {
+      const b = x[1];
+      const broken = b.st === 'fail' || fa.st === 'fail';
+      const off = b.st === 'offline';
+      return {
+        dir: x[0] === 'in' ? '→ in' : 'out →', app: b.name, rule: x[2], epm: off ? '0' : String(Math.max(1, Math.round(Math.min(b.epm, fa.epm) / 3))),
+        last: off ? '↻ queued' : (broken ? '✕ schema' : '✓ ' + (12 + (b.h % 80)) + ' ms'), color: off ? '#9BA1AC' : (broken ? CORAL : A), delay: (i * 0.03).toFixed(2) + 's'
+      };
+    });
+    const focus = {
+      name: fa.name, kind: fa.kind, clName: fa.clName, count: conn, rest: apps.length - 1 - conn,
+      color: fa.st === 'fail' ? CORAL : (fa.st === 'offline' ? '#9BA1AC' : A),
+      status: fa.st === 'fail' ? '✕ contract failing' : (fa.st === 'offline' ? 'offline' : '● online · ' + fa.epm + ' events/min')
+    };
+
+    const POS = [[175, 95], [175, 345], [450, 55], [450, 385], [725, 95], [725, 345]];
+    const cw = {};
+    const clusterNodes = CL.map((c, i) => {
+      const members = apps.filter((a) => a.cl === c[0]);
+      const epm = members.reduce((n, a) => n + a.epm, 0);
+      const bad = members.filter((a) => a.st !== 'online');
+      const on = s.cl === c[0];
+      cw['c' + i] = { d: 'M450 220 L ' + POS[i][0] + ' ' + POS[i][1], w: (1 + epm / 400).toFixed(1), op: 1, dur: (3.4 - Math.min(epm, 1200) / 600).toFixed(2) + 's' };
+      return {
+        name: c[1], count: members.length, left: (POS[i][0] / 900 * 100).toFixed(2) + '%', top: (POS[i][1] / 440 * 100).toFixed(2) + '%',
+        dots: members.map((a) => ({ c: dotOf(a) })),
+        note: bad.length ? bad.map((a) => a.name + (a.st === 'fail' ? ' failing' : ' offline')).join(' · ') : epm + ' events/min, all healthy',
+        noteColor: bad.some((a) => a.st === 'fail') ? CORAL : (bad.length ? '#C9CDD4' : '#9BA1AC'),
+        border: on ? A : '#262A33', bg: on ? '#15181E' : '#111318', pressed: on ? 'true' : 'false',
+        delay: (i * 0.06).toFixed(2) + 's',
+        pick: () => this.setState({ cl: on ? null : c[0] })
+      };
+    });
+
+    const LANES = [
+      ['shop.order.paid', 'invoice-on-order', 'invoicer.create_invoice', 148, 'ok'],
+      ['invoicer.invoice.paid', 'receipt-on-paid', 'mailer.send_receipt', 131, 'ok'],
+      ['stock.level.low', 'reorder-from-supplier', 'purchasing.create_po', 96, 'ok'],
+      ['helpdesk.ticket.opened', 'ticket-to-crm', 'crm.log_activity', 88, 'ok'],
+      ['shipping.label.created', 'notify-customer', 'mailer.send_email', 74, 'ok'],
+      ['invoicer.invoice.created', 'invoice-to-budget', 'budget.add_row', 41, 'fail'],
+      ['scanner.item.scanned', 'update-stock', 'stock.adjust_level', 37, 'ok'],
+      ['hiring.offer.accepted', 'start-onboarding', 'onboarding.create_plan', 9, 'ok'],
+      ['notes.entry.saved', 'notes-to-crm', 'old-crm.upsert_contact', 6, 'retry']
+    ];
+    const lanes = LANES.map((l, i) => ({
+      ev: l[0], rule: l[1], act: l[2], rpm: String(l[3]), bar: Math.round(l[3] / 148 * 100) + '%',
+      line: l[4] === 'fail' ? CORAL : (l[4] === 'retry' ? '#4A4F5A' : A + '88'),
+      ruleBorder: l[4] === 'fail' ? CORAL : '#2E323B',
+      actColor: l[4] === 'fail' ? CORAL : (l[4] === 'retry' ? '#9BA1AC' : '#ECEDEF'),
+      barColor: l[4] === 'fail' ? CORAL : A, delay: (i * 0.04).toFixed(2) + 's'
+    }));
+
+    const rank = (a) => (a.st === 'fail' ? 0 : (a.st === 'offline' ? 1 : 2));
+    const sorted = filtered.slice().sort((a, b) => rank(a) - rank(b) || b.epm - a.epm);
+    const table = sorted.slice(0, 14).map((a) => {
+      const pts = [];
+      for (let i = 0; i < 12; i++) { const v = a.st === 'offline' ? (i < 7 ? 12 : 22) : 22 - ((a.h * (i + 3)) % 17); pts.push((i * 10) + ',' + v); }
+      return {
+        name: a.name, cl: a.clName, kind: a.kind, epm: String(a.epm), dot: dotOf(a), pick: go(a.id),
+        contract: a.st === 'fail' ? '✕ 1 breaking change' : (a.st === 'offline' ? '– not checked, offline' : '✓ passing'),
+        cColor: a.st === 'fail' ? CORAL : (a.st === 'offline' ? '#7D8390' : A),
+        spark: pts.join(' '), sparkColor: a.st === 'fail' ? CORAL : (a.st === 'offline' ? '#4A4F5A' : A)
+      };
+    });
+
+    const view = s.view || 'focus';
+    const views = [['focus', 'Focus'], ['rules', 'Rule lanes'], ['table', 'Table']].map((v) => ({
+      label: v[1], pressed: view === v[0] ? 'true' : 'false',
+      color: view === v[0] ? '#0A0B0D' : '#9BA1AC', bg: view === v[0] ? A : 'transparent',
+      pick: () => this.setState({ view: v[0] })
+    }));
+
+    return Object.assign({
+      accent: A, views: views, list: list, noMatch: list.length === 0, clusterChips: clusterChips, onGroup: onGroup, groupValue: s.cl || '', conns: conns,
+      onSearch: (e) => this.setState({ q: e && e.target ? e.target.value : '' }),
+      totalEpm: total.toLocaleString('en-US'),
+      isFocus: view === 'focus', isClusters: view === 'clusters', isRules: view === 'rules', isTable: view === 'table',
+      focus: focus, focusNodes: focusNodes, clusterNodes: clusterNodes, lanes: lanes,
+      table: table, tableCount: String(table.length), listCount: String(filtered.length)
+    }, fw, cw);
+  }
+}
+</script>
+</body>
+</html>

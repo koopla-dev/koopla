@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Koopla hub overview at 56 apps</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+a { color: #C5F26B; } a:hover { color: #E3FBAE; }
+@keyframes flow { to { stroke-dashoffset: -226; } }
+@keyframes ring { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #C5F26B66; } 100% { box-shadow: 0 0 0 7px #C5F26B00; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes march { to { background-position: 24px 0; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.hov { transition: background .2s, color .2s, border-color .2s; } .hov:hover { background: #15181E !important; color: #ECEDEF !important; }
+.btn { transition: transform .15s, filter .2s, border-color .2s; } .btn:hover { transform: translateY(-1px); filter: brightness(1.1); } .btn:active { transform: translateY(1px) scale(.98); }
+.nl { color: #9BA1AC; text-decoration: none; transition: color .2s; } .nl:hover { color: #ECEDEF; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr !important; } .hide-sm { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -50%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes alarm { 0%, 100% { box-shadow: 0 0 0 0 #FF8A7A88; } 50% { box-shadow: 0 0 0 0.45cqw #FF8A7A00; } }
+@keyframes riseA { from { opacity: 0; transform: translateY(-6px); background: #C5F26B14; } to { opacity: 1; transform: none; } }
+@keyframes riseB { from { opacity: 0; transform: translateY(-6px); background: #C5F26B14; } to { opacity: 1; transform: none; } }
+.node { transition: border-color .25s, background .25s, opacity .3s, transform .3s cubic-bezier(.2,.8,.2,1); } .node:hover { transform: translate(-50%,-50%) scale(1.04) !important; }
+.wire { container-type: inline-size; }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap; -webkit-font-smoothing: antialiased">
+<aside style="flex: 1 1 220px; box-sizing: border-box; padding: 20px 14px; border-right: 1px solid #191C22; background: #0C0E11; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 600; font-size: 18px; letter-spacing: -0.02em"><svg width="26" height="18" viewBox="0 0 28 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill: none; stroke: #ECEDEF; stroke-width: 2.2"></circle><circle cx="18" cy="10" r="7" style="fill: none; stroke: {{accent}}; stroke-width: 2.2"></circle></svg>koopla</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #1F2229; border-radius: 12px; background: #0E1014"><span style="width: 30px; height: 30px; border-radius: 8px; background: #1A1D23; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{accent}}">H</span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">hub.local</span><span style="font-size: 12px; color: #7D8390">self-hosted · v0.1.0</span></span></div>
+<nav style="display: flex; flex-direction: column; gap: 2px" aria-label="Main">
+<a href="OverviewScale.dc.html" class="hov" aria-current="page" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: #171A20; color: #ECEDEF; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Overview</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390"></span></a>
+<a href="DashboardScale.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Apps</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">56</span></a>
+<a href="Rules.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a2 2 0 1 0 0 4a2 2 0 1 0 0-4M18 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Rules</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">212</span></a>
+<a href="Events.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Events</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390"></span></a>
+<a href="Contracts.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Contracts</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #FF8A7A">1</span></a>
+<a href="Audit.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Audit log</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390"></span></a>
+<a href="Settings.dc.html" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; background: transparent; color: #9BA1AC; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg><span style="flex: 1">Settings</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390"></span></a>
+</nav>
+<div style="margin-top: auto; padding: 14px 10px 0; border-top: 1px solid #191C22; display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 28px; height: 28px; border-radius: 50%; background: #262A33; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">AN</span><span style="display: flex; flex-direction: column"><span>Alex N.</span><span style="font-size: 12px; color: #7D8390">Owner</span></span></div>
+</aside>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 22px 28px 32px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div><h1 style="margin: 0; font-size: 24px; letter-spacing: -0.025em; font-weight: 600">Overview</h1><p style="margin: 4px 0 0; font-size: 13px; color: #7D8390">56 apps in 6 groups, live.</p></div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border: 1px solid #1F2229; border-radius: 10px; font-size: 13px; color: #C9CDD4"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{accent}}; animation: beat 1.8s ease-out infinite"></span>Hub online</span>
+<a href="Rules.dc.html" class="btn" style="display: flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 10px; background: {{accent}}; color: #0A0B0D; text-decoration: none; font-size: 14px; font-weight: 600">+ New rule</a>
+</div>
+</div>
+
+<div class="cols" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+<div style="padding: 18px; border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; animation: rise .5s both"><p style="margin: 0; font-size: 13px; color: #9BA1AC">Apps online</p><p style="margin: 10px 0 0; font-size: 30px; font-weight: 600; letter-spacing: -0.03em">53<span style="color: #7D8390"> / 56</span></p><p style="margin: 6px 0 0; font-size: 13px; color: #7D8390">Old CRM and Fleet offline</p></div>
+<div style="padding: 18px; border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; animation: rise .5s .06s both"><p style="margin: 0; font-size: 13px; color: #9BA1AC">Events per minute</p><p style="margin: 10px 0 0; font-size: 30px; font-weight: 600; letter-spacing: -0.03em">{{totalEpm}}</p><p style="margin: 6px 0 0; font-size: 13px; color: #7D8390">across all groups</p></div>
+<div style="padding: 18px; border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; animation: rise .5s .12s both"><p style="margin: 0; font-size: 13px; color: #9BA1AC">Active rules</p><p style="margin: 10px 0 0; font-size: 30px; font-weight: 600; letter-spacing: -0.03em">209<span style="color: #7D8390"> / 212</span></p><p style="margin: 6px 0 0; font-size: 13px; color: #7D8390">3 paused</p></div>
+<a href="Contracts.dc.html" class="btn" style="display: block; padding: 18px; border: 1px solid #FF8A7A40; border-radius: 16px; background: #0E1014; color: #ECEDEF; text-decoration: none; animation: rise .5s .18s both"><p style="margin: 0; font-size: 13px; color: #9BA1AC">Needs attention</p><p style="margin: 10px 0 0; font-size: 30px; font-weight: 600; letter-spacing: -0.03em; color: #FF8A7A">4</p><p style="margin: 6px 0 0; font-size: 13px; color: #7D8390">1 contract, 2 apps, 1 rule →</p></a>
+</div>
+
+<div class="cols" style="display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 14px">
+<section style="border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; overflow: hidden; animation: rise .5s .1s both">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; flex-wrap: wrap">
+<div><h2 style="margin: 0; font-size: 15px; font-weight: 600">Live wiring</h2><p style="margin: 4px 0 0; font-size: 12.5px; color: #7D8390">One dot per app. Click a group to see its apps.</p></div>
+<div style="display: flex; gap: 14px; font-size: 12px; color: #9BA1AC; flex-wrap: wrap">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; border-radius: 2px; background: {{accent}}"></span>online</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; border-radius: 2px; background: #FF8A7A"></span>contract failing</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; border-radius: 2px; background: #4A4F5A"></span>offline</span>
+</div>
+</div>
+<div style="padding: 0 18px 18px">
+<div class="wire" style="position: relative; aspect-ratio: 900 / 440; border-radius: 12px; background-color: #0B0D10; background-image: radial-gradient(#ffffff0d 1px, transparent 1px); background-size: 18px 18px">
+<svg viewBox="0 0 900 440" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%">
+<path d="{{c0.d}}" style="fill: none; stroke: #262A33; stroke-width: {{c0.w}}"></path>
+<path d="{{c1.d}}" style="fill: none; stroke: #262A33; stroke-width: {{c1.w}}"></path>
+<path d="{{c2.d}}" style="fill: none; stroke: #262A33; stroke-width: {{c2.w}}"></path>
+<path d="{{c3.d}}" style="fill: none; stroke: #262A33; stroke-width: {{c3.w}}"></path>
+<path d="{{c4.d}}" style="fill: none; stroke: #262A33; stroke-width: {{c4.w}}"></path>
+<path d="{{c5.d}}" style="fill: none; stroke: #262A33; stroke-width: {{c5.w}}"></path>
+<path d="{{c0.d}}" style="fill: none; stroke: {{c0.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{c0.dur}} linear infinite; opacity: {{c0.op}}; transition: opacity .3s"></path>
+<path d="{{c1.d}}" style="fill: none; stroke: {{c1.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{c1.dur}} linear infinite; opacity: {{c1.op}}; transition: opacity .3s"></path>
+<path d="{{c2.d}}" style="fill: none; stroke: {{c2.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{c2.dur}} linear infinite; opacity: {{c2.op}}; transition: opacity .3s"></path>
+<path d="{{c3.d}}" style="fill: none; stroke: {{c3.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{c3.dur}} linear infinite; opacity: {{c3.op}}; transition: opacity .3s"></path>
+<path d="{{c4.d}}" style="fill: none; stroke: {{c4.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{c4.dur}} linear infinite; opacity: {{c4.op}}; transition: opacity .3s"></path>
+<path d="{{c5.d}}" style="fill: none; stroke: {{c5.c}}; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow {{c5.dur}} linear infinite; opacity: {{c5.op}}; transition: opacity .3s"></path>
+</svg>
+<div style="position: absolute; left: 50%; top: 50%; width: 13cqw; aspect-ratio: 1; transform: translate(-50%, -50%)">
+<div aria-hidden="true" style="position: absolute; inset: 0; border: 1px solid {{accent}}; border-radius: 28%; animation: ring 3s ease-out infinite"></div>
+<div style="position: absolute; inset: 0; background: #111318; border: 1px solid #3A3F4A; border-radius: 28%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6cqw"><span style="font-size: 1.8cqw; font-weight: 600">hub.local</span><span style="font-size: 1.3cqw; color: #9BA1AC; font-family: 'Geist Mono', monospace">{{totalEpm}}/min</span></div>
+</div>
+<sc-for list="{{clusterNodes}}" as="g" hint-placeholder-count="6">
+<button class="node" onClick="{{g.pick}}" aria-pressed="{{g.pressed}}" style="position: absolute; left: {{g.left}}; top: {{g.top}}; transform: translate(-50%, -50%); width: 24cqw; box-sizing: border-box; padding: 1.5cqw 1.8cqw; background: {{g.bg}}; border: 1px solid {{g.border}}; border-radius: 1.6cqw; color: #ECEDEF; font-family: inherit; text-align: left; cursor: pointer; opacity: {{g.op}}; display: flex; flex-direction: column; gap: 0.9cqw; animation: pop .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: {{g.delay}}">
+<span style="display: flex; justify-content: space-between; align-items: baseline; gap: 1cqw"><span style="font-size: 2cqw; font-weight: 600">{{g.name}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 1.35cqw; color: #9BA1AC">{{g.epm}}/min</span></span>
+<span style="display: flex; flex-wrap: wrap; gap: 0.55cqw"><sc-for list="{{g.dots}}" as="d"><span title="{{d.name}}" style="width: 1.3cqw; height: 1.3cqw; border-radius: 0.35cqw; background: {{d.c}}; animation: {{d.anim}}"></span></sc-for></span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 1.3cqw; color: {{g.noteColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{g.note}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section style="border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; padding: 18px; display: flex; flex-direction: column; gap: 14px; animation: rise .5s .16s both">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div><p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">GROUP</p><h2 style="margin: 4px 0 0; font-size: 22px; letter-spacing: -0.02em; font-weight: 600">{{cl.name}}</h2></div>
+<span style="font-family: 'Geist Mono', monospace; font-size: 13px; color: #9BA1AC; padding-top: 18px">{{cl.epm}} events/min</span>
+</div>
+<div style="display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 2px"><span style="width: {{cl.okPct}}; background: {{accent}}; transition: width .4s"></span><span style="width: {{cl.failPct}}; background: #FF8A7A; transition: width .4s"></span><span style="width: {{cl.offPct}}; background: #4A4F5A; transition: width .4s"></span></div>
+<p style="margin: 0; font-size: 13px; color: #9BA1AC">{{cl.summary}}</p>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #15181D; max-height: 380px; overflow-y: auto">
+<sc-for list="{{cl.apps}}" as="a" hint-placeholder-count="10">
+<a href="DashboardScale.dc.html" class="hov" style="display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid #15181D; border-radius: 6px; color: #C9CDD4; text-decoration: none; animation: rise .3s both; animation-delay: {{a.delay}}">
+<span style="width: 8px; height: 8px; border-radius: 2px; background: {{a.dot}}; flex: none"></span>
+<span style="flex: 1; min-width: 0; font-size: 13.5px; color: #ECEDEF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.name}}</span>
+<span style="font-size: 12px; color: {{a.noteColor}}; white-space: nowrap">{{a.note}}</span>
+</a>
+</sc-for>
+</div>
+<a href="DashboardScale.dc.html" style="margin-top: auto; font-size: 13px; text-decoration: none">Open {{cl.name}} in Apps →</a>
+</section>
+</div>
+
+<div class="cols" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px">
+<section style="border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; overflow: hidden; animation: rise .5s .2s both">
+<div style="padding: 14px 18px; border-bottom: 1px solid #1A1D23"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Needs attention</h2></div>
+<sc-for list="{{attention}}" as="t" hint-placeholder-count="4">
+<a href="{{t.href}}" class="hov" style="display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #15181D; color: #C9CDD4; text-decoration: none">
+<span style="width: 24px; height: 24px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 12px; background: {{t.badgeBg}}; color: {{t.badgeColor}}; flex: none">{{t.mark}}</span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 13.5px; color: #ECEDEF">{{t.title}}</span><span style="display: block; margin-top: 2px; font-size: 12px; color: #7D8390">{{t.sub}}</span></span>
+<span style="font-size: 12.5px; color: #9BA1AC; white-space: nowrap">{{t.cta}} →</span>
+</a>
+</sc-for>
+</section>
+<section style="border: 1px solid #1F2229; border-radius: 16px; background: #0E1014; overflow: hidden; animation: rise .5s .24s both">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid #1A1D23"><h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{accent}}; animation: beat 1.8s ease-out infinite"></span>Live events</h2><a href="Events.dc.html" style="font-size: 13px; text-decoration: none">All events →</a></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid #15181D; animation: {{r.anim}} .5s cubic-bezier(.2,.8,.2,1) both">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390; width: 62px">{{r.t}}</span>
+<span style="flex: 1; min-width: 0; font-family: 'Geist Mono', monospace; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #ECEDEF">{{r.ev}}</span><span style="color: #6E7480"> → </span><span style="color: #9BA1AC">{{r.act}}</span></span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; border: 1px solid {{r.border}}; color: {{r.color}}; white-space: nowrap">{{r.label}}</span>
+</div>
+</sc-for>
+</section>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.n = 0;
+    const evs = [];
+    for (let i = 0; i < 6; i++) evs.push(this.make(i * 4200 + 800));
+    this.state = { cl: 'finance', events: evs };
+  }
+  make(ago) {
+    const P = [['shop.order.paid', 'invoicer.create_invoice', 'ok', '38 ms'], ['helpdesk.ticket.opened', 'crm.log_activity', 'ok', '57 ms'], ['invoicer.invoice.created', 'budget.add_row', 'fail', ''], ['scanner.item.scanned', 'stock.adjust_level', 'ok', '9 ms'], ['stock.level.low', 'purchasing.create_po', 'ok', '91 ms'], ['notes.entry.saved', 'old-crm.upsert_contact', 'retry', ''], ['shipping.label.created', 'mailer.send_email', 'ok', '70 ms'], ['hiring.offer.accepted', 'onboarding.create_plan', 'ok', '44 ms']];
+    const p = P[this.n % P.length];
+    this.n += 1;
+    return { id: 'e' + this.n, k: this.n, t: new Date(Date.now() - ago).toTimeString().slice(0, 8), ev: p[0], act: p[1], st: p[2], ms: p[3] };
+  }
+  componentDidMount() {
+    this.iv = setInterval(() => { const e = this.make(0); this.setState((s) => ({ events: [e].concat(s.events).slice(0, 6) })); }, 2800);
+  }
+  componentWillUnmount() { clearInterval(this.iv); }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const CORAL = '#FF8A7A';
+    const s = this.state || {};
+    const CL = [
+      ['finance', 'Finance', ['Invoicer', 'Budget', 'Payroll', 'Expenses', 'Tax Export', 'Ledger', 'Payouts', 'Subscriptions', 'Refunds', 'FX Rates', 'Receipts', 'Billing Portal']],
+      ['sales', 'Sales', ['Shop', 'CRM', 'Old CRM', 'Quotes', 'Leads', 'Pricing', 'Partner Portal', 'Contracts', 'Demo Booker']],
+      ['ops', 'Ops', ['Stock', 'Shipping', 'Returns', 'Scanner', 'Suppliers', 'Purchasing', 'Fleet', 'Calendar', 'Field Notes', 'Rota', 'Assets']],
+      ['support', 'Support', ['Helpdesk', 'Mailer', 'Chat Widget', 'Status Page', 'Feedback', 'Knowledge Base', 'Surveys']],
+      ['data', 'Data', ['Analytics', 'Warehouse Sync', 'Reports', 'Forecasts', 'Exports', 'Metrics', 'Audit', 'Backups']],
+      ['internal', 'Internal', ['Onboarding', 'Access Requests', 'Wiki', 'Hiring', 'Desk Booking', 'Lunch Orders', 'Holidays', 'Inventory Sheet', 'Notes']]
+    ];
+    const KINDS = ['web app', 'desktop app', 'mcp server', 'web app', 'adapter', 'web app', 'os bridge'];
+    const hash = (str) => { let h = 7; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 100003; return h; };
+    const stOf = (n) => (n === 'Budget' ? 'fail' : (n === 'Old CRM' || n === 'Fleet' ? 'offline' : 'online'));
+    const colorOf = (st) => (st === 'fail' ? CORAL : (st === 'offline' ? '#4A4F5A' : A));
+    let total = 0;
+    const groups = CL.map((c) => {
+      const apps = c[2].map((n) => { const h = hash(n); const st = stOf(n); return { name: n, st: st, kind: KINDS[h % KINDS.length], epm: st === 'offline' ? 0 : 4 + (h % 170) }; });
+      const epm = apps.reduce((x, a) => x + a.epm, 0);
+      total += epm;
+      return { id: c[0], name: c[1], apps: apps, epm: epm };
+    });
+    const sel = s.cl || 'finance';
+    const POS = [[175, 95], [175, 345], [450, 55], [450, 385], [725, 95], [725, 345]];
+    const cw = {};
+    const clusterNodes = groups.map((g, i) => {
+      const on = g.id === sel;
+      const fail = g.apps.some((a) => a.st === 'fail');
+      const bad = g.apps.filter((a) => a.st !== 'online');
+      cw['c' + i] = { d: 'M450 220 L ' + POS[i][0] + ' ' + POS[i][1], w: (1 + g.epm / 400).toFixed(1), c: fail ? CORAL : A, op: on ? 1 : 0.55, dur: (3.4 - Math.min(g.epm, 1200) / 600).toFixed(2) + 's' };
+      return {
+        name: g.name, epm: g.epm, left: (POS[i][0] / 900 * 100).toFixed(2) + '%', top: (POS[i][1] / 440 * 100).toFixed(2) + '%',
+        dots: g.apps.map((a) => ({ name: a.name + ' · ' + (a.st === 'fail' ? 'contract failing' : a.st), c: colorOf(a.st), anim: a.st === 'fail' ? 'alarm 1.6s ease-in-out infinite' : 'none' })),
+        note: bad.length ? bad.map((a) => a.name + (a.st === 'fail' ? ' failing' : ' offline')).join(' · ') : g.apps.length + ' apps, all healthy',
+        noteColor: fail ? CORAL : (bad.length ? '#C9CDD4' : '#9BA1AC'),
+        border: on ? A : '#262A33', bg: on ? '#15181E' : '#111318', op: on ? 1 : 0.85, pressed: on ? 'true' : 'false',
+        delay: (i * 0.06).toFixed(2) + 's', pick: () => this.setState({ cl: g.id })
+      };
+    });
+    const g = groups.find((x) => x.id === sel);
+    const nFail = g.apps.filter((a) => a.st === 'fail').length;
+    const nOff = g.apps.filter((a) => a.st === 'offline').length;
+    const nOk = g.apps.length - nFail - nOff;
+    const rank = (a) => (a.st === 'fail' ? 0 : (a.st === 'offline' ? 1 : 2));
+    const cl = {
+      name: g.name, epm: g.epm,
+      okPct: (nOk / g.apps.length * 100).toFixed(1) + '%', failPct: (nFail / g.apps.length * 100).toFixed(1) + '%', offPct: (nOff / g.apps.length * 100).toFixed(1) + '%',
+      summary: g.apps.length + ' apps · ' + nOk + ' online' + (nFail ? ' · ' + nFail + ' contract failing' : '') + (nOff ? ' · ' + nOff + ' offline' : ''),
+      apps: g.apps.slice().sort((a, b) => rank(a) - rank(b) || b.epm - a.epm).map((a, i) => ({
+        name: a.name, dot: colorOf(a.st), delay: (i * 0.025).toFixed(3) + 's',
+        note: a.st === 'fail' ? 'contract failing' : (a.st === 'offline' ? 'offline' : a.epm + '/min · ' + a.kind),
+        noteColor: a.st === 'fail' ? CORAL : '#7D8390'
+      }))
+    };
+    const attention = [
+      ['✕', 'Budget contract v3.1.0 is breaking', 'Finance · 2 rules paused', 'Review', 'Contracts.dc.html', CORAL],
+      ['●', 'Old CRM is offline', 'Sales · 12 min · 14 calls queued', 'View', 'DashboardScale.dc.html', '#9BA1AC'],
+      ['●', 'Fleet is offline', 'Ops · 3 min', 'View', 'DashboardScale.dc.html', '#9BA1AC'],
+      ['❚❚', 'low-stock-reminder is paused', 'paused by Mira K. yesterday', 'Open', 'Rules.dc.html', '#9BA1AC']
+    ].map((t) => ({ mark: t[0], title: t[1], sub: t[2], cta: t[3], href: t[4], badgeColor: t[5], badgeBg: t[5] === CORAL ? CORAL + '26' : '#1A1D23' }));
+    const first = (s.events || [])[0];
+    const rows = (s.events || []).map((e) => ({
+      t: e.t, ev: e.ev, act: e.act,
+      label: e.st === 'ok' ? '✓ ' + e.ms : (e.st === 'fail' ? '✕ schema mismatch' : '↻ retrying'),
+      color: e.st === 'ok' ? A : (e.st === 'fail' ? CORAL : '#C9CDD4'), border: e.st === 'ok' ? A + '40' : (e.st === 'fail' ? CORAL + '55' : '#3A3F4A'),
+      anim: first && e.id === first.id ? (e.k % 2 ? 'riseA' : 'riseB') : 'none'
+    }));
+    return Object.assign({ accent: A, totalEpm: total.toLocaleString('en-US'), clusterNodes: clusterNodes, cl: cl, attention: attention, rows: rows }, cw);
+  }
+}
+</script>
+</body>
+</html>

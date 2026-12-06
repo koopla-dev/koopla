@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Koopla manifest specification</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+a { color: #C5F26B; } a:hover { color: #E3FBAE; }
+@keyframes flow { to { stroke-dashoffset: -226; } }
+@keyframes ring { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #C5F26B66; } 100% { box-shadow: 0 0 0 7px #C5F26B00; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes march { to { background-position: 24px 0; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.hov { transition: background .2s, color .2s, border-color .2s; } .hov:hover { background: #15181E !important; color: #ECEDEF !important; }
+.btn { transition: transform .15s, filter .2s, border-color .2s; } .btn:hover { transform: translateY(-1px); filter: brightness(1.1); } .btn:active { transform: translateY(1px) scale(.98); }
+.nl { color: #9BA1AC; text-decoration: none; transition: color .2s; } .nl:hover { color: #ECEDEF; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr !important; } .hide-sm { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<header style="position: sticky; top: 0; z-index: 5; border-bottom: 1px solid #191C22; background: #0A0B0Dee; backdrop-filter: blur(10px)">
+<div style="max-width: 1360px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #ECEDEF; text-decoration: none; font-weight: 600; font-size: 18px; letter-spacing: -0.02em"><svg width="26" height="18" viewBox="0 0 28 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill: none; stroke: #ECEDEF; stroke-width: 2.2"></circle><circle cx="18" cy="10" r="7" style="fill: none; stroke: {{accent}}; stroke-width: 2.2"></circle></svg>koopla</a>
+<nav style="display: flex; gap: 24px; font-size: 14px; flex-wrap: wrap"><a href="Docs.dc.html" class="nl" style="">Docs</a><a href="Spec.dc.html" class="nl" style="color: #ECEDEF;">Spec</a><a href="Changelog.dc.html" class="nl" style="">Changelog</a><a href="Repo.dc.html" class="nl" style="">GitHub</a></nav>
+<label style="margin-left: auto; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid #1F2229; border-radius: 9px; background: #0E1014; color: #7D8390"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round"></path></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search docs</span><input type="search" placeholder="Search docs" style="width: 180px; background: none; border: none; outline: none; color: #ECEDEF; font-family: inherit; font-size: 13px"><span style="font-family: 'Geist Mono', monospace; font-size: 11px; padding: 2px 6px; border: 1px solid #262A33; border-radius: 5px">⌘K</span></label>
+<a href="Main.dc.html" class="btn" style="padding: 8px 14px; border-radius: 9px; background: {{accent}}; color: #0A0B0D; text-decoration: none; font-size: 13px; font-weight: 600">Get started</a>
+</div>
+</header>
+<div class="cols" style="max-width: 1240px; margin: 0 auto; padding: 0 28px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 64px; align-items: start">
+
+<nav aria-label="Specification sections" class="hide-sm" style="position: sticky; top: 80px; padding: 40px 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px">
+<p style="margin: 0 0 10px; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: .06em; color: #7D8390">CONTENTS</p>
+<sc-for list="{{toc}}" as="t" hint-placeholder-count="8"><a href="{{t.href}}" onClick="{{t.pick}}" style="display: flex; gap: 10px; padding: 6px 10px; border-radius: 8px; background: {{t.bg}}; color: {{t.color}}; text-decoration: none; transition: background .2s, color .2s"><span style="font-family: 'Geist Mono', monospace; color: {{t.numColor}}; width: 18px">{{t.n}}</span>{{t.label}}</a></sc-for>
+</nav>
+
+<article style="padding: 40px 0 100px; min-width: 0; max-width: 820px">
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 12px; letter-spacing: .06em; color: {{accent}}">SPECIFICATION</p>
+<h1 style="margin: 12px 0 0; font-size: 52px; line-height: 1; letter-spacing: -0.04em; font-weight: 600">Koopla Manifest</h1>
+<div style="margin-top: 20px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12.5px">
+<span style="padding: 4px 10px; border-radius: 999px; background: #F5C26B22; color: #F5C26B; font-weight: 500">Draft</span>
+<span style="padding: 4px 10px; border-radius: 999px; border: 1px solid #2E323B; font-family: 'Geist Mono', monospace; color: #C9CDD4">version 0.1</span>
+<span style="padding: 4px 10px; border-radius: 999px; border: 1px solid #2E323B; color: #C9CDD4">Apache-2.0</span>
+<span style="color: #7D8390">Last updated 6 December 2026</span>
+<span style="margin-left: auto; display: flex; gap: 14px"><a href="Repo.dc.html" class="nl">Edit on GitHub</a><a href="#schema" class="nl">JSON Schema ↓</a></span>
+</div>
+<p style="margin: 28px 0 0; font-size: 18px; line-height: 1.65; color: #C9CDD4">A Koopla manifest is a JSON document that describes what an app can do: the actions other apps may call, the events it publishes and the schemas of both. A hub reads manifests to route calls and events between apps by explicit rules, without inspecting how an app is built.</p>
+<p style="margin: 16px 0 0; padding: 14px 16px; border-left: 2px solid #2E323B; font-size: 14px; line-height: 1.6; color: #9BA1AC">The key words <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">MUST</span>, <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">MUST NOT</span>, <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">SHOULD</span> and <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">MAY</span> in this document are to be read as described in RFC 2119.</p>
+
+<h2 id="overview" style="margin: 56px 0 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 600"><span style="font-family: 'Geist Mono', monospace; font-size: 18px; color: #7D8390; margin-right: 12px">1</span>Overview</h2>
+<div class="cols" style="margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) 40px minmax(0, 1fr); align-items: center">
+<div style="padding: 16px; border: 1px solid #262A33; border-radius: 12px; text-align: center"><p style="margin: 0; font-size: 14px; font-weight: 600">App</p><p style="margin: 4px 0 0; font-family: 'Geist Mono', monospace; font-size: 12px; color: #9BA1AC">serves koopla.json</p></div>
+<div aria-hidden="true" style="height: 2px; margin: 0 6px; background-image: linear-gradient(90deg, {{accent}} 50%, transparent 50%); background-size: 12px 2px; animation: march .9s linear infinite"></div>
+<div style="padding: 16px; border: 1px solid {{accent}}; border-radius: 12px; text-align: center; background: #11140D"><p style="margin: 0; font-size: 14px; font-weight: 600">Hub registry</p><p style="margin: 4px 0 0; font-family: 'Geist Mono', monospace; font-size: 12px; color: #9BA1AC">validates, versions</p></div>
+<div aria-hidden="true" style="height: 2px; margin: 0 6px; background-image: linear-gradient(90deg, {{accent}} 50%, transparent 50%); background-size: 12px 2px; animation: march .9s linear infinite"></div>
+<div style="padding: 16px; border: 1px solid #262A33; border-radius: 12px; text-align: center"><p style="margin: 0; font-size: 14px; font-weight: 600">Rules</p><p style="margin: 4px 0 0; font-family: 'Geist Mono', monospace; font-size: 12px; color: #9BA1AC">wire events to actions</p></div>
+</div>
+<p style="margin: 20px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">An app publishes its manifest when it connects. The hub records each version, checks it against every rule that uses the app, and refuses or pauses rules that the new version would break (§6).</p>
+
+<h2 id="structure" style="margin: 56px 0 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 600"><span style="font-family: 'Geist Mono', monospace; font-size: 18px; color: #7D8390; margin-right: 12px">2</span>Document structure</h2>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">A manifest is a JSON object with these top-level fields. Unknown fields <span style="font-family: 'Geist Mono', monospace; font-size: 13px; padding: 1px 6px; border-radius: 5px; background: #1A1D23; color: #ECEDEF">MUST</span> be ignored by the hub.</p>
+<div style="margin-top: 18px; border: 1px solid #1F2229; border-radius: 12px; overflow: hidden; overflow-x: auto">
+<div style="min-width: 620px">
+<div style="display: grid; grid-template-columns: 130px 90px 80px minmax(0, 1fr); gap: 12px; padding: 10px 16px; background: #0E1014; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: .05em; color: #7D8390"><span>FIELD</span><span>TYPE</span><span>REQUIRED</span><span>DESCRIPTION</span></div>
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="7"><div style="display: grid; grid-template-columns: 130px 90px 80px minmax(0, 1fr); gap: 12px; padding: 11px 16px; border-top: 1px solid #15181D; font-size: 14px; align-items: baseline"><span style="font-family: 'Geist Mono', monospace; font-size: 13px; color: #ECEDEF">{{f.name}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 12.5px; color: #9DB7FF">{{f.type}}</span><span style="font-size: 12.5px; color: {{f.reqColor}}">{{f.req}}</span><span style="color: #9BA1AC; line-height: 1.5">{{f.desc}}</span></div></sc-for>
+</div>
+</div>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b1.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b1.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b1.copyColor}}">{{b1.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b1.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+
+<h2 id="actions" style="margin: 56px 0 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 600"><span style="font-family: 'Geist Mono', monospace; font-size: 18px; color: #7D8390; margin-right: 12px">3</span>Actions</h2>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">An action is something other apps may ask this app to do. Its name is unique within the app and written in <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">snake_case</span>.</p>
+<ul style="margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.6; color: #C9CDD4">
+<li style="display: flex; gap: 12px"><span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; padding: 2px 7px; height: fit-content; border-radius: 5px; background: #1A1D23; color: #ECEDEF">MUST</span>declare an <span style="font-family: 'Geist Mono', monospace">input</span> and an <span style="font-family: 'Geist Mono', monospace">output</span> schema.</li>
+<li style="display: flex; gap: 12px"><span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; padding: 2px 7px; height: fit-content; border-radius: 5px; background: #1A1D23; color: #ECEDEF">SHOULD</span>set <span style="font-family: 'Geist Mono', monospace">idempotent: true</span> when calling it twice with the same input has the same effect, so the hub can retry safely.</li>
+<li style="display: flex; gap: 12px"><span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; padding: 2px 7px; height: fit-content; border-radius: 5px; background: #1A1D23; color: #ECEDEF">MAY</span>set <span style="font-family: 'Geist Mono', monospace">timeoutMs</span>. The hub's default is 10000.</li>
+</ul>
+
+<h2 id="events" style="margin: 56px 0 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 600"><span style="font-family: 'Geist Mono', monospace; font-size: 18px; color: #7D8390; margin-right: 12px">4</span>Events</h2>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">An event is something that happened in the app. Event names <span style="font-family: 'Geist Mono', monospace; font-size: 13px; padding: 1px 6px; border-radius: 5px; background: #1A1D23; color: #ECEDEF">MUST</span> take the form <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">noun.past_tense_verb</span>, such as <span style="font-family: 'Geist Mono', monospace; color: {{accent}}">order.paid</span> or <span style="font-family: 'Geist Mono', monospace; color: {{accent}}">ticket.opened</span>. The hub prefixes the app id when routing: <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">shop.order.paid</span>.</p>
+
+<h2 id="schemas" style="margin: 56px 0 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 600"><span style="font-family: 'Geist Mono', monospace; font-size: 18px; color: #7D8390; margin-right: 12px">5</span>Schemas</h2>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Schemas are JSON Schema 2020-12. Shared schemas go under <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">schemas</span> and are referenced with <span style="font-family: 'Geist Mono', monospace; color: #ECEDEF">$ref</span>. Remote references <span style="font-family: 'Geist Mono', monospace; font-size: 13px; padding: 1px 6px; border-radius: 5px; background: #1A1D23; color: #ECEDEF">MUST NOT</span> be used, so a manifest is always complete on its own.</p>
+
+<h2 id="versioning" style="margin: 56px 0 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 600"><span style="font-family: 'Geist Mono', monospace; font-size: 18px; color: #7D8390; margin-right: 12px">6</span>Versioning and compatibility</h2>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Every manifest change is classified against the previous version. A breaking change <span style="font-family: 'Geist Mono', monospace; font-size: 13px; padding: 1px 6px; border-radius: 5px; background: #1A1D23; color: #ECEDEF">MUST</span> bump the major version. A hub <span style="font-family: 'Geist Mono', monospace; font-size: 13px; padding: 1px 6px; border-radius: 5px; background: #1A1D23; color: #ECEDEF">SHOULD</span> pause rules that a breaking change affects until they are updated or pinned.</p>
+<div style="margin-top: 18px; display: flex; gap: 6px">
+<sc-for list="{{compatChips}}" as="c" hint-placeholder-count="3"><button onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="border: 1px solid {{c.border}}; border-radius: 999px; padding: 5px 12px; font-family: inherit; font-size: 12.5px; cursor: pointer; color: {{c.color}}; background: {{c.bg}}; transition: all .2s">{{c.label}}</button></sc-for>
+</div>
+<div style="margin-top: 12px; border: 1px solid #1F2229; border-radius: 12px; overflow: hidden">
+<sc-for list="{{compat}}" as="r" hint-placeholder-count="7"><div style="display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 12px 16px; border-top: 1px solid #15181D; font-size: 14.5px; animation: rise .3s both; animation-delay: {{r.delay}}"><span style="color: #C9CDD4">{{r.change}}</span><span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; padding: 3px 9px; border-radius: 6px; background: {{r.bg}}; color: {{r.color}}">{{r.kind}}</span></div></sc-for>
+</div>
+
+<h2 id="transport" style="margin: 56px 0 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 600"><span style="font-family: 'Geist Mono', monospace; font-size: 18px; color: #7D8390; margin-right: 12px">7</span>Transport</h2>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Calls are JSON-RPC 2.0 messages. Web apps receive them over HTTPS; desktop apps open a WebSocket to the hub and receive them on that connection. The method is the action name.</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b2.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b2.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b2.copyColor}}">{{b2.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b2.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+
+<h2 id="schema" style="margin: 56px 0 0; font-size: 28px; letter-spacing: -0.025em; font-weight: 600"><span style="font-family: 'Geist Mono', monospace; font-size: 18px; color: #7D8390; margin-right: 12px">A</span>JSON Schema for manifests</h2>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: #9BA1AC">Validate a manifest locally before you publish it:</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b3.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b3.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b3.copyColor}}">{{b3.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b3.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+</article>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1440,"height":3600}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tabs: {}, copied: null, toc: 'overview', compat: 'all' };
+  }
+  componentWillUnmount() { clearTimeout(this.t1); }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const CORAL = '#FF8A7A';
+    const s = this.state || {};
+    const hl = (line, mode) => {
+      if (!line) return [{ t: ' ', c: '#9BA1AC' }];
+      if (mode === 'sh') {
+        if (line.charAt(0) === '✓') return [{ t: '✓', c: A }, { t: line.slice(1), c: '#9BA1AC' }];
+        return line.split(/( )/).map((tok, i) => ({ t: tok, c: i === 0 ? A : (tok.charAt(0) === '-' ? '#9BA1AC' : '#ECEDEF') }));
+      }
+      if (mode === 'yaml') {
+        const m = line.match(/^(\s*-?\s*)([\w.$-]+)(:)(.*)$/);
+        if (!m) return [{ t: line, c: '#C9CDD4' }];
+        return [{ t: m[1], c: '#7D8390' }, { t: m[2], c: '#ECEDEF' }, { t: m[3], c: '#7D8390' }, { t: m[4], c: A }];
+      }
+      const out = [];
+      const parts = line.split(/("[^"]*")/).filter((p) => p !== '');
+      parts.forEach((p, k) => {
+        if (p.charAt(0) === '"') {
+          const next = (parts[k + 1] || '').trim();
+          out.push({ t: p, c: next.charAt(0) === ':' ? '#ECEDEF' : A });
+        } else {
+          p.split(/(\b(?:true|false|null|\d+(?:\.\d+)?)\b)/).forEach((q) => {
+            if (q) out.push({ t: q, c: /^(true|false|null|\d)/.test(q) ? '#9DB7FF' : '#7D8390' });
+          });
+        }
+      });
+      return out;
+    };
+    const B = {
+      b1: [['koopla.json', 'json', ['{', '  "koopla": "0.1",', '  "app": "invoicer",', '  "version": "1.2.0",', '  "transport": { "kind": "http", "url": "https://invoicer.acme.internal/koopla" },', '  "actions": {', '    "create_invoice": {', '      "description": "Create and send an invoice",', '      "input": { "$ref": "#/schemas/InvoiceInput" },', '      "output": { "$ref": "#/schemas/Invoice" },', '      "idempotent": true', '    }', '  },', '  "events": {', '    "invoice.paid": { "payload": { "$ref": "#/schemas/Invoice" } }', '  },', '  "schemas": { "InvoiceInput": { … }, "Invoice": { … } }', '}']],
+           ['koopla.yaml', 'yaml', ['koopla: "0.1"', 'app: invoicer', 'version: 1.2.0', 'transport:', '  kind: http', '  url: https://invoicer.acme.internal/koopla', 'actions:', '  create_invoice:', '    description: Create and send an invoice', '    input: { $ref: "#/schemas/InvoiceInput" }', '    output: { $ref: "#/schemas/Invoice" }', '    idempotent: true', 'events:', '  invoice.paid:', '    payload: { $ref: "#/schemas/Invoice" }']]],
+      b2: [['Request', 'json', ['{', '  "jsonrpc": "2.0",', '  "id": "call_8f2k1",', '  "method": "create_invoice",', '  "params": { "billTo": "ana@example.com", "amount": 129.9, "currency": "EUR" },', '  "meta": { "rule": "invoice-on-order", "event": "evt_01J8Z3", "attempt": 1 }', '}']],
+           ['Response', 'json', ['{', '  "jsonrpc": "2.0",', '  "id": "call_8f2k1",', '  "result": { "id": "INV-2041", "status": "sent" }', '}']],
+           ['Error', 'json', ['{', '  "jsonrpc": "2.0",', '  "id": "call_8f2k1",', '  "error": { "code": -32602, "message": "amount must be a number" }', '}']]],
+      b3: [['Terminal', 'sh', ['npx koopla validate koopla.json', '✓ koopla.json is a valid manifest for spec 0.1', '✓ 2 actions, 1 event, 2 schemas']]]
+    };
+    const tabsState = s.tabs || {};
+    const out = {};
+    Object.keys(B).forEach((id) => {
+      const idx = Math.min(tabsState[id] || 0, B[id].length - 1);
+      const cur = B[id][idx];
+      const copied = s.copied === id;
+      out[id] = {
+        tabs: B[id].map((t, i) => ({
+          label: t[0], pressed: i === idx ? 'true' : 'false', color: i === idx ? '#ECEDEF' : '#7D8390', bg: i === idx ? '#1A1D23' : 'transparent',
+          pick: () => this.setState((x) => ({ tabs: Object.assign({}, x.tabs, { [id]: i }) }))
+        })),
+        lines: cur[2].map((l) => ({ s: hl(l, cur[1]) })),
+        copy: () => {
+          try { if (navigator.clipboard) navigator.clipboard.writeText(cur[2].join('\n')); } catch (e) {}
+          this.setState({ copied: id });
+          clearTimeout(this.t1);
+          this.t1 = setTimeout(() => this.setState({ copied: null }), 1400);
+        },
+        copyLabel: copied ? 'Copied' : 'Copy', copyColor: copied ? A : '#7D8390'
+      };
+    });
+    const TOC = [['overview', '1', 'Overview'], ['structure', '2', 'Document structure'], ['actions', '3', 'Actions'], ['events', '4', 'Events'], ['schemas', '5', 'Schemas'], ['versioning', '6', 'Versioning'], ['transport', '7', 'Transport'], ['schema', 'A', 'JSON Schema']];
+    const toc = TOC.map((t) => ({
+      n: t[1], label: t[2], href: '#' + t[0], pick: () => this.setState({ toc: t[0] }),
+      bg: s.toc === t[0] ? '#15181E' : 'transparent', color: s.toc === t[0] ? '#ECEDEF' : '#9BA1AC', numColor: s.toc === t[0] ? A : '#4A4F5A'
+    }));
+    const FIELDS = [
+      ['koopla', 'string', true, 'Spec version this manifest follows, for example "0.1".'],
+      ['app', 'string', true, 'Unique app id. Lowercase letters, digits and hyphens.'],
+      ['version', 'string', true, 'Semantic version of this manifest. See §6.'],
+      ['transport', 'object', true, 'How the hub reaches the app: http, websocket or mcp. See §7.'],
+      ['actions', 'object', false, 'Map of action name to action. See §3.'],
+      ['events', 'object', false, 'Map of event name to event. See §4.'],
+      ['schemas', 'object', false, 'Shared JSON Schemas, referenced with $ref. See §5.']
+    ];
+    const fields = FIELDS.map((f) => ({ name: f[0], type: f[1], req: f[2] ? 'yes' : 'no', reqColor: f[2] ? '#ECEDEF' : '#7D8390', desc: f[3] }));
+    const COMPAT = [
+      ['Remove an action or event', 'b'], ['Change the type of a field', 'b'], ['Remove a field from an output or payload', 'b'],
+      ['Make an input field required', 'b'], ['Add an optional input field', 's'], ['Add a field to an output or payload', 's'], ['Add a new action or event', 's']
+    ];
+    const cf = s.compat || 'all';
+    const compat = COMPAT.filter((c) => cf === 'all' || c[1] === cf).map((c, i) => ({
+      change: c[0], kind: c[1] === 'b' ? 'breaking · major' : 'safe · minor',
+      bg: c[1] === 'b' ? CORAL + '22' : A + '1F', color: c[1] === 'b' ? CORAL : A, delay: (i * 0.03).toFixed(2) + 's'
+    }));
+    const compatChips = [['all', 'All changes'], ['b', 'Breaking'], ['s', 'Safe']].map((c) => ({
+      label: c[1], pressed: cf === c[0] ? 'true' : 'false', pick: () => this.setState({ compat: c[0] }),
+      color: cf === c[0] ? '#0A0B0D' : '#9BA1AC', bg: cf === c[0] ? (c[0] === 'b' ? CORAL : (c[0] === 's' ? A : '#ECEDEF')) : 'transparent',
+      border: cf === c[0] ? 'transparent' : '#2E323B'
+    }));
+    return Object.assign({ accent: A, toc: toc, fields: fields, compat: compat, compatChips: compatChips }, out);
+  }
+}
+</script>
+</body>
+</html>

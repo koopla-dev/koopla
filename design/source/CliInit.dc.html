@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Make an app Koopla-ready</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+a { color: #C5F26B; }
+@keyframes type { from { max-width: 0; } to { max-width: 80ch; } }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.btn { transition: transform .15s, filter .2s, border-color .2s; } .btn:hover { transform: translateY(-1px); filter: brightness(1.15); } .btn:active { transform: translateY(1px) scale(.98); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</helmet>
+<div style="width: 1280px; height: 900px; box-sizing: border-box; padding: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 36px; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<div style="display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0">
+<div>
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 12px; letter-spacing: .06em; color: {{accent}}">CLI · koopla init</p>
+<h1 style="margin: 8px 0 0; font-size: 30px; letter-spacing: -0.03em; font-weight: 600">Make an app Koopla-ready</h1>
+<p style="margin: 6px 0 0; font-size: 14.5px; color: #9BA1AC">First run inside an existing Next.js app. It detects what it can and only asks what it can't.</p>
+</div>
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #262A33; border-radius: 14px; background: #0C0E11; box-shadow: 0 30px 80px -30px #000000; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<span style="width: 11px; height: 11px; border-radius: 50%; background: #2A2E37"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #2A2E37"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #2A2E37"></span>
+<span style="flex: 1; text-align: center; font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">~/shop · zsh</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 11.5px; color: #4A4F5A">{{progress}}</span>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse; padding: 18px 22px">
+<div>
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="12">
+<div style="white-space: pre-wrap; font-family: 'Geist Mono', monospace; font-size: 13.5px; line-height: 1.7; min-height: 1.7em; animation: {{l.anim}}">
+<sc-if value="{{l.isCmd}}" hint-placeholder-val="{{ false }}"><span style="color: {{accent}}; font-weight: 600">❯ </span><span style="display: inline-block; vertical-align: bottom; overflow: hidden; white-space: nowrap; max-width: {{l.maxw}}; animation: {{l.typeAnim}}; color: #ECEDEF">{{l.cmd}}</span></sc-if>
+<sc-for list="{{l.segs}}" as="s"><span style="color: {{s.c}}; font-weight: {{s.fw}}; background: {{s.bg}}; padding: {{s.pad}}; border-radius: 4px">{{s.t}}</span></sc-for>
+<sc-if value="{{l.waiting}}" hint-placeholder-val="{{ false }}"><span style="display: inline-block; width: 8px; height: 16px; margin-left: 2px; vertical-align: middle; background: #ECEDEF; animation: blink 1s steps(1) infinite"></span><button class="btn" onClick="{{answer}}" style="margin-left: 14px; padding: 2px 10px; border: 1px solid {{accent}}; border-radius: 6px; background: #11140D; color: {{accent}}; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer">⏎ press Enter</button></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><div style="font-family: 'Geist Mono', monospace; font-size: 13.5px; line-height: 1.7"><span style="color: {{accent}}; font-weight: 600">❯ </span><span style="display: inline-block; width: 8px; height: 16px; vertical-align: middle; background: #ECEDEF; animation: blink 1s steps(1) infinite"></span></div></sc-if>
+</div>
+</div>
+</div>
+<div style="display: flex; gap: 8px; align-items: center">
+<button class="btn" onClick="{{replay}}" style="height: 34px; padding: 0 14px; border: 1px solid #262A33; border-radius: 9px; background: #0E1014; color: #ECEDEF; font-family: inherit; font-size: 13px; cursor: pointer">↻ Replay</button>
+<button class="btn" onClick="{{skip}}" style="height: 34px; padding: 0 14px; border: 1px solid #262A33; border-radius: 9px; background: #0E1014; color: #ECEDEF; font-family: inherit; font-size: 13px; cursor: pointer">Skip to end</button>
+<button class="btn" onClick="{{toggleSpeed}}" style="height: 34px; padding: 0 12px; border: 1px solid #262A33; border-radius: 9px; background: #0E1014; color: #9BA1AC; font-family: 'Geist Mono', monospace; font-size: 12.5px; cursor: pointer">{{speedLabel}}</button>
+<span style="margin-left: auto; font-size: 12.5px; color: #7D8390">{{status}}</span>
+</div>
+</div>
+<aside style="padding-top: 92px; display: flex; flex-direction: column; gap: 20px">
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 11.5px; letter-spacing: .06em; color: #7D8390">DESIGN NOTES</p>
+<div style="display: flex; gap: 12px"><span style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1A1D23; color: {{accent}}; font-family: 'Geist Mono', monospace; font-size: 11px; display: flex; align-items: center; justify-content: center">1</span><div><p style="margin: 0; font-size: 14px; font-weight: 600">Detect first, ask last</p><p style="margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: #9BA1AC">init reads the framework, routes and types before asking anything. The only questions are the ones it can't answer itself.</p></div></div><div style="display: flex; gap: 12px"><span style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1A1D23; color: {{accent}}; font-family: 'Geist Mono', monospace; font-size: 11px; display: flex; align-items: center; justify-content: center">2</span><div><p style="margin: 0; font-size: 14px; font-weight: 600">Show where defaults came from</p><p style="margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: #9BA1AC">Every suggestion names its source file, so nothing feels like magic and wrong guesses are easy to spot.</p></div></div><div style="display: flex; gap: 12px"><span style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1A1D23; color: {{accent}}; font-family: 'Geist Mono', monospace; font-size: 11px; display: flex; align-items: center; justify-content: center">3</span><div><p style="margin: 0; font-size: 14px; font-weight: 600">Warnings, not walls</p><p style="margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: #9BA1AC">An untyped field doesn't stop the run. It's flagged in amber with the exact field and how to fix it.</p></div></div><div style="display: flex; gap: 12px"><span style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1A1D23; color: {{accent}}; font-family: 'Geist Mono', monospace; font-size: 11px; display: flex; align-items: center; justify-content: center">4</span><div><p style="margin: 0; font-size: 14px; font-weight: 600">Always end with the next step</p><p style="margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: #9BA1AC">Each command finishes by saying what to run next, as copyable commands.</p></div></div><div style="display: flex; gap: 12px"><span style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1A1D23; color: {{accent}}; font-family: 'Geist Mono', monospace; font-size: 11px; display: flex; align-items: center; justify-content: center">5</span><div><p style="margin: 0; font-size: 14px; font-weight: 600">Scriptable by default</p><p style="margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: #9BA1AC">--yes accepts the defaults and --json prints machine output. Prompts never appear when stdin isn't a terminal.</p></div></div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { shown: 0, waiting: false, tick: 0, speed: 1, skipped: false };
+  }
+  script() { return [["$", "npx koopla init"], ["", "", 80], ["", "  {w}koopla{/} {d}0.1.0{/}  {m}describe this app so other apps can use it{/}", 120], ["", "", 60], ["~", "Detecting project", "{g}✓{/} Detected {w}Next.js 15{/} {d}app router · TypeScript · pnpm{/}", 900], ["~", "Scanning routes and server actions", "{g}✓{/} Found {w}14{/} routes and {w}3{/} server actions {d}in 0.4s{/}", 1100], ["", "", 80], ["", "{w}Which of these should other apps be able to call?{/}", 200], ["", "  {g}◉{/} refund_order       {d}POST /api/orders/[id]/refund{/}", 90], ["", "  {g}◉{/} get_order          {d}GET  /api/orders/[id]{/}", 90], ["", "  {d}◯ list_products      GET  /api/products{/}", 90], ["", "  {g}◉{/} create_discount    {d}server action · lib/discounts.ts{/}", 90], ["", "  {d}space to toggle · a for all · enter to confirm{/}", 90], ["?", "{g}›{/} 3 of 4 selected", "{g}✓{/}"], ["", "", 80], ["", "{w}Events{/} {d}· found in your webhook handlers and database writes{/}", 200], ["", "  {g}+{/} order.paid         {d}app/api/stripe/route.ts:18{/}", 90], ["", "  {g}+{/} refund.created     {d}lib/refunds.ts:42{/}", 90], ["?", "{g}›{/} Publish these 2 events? {d}(Y/n){/}", "{g}yes{/}"], ["", "", 80], ["~", "Building schemas from your TypeScript types", "{g}✓{/} Built {w}5{/} schemas {d}· 1 needs a look{/}", 1200], ["", "  {y}!{/} {w}refund_order.input.reason{/} is {b}any{/} {d}· set to string for now, edit it in koopla.json{/}", 200], ["", "", 80], ["", "{g}✓{/} wrote {w}koopla.json{/}       {d}3 actions · 2 events · 5 schemas{/}", 150], ["", "{g}✓{/} wrote {w}AGENTS.md{/}         {d}tells your coding tool to keep the manifest current{/}", 150], ["", "{g}✓{/} added {w}@koopla/sdk{/}      {d}pnpm add · 1 dependency{/}", 150], ["", "", 100], ["", "{g}┃{/} {w}Next{/}", 60], ["", "{g}┃{/} {d}1{/}  Run a hub         {g}docker run -p 7400:7400 koopla/hub{/}", 60], ["", "{g}┃{/} {d}2{/}  Pair this app     {g}npx koopla pair{/}", 60], ["", "{g}┃{/} {d}3{/}  Watch it live     {g}npx koopla dev{/}", 60], ["", "", 60], ["", "{d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}", 120]]; }
+  componentDidMount() {
+    this.iv = setInterval(() => this.setState((s) => ({ tick: (s.tick + 1) % 1000 })), 90);
+    this.t = setTimeout(() => this.step(), 500);
+  }
+  componentWillUnmount() { clearInterval(this.iv); clearTimeout(this.t); }
+  delayOf(e) {
+    if (!e) return 0;
+    if (e[0] === '$') return 420 + e[1].length * 38;
+    if (e[0] === '~') return e[3] || 900;
+    if (e[0] === '?') return 260;
+    return e[2] !== undefined ? e[2] : 110;
+  }
+  step() {
+    const S = this.script();
+    const s = this.state;
+    if (s.shown >= S.length || s.waiting) return;
+    const cur = S[s.shown];
+    const shown = s.shown + 1;
+    this.setState({ shown: shown, waiting: cur[0] === '?' });
+    if (cur[0] === '?') return;
+    const next = S[shown];
+    if (!next) return;
+    const wait = cur[0] === '$' ? this.delayOf(cur) : (cur[0] === '~' ? (cur[3] || 900) : (next[0] === '$' ? 750 : this.delayOf(next)));
+    this.t = setTimeout(() => this.step(), wait / (this.state.speed || 1));
+  }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const S = this.script();
+    const s = this.state || {};
+    const C = { g: [A, '500'], r: ['#FF8A7A', '500'], d: ['#6E7480', '400'], m: ['#9BA1AC', '400'], w: ['#ECEDEF', '600'], b: ['#9DB7FF', '400'], y: ['#F5C26B', '500'], k: ['#ECEDEF', '500'] };
+    const parse = (txt) => {
+      const out = [];
+      let cur = null;
+      txt.split(/(\{[a-z]\}|\{\/\})/).forEach((p) => {
+        if (!p) return;
+        const m = p.match(/^\{([a-z])\}$/);
+        if (m) { cur = m[1]; return; }
+        if (p === '{/}') { cur = null; return; }
+        const c = cur ? C[cur] : ['#C9CDD4', '400'];
+        out.push({ t: p, c: c[0], fw: c[1], bg: cur === 'k' ? '#262A33' : 'transparent', pad: cur === 'k' ? '1px 6px' : '0' });
+      });
+      if (!out.length) out.push({ t: ' ', c: '#C9CDD4', fw: '400', bg: 'transparent', pad: '0' });
+      return out;
+    };
+    const SP = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+    const shown = Math.min(s.shown || 0, S.length);
+    const lines = [];
+    for (let i = 0; i < shown; i++) {
+      const e = S[i];
+      const last = i === shown - 1;
+      if (e[0] === '$') {
+        const typing = last && !s.skipped;
+        lines.push({ isCmd: true, cmd: e[1], segs: [], maxw: typing ? '0' : '80ch', typeAnim: typing ? 'type ' + (e[1].length * 0.038 / (s.speed || 1)).toFixed(2) + 's steps(' + e[1].length + ') forwards' : 'none', waiting: false, anim: 'none' });
+      } else if (e[0] === '~') {
+        const spinning = last && shown < S.length;
+        lines.push({ isCmd: false, segs: parse(spinning ? '{g}' + SP[(s.tick || 0) % SP.length] + '{/} ' + e[1] : e[2]), waiting: false, anim: 'none' });
+      } else if (e[0] === '?') {
+        const waiting = last && s.waiting;
+        lines.push({ isCmd: false, segs: parse(e[1] + (waiting ? ' ' : ' ' + e[2])), waiting: waiting, anim: 'none' });
+      } else {
+        lines.push({ isCmd: false, segs: parse(e[1]), waiting: false, anim: last && !s.skipped ? 'rise .18s both' : 'none' });
+      }
+    }
+    const done = shown >= S.length && !s.waiting;
+    const answer = () => {
+      this.setState({ waiting: false });
+      clearTimeout(this.t);
+      this.t = setTimeout(() => this.step(), 300 / (this.state.speed || 1));
+    };
+    const replay = () => {
+      clearTimeout(this.t);
+      this.setState({ shown: 0, waiting: false, skipped: false });
+      this.t = setTimeout(() => this.step(), 300);
+    };
+    const skip = () => {
+      clearTimeout(this.t);
+      this.setState({ shown: S.length, waiting: false, skipped: true });
+    };
+    return {
+      accent: A, lines: lines, done: done, answer: answer, replay: replay, skip: skip,
+      toggleSpeed: () => this.setState((x) => ({ speed: x.speed === 1 ? 2 : 1 })), speedLabel: (s.speed || 1) + '× speed',
+      progress: shown + ' / ' + S.length,
+      status: s.waiting ? 'Waiting for your answer' : (done ? 'Session finished' : 'Playing…')
+    };
+  }
+}
+</script>
+</body>
+</html>

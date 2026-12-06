@@ -41,6 +41,12 @@ export default defineConfig(
   },
 
   {
+    // Runs in the browser next to the exported artboards (design/README.md).
+    files: ["design/source/support.js"],
+    languageOptions: { globals: globals.browser },
+  },
+
+  {
     files: ["dashboard/**/*.{ts,tsx}"],
     extends: [
       reactHooks.configs.flat["recommended-latest"],

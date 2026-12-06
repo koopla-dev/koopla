@@ -1,3 +1,7 @@
 # pnpm writes the lockfile in its own format. Prettier already skips
 # node_modules and everything in .gitignore.
 pnpm-lock.yaml
+
+# The design canvas export is committed byte for byte (design/README.md).
+design/source/*.dc.html
+design/source/canvas.json

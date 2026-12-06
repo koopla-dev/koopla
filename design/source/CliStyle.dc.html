@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Koopla CLI style guide</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</helmet>
+<div style="width: 1280px; height: 1060px; box-sizing: border-box; padding: 40px; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; gap: 22px">
+<div>
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 12px; letter-spacing: .06em; color: {{accent}}">CLI · STYLE GUIDE</p>
+<h1 style="margin: 8px 0 0; font-size: 30px; letter-spacing: -0.03em; font-weight: 600">Calm, specific, always one step ahead</h1>
+<p style="margin: 6px 0 0; font-size: 14.5px; color: #9BA1AC">Every command says what happened, shows where things came from, and ends with what to do next.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px">
+<section style="border: 1px solid #1F2229; border-radius: 14px; background: #0E1014; padding: 18px">
+<p style="margin: 0 0 12px; font-family: 'Geist Mono', monospace; font-size: 11.5px; letter-spacing: .06em; color: #7D8390">VOICE</p>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; font-family: 'Geist Mono', monospace; font-size: 12.5px; line-height: 1.5">
+<span style="color: #7D8390">Instead of</span><span style="color: #7D8390">Write</span>
+<span style="color: #9BA1AC; text-decoration: line-through; text-decoration-color: #FF8A7A88">Error: ECONNREFUSED 127.0.0.1:7400</span><span style="color: #ECEDEF">Can't reach a hub at localhost:7400</span>
+<span style="color: #9BA1AC; text-decoration: line-through; text-decoration-color: #FF8A7A88">Success!!</span><span style="color: #ECEDEF"><span style="color: {{accent}}">✓</span> Applied in 0.3s</span>
+<span style="color: #9BA1AC; text-decoration: line-through; text-decoration-color: #FF8A7A88">Invalid input</span><span style="color: #ECEDEF">reason is any, set to string for now</span>
+<span style="color: #9BA1AC; text-decoration: line-through; text-decoration-color: #FF8A7A88">Done.</span><span style="color: #ECEDEF">Next: <span style="color: {{accent}}">npx koopla pair</span></span>
+</div>
+</section>
+<section style="border: 1px solid #1F2229; border-radius: 14px; background: #0E1014; padding: 18px">
+<p style="margin: 0 0 12px; font-family: 'Geist Mono', monospace; font-size: 11.5px; letter-spacing: .06em; color: #7D8390">SYMBOLS · ONE MEANING EACH</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{symbols}}" as="s" hint-placeholder-count="9"><div style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #1A1D23; border-radius: 9px"><span style="width: 18px; text-align: center; font-family: 'Geist Mono', monospace; font-size: 16px; color: {{s.c}}">{{s.g}}</span><span style="font-size: 12.5px; color: #C9CDD4">{{s.m}}</span></div></sc-for>
+</div>
+</section>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1.1fr; gap: 16px">
+<section style="border: 1px solid #1F2229; border-radius: 14px; background: #0E1014; padding: 18px">
+<p style="margin: 0 0 12px; font-family: 'Geist Mono', monospace; font-size: 11.5px; letter-spacing: .06em; color: #7D8390">COLOR · 16-COLOR SAFE</p>
+<sc-for list="{{colors}}" as="c" hint-placeholder-count="6"><div style="display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid #15181D"><span style="width: 26px; height: 18px; border-radius: 4px; background: {{c.hex}}"></span><span style="width: 92px; font-family: 'Geist Mono', monospace; font-size: 12.5px; color: #ECEDEF">{{c.name}}</span><span style="flex: 1; font-size: 12.5px; color: #9BA1AC">{{c.use}}</span></div></sc-for>
+<p style="margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: #7D8390">Respects NO_COLOR and --no-color. Meaning never depends on color alone: every colored line also starts with a symbol.</p>
+</section>
+<section style="border: 1px solid #1F2229; border-radius: 14px; background: #0E1014; padding: 18px">
+<p style="margin: 0 0 14px; font-family: 'Geist Mono', monospace; font-size: 11.5px; letter-spacing: .06em; color: #7D8390">ANATOMY OF A RESULT LINE</p>
+<div style="position: relative; padding: 28px 0 34px; font-family: 'Geist Mono', monospace; font-size: 15px">
+<span style="color: {{accent}}">✓</span> <span style="color: #ECEDEF">wrote</span> <span style="color: #ECEDEF; font-weight: 600">koopla.json</span>   <span style="color: #6E7480">3 actions · 2 events · 5 schemas</span>
+<span style="position: absolute; left: 0; top: 0; font-family: Geist, sans-serif; font-size: 11.5px; color: {{accent}}">symbol</span>
+<span style="position: absolute; left: 22px; bottom: 0; font-family: Geist, sans-serif; font-size: 11.5px; color: #9BA1AC">verb, past tense</span>
+<span style="position: absolute; left: 82px; top: 0; font-family: Geist, sans-serif; font-size: 11.5px; color: #ECEDEF">subject in bold</span>
+<span style="position: absolute; left: 230px; bottom: 0; font-family: Geist, sans-serif; font-size: 11.5px; color: #7D8390">detail, dimmed, never needed to act</span>
+</div>
+<div style="margin-top: 6px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #C9CDD4">
+<span>· Fits in 80 columns. Paths and ids are never cut in the middle.</span>
+<span>· Progress goes to stderr, results to stdout, so pipes stay clean.</span>
+<span>· Exit codes: <span style="font-family: 'Geist Mono', monospace">0</span> ok, <span style="font-family: 'Geist Mono', monospace">1</span> check failed, <span style="font-family: 'Geist Mono', monospace">2</span> usage, <span style="font-family: 'Geist Mono', monospace">3</span> hub unreachable.</span>
+<span>· No prompts without a TTY. --yes and --json work everywhere.</span>
+</div>
+</section>
+</div>
+
+<section style="flex: 1; min-height: 0; border: 1px solid #1F2229; border-radius: 14px; background: #0E1014; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 11.5px; letter-spacing: .06em; color: #7D8390">ONE RESULT, THREE AUDIENCES</p>
+<div style="display: flex; padding: 3px; border: 1px solid #262A33; border-radius: 9px; gap: 2px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3"><button onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="border: none; border-radius: 6px; padding: 5px 12px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{m.color}}; background: {{m.bg}}; transition: all .2s">{{m.label}}</button></sc-for>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; padding: 14px 18px; border-radius: 10px; background: #0A0B0D; border: 1px solid #1A1D23; overflow: hidden">
+<sc-for list="{{sample}}" as="l" hint-placeholder-count="7"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.7; min-height: 1.7em; animation: rise .25s both; animation-delay: {{l.delay}}"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}; font-weight: {{x.fw}}">{{x.t}}</span></sc-for></div></sc-for>
+</div>
+<p style="margin: 0; font-size: 12.5px; color: #7D8390">{{modeNote}}</p>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1280,"height":1060}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'pretty' };
+  }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const CORAL = '#FF8A7A';
+    const s = this.state || {};
+    const symbols = [['✓', 'done', A], ['✕', 'failed', CORAL], ['!', 'needs a look', '#F5C26B'], ['↻', 'retrying', '#9BA1AC'], ['●', 'live, online', A], ['○', 'offline', '#6E7480'], ['›', 'your answer', A], ['→', 'flows to', '#9BA1AC'], ['┃', 'next steps', A]]
+      .map((x) => ({ g: x[0], m: x[1], c: x[2] }));
+    const colors = [['green', A, 'Done, live, commands to copy'], ['red', CORAL, 'Failed, breaking'], ['yellow', '#F5C26B', 'Warnings that don\'t stop the run'], ['blue', '#9DB7FF', 'Links, paths, types'], ['bright black', '#6E7480', 'Details and hints'], ['bold white', '#ECEDEF', 'The subject of the line']]
+      .map((c) => ({ name: c[0], hex: c[1], use: c[2] }));
+    const mode = s.mode || 'pretty';
+    const seg = (t, c, fw) => ({ t: t, c: c, fw: fw || '400' });
+    const P = {
+      pretty: [
+        [seg('✓', A, '500'), seg(' Published ', '#C9CDD4'), seg('shop@2.4.1', '#ECEDEF', '600'), seg('  3 actions · 2 events', '#6E7480')],
+        [seg('✓', A, '500'), seg(' 2 rules use shop ', '#C9CDD4'), seg('· all compatible', '#6E7480')],
+        [seg('!', '#F5C26B', '500'), seg(' refund_order.input.reason', '#ECEDEF', '600'), seg(' is any', '#C9CDD4'), seg(' · set to string for now', '#6E7480')],
+        [seg(' ', '#C9CDD4')],
+        [seg('┃', A), seg(' Next  ', '#ECEDEF', '600'), seg('npx koopla dev', A)]
+      ],
+      json: [
+        [seg('{"ok": true, "app": "shop", "version": "2.4.1",', '#C9CDD4')],
+        [seg(' "published": {"actions": 3, "events": 2},', '#C9CDD4')],
+        [seg(' "rules": {"using": 2, "compatible": 2},', '#C9CDD4')],
+        [seg(' "warnings": [{"code": "W-SCHEMA-ANY", "path": "refund_order.input.reason"}],', '#C9CDD4')],
+        [seg(' "next": ["koopla dev"]}', '#C9CDD4')]
+      ],
+      plain: [
+        [seg('ok    Published shop@2.4.1  3 actions, 2 events', '#C9CDD4')],
+        [seg('ok    2 rules use shop, all compatible', '#C9CDD4')],
+        [seg('warn  refund_order.input.reason is any, set to string for now', '#C9CDD4')],
+        [seg(' ', '#C9CDD4')],
+        [seg('next  npx koopla dev', '#C9CDD4')]
+      ]
+    };
+    const notes = {
+      pretty: 'In a terminal: symbols, color and alignment, tuned for scanning.',
+      json: 'With --json: one object on stdout, stable field names and warning codes, nothing else printed.',
+      plain: 'With NO_COLOR or when piped: words instead of symbols, so logs stay greppable.'
+    };
+    const modes = [['pretty', 'terminal'], ['json', '--json'], ['plain', 'NO_COLOR']].map((m) => ({
+      label: m[1], pressed: mode === m[0] ? 'true' : 'false', pick: () => this.setState({ mode: m[0] }),
+      color: mode === m[0] ? '#0A0B0D' : '#9BA1AC', bg: mode === m[0] ? '#ECEDEF' : 'transparent'
+    }));
+    return {
+      accent: A, symbols: symbols, colors: colors, modes: modes, modeNote: notes[mode],
+      sample: P[mode].map((l, i) => ({ s: l, delay: (i * 0.04).toFixed(2) + 's' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

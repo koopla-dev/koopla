@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Koopla README on GitHub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+a { color: #C5F26B; } a:hover { color: #E3FBAE; }
+@keyframes flow { to { stroke-dashoffset: -226; } }
+@keyframes ring { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #C5F26B66; } 100% { box-shadow: 0 0 0 7px #C5F26B00; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes march { to { background-position: 24px 0; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.hov { transition: background .2s, color .2s, border-color .2s; } .hov:hover { background: #15181E !important; color: #ECEDEF !important; }
+.btn { transition: transform .15s, filter .2s, border-color .2s; } .btn:hover { transform: translateY(-1px); filter: brightness(1.1); } .btn:active { transform: translateY(1px) scale(.98); }
+.nl { color: #9BA1AC; text-decoration: none; transition: color .2s; } .nl:hover { color: #ECEDEF; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr !important; } .hide-sm { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+
+<div style="max-width: 940px; margin: 0 auto; padding: 48px 28px 80px">
+<p style="margin: 0 0 14px; font-size: 13px; color: #7D8390">The project README, as it renders on <span style="font-family: 'Geist Mono', monospace; color: #9BA1AC">github.com/koopla-dev/koopla</span>. <a href="Main.dc.html" class="nl" style="color: #9BA1AC">← back to koopla.dev</a></p>
+<div style="border: 1px solid #262A33; border-radius: 14px; overflow: hidden; background: #0C0E11">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #1F2229; background: #0E1014">
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3" style="fill: none; stroke: #9BA1AC; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"></path></svg>
+<span style="font-family: 'Geist Mono', monospace; font-size: 13px"><span style="color: #7D8390">koopla-dev/koopla /</span> README.md</span>
+<div style="margin-left: auto; display: flex; padding: 3px; border: 1px solid #262A33; border-radius: 8px; gap: 2px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="2"><button onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="border: none; border-radius: 6px; padding: 4px 10px; font-family: inherit; font-size: 12px; cursor: pointer; color: {{m.color}}; background: {{m.bg}}">{{m.label}}</button></sc-for>
+</div>
+</div>
+
+<sc-if value="{{isRaw}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 18px 0; overflow-x: auto"><sc-for list="{{raw}}" as="l" hint-placeholder-count="20"><div style="display: flex; gap: 16px; padding: 0 18px; white-space: pre; font-family: 'Geist Mono', monospace; font-size: 12.5px; line-height: 1.75"><span style="width: 26px; text-align: right; color: #4A4F5A; flex: none">{{l.n}}</span><span style="color: {{l.c}}">{{l.t}}</span></div></sc-for></div>
+</sc-if>
+
+<sc-if value="{{isPreview}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 32px 40px 48px">
+<div style="position: relative; overflow: hidden; border-radius: 14px; border: 1px solid #1F2229; background: #0A0B0D; padding: 44px 32px; text-align: center">
+<div aria-hidden="true" style="position: absolute; inset: 0; background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); background-size: 32px 32px"></div>
+<svg viewBox="0 0 600 120" aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 50%; width: 100%; height: 120px; transform: translateY(-50%); opacity: .9">
+<path d="M0 30 C 150 30, 170 60, 300 60" style="fill: none; stroke: #22262E; stroke-width: 1.5"></path><path d="M0 90 C 150 90, 170 60, 300 60" style="fill: none; stroke: #22262E; stroke-width: 1.5"></path><path d="M300 60 C 430 60, 450 30, 600 30" style="fill: none; stroke: #22262E; stroke-width: 1.5"></path><path d="M300 60 C 430 60, 450 90, 600 90" style="fill: none; stroke: #22262E; stroke-width: 1.5"></path>
+<path d="M0 30 C 150 30, 170 60, 300 60" style="fill: none; stroke: {{accent}}; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow 2.4s linear infinite"></path><path d="M0 90 C 150 90, 170 60, 300 60" style="fill: none; stroke: {{accent}}; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow 2.9s .6s linear infinite"></path><path d="M300 60 C 430 60, 450 30, 600 30" style="fill: none; stroke: {{accent}}; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow 2.6s .3s linear infinite"></path><path d="M300 60 C 430 60, 450 90, 600 90" style="fill: none; stroke: {{accent}}; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 6 220; animation: flow 3.1s .9s linear infinite"></path>
+</svg>
+<div style="position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 28px; border-radius: 18px; background: #0A0B0Dcc">
+<svg width="64" height="46" viewBox="0 0 28 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill: none; stroke: #ECEDEF; stroke-width: 2"></circle><circle cx="18" cy="10" r="7" style="fill: none; stroke: {{accent}}; stroke-width: 2"></circle></svg>
+<p style="margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.03em">koopla</p>
+<p style="margin: 0; font-size: 15px; color: #9BA1AC">Your apps describe themselves. You decide what runs.</p>
+</div>
+</div>
+
+<div style="margin-top: 20px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center">
+<sc-for list="{{badges}}" as="b" hint-placeholder-count="4"><span style="display: inline-flex; border-radius: 5px; overflow: hidden; font-family: 'Geist Mono', monospace; font-size: 11.5px"><span style="padding: 3px 8px; background: #262A33; color: #C9CDD4">{{b.k}}</span><span style="padding: 3px 8px; background: {{b.bg}}; color: {{b.color}}">{{b.v}}</span></span></sc-for>
+</div>
+<p style="margin: 14px 0 0; text-align: center; font-size: 14px"><a href="Main.dc.html">Website</a> · <a href="Docs.dc.html">Docs</a> · <a href="Spec.dc.html">Spec</a> · <a href="Changelog.dc.html">Changelog</a> · <a href="#discussions">Discussions</a></p>
+
+<h2 style="margin: 40px 0 0; padding-bottom: 8px; border-bottom: 1px solid #1F2229; font-size: 24px; letter-spacing: -0.02em; font-weight: 600">What is Koopla?</h2>
+<p style="margin: 14px 0 0; font-size: 15.5px; line-height: 1.7; color: #C9CDD4">Koopla is an open-source hub that lets your apps use each other's capabilities. Each app publishes a manifest of the actions it offers and the events it emits. You connect them with rules kept in git. <strong style="color: #ECEDEF">No AI decides what runs</strong>: the same event always leads to the same call.</p>
+<ul style="margin: 14px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15.5px; line-height: 1.6; color: #C9CDD4">
+<li>Works with web apps, desktop apps, MCP servers and apps you can't change</li>
+<li>Contract tests catch an app that changed shape before it breaks anything</li>
+<li>Self-hosted: one binary, your data stays on your machines</li>
+</ul>
+
+<h2 style="margin: 40px 0 0; padding-bottom: 8px; border-bottom: 1px solid #1F2229; font-size: 24px; letter-spacing: -0.02em; font-weight: 600">Quickstart</h2>
+<p style="margin: 14px 0 0; font-size: 15.5px; line-height: 1.7; color: #C9CDD4">Run the hub:</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b1.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b1.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b1.copyColor}}">{{b1.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b1.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+<p style="margin: 18px 0 0; font-size: 15.5px; line-height: 1.7; color: #C9CDD4">Add the SDK to an app and pair it:</p>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 12px; background: #0B0D10; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #1A1D23; background: #0E1014">
+<sc-for list="{{b2.tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="border: none; border-radius: 7px; padding: 5px 10px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{t.color}}; background: {{t.bg}}; transition: all .2s">{{t.label}}</button></sc-for>
+<button onClick="{{b2.copy}}" aria-label="Copy code" style="margin-left: auto; border: none; background: none; padding: 5px 8px; font-family: 'Geist Mono', monospace; font-size: 12px; cursor: pointer; color: {{b2.copyColor}}">{{b2.copyLabel}}</button>
+</div>
+<div style="padding: 14px 16px; overflow-x: auto"><sc-for list="{{b2.lines}}" as="l" hint-placeholder-count="4"><div style="white-space: pre; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; min-height: 1.75em"><sc-for list="{{l.s}}" as="x"><span style="color: {{x.c}}">{{x.t}}</span></sc-for></div></sc-for></div>
+</div>
+<p style="margin: 18px 0 0; font-size: 15.5px; line-height: 1.7; color: #C9CDD4">The full walkthrough is in the <a href="Docs.dc.html">quickstart guide</a>.</p>
+
+<h2 style="margin: 40px 0 0; padding-bottom: 8px; border-bottom: 1px solid #1F2229; font-size: 24px; letter-spacing: -0.02em; font-weight: 600">Packages</h2>
+<div style="margin-top: 16px; border: 1px solid #1F2229; border-radius: 10px; overflow: hidden; font-size: 14.5px">
+<sc-for list="{{packages}}" as="p" hint-placeholder-count="6"><div style="display: grid; grid-template-columns: 180px minmax(0, 1fr) 110px; gap: 16px; padding: 10px 16px; border-top: 1px solid #15181D; background: {{p.bg}}; font-weight: {{p.weight}}"><span style="font-family: 'Geist Mono', monospace; font-size: 13px; color: {{p.c1}}">{{p.name}}</span><span style="color: {{p.c2}}">{{p.what}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 12.5px; color: {{p.c2}}">{{p.license}}</span></div></sc-for>
+</div>
+
+<h2 style="margin: 40px 0 0; padding-bottom: 8px; border-bottom: 1px solid #1F2229; font-size: 24px; letter-spacing: -0.02em; font-weight: 600">Roadmap</h2>
+<div style="margin-top: 14px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{roadmap}}" as="r" hint-placeholder-count="4"><label style="display: flex; gap: 12px; align-items: baseline; font-size: 15px; color: #C9CDD4; cursor: pointer"><input type="checkbox" checked="{{r.done}}" onChange="{{r.toggle}}" style="accent-color: {{accent}}; transform: translateY(1px)"><span><strong style="font-family: 'Geist Mono', monospace; font-weight: 500; color: #ECEDEF">{{r.v}}</strong> {{r.text}}</span></label></sc-for>
+</div>
+
+<h2 style="margin: 40px 0 0; padding-bottom: 8px; border-bottom: 1px solid #1F2229; font-size: 24px; letter-spacing: -0.02em; font-weight: 600">Contributing</h2>
+<p style="margin: 14px 0 0; font-size: 15.5px; line-height: 1.7; color: #C9CDD4">Issues and pull requests are welcome. Adapters are the easiest place to start: each one lives in its own folder under <code style="font-family: 'Geist Mono', monospace; padding: 1px 6px; border-radius: 5px; background: #1A1D23; color: #ECEDEF">adapters/</code> with its own maintainer. Read <a href="#contributing">CONTRIBUTING.md</a> before your first PR, and say hello in <a href="#discussions">github.com/koopla-dev/koopla/discussions</a>.</p>
+
+<h2 style="margin: 40px 0 0; padding-bottom: 8px; border-bottom: 1px solid #1F2229; font-size: 24px; letter-spacing: -0.02em; font-weight: 600">License</h2>
+<p style="margin: 14px 0 0; font-size: 15.5px; line-height: 1.7; color: #C9CDD4">The hub is AGPL-3.0. The SDKs, CLI and adapters are MIT, so apps that use them can keep any license. The spec is Apache-2.0. Made in Germany.</p>
+</div>
+</sc-if>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1440,"height":2100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'preview', copied: null, done: { 0: true } };
+  }
+  componentWillUnmount() { clearTimeout(this.t1); }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const s = this.state || {};
+    const hl = (line) => {
+      if (line.charAt(0) === '✓') return [{ t: '✓', c: A }, { t: line.slice(1), c: '#9BA1AC' }];
+      return line.split(/( )/).map((tok, i) => ({ t: tok, c: i === 0 ? A : (tok.charAt(0) === '-' ? '#9BA1AC' : '#ECEDEF') }));
+    };
+    const B = {
+      b1: ['docker run -d -p 7400:7400 -v koopla-data:/data koopla/hub:0.1'],
+      b2: ['npm install @koopla/sdk', 'npx koopla init', 'npx koopla pair --hub http://localhost:7400']
+    };
+    const out = {};
+    Object.keys(B).forEach((id) => {
+      const copied = s.copied === id;
+      out[id] = {
+        tabs: [{ label: 'shell', pressed: 'true', color: '#ECEDEF', bg: '#1A1D23', pick: () => {} }],
+        lines: B[id].map((l) => ({ s: hl(l) })),
+        copy: () => {
+          try { if (navigator.clipboard) navigator.clipboard.writeText(B[id].join('\n')); } catch (e) {}
+          this.setState({ copied: id });
+          clearTimeout(this.t1);
+          this.t1 = setTimeout(() => this.setState({ copied: null }), 1400);
+        },
+        copyLabel: copied ? 'Copied' : 'Copy', copyColor: copied ? A : '#7D8390'
+      };
+    });
+    const mode = s.mode || 'preview';
+    const modes = [['preview', 'Preview'], ['raw', 'Raw']].map((m) => ({
+      label: m[1], pressed: mode === m[0] ? 'true' : 'false', pick: () => this.setState({ mode: m[0] }),
+      color: mode === m[0] ? '#0A0B0D' : '#9BA1AC', bg: mode === m[0] ? '#ECEDEF' : 'transparent'
+    }));
+    const RAW = [
+      '<p align="center">', '  <img src="docs/banner.svg" alt="koopla" width="600">', '</p>', '',
+      '<p align="center">', '  <a href="https://koopla.dev">Website</a> ·', '  <a href="https://koopla.dev/docs">Docs</a> ·', '  <a href="https://koopla.dev/spec">Spec</a> ·', '  <a href="https://koopla.dev/changelog">Changelog</a>', '</p>', '',
+      '## What is Koopla?', '', 'Koopla is an open-source hub that lets your apps use each other\'s', 'capabilities. **No AI decides what runs.**', '',
+      '- Works with web apps, desktop apps, MCP servers and apps you can\'t change', '- Contract tests catch an app that changed shape', '- Self-hosted: one binary, your data stays on your machines', '',
+      '## Quickstart', '', '```sh', 'docker run -d -p 7400:7400 -v koopla-data:/data koopla/hub:0.1', '```', '',
+      '## Roadmap', '', '- [x] **v0.1** Web apps, spec, hub, JS SDK', '- [ ] **v0.2** Desktop apps, local daemon, Python SDK', '- [ ] **v0.3** Adapters, OS bridges', '- [ ] **v1.0** Stable spec, permissions, adapter index'
+    ];
+    const raw = RAW.map((t, i) => ({
+      n: String(i + 1), t: t || ' ',
+      c: t.indexOf('##') === 0 ? '#ECEDEF' : (t.charAt(0) === '<' || t.indexOf('  <') === 0 ? '#9DB7FF' : (t.indexOf('```') === 0 ? '#7D8390' : (t.indexOf('- ') === 0 ? A : '#C9CDD4')))
+    }));
+    const badges = [['license', 'AGPL-3.0 · MIT', '#3A4A2A', A], ['spec', '0.1 draft', '#4A3F22', '#F5C26B'], ['release', 'v0.1.0', '#262A33', '#ECEDEF'], ['ci', 'passing', '#2E4A2A', A]]
+      .map((b) => ({ k: b[0], v: b[1], bg: b[2], color: b[3] }));
+    const PK = [['Repo or package', 'What it is', 'License', true], ['koopla-dev/hub', 'The server, one binary', 'AGPL-3.0'], ['@koopla/sdk', 'TypeScript and JavaScript SDK', 'MIT'], ['koopla (PyPI)', 'Python SDK, coming in v0.2', 'MIT'], ['koopla-dev/cli', 'init, pair, test, rules apply', 'MIT'], ['koopla-dev/adapters', 'CLI, files, polling, OS bridges', 'MIT'], ['koopla-dev/spec', 'Manifest specification', 'Apache-2.0']];
+    const packages = PK.map((p) => ({ name: p[0], what: p[1], license: p[2], bg: p[3] ? '#0E1014' : 'transparent', weight: p[3] ? '600' : '400', c1: p[3] ? '#ECEDEF' : A, c2: p[3] ? '#ECEDEF' : '#C9CDD4' }));
+    const done = s.done || {};
+    const roadmap = [['v0.1', 'Web apps, spec, hub, JS SDK'], ['v0.2', 'Desktop apps, local daemon, Python SDK'], ['v0.3', 'Adapters and OS bridges'], ['v1.0', 'Stable spec, permissions, adapter index']].map((r, i) => ({
+      v: r[0], text: r[1], done: !!done[i], toggle: () => this.setState((x) => ({ done: Object.assign({}, x.done, { [i]: !(x.done || {})[i] }) }))
+    }));
+    return Object.assign({ accent: A, modes: modes, isRaw: mode === 'raw', isPreview: mode === 'preview', raw: raw, badges: badges, packages: packages, roadmap: roadmap }, out);
+  }
+}
+</script>
+</body>
+</html>

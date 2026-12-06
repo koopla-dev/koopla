@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Koopla changelog</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #0A0B0D; }
+a { color: #C5F26B; } a:hover { color: #E3FBAE; }
+@keyframes flow { to { stroke-dashoffset: -226; } }
+@keyframes ring { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #C5F26B66; } 100% { box-shadow: 0 0 0 7px #C5F26B00; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes march { to { background-position: 24px 0; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.hov { transition: background .2s, color .2s, border-color .2s; } .hov:hover { background: #15181E !important; color: #ECEDEF !important; }
+.btn { transition: transform .15s, filter .2s, border-color .2s; } .btn:hover { transform: translateY(-1px); filter: brightness(1.1); } .btn:active { transform: translateY(1px) scale(.98); }
+.nl { color: #9BA1AC; text-decoration: none; transition: color .2s; } .nl:hover { color: #ECEDEF; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr !important; } .hide-sm { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@keyframes growX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0A0B0D; color: #ECEDEF; font-family: Geist, Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<header style="position: sticky; top: 0; z-index: 5; border-bottom: 1px solid #191C22; background: #0A0B0Dee; backdrop-filter: blur(10px)">
+<div style="max-width: 1360px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #ECEDEF; text-decoration: none; font-weight: 600; font-size: 18px; letter-spacing: -0.02em"><svg width="26" height="18" viewBox="0 0 28 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill: none; stroke: #ECEDEF; stroke-width: 2.2"></circle><circle cx="18" cy="10" r="7" style="fill: none; stroke: {{accent}}; stroke-width: 2.2"></circle></svg>koopla</a>
+<nav style="display: flex; gap: 24px; font-size: 14px; flex-wrap: wrap"><a href="Docs.dc.html" class="nl" style="">Docs</a><a href="Spec.dc.html" class="nl" style="">Spec</a><a href="Changelog.dc.html" class="nl" style="color: #ECEDEF;">Changelog</a><a href="Repo.dc.html" class="nl" style="">GitHub</a></nav>
+<label style="margin-left: auto; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid #1F2229; border-radius: 9px; background: #0E1014; color: #7D8390"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round"></path></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search docs</span><input type="search" placeholder="Search docs" style="width: 180px; background: none; border: none; outline: none; color: #ECEDEF; font-family: inherit; font-size: 13px"><span style="font-family: 'Geist Mono', monospace; font-size: 11px; padding: 2px 6px; border: 1px solid #262A33; border-radius: 5px">⌘K</span></label>
+<a href="Main.dc.html" class="btn" style="padding: 8px 14px; border-radius: 9px; background: {{accent}}; color: #0A0B0D; text-decoration: none; font-size: 13px; font-weight: 600">Get started</a>
+</div>
+</header>
+<div style="max-width: 1040px; margin: 0 auto; padding: 64px 28px 100px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap">
+<div>
+<h1 style="margin: 0; font-size: 56px; line-height: 1; letter-spacing: -0.045em; font-weight: 600">Changelog</h1>
+<p style="margin: 14px 0 0; font-size: 18px; color: #9BA1AC">New in the hub, CLI, SDKs and spec.</p>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<sc-if value="{{notSubscribed}}" hint-placeholder-val="{{ true }}"><label style="display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Email for release notes</span><input type="email" placeholder="you@company.com" style="width: 220px; height: 38px; padding: 0 12px; border: 1px solid #262A33; border-radius: 9px; background: #0E1014; color: #ECEDEF; font-family: inherit; font-size: 14px; outline: none"></label><button class="btn" onClick="{{subscribe}}" style="height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: {{accent}}; color: #0A0B0D; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Subscribe</button></sc-if>
+<sc-if value="{{subscribed}}" hint-placeholder-val="{{ false }}"><span style="height: 38px; display: flex; align-items: center; padding: 0 14px; border: 1px solid {{accent}}66; border-radius: 9px; color: {{accent}}; font-size: 14px; animation: rise .3s both">✓ You'll get an email for each release</span></sc-if>
+<a href="#rss" class="btn" style="height: 38px; display: flex; align-items: center; padding: 0 12px; border: 1px solid #262A33; border-radius: 9px; color: #9BA1AC; text-decoration: none; font-size: 13px">RSS</a>
+</div>
+</div>
+
+<div style="margin-top: 36px; display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="6"><button onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="border: 1px solid {{c.border}}; border-radius: 999px; padding: 6px 14px; font-family: inherit; font-size: 13px; cursor: pointer; color: {{c.color}}; background: {{c.bg}}; transition: all .2s">{{c.label}}</button></sc-for>
+</div>
+
+<div style="margin-top: 36px; padding: 22px 24px; border: 1px dashed #2E323B; border-radius: 16px; display: flex; gap: 24px; flex-wrap: wrap; align-items: center">
+<div style="flex: 1; min-width: 260px">
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 12px; letter-spacing: .05em; color: #7D8390">COMING NEXT · v0.2</p>
+<p style="margin: 8px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em">Desktop apps, first class</p>
+<p style="margin: 6px 0 0; font-size: 14.5px; line-height: 1.6; color: #9BA1AC">A local daemon that relays for every app on a machine, the WebSocket transport, and the Python SDK.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; min-width: 240px">
+<sc-for list="{{next}}" as="n" hint-placeholder-count="3"><div><div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #C9CDD4"><span>{{n.label}}</span><span style="font-family: 'Geist Mono', monospace; color: #7D8390">{{n.pct}}</span></div><div style="margin-top: 5px; height: 4px; border-radius: 2px; background: #1A1D23; overflow: hidden"><div style="height: 100%; width: {{n.pct}}; background: {{accent}}; border-radius: 2px; transform-origin: left; animation: growX 1s cubic-bezier(.2,.8,.2,1) both; animation-delay: {{n.delay}}"></div></div></div></sc-for>
+</div>
+</div>
+
+<div style="margin-top: 24px">
+<sc-for list="{{releases}}" as="r" hint-placeholder-count="4">
+<section id="{{r.anchor}}" class="cols" style="display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 32px; padding: 36px 0; border-top: 1px solid #191C22; animation: rise .45s both; animation-delay: {{r.delay}}">
+<div style="position: sticky; top: 90px; align-self: start">
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 15px; color: #ECEDEF">{{r.v}}</p>
+<p style="margin: 6px 0 0; font-size: 13px; color: #7D8390">{{r.date}}</p>
+<sc-if value="{{r.latest}}" hint-placeholder-val="{{ false }}"><span style="display: inline-block; margin-top: 10px; padding: 3px 9px; border-radius: 999px; background: {{accent}}; color: #0A0B0D; font-size: 11.5px; font-weight: 600">Latest</span></sc-if>
+</div>
+<div style="min-width: 0">
+<h2 style="margin: 0; font-size: 26px; letter-spacing: -0.025em; font-weight: 600">{{r.title}}</h2>
+<p style="margin: 10px 0 0; font-size: 16px; line-height: 1.65; color: #9BA1AC">{{r.summary}}</p>
+<sc-if value="{{r.hasVisual}}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 20px; padding: 18px; border: 1px solid #1F2229; border-radius: 14px; background: #0E1014; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #FF8A7A55; border-radius: 10px; background: #1A1110; font-size: 13px"><span style="color: #FF8A7A">✕</span><span style="flex: 1">Budget published contract v3.1.0 with 4 breaking changes</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">11:20</span></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #262A33; border-radius: 10px; font-size: 13px"><span style="color: #9BA1AC">❚❚</span><span style="flex: 1">Hub paused <span style="font-family: 'Geist Mono', monospace">invoice-to-budget</span> until it is fixed or pinned</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #7D8390">11:21</span></div>
+</div>
+</sc-if>
+<sc-for list="{{r.groups}}" as="g">
+<p style="margin: 22px 0 8px; font-family: 'Geist Mono', monospace; font-size: 11.5px; letter-spacing: .06em; color: #7D8390">{{g.title}}</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{g.items}}" as="i"><li style="display: flex; gap: 12px; align-items: baseline; font-size: 15px; line-height: 1.55; color: #C9CDD4"><span style="flex: none; width: 64px; font-family: 'Geist Mono', monospace; font-size: 11.5px; padding: 1px 0; text-align: center; border-radius: 5px; border: 1px solid #2E323B; color: #9BA1AC">{{i.tag}}</span><span>{{i.text}}</span></li></sc-for>
+</ul>
+</sc-for>
+<sc-if value="{{r.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 18px 0 0; font-size: 14px; color: #7D8390">No {{filterName}} changes in this release.</p></sc-if>
+</div>
+</section>
+</sc-for>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C5F26B","options":["#C5F26B","#7DD3FC","#F0ABFC","#FDBA74"]},"$preview":{"width":1440,"height":2400}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { filter: 'all', subscribed: false };
+  }
+  renderVals() {
+    const A = this.props.accent ?? '#C5F26B';
+    const s = this.state || {};
+    const R = [
+      ['v0.1.0', '6 December 2026', 'First public preview', 'The first release we recommend trying with real apps. Contracts are now checked every time an app publishes a manifest, and rules that a breaking change would hurt are paused automatically instead of failing silently.', true, true,
+        [['ADDED', [['hub', 'Contract checks on every publish, with automatic rule pausing'], ['hub', 'Live wiring view, event stream and replay in the dashboard'], ['cli', 'koopla init writes an AGENTS.md so coding tools keep the manifest current'], ['sdk', '@koopla/sdk 0.1 for TypeScript and JavaScript'], ['spec', 'Manifest spec 0.1, draft']]],
+         ['CHANGED', [['hub', 'Pairing codes are now single use and expire after 10 minutes']]],
+         ['FIXED', [['hub', 'Retries queued during a restart were lost'], ['cli', 'koopla init missed routes defined in nested routers']]]]],
+      ['v0.0.9', '21 November 2026', 'Rules in git', 'Rules moved out of the database and into your repo. The hub applies them from a folder and records which commit each rule came from.', false, false,
+        [['ADDED', [['cli', 'koopla rules apply checks every mapped field against both schemas'], ['hub', 'Rule history with commit, author and diff']]],
+         ['FIXED', [['hub', 'Events could be delivered out of order under load']]]]],
+      ['v0.0.8', '7 November 2026', 'Contract tests in CI', 'Run the same checks the hub runs, before you deploy.', false, false,
+        [['ADDED', [['cli', 'koopla test runs contract tests locally and in CI'], ['spec', 'Compatibility rules for breaking and safe changes']]],
+         ['CHANGED', [['sdk', 'Schemas are inferred from TypeScript types when none are given']]]]],
+      ['v0.0.7', '24 October 2026', 'MCP servers as apps', 'Point the hub at an MCP server and its tools become actions you can wire with rules.', false, false,
+        [['ADDED', [['hub', 'MCP transport: tools are read as actions'], ['hub', 'Event replay from the dashboard']]],
+         ['FIXED', [['sdk', 'connect() did not retry when the hub was still starting']]]]]
+    ];
+    const filter = s.filter || 'all';
+    const names = { all: 'All', hub: 'Hub', cli: 'CLI', sdk: 'SDKs', spec: 'Spec' };
+    const releases = R.map((r, i) => {
+      const groups = r[6].map((g) => ({ title: g[0], items: g[1].filter((x) => filter === 'all' || x[0] === filter).map((x) => ({ tag: x[0], text: x[1] })) })).filter((g) => g.items.length);
+      return {
+        v: r[0], date: r[1], title: r[2], summary: r[3], latest: r[4], hasVisual: !!r[5] && (filter === 'all' || filter === 'hub'),
+        groups: groups, empty: groups.length === 0, anchor: r[0].replace(/\./g, '-'), delay: (i * 0.06).toFixed(2) + 's'
+      };
+    });
+    const chips = ['all', 'hub', 'cli', 'sdk', 'spec'].map((k) => ({
+      label: names[k], pressed: filter === k ? 'true' : 'false', pick: () => this.setState({ filter: k }),
+      color: filter === k ? '#0A0B0D' : '#9BA1AC', bg: filter === k ? '#ECEDEF' : 'transparent', border: filter === k ? 'transparent' : '#2E323B'
+    }));
+    const next = [['Local daemon', '70%'], ['WebSocket transport', '45%'], ['Python SDK', '20%']].map((n, i) => ({ label: n[0], pct: n[1], delay: (0.2 + i * 0.1).toFixed(2) + 's' }));
+    return {
+      accent: A, releases: releases, chips: chips, next: next, filterName: names[filter].toLowerCase() === 'all' ? '' : names[filter],
+      subscribe: () => this.setState({ subscribed: true }), subscribed: !!s.subscribed, notSubscribed: !s.subscribed
+    };
+  }
+}
+</script>
+</body>
+</html>
