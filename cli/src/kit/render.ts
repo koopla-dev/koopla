@@ -118,7 +118,9 @@ export function piecesOf(
   let previous: string | Span | undefined;
   for (const item of itemsOf(text)) {
     if (typeof item === "string") {
-      pieces.push(piece(escapeData(item), look.color ? base : null, false));
+      // Spaces between spans carry no style: Plan, then " for koopla.json".
+      const styled = look.color && item.trim() !== "" ? base : null;
+      pieces.push(piece(escapeData(item), styled, false));
     } else {
       const follows =
         typeof previous === "object" &&
@@ -138,6 +140,9 @@ export function piecesOf(
   return pieces;
 }
 
+/** Koopla's own sites show without https:// in pretty mode (OUTPUT.md §5). */
+const KOOPLA_LINK = /^https:\/\/(?=koopla\.dev\b|github\.com\/koopla-dev\b)/u;
+
 function spanPiece(span: Span, look: Look): Piece {
   if (span.role === "symbol") return symbolPiece(span.text as SymbolName, look);
   const color = look.color ? roleColor[span.role] : null;
@@ -146,10 +151,7 @@ function spanPiece(span: Span, look: Look): Piece {
     case "koopla":
       return piece(kooplaLine({ ...span, text }, look.runner), color);
     case "link":
-      return piece(
-        look.pretty ? text.replace(/^https:\/\/(?=koopla\.dev\b)/u, "") : text,
-        color,
-      );
+      return piece(look.pretty ? text.replace(KOOPLA_LINK, "") : text, color);
     case "detail":
       return piece(text, color, false);
     default:
@@ -248,16 +250,17 @@ export function fit(input: FitInput, look: Look): string[] {
   const indent = piece(" ".repeat(input.hang));
   for (const word of wordsOf(input.body)) {
     const w = widthOf(word.pieces);
-    const roomOnNewLine = input.hang + w <= width;
-    if (!fresh && word.spaceBefore && used + 1 + w > width && roomOnNewLine) {
+    // A word that doesn't fit starts a new line, even one wider than the
+    // line itself, which then starts at the hanging indent.
+    if (!fresh && word.space !== "" && used + word.space.length + w > width) {
       lines.push(current);
       current = [indent];
       used = input.hang;
       fresh = true;
     }
-    if (!fresh && word.spaceBefore) {
-      current.push(piece(" ", null, false));
-      used += 1;
+    if (!fresh && word.space !== "") {
+      current.push(piece(word.space, null, false));
+      used += word.space.length;
     }
     current.push(...word.pieces);
     // A word wider than the terminal is printed whole and soft-wrapped by
@@ -280,18 +283,19 @@ export function fit(input: FitInput, look: Look): string[] {
 
 interface Word {
   readonly pieces: Piece[];
-  readonly spaceBefore: boolean;
+  /** The spaces before it, kept as written when the line doesn't break. */
+  readonly space: string;
 }
 
 /** Splits pieces into words at the spaces of non-atomic pieces. */
 function wordsOf(pieces: readonly Piece[]): Word[] {
   const words: Word[] = [];
   let current: Piece[] = [];
-  let spaceBefore = false;
+  let space = "";
   const flush = (): void => {
-    if (current.length > 0) words.push({ pieces: current, spaceBefore });
+    if (current.length > 0) words.push({ pieces: current, space });
     current = [];
-    spaceBefore = false;
+    space = "";
   };
   for (const p of pieces) {
     if (p.atomic) {
@@ -303,14 +307,14 @@ function wordsOf(pieces: readonly Piece[]): Word[] {
       if (part === "") return;
       if (part.trim() === "") {
         flush();
-        spaceBefore = true;
+        space = part;
         return;
       }
       current.push(piece(part, p.color, false));
     });
   }
   flush();
-  if (words[0] !== undefined) words[0] = { ...words[0], spaceBefore: false };
+  if (words[0] !== undefined) words[0] = { ...words[0], space: "" };
   return words;
 }
 

@@ -1,7 +1,6 @@
 --- stdout
   koopla 0.1.0, describe this app so other apps can use it
 --- stderr
-
 error No package.json in this folder
       why: init runs in an app's root folder, next to its package.json.
       try: run it in the app's root: cd ../.. && npx koopla init

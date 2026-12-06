@@ -188,7 +188,7 @@ Codes:
 
 - Errors are `E-` and warnings `W-`, then UPPER-KEBAB (`E-HUB-UNREACHABLE`, `W-SCHEMA-ANY`). The docs slug is the code without its prefix, lower-cased: `koopla.dev/docs/errors/hub-unreachable`. Codes are never reused or renamed. The list is closed and lives in one registry in the kit.
 - They build on the spec's problem codes without renaming them. A manifest that fails the checker is one error (e.g. `E-MANIFEST-INVALID`), and its JSON carries `problems: [{ code: "unresolved_ref", at, message }]` exactly as `@koopla/spec/validate` returns them. Pretty and plain list each problem as a try-style item: `· /actions/refund/input  $ref names nothing in this manifest`.
-- In pretty mode the docs link shows without `https://`, as on the artboard. Plain and JSON use the full URL.
+- In pretty mode links to Koopla's own sites (`koopla.dev`, `github.com/koopla-dev`) show without `https://`, as on the artboard. Plain and JSON use the full URL. Other URLs, such as a hub's, keep their scheme.
 
 Did-you-mean (usage errors) follows the artboard:
 
@@ -238,7 +238,7 @@ Every other runtime failure (a file can't be written, the hub refused the token)
 ## 8. Long and odd data
 
 - **Width:** lay out for 80 columns. In a TTY use the terminal width, capped at 100 so lines don't sprawl. Below 80 nothing reflows into a narrower design; the rules below still apply.
-- **Never cut in the middle:** paths, ids, URLs, versions, codes and commands are atomic. When a pretty line is too wide, drop whole detail items from the end and add `…` (`3 actions · 2 events …`). If it is still too wide, wrap at a space with a hanging indent under the subject. A single atomic token wider than the terminal is printed whole and left to the terminal's soft wrap. Subjects are never truncated.
+- **Never cut in the middle:** paths, ids, URLs, versions, codes and commands are atomic. When a pretty line is too wide, drop whole detail items from the end and add `…` (`3 actions · 2 events …`). If it is still too wide, wrap at a space with a hanging indent under the subject, keeping the spaces where it doesn't break. A single atomic token wider than the line starts a line of its own at the hanging indent and is printed whole, left to the terminal's soft wrap (snapshots show that wrap at column 80). Subjects are never truncated.
 - **Plain and JSON never truncate or wrap.** Logs must be complete and one record must stay one line.
 - **Aligned columns** (help, plans, init lists, test results): pad the name column to the longest name in the block plus 2 or more spaces. Cap it at 32 characters. A longer name keeps a 2-space gap on its own row instead of pushing the whole block right.
 - **Display width:** measure in terminal cells, not code units. CJK and emoji take 2 cells, and combining marks take 0.
@@ -253,7 +253,7 @@ Every other runtime failure (a file can't be written, the hub refused the token)
 
 Each block below needs a pretty, plain and JSON snapshot, and each pretty one a NO_COLOR snapshot. Indents are as on the boards: column 0 for step results, the Next block and the closing hint; 2 for headers, section titles and the error head; 4 for section items and the error body.
 
-1. **Header**: `  koopla 0.1.0 · wire your apps together`, with "koopla" bold and the rest bright black.
+1. **Header**: `  koopla 0.1.0 · wire your apps together`, with "koopla" bold and the rest bright black, then a blank line.
 2. **Step**: spinner, then a result line (§3, §6).
 3. **Result, warning and status lines**: `✓`, `✕`, `!`, `●`, `○` with subject and detail. The gap before the detail is two spaces when the text ends with its subject (`✓ Detected Next.js 15  app router`), or when the command asks for it. A warning whose fix isn't in its line gets a fix line under it, in default fg at indent 4 (plain: under the word column). Warnings under a result (`✓ Built 5 schemas`) sit at indent 2 and share one fix line. An **aside** is a line at indent 2 in default fg, or bright black when quiet (`Dry run · nothing written`).
 4. **Section**: a bold title and aligned items (help groups, `Plan`, `Rules this would break`).

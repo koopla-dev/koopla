@@ -1,5 +1,6 @@
 
   {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
 {g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
 {g}✓{/} Found {w}3{/} routes and {w}1{/} server action  {d}in <0.1s{/}
 
@@ -27,8 +28,8 @@
     {d}pnpm add @koopla/sdk exited with 1. koopla.json and AGENTS.md are written.{/}
 
     {d}Progress: resolved 1, reused 0, downloaded 0, added 0{/}
-    {d}ERR_PNPM_FETCH_404{/} {d}GET{/} {d}https://registry.npmjs.org/@koopla%2Fsdk:{/} {d}Not{/} {d}Found{/} {d}-{/}
-    {d}404{/}
+    {d}ERR_PNPM_FETCH_404{/}  {d}GET{/} {d}https://registry.npmjs.org/@koopla%2Fsdk:{/} {d}Not{/} {d}Found{/}
+    {d}-{/} {d}404{/}
     {d}This error happened while installing a direct dependency of /work/shop{/}
     {d}@koopla/sdk{/} {d}is{/} {d}not{/} {d}in{/} {d}the{/} {d}npm{/} {d}registry,{/} {d}or{/} {d}you{/} {d}have{/} {d}no{/} {d}permission{/} {d}to{/} {d}fetch{/}
     {d}it.{/}

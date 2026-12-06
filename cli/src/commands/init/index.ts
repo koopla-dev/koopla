@@ -39,6 +39,7 @@ import {
   type Found,
   type Gap,
   type Merged,
+  type Change,
   type Origin,
   type Project,
 } from "../../manifest/index.js";
@@ -69,6 +70,7 @@ import {
   markersWarning,
   mismatchWarnings,
   NO_EVENTS,
+  methodWidth,
   originDetail,
   planItem,
   TAGLINE,
@@ -346,9 +348,12 @@ async function session(ctx: Context<Flags>) {
     return done(result({ manifest: false, agents: false }, sdk));
   }
   if (!firstRun || dryRun) {
+    const originOf = (change: Change): Origin | undefined =>
+      origins.get(`${change.kind}:${change.name}`);
+    const methods = methodWidth(merged.changes.map(originOf));
     const items: PlanItem[] = [
       ...merged.changes.map((change) =>
-        planItem(change, origins.get(`${change.kind}:${change.name}`)),
+        planItem(change, originOf(change), methods),
       ),
       ...agentsItems(agents, ctx.version),
       ...(sdk === "added"
@@ -363,7 +368,12 @@ async function session(ctx: Context<Flags>) {
     ];
     ui.blank();
     ui.plan(
-      [t.subject("Plan for koopla.json"), t.detail(`${app}@${version}`)],
+      [
+        t.subject("Plan"),
+        " ",
+        t.detail("for koopla.json"),
+        t.detail(`${app}@${version}`),
+      ],
       sortPlan(items),
       merged.unchanged,
     );
@@ -633,13 +643,14 @@ async function chooseActions(
       shown: false,
     };
   ui.blank();
+  const methods = methodWidth(offered.map((o) => o.origin));
   const picked = await ui.choose({
     message: ACTIONS_QUESTION,
     flag: "actions",
     choices: offered.map((o) => ({
       value: o.name,
       label: o.name,
-      detail: originDetail(o.origin),
+      detail: originDetail(o.origin, methods),
       chosen: o.chosen,
     })),
   });

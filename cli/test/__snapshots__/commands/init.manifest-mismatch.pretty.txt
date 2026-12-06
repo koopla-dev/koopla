@@ -1,12 +1,13 @@
 
   {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
 {g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
 {g}✓{/} Found {w}1{/} declared with the SDK, {w}2{/} routes and {w}1{/} server action  {d}in <0.1s{/}
 
 {w}Which of these should other apps be able to call?{/}
   {g}◉{/} refund_order       {d}app.action · lib/koopla.ts:7{/}
-  {g}◉{/} get_order          {d}GET  /api/orders/[id]{/}
-  {d}◯ list_products      GET  /api/products{/}
+  {g}◉{/} get_order          {d}GET /api/orders/[id]{/}
+  {d}◯ list_products      GET /api/products{/}
   {g}◉{/} create_discount    {d}server action · lib/discounts.ts{/}
   {d}space to toggle · a for all · enter to confirm{/}
 {g}›{/} 3 of 4 selected {g}✓{/}

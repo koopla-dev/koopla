@@ -1,5 +1,6 @@
 --- stdout
   koopla 0.1.0, describe this app so other apps can use it
+
 ok    Detected Next.js 16  app router, TypeScript, pnpm
 ok    Read koopla.json  shop@0.1.0, 4 actions, 2 events
 ok    Found 3 routes and 1 server action  in <0.1s

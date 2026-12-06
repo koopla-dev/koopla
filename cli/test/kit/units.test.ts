@@ -29,7 +29,7 @@ import {
   NoPackageJsonError,
 } from "../../src/commands/init/errors.js";
 import { CODE_FORMAT } from "../../src/kit/codes.js";
-import { escapeData } from "../../src/kit/render.js";
+import { escapeData, fit, piecesOf, type Look } from "../../src/kit/render.js";
 import { paint, roleColor, sgr } from "../../src/kit/style.js";
 import { symbols } from "../../src/kit/symbols.js";
 
@@ -236,6 +236,41 @@ describe("colour", () => {
     expect(new Set(glyphs).size).toBe(glyphs.length);
     expect(new Set(words).size).toBe(words.length);
     for (const word of words) expect(word.length).toBeLessThan(6);
+  });
+});
+
+describe("fitting a line to the width (OUTPUT.md §8)", () => {
+  const look: Look = {
+    pretty: true,
+    color: false,
+    glyphs: true,
+    width: 40,
+    runner: "koopla",
+  };
+  const line = (text: string): string[] =>
+    fit({ lead: [], hang: 2, body: piecesOf(text, look) }, look);
+
+  it("wraps at spaces with a hanging indent, keeping the spaces it doesn't break at", () => {
+    expect(
+      line("/version  must be a semver version, such as 1.2.0 or 2.0.0-beta.1"),
+    ).toEqual([
+      "/version  must be a semver version, such",
+      "  as 1.2.0 or 2.0.0-beta.1",
+    ]);
+  });
+
+  it("prints a token wider than the line whole, on a line of its own", () => {
+    const token = `"^(${"0|[1-9][0-9]*".repeat(4)})$"`;
+    expect(line(`/version  must match pattern ${token} here`)).toEqual([
+      "/version  must match pattern",
+      // The terminal soft-wraps the token; "here" follows where it ends.
+      `  ${token} here`,
+    ]);
+  });
+
+  it("doesn't break before a too-wide token that starts the line", () => {
+    const token = "x".repeat(50);
+    expect(line(`${token} after`)).toEqual([`${token} after`]);
   });
 });
 

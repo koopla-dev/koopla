@@ -1,5 +1,6 @@
 
   {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
 {g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
 {g}✓{/} Found {w}3{/} routes and {w}1{/} server action  {d}in <0.1s{/}
 

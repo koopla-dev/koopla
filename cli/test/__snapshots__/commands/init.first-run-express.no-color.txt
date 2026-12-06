@@ -1,5 +1,6 @@
 --- stdout
   koopla 0.1.0, describe this app so other apps can use it
+
 ok    Detected Express 5  TypeScript, yarn
 ok    Found 5 routes  in <0.1s
 
@@ -19,11 +20,11 @@ next  1  Run a hub     docker run -p 7400:7400 koopla/hub
 Docs koopla.dev/docs/quickstart, add --json for machine-readable output
 --- stderr
 Which of these should other apps be able to call?
-      [ ] list_orders     GET  /api/orders
-      [x] create_order    POST /api/orders
-      [x] get_order       GET  /api/orders/:id
+      [ ] list_orders     GET    /api/orders
+      [x] create_order    POST   /api/orders
+      [x] get_order       GET    /api/orders/:id
       [ ] delete_order    DELETE /api/orders/:id
-      [ ] list_health     GET  /health
+      [ ] list_health     GET    /health
       space to toggle, a for all, enter to confirm
 ask   2 of 5 selected ok
 

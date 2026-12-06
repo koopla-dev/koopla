@@ -64,12 +64,13 @@ const bold = (look: Look): "bold-white" | null =>
   look.color ? "bold-white" : null;
 
 /** koopla 0.1.0 · wire your apps together */
+/** The header, then a blank line, as on every board. */
 export function headerLines(
   version: string,
   tagline: Text,
   look: Look,
 ): string[] {
-  return fit(
+  const lines = fit(
     {
       lead: [indent(2)],
       hang: 2,
@@ -82,6 +83,7 @@ export function headerLines(
     },
     look,
   );
+  return [...lines, ""];
 }
 
 /**

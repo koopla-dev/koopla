@@ -1,21 +1,22 @@
 
   {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
 {g}✓{/} Detected {w}Express 5{/}  {d}TypeScript · yarn{/}
 {g}✓{/} Found {w}61{/} routes  {d}in <0.1s{/}
 
 {w}Which of these should other apps be able to call?{/}
   {d}◯ delete_order       DELETE /api/orders/:id{/}
-  {d}◯ list_health        GET  /health{/}
-  {g}◉{/} create_widget01    {d}POST /widget01s{/}
-  {g}◉{/} create_widget02    {d}POST /widget02s{/}
-  {g}◉{/} create_widget03    {d}POST /widget03s{/}
-  {g}◉{/} create_widget04    {d}POST /widget04s{/}
-  {g}◉{/} create_widget05    {d}POST /widget05s{/}
-  {g}◉{/} create_widget06    {d}POST /widget06s{/}
-  {g}◉{/} create_widget07    {d}POST /widget07s{/}
-  {g}◉{/} create_widget08    {d}POST /widget08s{/}
-  {g}◉{/} create_widget09    {d}POST /widget09s{/}
-  {d}◯ create_widget10    POST /widget10s{/}
+  {d}◯ list_health        GET    /health{/}
+  {g}◉{/} create_widget01    {d}POST   /widget01s{/}
+  {g}◉{/} create_widget02    {d}POST   /widget02s{/}
+  {g}◉{/} create_widget03    {d}POST   /widget03s{/}
+  {g}◉{/} create_widget04    {d}POST   /widget04s{/}
+  {g}◉{/} create_widget05    {d}POST   /widget05s{/}
+  {g}◉{/} create_widget06    {d}POST   /widget06s{/}
+  {g}◉{/} create_widget07    {d}POST   /widget07s{/}
+  {g}◉{/} create_widget08    {d}POST   /widget08s{/}
+  {g}◉{/} create_widget09    {d}POST   /widget09s{/}
+  {d}◯ create_widget10    POST   /widget10s{/}
   {d}↑ 3 more · ↓ 46 more{/}
   {d}space to toggle · a for all · enter to confirm{/}
 {g}›{/} 57 of 61 selected {g}✓{/}

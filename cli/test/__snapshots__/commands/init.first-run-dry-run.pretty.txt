@@ -1,5 +1,6 @@
 
   {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
 {g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
 {g}✓{/} Found {w}3{/} routes and {w}1{/} server action  {d}in <0.1s{/}
 
@@ -20,7 +21,7 @@
   {y}!{/} {w}refund_order.input.reason{/} is {b}any{/}  {d}app/api/orders/[id]/refund/route.ts:9{/}
     It accepts any value for now. Type it in code or set it in koopla.json.
 
-  {w}Plan for koopla.json{/}{d} · shop@0.1.0{/}
+  {w}Plan{/} {d}for koopla.json · shop@0.1.0{/}
 
   {g}+{/} {w}refund_order{/}       {d}action · POST /api/orders/[id]/refund{/}
   {g}+{/} {w}get_order{/}          {d}action · GET  /api/orders/[id]{/}

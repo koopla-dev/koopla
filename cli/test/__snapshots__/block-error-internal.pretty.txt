@@ -4,7 +4,7 @@
 
     {w}Try{/}
     {d}·{/} run it again with: {g}KOOPLA_DEBUG=1 koopla error-internal{/}
-    {d}·{/} report it: {b}https://github.com/koopla-dev/koopla/issues{/}
+    {d}·{/} report it: {b}github.com/koopla-dev/koopla/issues{/}
 
   {d}E-INTERNAL · koopla.dev/docs/errors/internal{/}
 

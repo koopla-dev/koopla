@@ -34,7 +34,7 @@ type Item = string | Span;
 const GAP_FIX =
   "accepts any value for now. Type it in code or set it in koopla.json.";
 
-/** "Next.js 16 and Express 5", or the language without a framework. */
+/** "Next.js 16 and Express 5", or "a JavaScript app" without a framework. */
 export function detected(project: Project): {
   readonly subject: string;
   readonly details: readonly string[];
@@ -43,7 +43,8 @@ export function detected(project: Project): {
     `${f.name} ${majorOf(f.version)}`.trim(),
   );
   return {
-    subject: names.length === 0 ? project.language : names.join(" and "),
+    subject:
+      names.length === 0 ? `a ${project.language} app` : names.join(" and "),
     details: [
       ...project.frameworks.flatMap((f) =>
         f.detail === undefined ? [] : [f.detail],
@@ -73,8 +74,24 @@ export function foundText(actions: readonly ActionCandidate[]): Text {
   return ["Found ", ...listOf(items)];
 }
 
-/** Where a candidate came from, as its row's detail (spec cli-init §1). */
-export function originDetail(origin: Origin | undefined): Text {
+/**
+ * The width of the longest route method among origins, so the paths in one
+ * list line up: 4 for GET, POST and PUT, 6 once a DELETE is listed.
+ */
+export function methodWidth(origins: Iterable<Origin | undefined>): number {
+  let width = 0;
+  for (const origin of origins) {
+    if (origin?.kind === "route")
+      width = Math.max(width, origin.label.indexOf(" "));
+  }
+  return width;
+}
+
+/**
+ * Where a candidate came from, as its row's detail (spec cli-init §1). A
+ * route's method is padded to the list's methodWidth.
+ */
+export function originDetail(origin: Origin | undefined, methods = 0): Text {
   if (origin === undefined) return t.detail("only in koopla.json");
   switch (origin.kind) {
     case "sdk":
@@ -83,11 +100,11 @@ export function originDetail(origin: Origin | undefined): Text {
         t.detail(`${origin.file}:${String(origin.line)}`),
       ];
     case "route":
-      // The method padded to 4 cells: GET  /api/orders/[id]
+      // GET    /api/orders/[id], beside DELETE /api/orders/[id]
       return t.detail(
         origin.label.replace(
           /^(\S+) /u,
-          (m, verb: string) => `${verb.padEnd(4)} `,
+          (_, verb: string) => `${verb.padEnd(methods)} `,
         ),
       );
     case "server-action":
@@ -193,15 +210,23 @@ export const markersWarning: Warning = {
 };
 
 /** A plan row for a change in koopla.json (spec cli-init §6.1). */
-export function planItem(change: Change, origin: Origin | undefined): PlanItem {
+export function planItem(
+  change: Change,
+  origin: Origin | undefined,
+  methods: number,
+): PlanItem {
   return {
     change: change.change,
     name: change.name,
-    detail: changeDetail(change, origin),
+    detail: changeDetail(change, origin, methods),
   };
 }
 
-function changeDetail(change: Change, origin: Origin | undefined): Text {
+function changeDetail(
+  change: Change,
+  origin: Origin | undefined,
+  methods: number,
+): Text {
   const kind = t.detail(change.kind);
   switch (change.change) {
     case "added":
@@ -211,7 +236,7 @@ function changeDetail(change: Change, origin: Origin | undefined): Text {
           : [kind, t.detail(`used by ${change.usedBy}`)];
       return origin === undefined
         ? kind
-        : [kind, ...itemsOf(originDetail(origin))];
+        : [kind, ...itemsOf(originDetail(origin, methods))];
     case "removed":
       return [
         kind,

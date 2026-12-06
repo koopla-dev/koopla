@@ -1,5 +1,6 @@
 
   {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
 {g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
 {g}✓{/} Read {w}koopla.json{/}  {d}shop@0.1.0 · 3 actions · 2 events{/}
 {g}✓{/} Found {w}4{/} routes and {w}1{/} server action  {d}in <0.1s{/}
@@ -15,7 +16,7 @@
 
 {g}✓{/} Built {w}5{/} schemas
 
-  {w}Plan for koopla.json{/}{d} · shop@0.1.0{/}
+  {w}Plan{/} {d}for koopla.json · shop@0.1.0{/}
 
   {y}~{/} {w}refund_order{/}    {d}input adds note{/}
   {y}~{/} {w}Order{/}           {d}schema · total is now {/}{b}string{/}{d}, was {/}{b}number{/}

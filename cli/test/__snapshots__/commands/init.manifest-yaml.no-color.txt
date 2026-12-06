@@ -1,5 +1,6 @@
 --- stdout
   koopla 0.1.0, describe this app so other apps can use it
+
 ok    Detected Next.js 16  app router, TypeScript, pnpm
 --- stderr
 

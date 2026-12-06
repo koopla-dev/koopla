@@ -1,5 +1,6 @@
 --- stdout
   koopla 0.1.0, describe this app so other apps can use it
+
 ok    Detected Next.js 16  app router, TypeScript, pnpm
 ok    Found 1 declared with the SDK, 2 routes and 1 server action  in <0.1s
 
@@ -22,8 +23,8 @@ Docs koopla.dev/docs/quickstart, add --json for machine-readable output
 --- stderr
 Which of these should other apps be able to call?
       [x] refund_order       app.action, lib/koopla.ts:7
-      [x] get_order          GET  /api/orders/[id]
-      [ ] list_products      GET  /api/products
+      [x] get_order          GET /api/orders/[id]
+      [ ] list_products      GET /api/products
       [x] create_discount    server action, lib/discounts.ts
       space to toggle, a for all, enter to confirm
 ask   3 of 4 selected ok
