@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
@@ -11,8 +12,10 @@ import (
 //   - Update transactions are serialisable. An adapter may retry fn after a
 //     serialisation failure, so fn reads and writes only through its Tx and
 //     has no other side effects.
-//   - A lookup that finds nothing returns a *domain.NotFoundError. Any other
-//     failure is the adapter's own error, which callers treat as internal.
+//   - A lookup that finds nothing returns the matching not-found error:
+//     *domain.NotFoundError, *domain.TokenNotFoundError or
+//     *domain.PairingCodeNotFoundError (ADR-0007 §10). Any other failure is
+//     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
 	// View runs fn in a read-only transaction that sees one consistent
@@ -32,6 +35,17 @@ type ReadTx interface {
 	Manifest(ctx context.Context, id domain.AppID, version string) (domain.ManifestRecord, error)
 	// Manifests returns every version of an app, in any order.
 	Manifests(ctx context.Context, id domain.AppID) ([]domain.ManifestRecord, error)
+
+	Token(ctx context.Context, id domain.TokenID) (domain.Token, error)
+	// TokenByHash looks a token up by the hash of its secret.
+	TokenByHash(ctx context.Context, hash string) (domain.Token, error)
+	// Tokens returns every token of every kind, revoked ones included, in
+	// any order.
+	Tokens(ctx context.Context) ([]domain.Token, error)
+	// PairingCode returns a code with the app its token paired, if any.
+	PairingCode(ctx context.Context, id domain.PairingCodeID) (domain.PairingCode, error)
+	// PairingCodeByHash looks a code up by the hash of its normalised text.
+	PairingCodeByHash(ctx context.Context, hash string) (domain.PairingCode, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -41,4 +55,14 @@ type Tx interface {
 	PutApp(ctx context.Context, app domain.App) error
 	// AddManifest stores a new version of an app.
 	AddManifest(ctx context.Context, m domain.ManifestRecord) error
+	// PutToken inserts the token or replaces it. An app token's app must
+	// exist.
+	PutToken(ctx context.Context, t domain.Token) error
+	// PutPairingCode inserts the code or replaces it. A used code's token
+	// must exist. Its App is ignored: stores derive it from the token.
+	PutPairingCode(ctx context.Context, c domain.PairingCode) error
+	// DeletePairingCodes deletes the codes that expired before a time.
+	DeletePairingCodes(ctx context.Context, expiredBefore time.Time) error
+	// DeleteSessions deletes the sessions that expired before a time.
+	DeleteSessions(ctx context.Context, expiredBefore time.Time) error
 }
