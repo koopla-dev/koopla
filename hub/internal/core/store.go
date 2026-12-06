@@ -13,8 +13,9 @@ import (
 //     serialisation failure, so fn reads and writes only through its Tx and
 //     has no other side effects.
 //   - A lookup that finds nothing returns the matching not-found error:
-//     *domain.NotFoundError, *domain.TokenNotFoundError or
-//     *domain.PairingCodeNotFoundError (ADR-0007 §10). Any other failure is
+//     *domain.NotFoundError, *domain.TokenNotFoundError,
+//     *domain.PairingCodeNotFoundError (ADR-0007 §10) or
+//     *domain.EventNotFoundError (ADR-0010 §8). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
@@ -56,6 +57,19 @@ type ReadTx interface {
 
 	// CallKeys returns the keys the hub signs its calls with, newest first.
 	CallKeys(ctx context.Context) ([]domain.CallKey, error)
+
+	// ActiveRuleSet returns the highest revision of the rule set with its
+	// rules, sorted by id. It returns revision 0, with no rules, when no set
+	// was ever applied.
+	ActiveRuleSet(ctx context.Context) (domain.RuleSetRecord, error)
+	// RuleSetRevision returns only the active revision's number, or 0.
+	RuleSetRevision(ctx context.Context) (int, error)
+	// PendingDeliveries returns up to limit pending deliveries, oldest
+	// event first.
+	PendingDeliveries(ctx context.Context, limit int) ([]domain.Delivery, error)
+	// Event returns an event with its deliveries, sorted by rule. It
+	// returns a *domain.EventNotFoundError for an event it doesn't have.
+	Event(ctx context.Context, id domain.EventID) (domain.EventRecord, []domain.Delivery, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -85,4 +99,16 @@ type Tx interface {
 
 	// AddCallKey stores a new key to sign calls with.
 	AddCallKey(ctx context.Context, k domain.CallKey) error
+
+	// AddRuleSet stores a new revision of the rule set, with its rules. Its
+	// revision must be new.
+	AddRuleSet(ctx context.Context, s domain.RuleSetRecord) error
+	// AddEvent records an event and its deliveries. The event's app and
+	// the rules of its deliveries must exist.
+	AddEvent(ctx context.Context, e domain.EventRecord, ds []domain.Delivery) error
+	// SetDeliveryState sets the state of the delivery that makes a call.
+	SetDeliveryState(ctx context.Context, call domain.CallID, s domain.DeliveryState) error
+	// DeleteEvents deletes up to limit events received before a time that
+	// have no pending delivery, oldest first, with their deliveries.
+	DeleteEvents(ctx context.Context, receivedBefore time.Time, limit int) error
 }

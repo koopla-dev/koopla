@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/koopla-dev/koopla/spec/validate"
 )
@@ -45,10 +46,24 @@ func (c *Contract) CheckOutput(action string, result []byte) error {
 	return c.check(action, validate.ActionOutput(action), result)
 }
 
+// CheckEvent checks an event's payload against the event's payload schema,
+// as CheckInput does for an action's params. It returns an error matching
+// ErrEventNotFound for an event the manifest doesn't declare.
+func (c *Contract) CheckEvent(event string, payload []byte) error {
+	if _, ok := slices.BinarySearch(c.manifest.Events, event); !ok {
+		return fmt.Errorf("%w: %s has no event %q", ErrEventNotFound, c.manifest.App, event)
+	}
+	return c.checkValue(validate.EventPayload(event), payload)
+}
+
 func (c *Contract) check(action, schema string, value []byte) error {
 	if _, ok := c.Action(action); !ok {
 		return fmt.Errorf("%w: %s has no action %q", ErrActionNotFound, c.manifest.App, action)
 	}
+	return c.checkValue(schema, value)
+}
+
+func (c *Contract) checkValue(schema string, value []byte) error {
 	err := c.checked.Check(schema, value)
 	var invalid *validate.InvalidError
 	switch {
