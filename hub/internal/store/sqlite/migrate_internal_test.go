@@ -130,3 +130,49 @@ func TestFailedMigrationLeavesDatabaseAsItWas(t *testing.T) {
 		t.Error("table b exists: the broken migration was partly applied")
 	}
 }
+
+// TestMigrateKeepsRegistry opens a database that 0001 created and holds an
+// app, and pairs a token with that app after the upgrade (ADR-0006 §11).
+func TestMigrateKeepsRegistry(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:1]); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests VALUES ('shop', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps VALUES ('shop', '1.0.0', 0)`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	_, err = store.writer.ExecContext(ctx,
+		`INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at) VALUES ('tok_1', 'sha256:01', 'app', 'shop', '', 'kpl_live_0000', 0)`)
+	if err != nil {
+		t.Errorf("a token for the app 0001 stored: %v", err)
+	}
+}
