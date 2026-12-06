@@ -234,7 +234,7 @@ Each is written before its code:
 - **Hub core:** domain model, ports, typed errors and manifest validation. Decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md).
 - **Storage:** SQLite driver and migrations. Decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md).
 - **Transport:** JSON-RPC 2.0 calls to apps over HTTPS, including how the hub authenticates those calls. Decided in [ADR-0009](0009-hub-calls-to-apps.md). The hub's own HTTP API is decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md), and how apps and the operator authenticate to the hub in [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md).
-- **JS SDK public API**, including the Node versions it supports. P1.
+- **JS SDK public API**, including the Node versions it supports. Decided in [ADR-0011](0011-js-sdk-public-api.md).
 - **CLI command structure and output.** Decided in [ADR-0006](0006-cli-structure-output-kit-and-errors.md).
 - **How Go and TS types are derived from the `spec/` schemas.** Decided in [ADR-0003](0003-spec-layout-versioning-and-consumption.md).
 - **Where the shared design tokens live and how the dashboard consumes them.** Decided in [ADR-0002](0002-design-tokens.md).
