@@ -94,7 +94,7 @@ Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for dif
 
 | Folder       | Package                      | Build                              | Published?                  |
 | ------------ | ---------------------------- | ---------------------------------- | --------------------------- |
-| `spec`       | `@koopla/spec`               | none (it exports files, ADR-0003)  | from P3 (ADR-0003)          |
+| `spec`       | `@koopla/spec`               | `tsc -b` → `dist/` (ADR-0004)      | from P3 (ADR-0003)          |
 | `design`     | `@koopla/design`             | none (it exports `tokens.json`)    | never                       |
 | `sdk-js`     | `@koopla/sdk`                | `tsc -b` → `dist/` (ESM + `.d.ts`) | from P3                     |
 | `cli`        | `@koopla/cli` (bin `koopla`) | `tsc -b` → `dist/`                 | from P3                     |
@@ -193,6 +193,8 @@ Each job starts with the local composite action `.github/actions/setup`. It runs
 - **Budget:** a private repo on the free plan gets 2,000 Actions minutes a month. One push costs about 8–10 runner-minutes. If we approach the cap, merge `conformance` and `lint` into fewer jobs before paying for more.
 
 ### 9. Conformance runner (in P0: wired but trivial)
+
+[ADR-0004](0004-conformance-fixtures-checker-and-runner.md) replaces this section's P0 runner with the shared runners in `spec/` and adds the CLI's suite. The `conformance` script and the `test` script's exclusion stay as described here.
 
 - BORG-390 adds the spec's own examples as the first fixtures ([ADR-0003](0003-spec-layout-versioning-and-consumption.md) §5). BORG-391 owns the rest of the suite.
 - **Go:** `hub/internal/conformance/` walks `spec.Fixtures` for `*.json` files and runs one subtest per file. The P0 assertion is only that each file parses as JSON. Zero fixtures pass, and the test logs the count.
