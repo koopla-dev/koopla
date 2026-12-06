@@ -1,7 +1,8 @@
 // Package spec exposes the Koopla manifest and protocol contracts to Go code.
 //
 // The files are embedded at build time, so Go code reads the same bytes the
-// npm package @koopla/spec ships. Nothing is copied or generated (ADR-0001 §2).
+// npm package @koopla/spec ships. Nothing is copied or generated (ADR-0001 §2,
+// ADR-0003 §4).
 package spec
 
 import (
@@ -9,11 +10,23 @@ import (
 	"io/fs"
 )
 
+// ManifestSchema is manifest.schema.json: the JSON Schema 2020-12 document
+// every manifest must pass. Register it under its $id before compiling.
+//
+//go:embed manifest.schema.json
+var ManifestSchema []byte
+
+// CallSchema is call.schema.json: the JSON Schema for the JSON-RPC messages of
+// one action call. It refers to ManifestSchema by $id, so register both.
+//
+//go:embed call.schema.json
+var CallSchema []byte
+
 //go:embed fixtures
 var fixtures embed.FS
 
 // Fixtures is the conformance fixture tree, rooted at spec/fixtures.
-var Fixtures fs.FS = mustSub(fixtures, "fixtures")
+var Fixtures = mustSub(fixtures, "fixtures")
 
 func mustSub(fsys fs.FS, dir string) fs.FS {
 	sub, err := fs.Sub(fsys, dir)

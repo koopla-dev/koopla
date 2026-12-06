@@ -51,7 +51,7 @@ Product folders sit at the top level, without `packages/` or `apps/` grouping. W
 - `go.mod` sits at the repo root with module path `github.com/koopla-dev/koopla`, `go 1.27` and `toolchain go1.27.4`. CI reads the Go version from this file.
 - `go.mod` declares `ignore node_modules`. Without it, `./...` walks into pnpm's `node_modules`, and some npm packages ship `.go` files that break `go vet ./...`. The directive has been checked with Go 1.27: it skips `node_modules` at any depth.
 - Go code lives in two places:
-  - **`spec/spec.go`** (package `spec`): uses `//go:embed` to export the schemas and fixtures as `fs.FS`. This is the only way Go code reads contracts: no copies, no generate step.
+  - **`spec/spec.go`** (package `spec`): uses `//go:embed` to export the schemas as bytes and the fixtures as an `fs.FS` ([ADR-0003](0003-spec-layout-versioning-and-consumption.md)). This is the only way Go code reads contracts: no copies, no generate step.
   - **`hub/`**: everything else, under `hub/internal/`. The compiler then stops any code outside `hub/` from importing hub code, which enforces the licence direction in §7.
 
 Hub package layout:
@@ -94,7 +94,7 @@ Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for dif
 
 | Folder       | Package                      | Build                              | Published?                  |
 | ------------ | ---------------------------- | ---------------------------------- | --------------------------- |
-| `spec`       | `@koopla/spec`               | none in P0 (it exports files)      | decided in BORG-390         |
+| `spec`       | `@koopla/spec`               | none (it exports files, ADR-0003)  | from P3 (ADR-0003)          |
 | `design`     | `@koopla/design`             | none (it exports `tokens.json`)    | never                       |
 | `sdk-js`     | `@koopla/sdk`                | `tsc -b` → `dist/` (ESM + `.d.ts`) | from P3                     |
 | `cli`        | `@koopla/cli` (bin `koopla`) | `tsc -b` → `dist/`                 | from P3                     |
@@ -165,7 +165,7 @@ CI runs the same targets, so local runs match CI.
 - The root `LICENSE` holds the AGPL-3.0 text, so GitHub labels the repo by its main product. `LICENSING.md` lists this table, following the pattern Grafana uses.
 - Every folder named in the table carries its own full `LICENSE` file, because each published artefact must include its licence.
 - Every `package.json` sets the matching SPDX `license` field.
-- Code may depend only on code under the same licence or a more permissive one. AGPL code may use Apache-2.0 or MIT code; Apache-2.0 and MIT code never import AGPL code. Go's `internal/` rule enforces this for Go. In the workspace, `@koopla/dashboard` is private and no package may depend on it.
+- Code may depend only on code under the same licence or a permissive one. AGPL code may use Apache-2.0 or MIT code. Apache-2.0 and MIT code may use each other (the MIT SDK and CLI depend on the Apache-2.0 `@koopla/spec`, ADR-0003), and never import AGPL code. Go's `internal/` rule enforces this for Go. In the workspace, `@koopla/dashboard` is private and no package may depend on it.
 - We choose `-only` over `-or-later` so the licence stays the version the owner chose. This can still be changed while we hold all the copyright, which ends with the first outside contribution. Whether to require a CLA or DCO is a P3 question.
 
 ### 8. CI
@@ -194,7 +194,7 @@ Each job starts with the local composite action `.github/actions/setup`. It runs
 
 ### 9. Conformance runner (in P0: wired but trivial)
 
-- In P0, `spec/fixtures/` contains only a `README.md`. `go:embed` needs at least one file, and the README says that BORG-391 owns the fixtures.
+- BORG-390 adds the spec's own examples as the first fixtures ([ADR-0003](0003-spec-layout-versioning-and-consumption.md) §5). BORG-391 owns the rest of the suite.
 - **Go:** `hub/internal/conformance/` walks `spec.Fixtures` for `*.json` files and runs one subtest per file. The P0 assertion is only that each file parses as JSON. Zero fixtures pass, and the test logs the count.
 - **TS:** `sdk-js/test/conformance/` does the same walk through `@koopla/spec`. Each package exposes it as its `conformance` script, and its `test` script excludes `test/conformance/`.
 - BORG-391 replaces the P0 assertion with real behaviour and adds a guard that fails when no fixtures are found.
@@ -231,5 +231,5 @@ Each is written before its code:
 - **Transport:** JSON-RPC 2.0 over HTTPS and authentication between apps and the hub. P1.
 - **JS SDK public API**, including the Node versions it supports. P1.
 - **CLI command structure and output.** P1.
-- **How Go and TS types are derived from the `spec/` schemas.** Decided with BORG-390.
+- **How Go and TS types are derived from the `spec/` schemas.** Decided in [ADR-0003](0003-spec-layout-versioning-and-consumption.md).
 - **Where the shared design tokens live and how the dashboard consumes them.** Decided in [ADR-0002](0002-design-tokens.md).

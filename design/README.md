@@ -102,5 +102,7 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 
 ## Known issues in the canvas
 
+- Landing page: the `koopla.json` tab shows a shorthand manifest (`"input": "#/schemas/InvoiceInput"`, `"events": ["invoice.paid"]`) that is not valid under the spec. Use the shape from `spec/README.md` (`"input": { "$ref": … }`, `events` as a map with a `payload`) when BORG-415 builds the page, and fix the canvas.
+- Site: Spec: the appendix shows `npx koopla validate koopla.json`, but the `koopla --help` artboard has no `validate` command. Either add it to the CLI design or change the appendix.
 - Landing page: under `prefers-reduced-motion`, the `koopla init` terminal stays empty. Its lines start at `opacity: 0` or `max-width: 0`, and only an animation reveals them, but every artboard turns animations off under reduced motion. That fails WCAG 2.1 for people who ask for less motion. Show the final state without animation when BORG-415 builds the page, and fix the canvas.
 - `koopla dev`: the panel titles (`[1] Apps`, `[2] Live events`, `Budget details`) sit on the panel border, but the panels clip them (`overflow: hidden`). Fix this when BORG-423 builds the view, and on the canvas.
