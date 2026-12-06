@@ -137,7 +137,7 @@ func TestGoldenInternal(t *testing.T) {
 	now := func() time.Time { return t0 }
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	handler := httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(failingStore{}, feed, now),
+		Registry: core.NewRegistry(failingStore{}, feed, now, func() {}),
 		Access:   core.NewAccess(failingStore{}, feed, now, &counterRandom{}),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(failingStore{}, feed, now, log),
@@ -253,7 +253,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	monitor.Check(t.Context())
 	rulesStore := &hookStore{Store: store}
 	handler := httpapi.New(httpapi.Config{
-		Registry:  core.NewRegistry(store, feed, c.Now),
+		Registry:  core.NewRegistry(store, feed, c.Now, func() {}),
 		Access:    access,
 		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}),
 		Rules:     core.NewRules(rulesStore, feed, c.Now),

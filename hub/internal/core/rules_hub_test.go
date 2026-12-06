@@ -3,7 +3,6 @@ package core_test
 import (
 	"context"
 	"io/fs"
-	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -23,8 +22,10 @@ const (
 )
 
 // ruleHub is a callsHub with the rule engine: Events, Rules and a
-// Dispatcher that Events wakes. The shop.json fixture and invoicer 1.2.0
-// are paired with the default scopes, so both may publish events and serve.
+// Dispatcher with two workers that Events and the Registry wake. Its jitter
+// is 0, so a retry is due exactly Backoff after its attempt. The shop.json
+// fixture and invoicer 1.2.0 are paired with the default scopes, so both
+// may publish events and serve.
 type ruleHub struct {
 	*callsHub
 	feed       *core.Feed
@@ -32,14 +33,15 @@ type ruleHub struct {
 	rules      *core.Rules
 	dispatcher *core.Dispatcher
 	shop       domain.Principal
+	invoicer   domain.Principal
 }
 
 func newRuleHub(t *testing.T) *ruleHub {
 	t.Helper()
 	h := &ruleHub{callsHub: newCallsHub(t), feed: core.NewFeed()}
 	t.Cleanup(h.feed.Close)
-	logger := slog.New(slog.NewTextHandler(h.log, nil))
-	h.dispatcher = core.NewDispatcher(h.store, h.calls, logger, 2)
+	h.dispatcher = core.NewDispatcher(h.store, h.calls, h.clock.Now, zeros{}, h.logger(), 2)
+	h.registry = core.NewRegistry(h.store, h.feed, h.clock.Now, h.dispatcher.Notify)
 	h.events = core.NewEvents(h.store, h.clock.Now, &counterRandom{}, h.dispatcher.Notify)
 	h.rules = core.NewRules(h.store, h.feed, h.clock.Now)
 
@@ -48,7 +50,7 @@ func newRuleHub(t *testing.T) *ruleHub {
 		t.Fatal(err)
 	}
 	h.shop = h.pair(t, domain.DefaultScopes(), shop).Principal()
-	h.pairInvoicer(t)
+	h.invoicer = h.pairInvoicer(t).Principal()
 	h.caller.reply(0, func(req domain.CallRequest) (domain.Answer, error) {
 		return answer(req.ID, `"result":{"id":"INV-2041","status":"sent"}`), nil
 	})
@@ -105,16 +107,38 @@ func (h *ruleHub) event(t *testing.T, id domain.EventID) (domain.EventRecord, []
 	return e, ds
 }
 
-// run runs the dispatcher until the test ends.
+// run runs the dispatcher until the test ends, when the calls it has in
+// flight are interrupted at once.
 func (h *ruleHub) run(t *testing.T) {
+	t.Helper()
+	stop := h.runDraining(t, 0)
+	t.Cleanup(stop)
+}
+
+// runDraining runs the dispatcher with drain, and returns the function that
+// stops it and waits for Run to return.
+func (h *ruleHub) runDraining(t *testing.T, drain time.Duration) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
 	var wg sync.WaitGroup
-	wg.Go(func() { h.dispatcher.Run(ctx) })
-	t.Cleanup(func() {
-		cancel()
-		wg.Wait()
-	})
+	wg.Go(func() { h.dispatcher.Run(ctx, drain) })
+	var once sync.Once
+	stop = func() {
+		once.Do(func() {
+			cancel()
+			wg.Wait()
+		})
+	}
+	t.Cleanup(stop)
+	return stop
+}
+
+// zeros reads as zero bytes: the dispatcher's jitter is then 0.
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
 }
 
 // eventually waits up to 2 seconds for cond, well under the dispatcher's

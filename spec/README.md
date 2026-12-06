@@ -136,7 +136,7 @@ Credentials never go in a manifest. The hub and the app agree on them when the a
 An action is something other apps may ask this app to do. Its name is unique within the app and written in `snake_case`.
 
 - **MUST** declare an `input` and an `output` schema.
-- **SHOULD** set `idempotent: true` when calling it twice with the same input has the same effect, so the hub can retry safely.
+- **SHOULD** set `idempotent: true` when calling it twice with the same `id` and input has the same effect as calling it once. An action is idempotent by nature, such as setting a value, or because the app de-duplicates on the call's `id` ([§7](#7-transport)). The hub retries a call that may have run only when its action is idempotent ([Retries](#retries)).
 - **MAY** set `timeoutMs`. The hub's default is 10000.
 
 | Field         | Type    | Required | Description                                                                                     |
@@ -271,7 +271,7 @@ Or with an error:
 }
 ```
 
-- `id` is a string that identifies the call. It stays the same on every attempt, so an app can recognise a retry.
+- `id` is a string of at most 128 characters that identifies the call, and is its idempotency key. It stays the same on every attempt, so an app can recognise a retry, and the hub never uses it for another call. It is opaque: apps **MUST NOT** read meaning into it.
 - `method` is the action name, without the app id.
 - `params` is the input. It is a JSON object that matches the action's `input` schema.
 - `meta` says why the hub made the call. `rule` names the rule and `event` is the id of the event that triggered it; the hub sets both whenever a rule made the call, which in 0.1 is every call. `attempt` is 1 on the first try and grows by one on each retry.
@@ -291,6 +291,22 @@ The same call would fail again after -32700, -32600, -32601 or -32602, so the hu
 Over HTTPS, the hub sends each request as an HTTP `POST` to the app's `transport.url`, with `Content-Type: application/json`. The app answers with status `200` and the response as a JSON body of at most 1 MiB. Any other status means the app didn't take the call. The hub doesn't follow redirects.
 
 MCP apps are called through MCP's own `tools/call`, not through these messages. A later draft adds how the messages travel over WebSocket.
+
+### Retries
+
+A hub retries a call that failed in a way that can pass, up to the `retry.attempts` of its rule ([§9](#9-rules)):
+
+| The attempt                                                         | Retried                              |
+| ------------------------------------------------------------------- | ------------------------------------ |
+| got no answer: the connection failed, or the status wasn't `200`    | yes                                  |
+| got an error with any code but -32700, -32600, -32601 and -32602    | yes                                  |
+| got an error with -32700, -32600, -32601 or -32602                  | never                                |
+| got a `result` that doesn't match the action's `output` schema      | never: the same version breaks again |
+| timed out, or got a body that isn't a JSON-RPC response to the call | only when the action is `idempotent` |
+
+- `meta.attempt` grows by one on each attempt, and the hub never sends the same `id` and `meta.attempt` twice.
+- When an attempt can't reach an app, or times out, the hub waits to retry the app's calls until it hears from the app again: a heartbeat, a manifest, an event or an answer to a call. Waiting spends no attempts.
+- An app that takes calls **SHOULD** send `POST /api/v1/apps/{app}/heartbeat` every 30 seconds while it runs, so the hub hears from it as soon as it is back.
 
 ### Authentication
 
@@ -389,13 +405,13 @@ The same rule in JSON:
 }
 ```
 
-| Field   | Type   | Required | Description                                                                                                                                             |
-| ------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rule`  | string | yes      | The rule's id, unique on the hub. It follows the rules for app ids.                                                                                     |
-| `on`    | string | yes      | The event, as `<app>.<event>`: `shop.order.paid` ([§4](#4-events)).                                                                                     |
-| `call`  | string | yes      | The action, as `<app>.<action>`: `invoicer.create_invoice` ([§3](#3-actions)).                                                                          |
-| `map`   | object | no       | For each input field to set, its name and a [JSONata](https://docs.jsonata.org/) expression. Leaving it out means `{}`.                                 |
-| `retry` | object | no       | `attempts`, from 1 to 10 and 5 by default, counts the first attempt. `backoff` is `exponential`, the default and only value. Unknown fields are errors. |
+| Field   | Type   | Required | Description                                                                                                                                                                                                                                                                                         |
+| ------- | ------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rule`  | string | yes      | The rule's id, unique on the hub. It follows the rules for app ids.                                                                                                                                                                                                                                 |
+| `on`    | string | yes      | The event, as `<app>.<event>`: `shop.order.paid` ([§4](#4-events)).                                                                                                                                                                                                                                 |
+| `call`  | string | yes      | The action, as `<app>.<action>`: `invoicer.create_invoice` ([§3](#3-actions)).                                                                                                                                                                                                                      |
+| `map`   | object | no       | For each input field to set, its name and a [JSONata](https://docs.jsonata.org/) expression. Leaving it out means `{}`.                                                                                                                                                                             |
+| `retry` | object | no       | `attempts`, from 1 to 10 and 5 by default, counts the first attempt: `1` means no retries. `backoff` is `exponential`, the default and only value: the hub waits about 30 seconds after the first attempt, then twice as long each time, up to an hour ([§7](#retries)). Unknown fields are errors. |
 
 Fields that this specification does not define are errors, so a typo like `retries:` is caught. `$schema` is allowed, for editors, and ignored. A rule names apps by id, never by version: it is checked against each app's current manifest.
 

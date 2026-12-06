@@ -463,7 +463,9 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 		if err := token.Principal().AuthorizePublish(m); err != nil {
 			return err
 		}
-		published, changed, err = publish(ctx, tx, m, now)
+		// Pairing an app again doesn't wake the dispatcher: its tick
+		// releases the app's held deliveries within 5 seconds.
+		published, changed, _, err = publish(ctx, tx, m, now)
 		if err != nil {
 			return err
 		}

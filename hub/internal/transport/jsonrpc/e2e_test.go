@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -93,18 +95,26 @@ func TestEndToEndOK(t *testing.T) {
 
 type e2e struct {
 	store    *sqlite.Store
+	path     string // the store's file
 	calls    *core.Calls
 	access   *core.Access
 	now      func() time.Time
 	operator domain.Principal
+	invoicer domain.Principal
+	// ahead moves the hub's clock ahead of the wall clock, in nanoseconds.
+	ahead *atomic.Int64
 }
+
+// advance moves the hub's clock on by d.
+func (h *e2e) advance(d time.Duration) { h.ahead.Add(int64(d)) }
 
 // newE2E pairs invoicer, whose URL is the app's, and returns Calls with the
 // real adapter.
 func newE2E(t *testing.T, a *app) *e2e {
 	t.Helper()
 	ctx := t.Context()
-	store, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "hub.db"))
+	path := filepath.Join(t.TempDir(), "hub.db")
+	store, err := sqlite.Open(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +123,10 @@ func newE2E(t *testing.T, a *app) *e2e {
 			t.Error(err)
 		}
 	})
-	now := func() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+	ahead := &atomic.Int64{}
+	now := func() time.Time {
+		return time.Now().Add(time.Duration(ahead.Load())).UTC().Truncate(time.Millisecond)
+	}
 	feed := core.NewFeed()
 	t.Cleanup(feed.Close)
 	access := core.NewAccess(store, feed, now, rand.Reader)
@@ -129,23 +142,30 @@ func newE2E(t *testing.T, a *app) *e2e {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"koopla":"0.1","app":"invoicer","version":"3.1.0",
-		"transport":{"kind":"http","url":"` + a.URL + `/koopla"},
-		"actions":{"create_invoice":{"input":{"$ref":"#/schemas/InvoiceInput"},"output":{"$ref":"#/schemas/Invoice"}}},
-		"schemas":{
-			"InvoiceInput":{"type":"object","required":["billTo","amount","currency"],
-				"properties":{"billTo":{"type":"string"},"amount":{"type":"number","exclusiveMinimum":0},"currency":{"type":"string"}}},
-			"Invoice":{"type":"object","required":["id","status"],
-				"properties":{"id":{"type":"string"},"status":{"enum":["draft","sent","paid","void"]}}}}}`
-	if _, err := access.Pair(ctx, code.Code, []byte(manifest)); err != nil {
+	paired, err := access.Pair(ctx, code.Code, invoicerManifest(a.URL, "3.1.0", false))
+	if err != nil {
 		t.Fatalf("Pair: %v", err)
 	}
 	callers := map[domain.TransportKind]core.Caller{domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: "test", Key: hubKey})}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return &e2e{
-		store: store, calls: core.NewCalls(store, callers, now, rand.Reader, log), access: access, now: now,
-		operator: operator,
+		store: store, path: path, calls: core.NewCalls(store, callers, now, rand.Reader, log), access: access, now: now,
+		operator: operator, invoicer: paired.Token.Principal(), ahead: ahead,
 	}
+}
+
+// invoicerManifest is the invoicer's manifest at url, whose create_invoice
+// is idempotent or not.
+func invoicerManifest(url, version string, idempotent bool) []byte {
+	return []byte(`{"koopla":"0.1","app":"invoicer","version":"` + version + `",
+		"transport":{"kind":"http","url":"` + url + `/koopla"},
+		"actions":{"create_invoice":{"input":{"$ref":"#/schemas/InvoiceInput"},"output":{"$ref":"#/schemas/Invoice"},
+			"idempotent":` + strconv.FormatBool(idempotent) + `}},
+		"schemas":{
+			"InvoiceInput":{"type":"object","required":["billTo","amount","currency"],
+				"properties":{"billTo":{"type":"string"},"amount":{"type":"number","exclusiveMinimum":0},"currency":{"type":"string"}}},
+			"Invoice":{"type":"object","required":["id","status"],
+				"properties":{"id":{"type":"string"},"status":{"enum":["draft","sent","paid","void"]}}}}}`)
 }
 
 // wantRecord compares the stored record with want, filled in with the

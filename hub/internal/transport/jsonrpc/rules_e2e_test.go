@@ -108,14 +108,37 @@ func TestEndToEndMisspelledFieldIsRefused(t *testing.T) {
 
 type rulesE2E struct {
 	*e2e
-	events *core.Events
-	rules  *core.Rules
-	shop   domain.Principal
+	events     *core.Events
+	rules      *core.Rules
+	registry   *core.Registry
+	dispatcher *core.Dispatcher
+	shop       domain.Principal
 }
 
 // newRulesE2E is newE2E with the shop.json fixture paired, and the rule
 // engine running until the test ends.
 func newRulesE2E(t *testing.T, invoicer *app) *rulesE2E {
+	t.Helper()
+	h := newStoppedRulesE2E(t, invoicer)
+	h.run(t, h.dispatcher)
+	return h
+}
+
+// run runs dispatcher until the test ends.
+func (h *rulesE2E) run(t *testing.T, dispatcher *core.Dispatcher) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
+	var running sync.WaitGroup
+	running.Go(func() { dispatcher.Run(ctx, 0) })
+	t.Cleanup(func() {
+		cancel()
+		running.Wait()
+	})
+}
+
+// newStoppedRulesE2E is newRulesE2E with no dispatcher running, as a hub
+// that stopped.
+func newStoppedRulesE2E(t *testing.T, invoicer *app) *rulesE2E {
 	t.Helper()
 	h := &rulesE2E{e2e: newE2E(t, invoicer)}
 	shop, err := fs.ReadFile(spec.Fixtures, "manifests/valid/shop.json")
@@ -134,20 +157,14 @@ func newRulesE2E(t *testing.T, invoicer *app) *rulesE2E {
 
 	feed := core.NewFeed()
 	t.Cleanup(feed.Close)
-	dispatcher := core.NewDispatcher(h.store, h.calls, slog.New(slog.NewTextHandler(io.Discard, nil)), core.DefaultWorkers)
-	h.events = core.NewEvents(h.store, h.now, rand.Reader, dispatcher.Notify)
+	h.dispatcher = core.NewDispatcher(h.store, h.calls, h.now, rand.Reader, slog.New(slog.NewTextHandler(io.Discard, nil)), core.DefaultWorkers)
+	h.events = core.NewEvents(h.store, h.now, rand.Reader, h.dispatcher.Notify)
 	h.rules = core.NewRules(h.store, feed, h.now)
-	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
-	var running sync.WaitGroup
-	running.Go(func() { dispatcher.Run(ctx) })
-	t.Cleanup(func() {
-		cancel()
-		running.Wait()
-	})
+	h.registry = core.NewRegistry(h.store, feed, h.now, h.dispatcher.Notify)
 	return h
 }
 
-// delivered waits until the event's deliveries are done.
+// delivered waits until the event's deliveries are delivered or failed.
 func (h *rulesE2E) delivered(t *testing.T, id domain.EventID) []domain.Delivery {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -163,7 +180,7 @@ func (h *rulesE2E) delivered(t *testing.T, id domain.EventID) []domain.Delivery 
 		}
 		done := true
 		for _, d := range ds {
-			done = done && d.State == domain.DeliveryDone
+			done = done && (d.State == domain.DeliveryDelivered || d.State == domain.DeliveryFailed)
 		}
 		if done {
 			return ds

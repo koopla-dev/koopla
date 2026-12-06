@@ -68,9 +68,16 @@ type ReadTx interface {
 	// one. It returns a *domain.RuleNotFoundError for a rule it doesn't
 	// have.
 	Rule(ctx context.Context, revision int, id domain.RuleID) (domain.RuleRecord, error)
-	// PendingDeliveries returns up to limit pending deliveries, oldest
-	// event first.
-	PendingDeliveries(ctx context.Context, limit int) ([]domain.Delivery, error)
+	// DueDeliveries returns up to limit pending deliveries whose next
+	// attempt may start at now, earliest due_at first, then oldest event
+	// (ADR-0013 §5, §9). It leaves out an unreachable app's held
+	// deliveries: it returns only its probe, the first attempt due
+	// earliest, and that only while none of the app's deliveries is
+	// sending. Held deliveries are not read, however many there are.
+	DueDeliveries(ctx context.Context, now time.Time, limit int) ([]domain.Delivery, error)
+	// SendingDeliveries returns up to limit sending deliveries, oldest
+	// event first: the candidates for orphans (ADR-0013 §7).
+	SendingDeliveries(ctx context.Context, limit int) ([]domain.Delivery, error)
 	// Event returns an event with its deliveries, sorted by rule. It
 	// returns a *domain.EventNotFoundError for an event it doesn't have.
 	Event(ctx context.Context, id domain.EventID) (domain.EventRecord, []domain.Delivery, error)
@@ -110,9 +117,28 @@ type Tx interface {
 	// AddEvent records an event and its deliveries. The event's app and
 	// the rules of its deliveries must exist.
 	AddEvent(ctx context.Context, e domain.EventRecord, ds []domain.Delivery) error
-	// SetDeliveryState sets the state of the delivery that makes a call.
-	SetDeliveryState(ctx context.Context, call domain.CallID, s domain.DeliveryState) error
+	// The delivery moves below only from the state and attempt they name,
+	// and report false, changing nothing, when it isn't there: something
+	// else moved it (ADR-0013 §7).
+	//
+	// ClaimDelivery moves the delivery that makes call from pending at
+	// attempt−1 to sending at attempt. While the delivery's app is
+	// unreachable it claims only a first attempt, and only when none of the
+	// app's deliveries is sending: the hold and the one probe of
+	// DueDeliveries, checked again in the write (ADR-0013 §5).
+	ClaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error)
+	// UnclaimDelivery undoes a claim when nothing was sent: from sending at
+	// attempt back to pending at attempt−1, due at dueAt.
+	UnclaimDelivery(ctx context.Context, call domain.CallID, attempt int, dueAt time.Time) (bool, error)
+	// SetDelivery moves the delivery from sending at attempt to next's
+	// State, Attempts, DueAt and Reason.
+	SetDelivery(ctx context.Context, call domain.CallID, attempt int, next domain.Delivery) (bool, error)
+	// ExpireDeliveries fails up to limit pending deliveries whose event was
+	// received before a time, oldest event first, as expired. Sending ones
+	// never expire. It returns the calls it failed.
+	ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.CallID, error)
 	// DeleteEvents deletes up to limit events received before a time that
-	// have no pending delivery, oldest first, with their deliveries.
+	// have no pending or sending delivery, oldest first, with their
+	// deliveries.
 	DeleteEvents(ctx context.Context, receivedBefore time.Time, limit int) error
 }

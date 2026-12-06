@@ -58,7 +58,7 @@ func newMonitor(t *testing.T) monitorEnv {
 	feed := core.NewFeed()
 	var logs bytes.Buffer
 	return monitorEnv{
-		reg:     core.NewRegistry(store, feed, c.Now),
+		reg:     core.NewRegistry(store, feed, c.Now, func() {}),
 		monitor: core.NewMonitor(store, feed, c.Now, slog.New(slog.NewTextHandler(&logs, nil))),
 		store:   store,
 		clock:   c,

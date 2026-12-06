@@ -14,12 +14,18 @@ import (
 // page's longest range (ADR-0009 §6).
 const CallRetention = 7 * 24 * time.Hour
 
-// CallID names one call: "call_" and 16 hex characters. It is the JSON-RPC
-// id, and stays the same on every attempt (spec README §7).
+// CallID names one call: "call_" and 32 hex characters. It is the JSON-RPC
+// id and the webhook-id, and stays the same on every attempt, so it is the
+// call's idempotency key (spec README §7, ADR-0013 §6). Ids stored before
+// BORG-397 have 16 hex characters and stay valid.
 type CallID string
 
+// CallIDBytes is how many random bytes a call id holds: 128 bits, so an app
+// that keeps keys for a long time never takes a new call for an old one.
+const CallIDBytes = 16
+
 // NewCallID makes a call id from random bytes.
-func NewCallID(random [IDBytes]byte) CallID {
+func NewCallID(random [CallIDBytes]byte) CallID {
 	return CallID("call_" + hex.EncodeToString(random[:]))
 }
 
@@ -48,6 +54,10 @@ type CallMeta struct {
 // hub should build, such as an attempt below 1 or params that are not JSON.
 // It is a bug in the caller, never a call outcome.
 var ErrInvalidCallRequest = errors.New("invalid call request")
+
+// ErrNotSent wraps an error a call returns before its request went out, so
+// the app saw nothing and no attempt was spent (ADR-0013 §7).
+var ErrNotSent = errors.New("the call was not sent")
 
 // Answer is an app's JSON-RPC response to a call. Exactly one of Result and
 // Error is set.
@@ -115,6 +125,13 @@ func CallOutcomes() []CallOutcome {
 // when the hub refused the call or its input before sending.
 func (o CallOutcome) Attempted() bool {
 	return o != CallInputInvalid && o != CallRefused
+}
+
+// Unreached reports whether the attempt didn't reach the app: it was
+// unreachable or timed out. Such an attempt marks the app unreached
+// (ADR-0013 §5).
+func (o CallOutcome) Unreached() bool {
+	return o == CallUnreachable || o == CallTimeout
 }
 
 // Answered reports whether the app answered with a JSON-RPC response to the

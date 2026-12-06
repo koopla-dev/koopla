@@ -643,7 +643,7 @@ func newHub(t *testing.T) *hub {
 	c := &clock{now: t0}
 	feed := core.NewFeed()
 	h := &hub{
-		registry: core.NewRegistry(store, feed, c.Now),
+		registry: core.NewRegistry(store, feed, c.Now, func() {}),
 		access:   core.NewAccess(store, feed, c.Now, &counterRandom{}),
 		feed:     feed,
 		clock:    c,

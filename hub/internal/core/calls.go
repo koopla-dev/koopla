@@ -69,22 +69,27 @@ func NewCalls(store Store, callers map[domain.TransportKind]Caller, now func() t
 // *domain.ForbiddenError and records nothing. A request no caller should
 // build, such as an attempt below 1 or params that aren't JSON, fails with
 // an error matching domain.ErrInvalidCallRequest. Any other error means the
-// hub failed, as in its store.
+// hub failed, as in its store. Every error returned before the request went
+// out also matches domain.ErrNotSent: then the app saw nothing
+// (ADR-0013 §7).
 //
 // Every way the app or the call can fail is an outcome in the returned
 // record, never an error: callers branch on record.Outcome. The input is
 // checked before sending, so an invalid one never reaches the app.
+//
+// Recording the attempt marks the app seen when it answered, and unreached
+// when the attempt was unreachable or timed out (ADR-0013 §5).
 func (c *Calls) Call(ctx context.Context, who domain.Principal, req domain.CallRequest) (domain.CallRecord, error) {
 	if err := who.Require(domain.ActionsCall(req.App)); err != nil {
-		return domain.CallRecord{}, err
+		return domain.CallRecord{}, notSent(err)
 	}
 	if err := checkRequest(req); err != nil {
-		return domain.CallRecord{}, err
+		return domain.CallRecord{}, notSent(err)
 	}
 	if req.ID == "" {
 		id, err := c.newID()
 		if err != nil {
-			return domain.CallRecord{}, err
+			return domain.CallRecord{}, notSent(err)
 		}
 		req.ID = id
 	}
@@ -101,13 +106,16 @@ func (c *Calls) Call(ctx context.Context, who domain.Principal, req domain.CallR
 
 	t, err := c.target(ctx, req.App, rec.StartedAt)
 	if err != nil {
-		return domain.CallRecord{}, err
+		return domain.CallRecord{}, notSent(err)
 	}
 	if err := c.attempt(ctx, t, req, &rec); err != nil {
 		return domain.CallRecord{}, err
 	}
 	// The app may have run the action even if ctx ended, so record anyway.
 	if err := c.record(context.WithoutCancel(ctx), rec); err != nil {
+		if !rec.Outcome.Attempted() {
+			err = notSent(err)
+		}
 		return domain.CallRecord{}, err
 	}
 	if rec.Outcome != domain.CallOK {
@@ -115,6 +123,11 @@ func (c *Calls) Call(ctx context.Context, who domain.Principal, req domain.CallR
 			"app", rec.App, "action", rec.Action, "outcome", rec.Outcome, "reason", rec.Reason)
 	}
 	return rec, nil
+}
+
+// notSent marks an error returned before the request went out.
+func notSent(err error) error {
+	return fmt.Errorf("%w: %w", domain.ErrNotSent, err)
 }
 
 func checkRequest(req domain.CallRequest) error {
@@ -134,7 +147,7 @@ func checkRequest(req domain.CallRequest) error {
 func (c *Calls) newID() (domain.CallID, error) {
 	c.randomMu.Lock()
 	defer c.randomMu.Unlock()
-	var b [domain.IDBytes]byte
+	var b [domain.CallIDBytes]byte
 	if _, err := io.ReadFull(c.random, b[:]); err != nil {
 		return "", fmt.Errorf("read random bytes: %w", err)
 	}
@@ -174,7 +187,8 @@ func (c *Calls) target(ctx context.Context, app domain.AppID, now time.Time) (ta
 }
 
 // attempt refuses, checks and sends the call, and fills in rec's outcome.
-// It returns an error only when the hub failed.
+// It returns an error only when the hub failed, matching domain.ErrNotSent
+// when that was before sending.
 func (c *Calls) attempt(ctx context.Context, t target, req domain.CallRequest, rec *domain.CallRecord) error {
 	if !t.found {
 		refuse(rec, domain.RefusedAppNotFound)
@@ -197,11 +211,11 @@ func (c *Calls) attempt(ctx context.Context, t target, req domain.CallRequest, r
 
 	contract, err := c.contracts.get(t.manifest.Manifest)
 	if err != nil {
-		return err
+		return notSent(err)
 	}
 	invalid, err := broken(contract.CheckInput(req.Action, req.Params))
 	if err != nil {
-		return err
+		return notSent(err)
 	}
 	if invalid != nil {
 		rec.Outcome, rec.Problems = domain.CallInputInvalid, invalid.Problems
@@ -282,8 +296,10 @@ func failed(callCtx context.Context, err error, rec *domain.CallRecord) error {
 }
 
 // record adds the attempt's record, deletes up to pruneLimit records past
-// retention, and marks the app as seen when it answered. It reads the app
-// again, so it never undoes a publish made during the call.
+// retention, and marks the app as seen when it answered, or unreached at
+// the attempt's start when it didn't reach the app (ADR-0013 §5). It reads
+// the app again, and moves each time only forward, so it never undoes a
+// publish or a heartbeat made during the call.
 func (c *Calls) record(ctx context.Context, rec domain.CallRecord) error {
 	now := c.now()
 	return c.store.Update(ctx, func(tx Tx) error {
@@ -293,14 +309,21 @@ func (c *Calls) record(ctx context.Context, rec domain.CallRecord) error {
 		if err := tx.DeleteCallRecords(ctx, now.Add(-domain.CallRetention), pruneLimit); err != nil {
 			return err
 		}
-		if !rec.Outcome.Answered() {
+		if !rec.Outcome.Answered() && !rec.Outcome.Unreached() {
 			return nil
 		}
 		app, err := tx.App(ctx, rec.App)
-		if err != nil || !now.After(app.LastSeen) {
+		if err != nil {
 			return err
 		}
-		app.LastSeen = now
+		switch {
+		case rec.Outcome.Answered() && now.After(app.LastSeen):
+			app.LastSeen = now
+		case rec.Outcome.Unreached() && rec.StartedAt.After(app.UnreachedAt):
+			app.UnreachedAt = rec.StartedAt
+		default:
+			return nil
+		}
 		return tx.PutApp(ctx, app)
 	})
 }

@@ -40,8 +40,8 @@ func TestParseManifest(t *testing.T) {
 		Version:   "1.2.0",
 		Transport: domain.Transport{Kind: domain.TransportHTTP, URL: "https://invoicer.acme.internal/koopla"},
 		Actions: []domain.Action{
-			{Name: "create_invoice", Timeout: 10 * time.Second},
-			{Name: "void_invoice", Timeout: 5 * time.Second},
+			{Name: "create_invoice", Timeout: 10 * time.Second, Idempotent: true},
+			{Name: "void_invoice", Timeout: 5 * time.Second, Idempotent: true},
 		},
 		Events: []string{"invoice.paid"},
 	}
@@ -191,4 +191,17 @@ func fixture(t *testing.T, name string) []byte {
 		t.Fatalf("read fixture: %v", err)
 	}
 	return raw
+}
+
+// TestParseManifestIdempotent: an action that doesn't set idempotent isn't.
+func TestParseManifestIdempotent(t *testing.T) {
+	t.Parallel()
+
+	m, err := domain.ParseManifest(fixture(t, "manifests/valid/shop.json"))
+	if err != nil {
+		t.Fatalf("ParseManifest: %v", err)
+	}
+	if a, ok := m.Action("place_order"); !ok || a.Idempotent {
+		t.Errorf("place_order = %+v, %t; want it, not idempotent", a, ok)
+	}
 }
