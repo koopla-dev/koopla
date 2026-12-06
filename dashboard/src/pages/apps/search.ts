@@ -6,7 +6,7 @@ export type AppsStatus = "online" | "offline" | "failing" | "problems";
  * the pairing panel. The palette's "See all" link sets q.
  */
 export interface AppsSearch {
-  view?: "table";
+  view?: "table" | "lanes";
   q?: string;
   group?: string;
   status?: AppsStatus;
@@ -35,7 +35,9 @@ export function appsSearch(search: Record<string, unknown>): AppsSearch {
   );
   const status = STATUSES.find((s) => s === search["status"]);
   return {
-    ...(search["view"] === "table" && { view: "table" }),
+    ...((search["view"] === "table" || search["view"] === "lanes") && {
+      view: search["view"],
+    }),
     ...(q !== undefined && { q }),
     ...(group !== undefined && { group }),
     ...(status !== undefined && { status }),

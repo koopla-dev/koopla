@@ -3,7 +3,12 @@ import { useId, useState } from "react";
 import { ApiError } from "../../api/errors.js";
 import { clusters, groupApps, groupKey } from "../../features/apps/groups.js";
 import { plural } from "../../features/apps/format.js";
-import { useAppsView, type AppView } from "../../features/apps/view.js";
+import type { RuleView } from "../../features/apps/rules.js";
+import {
+  useAppsView,
+  type AppsView,
+  type AppView,
+} from "../../features/apps/view.js";
 import { NoApps } from "../../features/pairing/NoApps.js";
 import { useHubName } from "../../live/live.js";
 import { LoadError, LoadingRows } from "../../ui/LoadStates.js";
@@ -12,6 +17,7 @@ import { SearchButton } from "../../ui/SearchButton.js";
 import { AppPanel, whyFirst, type Why } from "./AppPanel.js";
 import { Clusters, GroupPanel, NeedsAttention } from "./Clusters.js";
 import { HubPill } from "./HubPill.js";
+import { RulesPanel } from "./RulesPanel.js";
 import { StatCards } from "./StatCards.js";
 import { Wiring } from "./Wiring.js";
 
@@ -24,7 +30,7 @@ export const GROUPED_FROM = 9;
 /** Overview (Dashboard.dc.html and OverviewScale.dc.html, spec §2). */
 export function OverviewPage() {
   const hub = useHubName();
-  const { apps, views, traffic, now } = useAppsView();
+  const { apps, views, traffic, ruleSet, rules, now } = useAppsView();
   const large = views !== undefined && views.length >= GROUPED_FROM;
   const grouping = large ? groupApps(views) : undefined;
 
@@ -57,7 +63,15 @@ export function OverviewPage() {
       />
     );
   } else {
-    body = <SmallOverview views={views} hub={hub} now={now} />;
+    body = (
+      <SmallOverview
+        views={views}
+        rules={rules}
+        ruleSet={ruleSet}
+        hub={hub}
+        now={now}
+      />
+    );
   }
 
   return (
@@ -73,7 +87,12 @@ export function OverviewPage() {
         }
       />
       {views !== undefined && views.length > 0 && (
-        <StatCards views={views} traffic={traffic} large={large} />
+        <StatCards
+          views={views}
+          traffic={traffic}
+          rules={rules}
+          large={large}
+        />
       )}
       {body}
     </>
@@ -114,10 +133,14 @@ function usePick(
 
 function SmallOverview({
   views,
+  rules,
+  ruleSet,
   hub,
   now,
 }: {
   views: readonly AppView[];
+  rules: readonly RuleView[] | undefined;
+  ruleSet: AppsView["ruleSet"];
   hub: string;
   now: number;
 }) {
@@ -126,29 +149,44 @@ function SmallOverview({
   if (chosen === undefined) return null;
   const { view, why, pick } = chosen;
   return (
-    <div className="grid grid-cols-1 gap-14 wide:grid-cols-overview">
-      <section
-        aria-labelledby="live-wiring"
-        className="min-w-0 overflow-hidden rounded-16 border border-border-default bg-bg-surface"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-12 px-18 py-16">
-          <h2 id="live-wiring" className="m-0 text-15 font-semibold">
-            Live wiring
-          </h2>
-          <Legend />
-        </div>
-        <div className="px-18 pb-18">
-          <Wiring
-            views={views}
-            selected={view.id}
-            onSelect={pick}
-            hub={hub}
-            now={now}
-          />
-        </div>
-      </section>
-      <AppPanel view={view} why={why} now={now} id={panelId} />
-    </div>
+    <>
+      <div className="grid grid-cols-1 gap-14 wide:grid-cols-overview">
+        <section
+          aria-labelledby="live-wiring"
+          className="min-w-0 overflow-hidden rounded-16 border border-border-default bg-bg-surface"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-12 px-18 py-16">
+            <h2 id="live-wiring" className="m-0 text-15 font-semibold">
+              Live wiring
+            </h2>
+            <Legend />
+          </div>
+          <div className="px-18 pb-18">
+            <Wiring
+              views={views}
+              selected={view.id}
+              onSelect={pick}
+              hub={hub}
+              now={now}
+            />
+          </div>
+        </section>
+        <AppPanel view={view} rules={rules} why={why} now={now} id={panelId} />
+      </div>
+      {/* The bottom row. Its Event stream waits for BORG-405, so until then
+          the Rules panel spans the row. */}
+      {rules ? (
+        <RulesPanel rules={rules} />
+      ) : ruleSet.isError ? (
+        <LoadError
+          title="Couldn't load rules."
+          detail={problemTitle(ruleSet.error)}
+          onRetry={() => void ruleSet.refetch()}
+        />
+      ) : (
+        <LoadingRows label="Loading rules" rows={5} />
+      )}
+    </>
   );
 }
 

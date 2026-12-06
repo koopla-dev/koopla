@@ -1,7 +1,13 @@
 import type { Traffic } from "@koopla/spec/types";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { duration, perMinute, plural } from "../../features/apps/format.js";
+import {
+  count,
+  duration,
+  perMinute,
+  plural,
+} from "../../features/apps/format.js";
+import type { RuleView } from "../../features/apps/rules.js";
 import type { AppView } from "../../features/apps/view.js";
 import { Sparkline } from "../../ui/Sparkline.js";
 
@@ -9,20 +15,22 @@ interface StatCardsProps {
   /** Every app, problems first. */
   views: readonly AppView[];
   traffic: Traffic | undefined;
+  /** The active rules; undefined while they load. */
+  rules: readonly RuleView[] | undefined;
   /** 2–8 apps draw the sparkline; 9+ say "across all apps". */
   large: boolean;
 }
 
 /**
- * The stat row (spec §2): apps online, calls per minute and needs attention.
- * Active rules waits for the rules API (BORG-446), and the rest share the row.
+ * The stat row (spec §2): apps online, calls per minute, active rules and
+ * needs attention.
  */
-export function StatCards({ views, traffic, large }: StatCardsProps) {
+export function StatCards({ views, traffic, rules, large }: StatCardsProps) {
   const offline = views.filter((v) => v.health.state === "offline");
   const failing = views.filter((v) => v.health.state === "failing");
   const attention = views.filter((v) => v.health.needsAttention).length;
   return (
-    <div className="grid grid-cols-1 gap-14 wide:grid-cols-3">
+    <div className="grid grid-cols-1 gap-14 wide:grid-cols-4">
       <Card label="Apps online">
         <Number>
           {views.length - offline.length}
@@ -43,6 +51,16 @@ export function StatCards({ views, traffic, large }: StatCardsProps) {
             height={36}
             className="mt-6 h-28 w-full"
           />
+        )}
+      </Card>
+      <Card label="Active rules">
+        <Number>{rules ? count(rules.length) : "–"}</Number>
+        {rules && (
+          <Sub>
+            {rules.length === 0
+              ? "none applied yet"
+              : `of ${count(rules.length)} · all versioned in git`}
+          </Sub>
         )}
       </Card>
       <NeedsAttentionCard

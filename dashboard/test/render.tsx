@@ -1,6 +1,6 @@
 // Renders the whole dashboard, routes and shell, on a memory history with a
 // fake connection and a query cache the test fills.
-import type { App, Hub, Token, Traffic } from "@koopla/spec/types";
+import type { App, Hub, RuleSet, Token, Traffic } from "@koopla/spec/types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
@@ -103,6 +103,8 @@ interface Options {
   traffic?: Traffic;
   /** The active tokens, already in the cache; left out, they stay loading. */
   tokens?: Token[];
+  /** The active rule set, already in the cache; left out, it stays loading. */
+  rules?: RuleSet;
 }
 
 interface Rendered {
@@ -125,6 +127,7 @@ export async function renderDashboard({
   api,
   traffic,
   tokens,
+  rules,
 }: Options = {}): Promise<Rendered> {
   const live = new FakeLive({ ...online, ...status });
   const queryClient = newQueryClient();
@@ -152,6 +155,7 @@ export async function renderDashboard({
   if (Array.isArray(apps)) queryClient.setQueryData(queryKeys.apps, apps);
   if (traffic) queryClient.setQueryData(queryKeys.traffic, traffic);
   if (tokens) queryClient.setQueryData(queryKeys.tokens, tokens);
+  if (rules) queryClient.setQueryData(queryKeys.rules, rules);
   const router = newRouter(createMemoryHistory({ initialEntries: [path] }));
   const view = render(
     <QueryClientProvider client={queryClient}>
