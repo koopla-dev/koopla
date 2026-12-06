@@ -73,6 +73,9 @@ func TestGolden(t *testing.T) {
 		setup []string // manifests published first, a minute apart
 		req   request
 		body  string // the hub-api.schema.json definition of a 2xx body
+		// callKey makes the hub's call key first, as koopla-hub does when it
+		// starts. Only this test needs it, and it draws random bytes.
+		callKey bool
 	}{
 		{name: "publish-created", req: post("/api/v1/manifests", invoicer), body: "ManifestSummary"},
 		{name: "publish-republish", setup: []string{invoicer}, req: post("/api/v1/manifests", invoicer), body: "ManifestSummary"},
@@ -94,6 +97,7 @@ func TestGolden(t *testing.T) {
 		{name: "manifest-app-not-found", req: get("/api/v1/apps/nope/manifests/1.0.0")},
 		{name: "manifest-not-found", setup: []string{invoicer}, req: get("/api/v1/apps/invoicer/manifests/9.9.9")},
 		{name: "hub", req: get("/api/v1/hub"), body: "Hub"},
+		{name: "call-keys", req: get("/api/v1/call-keys"), body: "CallKeyList", callKey: true},
 		{name: "not-found", req: get("/api/v1/nope")},
 		{name: "not-found-method", req: request{method: http.MethodDelete, path: "/api/v1/apps"}},
 	}
@@ -102,6 +106,12 @@ func TestGolden(t *testing.T) {
 			t.Parallel()
 
 			e := newEnv(t)
+			if tt.callKey {
+				if _, err := e.access.EnsureCallKey(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				e.clock.Advance(time.Minute)
+			}
 			for _, doc := range tt.setup {
 				e.publish(t, doc)
 				e.clock.Advance(time.Minute)

@@ -1,0 +1,15 @@
+{
+  "description": "Only v2a signatures count: a valid Ed25519 signature labelled v1a fails (§7).",
+  "error": {
+    "code": "no_matching_signature"
+  },
+  "publicKeys": ["whpk_ebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ="],
+  "endpoint": "invoicer",
+  "now": 1796570415,
+  "headers": {
+    "webhook-id": "call_8f2k1",
+    "webhook-timestamp": "1796570415",
+    "webhook-signature": "v1a,MTlFnxzTfXrCV6fYciyjD9HR9uq20Jv4qCoUz0iZQnVhBfqMl9Hl3ZAOx9DdZL8eKpGZGC5tWLXl+SwGYVAKDQ=="
+  },
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":\"call_8f2k1\",\"method\":\"create_invoice\",\"params\":{\"billTo\":\"ana@example.com\",\"amount\":129.9,\"currency\":\"EUR\"},\"meta\":{\"rule\":\"invoice-on-order\",\"event\":\"evt_01J8Z3\",\"attempt\":1}}"
+}

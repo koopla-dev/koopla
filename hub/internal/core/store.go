@@ -53,6 +53,9 @@ type ReadTx interface {
 	// CallRecords returns every attempt of one call, in any order. It
 	// returns none, and no error, for a call it does not have.
 	CallRecords(ctx context.Context, id domain.CallID) ([]domain.CallRecord, error)
+
+	// CallKeys returns the keys the hub signs its calls with, newest first.
+	CallKeys(ctx context.Context) ([]domain.CallKey, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -79,4 +82,7 @@ type Tx interface {
 	// DeleteCallRecords deletes up to limit records of attempts that
 	// started before a time, oldest first.
 	DeleteCallRecords(ctx context.Context, startedBefore time.Time, limit int) error
+
+	// AddCallKey stores a new key to sign calls with.
+	AddCallKey(ctx context.Context, k domain.CallKey) error
 }

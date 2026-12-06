@@ -13,3 +13,11 @@ func TestChecker(t *testing.T) {
 
 	conformance.Run(t, conformance.Checker())
 }
+
+// TestCallSig runs spec/callsig against every signature fixture. It is the
+// reference the hub and the SDK sign and verify with.
+func TestCallSig(t *testing.T) {
+	t.Parallel()
+
+	conformance.Run(t, conformance.CallSig())
+}

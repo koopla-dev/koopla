@@ -151,6 +151,25 @@ export interface Hub {
   };
 }
 /**
+ * One public key the hub signs its calls to apps with (README §7).
+ */
+export interface CallKey {
+  /**
+   * whpk_ and the base64 of the 32-byte Ed25519 public key, as Standard Webhooks writes it.
+   */
+  publicKey: string;
+  createdAt: Timestamp;
+}
+/**
+ * GET /api/v1/call-keys: the keys the hub signs its calls with, newest first. Any app token or the operator may read them. A call verifies with any of them.
+ */
+export interface CallKeyList {
+  /**
+   * @minItems 1
+   */
+  keys: CallKey[];
+}
+/**
  * Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.
  */
 export interface HubMessage {

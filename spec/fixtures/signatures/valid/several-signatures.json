@@ -1,0 +1,13 @@
+{
+  "description": "webhook-signature may carry several signatures separated by spaces; one that verifies is enough, and versions other than v2a are skipped (§7).",
+  "secretKey": "whsk_AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "publicKeys": ["whpk_ebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ="],
+  "endpoint": "invoicer",
+  "now": 1796570415,
+  "headers": {
+    "webhook-id": "call_8f2k1",
+    "webhook-timestamp": "1796570415",
+    "webhook-signature": "v1,zxBxmEuz5MFO5pzSIAMZNJFrGpCPY7elXiJwzxmDqlo= v2a,FxkdEiJAMmn59jXlk00SVXZ6uclyJ8g3aXM9cz36Je9imLjNe6mRRm5pw2IS0B+8tljECwx6Sr1Nlkzkh0yNCQ== v2a,MTlFnxzTfXrCV6fYciyjD9HR9uq20Jv4qCoUz0iZQnVhBfqMl9Hl3ZAOx9DdZL8eKpGZGC5tWLXl+SwGYVAKDQ=="
+  },
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":\"call_8f2k1\",\"method\":\"create_invoice\",\"params\":{\"billTo\":\"ana@example.com\",\"amount\":129.9,\"currency\":\"EUR\"},\"meta\":{\"rule\":\"invoice-on-order\",\"event\":\"evt_01J8Z3\",\"attempt\":1}}"
+}

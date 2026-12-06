@@ -11,6 +11,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import {
+  sign,
+  verify,
+  VerifyCode,
+  type SignInput,
+  type VerifyResult,
+} from "./callsig.js";
 import { isObject, resolve } from "./jsonpointer.js";
 import { Code, type Problem } from "./problems.js";
 import { checkCall, checkManifest } from "./validate.js";
@@ -20,9 +27,23 @@ export type Awaitable<T> = T | PromiseLike<T>;
 /** Classifies a manifest change by README §6. */
 export type Verdict = "safe" | "breaking";
 
+/** A signed call as an app receives it, with the app's clock (README §7). */
+export interface SignedRequest {
+  /** The hub's public keys, `whpk_…`. */
+  readonly publicKeys: readonly string[];
+  /** The receiving app's id. */
+  readonly endpoint: string;
+  /** The request's headers, by name in the case the fixture writes it. */
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+  /** The app's clock, in seconds since the Unix epoch. */
+  readonly now: number;
+}
+
 /**
  * The code under test. Leave a member out for a kind the package does not
- * handle. Each returns the problems it finds: none to accept its input.
+ * handle. The checks return the problems they find: none to accept their
+ * input.
  */
 export interface Subject {
   /** Checks a parsed manifest. */
@@ -40,6 +61,10 @@ export interface Subject {
   ) => Awaitable<readonly Problem[]>;
   /** Classifies the change from one manifest version to the next. */
   readonly compare?: (before: unknown, after: unknown) => Awaitable<Verdict>;
+  /** Signs a call to an app and returns its `webhook-signature`. */
+  readonly sign?: (input: SignInput & { body: string }) => Awaitable<string>;
+  /** Verifies a signed call. */
+  readonly verify?: (request: SignedRequest) => Awaitable<VerifyResult>;
 }
 
 /** One fixture, named after its path under spec/fixtures. */
@@ -83,17 +108,36 @@ export const checker = {
 } as const satisfies Subject;
 
 /**
+ * The subject backed by `@koopla/spec/callsig`, for packages that sign or
+ * verify calls with it.
+ */
+export const callSig = {
+  sign: async (input: SignInput): Promise<string> =>
+    (await sign(input))["webhook-signature"],
+  verify: (request: SignedRequest): Promise<VerifyResult> => verify(request),
+} as const satisfies Subject;
+
+/**
  * Returns one case per fixture of the kinds the subject handles. Compat cases
  * run when the subject has manifest or compare: manifest checks that both
  * sides are valid, and compare that the verdict matches the folder. Payload
  * cases also check their manifest with manifest, when the subject has it.
+ * Valid signature cases run when the subject has sign or verify, and invalid
+ * ones when it has verify.
  *
  * @throws {ConformanceError} if the subject handles no kind, or the fixture
  *   tree breaks the layout of ADR-0004 §3.
  */
 export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
   const { manifest, call, payload, compare } = subject;
-  if (!manifest && !call && !payload && !compare) {
+  if (
+    !manifest &&
+    !call &&
+    !payload &&
+    !compare &&
+    !subject.sign &&
+    !subject.verify
+  ) {
     throw new ConformanceError("the subject handles no kind of fixture");
   }
   const files = listFixtures();
@@ -167,6 +211,13 @@ export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
       });
     }
   }
+  if (subject.sign || subject.verify) {
+    add("signatures/valid", (raw) => validSignature(raw, subject));
+  }
+  const verifier = subject.verify;
+  if (verifier) {
+    add("signatures/invalid", (raw) => invalidSignature(raw, verifier));
+  }
   return cases;
 }
 
@@ -176,6 +227,8 @@ const layout: ReadonlyMap<string, readonly string[]> = new Map([
   ["compat", ["breaking", "safe"]],
   ["manifests", ["valid", "invalid"]],
   ["payloads", ["valid", "invalid"]],
+  // Signed calls (README §7, ADR-0009 §8).
+  ["signatures", ["valid", "invalid"]],
 ]);
 
 const fixturesDir = join(
@@ -373,6 +426,116 @@ function majorMinor(manifest: unknown): [number, number] {
     fixture(`version ${JSON.stringify(version)} is not MAJOR.MINOR.PATCH`);
   }
   return [Number(match[1]), Number(match[2])];
+}
+
+/** Reads a signature case, with the members every case has and more. */
+function signedRequest(
+  raw: unknown,
+  ...more: string[]
+): { c: Case; request: SignedRequest } {
+  const c = fields(
+    raw,
+    "description",
+    "publicKeys",
+    "endpoint",
+    "now",
+    "headers",
+    "body",
+    ...more,
+  );
+  const { publicKeys, endpoint, now, headers, body } = c;
+  if (
+    !Array.isArray(publicKeys) ||
+    publicKeys.length === 0 ||
+    !publicKeys.every((k) => typeof k === "string") ||
+    typeof endpoint !== "string" ||
+    endpoint === "" ||
+    typeof now !== "number" ||
+    !Number.isSafeInteger(now) ||
+    !isObject(headers) ||
+    !Object.values(headers).every((v) => typeof v === "string") ||
+    typeof body !== "string"
+  ) {
+    fixture(
+      `"publicKeys" is a list of strings, "endpoint" a string, "now" an integer, "headers" an object of strings and "body" a string`,
+    );
+  }
+  return {
+    c,
+    request: {
+      publicKeys,
+      endpoint,
+      now,
+      headers: headers as Record<string, string>,
+      body,
+    },
+  };
+}
+
+function headerOf(request: SignedRequest, name: string): string {
+  const found = Object.entries(request.headers).find(
+    ([key]) => key.toLowerCase() === name,
+  );
+  return found?.[1] ?? "";
+}
+
+async function validSignature(raw: unknown, subject: Subject): Promise<void> {
+  const { c, request } = signedRequest(raw, "secretKey");
+  if (subject.verify) {
+    const result = await subject.verify(request);
+    if (!result.ok) {
+      fail(
+        `the subject refuses a valid fixture: ${result.code}: ${result.message}`,
+      );
+    }
+  }
+  if (subject.sign) {
+    const secretKey = c["secretKey"];
+    if (typeof secretKey !== "string") {
+      fixture(`"secretKey" must be a string`);
+    }
+    const got = await subject.sign({
+      secretKey,
+      endpoint: request.endpoint,
+      id: headerOf(request, "webhook-id"),
+      timestamp: Number(headerOf(request, "webhook-timestamp")),
+      body: request.body,
+    });
+    const sent = headerOf(request, "webhook-signature").split(" ");
+    if (!sent.includes(got)) {
+      fail(
+        `sign returns "${got}", which is not one of the fixture's signatures ${JSON.stringify(sent)}`,
+      );
+    }
+  }
+}
+
+const verifyCodes: readonly string[] = Object.values(VerifyCode);
+
+async function invalidSignature(
+  raw: unknown,
+  check: NonNullable<Subject["verify"]>,
+): Promise<void> {
+  const { c, request } = signedRequest(raw, "error");
+  const error = c["error"];
+  if (
+    !isObject(error) ||
+    Object.keys(error).length !== 1 ||
+    typeof error["code"] !== "string" ||
+    !verifyCodes.includes(error["code"])
+  ) {
+    fixture(`"error" has exactly "code", one of ${verifyCodes.join(", ")}`);
+  }
+  const want = error["code"];
+  const result = await check(request);
+  if (result.ok) {
+    fail(`the subject accepts an invalid fixture; want ${want}`);
+  }
+  if (result.code !== want) {
+    fail(
+      `the subject refuses with ${result.code}, want ${want}: ${result.message}`,
+    );
+  }
 }
 
 function accepts(problems: readonly Problem[]): void {

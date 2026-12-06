@@ -14,9 +14,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/koopla-dev/koopla/spec"
 	"github.com/koopla-dev/koopla/spec/internal/jsonpointer"
@@ -29,7 +31,8 @@ import (
 //
 // Manifest, Call and Payload return nil to accept their input and an error to
 // refuse it. The error must be, or wrap, a *validate.InvalidError, whose
-// problems the runner compares with the fixture's expected error.
+// problems the runner compares with the fixture's expected error. Verify
+// refuses with an error that is, or wraps, a *callsig.VerifyError.
 type Subject struct {
 	// Manifest checks a manifest.
 	Manifest func(doc []byte) error
@@ -40,6 +43,13 @@ type Subject struct {
 	Payload func(manifest []byte, schema string, value []byte) error
 	// Compare classifies the change from one manifest version to the next.
 	Compare func(before, after []byte) (Verdict, error)
+	// Sign signs a call to an app (README §7): it returns the
+	// webhook-signature for a "whsk_" secret key, the app id as endpoint,
+	// the call id, the timestamp and the body.
+	Sign func(secretKey, endpoint, id string, timestamp time.Time, body []byte) (string, error)
+	// Verify checks a call's signature headers and body for an app, against
+	// the hub's "whpk_" public keys, on the app's clock.
+	Verify func(publicKeys []string, endpoint string, headers http.Header, body []byte, now time.Time) error
 }
 
 // Verdict classifies a manifest change by README §6.
@@ -57,11 +67,14 @@ const (
 //
 // Compat cases run when s has Manifest or Compare: Manifest checks that both
 // sides are valid, and Compare that the verdict matches the folder. Payload
-// cases also check their manifest with Manifest, when s has it.
+// cases also check their manifest with Manifest, when s has it. Valid
+// signature cases run when s has Sign or Verify, and invalid ones when it has
+// Verify.
 func Run(t *testing.T, s Subject) {
 	t.Helper()
 
-	if s.Manifest == nil && s.Call == nil && s.Payload == nil && s.Compare == nil {
+	if s.Manifest == nil && s.Call == nil && s.Payload == nil && s.Compare == nil &&
+		s.Sign == nil && s.Verify == nil {
 		t.Fatal("conformance: the subject handles no kind of fixture")
 	}
 	files, err := listFixtures(spec.Fixtures)
@@ -83,6 +96,8 @@ func Run(t *testing.T, s Subject) {
 		{"payloads/invalid", s.Payload != nil, r.invalidPayload},
 		{"compat/breaking", s.Manifest != nil || s.Compare != nil, r.compat(Breaking)},
 		{"compat/safe", s.Manifest != nil || s.Compare != nil, r.compat(Safe)},
+		{"signatures/valid", s.Sign != nil || s.Verify != nil, r.validSignature},
+		{"signatures/invalid", s.Verify != nil, r.invalidSignature},
 	}
 	for _, c := range cases {
 		if !c.when {

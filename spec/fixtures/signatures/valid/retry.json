@@ -1,0 +1,13 @@
+{
+  "description": "A retry keeps the call's id as webhook-id and is signed again with its own timestamp (§7).",
+  "secretKey": "whsk_AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "publicKeys": ["whpk_ebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ="],
+  "endpoint": "invoicer",
+  "now": 1796570445,
+  "headers": {
+    "webhook-id": "call_8f2k1",
+    "webhook-timestamp": "1796570445",
+    "webhook-signature": "v2a,eWcqKsWWBTZ/qDNZgd07T8PReDpgTZ39dESsNO5mEC9GAP9UPO3qdbiUshwp5rqZFdaEvCkm40xysifNMvEuDw=="
+  },
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":\"call_8f2k1\",\"method\":\"create_invoice\",\"params\":{\"billTo\":\"ana@example.com\",\"amount\":129.9,\"currency\":\"EUR\"},\"meta\":{\"rule\":\"invoice-on-order\",\"event\":\"evt_01J8Z3\",\"attempt\":2}}"
+}

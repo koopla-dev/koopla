@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-06
-- **Issue:** BORG-395. §8 is built in BORG-444.
+- **Issue:** BORG-395. §8 was built in BORG-444.
 
 ## Context
 
@@ -350,7 +350,14 @@ webhook-signature: v2a,kG9X…==
   - Both are tested against new fixtures in `spec/fixtures/signatures/`, valid and invalid.
   - A test in `spec` also verifies one fixture with the official `standardwebhooks` npm package, as a dev dependency. That keeps the claim "Standard Webhooks compatible" true, and lets an app without the SDK use any Standard Webhooks library.
 - **Rotation** is not in P1. It can be added without breaking anything: the list can hold several keys, and a request can carry several signatures, separated by spaces.
-- **Until BORG-444 lands, the hub's calls are unsigned.** Nothing serves actions before BORG-398, and BORG-398 waits for BORG-444.
+- **As built in BORG-444:**
+  - `call_keys` (migration `0004`) holds the `whsk_` text of the key and its creation time. The store returns keys newest first, and `EnsureCallKey` signs with the newest.
+  - `core.Access.CallKeys(ctx, who)` returns only the public halves (`domain.PublicCallKey`). Its check is `Principal.RequireCredential`: any app or the operator, with no scope, because an app needs the keys to serve any action. `CallKeyList` in `hub-api.schema.json` always has at least one key.
+  - `jsonrpc.Options` gets `Key` and `Now`. The adapter signs after it builds and checks the body, with the request's app id as the endpoint id, and `Send` without a key is an error, not an outcome.
+  - A failed check has one of five codes, which spec §7 lists and the fixtures name: `missing_header`, `invalid_timestamp`, `timestamp_too_old`, `timestamp_too_new` and `no_matching_signature`. Go returns a `*callsig.VerifyError`; TypeScript returns `{ ok: false, code }`, as `checkCall` returns problems rather than throwing.
+  - `webhook-timestamp` must be decimal digits with no sign and no leading zero. That is stricter than the `standardwebhooks` npm package, which reads `+1796570415` or `1796570415.5` with `parseInt`, so those cases are unit tests and not shared fixtures. The hub never sends them.
+  - TypeScript uses Web Crypto (`crypto.subtle`), not `node:crypto`, so apps on edge runtimes can verify too.
+  - The fixtures were signed with the official `standardwebhooks` package, and a test in `spec` checks every one with it.
 
 ### 9. Conformance
 
@@ -360,7 +367,7 @@ In the implementation PR, the hub's conformance subjects for calls and payloads 
 - **Call.**
   - A fixture without a `method` member is served by an `httptest` app as its answer, and goes through the adapter's real `Send`. The call's id is the fixture's `id` when that is a string. A valid result or error must come back as an `Answer`, and an invalid one as a `*BadResponseError` that unwraps to its problems.
   - A fixture with a `method` member is a request. The hub only writes requests and never reads one, so these stay on the checker for good. That isn't a stand-in, so it has no marker. The adapter's own tests rebuild each valid request fixture from its fields and compare the bytes it sends.
-- BORG-444 adds a `signatures` kind to both runners.
+- **Signatures** (BORG-444). Both runners have a `signatures` kind, with `Sign` and `Verify` subjects. `spec/callsig` and `@koopla/spec/callsig` run against it as the reference. The hub's subject is `Sign` only, since the hub never verifies: each valid case's body is rebuilt as a `CallRequest` and sent through the adapter's real `Send` with the case's key and clock, and the body, `webhook-id` and `webhook-timestamp` it sends must equal the case's.
 
 ### 10. Tests
 

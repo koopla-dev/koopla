@@ -138,3 +138,19 @@ func wantForbidden(t *testing.T, call string, err error, want domain.ForbiddenEr
 		t.Errorf("%s: ForbiddenError = %+v, want %+v", call, *forbidden, want)
 	}
 }
+
+func TestPrincipalRequireCredential(t *testing.T) {
+	t.Parallel()
+
+	for name, p := range map[string]domain.Principal{
+		"the operator":      {Kind: domain.PrincipalOperator},
+		"an app, no scopes": {Kind: domain.PrincipalApp, App: "shop"},
+	} {
+		if err := p.RequireCredential(); err != nil {
+			t.Errorf("%s: RequireCredential = %v, want nil", name, err)
+		}
+	}
+	if err := (domain.Principal{}).RequireCredential(); !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Errorf("the zero principal: RequireCredential = %v, want ErrUnauthenticated", err)
+	}
+}

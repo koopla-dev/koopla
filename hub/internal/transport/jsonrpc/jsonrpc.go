@@ -5,6 +5,10 @@
 // It checks only the protocol: the request and the response against
 // call.schema.json, the HTTP status, the response's id and size. Whether the
 // params and the result match the app's manifest is core's job.
+//
+// It signs every request with the hub's call key, as README §7
+// "Authentication" describes (ADR-0009 §8), so the app can tell the call
+// came from its hub.
 package jsonrpc
 
 import (
@@ -25,6 +29,7 @@ import (
 	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
+	"github.com/koopla-dev/koopla/spec/callsig"
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
@@ -39,6 +44,11 @@ type Options struct {
 	// AllowHTTP lets the hub call http:// URLs on any host. Without it,
 	// http:// works only for loopback hosts (koopla-hub --allow-http-apps).
 	AllowHTTP bool
+	// Key is the hub's call key, which signs every request. Send fails
+	// without one.
+	Key callsig.SecretKey
+	// Now is the clock each attempt is signed at. Nil means time.Now.
+	Now func() time.Time
 }
 
 // Caller sends calls to "http" apps. It is safe for concurrent use, and
@@ -46,6 +56,8 @@ type Options struct {
 type Caller struct {
 	allowHTTP bool
 	userAgent string
+	key       callsig.SecretKey
+	now       func() time.Time
 	// public calls https:// apps, and http:// apps when AllowHTTP is set.
 	public *http.Client
 	// loopback calls http:// apps on loopback hosts.
@@ -58,9 +70,15 @@ func New(opts Options) *Caller {
 }
 
 func newCaller(opts Options, resolver *net.Resolver) *Caller {
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
 	return &Caller{
 		allowHTTP: opts.AllowHTTP,
 		userAgent: "koopla-hub/" + opts.Version,
+		key:       opts.Key,
+		now:       now,
 		public:    newClient(resolver, publicAddr),
 		loopback:  newClient(resolver, netip.Addr.IsLoopback),
 	}
@@ -106,10 +124,10 @@ func publicAddr(a netip.Addr) bool {
 		!a.IsMulticast() && !a.IsUnspecified()
 }
 
-// Send posts one attempt of a call to the app's URL and returns its answer.
-// It implements core.Caller: see there for what each error means. A request
-// the hub builds that breaks call.schema.json is a bug in the hub, and comes
-// back as a plain error.
+// Send signs one attempt of a call and posts it to the app's URL, and
+// returns its answer. It implements core.Caller: see there for what each
+// error means. A request the hub builds that breaks call.schema.json, or
+// that it can't sign, is a bug in the hub, and comes back as a plain error.
 func (c *Caller) Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error) {
 	if to.Kind != domain.TransportHTTP {
 		return domain.Answer{}, fmt.Errorf("jsonrpc: the transport %q is not http", to.Kind)
@@ -122,9 +140,18 @@ func (c *Caller) Send(ctx context.Context, to domain.Transport, req domain.CallR
 	if err != nil {
 		return domain.Answer{}, err
 	}
+	// The app id is the endpoint id, so a call signed for one app fails at
+	// another. Each attempt is signed again, at its own time.
+	signed, err := callsig.Sign(c.key, string(req.App), string(req.ID), c.now(), body)
+	if err != nil {
+		return domain.Answer{}, fmt.Errorf("jsonrpc: sign the request: %w", err)
+	}
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, to.URL, bytes.NewReader(body))
 	if err != nil {
 		return domain.Answer{}, fmt.Errorf("jsonrpc: %w", err)
+	}
+	for name, values := range signed {
+		httpReq.Header[name] = values
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")

@@ -132,6 +132,57 @@ func (a *Access) EnsureOperator(ctx context.Context) (secret string, created boo
 	return s, true, nil
 }
 
+// EnsureCallKey returns the key the hub signs its calls to apps with, and
+// creates it the first time the hub starts (ADR-0009 §8). With several keys
+// it returns the newest.
+func (a *Access) EnsureCallKey(ctx context.Context) (domain.CallKey, error) {
+	var seed [domain.CallKeySeedBytes]byte
+	if err := a.read(seed[:]); err != nil {
+		return domain.CallKey{}, err
+	}
+	created := domain.NewCallKey(seed, a.now())
+	var out domain.CallKey
+	err := a.store.Update(ctx, func(tx Tx) error {
+		keys, err := tx.CallKeys(ctx)
+		if err != nil {
+			return err
+		}
+		if len(keys) > 0 {
+			out = keys[0]
+			return nil
+		}
+		out = created
+		return tx.AddCallKey(ctx, created)
+	})
+	if err != nil {
+		return domain.CallKey{}, err
+	}
+	return out, nil
+}
+
+// CallKeys returns the public keys the hub signs its calls with, newest
+// first. Any app and the operator may read them, so an app can verify the
+// calls it receives (ADR-0009 §8).
+func (a *Access) CallKeys(ctx context.Context, who domain.Principal) ([]domain.PublicCallKey, error) {
+	if err := who.RequireCredential(); err != nil {
+		return nil, err
+	}
+	var keys []domain.CallKey
+	err := a.store.View(ctx, func(tx ReadTx) error {
+		var err error
+		keys, err = tx.CallKeys(ctx)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.PublicCallKey, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, k.Public())
+	}
+	return out, nil
+}
+
 // ResetOperator revokes the operator token and every session, and returns
 // a new operator token. It is how an operator who lost the token gets back
 // in (ADR-0007 §3).

@@ -290,6 +290,37 @@
         }
       }
     },
+    "CallKey": {
+      "description": "One public key the hub signs its calls to apps with (README §7).",
+      "type": "object",
+      "required": ["publicKey", "createdAt"],
+      "additionalProperties": false,
+      "properties": {
+        "publicKey": {
+          "description": "whpk_ and the base64 of the 32-byte Ed25519 public key, as Standard Webhooks writes it.",
+          "type": "string",
+          "pattern": "^whpk_[A-Za-z0-9+/]{43}=$"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "CallKeyList": {
+      "description": "GET /api/v1/call-keys: the keys the hub signs its calls with, newest first. Any app token or the operator may read them. A call verifies with any of them.",
+      "type": "object",
+      "required": ["keys"],
+      "additionalProperties": false,
+      "properties": {
+        "keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/CallKey"
+          }
+        }
+      }
+    },
     "Topic": {
       "description": "A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.",
       "enum": ["apps"]

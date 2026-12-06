@@ -138,7 +138,7 @@ func newE2E(t *testing.T, a *app) *e2e {
 	if _, err := access.Pair(ctx, code.Code, []byte(manifest)); err != nil {
 		t.Fatalf("Pair: %v", err)
 	}
-	callers := map[domain.TransportKind]core.Caller{domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: "test"})}
+	callers := map[domain.TransportKind]core.Caller{domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: "test", Key: hubKey})}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return &e2e{store: store, calls: core.NewCalls(store, callers, now, rand.Reader, log), operator: operator}
 }

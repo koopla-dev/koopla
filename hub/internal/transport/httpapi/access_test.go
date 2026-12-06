@@ -180,6 +180,9 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 	notes := string(fixture(t, "manifests/valid/minimal.json"))
 	code, codeID := e.createCode(t)
 	app := e.pair(t, code, notes).Secret
+	if _, err := e.access.EnsureCallKey(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 
 	operatorOnly := []request{
 		get("/api/v1/apps"),
@@ -195,6 +198,7 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 	others := []request{
 		post("/api/v1/manifests", notes),
 		post("/api/v1/apps/notes/heartbeat", ""),
+		get("/api/v1/call-keys"),
 		{method: http.MethodDelete, path: "/api/v1/session"},
 		get("/api/v1/nope"),
 	}
@@ -217,8 +221,9 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 			t.Errorf("%s %s with an app token: %d %s, want 403 forbidden", r.method, r.path, rec.Code, rec.Body)
 		}
 	}
-	// The app's own writes work with its token.
-	for _, r := range others[:2] {
+	// The app's own writes, and reading the hub's call keys, work with its
+	// token.
+	for _, r := range others[:3] {
 		if rec := e.do(r.as(app)); rec.Code >= 300 {
 			t.Errorf("%s %s with the app's token: %d %s", r.method, r.path, rec.Code, rec.Body)
 		}

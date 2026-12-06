@@ -250,20 +250,59 @@ The same call would fail again after -32700, -32600, -32601 or -32602, so the hu
 
 Over HTTPS, the hub sends each request as an HTTP `POST` to the app's `transport.url`, with `Content-Type: application/json`. The app answers with status `200` and the response as a JSON body of at most 1 MiB. Any other status means the app didn't take the call. The hub doesn't follow redirects.
 
-MCP apps are called through MCP's own `tools/call`, not through these messages. A later draft adds how the messages travel over WebSocket, and how an app checks that a call came from the hub.
+MCP apps are called through MCP's own `tools/call`, not through these messages. A later draft adds how the messages travel over WebSocket.
+
+### Authentication
+
+Over HTTPS, the hub signs every request, so an app can tell that a call came from its hub and not from someone who found its URL. Signatures follow [Standard Webhooks 1.0.0](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) with its asymmetric `v2a` scheme (Ed25519), so any Standard Webhooks library can check them.
+
+```http
+POST /koopla HTTP/1.1
+Content-Type: application/json
+webhook-id: call_8f2k1
+webhook-timestamp: 1796570415
+webhook-signature: v2a,MTlFnxzTfXrCV6fYciyjD9HR9uq20Jv4qCoUz0iZQnVhBfqMl9Hl3ZAOx9DdZL8eKpGZGC5tWLXl+SwGYVAKDQ==
+
+{"jsonrpc":"2.0","id":"call_8f2k1","method":"create_invoice",…}
+```
+
+- `webhook-id` is the call's `id`.
+- `webhook-timestamp` is when the hub signed this attempt, in whole seconds since the Unix epoch, as decimal digits with no sign and no leading zero. The hub signs each attempt again, with a new timestamp.
+- `webhook-signature` is `v2a,` and the base64 of a 64-byte Ed25519 signature. It may hold several signatures, separated by spaces.
+- The hub signs the SHA-256 of `<app id>.<webhook-id>.<webhook-timestamp>.<body>`. The app id is the receiving app's `app`, which Standard Webhooks calls the endpoint id, so a call signed for one app fails at another. The body is the bytes sent.
+- The hub's public keys are `whpk_` and the base64 of 32 bytes. An app reads them from `GET /api/v1/call-keys` with its own token ([§8](#8-the-hubs-api)).
+
+An app that receives a call over HTTPS:
+
+- **MUST** check the signature against the body exactly as received, before it parses it, and accept a signature that verifies with any of the hub's keys.
+- **MUST** reject a timestamp more than 5 minutes from its own clock, in either direction.
+- **MUST** answer `401` without running the action when the check fails.
+- **SHOULD** fetch the keys again when none verifies, at most once a minute.
+- **SHOULD** treat an `id` and `meta.attempt` it has already run as a replay, and not run it again.
+
+The fixtures in [`fixtures/signatures/`](fixtures/README.md#signatures) name why a check fails:
+
+| Code                    | The request                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `missing_header`        | has no `webhook-id`, `webhook-timestamp` or `webhook-signature`, or one of them is empty         |
+| `invalid_timestamp`     | has a `webhook-timestamp` that is not decimal digits with no sign and no leading zero            |
+| `timestamp_too_old`     | was signed more than 5 minutes before the app's clock                                            |
+| `timestamp_too_new`     | was signed more than 5 minutes after the app's clock                                             |
+| `no_matching_signature` | has no `v2a` signature that verifies with any of the hub's keys, for this app, id, time and body |
 
 ## 8. The hub's API
 
 A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, such as its dashboard and the `koopla` CLI. It is JSON, and every error is an RFC 9457 problem with a stable `code`. [`hub-api.schema.json`](hub-api.schema.json) defines each body under `$defs`:
 
-| Definition                                          | Body of                                            |
-| --------------------------------------------------- | -------------------------------------------------- |
-| `ManifestSummary`                                   | `POST /api/v1/manifests`                           |
-| `AppList`, `App`                                    | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`       |
-| `ManifestList`, `ManifestDetail`                    | `GET /api/v1/apps/{app}/manifests[/{version}]`     |
-| `Hub`                                               | `GET /api/v1/hub`: the hub's name, version, health |
-| `StreamMessage` (`HubMessage`, `InvalidateMessage`) | each `data:` line of `GET /api/v1/stream`          |
-| `Problem`                                           | every error                                        |
+| Definition                                          | Body of                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `ManifestSummary`                                   | `POST /api/v1/manifests`                                                        |
+| `AppList`, `App`                                    | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`                                    |
+| `ManifestList`, `ManifestDetail`                    | `GET /api/v1/apps/{app}/manifests[/{version}]`                                  |
+| `Hub`                                               | `GET /api/v1/hub`: the hub's name, version, health                              |
+| `CallKeyList`                                       | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication)) |
+| `StreamMessage` (`HubMessage`, `InvalidateMessage`) | each `data:` line of `GET /api/v1/stream`                                       |
+| `Problem`                                           | every error                                                                     |
 
 `GET /api/v1/stream` is a Server-Sent Events stream that says what changed, never the data itself. It sends a `hub` message first on every connection and again whenever the hub's health changes. After a change that alters what a list endpoint returns, it sends `invalidate` with the changed collections, its `topics`. The stream keeps no backlog, so a client refetches what it shows on every `hub` message. Clients **MUST** ignore message types and topics they don't know: new ones are added without a new version.
 

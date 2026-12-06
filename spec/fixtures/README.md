@@ -4,12 +4,13 @@ Shared fixtures that every Koopla implementation tests against: the hub in Go, a
 
 ## Folders
 
-| Folder                                 | Holds                                                                                      | Checked against                                                              |
-| -------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `manifests/valid`, `manifests/invalid` | manifests                                                                                  | [`manifest.schema.json`](../manifest.schema.json) and §5                     |
-| `calls/valid`, `calls/invalid`         | JSON-RPC requests, results and errors                                                      | [`call.schema.json`](../call.schema.json)                                    |
-| `payloads/valid`, `payloads/invalid`   | values for one of a manifest's schemas: an action's input or output, or an event's payload | that manifest's schemas                                                      |
-| `compat/breaking`, `compat/safe`       | pairs of manifest versions, labelled by their folder                                       | the compatibility rules in [§6](../README.md#6-versioning-and-compatibility) |
+| Folder                                   | Holds                                                                                      | Checked against                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `manifests/valid`, `manifests/invalid`   | manifests                                                                                  | [`manifest.schema.json`](../manifest.schema.json) and §5                     |
+| `calls/valid`, `calls/invalid`           | JSON-RPC requests, results and errors                                                      | [`call.schema.json`](../call.schema.json)                                    |
+| `payloads/valid`, `payloads/invalid`     | values for one of a manifest's schemas: an action's input or output, or an event's payload | that manifest's schemas                                                      |
+| `compat/breaking`, `compat/safe`         | pairs of manifest versions, labelled by their folder                                       | the compatibility rules in [§6](../README.md#6-versioning-and-compatibility) |
+| `signatures/valid`, `signatures/invalid` | signed calls as an app receives them                                                       | the authentication rules in [§7](../README.md#authentication)                |
 
 Every file is `*.json`, apart from this README. No folder is empty, and there are no other folders. Rules and event messages get folders when the spec defines their schemas.
 
@@ -96,11 +97,43 @@ A file in `compat/breaking/` or `compat/safe/` is one change from one manifest v
 - `description` starts with the §6 row the pair covers. Every row has at least one pair.
 - `after.version` bumps the major version in `breaking/` and the minor version in `safe/`.
 
+## Signatures
+
+A file in `signatures/valid/` or `signatures/invalid/` is one call as an app receives it over HTTPS, with the app's clock:
+
+```json
+{
+  "description": "The signature covers the app id, so a call signed for invoicer fails at shop (§7).",
+  "error": { "code": "no_matching_signature" },
+  "publicKeys": ["whpk_ebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ="],
+  "endpoint": "shop",
+  "now": 1796570415,
+  "headers": {
+    "webhook-id": "call_8f2k1",
+    "webhook-timestamp": "1796570415",
+    "webhook-signature": "v2a,MTlFnxzTfXrCV6fYciyjD9HR9uq20Jv4qCoUz0iZQnVhBfqMl9Hl3ZAOx9DdZL8eKpGZGC5tWLXl+SwGYVAKDQ=="
+  },
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":\"call_8f2k1\",…}"
+}
+```
+
+- `publicKeys`: the hub's keys, as `GET /api/v1/call-keys` lists them.
+- `endpoint`: the id of the app that received the call.
+- `now`: the app's clock, in seconds since the Unix epoch.
+- `headers`: the request's headers, by name. Names are case-insensitive, and a case may write them in any case.
+- `body`: the request's body, a string sent as its UTF-8 bytes.
+- A valid case adds `secretKey`, the `whsk_` key it was signed with, so an implementation can also check that it signs the same: Ed25519 signatures are deterministic.
+- An invalid case adds `error`, with only a `code` from the table in [§7](../README.md#authentication). Apart from the change its description names, it is a valid case.
+
+The keys are made up for the fixtures, and the signatures were made with the official [`standardwebhooks`](https://www.npmjs.com/package/standardwebhooks) library. `spec/test/callsig.test.ts` checks every case with that library too. To add a case, sign it with the key from any valid case, using `WebhookAsymmetricSigner` from `standardwebhooks` or `spec/callsig`.
+
 ## How an implementation passes
 
 - **Valid document or payload:** no problems.
 - **Invalid document or payload:** it refuses the input, and one of the problems it reports has the expected `code` and `at`. Other problems may come with it, because a value that matches no branch of a `oneOf` fails in every branch.
 - **Compatibility pair:** it classifies the change as the folder says.
+- **Valid signature:** it verifies the call, and signing the case's id, timestamp and body with `secretKey` gives one of the signatures in `webhook-signature`.
+- **Invalid signature:** it refuses the call with the expected `code`.
 
 An implementation reports one problem per failing JSON Schema keyword:
 
@@ -110,4 +143,4 @@ An implementation reports one problem per failing JSON Schema keyword:
 
 The payload cases against `manifests/valid/forms.json` cover each of these rules.
 
-The runners in `spec/conformance` (Go) and `@koopla/spec/conformance` (TypeScript) do all of this. The hub, the SDK and the CLI each run them in CI with `make conformance`.
+The runners in `spec/conformance` (Go) and `@koopla/spec/conformance` (TypeScript) do all of this. The hub, the SDK and the CLI each run them in CI with `make conformance`. Signatures run against `spec/callsig` and `@koopla/spec/callsig`, which the hub and the SDK use.

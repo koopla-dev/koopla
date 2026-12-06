@@ -1,0 +1,13 @@
+{
+  "description": "The body is signed as the UTF-8 bytes sent, so characters outside ASCII verify too (§7).",
+  "secretKey": "whsk_AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "publicKeys": ["whpk_ebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ="],
+  "endpoint": "invoicer",
+  "now": 1796570415,
+  "headers": {
+    "webhook-id": "call_8f2k1",
+    "webhook-timestamp": "1796570415",
+    "webhook-signature": "v2a,eEXoFozxGpFPImr+uAn2zkOnmcKSIP8//oKq3W3bnL+wn8w5aVn+94jzVZGNaJRCdOrREO2VpGDjzWz9bEyMBA=="
+  },
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":\"call_8f2k1\",\"method\":\"create_invoice\",\"params\":{\"billTo\":\"zoë@exämple.com\",\"amount\":129.9,\"currency\":\"EUR\"},\"meta\":{\"rule\":\"invoice-on-order\",\"event\":\"evt_01J8Z3\",\"attempt\":1}}"
+}
