@@ -199,10 +199,18 @@ func (w writeTx) AddEvent(ctx context.Context, e domain.EventRecord, ds []domain
 }
 
 func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error) {
+	// The hold and the one-probe rule of dueQuery hold here too, in the
+	// write: the caller's read of DueDeliveries may be older than another
+	// claim, or than its app becoming unreachable (ADR-0013 §7).
 	res, err := w.tx.ExecContext(ctx,
-		`UPDATE deliveries SET state = 'sending', attempts = ?, due_at = NULL
-		 WHERE call = ? AND state = 'pending' AND attempts = ?`,
-		attempt, string(call), attempt-1)
+		`UPDATE deliveries SET state = 'sending', attempts = :attempt, due_at = NULL
+		 WHERE call = :call AND state = 'pending' AND attempts = :attempt - 1
+		   AND (
+		     EXISTS (SELECT 1 FROM apps a WHERE a.app = deliveries.app
+		             AND (a.unreached_at IS NULL OR a.unreached_at <= a.last_seen_at))
+		     OR (:attempt = 1 AND NOT EXISTS (
+		       SELECT 1 FROM deliveries s WHERE s.app = deliveries.app AND s.state = 'sending')))`,
+		sql.Named("attempt", attempt), sql.Named("call", string(call)))
 	if err != nil {
 		return false, fmt.Errorf("sqlite: claim attempt %d of %s: %w", attempt, call, err)
 	}

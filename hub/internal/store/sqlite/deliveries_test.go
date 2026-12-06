@@ -244,6 +244,32 @@ func TestDeliveryMoves(t *testing.T) {
 	h.claim(t, d.Call, 4, false)
 }
 
+// TestClaimKeepsTheHold: a claim checks the hold and the one-probe rule
+// again, in the write, so a dispatcher that read DueDeliveries before
+// another claim, or before its app became unreachable, can't break them
+// (ADR-0013 §5, §7).
+func TestClaimKeepsTheHold(t *testing.T) {
+	t.Parallel()
+	h := newDeliveriesHub(t)
+
+	// A reachable app: any number of first attempts and retries at once.
+	h.claim(t, h.pending(t, "up", 0, t0).Call, 1, true)
+	h.claim(t, h.pending(t, "up", 0, t0).Call, 1, true)
+	h.claim(t, h.pending(t, "up", 1, t0).Call, 2, true)
+
+	// An unreachable app: one first attempt at a time, and no retries.
+	retry := h.pending(t, "down", 1, t0)
+	probe, second := h.pending(t, "down", 0, t0), h.pending(t, "down", 0, t0)
+	h.claim(t, retry.Call, 2, false)
+	h.claim(t, second.Call, 1, true) // any first attempt may be the probe
+	h.claim(t, probe.Call, 1, false) // but only one at a time
+	for _, d := range []domain.Delivery{retry, probe} {
+		if got := h.delivery(t, d); got.State != domain.DeliveryPending || got.Attempts != d.Attempts {
+			t.Errorf("unclaimed delivery = %s at %d, want pending at %d", got.State, got.Attempts, d.Attempts)
+		}
+	}
+}
+
 func TestSendingDeliveries(t *testing.T) {
 	t.Parallel()
 	h := newDeliveriesHub(t)

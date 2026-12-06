@@ -122,7 +122,10 @@ type Tx interface {
 	// else moved it (ADR-0013 §7).
 	//
 	// ClaimDelivery moves the delivery that makes call from pending at
-	// attempt−1 to sending at attempt.
+	// attempt−1 to sending at attempt. While the delivery's app is
+	// unreachable it claims only a first attempt, and only when none of the
+	// app's deliveries is sending: the hold and the one probe of
+	// DueDeliveries, checked again in the write (ADR-0013 §5).
 	ClaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error)
 	// UnclaimDelivery undoes a claim when nothing was sent: from sending at
 	// attempt back to pending at attempt−1, due at dueAt.
