@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/rules-invalid",
+  "title": "The rules are invalid",
+  "status": 422,
+  "detail": "The rule set has 1 problem. Nothing was applied.",
+  "code": "rules_invalid",
+  "problems": [
+    {
+      "code": "source_not_found",
+      "at": "/rules/0/rule/map/billTo",
+      "message": "the event's payload declares no field customer.emial"
+    }
+  ]
+}

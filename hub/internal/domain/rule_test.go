@@ -92,6 +92,48 @@ func TestParseRuleRefuses(t *testing.T) {
 	}
 }
 
+func TestParseRuleSetRequest(t *testing.T) {
+	t.Parallel()
+
+	got, err := domain.ParseRuleSetRequest([]byte(`{"commit": "main@4f2a91c", "basedOn": 7,
+		"rules": [{"source": "rules/a.yaml", "rule": {"rule": "a"}}]}`))
+	if err != nil {
+		t.Fatalf("ParseRuleSetRequest: %v", err)
+	}
+	want := domain.RuleSetRequest{
+		Commit: "main@4f2a91c", BasedOn: 7,
+		Rules: []domain.RuleSource{{Source: "rules/a.yaml", Document: []byte(`{"rule": "a"}`)}},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("ParseRuleSetRequest (-want +got):\n%s", diff)
+	}
+	if got, err := domain.ParseRuleSetRequest([]byte(`{"rules": []}`)); err != nil || got.BasedOn != 0 {
+		t.Errorf("no basedOn: got %+v, %v; want 0", got, err)
+	}
+
+	_, err = domain.ParseRuleSetRequest([]byte(`{"commit": "` + strings.Repeat("c", 101) + `",
+		"rules": [{"source": "", "rule": {}}, {"rule": {}}]}`))
+	var invalid *domain.InvalidRulesError
+	if !errors.As(err, &invalid) {
+		t.Fatalf("got %v, want an *InvalidRulesError", err)
+	}
+	var at []string
+	for _, p := range invalid.Problems {
+		at = append(at, p.At)
+	}
+	if diff := cmp.Diff([]string{"/commit", "/rules/0/source", "/rules/1"}, at); diff != "" {
+		t.Errorf("problems (-want +got):\n%s", diff)
+	}
+	for _, doc := range []string{`{"basedOn": 1}`, `{"rules": [], "extra": 1}`} {
+		if _, err := domain.ParseRuleSetRequest([]byte(doc)); !errors.As(err, &invalid) {
+			t.Errorf("%s: got %v, want an *InvalidRulesError", doc, err)
+		}
+	}
+	if _, err := domain.ParseRuleSetRequest([]byte(`{`)); !errors.Is(err, domain.ErrRulesNotJSON) || !errors.Is(err, validate.ErrNotJSON) {
+		t.Errorf("not JSON: got %v, want ErrRulesNotJSON", err)
+	}
+}
+
 func TestParseRuleSet(t *testing.T) {
 	t.Parallel()
 
@@ -99,10 +141,9 @@ func TestParseRuleSet(t *testing.T) {
 		return []byte(`{"rule": "` + id + `", "on": "shop.order.paid", "call": "monitor.record"}`)
 	}
 	_, err := domain.ParseRuleSet(domain.RuleSetRequest{
-		Commit: strings.Repeat("c", 101),
 		Rules: []domain.RuleSource{
 			{Source: "a.yaml", Document: rule("a")},
-			{Source: "", Document: rule("b")},
+			{Source: "b.yaml", Document: rule("b")},
 			{Source: "c.yaml", Document: rule("a")},
 			{Source: "d.yaml", Document: []byte(`{"rule": "d"}`)},
 		},
@@ -115,7 +156,7 @@ func TestParseRuleSet(t *testing.T) {
 	for _, p := range invalid.Problems {
 		got = append(got, string(p.Code)+" "+p.At)
 	}
-	want := []string{"schema /commit", "schema /rules/1/source", "rule_duplicate /rules/2/rule/rule", "schema /rules/3/rule"}
+	want := []string{"rule_duplicate /rules/2/rule/rule", "schema /rules/3/rule"}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("problems (-want +got):\n%s", diff)
 	}
@@ -184,7 +225,7 @@ func TestCheckRule(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CheckRule: %v", err)
 	}
-	if got.From.String() != "4.0.1" || got.To.String() != "1.2.0" || len(got.Fields) != 3 {
+	if got.From.String() != "shop@4.0.1" || got.To.String() != "invoicer@1.2.0" || len(got.Fields) != 3 {
 		t.Errorf("CheckRule = %+v", got)
 	}
 

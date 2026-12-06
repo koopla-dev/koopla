@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
+	"github.com/koopla-dev/koopla/spec/validate"
 )
 
 // problem is an RFC 9457 problem details object with the API's extension
@@ -22,6 +23,8 @@ type problem struct {
 	App      string        `json:"app,omitempty"`
 	Version  string        `json:"version,omitempty"`
 	Scope    string        `json:"scope,omitempty"`
+	ID       string        `json:"id,omitempty"`
+	Revision *int          `json:"revision,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
 
 	// retryAfter is sent as the Retry-After header, in whole seconds.
@@ -62,6 +65,9 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := accessProblem(err); ok {
 		return p, true
 	}
+	if p, ok := rulesProblem(err); ok {
+		return p, true
+	}
 	var (
 		invalid  *domain.InvalidManifestError
 		conflict *domain.VersionConflictError
@@ -70,7 +76,7 @@ func problemFor(err error) (p problem, known bool) {
 	switch {
 	case errors.As(err, &invalid):
 		return problemManifestInvalid(invalid), true
-	case errors.Is(err, domain.ErrNotJSON):
+	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON):
 		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",
@@ -152,6 +158,58 @@ func accessProblem(err error) (problem, bool) {
 	}
 }
 
+// rulesProblem maps the errors of events and rules (ADR-0010 §9).
+func rulesProblem(err error) (problem, bool) {
+	var (
+		event   *domain.InvalidEventError
+		rules   *domain.InvalidRulesError
+		changed *domain.RulesChangedError
+	)
+	switch {
+	case errors.As(err, &event):
+		detail := "The event breaks the event message schema of the Koopla spec. The hub did not record it."
+		if event.ID != "" {
+			detail = "The event breaks its app's contract. The hub recorded it with these problems, and it matched no rule."
+		}
+		p := newProblem(http.StatusUnprocessableEntity, "event_invalid", "The event is invalid", detail)
+		p.ID, p.Problems = string(event.ID), problemItems(event.Problems)
+		return p, true
+	case errors.As(err, &rules):
+		p := newProblem(http.StatusUnprocessableEntity, "rules_invalid",
+			"The rules are invalid",
+			fmt.Sprintf("The rule set has %d %s. Nothing was applied.", len(rules.Problems), plural(len(rules.Problems), "problem", "problems")))
+		p.Problems = problemItems(rules.Problems)
+		return p, true
+	case errors.As(err, &changed):
+		p := newProblem(http.StatusConflict, "rules_changed",
+			"The rules changed since the plan",
+			fmt.Sprintf("The plan was made against revision %d, and revision %d is active now. Plan again.", changed.BasedOn, changed.Revision))
+		p.Revision = &changed.Revision
+		return p, true
+	case errors.Is(err, domain.ErrContractsChanged):
+		return newProblem(http.StatusConflict, "contracts_changed",
+			"A contract changed during the check",
+			"An app published a new manifest while the rules were checked against it. Apply again."), true
+	default:
+		return problem{}, false
+	}
+}
+
+func problemItems(problems []validate.Problem) []problemItem {
+	out := make([]problemItem, len(problems))
+	for i, p := range problems {
+		out[i] = problemItem{Code: string(p.Code), At: p.At, Message: p.Message}
+	}
+	return out
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
 func problemForbidden(e *domain.ForbiddenError) problem {
 	var detail string
 	switch {
@@ -180,16 +238,10 @@ func problemCrossOrigin() problem {
 }
 
 func problemManifestInvalid(e *domain.InvalidManifestError) problem {
-	rules := "rules"
-	if len(e.Problems) == 1 {
-		rules = "rule"
-	}
 	p := newProblem(http.StatusUnprocessableEntity, "manifest_invalid",
 		"The manifest is invalid",
-		fmt.Sprintf("The manifest breaks %d %s of the Koopla spec.", len(e.Problems), rules))
-	for _, item := range e.Problems {
-		p.Problems = append(p.Problems, problemItem{Code: string(item.Code), At: item.At, Message: item.Message})
-	}
+		fmt.Sprintf("The manifest breaks %d %s of the Koopla spec.", len(e.Problems), plural(len(e.Problems), "rule", "rules")))
+	p.Problems = problemItems(e.Problems)
 	return p
 }
 

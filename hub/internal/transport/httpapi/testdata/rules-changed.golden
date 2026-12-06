@@ -1,0 +1,11 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/rules-changed",
+  "title": "The rules changed since the plan",
+  "status": 409,
+  "detail": "The plan was made against revision 0, and revision 1 is active now. Plan again.",
+  "code": "rules_changed",
+  "revision": 1
+}

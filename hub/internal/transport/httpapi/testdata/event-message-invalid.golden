@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/event-invalid",
+  "title": "The event is invalid",
+  "status": 422,
+  "detail": "The event breaks the event message schema of the Koopla spec. The hub did not record it.",
+  "code": "event_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "",
+      "message": "missing property 'payload'"
+    }
+  ]
+}

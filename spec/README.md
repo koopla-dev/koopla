@@ -341,6 +341,10 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `ManifestList`, `ManifestDetail`                    | `GET /api/v1/apps/{app}/manifests[/{version}]`                                  |
 | `Hub`                                               | `GET /api/v1/hub`: the hub's name, version, health                              |
 | `CallKeyList`                                       | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication)) |
+| `EventReceipt`                                      | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                   |
+| `RuleSet` (`ActiveRule`)                            | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                       |
+| `RuleSetRequest`                                    | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                |
+| `RulePlan` (`PlannedRule`)                          | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                  |
 | `StreamMessage` (`HubMessage`, `InvalidateMessage`) | each `data:` line of `GET /api/v1/stream`                                       |
 | `Problem`                                           | every error                                                                     |
 

@@ -1,0 +1,18 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/event-invalid",
+  "title": "The event is invalid",
+  "status": 422,
+  "detail": "The event breaks its app's contract. The hub recorded it with these problems, and it matched no rule.",
+  "code": "event_invalid",
+  "id": "evt_01M95Z5N5KFJFT2DPM84ZTC5SP",
+  "problems": [
+    {
+      "code": "event_not_found",
+      "at": "/event",
+      "message": "shop 4.0.1 declares no event \"order.shipped\""
+    }
+  ]
+}

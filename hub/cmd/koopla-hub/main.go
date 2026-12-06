@@ -180,6 +180,8 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
 		Registry: core.NewRegistry(store, feed, now),
 		Access:   access,
+		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify),
+		Rules:    core.NewRules(store, feed, now),
 		Feed:     feed,
 		Monitor:  monitor,
 		Name:     cfg.name,

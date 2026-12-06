@@ -35,7 +35,7 @@ func TestApplyStoresARevision(t *testing.T) {
 		t.Errorf("Plan = %+v, want invoice-on-order added on revision 0", planned)
 	}
 	check := applied.Rules[0].Check
-	if check.From.String() != "4.0.1" || check.To.String() != "1.2.0" ||
+	if check.From.String() != "shop@4.0.1" || check.To.String() != "invoicer@1.2.0" ||
 		!cmp.Equal(check.Fields, []string{"amount", "billTo", "currency"}) || len(check.Unchecked) != 0 {
 		t.Errorf("Check = %+v, want shop 4.0.1 to invoicer 1.2.0 with three checked fields", check)
 	}

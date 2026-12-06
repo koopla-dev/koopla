@@ -19,12 +19,6 @@ import (
 // RuleID is a rule's id, unique on the hub: "invoice-on-order".
 type RuleID string
 
-// Limits of a rule set request (ADR-0010 §9).
-const (
-	MaxSourceLength = 1024
-	MaxCommitLength = 100
-)
-
 // CodeRuleDuplicate means two rules of one set have the same id. It is the
 // hub's own code: only a set can break it, and sets exist only on the hub.
 const CodeRuleDuplicate validate.Code = "rule_duplicate"
@@ -153,10 +147,20 @@ func digest(doc []byte) string {
 
 // RuleCheck is what checking a rule against its apps found.
 type RuleCheck struct {
-	// From and To are the manifest versions checked against.
-	From, To Version
+	// From and To are the manifests checked against: the event's app and
+	// the action's.
+	From, To AppVersion
 	mapping.Report
 }
+
+// AppVersion names one version of an app's manifest.
+type AppVersion struct {
+	App     AppID
+	Version Version
+}
+
+// String returns the app and version as the CLI prints them: shop@4.0.1.
+func (v AppVersion) String() string { return string(v.App) + "@" + v.Version.String() }
 
 // CheckRule checks a rule against the contracts of its two apps (spec README
 // §9). A nil contract is an app the hub doesn't have. It returns the check,
@@ -184,7 +188,11 @@ func CheckRule(ctx context.Context, r Rule, from, to *Contract) (RuleCheck, erro
 	case err != nil:
 		return RuleCheck{}, fmt.Errorf("check rule %s: %w", r.ID, err)
 	}
-	return RuleCheck{From: from.Manifest().Version, To: to.Manifest().Version, Report: report}, nil
+	return RuleCheck{
+		From:   AppVersion{App: r.On.App, Version: from.Manifest().Version},
+		To:     AppVersion{App: r.Call.App, Version: to.Manifest().Version},
+		Report: report,
+	}, nil
 }
 
 // RuleSetRecord is one revision of the hub's rule set. It never changes once
@@ -202,10 +210,48 @@ type RuleSetRecord struct {
 // RuleSetRequest is a whole rule set to plan or apply (ADR-0010 §9).
 type RuleSetRequest struct {
 	Commit string
-	// BasedOn is the revision the plan was made against. Apply requires
-	// it to still be the active one.
+	// BasedOn is the revision the plan was made against, 0 when the hub
+	// had no rules. Apply requires it to still be the active one.
 	BasedOn int
 	Rules   []RuleSource
+}
+
+// ErrRulesNotJSON is returned when a rule set request is not one JSON
+// value. Errors that match it also match validate.ErrNotJSON.
+var ErrRulesNotJSON = errors.New("the rule set is not JSON")
+
+// ParseRuleSetRequest checks the body of a plan or an apply against
+// RuleSetRequest in hub-api.schema.json and decodes it. It returns an
+// *InvalidRulesError, or an error matching ErrRulesNotJSON. The rules
+// themselves are checked by ParseRuleSet.
+func ParseRuleSetRequest(doc []byte) (RuleSetRequest, error) {
+	if err := validate.HubAPI("RuleSetRequest", doc); err != nil {
+		var invalid *validate.InvalidError
+		switch {
+		case errors.As(err, &invalid):
+			return RuleSetRequest{}, &InvalidRulesError{Problems: invalid.Problems}
+		case errors.Is(err, validate.ErrNotJSON):
+			return RuleSetRequest{}, fmt.Errorf("%w: %w", ErrRulesNotJSON, err)
+		default:
+			return RuleSetRequest{}, fmt.Errorf("check the rule set: %w", err)
+		}
+	}
+	var d struct {
+		Commit  string `json:"commit"`
+		BasedOn int    `json:"basedOn"`
+		Rules   []struct {
+			Source string          `json:"source"`
+			Rule   json.RawMessage `json:"rule"`
+		} `json:"rules"`
+	}
+	if err := json.Unmarshal(doc, &d); err != nil {
+		return RuleSetRequest{}, fmt.Errorf("decode the rule set: %w", err)
+	}
+	req := RuleSetRequest{Commit: d.Commit, BasedOn: d.BasedOn, Rules: make([]RuleSource, len(d.Rules))}
+	for i, r := range d.Rules {
+		req.Rules[i] = RuleSource{Source: r.Source, Document: r.Rule}
+	}
+	return req, nil
 }
 
 // RuleSource is one rule of a request, as the CLI read it from a file.
@@ -214,26 +260,16 @@ type RuleSource struct {
 	Document []byte
 }
 
-// ParseRuleSet parses every rule of a request. Problems point into the
-// request, such as /rules/3/rule/map/billTo. It returns the rules in the
-// request's order, or an *InvalidRulesError with every problem.
+// ParseRuleSet parses every rule of a request, which ParseRuleSetRequest
+// made. Problems point into the request, such as /rules/3/rule/map/billTo.
+// It returns the rules in the request's order, or an *InvalidRulesError with
+// every problem.
 func ParseRuleSet(req RuleSetRequest) ([]Rule, error) {
 	var problems []validate.Problem
-	if len(req.Commit) > MaxCommitLength {
-		problems = append(problems, validate.Problem{
-			Code: validate.CodeSchema, At: "/commit", Message: fmt.Sprintf("longer than %d characters", MaxCommitLength),
-		})
-	}
 	rules := make([]Rule, 0, len(req.Rules))
 	seen := map[RuleID]bool{}
 	for i, src := range req.Rules {
 		at := fmt.Sprintf("/rules/%d", i)
-		if src.Source == "" || len(src.Source) > MaxSourceLength {
-			problems = append(problems, validate.Problem{
-				Code: validate.CodeSchema, At: at + "/source",
-				Message: fmt.Sprintf("a rule's source is 1 to %d characters", MaxSourceLength),
-			})
-		}
 		r, err := ParseRule(src.Source, src.Document)
 		var invalid *InvalidRuleError
 		switch {

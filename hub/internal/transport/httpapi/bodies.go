@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -81,6 +82,98 @@ type callKeyBody struct {
 	// PublicKey is "whpk_" and the base64 of the Ed25519 public key.
 	PublicKey string `json:"publicKey"`
 	CreatedAt string `json:"createdAt"`
+}
+
+// The bodies of ADR-0010 §9.
+
+type eventReceipt struct {
+	ID         string `json:"id"`
+	ReceivedAt string `json:"receivedAt"`
+}
+
+type rulePlanBody struct {
+	BasedOn int `json:"basedOn"`
+	// Revision is set by an apply only, and AppliedAt when the hub then
+	// has a rule set.
+	Revision  *int              `json:"revision,omitempty"`
+	AppliedAt *string           `json:"appliedAt,omitempty"`
+	Rules     []plannedRuleBody `json:"rules"`
+}
+
+type plannedRuleBody struct {
+	Rule   string `json:"rule"`
+	Change string `json:"change"`
+	// The rest is left out for a removed rule.
+	From      string   `json:"from,omitempty"`
+	To        string   `json:"to,omitempty"`
+	Fields    []string `json:"fields,omitzero"`
+	Unchecked []string `json:"unchecked,omitzero"`
+}
+
+type ruleSetBody struct {
+	Revision  int              `json:"revision"`
+	AppliedAt *string          `json:"appliedAt"`
+	Commit    string           `json:"commit"`
+	Rules     []activeRuleBody `json:"rules"`
+}
+
+type activeRuleBody struct {
+	Rule       string          `json:"rule"`
+	On         string          `json:"on"`
+	Call       string          `json:"call"`
+	Source     string          `json:"source"`
+	Digest     string          `json:"digest"`
+	Definition json.RawMessage `json:"definition"`
+}
+
+// rulePlan is the body of a plan, or of an apply when applied is set.
+func rulePlan(p domain.RulePlan, applied bool) rulePlanBody {
+	out := rulePlanBody{BasedOn: p.BasedOn, Rules: make([]plannedRuleBody, 0, len(p.Rules))}
+	if applied {
+		out.Revision = &p.Revision
+		out.AppliedAt = optionalTimestamp(p.AppliedAt)
+	}
+	for _, r := range p.Rules {
+		body := plannedRuleBody{Rule: string(r.ID), Change: string(r.Change)}
+		if r.Change != domain.RuleRemoved {
+			body.From = r.Check.From.String()
+			body.To = r.Check.To.String()
+			// Empty lists are sent, so only a removed rule lacks them.
+			body.Fields = append([]string{}, r.Check.Fields...)
+			body.Unchecked = append([]string{}, r.Check.Unchecked...)
+		}
+		out.Rules = append(out.Rules, body)
+	}
+	return out
+}
+
+func ruleSet(s domain.RuleSetRecord) (ruleSetBody, error) {
+	out := ruleSetBody{Revision: s.Revision, Commit: s.Commit, Rules: make([]activeRuleBody, 0, len(s.Rules))}
+	if s.Revision > 0 {
+		out.AppliedAt = optionalTimestamp(s.AppliedAt)
+	}
+	for _, r := range s.Rules {
+		var addresses struct {
+			On   string `json:"on"`
+			Call string `json:"call"`
+		}
+		if err := json.Unmarshal(r.Document, &addresses); err != nil {
+			return ruleSetBody{}, fmt.Errorf("decode rule %s: %w", r.ID, err)
+		}
+		out.Rules = append(out.Rules, activeRuleBody{
+			Rule: string(r.ID), On: addresses.On, Call: addresses.Call,
+			Source: r.Source, Digest: r.Digest, Definition: r.Document,
+		})
+	}
+	return out, nil
+}
+
+func optionalTimestamp(t time.Time) *string {
+	if t.IsZero() {
+		return nil
+	}
+	s := timestamp(t)
+	return &s
 }
 
 // The messages of GET /api/v1/stream.
