@@ -39,6 +39,7 @@ cli/
     │   ├── ui.ts        the Ui every command prints and asks through (§3.2)
     │   ├── spinner.ts
     │   ├── prompt.ts    confirm, input and choose on node:readline (§3.3)
+    │   ├── runner.ts    how koopla was launched: npx koopla or koopla (§3.1)
     │   └── envelope.ts  the --json object (§6)
     ├── router/      defineCommand, routing, did-you-mean and help (§4)
     └── commands/
@@ -144,7 +145,11 @@ export interface Ui<FlagName extends string = string> {
   // Results, on stdout.
   header(tagline: Text): void; // koopla 0.1.0 · wire your apps together
   line(symbol: SymbolName | null, text: Text, details?: readonly Text[]): void; // ✓ wrote koopla.json  3 actions · 2 events
-  section(title: Text | null, rows: readonly Row[]): void; // a bold title and aligned rows
+  section(
+    title: Text | null,
+    rows: readonly Row[],
+    options?: { column?: number },
+  ): void; // a bold title and aligned rows; column sets a minimum first-column width, as help's 17
   plan(title: Text, items: readonly PlanItem[], unchanged: number): void; // + ~ - rows and the "1 to add · …" summary
   fields(entries: readonly (readonly [key: string, value: Text])[]): void; // scopes      actions:serve · events:publish
   note(text: Text): void; // the closing hint, in detail style
@@ -187,10 +192,10 @@ export interface Step {
 }
 ```
 
-- `step` runs the spinner while `work` runs. The command prints the step's result itself, with `line`, when it returns, so the spinner line is replaced by the result. If `work` throws, the spinner line is cleared and the error propagates. The spinner waits 100 ms before it appears, so fast steps don't flash.
+- `step` runs the spinner while `work` runs. The command prints the step's result itself, with `line`, when it returns, so the spinner line is replaced by the result. If `work` throws, the spinner line is cleared and the error propagates. A signal ends the step with a `CancelledError` even when `work` doesn't listen to `ctx.signal`. The spinner waits 100 ms before it appears, so fast steps don't flash.
 - One spinner at a time. A line printed while a step runs clears the spinner, prints and redraws it. A step inside a step, or a prompt during one, throws, because it is a bug in the command.
-- Besides colour, the kit writes only these control sequences: `\r`, erase line (`CSI 2K`), cursor up (`CSI nA`), cursor to column (`CSI nG`), erase down (`CSI 0J`), and hide and show the cursor. The last three are what `node:readline` uses for line editing. The test screen (§7) understands exactly this list and fails on anything else.
-- The router builds `koopla --help` from the same blocks: `header`, then one `section` per group, then `note`.
+- Besides colour, the kit writes only these control sequences: `\r`, erase line (`CSI 2K`), cursor up (`CSI nA`), cursor to column (`CSI nG`), erase down (`CSI 0J`), and hide and show the cursor. The last three are what `node:readline` uses for line editing; when the user edits in the middle of a line, readline also moves the cursor down, forward and back (`CSI nB`, `nC`, `nD`) and erases to the end of the line (`CSI 0K`). The test screen (§7) understands exactly these sequences and fails on anything else.
+- The router builds `koopla --help` from the same blocks: `header`, then one `section` per group, then the footer as a `section` with no title, because help is indented like a page and `note` starts at column 0.
 
 #### 3.3 Prompts never block a script
 
