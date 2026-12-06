@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}Can't write .env.local{/}
+    {d}It's a folder. The code isn't spent.{/}
+
+    {w}Try{/}
+    {d}·{/} fix its permissions, then: {g}npx koopla pair{/}
+
+  {d}E-FILE-UNWRITABLE · koopla.dev/docs/errors/file-unwritable{/}
+
+[exit 1]

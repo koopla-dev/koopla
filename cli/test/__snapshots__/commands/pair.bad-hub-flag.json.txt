@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--hub hub.acme.internal?x=1 isn't a hub address",
+    "why": "Use http:// or https://, with no query.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--hub"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

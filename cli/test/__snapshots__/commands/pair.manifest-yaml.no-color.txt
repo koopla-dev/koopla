@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error This app has koopla.yaml, and pair publishes koopla.json
+      why: The SDK reads koopla.json only.
+      try: convert it to koopla.json, then: npx koopla pair
+      code: E-MANIFEST-YAML  docs: https://koopla.dev/docs/errors/manifest-yaml
+
+[exit 1]

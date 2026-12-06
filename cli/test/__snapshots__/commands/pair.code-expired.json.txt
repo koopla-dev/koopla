@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PAIRING-CODE-EXPIRED",
+    "message": "KPL-7Q4-M2X has expired",
+    "why": "A code lasts 10 minutes.",
+    "try": [
+      {
+        "label": "get a new one in Settings › Pairing, then",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/pairing-code-expired"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

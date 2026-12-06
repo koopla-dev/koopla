@@ -1,6 +1,6 @@
 # cli/: guide for coding agents
 
-`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help, and its first command, `koopla init` ([ADR-0014](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md)).
+`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help, `koopla init` ([ADR-0014](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md)) and `koopla pair` ([ADR-0016](../docs/adr/0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md)).
 
 ## Commands
 
@@ -30,7 +30,8 @@ src/kit/         the output kit; other folders import only kit/index.ts
 src/router/      defineCommand, routing, did-you-mean and generated help
 src/commands/    one defineCommand per file or folder, listed in commands/index.ts
 src/manifest/    turns an app's code into koopla.json: finders, schemas, merge (ADR-0014 §1)
-test/support/    the fake Host, the screen replay, the five-mode snapshot helper and fixture-app copies
+src/hub/         the hub client: addresses, the probe, requests and the hub's problems as errors (ADR-0016 §1)
+test/support/    the fake Host, the screen replay, the five-mode snapshot helper, fixture-app copies and a scripted hub
 test/fixtures/apps/  apps init runs on, with real types from the dev dependencies; their line numbers are in snapshots
 test/__snapshots__/  <name>.<mode>.txt: colour written as {g}✓{/}, like the artboard scripts
 ```
@@ -38,7 +39,8 @@ test/__snapshots__/  <name>.<mode>.txt: colour written as {g}✓{/}, like the ar
 ## Boundaries
 
 - It may import `@koopla/spec` and npm libraries. `typescript` is loaded at run time only by `src/manifest/program.ts`; everything else imports its types (ESLint). It never imports AGPL code (`hub/`, `dashboard/`): it reaches a hub over the network only.
-- Imports point inward: `main` → `cli` → `router` and `commands` → `kit`. The kit knows nothing about commands or the hub.
+- Imports point inward: `main` → `cli` → `router` and `commands` → `hub`, `manifest` and `kit`. The kit knows nothing about commands or the hub, and `hub` imports neither `commands` nor `manifest`.
+- Only `main.ts` touches the network: it passes `fetch` in the `Host`, commands hand `ctx.fetch` to `HubClient`, and only `src/hub/` calls it (ESLint).
 - **Every command follows ADR-0006 §9:** one `defineCommand` in `src/commands/`, registered in `src/commands/index.ts`; runs programs only through `ctx.exec`; prints only through `ctx.ui`'s blocks, saying what things are (`t.subject`, `t.detail`, `t.koopla`, `t.symbol`), never which colour or glyph; returns `done(result)` or `failed(result, failure)`; throws a `CliError` subclass with a code from `src/kit/codes.ts` for every failure the user can act on, adding the code in the same PR; asks only through `ui.confirm`, `ui.input` and `ui.choose`, each answerable by a flag; loads heavy libraries inside `run`.
 - Each command ships `pretty`, `no-color` and `json` snapshots in `test/__snapshots__/commands/<command>.<state>.<mode>.txt`, written with `snapshot()` from `test/support/modes.ts`. `test/router/registry.test.ts` fails without them. The Designer reviews the pretty ones against the artboard.
 - ESLint enforces the rest in `src/`: no `console`, `process` only in `main.ts`, the kit only through `kit/index.js`, and no escape sequences or status glyphs outside `kit/`.
@@ -59,6 +61,6 @@ Each PNG shows its artboard's first state. The source's `Component` script lists
 | koopla test              | `design/artboards/cli/test.png`            | `design/source/CliTest.dc.html`  |
 | koopla dev (P4)          | `design/artboards/cli/dev.png`             | `design/source/CliDev.dc.html`   |
 
-`koopla init`'s states beyond its board (later runs, the plan, `--dry-run`, errors, warnings and the AGENTS.md block) are in [`design/specs/cli-init.md`](../design/specs/cli-init.md).
+`koopla init`'s states beyond its board (later runs, the plan, `--dry-run`, errors, warnings and the AGENTS.md block) are in [`design/specs/cli-init.md`](../design/specs/cli-init.md). `koopla pair`'s (each place a hub is found, a broken rule, re-pairing, warnings and errors) are in [`design/specs/cli-pair.md`](../design/specs/cli-pair.md).
 
 Known gaps between these artboards and the spec are listed under "Known issues in the canvas" in [`design/README.md`](../design/README.md).

@@ -175,16 +175,12 @@ function problemError(
   problem: HubProblem,
   event: string | undefined,
 ): KooplaError {
-  const extra = problem as HubProblem & Record<string, unknown>;
   const problems = (problem.problems ?? []) as Problem[];
   switch (problem.code) {
     case "unauthenticated":
       return new UnauthenticatedError();
     case "forbidden":
-      return new ForbiddenError(
-        typeof extra["scope"] === "string" ? extra["scope"] : undefined,
-        problem.detail,
-      );
+      return new ForbiddenError(problem.scope, problem.detail);
     case "version_conflict":
       return new VersionConflictError(problem.app ?? "", problem.version ?? "");
     case "manifest_invalid":

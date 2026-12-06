@@ -364,9 +364,28 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `RuleSetRequest`                                                             | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                                                                                         |
 | `RulePlan` (`PlannedRule`)                                                   | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                                                                           |
 | `PairingCode`                                                                | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                                                                           |
+| `PairingRequest`                                                             | the request of `POST /api/v1/pairings`                                                                                                                   |
+| `Pairing` (`AppRules`, `BrokenRule`)                                         | `POST /api/v1/pairings`: the app's token, its manifest, the hub's name and the rules that use it                                                         |
 | `TokenList`, `Token`                                                         | `GET /api/v1/tokens`: the active app tokens                                                                                                              |
 | `StreamMessage` (`HubMessage`, `InvalidateMessage`)                          | each `data:` line of `GET /api/v1/stream`                                                                                                                |
 | `Problem`                                                                    | every error                                                                                                                                              |
+
+**Pairing.** `POST /api/v1/pairings` is the only route that takes no credential: the pairing code in its body is one. It takes `{ code, manifest }`, and in one step spends the code, publishes the manifest and creates the app's token. The hub reads `code` leniently, ignoring case, spaces, hyphens and the `KPL` prefix, while `PairingCodeText` is the form it shows, such as `KPL-7Q4-M2X`. The `201` holds the token's secret, the only time it is shown, and `rules`: how many active rules use the app in their `on` or `call`, and those that break with the new manifest, with the problems of [§9](#checking-a-rule). A broken rule doesn't stop the pairing. The exchange fails with one of these problems:
+
+| Status        | `code`                                | When                                                                                                    |
+| ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `400`         | `pairing_code_invalid`                | the hub has no such code                                                                                |
+| `410`         | `pairing_code_expired`                | the code is more than 10 minutes old                                                                    |
+| `410`         | `pairing_code_used`                   | the code already paired an app                                                                          |
+| `429`         | `too_many_attempts`                   | too many codes failed recently, each of the three above counting once. `Retry-After` says when to retry |
+| `403`         | `forbidden`                           | the code doesn't grant a scope the manifest needs. The problem's `scope` names it                       |
+| `422`         | `manifest_invalid`                    | the manifest breaks [Appendix A](#a-json-schema-for-manifests). Its `problems` say where                |
+| `409`         | `version_conflict`                    | the hub has this `app` and `version` with another manifest                                              |
+| `400` / `415` | `not_json` / `unsupported_media_type` | the body isn't JSON, or isn't sent as `application/json`                                                |
+
+None of them spends the code. The first three each count as a failed attempt.
+
+Every other route needs a token as `Authorization: Bearer <token>`, or the dashboard's session cookie, and answers `401` `unauthenticated` without one. That `401` is all a client without a credential learns, so it is how a client knows that an address is a Koopla hub.
 
 `GET /api/v1/stream` is a Server-Sent Events stream that says what changed, never the data itself. It sends a `hub` message first on every connection and again whenever the hub's health changes. After a change that alters what a list endpoint returns, it sends `invalidate` with the changed collections, its `topics`. The stream keeps no backlog, so a client refetches what it shows on every `hub` message. Clients **MUST** ignore message types and topics they don't know: new ones are added without a new version.
 

@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "command": "pair",
+  "summary": "Connect this app to a hub",
+  "usage": "koopla pair [flags]",
+  "args": [],
+  "flags": [
+    {
+      "flag": "--hub",
+      "type": "string",
+      "help": "The hub's address, instead of looking for one"
+    },
+    {
+      "flag": "--code",
+      "type": "string",
+      "help": "The pairing code from Settings › Pairing"
+    }
+  ],
+  "docs": "https://koopla.dev/docs/cli/pair",
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

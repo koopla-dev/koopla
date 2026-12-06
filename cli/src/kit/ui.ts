@@ -11,6 +11,7 @@ import {
   planLines,
   sectionLines,
   warningLines,
+  type FieldValue,
   type NextStep,
   type PlanItem,
   type Row,
@@ -28,14 +29,16 @@ import {
 } from "./errors.js";
 import type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";
 import {
+  answerLines,
   promptPieces,
+  promptRows,
   readChoices,
   readLine,
   rewriteAnswered,
   type Choice,
   type Terminal,
 } from "./prompt.js";
-import { lookOf, paintPieces, piece, piecesOf, type Look } from "./render.js";
+import { lookOf, paintPieces, type Look } from "./render.js";
 import { Spinner } from "./spinner.js";
 import { itemsOf, t, type Span, type SymbolName, type Text } from "./text.js";
 
@@ -64,6 +67,17 @@ export interface LineOptions {
    * subject, so they read as a column: "Found 3 routes  in 0.4s".
    */
   readonly spaced?: boolean;
+  /**
+   * The first detail finishes the sentence after one space, and the rest
+   * follow separators: "token saved to .env.local as KOOPLA_TOKEN · already
+   * in .gitignore".
+   */
+  readonly joined?: boolean;
+  /**
+   * Where the line starts in pretty mode, such as 2 for the status line over
+   * pair's fields. Plain lines start at column 0, so their word column holds.
+   */
+  readonly indent?: number;
 }
 
 export interface AsideOptions {
@@ -94,6 +108,11 @@ export interface InputPrompt<F extends string> {
   readonly answer?: "link" | "path" | "subject";
   /** The reason a value is invalid, or undefined. */
   readonly validate?: (value: string) => Text | undefined;
+  /**
+   * A valid answer in its canonical form, as it is shown and returned:
+   * kpl-7q4m2x → KPL-7Q4-M2X.
+   */
+  readonly normalize?: (value: string) => string;
 }
 export interface ChoosePrompt<T, F extends string> {
   readonly message: Text;
@@ -117,7 +136,7 @@ export interface Ui<FlagName extends string = string> {
     options?: SectionOptions,
   ): void;
   plan(title: Text, items: readonly PlanItem[], unchanged: number): void;
-  fields(entries: readonly (readonly [key: string, value: Text])[]): void;
+  fields(entries: readonly (readonly [key: string, value: FieldValue])[]): void;
   note(text: Text): void;
   /** A paragraph at indent 2, under the line before it. */
   aside(text: Text, options?: AsideOptions): void;
@@ -284,16 +303,7 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
   ): void => {
     const look = err.look;
     if (look === null) return;
-    err.print([
-      paintPieces(
-        [
-          ...promptPieces(message, hint, look),
-          piece(" "),
-          ...piecesOf(answer, look),
-        ],
-        look,
-      ),
-    ]);
+    err.print(answerLines(message, hint, answer, look));
   };
   const flag = (name: string): unknown => options.flags[name];
 
@@ -309,8 +319,10 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
             text,
             details,
             out.look,
-            0,
-            lineOptions.spaced === true,
+            out.look.pretty ? (lineOptions.indent ?? 0) : 0,
+            lineOptions.joined === true
+              ? "joined"
+              : lineOptions.spaced === true,
           ),
         );
     },
@@ -408,12 +420,11 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
             prompt.tries,
           );
         const term = terminal();
+        const asked = promptPieces(prompt.message, hint, term.look);
         for (;;) {
-          const reply = (
-            await readLine(term, promptPieces(prompt.message, hint, term.look))
-          )
-            .trim()
-            .toLowerCase();
+          const typed = await readLine(term, asked);
+          const rows = promptRows(asked, typed, term.look);
+          const reply = typed.trim().toLowerCase();
           const yes =
             reply === ""
               ? prompt.default
@@ -425,18 +436,20 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
           if (yes !== undefined) {
             rewriteAnswered(
               options.stderr,
-              answerLine(
-                term.look,
+              answerLines(
                 prompt.message,
                 hint,
                 t.command(yes ? "yes" : "no"),
+                term.look,
               ),
+              rows,
             );
             return yes;
           }
           rewriteAnswered(
             options.stderr,
-            answerLine(term.look, prompt.message, hint, t.bad(reply)),
+            answerLines(prompt.message, hint, t.bad(reply), term.look),
+            rows,
           );
         }
       });
@@ -453,8 +466,9 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
           const problem = prompt.validate?.(given);
           if (problem !== undefined)
             throw new BadArgumentError(`--${prompt.flag}`, problem);
-          answered(prompt.message, prompt.hint, shown(given));
-          return given;
+          const value = prompt.normalize?.(given) ?? given;
+          answered(prompt.message, prompt.hint, shown(value));
+          return value;
         }
         if (options.yes) {
           if (prompt.default === undefined)
@@ -470,31 +484,34 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
           );
         }
         const term = terminal();
+        const asked = promptPieces(prompt.message, prompt.hint, term.look);
         for (;;) {
-          const typed = (
-            await readLine(
-              term,
-              promptPieces(prompt.message, prompt.hint, term.look),
-            )
-          ).trim();
+          const raw = await readLine(term, asked);
+          const rows = promptRows(asked, raw, term.look);
+          const typed = raw.trim();
           const value = typed === "" ? (prompt.default ?? "") : typed;
           const problem =
             value === "" ? "needs an answer" : prompt.validate?.(value);
+          const canonical =
+            problem === undefined
+              ? (prompt.normalize?.(value) ?? value)
+              : value;
           rewriteAnswered(
             options.stderr,
-            answerLine(
-              term.look,
+            answerLines(
               prompt.message,
               prompt.hint,
-              problem === undefined ? shown(value) : t.bad(value),
+              problem === undefined ? shown(canonical) : t.bad(value),
+              term.look,
             ),
+            rows,
           );
-          if (problem === undefined) return value;
+          if (problem === undefined) return canonical;
           const what =
             value === ""
               ? itemsOf(problem)
               : [t.subject(value), " ", ...itemsOf(problem)];
-          err.print(lineLines("failed", what, [], term.look, 2));
+          err.print(lineLines("failed", what, [], term.look, 2, false, true));
         }
       });
     },
@@ -589,20 +606,4 @@ function abortion(signal: AbortSignal): Promise<never> {
     if (signal.aborted) cancel();
     else signal.addEventListener("abort", cancel, { once: true });
   });
-}
-
-function answerLine(
-  look: Look,
-  message: Text,
-  hint: Text | undefined,
-  answer: Text,
-): string {
-  return paintPieces(
-    [
-      ...promptPieces(message, hint, look),
-      piece(" "),
-      ...piecesOf(answer, look),
-    ],
-    look,
-  );
 }

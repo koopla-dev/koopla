@@ -144,14 +144,24 @@ Each method is one of the blocks in OUTPUT.md §9. The kit owns their indents, s
 export interface Ui<FlagName extends string = string> {
   // Results, on stdout.
   header(tagline: Text): void; // koopla 0.1.0 · wire your apps together
-  line(symbol: SymbolName | null, text: Text, details?: readonly Text[]): void; // ✓ wrote koopla.json  3 actions · 2 events
+  line(
+    symbol: SymbolName | null,
+    text: Text,
+    details?: readonly Text[],
+    options?: { spaced?: boolean; joined?: boolean; indent?: number },
+  ): void; // ✓ wrote koopla.json  3 actions · 2 events; indent is pretty only, plain lines keep column 0
   section(
     title: Text | null,
     rows: readonly Row[],
     options?: { column?: number },
   ): void; // a bold title and aligned rows; column sets a minimum first-column width, as help's 17
   plan(title: Text, items: readonly PlanItem[], unchanged: number): void; // + ~ - rows and the "1 to add · …" summary
-  fields(entries: readonly (readonly [key: string, value: Text])[]): void; // scopes      actions:serve · events:publish
+  fields(
+    entries: readonly (readonly [
+      key: string,
+      value: Text | { list: readonly Text[] },
+    ])[],
+  ): void; // scopes      actions:serve · events:publish; a list joins with the separator
   note(text: Text): void; // the closing hint, in detail style
   blank(): void; // one empty line; repeated and leading calls collapse
 
@@ -263,6 +273,7 @@ export interface Context<F extends FlagSpecs> {
   readonly now: () => number;
   readonly signal: AbortSignal; // aborted on Ctrl-C or SIGTERM
   readonly exec: Exec; // runs a program, such as the package manager (ADR-0014 §7)
+  readonly fetch: Fetch; // the WHATWG fetch, handed only to the hub client (ADR-0016 §1)
   readonly version: string; // the CLI's version, such as for a generated file's "new text from koopla 0.2.0"
   readonly yes: boolean; // --yes was given. Prompts answer it themselves; a command reads it only where --yes's answer isn't the default (ADR-0014 §5)
 }
@@ -270,7 +281,9 @@ export interface Context<F extends FlagSpecs> {
 export function done<R extends Result>(result: R): Outcome<R>; // exit 0
 export function failed<R extends Result>(
   result: R,
-  error: { code: ErrorCode; message: Text }, // a check found problems: "4 breaking changes"
+  // a check found problems: "4 breaking changes", or a CliError when the
+  // check explains itself with an error block, as a broken rule does (ADR-0016 §4)
+  failure: { code: ErrorCode; message: Text } | CliError,
 ): Outcome<R>; // exit with the code's exit code, 1 for every check
 ```
 
@@ -292,6 +305,7 @@ export interface Host {
   readonly now: () => number;
   readonly signal: AbortSignal;
   readonly exec: Exec; // node:child_process in main.ts; scripted by the fake host (ADR-0014 §7)
+  readonly fetch: Fetch; // globalThis.fetch in main.ts; answered by URL by the fake host (ADR-0016 §1)
 }
 
 // cli/src/cli.ts
@@ -369,7 +383,7 @@ export function exitCodeOf(error: CliError): ExitCode; // errorCodes[error.code]
 // One class per code. Each takes facts and builds its own copy.
 export class UnknownCommandError extends CliError {} // (input, suggestion?)
 export class UnknownFlagError extends CliError {} // (flag, command?, { flag, argv }?): argv is the corrected command line
-export class BadArgumentError extends CliError {} // (name, reason)
+export class BadArgumentError extends CliError {} // (name, reason, command?, why?)
 export class NeedsAnswerError extends CliError {} // (question, flag, hasDefault)
 export class HubUnreachableError extends CliError {} // (hub, { cause })
 export class InternalError extends CliError {} // ({ cause }, argv): suggests KOOPLA_DEBUG=1 and the same command
@@ -406,7 +420,7 @@ export class CancelledError extends Error {} // a signal: exit 130 or 143, print
 - `ok` comes first, and is `false` exactly when the exit code isn't 0. Then `error` is present too.
 - Next comes the command's `Result`, with snake_case field names in the order the command builds them. `Result` is a JSON object whose type forbids the keys `ok`, `error`, `warnings` and `next`. Each command exports its `Result` type, which is public API from P3: adding a field is fine, renaming or removing one is breaking.
 - `warnings` and `next` are always present, possibly empty. A warning is `{ code, at?, message, ...details }`. `next` holds command lines, with `koopla` commands in their canonical form.
-- `error`, when present, is `{ code, message, why?, try: [{ label, command? }], docs, ...details }`. A `failed` outcome gives only `code`, `message` and `docs`, beside its `Result`. A thrown error gives the rest, and there is no `Result`.
+- `error`, when present, is `{ code, message, why?, try: [{ label, command? }], docs, ...details }`. A `failed` outcome gives only `code`, `message` and `docs`, beside its `Result`, unless it failed with a `CliError`: then it gives the whole error, beside its `Result`, and a terminal shows the error block after the command's output. A thrown error gives the rest, and there is no `Result`.
 - Text is plain in JSON: spans become their text, with no styles. Values are never escaped, wrapped or shortened beyond what JSON requires. Secrets, such as tokens, are never printed in any mode.
 - The object is written once, when the command ends, as `JSON.stringify(object, null, 2)` and a newline.
 - On SIGINT or SIGTERM nothing is written, in JSON as everywhere else.

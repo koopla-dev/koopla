@@ -1,0 +1,18 @@
+
+  {w}Pair shop with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
+{g}✓{/} {w}1{/} rule uses shop{d} · compatible{/}
+
+{g}✓{/} token saved to {w}.env.local{/} {d}as KOOPLA_TOKEN · already in .gitignore{/}
+
+  {g}✓{/} {w}shop{/} is paired with {w}hub.local{/}
+    {d}scopes{/}      actions:serve · contracts:publish · events:publish
+    {d}dashboard{/}   {b}http://localhost:7400/apps/shop{/}
+
+{d}The SDK connects when your app starts, so restart it if it's running.{/}
+
+[exit 0]

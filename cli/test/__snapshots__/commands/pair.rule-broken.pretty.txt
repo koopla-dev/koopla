@@ -1,0 +1,28 @@
+
+  {w}Pair shop with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
+{r}✕{/} {w}2{/} rules use shop{d} · 1 breaks with 2.4.1{/}
+
+{g}✓{/} token saved to {w}.env.local{/} {d}as KOOPLA_TOKEN · already in .gitignore{/}
+
+  {g}✓{/} {w}shop{/} is paired with {w}hub.local{/}
+    {d}scopes{/}      actions:serve · contracts:publish · events:publish
+    {d}dashboard{/}   {b}http://localhost:7400/apps/shop{/}
+
+  {r}✕{/} {w}shop@2.4.1 breaks 1 rule that uses it{/}
+    {d}shop is paired, but the hub still runs the rule, so its calls may fail.{/}
+
+    {w}invoice-on-order{/}   {d}shop.order.paid{/} → {d}invoicer.create_invoice{/}
+    {d}·{/} /map/billTo  reads customer.billing, which order.paid doesn't declare
+    {d}·{/} /map/total   total is a string, and create_invoice wants a number
+
+    {w}Try{/}
+    {d}·{/} make shop's contract fit the rule again, and bump its version
+
+  {d}E-RULES-INCOMPATIBLE · koopla.dev/docs/errors/rules-incompatible{/}
+
+[exit 1]

@@ -47,6 +47,13 @@ const printThroughKit = {
   message:
     "Escape sequences and status glyphs belong to the kit: use ctx.ui's blocks and t.symbol() (ADR-0006 §8).",
 };
+const glyphSelectors = [
+  { selector: `Literal[value=/${outputGlyphs}/]`, ...printThroughKit },
+  {
+    selector: `TemplateElement[value.cooked=/${outputGlyphs}/]`,
+    ...printThroughKit,
+  },
+];
 
 export default defineConfig(
   globalIgnores(["**/dist/", "**/coverage/"]),
@@ -98,6 +105,11 @@ export default defineConfig(
           name: "process",
           message: "Only cli/src/main.ts touches the process (ADR-0006 §4).",
         },
+        {
+          name: "fetch",
+          message:
+            "Only cli/src/main.ts touches the network: commands hand ctx.fetch to hub/'s client (ADR-0016 §1).",
+        },
       ],
       "no-restricted-imports": [
         "error",
@@ -113,12 +125,19 @@ export default defineConfig(
       ],
       "no-restricted-syntax": [
         "error",
-        { selector: `Literal[value=/${outputGlyphs}/]`, ...printThroughKit },
+        ...glyphSelectors,
         {
-          selector: `TemplateElement[value.cooked=/${outputGlyphs}/]`,
-          ...printThroughKit,
+          selector: "CallExpression[callee.property.name='fetch']",
+          message:
+            "Only hub/'s client sends requests: hand ctx.fetch to HubClient (ADR-0016 §1).",
         },
       ],
+    },
+  },
+  {
+    files: ["cli/src/hub/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...glyphSelectors],
     },
   },
   {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
+	"github.com/koopla-dev/koopla/spec/validate"
 )
 
 // The quickstart's rule set (README §9), as koopla rules apply sends it.
@@ -77,6 +78,33 @@ func TestEventsNeedTheirAppsToken(t *testing.T) {
 	rec := e.do(post("/api/v1/apps/shop/events", orderPaid))
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("without a token: %d, want 401", rec.Code)
+	}
+}
+
+// TestGoldenPairingRules pins the rules report of a pairing's 201
+// (ADR-0016 §4): invoicer pairs a new version while the quickstart rule
+// calls it.
+func TestGoldenPairingRules(t *testing.T) {
+	t.Parallel()
+
+	invoicer := string(fixture(t, "manifests/valid/invoicer.json"))
+	for name, manifest := range map[string]string{
+		"pairing-rules-compatible": strings.Replace(invoicer, `"1.2.0"`, `"1.3.0"`, 1),
+		"pairing-rules-broken": strings.NewReplacer(`"1.2.0"`, `"2.0.0"`, `"create_invoice"`, `"issue_invoice"`).
+			Replace(invoicer),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			e := newRulesEnv(t)
+			e.applyRules(t, quickstart)
+			code, _ := e.createCode(t)
+			body := `{"code":"` + code + `","manifest":` + manifest + `}`
+			if err := validate.HubAPI("PairingRequest", []byte(body)); err != nil {
+				t.Fatalf("the request is not a PairingRequest: %v", err)
+			}
+			checkGolden(t, name, "Pairing", e.do(post("/api/v1/pairings", body)))
+		})
 	}
 }
 

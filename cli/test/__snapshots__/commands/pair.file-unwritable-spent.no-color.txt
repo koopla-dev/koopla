@@ -1,0 +1,16 @@
+--- stdout
+  Pair shop with a hub
+
+ok    Code accepted, single use, now spent
+ok    Published shop@2.4.1  3 actions, 2 events
+ok    2 rules use shop, all compatible
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+error Can't write .env.local, and the code is spent
+      why: The new token kpl_live_3f9a exists, but isn't saved anywhere.
+      try: revoke kpl_live_3f9a in Settings › Pairing
+      try: fix the file, then pair with a new code: npx koopla pair
+      code: E-FILE-UNWRITABLE  docs: https://koopla.dev/docs/errors/file-unwritable
+
+[exit 1]

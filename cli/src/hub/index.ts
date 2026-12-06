@@ -1,0 +1,27 @@
+// hub/: the hub client (ADR-0016 §1). No Ui, no prompts, no files. This file
+// is its public API: the only file other folders import.
+export {
+  DEFAULT_HUB,
+  hostOf,
+  isLoopback,
+  parseHubAddress,
+  shortAddress,
+} from "./address.js";
+export type { AddressProblem, ParsedAddress } from "./address.js";
+export { HubClient, TIMEOUTS, unreachableOf } from "./client.js";
+export type { ClientOptions, Exchange, RequestOptions } from "./client.js";
+export { candidateOf, probe, unreachableContext } from "./discover.js";
+export type { Candidate, CandidateRead, Source } from "./discover.js";
+export {
+  HubError,
+  ManifestRefusedError,
+  NotAHubError,
+  PairingCodeExpiredError,
+  PairingCodeInvalidError,
+  PairingCodeUsedError,
+  ScopeMissingError,
+  TooManyAttemptsError,
+  VersionConflictError,
+  pairingError,
+} from "./errors.js";
+export type { PairingFacts } from "./errors.js";

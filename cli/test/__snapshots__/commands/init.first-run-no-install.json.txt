@@ -91,7 +91,8 @@
   ],
   "next": [
     "pnpm add @koopla/sdk",
-    "docker run -p 7400:7400 koopla/hub"
+    "docker run -p 7400:7400 koopla/hub",
+    "koopla pair"
   ]
 }
 

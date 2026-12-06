@@ -1,0 +1,33 @@
+201 Created
+Content-Type: application/json
+
+{
+  "secret": "kpl_live_23d7f42b1cdc1f0d492ebd756ed0fe8003995dda554d99418d47a81813650207",
+  "token": {
+    "id": "tok_f13ee6ed54ea2aae",
+    "app": "invoicer",
+    "prefix": "kpl_live_23d7",
+    "scopes": [
+      "actions:serve",
+      "contracts:publish",
+      "events:publish"
+    ],
+    "createdAt": "2026-12-06T15:23:15.091Z",
+    "lastUsedAt": null
+  },
+  "manifest": {
+    "app": "invoicer",
+    "version": "1.3.0",
+    "digest": "sha256:2c69463d640f9bf8558dd7566b71f9f37286c46299edb2f0741608d7487281b8",
+    "publishedAt": "2026-12-06T15:23:15.091Z",
+    "actions": 2,
+    "events": 1
+  },
+  "hub": {
+    "name": "hub.local"
+  },
+  "rules": {
+    "using": 1,
+    "broken": []
+  }
+}

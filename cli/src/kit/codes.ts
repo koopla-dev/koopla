@@ -54,6 +54,55 @@ export const errorCodes = {
     exit: ExitCode.Failed,
     summary: "The package manager couldn't add a package.",
   },
+  "E-MANIFEST-MISSING": {
+    exit: ExitCode.Failed,
+    summary: "There is no koopla.json in the current folder.",
+  },
+  "E-NOT-A-HUB": {
+    exit: ExitCode.Failed,
+    summary: "Something answered at the address, but not as a Koopla hub.",
+  },
+  "E-PAIRING-CODE-INVALID": {
+    exit: ExitCode.Failed,
+    summary: "The hub doesn't know the pairing code.",
+  },
+  "E-PAIRING-CODE-EXPIRED": {
+    exit: ExitCode.Failed,
+    summary: "The pairing code is older than 10 minutes.",
+  },
+  "E-PAIRING-CODE-USED": {
+    exit: ExitCode.Failed,
+    summary: "The pairing code already paired an app.",
+  },
+  "E-TOO-MANY-ATTEMPTS": {
+    exit: ExitCode.Failed,
+    summary: "The hub refuses pairing codes for now, after too many failed.",
+  },
+  "E-SCOPE-MISSING": {
+    exit: ExitCode.Failed,
+    summary: "The pairing code doesn't grant a scope koopla.json needs.",
+  },
+  "E-VERSION-CONFLICT": {
+    exit: ExitCode.Failed,
+    summary: "The hub has this app version with a different manifest.",
+  },
+  "E-HUB-ERROR": {
+    exit: ExitCode.Failed,
+    summary: "The hub refused the request, or failed while handling it.",
+  },
+  "E-ENV-FILE-TRACKED": {
+    exit: ExitCode.Failed,
+    summary:
+      "Git tracks .env.local, so a token written there would be committed.",
+  },
+  "E-FILE-UNWRITABLE": {
+    exit: ExitCode.Failed,
+    summary: "A file koopla needs to write can't be written.",
+  },
+  "E-RULES-INCOMPATIBLE": {
+    exit: ExitCode.Failed,
+    summary: "A rule that uses the app breaks with its new manifest.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -79,6 +128,14 @@ export const warningCodes = {
   },
   "W-AGENTS-MD-MARKERS": {
     summary: "AGENTS.md's koopla markers don't pair up, so it was left alone.",
+  },
+  "W-PLAIN-HTTP": {
+    summary:
+      "The token comes back over plain HTTP from a hub that isn't on this machine.",
+  },
+  "W-ENV-SHADOWED": {
+    summary:
+      "The environment sets a variable that overrides what pair wrote to .env.local.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

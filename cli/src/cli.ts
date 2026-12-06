@@ -84,6 +84,7 @@ export async function run(
       signal: host.signal,
       version,
       exec: host.exec,
+      fetch: host.fetch,
       yes: globals.yes,
     });
     if (host.signal.aborted) return cancelled(signalOf(host.signal));
@@ -101,17 +102,22 @@ function finish(
   session: UiSession,
   outcome: Outcome<Result>,
 ): ExitCode {
+  const failure = outcome.kind === "failed" ? outcome.failure : undefined;
   if (modes.stdout.kind === "json") {
     write(
       host,
       session,
       outcome.result,
-      outcome.kind === "failed" ? failureJson(outcome.failure) : undefined,
+      failure === undefined
+        ? undefined
+        : failure instanceof CliError
+          ? errorJson(failure)
+          : failureJson(failure),
     );
+  } else if (failure instanceof CliError) {
+    session.error(failure);
   }
-  return outcome.kind === "done"
-    ? ExitCode.Ok
-    : errorCodes[outcome.failure.code].exit;
+  return failure === undefined ? ExitCode.Ok : errorCodes[failure.code].exit;
 }
 
 function fail(

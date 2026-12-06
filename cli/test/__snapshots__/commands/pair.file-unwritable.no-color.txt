@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error Can't write .env.local
+      why: It's a folder. The code isn't spent.
+      try: fix its permissions, then: npx koopla pair
+      code: E-FILE-UNWRITABLE  docs: https://koopla.dev/docs/errors/file-unwritable
+
+[exit 1]

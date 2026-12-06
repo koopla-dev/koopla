@@ -40,6 +40,12 @@ export interface Suggestion {
   readonly command: Span;
 }
 
+/** A title, such as a rule and its flow, and the facts under it. */
+export interface ListGroup {
+  readonly title: Text;
+  readonly items: readonly Text[];
+}
+
 export interface ErrorParts {
   /** What happened, one line. */
   readonly title: Text;
@@ -48,6 +54,8 @@ export interface ErrorParts {
   readonly why?: Text;
   /** Facts under the cause, such as each manifest problem. */
   readonly list?: readonly Text[];
+  /** Titled lists of facts after list, such as each broken rule's problems. */
+  readonly groups?: readonly ListGroup[];
   /** The last lines a program printed, shown as they are, dim. */
   readonly output?: readonly string[];
   /** What to try, most likely first. */
@@ -70,6 +78,7 @@ export abstract class CliError extends Error {
   readonly suggestion: Suggestion | undefined;
   readonly why: Text | undefined;
   readonly list: readonly Text[];
+  readonly groups: readonly ListGroup[];
   readonly output: readonly string[];
   readonly tries: readonly Try[];
   readonly details: JsonObject;
@@ -81,6 +90,7 @@ export abstract class CliError extends Error {
     this.suggestion = parts.suggestion;
     this.why = parts.why;
     this.list = parts.list ?? [];
+    this.groups = parts.groups ?? [];
     this.output = parts.output ?? [];
     this.tries = parts.tries ?? [];
     this.details = parts.details ?? {};
@@ -162,10 +172,15 @@ export class UnknownFlagError extends CliError {
 
 export class BadArgumentError extends CliError {
   readonly code = "E-BAD-ARGUMENT";
-  /** name: the argument or flag, e.g. "--hub"; reason: why it's bad. */
-  constructor(name: string, reason: Text, command?: string) {
+  /**
+   * name: the argument or flag, e.g. "--hub"; reason: why it's bad, after
+   * the name; command: the command whose help to suggest; why: what a good
+   * value looks like, as a sentence.
+   */
+  constructor(name: string, reason: Text, command?: string, why?: Text) {
     super({
       title: [t.subject(name), " ", ...itemsOf(reason)],
+      ...(why === undefined ? {} : { why }),
       tries:
         command === undefined
           ? [helpTry()]
@@ -223,14 +238,32 @@ export class NeedsAnswerError extends CliError {
 /** Why nothing answered: refused, no such host, TLS failed, or timed out. */
 export type Unreachable = "refused" | "dns" | "tls" | "timeout";
 
+/**
+ * What the command knows about the address that didn't answer: a sentence
+ * after the reason, such as where the address came from, the tries that fit
+ * it, and facts for --json. Without it, the help artboard's copy.
+ */
+export interface UnreachableContext {
+  /** "KOOPLA_HUB points here." */
+  readonly why?: string;
+  readonly tries?: readonly Try[];
+  readonly details?: JsonObject;
+}
+
 export class HubUnreachableError extends CliError {
   readonly code = "E-HUB-UNREACHABLE";
-  constructor(hub: string, reason: Unreachable, options?: ErrorOptions) {
+  constructor(
+    hub: string,
+    reason: Unreachable,
+    context: UnreachableContext = {},
+    options?: ErrorOptions,
+  ) {
+    const why = unreachableWhy(hub, reason);
     super(
       {
         title: ["Can't reach a hub at ", hub],
-        why: unreachableWhy(hub, reason),
-        tries: [
+        why: context.why === undefined ? why : `${why} ${context.why}`,
+        tries: context.tries ?? [
           {
             label: "start one",
             command: t.command("docker run -p 7400:7400 koopla/hub"),
@@ -240,7 +273,7 @@ export class HubUnreachableError extends CliError {
             command: t.koopla("pair", "--hub", "https://hub.acme.internal"),
           },
         ],
-        details: { hub, reason },
+        details: { hub, reason, ...context.details },
       },
       options,
     );

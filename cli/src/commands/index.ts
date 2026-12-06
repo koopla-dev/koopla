@@ -2,5 +2,6 @@
 // issue adds it here.
 import type { Command } from "../router/index.js";
 import { init } from "./init/index.js";
+import { pair } from "./pair/index.js";
 
-export const commands: readonly Command[] = [init];
+export const commands: readonly Command[] = [init, pair];

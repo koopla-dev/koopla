@@ -22,5 +22,12 @@ Content-Type: application/json
     "publishedAt": "2026-12-06T15:21:15.091Z",
     "actions": 2,
     "events": 1
+  },
+  "hub": {
+    "name": "hub.local"
+  },
+  "rules": {
+    "using": 0,
+    "broken": []
   }
 }

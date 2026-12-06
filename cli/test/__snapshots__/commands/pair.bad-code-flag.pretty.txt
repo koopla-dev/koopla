@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}--code{/} {w}KPL-7Q4 isn't a pairing code{/}
+    {d}Codes look like KPL-7Q4-M2X.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

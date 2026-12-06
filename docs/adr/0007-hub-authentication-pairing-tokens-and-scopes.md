@@ -175,7 +175,7 @@ sequenceDiagram
 }
 ```
 
-`token` is the token resource that `GET /api/v1/tokens` lists, and `manifest` is ADR-0005's `ManifestSummary`.
+`token` is the token resource that `GET /api/v1/tokens` lists, and `manifest` is ADR-0005's `ManifestSummary`. [ADR-0016 §4](0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md#4-the-exchange-and-the-contract-check) adds `hub`, the hub's name, and `rules`, the check of the rules that use the app.
 
 **Why the manifest travels with the code:**
 
@@ -420,6 +420,8 @@ BORG-394 adds nothing to `spec/`. Only Go reads these bodies, so golden tests pi
   - the problem shape, with the codes in §8
 
   BORG-401 then generates the TypeScript types (ADR-0003 §4) and switches the `httpapi` tests to check those responses against the schema.
+
+  Done in BORG-401: `hub-api.schema.json` has `PairingRequest`, `Pairing` (with ADR-0016 §4's `hub` and `rules`), `PairingCodeText` and `Problem.scope`, and the `httpapi` tests check every pairing body and authentication problem against it. Only the session's body is still pinned by its golden file alone.
 
 - **BORG-398 (the SDK)** only sends `Authorization: Bearer $KOOPLA_TOKEN` and branches on `unauthenticated` and `forbidden`. If it lands first, it moves the problem shape and the publish bodies, and BORG-401 adds the pairing bodies.
 - **BORG-438 (dashboard Settings)** moves the pairing-code and token bodies it reads.

@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}This app has koopla.yaml, and pair publishes koopla.json{/}
+    {d}The SDK reads koopla.json only.{/}
+
+    {w}Try{/}
+    {d}·{/} convert it to koopla.json, then: {g}npx koopla pair{/}
+
+  {d}E-MANIFEST-YAML · koopla.dev/docs/errors/manifest-yaml{/}
+
+[exit 1]

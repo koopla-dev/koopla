@@ -21,12 +21,20 @@ export type {
   ErrorParts,
   JsonObject,
   JsonValue,
+  ListGroup,
   Try,
   Unreachable,
+  UnreachableContext,
 } from "./errors.js";
 export { detectModes } from "./mode.js";
 export type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";
-export type { NextStep, PlanItem, Row, SectionOptions } from "./blocks.js";
+export type {
+  FieldValue,
+  NextStep,
+  PlanItem,
+  Row,
+  SectionOptions,
+} from "./blocks.js";
 export type { Choice } from "./prompt.js";
 export { createUi } from "./ui.js";
 export type {

@@ -151,6 +151,8 @@ Errors go to **stderr**. The layout is the help artboard's, exactly:
 | each try item                    | 4      | bright black `·`, label in default fg ending with `:`, command green |
 | footer: code · docs              | 2      | bright black, with one blank line before it                          |
 
+Facts under the why, such as manifest problems, are `·` items at indent 4 with one blank line before them. Facts in groups, such as each broken rule and its problems (spec `cli-pair` §3), give each group a title at indent 4 and its items as `·` items under it, with one blank line before each group. In plain mode a group's title is a `- ` record and its items are indented 2 more.
+
 Plain (one record per line, so `grep error` finds it):
 
 ```
@@ -230,6 +232,7 @@ Every other runtime failure (a file can't be written, the hub refused the token)
 - Prompts appear **only when stdin and stderr are both TTYs**, without `--json` and without `--yes`. They are written to stderr.
 - `--yes` answers every confirmation with yes and every other question with its default. A question with no default needs its flag (`--hub`, `--code`).
 - With no TTY (or with `--json`), a question that no flag answers is **never** given a silent default. It fails with `E-NEEDS-ANSWER`, exit 2, and the try items name the flag and `--yes`. CI runs stay predictable.
+- An answered prompt that doesn't fit on one line keeps the question and its hint whole on the first line and puts the answer on its own line at indent 2, wrapped as in §8, so a long hint or address is never cut. The `✕` line under an invalid answer keeps its advice: it wraps instead of dropping it.
 - Layout: `› Question (hint)`. Green `›`, question in default fg, hint in bright black (`(Y/n)`, `(found one running on localhost:7400)`). After the answer, the line is rewritten in place with the answer after the hint: yes/no in green, URLs and paths in blue, codes and identifiers in bold. Multi-select ends as `› 3 of 4 selected ✓`.
 - Confirm prompts: the capital letter is the default (`Y/n`, `y/N`). Anything that changes a hub defaults to No (`Apply to hub.local? (y/N)`).
 - Keys: Enter accepts (the default if nothing was typed). Multi-select uses ↑/↓ (and j/k), space to toggle, `a` for all, and Enter, with the hint line `space to toggle · a for all · enter to confirm` in bright black. Ctrl-C cancels (§6). No prompt has a time limit.
@@ -238,7 +241,7 @@ Every other runtime failure (a file can't be written, the hub refused the token)
 ## 8. Long and odd data
 
 - **Width:** lay out for 80 columns. In a TTY use the terminal width, capped at 100 so lines don't sprawl. Below 80 nothing reflows into a narrower design; the rules below still apply.
-- **Never cut in the middle:** paths, ids, URLs, versions, codes and commands are atomic. When a pretty line is too wide, drop whole detail items from the end and add `…` (`3 actions · 2 events …`). If it is still too wide, wrap at a space with a hanging indent under the subject, keeping the spaces where it doesn't break. A single atomic token wider than the line starts a line of its own at the hanging indent and is printed whole, left to the terminal's soft wrap (snapshots show that wrap at column 80). Subjects are never truncated.
+- **Never cut in the middle:** paths, ids, URLs, versions, codes and commands are atomic. When a pretty line is too wide, drop whole detail items from the end and add `…` (`3 actions · 2 events …`). Details someone needs in order to act are never dropped: a line that finishes its sentence with them (pair's `token saved to .env.local as KOOPLA_TOKEN · already in .gitignore`) and the advice under an invalid answer wrap instead. If it is still too wide, wrap at a space with a hanging indent under the subject, keeping the spaces where it doesn't break. A single atomic token wider than the line starts a line of its own at the hanging indent and is printed whole, left to the terminal's soft wrap (snapshots show that wrap at column 80). Subjects are never truncated.
 - **Plain and JSON never truncate or wrap.** Logs must be complete and one record must stay one line.
 - **Aligned columns** (help, plans, init lists, test results): pad the name column to the longest name in the block plus 2 or more spaces. Cap it at 32 characters. A longer name keeps a 2-space gap on its own row instead of pushing the whole block right.
 - **Display width:** measure in terminal cells, not code units. CJK and emoji take 2 cells, and combining marks take 0.
@@ -258,7 +261,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
 3. **Result, warning and status lines**: `✓`, `✕`, `!`, `●`, `○` with subject and detail. The gap before the detail is two spaces when the text ends with its subject (`✓ Detected Next.js 15  app router`), or when the command asks for it. A warning whose fix isn't in its line gets a fix line under it, in default fg at indent 4 (plain: under the word column). Warnings under a result (`✓ Built 5 schemas`) sit at indent 2 and share one fix line. Several warnings of one kind (`W-MANIFEST-STALE`) sit at indent 0, one line each, and share one fix line too. In JSON every warning keeps its own fix. An **aside** is a line at indent 2 in default fg, or bright black when quiet (`Dry run · nothing written`).
 4. **Section**: a bold title and aligned items (help groups, `Plan`, `Rules this would break`).
 5. **Plan items**: `+`, `~`, `-` with a name and detail, then a summary line in bright black (`1 to add · 2 to change · 1 to remove · 10 unchanged`).
-6. **Key-value block**: as in pair, `scopes      actions:serve · events:publish` with keys in bright black.
+6. **Key-value block**: as in pair, `scopes      actions:serve · events:publish` with keys in bright black, at indent 4 (plain: under the word column). A list value is joined by the separator (`, ` in plain). The status line over it may sit at indent 2 in pretty; in plain it starts at column 0 with its word.
 7. **Next block**, on stdout, after one blank line. Single: `┃ Next  npx koopla dev`. Several:
    ```
    ┃ Next
