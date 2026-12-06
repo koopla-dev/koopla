@@ -1,0 +1,119 @@
+// A command is one defineCommand (ADR-0006 §4). The router parses its flags
+// and arguments, and the command prints only through ctx.ui.
+import type { ErrorCode, JsonObject, Text, Ui } from "../kit/index.js";
+
+export interface FlagSpec {
+  readonly type: "string" | "boolean";
+  readonly short?: string;
+  readonly multiple?: boolean;
+  /** Its line in the command's help. */
+  readonly help: string;
+  /** The value's placeholder in help, e.g. "<url>". */
+  readonly value?: string;
+}
+export type FlagSpecs = Readonly<Record<string, FlagSpec>>;
+
+type FlagValue<S extends FlagSpec> = S["type"] extends "boolean"
+  ? S["multiple"] extends true
+    ? boolean[]
+    : boolean
+  : S["multiple"] extends true
+    ? string[]
+    : string;
+
+/** Flag values, typed the way node:util parseArgs types them. */
+export type FlagValues<F extends FlagSpecs> = {
+  readonly [K in keyof F]?: FlagValue<F[K]>;
+};
+
+export interface ArgSpec {
+  /** Shown as <name> in usage. */
+  readonly name: string;
+  readonly help: string;
+  readonly required?: boolean;
+}
+
+/** The help groups, in their order. */
+export const groups = ["start", "rules", "contracts", "hub"] as const;
+export type Group = (typeof groups)[number];
+
+/** A command's JSON output. Its keys can't clash with the envelope's. */
+export type Result = JsonObject & {
+  readonly ok?: never;
+  readonly error?: never;
+  readonly warnings?: never;
+  readonly next?: never;
+};
+
+export interface Failure {
+  readonly code: ErrorCode;
+  /** "4 breaking changes" */
+  readonly message: Text;
+}
+
+export type Outcome<R extends Result> =
+  | { readonly kind: "done"; readonly result: R }
+  | { readonly kind: "failed"; readonly result: R; readonly failure: Failure };
+
+/** The command finished: exit 0. */
+export function done<R extends Result>(result: R): Outcome<R> {
+  return { kind: "done", result };
+}
+
+/** A check found problems: exit with the code's exit code, 1 for every check. */
+export function failed<R extends Result>(
+  result: R,
+  failure: Failure,
+): Outcome<R> {
+  return { kind: "failed", result, failure };
+}
+
+export interface Context<F extends FlagSpecs> {
+  readonly args: readonly string[];
+  readonly flags: FlagValues<F>;
+  readonly ui: Ui<keyof F & string>;
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly now: () => number;
+  /** Aborted on Ctrl-C or SIGTERM. */
+  readonly signal: AbortSignal;
+}
+
+export interface CommandSpec<F extends FlagSpecs, R extends Result> {
+  /** ["rules", "apply"] */
+  readonly path: readonly [string, ...string[]];
+  readonly group: Group;
+  /** Its line in koopla --help. */
+  readonly summary: string;
+  /** Positionals, in order. */
+  readonly args?: readonly ArgSpec[];
+  readonly flags: F;
+  run(ctx: Context<F>): Promise<Outcome<R>>;
+}
+
+/** A command with its types erased, as the registry holds it. */
+export interface Command {
+  readonly path: readonly [string, ...string[]];
+  readonly group: Group;
+  readonly summary: string;
+  readonly args: readonly ArgSpec[];
+  readonly flags: FlagSpecs;
+  run(ctx: Context<FlagSpecs>): Promise<Outcome<Result>>;
+}
+
+export function defineCommand<const F extends FlagSpecs, R extends Result>(
+  spec: CommandSpec<F, R>,
+): Command {
+  return {
+    path: spec.path,
+    group: spec.group,
+    summary: spec.summary,
+    args: spec.args ?? [],
+    flags: spec.flags,
+    run: (ctx) => spec.run(ctx as Context<F>),
+  };
+}
+
+/** "rules apply" */
+export const nameOf = (command: Pick<Command, "path">): string =>
+  command.path.join(" ");

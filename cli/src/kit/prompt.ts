@@ -1,0 +1,231 @@
+// The three prompts, on stderr, only in a terminal (OUTPUT.md §7, ADR-0006
+// §3.3). confirm and input read a line with node:readline; choose reads
+// keypresses in raw mode.
+import { Writable } from "node:stream";
+import { createInterface, emitKeypressEvents } from "node:readline";
+import { CancelledError } from "./errors.js";
+import type { InputStream, OutputStream } from "./mode.js";
+import {
+  leadPiece,
+  markPiece,
+  paintPieces,
+  piece,
+  piecesOf,
+  padTo,
+  widthOf,
+  type Look,
+  type Piece,
+} from "./render.js";
+import { ESC, type Color } from "./style.js";
+import { marks } from "./symbols.js";
+import { itemsOf, type Text } from "./text.js";
+import { CLEAR_LINE, HIDE_CURSOR, SHOW_CURSOR } from "./spinner.js";
+
+export interface Terminal {
+  readonly stdin: InputStream;
+  readonly stderr: OutputStream;
+  readonly look: Look;
+  readonly signal: AbortSignal;
+}
+
+/** The line a prompt asks on: › Question (hint) */
+export function promptPieces(
+  message: Text,
+  hint: Text | undefined,
+  look: Look,
+): Piece[] {
+  return [
+    ...leadPiece("answer", look),
+    ...piecesOf(message, look),
+    ...(hint === undefined
+      ? []
+      : [
+          piece(" "),
+          ...piecesOf(
+            ["(", ...itemsOf(hint), ")"],
+            look,
+            look.color ? "bright-black" : null,
+          ),
+        ]),
+  ];
+}
+
+/**
+ * Reads one line. Ctrl-C, end of input or the run's signal cancel it.
+ * Returns the line as typed; the caller rewrites the prompt with the answer.
+ */
+export function readLine(
+  terminal: Terminal,
+  prompt: readonly Piece[],
+): Promise<string> {
+  const { stdin, stderr, look, signal } = terminal;
+  const output = Object.assign(
+    new Writable({
+      write(chunk: Buffer | string, _encoding, callback) {
+        stderr.write(chunk.toString());
+        callback();
+      },
+    }),
+    { columns: look.width ?? 80, isTTY: true },
+  );
+  return new Promise<string>((resolve, reject) => {
+    const rl = createInterface({ input: stdin, output, terminal: true });
+    let settled = false;
+    const finish = (outcome: () => void): void => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", onAbort);
+      rl.close();
+      outcome();
+    };
+    const cancel = (reason: "SIGINT" | "SIGTERM"): void => {
+      finish(() => {
+        stderr.write("\n");
+        reject(new CancelledError(reason));
+      });
+    };
+    const onAbort = (): void => {
+      cancel(signal.reason === "SIGTERM" ? "SIGTERM" : "SIGINT");
+    };
+    signal.addEventListener("abort", onAbort);
+    rl.on("SIGINT", () => {
+      cancel("SIGINT");
+    });
+    rl.on("close", () => {
+      cancel("SIGINT");
+    });
+    rl.on("line", (line) => {
+      finish(() => {
+        resolve(line);
+      });
+    });
+    rl.setPrompt(`${paintPieces(prompt, look)} `);
+    rl.prompt();
+  });
+}
+
+/** Moves back onto the line just answered and prints it with its answer. */
+export function rewriteAnswered(stderr: OutputStream, line: string): void {
+  stderr.write(`${ESC}[1A${CLEAR_LINE}${line}\n`);
+}
+
+export interface Choice<T> {
+  readonly value: T;
+  readonly label: string;
+  readonly detail?: Text;
+  readonly chosen: boolean;
+}
+
+/**
+ * A multi-select list: ↑/↓ (and j/k) move, space toggles, a toggles all,
+ * Enter confirms, Ctrl-C cancels. Returns which choices are selected.
+ */
+export function readChoices<T>(
+  terminal: Terminal,
+  message: Text,
+  choices: readonly Choice<T>[],
+): Promise<boolean[]> {
+  const { stdin, stderr, look, signal } = terminal;
+  const selected = choices.map((choice) => choice.chosen);
+  let cursor = 0;
+  let drawn = 0;
+  const dim: Color | null = look.color ? "bright-black" : null;
+  const column =
+    Math.max(...choices.map((c) => widthOf(piecesOf(c.label, look)))) + 4;
+
+  const draw = (active: boolean): void => {
+    const lines = [
+      paintPieces(
+        piecesOf(message, look, look.color ? "bold-white" : null),
+        look,
+      ),
+      ...choices.map((choice, i) => {
+        const on = selected[i] === true;
+        const pointer =
+          active && i === cursor
+            ? leadPiece("answer", look)
+            : [piece(look.glyphs ? "  " : "      ")];
+        const mark = markPiece(on ? marks.selected : marks.unselected, look);
+        const row = [
+          mark,
+          piece(" "),
+          ...padTo(piecesOf(choice.label, look), column),
+          ...(choice.detail === undefined
+            ? []
+            : piecesOf(choice.detail, look, dim)),
+        ];
+        // An unselected row is dim as a whole, as on the init artboard.
+        const styled = on ? row : row.map((p) => ({ ...p, color: dim }));
+        return paintPieces([...pointer, ...styled], look);
+      }),
+      paintPieces(
+        [
+          piece(look.glyphs ? "  " : "      "),
+          piece(
+            ["space to toggle", "a for all", "enter to confirm"].join(
+              look.glyphs ? " · " : ", ",
+            ),
+            dim,
+          ),
+        ],
+        look,
+      ),
+    ];
+    const up = drawn > 0 ? `${ESC}[${String(drawn)}A\r${ESC}[0J` : "";
+    stderr.write(up + lines.map((line) => `${line}\n`).join(""));
+    drawn = lines.length;
+  };
+
+  return new Promise<boolean[]>((resolve, reject) => {
+    emitKeypressEvents(stdin);
+    stdin.setRawMode?.(true);
+    stdin.resume();
+    stderr.write(HIDE_CURSOR);
+    const finish = (outcome: () => void): void => {
+      stdin.removeListener("keypress", onKey);
+      signal.removeEventListener("abort", onAbort);
+      stdin.setRawMode?.(false);
+      stdin.pause();
+      stderr.write(SHOW_CURSOR);
+      outcome();
+    };
+    const onAbort = (): void => {
+      finish(() => {
+        reject(
+          new CancelledError(
+            signal.reason === "SIGTERM" ? "SIGTERM" : "SIGINT",
+          ),
+        );
+      });
+    };
+    const onKey = (
+      _chunk: string | undefined,
+      key: { name?: string; ctrl?: boolean } | undefined,
+    ): void => {
+      const name = key?.name ?? _chunk;
+      if (key?.ctrl === true && name === "c") {
+        finish(() => {
+          reject(new CancelledError("SIGINT"));
+        });
+        return;
+      }
+      if (name === "up" || name === "k")
+        cursor = (cursor + choices.length - 1) % choices.length;
+      else if (name === "down" || name === "j")
+        cursor = (cursor + 1) % choices.length;
+      else if (name === "space") selected[cursor] = selected[cursor] !== true;
+      else if (name === "a") selected.fill(!selected.every(Boolean));
+      else if (name === "return" || name === "enter") {
+        draw(false);
+        finish(() => {
+          resolve(selected);
+        });
+        return;
+      } else return;
+      draw(true);
+    };
+    signal.addEventListener("abort", onAbort);
+    stdin.on("keypress", onKey);
+    draw(true);
+  });
+}

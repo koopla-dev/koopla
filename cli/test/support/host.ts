@@ -1,0 +1,79 @@
+// A fake Host (ADR-0006 §7): captured streams, TTY flags and width per
+// stream, env, scripted answers on stdin, a fixed clock and an abortable
+// signal.
+import { PassThrough } from "node:stream";
+import type { Host } from "../../src/host.js";
+
+export interface Write {
+  readonly stream: "stdout" | "stderr";
+  readonly text: string;
+}
+
+export interface FakeOptions {
+  readonly stdoutTTY?: boolean;
+  readonly stderrTTY?: boolean;
+  readonly stdinTTY?: boolean;
+  readonly columns?: number;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** One chunk per prompt, sent when the prompt starts reading. */
+  readonly answers?: readonly string[];
+}
+
+export interface FakeHost extends Host {
+  readonly writes: Write[];
+  text(stream: "stdout" | "stderr"): string;
+  abort(reason: "SIGINT" | "SIGTERM"): void;
+}
+
+/** Ctrl-C, as a terminal in raw mode sends it. */
+export const CTRL_C = "\u0003";
+
+class FakeStdin extends PassThrough {
+  readonly isTTY: boolean;
+  #answers: string[];
+  constructor(isTTY: boolean, answers: readonly string[]) {
+    super();
+    this.isTTY = isTTY;
+    this.#answers = [...answers];
+    this.on("newListener", (event) => {
+      if (event !== "keypress") return;
+      setImmediate(() => {
+        const next = this.#answers.shift();
+        if (next !== undefined) this.write(next);
+      });
+    });
+  }
+  setRawMode(): this {
+    return this;
+  }
+}
+
+export function fakeHost(options: FakeOptions = {}): FakeHost {
+  const writes: Write[] = [];
+  const controller = new AbortController();
+  const stream = (name: Write["stream"], isTTY: boolean) => ({
+    isTTY,
+    columns: isTTY ? (options.columns ?? 80) : undefined,
+    write(text: string) {
+      writes.push({ stream: name, text });
+    },
+  });
+  return {
+    writes,
+    stdout: stream("stdout", options.stdoutTTY ?? false),
+    stderr: stream("stderr", options.stderrTTY ?? false),
+    stdin: new FakeStdin(options.stdinTTY ?? false, options.answers ?? []),
+    env: options.env ?? {},
+    cwd: "/work/shop",
+    now: () => 0,
+    signal: controller.signal,
+    text: (name) =>
+      writes
+        .filter((write) => write.stream === name)
+        .map((write) => write.text)
+        .join(""),
+    abort: (reason) => {
+      controller.abort(reason);
+    },
+  };
+}

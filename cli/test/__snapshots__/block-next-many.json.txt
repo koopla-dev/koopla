@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "warnings": [],
+  "next": [
+    "docker run -p 7400:7400 koopla/hub",
+    "koopla pair",
+    "koopla dev"
+  ]
+}
+
+[exit 0]

@@ -1,6 +1,6 @@
 # cli/: guide for coding agents
 
-`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. In P0 it only prints its version.
+`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help; the first command, `koopla init`, lands in BORG-400.
 
 ## Commands
 
@@ -10,20 +10,38 @@ Run from the repo root.
 make build-spec                          # first: the conformance tests import @koopla/spec from its dist/
 pnpm exec tsc -b cli                     # typechecks and builds to cli/dist
 node cli/dist/main.js --version          # runs the built CLI
-pnpm --filter @koopla/cli test
+pnpm --filter @koopla/cli test           # unit and snapshot tests; writes snapshot files that don't exist yet
+pnpm --filter @koopla/cli test -u        # rewrites snapshots after an intended output change: review the diff
 pnpm --filter @koopla/cli conformance    # runs against spec/fixtures
 pnpm exec eslint --max-warnings 0 cli
 pnpm exec prettier --check cli
 make check                               # before you push
 ```
 
+## Layout
+
+[ADR-0006](../docs/adr/0006-cli-structure-output-kit-and-errors.md) sets it, and [`OUTPUT.md`](OUTPUT.md) holds the values: symbols, colours, modes, errors, prompts and long data.
+
+```text
+src/main.ts      the only file that touches process: builds the Host, signals, exit code
+src/host.ts      Host: what main.ts hands to run(), and what tests fake
+src/cli.ts       run(): global flags, modes, routing, the one place that catches
+src/kit/         the output kit; other folders import only kit/index.ts
+src/router/      defineCommand, routing, did-you-mean and generated help
+src/commands/    one defineCommand per file, listed in commands/index.ts
+test/support/    the fake Host, the screen replay and the five-mode snapshot helper
+test/__snapshots__/  <name>.<mode>.txt: colour written as {g}✓{/}, like the artboard scripts
+```
+
 ## Boundaries
 
 - It may import `@koopla/spec` and npm libraries. It never imports AGPL code (`hub/`, `dashboard/`): it reaches a hub over the network only.
-- The command structure, output and exit codes get an ADR before the commands land (P1); check [`docs/adr/README.md`](../docs/adr/README.md). The CLI's stable error codes build on the spec's problem codes.
-- `src/cli.ts` exports `run(args, version, io)`, which writes only through the `Io` it is given and returns an exit code. `src/main.ts` is the only file that touches `process`, so tests call `run` with a capturing `Io`.
-- Manifests are checked with `@koopla/spec/validate`. `test/conformance/` runs the CLI against the shared fixtures, with the spec's checker standing in until BORG-400 gives the CLI its own manifest check ([ADR-0004 §5](../docs/adr/0004-conformance-fixtures-checker-and-runner.md#5-who-runs-the-suite)).
-- Colour is 16-colour-safe ANSI names, such as `green` or `bright black`. `color.terminal.*` in `design/tokens.json` records which name stands for which design colour, and the CLI does not depend on `@koopla/design` ([ADR-0002 §4](../docs/adr/0002-design-tokens.md#4-how-each-consumer-uses-the-tokens)).
+- Imports point inward: `main` → `cli` → `router` and `commands` → `kit`. The kit knows nothing about commands or the hub.
+- **Every command follows ADR-0006 §9:** one `defineCommand` in `src/commands/`, registered in `src/commands/index.ts`; prints only through `ctx.ui`'s blocks, saying what things are (`t.subject`, `t.detail`, `t.koopla`, `t.symbol`), never which colour or glyph; returns `done(result)` or `failed(result, failure)`; throws a `CliError` subclass with a code from `src/kit/codes.ts` for every failure the user can act on, adding the code in the same PR; asks only through `ui.confirm`, `ui.input` and `ui.choose`, each answerable by a flag; loads heavy libraries inside `run`.
+- Each command ships `pretty`, `no-color` and `json` snapshots in `test/__snapshots__/commands/<command>.<state>.<mode>.txt`, written with `snapshot()` from `test/support/modes.ts`. `test/router/registry.test.ts` fails without them. The Designer reviews the pretty ones against the artboard.
+- ESLint enforces the rest in `src/`: no `console`, `process` only in `main.ts`, the kit only through `kit/index.js`, and no escape sequences or status glyphs outside `kit/`.
+- Manifests are checked with `@koopla/spec/validate`. `test/conformance/` runs the CLI against the shared fixtures, with the spec's checker standing in until BORG-400 gives the CLI its own manifest check ([ADR-0004 §5](../docs/adr/0004-conformance-fixtures-checker-and-runner.md#5-who-runs-the-suite)). A refused manifest becomes one error whose `details.problems` carries the checker's problems unchanged.
+- Colour is 16-colour-safe ANSI names, such as `green` or `bright black`. `color.terminal.*` in `design/tokens.json` records which name stands for which design colour. The CLI hardcodes them in `src/kit/style.ts` and does not depend on `@koopla/design` at runtime; a unit test reads the tokens as a dev dependency so the two can't drift ([ADR-0002 §4](../docs/adr/0002-design-tokens.md#4-how-each-consumer-uses-the-tokens)).
 
 ## Designs
 

@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error 2 flags have invalid values
+      - --hub  isn't a URL
+      - --timeout  isn't a number of seconds
+      try: see its flags: koopla pair --help
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "app": "shop",
+  "version": "2.4.1",
+  "published": {
+    "actions": 3,
+    "events": 2
+  },
+  "rules": {
+    "using": 2,
+    "compatible": 2
+  },
+  "warnings": [
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/actions/refund_order/input/properties/reason",
+      "message": "refund_order.input.reason is any, set to string for now"
+    }
+  ],
+  "next": [
+    "koopla dev"
+  ]
+}
+
+[exit 0]

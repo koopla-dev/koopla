@@ -1,0 +1,5 @@
+
+↻ Can't reach the hub, trying again in 2s (2 of 5)
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+
+[exit 0]

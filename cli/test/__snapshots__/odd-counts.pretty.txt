@@ -1,0 +1,6 @@
+
+{g}✓{/} Published {w}shop{/}  {d}0 actions · 0 events{/}
+{g}✓{/} Published {w}shop{/}  {d}1 action · 1 event{/}
+{g}✓{/} Published {w}shop{/}  {d}2 actions · 2 events{/}
+
+[exit 0]

@@ -1,0 +1,6 @@
+--- stdout
+fail  4 breaking changes, 2 passed
+--- stderr
+(nothing)
+
+[exit 1]

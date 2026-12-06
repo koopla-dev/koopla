@@ -1,0 +1,7 @@
+
+  {r}✕{/} {w}Unknown command "rule apply"{/}
+    Did you mean {g}koopla rules apply{/}?
+
+  {d}E-UNKNOWN-COMMAND · koopla.dev/docs/errors/unknown-command{/}
+
+[exit 2]

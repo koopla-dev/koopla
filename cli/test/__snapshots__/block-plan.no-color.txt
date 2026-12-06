@@ -1,0 +1,13 @@
+--- stdout
+  Plan for hub.local, main@4f2a91c
+
+  add   notify-on-refund     shop.refund.created -> mailer.send_email
+  edit  invoice-on-order     adds map.lines (sku, qty, price)
+  edit  notes-to-crm         retry.attempts 3 → 5
+  del   old-weekly-digest    no longer in rules/, last ran 41 days ago
+
+  1 to add, 2 to change, 1 to remove, 10 unchanged
+--- stderr
+(nothing)
+
+[exit 0]

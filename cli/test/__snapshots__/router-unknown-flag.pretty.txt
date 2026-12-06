@@ -1,0 +1,7 @@
+
+  {r}✕{/} {w}Unknown flag --hbu{/}
+    Did you mean {w}--hub{/}?
+
+  {d}E-UNKNOWN-FLAG · koopla.dev/docs/errors/unknown-flag{/}
+
+[exit 2]

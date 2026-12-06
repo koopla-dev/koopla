@@ -1,0 +1,8 @@
+--- stdout
+  koopla 0.1.0, wire your apps together
+
+  koopla <command> --help for options, koopla.dev/docs
+--- stderr
+(nothing)
+
+[exit 0]

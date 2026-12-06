@@ -1,0 +1,293 @@
+# CLI output spec
+
+The values the CLI's output kit implements: symbols, colours, modes, errors, prompts, long data and the blocks every command prints. Written by the Designer on BORG-399 from the "CLI style guide" and "koopla --help and errors" artboards. [ADR-0006](../docs/adr/0006-cli-structure-output-kit-and-errors.md) sets the structure that holds these values; `src/kit/` implements them.
+
+Change this file and the artboard together. A new glyph, colour role or error layout lands here first.
+
+Sources: the "CLI style guide" artboard (`design/artboards/cli/style-guide.png`, `design/source/CliStyle.dc.html`, all three tabs) and the "koopla --help and errors" artboard (`design/source/CliHelp.dc.html`). The design README lists both as built in BORG-399, so this spec covers help and errors too. The spec also draws on the init, pair, rules apply and test boards (`CliInit`, `CliPair`, `CliRules`, `CliTest`), so the kit can build them without changes. The design rule behind all of it: **every line says what happened, shows where things came from, and output ends with what to do next.**
+
+## 1. Symbols, one meaning each
+
+| Glyph | Meaning              | Colour       | Plain word (§4) | Notes                                          |
+| ----- | -------------------- | ------------ | --------------- | ---------------------------------------------- |
+| `✓`   | done                 | green        | `ok`            |                                                |
+| `✕`   | failed               | red          | `fail`          | heads an error block too (word: `error`)       |
+| `!`   | needs a look         | yellow       | `warn`          | never changes the exit code                    |
+| `↻`   | retrying             | default fg   | `retry`         | progress, so it goes to stderr                 |
+| `●`   | live, online         | green        | `live`          | only this meaning (see canvas issue C2)        |
+| `○`   | offline              | bright black | `off`           |                                                |
+| `›`   | your answer (prompt) | green        | —               | prompts exist only in a TTY                    |
+| `→`   | flows to             | default fg   | `->`            | e.g. `shop.refund.created → mailer.send_email` |
+| `┃`   | next steps           | green        | `next`          |                                                |
+
+These glyphs come from the other boards. They are allowed only in the role shown:
+
+- Plan markers `+` added (green), `~` changed (yellow), `-` removed (red). Plain words are `add`, `edit` and `del`.
+- Inside an active multi-select prompt only: `◉` selected (green) and `◯` not selected (bright black, whole row).
+- Separators: `·` between details (plain: `, `). The spinner frames are in §6.
+
+Nothing else. A new glyph goes into this table and the ADR first.
+
+## 2. Colour: 16 ANSI colours, mapped to `design/tokens.json`
+
+| Role                                                     | Token                                              | Design value      | ANSI (SGR)                    |
+| -------------------------------------------------------- | -------------------------------------------------- | ----------------- | ----------------------------- |
+| green: done, live, commands to copy                      | `color.terminal.green` → `color.accent.default`    | #C5F26B           | 32                            |
+| red: failed, breaking                                    | `color.terminal.red` → `color.status.danger`       | #FF8A7A           | 31                            |
+| yellow: warnings that don't stop the run                 | `color.terminal.yellow` → `color.status.warning`   | #F5C26B           | 33                            |
+| blue: links, paths, types                                | `color.terminal.blue` → `color.status.info`        | #9DB7FF           | 34                            |
+| bright black: details and hints                          | `color.terminal.bright-black` → `color.text.hint`  | #6E7480           | 90                            |
+| bold white: the subject of the line                      | `color.terminal.bold-white` → `color.text.primary` | #ECEDEF           | **1 only (bold, default fg)** |
+| body text (`text.secondary`, `text.muted` on the boards) | none                                               | #C9CDD4 / #9BA1AC | none: default fg              |
+
+Decisions:
+
+- **"Bold white" is printed as bold in the default foreground, never SGR 37.** White on a light terminal theme is invisible. On dark themes, bold default looks the same as the artboard.
+- Only the five colours above plus bold. No backgrounds, no 256-colour or truecolor (even where the terminal supports it), no italics or underline. The user's theme decides the real hues, so the CLI stays readable on every theme. Font weight 500 on the boards (symbols, coloured words) is normal weight. Weight 600 is bold.
+- Every styled span closes with its own reset before the next span and before every newline. Colour never carries across lines, so `grep` and `less -R` stay clean.
+- Meaning never relies on colour alone: every coloured line starts with a symbol (pretty) or a word (plain).
+- Per ADR-0002 §4 the CLI hardcodes the ANSI names and does not import `@koopla/design`. A snapshot test asserts the role → ANSI table above, so a change to the tokens' roles shows up in review.
+
+Which text gets which colour, as on the boards:
+
+- Subject (file, app@version, field path, rule name, the error's "what happened"): bold.
+- Verb and body text: default fg. Verbs are past tense in results ("wrote", "Published", "Applied") and present participle in spinners ("Publishing manifest").
+- Detail after the subject (counts, timings, sources): bright black, separated by `·`. **Nothing you need in order to act is only in bright black.**
+- Commands to copy: green. URLs, and paths and types outside the dim detail: blue (`http://localhost:7400/apps/shop`, `any`). A path that is the subject is bold, not blue.
+
+## 3. Anatomy of a result line
+
+```
+✓ wrote koopla.json   3 actions · 2 events · 5 schemas
+│ │     │             └ detail: bright black, never needed to act
+│ │     └ subject: bold
+│ └ verb, past tense: default fg
+└ symbol: coloured by meaning
+```
+
+- symbol, one space, verb, one space, subject. Then at least 2 spaces and the detail. When results sit in a block, details line up in one column (§8).
+- The style guide's voice rules apply to every string: specific numbers ("Applied in 0.3s", never "Success!!"), plain words ("Can't reach a hub at localhost:7400", never "ECONNREFUSED 127.0.0.1:7400"), no trailing full stops on result lines, no exclamation marks.
+
+## 4. Four output modes
+
+The mode is chosen **per stream**: stdout carries results, stderr carries progress, prompts and errors.
+
+| Mode          | When                                                                                     | What it looks like                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **pretty**    | the stream is a TTY, `NO_COLOR` is unset or empty, no `--no-color`, `TERM` is not `dumb` | symbols, colour, alignment, spinners on stderr, one blank line before the first line of output                                        |
+| **plain**     | `NO_COLOR` is non-empty, or `--no-color`, or the stream is not a TTY, or `TERM=dumb`     | words instead of symbols (table §1) in a fixed 6-character column, no ANSI, no spinner, no leading blank line, nothing truncated (§8) |
+| **json**      | `--json`                                                                                 | one JSON object on stdout and nothing on stderr. No prompts, no spinners, no ANSI ever                                                |
+| forced colour | `FORCE_COLOR` set and not `0`, with no `NO_COLOR` or `--no-color`                        | pretty on a non-TTY (CI log viewers that render ANSI), but no spinner animation                                                       |
+
+Precedence: `--json` > `--no-color` > `NO_COLOR` > `FORCE_COLOR` > TTY detection.
+
+The style guide's sample in all three modes (this is the snapshot fixture):
+
+```
+# pretty (shown without ANSI)
+
+✓ Published shop@2.4.1  3 actions · 2 events
+✓ 2 rules use shop · all compatible
+! refund_order.input.reason is any · set to string for now
+
+┃ Next  npx koopla dev
+```
+
+```
+# plain (NO_COLOR, --no-color, piped)
+ok    Published shop@2.4.1  3 actions, 2 events
+ok    2 rules use shop, all compatible
+warn  refund_order.input.reason is any, set to string for now
+
+next  npx koopla dev
+```
+
+```json
+{
+  "ok": true,
+  "app": "shop",
+  "version": "2.4.1",
+  "published": { "actions": 3, "events": 2 },
+  "rules": { "using": 2, "compatible": 2 },
+  "warnings": [
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/actions/refund_order/input/properties/reason",
+      "message": "refund_order.input.reason is any, set to string for now"
+    }
+  ],
+  "next": ["koopla dev"]
+}
+```
+
+JSON rules:
+
+- One object, indented by 2 spaces, ending in a newline. Field names are snake_case and stable. Adding a field is not breaking, but renaming or removing one is.
+- `ok` comes first and is always present. `warnings` (array) and `next` (array of commands without the `npx` runner) are always present. `ok` is `false` exactly when the exit code is not 0, and then an `error` object is present (§5).
+- Document locations use `at` (an RFC 6901 pointer), the same as the spec's `Problem`. The artboard's sample shows `"path": "refund_order.input.reason"`. That is a deviation, chosen so CLI and spec output can be read the same way. The dotted path appears only in `message`.
+- Values are raw (JSON-escaped, never sanitised or truncated). File paths are relative to the current directory. Secrets (tokens) are never printed in any mode.
+
+## 5. Errors (what happened, why, what to try, code and docs)
+
+Errors go to **stderr**. The layout is the help artboard's, exactly:
+
+```
+
+  ✕ Can't reach a hub at http://localhost:7400
+    Nothing is listening on port 7400.
+
+    Try
+    · start one: docker run -p 7400:7400 koopla/hub
+    · or use another hub: koopla pair --hub https://hub.acme.internal
+
+  E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable
+```
+
+| Part                             | Indent | Style                                                                |
+| -------------------------------- | ------ | -------------------------------------------------------------------- |
+| `✕` + what happened              | 2      | red `✕`, headline bold                                               |
+| why (the likely cause, optional) | 4      | bright black                                                         |
+| `Try` heading                    | 4      | bold, with one blank line before it                                  |
+| each try item                    | 4      | bright black `·`, label in default fg ending with `:`, command green |
+| footer: code · docs              | 2      | bright black, with one blank line before it                          |
+
+Plain (one record per line, so `grep error` finds it):
+
+```
+error Can't reach a hub at http://localhost:7400
+      why: Nothing is listening on port 7400.
+      try: start one: docker run -p 7400:7400 koopla/hub
+      try: or use another hub: koopla pair --hub https://hub.acme.internal
+      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
+```
+
+JSON (stdout, stderr stays silent):
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-UNREACHABLE",
+    "message": "Can't reach a hub at http://localhost:7400",
+    "why": "Nothing is listening on port 7400.",
+    "try": [
+      { "label": "start one", "command": "docker run -p 7400:7400 koopla/hub" },
+      {
+        "label": "or use another hub",
+        "command": "koopla pair --hub https://hub.acme.internal"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-unreachable"
+  },
+  "warnings": [],
+  "next": []
+}
+```
+
+Codes:
+
+- Errors are `E-` and warnings `W-`, then UPPER-KEBAB (`E-HUB-UNREACHABLE`, `W-SCHEMA-ANY`). The docs slug is the code without its prefix, lower-cased: `koopla.dev/docs/errors/hub-unreachable`. Codes are never reused or renamed. The list is closed and lives in one registry in the kit.
+- They build on the spec's problem codes without renaming them. A manifest that fails the checker is one error (e.g. `E-MANIFEST-INVALID`), and its JSON carries `problems: [{ code: "unresolved_ref", at, message }]` exactly as `@koopla/spec/validate` returns them. Pretty and plain list each problem as a try-style item: `· /actions/refund/input  $ref names nothing in this manifest`.
+- In pretty mode the docs link shows without `https://`, as on the artboard. Plain and JSON use the full URL.
+
+Did-you-mean (usage errors) follows the artboard:
+
+```
+
+  ✕ Unknown command "rule apply"
+    Did you mean koopla rules apply?
+
+  E-UNKNOWN-COMMAND · koopla.dev/docs/errors/unknown-command
+```
+
+- Show at most one suggestion, and only when it is close (edit distance ≤ 2, or a singular/plural match). If nothing is close: `Run koopla --help to see every command.` Never dump usage.
+- **Deviation:** the artboard shows no footer on this error. The issue requires a code and docs link on every error, so the footer is always there.
+
+Exit codes:
+
+| Code | Meaning               | Examples                                                                                               |
+| ---- | --------------------- | ------------------------------------------------------------------------------------------------------ |
+| 0    | ok, warnings included |                                                                                                        |
+| 1    | a check failed        | breaking contract (`koopla test`), invalid manifest, rule mapping mismatch                             |
+| 2    | usage                 | unknown command or flag, missing argument, a question with no TTY and no `--yes` (`E-NEEDS-ANSWER`)    |
+| 3    | hub unreachable       | connection refused, DNS, TLS handshake, connect timeout. A hub that answers with an error is **not** 3 |
+| 130  | cancelled with Ctrl-C |                                                                                                        |
+
+Every other runtime failure (a file can't be written, the hub refused the token) also exits 1. The style guide names only four codes; [ADR-0006 §5](../docs/adr/0006-cli-structure-output-kit-and-errors.md#5-errors-error-codes-and-exit-codes) confirms the rest exit 1 and adds 143 for SIGTERM.
+
+## 6. Spinners and progress
+
+- Frames `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏` at 90 ms each (the artboard's tick), glyph green, then the label in default fg with no `...` (`⠹ Looking for a hub`). One line, on **stderr**, cursor hidden while it spins.
+- When the step ends, the spinner line is cleared and replaced by its result line: `✓ …` on stdout, or the error block on stderr. A spinner never leaves a trace in scrollback or logs.
+- Show the spinner only after 100 ms, so fast steps don't flash.
+- No spinner when stderr isn't a TTY, with `--json`, with `TERM=dumb`, or with forced colour on a non-TTY. The step's result line still prints, so logs show every step without frames.
+- Retries are progress lines on stderr: `↻ Can't reach the hub, trying again in 2s (2 of 5)`. In plain: `retry Can't reach the hub, trying again in 2s (2 of 5)`.
+- On exit or a signal (SIGINT, SIGTERM) the kit always clears the transient line and shows the cursor again. Ctrl-C prints nothing more and exits 130.
+- No information appears only in the animation. Screen-reader users can set `NO_COLOR=1` to get plain words with no glyph names read aloud; the docs should say so.
+
+## 7. Prompts
+
+- Prompts appear **only when stdin and stderr are both TTYs**, without `--json` and without `--yes`. They are written to stderr.
+- `--yes` answers every confirmation with yes and every other question with its default. A question with no default needs its flag (`--hub`, `--code`).
+- With no TTY (or with `--json`), a question that no flag answers is **never** given a silent default. It fails with `E-NEEDS-ANSWER`, exit 2, and the try items name the flag and `--yes`. CI runs stay predictable.
+- Layout: `› Question (hint)`. Green `›`, question in default fg, hint in bright black (`(Y/n)`, `(found one running on localhost:7400)`). After the answer, the line is rewritten in place with the answer after the hint: yes/no in green, URLs and paths in blue, codes and identifiers in bold. Multi-select ends as `› 3 of 4 selected ✓`.
+- Confirm prompts: the capital letter is the default (`Y/n`, `y/N`). Anything that changes a hub defaults to No (`Apply to hub.local? (y/N)`).
+- Keys: Enter accepts (the default if nothing was typed). Multi-select uses ↑/↓ (and j/k), space to toggle, `a` for all, and Enter, with the hint line `space to toggle · a for all · enter to confirm` in bright black. Ctrl-C cancels (§6). No prompt has a time limit.
+- Text input echoes as typed. Secret input such as a token would echo nothing, but there is none in P1.
+
+## 8. Long and odd data
+
+- **Width:** lay out for 80 columns. In a TTY use the terminal width, capped at 100 so lines don't sprawl. Below 80 nothing reflows into a narrower design; the rules below still apply.
+- **Never cut in the middle:** paths, ids, URLs, versions, codes and commands are atomic. When a pretty line is too wide, drop whole detail items from the end and add `…` (`3 actions · 2 events …`). If it is still too wide, wrap at a space with a hanging indent under the subject. A single atomic token wider than the terminal is printed whole and left to the terminal's soft wrap. Subjects are never truncated.
+- **Plain and JSON never truncate or wrap.** Logs must be complete and one record must stay one line.
+- **Aligned columns** (help, plans, init lists, test results): pad the name column to the longest name in the block plus 2 or more spaces. Cap it at 32 characters. A longer name keeps a 2-space gap on its own row instead of pushing the whole block right.
+- **Display width:** measure in terminal cells, not code units. CJK and emoji take 2 cells, and combining marks take 0.
+- **Untrusted text** (app, rule and field names, hub messages, file contents): strip ANSI and OSC sequences and show C0/C1 control characters as `\x1b`-style escapes before printing in pretty or plain. A hub or manifest must never be able to move the cursor or recolour the terminal. Covered by a snapshot.
+- **Empty or missing values** print `none` in bright black. Never leave a blank gap that misaligns a column.
+- **Counts** are integers with no thousands separator, correctly pluralised (`1 action`, `2 actions`, `0 events`). **Durations:** `<0.1s`, then `0.3s` with one decimal under 60s, then `1m 12s`.
+- **Commands to copy** are shell-quoted when needed (`npx koopla rules apply "my rules/"`). The runner prefix is `npx koopla` when launched through npx or `pnpm dlx`, and `koopla` otherwise. The kit decides this once, so every hint matches how the user ran it.
+- **Long lists:** the kit never hides items silently. A command that caps a list prints `… and 36 more · add --all to list them`.
+- **No UTF-8 locale** (`LANG`, `LC_ALL` and `LC_CTYPE` all without UTF-8, outside Windows Terminal): use plain words instead of glyphs. Colour still follows §4.
+
+## 9. Blocks the kit owns
+
+Each block below needs a pretty, plain and JSON snapshot, and each pretty one a NO_COLOR snapshot. Indents are as on the boards: column 0 for step results, the Next block and the closing hint; 2 for headers, section titles and the error head; 4 for section items and the error body.
+
+1. **Header**: `  koopla 0.1.0 · wire your apps together`, with "koopla" bold and the rest bright black.
+2. **Step**: spinner, then a result line (§3, §6).
+3. **Result, warning and status lines**: `✓`, `✕`, `!`, `●`, `○` with subject and detail.
+4. **Section**: a bold title and aligned items (help groups, `Plan`, `Rules this would break`).
+5. **Plan items**: `+`, `~`, `-` with a name and detail, then a summary line in bright black (`1 to add · 2 to change · 1 to remove · 10 unchanged`).
+6. **Key-value block**: as in pair, `scopes      actions:serve · events:publish` with keys in bright black.
+7. **Next block**, on stdout, after one blank line. Single: `┃ Next  npx koopla dev`. Several:
+   ```
+   ┃ Next
+   ┃ 1  Run a hub         docker run -p 7400:7400 koopla/hub
+   ┃ 2  Pair this app     npx koopla pair
+   ```
+   Green `┃`, bold `Next`, bright black numbers, default fg labels, green commands. Every successful command ends with a Next block or a closing hint line (bright black, with green commands, such as `Docs koopla.dev/docs/quickstart · add --json for machine-readable output`).
+8. **Error block** (§5) and **prompts** (§7).
+9. **Help page**, on stdout, exit 0. `koopla` with no arguments prints it too:
+   ```
+
+     koopla 0.1.0 · wire your apps together
+
+     Start
+       init             Describe this app in koopla.json
+       pair             Connect this app to a hub
+
+     Rules
+       rules apply      Apply rule files to the hub
+
+     koopla <command> --help for options · koopla.dev/docs
+   ```
+   Groups are Start, Rules, Contracts and Hub, in that order. The group title is bold, the command name default fg at indent 4 in a 17-wide column, and the description bright black. **Only commands that exist are listed.** In P1 that is init, pair and rules apply, and empty groups are hidden. Per-command help (no artboard yet) uses the same parts: a header `koopla pair · Connect this app to a hub`, a bold `Usage` line, an aligned `Options` section, then `Docs koopla.dev/docs/cli/pair`.
+10. **Global flags**, on every command: `--json`, `--yes`, `--no-color`, `--help`/`-h`, `--version`/`-v`.
+
+## 10. Snapshot matrix (for the Engineer, tests first)
+
+For every block in §9: pretty with ANSI (colour codes kept visible in the snapshot), pretty in a non-TTY (FORCE_COLOR), plain, NO_COLOR in a TTY, and json. Plus these odd-data fixtures: a 140-character path, an ANSI-injection app name (`shop\x1b[2J`), a CJK and emoji name, an empty description, 0, 1 and 2 counts, a 60-item list, width 60, width 80 and width 200, and Ctrl-C during a spinner and during a prompt. The style guide's three-audience sample (§4) and the two help-board errors (§5) are exact-text snapshots, used to compare against the artboard in design review.
+
+## Canvas issues
+
+Where this spec and the artboards disagree (C1 to C4) is listed under "Known issues in the canvas" in [`design/README.md`](../design/README.md).

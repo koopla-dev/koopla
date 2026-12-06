@@ -14,4 +14,5 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0003](0003-spec-layout-versioning-and-consumption.md)     | The spec: layout, versioning and how packages use it               | Accepted |
 | [0004](0004-conformance-fixtures-checker-and-runner.md)    | Conformance fixtures, the spec checker and the runner              | Accepted |
 | [0005](0005-hub-core-storage-and-registry-api.md)          | Hub core, storage and the registry API                             | Accepted |
+| [0006](0006-cli-structure-output-kit-and-errors.md)        | CLI structure, output kit and errors                               | Accepted |
 | [0007](0007-dashboard-serving-live-updates-and-theming.md) | The dashboard: serving, live updates, client structure and theming | Accepted |

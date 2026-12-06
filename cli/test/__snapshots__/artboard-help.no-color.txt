@@ -1,0 +1,24 @@
+--- stdout
+  koopla 0.1.0, wire your apps together
+
+  Start
+    init             Describe this app in koopla.json
+    pair             Connect this app to a hub
+    dev              Watch apps, events and rules live
+
+  Rules
+    rules apply      Apply rule files to the hub
+    rules test       Dry-run rules against sample events
+
+  Contracts
+    test             Check this app against its live contract
+
+  Hub
+    hub start        Run a hub on this machine
+    status           Hub health, offline apps and failing rules
+
+  koopla <command> --help for options, koopla.dev/docs
+--- stderr
+(nothing)
+
+[exit 0]

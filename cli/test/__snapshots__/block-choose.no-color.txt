@@ -1,0 +1,12 @@
+--- stdout
+ok    Publishing refund_order, get_order, list_products
+--- stderr
+Which of these should other apps be able to call?
+      [x] refund_order       POST /api/orders/[id]/refund
+      [x] get_order          GET  /api/orders/[id]
+      [x] list_products      GET  /api/products
+      [ ] create_discount    server action, lib/discounts.ts
+      space to toggle, a for all, enter to confirm
+ask   3 of 4 selected ok
+
+[exit 0]

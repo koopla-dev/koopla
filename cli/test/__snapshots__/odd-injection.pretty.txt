@@ -1,0 +1,5 @@
+
+{g}●{/} {w}shop{/} is paired{d} · link{/}
+  rule\x07\x0d\x0aforged    {d}tab\x09here{/}
+
+[exit 0]

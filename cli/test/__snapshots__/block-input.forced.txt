@@ -1,0 +1,14 @@
+--- stdout
+(nothing)
+--- stderr
+
+  {r}✕{/} {w}Can't ask: Hub address{/}
+    {d}There's no terminal to ask in.{/}
+
+    {w}Try{/}
+    {d}·{/} answer it with: {g}--hub <value>{/}
+    {d}·{/} take the default with: {g}--yes{/}
+
+  {d}E-NEEDS-ANSWER · koopla.dev/docs/errors/needs-answer{/}
+
+[exit 2]

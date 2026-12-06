@@ -1,0 +1,6 @@
+--- stdout
+(nothing)
+--- stderr
+(nothing)
+
+[exit 143]

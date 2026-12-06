@@ -1,0 +1,7 @@
+--- stdout
+
+{r}✕{/} {r}4 breaking changes{/}{d} · 2 passed{/}
+--- stderr
+(nothing)
+
+[exit 1]

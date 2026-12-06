@@ -1,0 +1,6 @@
+--- stdout
+ok    Applied
+--- stderr
+ask   Apply to hub.local? (y/N) yes
+
+[exit 0]

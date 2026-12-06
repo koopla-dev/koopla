@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-UNKNOWN-COMMAND",
+    "message": "Unknown command \"rule apply\"",
+    "try": [
+      {
+        "label": "did you mean",
+        "command": "koopla rules apply"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/unknown-command",
+    "input": "rule apply",
+    "suggestion": "rules apply"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

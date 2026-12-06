@@ -1,0 +1,4 @@
+
+{g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
+
+[exit 0]

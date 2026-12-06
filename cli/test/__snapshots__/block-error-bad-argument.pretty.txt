@@ -1,0 +1,9 @@
+
+  {r}✕{/} {w}--hub isn't a URL{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

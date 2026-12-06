@@ -1,0 +1,9 @@
+
+  {r}✕{/} {w}<dir> is missing{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}koopla rules apply --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

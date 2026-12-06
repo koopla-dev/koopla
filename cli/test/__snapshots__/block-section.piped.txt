@@ -1,0 +1,16 @@
+--- stdout
+  ok    notify-on-refund     live
+  ok    invoice-on-order     updated, the next event uses the new mapping
+  ok    old-weekly-digest    removed, no queued calls
+
+  Rules this would break
+    fail  invoice-to-budget     maps $.amount (number) → add_row.amount
+    fail  expenses-to-budget    maps $.currency → add_row.currency
+
+  ok    add_row     input matches
+  fail  add_row     output.amount    number → string    breaking
+  ok    sync_row    output           2 safe additions
+--- stderr
+(nothing)
+
+[exit 0]

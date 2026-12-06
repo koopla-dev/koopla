@@ -1,0 +1,22 @@
+
+  {w}koopla{/}{d} 0.1.0 · wire your apps together{/}
+
+  {w}Start{/}
+    init             {d}Describe this app in koopla.json{/}
+    pair             {d}Connect this app to a hub{/}
+    dev              {d}Watch apps, events and rules live{/}
+
+  {w}Rules{/}
+    rules apply      {d}Apply rule files to the hub{/}
+    rules test       {d}Dry-run rules against sample events{/}
+
+  {w}Contracts{/}
+    test             {d}Check this app against its live contract{/}
+
+  {w}Hub{/}
+    hub start        {d}Run a hub on this machine{/}
+    status           {d}Hub health, offline apps and failing rules{/}
+
+  {d}koopla <command> --help for options · koopla.dev/docs{/}
+
+[exit 0]

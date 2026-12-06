@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "2 flags have invalid values",
+    "try": [
+      {
+        "label": "see its flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "flags": [
+      "--hub",
+      "--timeout"
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]
