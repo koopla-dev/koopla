@@ -36,6 +36,26 @@ export default defineConfig(
   },
 
   {
+    // The conformance runner is test support (ADR-0004 §4).
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["**/test/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@koopla/spec/conformance",
+              message:
+                "The conformance runner is test support: import it only from test/ (ADR-0004 §4).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     files: ["**/*.js"],
     languageOptions: { globals: globals.node },
   },

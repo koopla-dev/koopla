@@ -1,48 +1,24 @@
 // Package conformance runs the hub against the shared fixtures in spec/fixtures
-// (ADR-0001 §9). In P0 it only checks that every fixture parses as JSON;
-// BORG-391 replaces that with real behaviour.
+// (ADR-0004 §5). Until the hub has its own code for a kind, the spec checker
+// stands in for it, marked with the issue that replaces it.
 package conformance_test
 
 import (
-	"encoding/json"
-	"io/fs"
-	"path"
 	"testing"
 
-	"github.com/koopla-dev/koopla/spec"
+	"github.com/koopla-dev/koopla/spec/conformance"
 )
 
-func TestFixtures(t *testing.T) {
+func TestHub(t *testing.T) {
 	t.Parallel()
 
-	var fixtures []string
-	err := fs.WalkDir(spec.Fixtures, ".", func(name string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && path.Ext(name) == ".json" {
-			fixtures = append(fixtures, name)
-		}
-		return nil
+	checker := conformance.Checker()
+	conformance.Run(t, conformance.Subject{
+		// TODO(BORG-393): the hub's manifest registry decodes and refuses manifests itself.
+		Manifest: checker.Manifest,
+		// TODO(BORG-395): the hub's call transport checks calls and payloads itself.
+		Call:    checker.Call,
+		Payload: checker.Payload,
+		// BORG-407 adds Compare with the compatibility checker.
 	})
-	if err != nil {
-		t.Fatalf("walk spec fixtures: %v", err)
-	}
-
-	// Zero fixtures pass in P0. BORG-391 turns an empty directory into a failure.
-	t.Logf("conformance: %d fixture(s)", len(fixtures))
-
-	for _, name := range fixtures {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			raw, err := fs.ReadFile(spec.Fixtures, name)
-			if err != nil {
-				t.Fatalf("read %s: %v", name, err)
-			}
-			if !json.Valid(raw) {
-				t.Errorf("%s is not valid JSON", name)
-			}
-		})
-	}
 }
