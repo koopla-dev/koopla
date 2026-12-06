@@ -1,0 +1,19 @@
+{
+  "event": "order.paid",
+  "payload": {
+    "order": {
+      "id": "ord_7x2k",
+      "lines": [
+        {
+          "sku": "MUG-01",
+          "quantity": 2
+        }
+      ]
+    },
+    "customer": {
+      "email": "ana@example.com"
+    },
+    "total": 129.9,
+    "currency": "EUR"
+  }
+}

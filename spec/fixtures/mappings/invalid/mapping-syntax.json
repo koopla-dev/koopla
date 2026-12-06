@@ -1,0 +1,17 @@
+{
+  "description": "An object constructor needs key: value pairs, so {sku, quantity} isn't JSONata (§9).",
+  "manifests": ["manifests/valid/shop.json"],
+  "rule": {
+    "rule": "reorder-on-payment",
+    "on": "shop.order.paid",
+    "call": "shop.place_order",
+    "map": {
+      "id": "$.order.id",
+      "lines": "$.order.lines.{sku, quantity}"
+    }
+  },
+  "error": {
+    "code": "mapping_syntax",
+    "at": "/map/lines"
+  }
+}

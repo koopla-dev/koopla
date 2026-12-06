@@ -9,6 +9,8 @@ describe("the CLI", () => {
     conformanceCases({
       // TODO(BORG-400): koopla validate checks manifests itself.
       manifest: checker.manifest,
+      // TODO(BORG-402): koopla rules apply checks rules itself.
+      rule: checker.rule,
       // BORG-409 adds compare if the CLI compares manifests itself.
     }),
   )("$name", ({ check }) => check());

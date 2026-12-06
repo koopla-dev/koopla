@@ -7,6 +7,11 @@
 // domain.Contract. So do signatures: each valid signature fixture is rebuilt
 // as a call and signed by the adapter (ADR-0009 §8). The hub never verifies
 // a signature, so it has no Verify.
+//
+// Events and rules go through the hub's code too (ADR-0010 §10): event
+// messages through domain.ParseEventMessage, rules through domain.ParseRule,
+// and event payloads and maps through the HTTP API, as an app's events and
+// koopla rules apply reach it.
 package conformance_test
 
 import (
@@ -24,6 +29,7 @@ import (
 	"reflect"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,14 +46,23 @@ import (
 func TestHub(t *testing.T) {
 	t.Parallel()
 
-	hub := publisher{dir: t.TempDir()}
+	hub := hubs{dir: t.TempDir()}
 	checker := conformance.Checker()
 	conformance.Run(t, conformance.Subject{
 		Manifest: hub.publish,
 		Call:     receiveCall(checker.Call),
-		Payload:  checkPayload(checker.Payload),
+		Payload:  checkPayload(hub.publishEvent),
 		// BORG-407 adds Compare with the compatibility checker.
-		Sign: signCall,
+		Event: func(doc []byte) error {
+			_, err := domain.ParseEventMessage(doc)
+			return err
+		},
+		Rule: func(doc []byte) error {
+			_, err := domain.ParseRule("conformance.yaml", doc)
+			return err
+		},
+		Mapping: hub.plan,
+		Sign:    signCall,
 	})
 }
 
@@ -146,14 +161,21 @@ func receiveCall(checkRequest func([]byte) error) func([]byte) error {
 // actionSchema matches the JSON Pointer of an action's input or output.
 var actionSchema = regexp.MustCompile(`^/actions/([^/]+)/(input|output)$`)
 
+// eventSchema matches the JSON Pointer of an event's payload. An event's
+// name holds no "/" or "~", so it needs no unescaping.
+var eventSchema = regexp.MustCompile(`^/events/([^/]+)/payload$`)
+
 // checkPayload checks an action's input or output with domain.Contract, on
-// the manifest as ParseManifest reads it.
-func checkPayload(checkEvent func(manifest []byte, schema string, value []byte) error) func([]byte, string, []byte) error {
+// the manifest as ParseManifest reads it, and an event's payload with
+// publishEvent.
+func checkPayload(publishEvent func(manifest []byte, event string, value []byte) error) func([]byte, string, []byte) error {
 	return func(manifest []byte, schema string, value []byte) error {
+		if event := eventSchema.FindStringSubmatch(schema); event != nil {
+			return publishEvent(manifest, event[1], value)
+		}
 		match := actionSchema.FindStringSubmatch(schema)
 		if match == nil {
-			// TODO(BORG-396): the hub checks event payloads itself once it takes in events.
-			return checkEvent(manifest, schema, value)
+			return fmt.Errorf("the payload's schema %s is no action's input or output and no event's payload", schema)
 		}
 		m, err := domain.ParseManifest(manifest)
 		if err != nil {
@@ -170,13 +192,97 @@ func checkPayload(checkEvent func(manifest []byte, schema string, value []byte) 
 	}
 }
 
-// publisher sends each manifest through the hub's real request path: it
-// POSTs the document to the HTTP API on a fresh store as the operator, then
-// reads the version back (ADR-0005 §9, ADR-0007 §11).
-type publisher struct{ dir string }
+// hubs runs each case on a fresh hub, through its HTTP API as the operator.
+type hubs struct{ dir string }
 
-func (p publisher) publish(doc []byte) (err error) {
-	dir, err := os.MkdirTemp(p.dir, "hub-")
+// publish sends a manifest through the hub's real request path: it POSTs the
+// document, then reads the version back (ADR-0005 §9, ADR-0007 §11).
+func (h hubs) publish(doc []byte) error {
+	return h.with(func(ctx context.Context, api http.Handler, token string) error {
+		rec := serve(ctx, api, token, http.MethodPost, "/api/v1/manifests", doc)
+		switch rec.Code {
+		case http.StatusCreated:
+			return readBack(ctx, api, token, rec.Header().Get("Location"), doc)
+		case http.StatusUnprocessableEntity:
+			return invalidError(rec.Body.Bytes(), "manifest_invalid", "")
+		default:
+			return fmt.Errorf("POST /api/v1/manifests: %d %s", rec.Code, rec.Body)
+		}
+	})
+}
+
+// publishEvent publishes the manifest, then an event of it with value as
+// its payload, as the app would. The problems point into the message, under
+// /payload, and come back pointing into the payload.
+func (h hubs) publishEvent(manifest []byte, event string, value []byte) error {
+	m, err := domain.ParseManifest(manifest)
+	if err != nil {
+		return fmt.Errorf("the payload's manifest: %w", err)
+	}
+	msg, err := json.Marshal(map[string]json.RawMessage{"event": mustJSON(event), "payload": value})
+	if err != nil {
+		return err
+	}
+	return h.with(func(ctx context.Context, api http.Handler, token string) error {
+		if err := mustPublish(ctx, api, token, manifest); err != nil {
+			return err
+		}
+		path := "/api/v1/apps/" + string(m.App) + "/events"
+		rec := serve(ctx, api, token, http.MethodPost, path, msg)
+		switch rec.Code {
+		case http.StatusAccepted:
+			return nil
+		case http.StatusUnprocessableEntity:
+			return invalidError(rec.Body.Bytes(), "event_invalid", "/payload")
+		default:
+			return fmt.Errorf("POST %s: %d %s", path, rec.Code, rec.Body)
+		}
+	})
+}
+
+// plan publishes the manifests, then plans a set of the one rule, as koopla
+// rules apply does. The problems point into the request, under
+// /rules/0/rule, and come back pointing into the rule.
+func (h hubs) plan(rule []byte, manifests [][]byte) error {
+	req, err := json.Marshal(map[string]any{
+		"rules": []map[string]json.RawMessage{{"source": mustJSON("conformance.yaml"), "rule": rule}},
+	})
+	if err != nil {
+		return err
+	}
+	return h.with(func(ctx context.Context, api http.Handler, token string) error {
+		for _, m := range manifests {
+			if err := mustPublish(ctx, api, token, m); err != nil {
+				return err
+			}
+		}
+		rec := serve(ctx, api, token, http.MethodPost, "/api/v1/rules/plan", req)
+		switch rec.Code {
+		case http.StatusOK:
+			return nil
+		case http.StatusUnprocessableEntity:
+			return invalidError(rec.Body.Bytes(), "rules_invalid", "/rules/0/rule")
+		default:
+			return fmt.Errorf("POST /api/v1/rules/plan: %d %s", rec.Code, rec.Body)
+		}
+	})
+}
+
+func mustPublish(ctx context.Context, api http.Handler, token string, manifest []byte) error {
+	if rec := serve(ctx, api, token, http.MethodPost, "/api/v1/manifests", manifest); rec.Code != http.StatusCreated {
+		return fmt.Errorf("POST /api/v1/manifests: %d %s", rec.Code, rec.Body)
+	}
+	return nil
+}
+
+func mustJSON(s string) json.RawMessage {
+	b, _ := json.Marshal(s) //nolint:errchkjson // a string always encodes
+	return b
+}
+
+// with runs fn against a hub on a fresh store, with its operator token.
+func (h hubs) with(fn func(ctx context.Context, api http.Handler, token string) error) (err error) {
+	dir, err := os.MkdirTemp(h.dir, "hub-")
 	if err != nil {
 		return err
 	}
@@ -201,6 +307,8 @@ func (p publisher) publish(doc []byte) (err error) {
 	api := httpapi.New(httpapi.Config{
 		Registry: core.NewRegistry(store, feed, now),
 		Access:   access,
+		Events:   core.NewEvents(store, now, rand.Reader, func() {}),
+		Rules:    core.NewRules(store, feed, now),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, now, log),
 		Name:     "conformance",
@@ -208,15 +316,7 @@ func (p publisher) publish(doc []byte) (err error) {
 		Log:      log,
 	})
 
-	rec := serve(ctx, api, token, http.MethodPost, "/api/v1/manifests", doc)
-	switch rec.Code {
-	case http.StatusCreated:
-		return readBack(ctx, api, token, rec.Header().Get("Location"), doc)
-	case http.StatusUnprocessableEntity:
-		return invalidError(rec.Body.Bytes())
-	default:
-		return fmt.Errorf("POST /api/v1/manifests: %d %s", rec.Code, rec.Body)
-	}
+	return fn(ctx, api, token)
 }
 
 // readBack GETs the published version and requires the document back,
@@ -246,9 +346,11 @@ func readBack(ctx context.Context, api http.Handler, token, location string, doc
 	return nil
 }
 
-// invalidError turns a manifest_invalid problem back into the checker's
-// error, so the runner compares the codes and pointers clients receive.
-func invalidError(body []byte) error {
+// invalidError turns a 422 problem with the given code back into the
+// checker's error, so the runner compares the codes and pointers clients
+// receive. Each pointer loses prefix, which a problem in the request has
+// and the fixture's doesn't.
+func invalidError(body []byte, code, prefix string) error {
 	var p struct {
 		Code     string `json:"code"`
 		Problems []struct {
@@ -260,12 +362,16 @@ func invalidError(body []byte) error {
 	if err := json.Unmarshal(body, &p); err != nil {
 		return fmt.Errorf("decode the 422 problem: %w", err)
 	}
-	if p.Code != "manifest_invalid" || len(p.Problems) == 0 {
-		return fmt.Errorf("422 without manifest_invalid problems: %s", body)
+	if p.Code != code || len(p.Problems) == 0 {
+		return fmt.Errorf("422 without %s problems: %s", code, body)
 	}
 	invalid := &validate.InvalidError{}
 	for _, item := range p.Problems {
-		invalid.Problems = append(invalid.Problems, validate.Problem{Code: item.Code, At: item.At, Message: item.Message})
+		at, ok := strings.CutPrefix(item.At, prefix)
+		if !ok || (at != "" && at[0] != '/') {
+			return fmt.Errorf("a problem at %q, outside %s: %s", item.At, prefix, body)
+		}
+		invalid.Problems = append(invalid.Problems, validate.Problem{Code: item.Code, At: at, Message: item.Message})
 	}
 	return invalid
 }

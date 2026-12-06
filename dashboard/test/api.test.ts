@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getJSON } from "../src/api/client.js";
+import { createSession, getJSON } from "../src/api/client.js";
 import { ApiError, NetworkError } from "../src/api/errors.js";
 import { newQueryClient } from "../src/api/queries.js";
 
@@ -73,5 +73,56 @@ describe("the query client", () => {
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
     });
+  });
+});
+
+describe("createSession", () => {
+  it("posts the operator token as a bearer and resolves on 204", async () => {
+    const fetch = vi.fn<
+      (path: string, init?: RequestInit) => Promise<Response>
+    >(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal("fetch", fetch);
+    await expect(createSession("kpl_op_x")).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledOnce();
+    const [path, init] = fetch.mock.calls[0] ?? [];
+    expect(path).toBe("/api/v1/session");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Authorization")).toBe(
+      "Bearer kpl_op_x",
+    );
+  });
+
+  it("turns a refusal into an ApiError with its code", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              title: "x",
+              status: 401,
+              code: "unauthenticated",
+            }),
+            {
+              status: 401,
+              headers: { "Content-Type": "application/problem+json" },
+            },
+          ),
+        ),
+      ),
+    );
+    const err = await createSession("kpl_op_x").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 401, code: "unauthenticated" });
+  });
+
+  it("turns no answer into a NetworkError", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    await expect(createSession("kpl_op_x")).rejects.toBeInstanceOf(
+      NetworkError,
+    );
   });
 });

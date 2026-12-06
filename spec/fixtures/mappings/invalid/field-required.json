@@ -1,0 +1,17 @@
+{
+  "description": "create_invoice requires currency, and the map has no entry for it (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total"
+    }
+  },
+  "error": {
+    "code": "field_required",
+    "at": "/map"
+  }
+}

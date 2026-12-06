@@ -1,0 +1,21 @@
+{
+  "description": "retry has only attempts and backoff (§9).",
+  "error": {
+    "code": "schema",
+    "at": "/retry/delay"
+  },
+  "document": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency"
+    },
+    "retry": {
+      "attempts": 5,
+      "delay": "1s"
+    }
+  }
+}

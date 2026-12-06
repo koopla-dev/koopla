@@ -94,6 +94,8 @@ func TestEndToEndOK(t *testing.T) {
 type e2e struct {
 	store    *sqlite.Store
 	calls    *core.Calls
+	access   *core.Access
+	now      func() time.Time
 	operator domain.Principal
 }
 
@@ -140,7 +142,10 @@ func newE2E(t *testing.T, a *app) *e2e {
 	}
 	callers := map[domain.TransportKind]core.Caller{domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: "test", Key: hubKey})}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return &e2e{store: store, calls: core.NewCalls(store, callers, now, rand.Reader, log), operator: operator}
+	return &e2e{
+		store: store, calls: core.NewCalls(store, callers, now, rand.Reader, log), access: access, now: now,
+		operator: operator,
+	}
 }
 
 // wantRecord compares the stored record with want, filled in with the

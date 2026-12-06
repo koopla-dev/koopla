@@ -1,0 +1,19 @@
+{
+  "description": "A rule names the action it calls (§9).",
+  "error": {
+    "code": "schema",
+    "at": ""
+  },
+  "document": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency"
+    },
+    "retry": {
+      "attempts": 5
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { app, renderDashboard } from "./render.js";
+import { app, renderDashboard, signedOut } from "./render.js";
 
 Element.prototype.scrollIntoView = vi.fn();
 
@@ -46,6 +46,22 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
   it("has no violations on the not-found page", async () => {
     document.documentElement.dataset["theme"] = theme;
     await renderDashboard({ path: "/nope" });
+    expect(await violations()).toEqual([]);
+  });
+
+  it("has no violations on the sign-in panel, by default and with an error", async () => {
+    document.documentElement.dataset["theme"] = theme;
+    const user = userEvent.setup();
+    await renderDashboard({ status: signedOut });
+    expect(await violations()).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await violations()).toEqual([]);
+  });
+
+  it("has no violations with the signed-out notice", async () => {
+    document.documentElement.dataset["theme"] = theme;
+    const { live } = await renderDashboard();
+    live.set({ phase: "signedOut", sessionEnded: true });
     expect(await violations()).toEqual([]);
   });
 });

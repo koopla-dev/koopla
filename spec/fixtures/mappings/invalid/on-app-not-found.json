@@ -1,0 +1,18 @@
+{
+  "description": "on names an app the hub doesn't have (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "crm.ticket.opened",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency"
+    }
+  },
+  "error": {
+    "code": "app_not_found",
+    "at": "/on"
+  }
+}

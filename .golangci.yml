@@ -79,6 +79,15 @@ linters:
           deny:
             - pkg: github.com/santhosh-tekuri/jsonschema/v6
               desc: check documents with github.com/koopla-dev/koopla/spec/validate (ADR-0004 §4)
+        # Only spec/mapping uses the JSONata engine (ADR-0010 §1).
+        jsonata:
+          files:
+            - $all
+            - "!**/spec/mapping/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/recolabs/gnata
+              desc: compile and apply maps with github.com/koopla-dev/koopla/spec/mapping (ADR-0010 §1)
         # Only the SQLite store adapter uses the SQLite driver (ADR-0005 §1).
         sqlite-driver:
           files:

@@ -18,4 +18,5 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0007](0007-hub-authentication-pairing-tokens-and-scopes.md) | Hub authentication: the operator, pairing codes, app tokens and scopes                           | Accepted |
 | [0008](0008-dashboard-serving-live-updates-and-theming.md)   | The dashboard: serving, live updates, client structure and theming                               | Accepted |
 | [0009](0009-hub-calls-to-apps.md)                            | Hub calls to apps: the caller port, JSON-RPC over HTTPS, validation, the call log and signatures | Accepted |
+| [0010](0010-events-and-rules.md)                             | Events and rules: event intake, the rule model, JSONata maps and the apply-time check            | Accepted |
 | [0011](0011-js-sdk-public-api.md)                            | The JS SDK: the app object, schemas, serving calls, connecting and errors                        | Accepted |

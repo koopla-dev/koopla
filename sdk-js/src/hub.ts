@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { Problem as HubProblem } from "@koopla/spec/types";
+import type { EventReceipt, Problem as HubProblem } from "@koopla/spec/types";
 import {
   ForbiddenError,
   HubError,
@@ -22,12 +22,7 @@ import {
  * The hub's answer to a published event: the id it gave the event and when it
  * received it (ADR-0010 §2).
  */
-// TODO(BORG-396): import EventReceipt from @koopla/spec/types once
-// hub-api.schema.json defines it (ADR-0010 §10).
-export interface EventReceipt {
-  readonly id: string;
-  readonly receivedAt: string;
-}
+export type { EventReceipt };
 
 /** How long any request to the hub may take. */
 export const requestTimeoutMs = 10_000;
@@ -196,11 +191,7 @@ function problemError(
       return new ManifestInvalidError(problems);
     case "event_invalid":
       if (event !== undefined) {
-        return new PayloadInvalidError(
-          event,
-          problems,
-          typeof extra["id"] === "string" ? extra["id"] : undefined,
-        );
+        return new PayloadInvalidError(event, problems, problem.id);
       }
       return new HubError(status, problem);
     default:

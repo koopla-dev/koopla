@@ -162,20 +162,20 @@ func names(m map[string]json.RawMessage) []string {
 	return out
 }
 
-// canonicalize re-encodes a JSON document with object keys sorted, no
+// canonicalize re-encodes a JSON document, a manifest or a rule, with object keys sorted, no
 // whitespace, no HTML escaping, and numbers exactly as written (ADR-0005 §2).
 func canonicalize(doc []byte) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
-		return nil, fmt.Errorf("canonicalize the manifest: %w", err)
+		return nil, fmt.Errorf("canonicalize: %w", err)
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(v); err != nil {
-		return nil, fmt.Errorf("canonicalize the manifest: %w", err)
+		return nil, fmt.Errorf("canonicalize: %w", err)
 	}
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }

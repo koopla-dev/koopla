@@ -1,0 +1,14 @@
+{
+  "description": "A JSONata default gives a required field a value when the event leaves out the optional field it reads (§9).",
+  "manifests": ["manifests/valid/shop.json", "manifests/valid/invoicer.json"],
+  "rule": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$exists($.customer.name) ? $.customer.name : $.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency"
+    }
+  }
+}

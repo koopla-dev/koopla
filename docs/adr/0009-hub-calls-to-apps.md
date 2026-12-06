@@ -27,7 +27,7 @@ Earlier ADRs left these parts to this one:
 
 Later issues build on this one:
 
-- **BORG-396** (rules) is the first caller. Every call it makes carries `meta.rule` and `meta.event`.
+- **BORG-396** (rules) is the first caller. Every call it makes carries `meta.rule` and `meta.event`. [ADR-0010](0010-events-and-rules.md) decides how.
 - **BORG-397** (retries, offline queue) sends a call again with the next `attempt`. It decides from each attempt's outcome whether to retry.
 - **BORG-398** (the SDK) serves actions over HTTPS, so it needs the request format and the signature check.
 - **BORG-405** (Events page) reads the call log. It shows status, duration, the mapped input and the response. On the Events artboard, a failed call reads "output breaks contract v3.1.0 · attempt 1 of 5".
@@ -79,7 +79,7 @@ func (c *Calls) Call(ctx context.Context, who domain.Principal, req domain.CallR
 package domain
 
 type CallRequest struct {
-	ID     CallID // empty on a first attempt: Call draws "call_" + 16 hex characters
+	ID     CallID // empty means Call draws "call_" + 16 hex characters; rules pass the id they drew at intake (ADR-0010 §7)
 	App    AppID
 	Action string
 	Params []byte // a JSON object

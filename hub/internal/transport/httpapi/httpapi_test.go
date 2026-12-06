@@ -51,6 +51,11 @@ func post(path, body string) request {
 	return request{method: http.MethodPost, path: path, contentType: "application/json", body: body}
 }
 
+// putRules is PUT /api/v1/rules, the one PUT route.
+func putRules(body string) request {
+	return request{method: http.MethodPut, path: "/api/v1/rules", contentType: "application/json", body: body}
+}
+
 func get(path string) request { return request{method: http.MethodGet, path: path} }
 
 func del(path string) request { return request{method: http.MethodDelete, path: path} }
@@ -209,6 +214,9 @@ type env struct {
 	access   *core.Access
 	feed     *core.Feed
 	monitor  *core.Monitor
+	// rulesStore is the store Rules uses, so a test can change the store
+	// during an apply.
+	rulesStore *hookStore
 }
 
 func newEnv(t *testing.T) *env {
@@ -243,9 +251,12 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	}
 	monitor := core.NewMonitor(monitored, feed, c.Now, log)
 	monitor.Check(t.Context())
+	rulesStore := &hookStore{Store: store}
 	handler := httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, c.Now),
 		Access:    access,
+		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}),
+		Rules:     core.NewRules(rulesStore, feed, c.Now),
 		Feed:      feed,
 		Monitor:   monitor,
 		Name:      "hub.local",
@@ -253,7 +264,10 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		KeepAlive: time.Hour,
 		Log:       log,
 	})
-	return &env{handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor}
+	return &env{
+		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor,
+		rulesStore: rulesStore,
+	}
 }
 
 func (e *env) do(r request) *httptest.ResponseRecorder { return do(e.handler, r) }

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { appsQuery } from "../api/queries.js";
+import { useHubStatus } from "../live/live.js";
 import { Icon } from "../ui/Icon.js";
 import type { ShellPage } from "./pages.js";
 
@@ -17,11 +18,12 @@ export function countWords(n: number): string {
 /**
  * The main nav (spec §2). The current item is the page whose first path
  * segment matches; Overview only on /. Counts show once their list loaded,
- * and nothing while loading or after an error.
+ * and nothing while loading, after an error or while signed out.
  */
 export function Nav({ pages }: { pages: readonly ShellPage[] }) {
-  const apps = useQuery(appsQuery);
-  const counts = { apps: apps.data?.length };
+  const signedIn = useHubStatus().phase !== "signedOut";
+  const apps = useQuery({ ...appsQuery, enabled: signedIn });
+  const counts = { apps: signedIn ? apps.data?.length : undefined };
 
   return (
     <nav

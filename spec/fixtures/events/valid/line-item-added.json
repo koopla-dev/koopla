@@ -1,0 +1,7 @@
+{
+  "event": "line_item.added",
+  "payload": {
+    "sku": "MUG-01",
+    "quantity": 2
+  }
+}

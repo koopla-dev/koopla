@@ -1,0 +1,20 @@
+{
+  "description": "Every map value is a JSONata expression, so a string: write quantity: \"1\" in YAML, not quantity: 1 (§9).",
+  "error": {
+    "code": "schema",
+    "at": "/map/amount"
+  },
+  "document": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": 1,
+      "currency": "$.currency"
+    },
+    "retry": {
+      "attempts": 5
+    }
+  }
+}

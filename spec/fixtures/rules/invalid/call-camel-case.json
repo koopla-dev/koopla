@@ -1,0 +1,20 @@
+{
+  "description": "An action name is snake_case (§3, §9).",
+  "error": {
+    "code": "schema",
+    "at": "/call"
+  },
+  "document": {
+    "rule": "invoice-on-order",
+    "on": "shop.order.paid",
+    "call": "invoicer.createInvoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency"
+    },
+    "retry": {
+      "attempts": 5
+    }
+  }
+}

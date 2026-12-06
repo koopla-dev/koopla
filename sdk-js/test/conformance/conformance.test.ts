@@ -126,8 +126,15 @@ async function verify(request: SignedRequest): Promise<VerifyResult> {
 }
 
 describe("the SDK", () => {
-  it.each(conformanceCases({ manifest, call, payload, verify }))(
-    "$name",
-    ({ check }) => check(),
-  );
+  it.each(
+    conformanceCases({
+      manifest,
+      call,
+      payload,
+      verify,
+      // The SDK writes event messages from publish(event, payload) and never
+      // reads one, so they stay on the checker, as responses do (§9).
+      event: checker.event,
+    }),
+  )("$name", ({ check }) => check());
 });

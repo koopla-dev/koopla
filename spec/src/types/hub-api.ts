@@ -8,7 +8,7 @@ export type Timestamp = string;
 /**
  * A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.
  */
-export type Topic = "apps";
+export type Topic = "apps" | "rules";
 /**
  * The JSON object in one data: line of GET /api/v1/stream. Clients ignore types they don't know.
  */
@@ -108,7 +108,15 @@ export interface Problem {
   app?: string;
   version?: string;
   /**
-   * The checker's problems, for manifest_invalid.
+   * The id of the event the hub recorded, for event_invalid.
+   */
+  id?: string;
+  /**
+   * The active revision of the rule set, for rules_changed.
+   */
+  revision?: number;
+  /**
+   * The checker's problems, for manifest_invalid, event_invalid and rules_invalid. Each code is in README §9's table or ADR-0004 §1.
    *
    * @minItems 1
    */
@@ -168,6 +176,116 @@ export interface CallKeyList {
    * @minItems 1
    */
   keys: CallKey[];
+}
+/**
+ * POST /api/v1/apps/{app}/events: the event is stored, with its deliveries.
+ */
+export interface EventReceipt {
+  /**
+   * evt_ and a ULID, which sorts by time.
+   */
+  id: string;
+  receivedAt: Timestamp;
+}
+/**
+ * The body of POST /api/v1/rules/plan and PUT /api/v1/rules: every rule in the repo. A rule the set leaves out is removed.
+ */
+export interface RuleSetRequest {
+  /**
+   * What the CLI applies from, such as main@4f2a91c.
+   */
+  commit?: string;
+  /**
+   * The revision the plan was made against: 0, or left out, when the hub has no rules. PUT applies only while it is still the active one, and plan ignores it.
+   */
+  basedOn?: number;
+  rules: {
+    /**
+     * The rule file's path in the repo.
+     */
+    source: string;
+    /**
+     * The rule, which follows rule.schema.json. The hub checks it, and its problems point under /rules/<i>/rule.
+     */
+    rule: {
+      [k: string]: unknown;
+    };
+  }[];
+}
+/**
+ * POST /api/v1/rules/plan and PUT /api/v1/rules: how the set compares with the active one. A PUT adds revision and appliedAt.
+ */
+export interface RulePlan {
+  /**
+   * The active revision the plan was made against.
+   */
+  basedOn: number;
+  /**
+   * The active revision after the apply: basedOn when the set changed nothing.
+   */
+  revision?: number;
+  /**
+   * When the active revision was applied; null when the hub has no rules.
+   */
+  appliedAt?: Timestamp | null;
+  /**
+   * Ordered by id.
+   */
+  rules: PlannedRule[];
+}
+/**
+ * One rule of a plan. A removed rule has only rule and change.
+ */
+export interface PlannedRule {
+  rule: string;
+  change: "added" | "changed" | "removed" | "unchanged";
+  /**
+   * The event's app and the manifest version checked against, such as shop@4.0.1.
+   */
+  from?: string;
+  /**
+   * The action's app and the manifest version checked against, such as invoicer@1.2.0.
+   */
+  to?: string;
+  /**
+   * The mapped fields, sorted.
+   */
+  fields?: string[];
+  /**
+   * The fields whose type couldn't be checked (README §9).
+   */
+  unchecked?: string[];
+}
+/**
+ * GET /api/v1/rules: the active rule set. Revision 0, with appliedAt null and no rules, when nothing was applied.
+ */
+export interface RuleSet {
+  revision: number;
+  appliedAt: Timestamp | null;
+  commit: string;
+  /**
+   * Ordered by id.
+   */
+  rules: ActiveRule[];
+}
+/**
+ * One rule of the active set.
+ */
+export interface ActiveRule {
+  rule: string;
+  on: string;
+  call: string;
+  source: string;
+  /**
+   * The SHA-256 of the canonical rule.
+   */
+  digest: string;
+  /**
+   * The rule document, in canonical form.
+   */
+  definition: {
+    [k: string]: unknown;
+  };
 }
 /**
  * Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.

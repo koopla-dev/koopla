@@ -1,0 +1,20 @@
+{
+  "description": "on names an event, whose name has a dot of its own: shop.order.paid, not shop.place_order (§9).",
+  "error": {
+    "code": "schema",
+    "at": "/on"
+  },
+  "document": {
+    "rule": "invoice-on-order",
+    "on": "shop.place_order",
+    "call": "invoicer.create_invoice",
+    "map": {
+      "billTo": "$.customer.email",
+      "amount": "$.total",
+      "currency": "$.currency"
+    },
+    "retry": {
+      "attempts": 5
+    }
+  }
+}

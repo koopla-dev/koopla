@@ -8,5 +8,11 @@
     "types": ["node"]
   },
   "include": ["src"],
-  "files": ["manifest.schema.json", "call.schema.json", "hub-api.schema.json"]
+  "files": [
+    "manifest.schema.json",
+    "call.schema.json",
+    "event.schema.json",
+    "rule.schema.json",
+    "hub-api.schema.json"
+  ]
 }

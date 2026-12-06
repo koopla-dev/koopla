@@ -296,7 +296,7 @@ export function expressHandler(
 - **The event name is the short one,** `order.paid`. The hub adds the app id.
 - **One attempt, no queue in the SDK.** A hub that's down gives `HubUnreachableError`, and the app decides what to do. An in-process queue would lose events on restart and send duplicates after a timeout. Once the hub has accepted an event, delivering it is the hub's job (BORG-397).
 - **The hub checks the event again,** against the version it holds. Its `422 event_invalid` becomes a `PayloadInvalidError` with the hub's problems and the event's `id`, because the hub recorded the event. That happens when the hub has a different version of the manifest than the running code, for example during a deploy.
-- **`EventReceipt` comes from `@koopla/spec/types`,** which BORG-396 generates from `hub-api.schema.json`. Until BORG-396 adds it, `hub.ts` declares the two fields of §2 itself, under `TODO(BORG-396)`. If BORG-396 merges with a different shape, the SDK follows it.
+- **`EventReceipt` comes from `@koopla/spec/types`,** which BORG-396 generates from `hub-api.schema.json`, and the SDK re-exports it.
 
 ### 7. Errors
 
@@ -359,6 +359,7 @@ The build PR switches the SDK's subjects to its own code, and the `TODO(BORG-398
 - **Calls.**
   - A fixture with a `method` member is a request. It is signed with a test key and sent through `app.fetch`, against a fake hub that serves the key. The subject returns the `data.problems` of a `-32600`, and none otherwise. The test app declares one action with a schema that accepts anything, so only steps 5 and 6 of §5 can refuse.
   - A fixture without `method` is a response. The SDK writes responses and never reads them, so these stay on the checker for good, with no marker, as the hub's requests do (ADR-0009 §9). The SDK's unit tests rebuild each valid response fixture from its fields and compare what `app.fetch` sends.
+- **Event messages** (ADR-0010 §10). The SDK writes the `{ event, payload }` message itself in `publish` and never reads one, so, like responses, the `event` subject stays on the checker with no marker. The SDK's own checks on publishing are the declared event and its payload, which the payload subject covers.
 - **Signatures.** The `verify` subject builds a `Request` from the case, with the case's keys and its clock under fake timers, and sends it through `app.fetch`. A `401` returns `{ ok: false, code: reason }`, and any other answer `{ ok: true }`.
 
 ### 10. Tests

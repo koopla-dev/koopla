@@ -2,10 +2,11 @@
 //
 // It is the one package that wires the hub's adapters together (ADR-0001 §2,
 // ADR-0005 §8, ADR-0008 §1): it opens the store, which runs its migrations,
-// builds the registry, access, the feed, the health monitor, and calls with
-// their JSON-RPC caller (ADR-0009), creates the operator token and the key
-// that signs calls on the first start, and serves the HTTP API under /api/ and the dashboard at / until
-// SIGINT or SIGTERM.
+// builds the registry, access, the feed, the health monitor, calls with
+// their JSON-RPC caller (ADR-0009), and the rule engine with its dispatcher
+// (ADR-0010), creates the operator token and the key that signs calls on the
+// first start, and serves the HTTP API under /api/ and the dashboard at /
+// until SIGINT or SIGTERM.
 //
 // With --reset-operator-token it replaces the operator token instead, and
 // exits (ADR-0007 §3).
@@ -163,14 +164,24 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		monitoring.Wait()
 	}()
 
-	// TODO(BORG-396): the rule engine takes calls; nothing else sends calls in P1.
 	calls := core.NewCalls(store, callers(cfg.allowHTTPApps, callKey), now, rand.Reader, log)
-	_ = calls
+	dispatcher := core.NewDispatcher(store, calls, log, core.DefaultWorkers)
+	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
+	var dispatching sync.WaitGroup
+	dispatching.Go(func() { dispatcher.Run(dispatchCtx) })
+	// Sends in progress end as interrupted, and their deliveries are
+	// recorded before the store closes (ADR-0010 §7).
+	defer func() {
+		stopDispatcher()
+		dispatching.Wait()
+	}()
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
 		Registry: core.NewRegistry(store, feed, now),
 		Access:   access,
+		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify),
+		Rules:    core.NewRules(store, feed, now),
 		Feed:     feed,
 		Monitor:  monitor,
 		Name:     cfg.name,

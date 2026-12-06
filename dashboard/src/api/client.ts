@@ -2,25 +2,45 @@ import type { Problem } from "@koopla/spec/types";
 import { ApiError, NetworkError } from "./errors.js";
 
 /**
- * GETs a JSON body from the hub's API, on the dashboard's own origin. This is
- * the only code that calls fetch for the API; BORG-394 adds credentials here.
+ * GETs a JSON body from the hub's API, on the dashboard's own origin. The
+ * session cookie travels with it (ADR-0007 §3).
  */
 export async function getJSON<T>(
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
+  const response = await send(path, {
+    headers: { Accept: "application/json" },
+    ...(signal && { signal }),
+  });
+  return (await response.json()) as T;
+}
+
+/**
+ * Signs in: trades the operator token for an HttpOnly session cookie, so no
+ * script keeps the token (ADR-0007 §3). Resolves on 204.
+ */
+export async function createSession(operatorToken: string): Promise<void> {
+  await send("/api/v1/session", {
+    method: "POST",
+    headers: {
+      Accept: "application/problem+json",
+      Authorization: `Bearer ${operatorToken}`,
+    },
+  });
+}
+
+/** fetch for the API: a network failure or a non-2xx answer throws. */
+async function send(path: string, init: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(path, {
-      headers: { Accept: "application/json" },
-      ...(signal && { signal }),
-    });
+    response = await fetch(path, init);
   } catch (cause) {
     throw new NetworkError(cause);
   }
   if (!response.ok)
     throw new ApiError(response.status, await problem(response));
-  return (await response.json()) as T;
+  return response;
 }
 
 async function problem(response: Response): Promise<Problem | undefined> {

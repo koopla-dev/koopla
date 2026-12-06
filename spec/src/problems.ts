@@ -12,6 +12,36 @@ export const Code = {
   UnresolvedRef: "unresolved_ref",
   /** An action's input does not declare "type": "object" (README §5 check 2). */
   InputNotObject: "input_not_object",
+
+  // The codes of a rule checked against its apps' manifests (README §9).
+  // Their problems point into the rule. Only the hub checks rules this way.
+
+  /** The hub has no app that "on" or "call" names. */
+  AppNotFound: "app_not_found",
+  /**
+   * The app's current manifest doesn't declare the event: "on" in a rule,
+   * "event" in an event message.
+   */
+  EventNotFound: "event_not_found",
+  /** The app's current manifest doesn't declare the action "call" names. */
+  ActionNotFound: "action_not_found",
+  /** An expression in "map" isn't JSONata. */
+  MappingSyntax: "mapping_syntax",
+  /** The action's input doesn't declare a field that "map" sets. */
+  FieldNotFound: "field_not_found",
+  /** A field the action's input requires has no entry in "map". */
+  FieldRequired: "field_required",
+  /** An expression reads a field the event's payload doesn't declare. */
+  SourceNotFound: "source_not_found",
+  /** On some sample of the payload, a field's value has the wrong shape. */
+  TypeMismatch: "type_mismatch",
+  /**
+   * A required field's expression gives nothing when the event leaves out
+   * what it may leave out.
+   */
+  ValueMissing: "value_missing",
+  /** An expression fails, on a sample of the payload or on an event. */
+  MappingError: "mapping_error",
 } as const;
 export type Code = (typeof Code)[keyof typeof Code];
 

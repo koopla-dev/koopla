@@ -22,6 +22,7 @@
   --color-border-row: light-dark(#eceef2, #1a1d23);
   --color-border-default: light-dark(#e2e5ea, #1f2229);
   --color-border-control: light-dark(#cdd2da, #262a33);
+  --color-border-field: light-dark(#828893, #5e6470);
   --color-border-wire: light-dark(#d9dde3, #22262e);
   --color-border-tag: light-dark(#c9ced6, #2e323b);
   --color-border-hover: light-dark(#a7adb8, #3a3f4a);

@@ -49,11 +49,12 @@ Each file in an `invalid/` folder is a case:
 - `document` is the whole document: a valid document with exactly one thing changed.
 - `error.code` comes from a closed list:
 
-  | Code               | The document breaks                                                      | Kinds     |
-  | ------------------ | ------------------------------------------------------------------------ | --------- |
-  | `schema`           | its kind's JSON Schema                                                   | all       |
-  | `unresolved_ref`   | README §5 check 1: a `$ref` names nothing in the manifest                | manifests |
-  | `input_not_object` | README §5 check 2: an action's input does not declare `"type": "object"` | manifests |
+  | Code                                                                                                                                                                                 | The document breaks                                                                                                    | Kinds     |
+  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------- |
+  | `schema`                                                                                                                                                                             | its kind's JSON Schema                                                                                                 | all       |
+  | `unresolved_ref`                                                                                                                                                                     | README §5 check 1: a `$ref` names nothing in the manifest                                                              | manifests |
+  | `input_not_object`                                                                                                                                                                   | README §5 check 2: an action's input does not declare `"type": "object"`                                               | manifests |
+  | `app_not_found`, `event_not_found`, `action_not_found`, `mapping_syntax`, `field_not_found`, `field_required`, `source_not_found`, `type_mismatch`, `value_missing`, `mapping_error` | README §9: a rule checked against its apps' manifests ([ADR-0010 §5](0010-events-and-rules.md#5-the-apply-time-check)) | mappings  |
 
   A new code goes into this table, the fixtures README and both checkers in one PR.
 
@@ -128,7 +129,7 @@ The `valid/` files of manifests and calls stay plain documents, so the README's 
 
 **Sample events land as payloads.** Spec 0.1 defines what an event carries, through its `payload` schema, but not the message an app sends to publish it. Payload fixtures also test ADR-0003 §3, resolving a `$ref` against the manifest, in both languages before the hub (BORG-395) and the SDK (BORG-398) depend on it. Until now that was only tried in Go. In TypeScript, each manifest gets its own Ajv instance with strict mode off (§4).
 
-**Rules and event messages wait for their spec.** Neither has a schema in 0.1, and a fixture with no schema to check it against tests nothing. Two languages read each of them: the CLI applies rules and the hub runs them, and the SDK publishes events and the hub receives them. So their schemas go into `spec/` before any code reads them, at the latest as the first PR of BORG-396, the first issue that needs them. They follow this ADR: `rules/` and `events/` folders with `valid/` and `invalid/`, plus new codes for what JSON Schema can't express, such as a mapping that names a field the event doesn't have.
+**Rules and event messages wait for their spec.** Neither has a schema in 0.1, and a fixture with no schema to check it against tests nothing. Two languages read each of them: the CLI applies rules and the hub runs them, and the SDK publishes events and the hub receives them. So their schemas go into `spec/` before any code reads them, at the latest as the first PR of BORG-396, the first issue that needs them. They follow this ADR: `rules/` and `events/` folders with `valid/` and `invalid/`, plus new codes for what JSON Schema can't express, such as a mapping that names a field the event doesn't have. [ADR-0010 §10](0010-events-and-rules.md#10-what-goes-into-spec) defines them, with a third kind, `mappings/`, for a rule checked against its apps' manifests.
 
 ### 4. One checker per language, in `spec/`
 
