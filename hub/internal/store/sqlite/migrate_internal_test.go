@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/koopla-dev/koopla/hub/internal/core"
+	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
 func TestEmbeddedMigrations(t *testing.T) {
@@ -174,5 +177,63 @@ func TestMigrateKeepsRegistry(t *testing.T) {
 		`INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at) VALUES ('tok_1', 'sha256:01', 'app', 'shop', '', 'kpl_live_0000', 0)`)
 	if err != nil {
 		t.Errorf("a token for the app 0001 stored: %v", err)
+	}
+}
+
+// TestMigrateKeepsAccess opens a database that 0002 created and holds an app
+// with a token, and logs a call to that app after the upgrade (ADR-0009 §6).
+func TestMigrateKeepsAccess(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:2]); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests VALUES ('shop', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps VALUES ('shop', '1.0.0', 0)`,
+		`INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at) VALUES ('tok_1', 'sha256:01', 'app', 'shop', 'actions:serve', 'kpl_live_0000', 0)`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	err = store.Update(ctx, func(tx core.Tx) error {
+		tokens, err := tx.AppTokens(ctx, "shop")
+		if err != nil {
+			return err
+		}
+		if len(tokens) != 1 || tokens[0].ID != "tok_1" {
+			t.Errorf("AppTokens(shop) after the upgrade = %+v, want tok_1", tokens)
+		}
+		return tx.AddCallRecord(ctx, domain.CallRecord{
+			ID: "call_1", Attempt: 1, App: "shop", Action: "a", Outcome: domain.CallRefused,
+			Reason: domain.RefusedActionNotFound, Params: []byte(`{}`),
+		})
+	})
+	if err != nil {
+		t.Errorf("a call to the app 0002 stored: %v", err)
 	}
 }

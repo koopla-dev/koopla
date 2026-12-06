@@ -1,6 +1,10 @@
 // Package conformance runs the hub against the shared fixtures in spec/fixtures
 // (ADR-0004 §5). Until the hub has its own code for a kind, the spec checker
 // stands in for it, marked with the issue that replaces it.
+//
+// Calls and action payloads go through the hub's own code (ADR-0009 §9):
+// responses through the JSON-RPC adapter's real Send, and payloads through
+// domain.Contract.
 package conformance_test
 
 import (
@@ -15,12 +19,15 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"testing"
 	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
+	"github.com/koopla-dev/koopla/hub/internal/domain"
 	"github.com/koopla-dev/koopla/hub/internal/store/sqlite"
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
+	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 	"github.com/koopla-dev/koopla/spec/conformance"
 	"github.com/koopla-dev/koopla/spec/validate"
 )
@@ -32,11 +39,70 @@ func TestHub(t *testing.T) {
 	checker := conformance.Checker()
 	conformance.Run(t, conformance.Subject{
 		Manifest: hub.publish,
-		// TODO(BORG-395): the hub's call transport checks calls and payloads itself.
-		Call:    checker.Call,
-		Payload: checker.Payload,
+		Call:     receiveCall(checker.Call),
+		Payload:  checkPayload(checker.Payload),
 		// BORG-407 adds Compare with the compatibility checker.
 	})
+}
+
+// receiveCall serves each response fixture from an httptest app and reads it
+// back through the adapter's real Send. A valid fixture must come back as an
+// Answer, and an invalid one as a *domain.BadResponseError that unwraps to
+// its problems.
+//
+// The hub only writes requests and never reads one, so request fixtures stay
+// on the checker for good: that is not a stand-in. The adapter's own tests
+// compare each valid request fixture with the bytes it sends.
+func receiveCall(checkRequest func([]byte) error) func([]byte) error {
+	caller := jsonrpc.New(jsonrpc.Options{Version: "conformance"})
+	return func(doc []byte) error {
+		var msg map[string]json.RawMessage
+		if json.Unmarshal(doc, &msg) == nil && msg["method"] != nil {
+			return checkRequest(doc)
+		}
+		id := domain.CallID("call_conformance")
+		var fixtureID string
+		if json.Unmarshal(msg["id"], &fixtureID) == nil && fixtureID != "" {
+			id = domain.CallID(fixtureID)
+		}
+
+		app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(doc)
+		}))
+		defer app.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		req := domain.CallRequest{ID: id, App: "app", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
+		_, err := caller.Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: app.URL}, req)
+		return err
+	}
+}
+
+// actionSchema matches the JSON Pointer of an action's input or output.
+var actionSchema = regexp.MustCompile(`^/actions/([^/]+)/(input|output)$`)
+
+// checkPayload checks an action's input or output with domain.Contract, on
+// the manifest as ParseManifest reads it.
+func checkPayload(checkEvent func(manifest []byte, schema string, value []byte) error) func([]byte, string, []byte) error {
+	return func(manifest []byte, schema string, value []byte) error {
+		match := actionSchema.FindStringSubmatch(schema)
+		if match == nil {
+			// TODO(BORG-396): the hub checks event payloads itself once it takes in events.
+			return checkEvent(manifest, schema, value)
+		}
+		m, err := domain.ParseManifest(manifest)
+		if err != nil {
+			return fmt.Errorf("the payload's manifest: %w", err)
+		}
+		contract, err := domain.NewContract(m)
+		if err != nil {
+			return err
+		}
+		if match[2] == "input" {
+			return contract.CheckInput(match[1], value)
+		}
+		return contract.CheckOutput(match[1], value)
+	}
 }
 
 // publisher sends each manifest through the hub's real request path: it

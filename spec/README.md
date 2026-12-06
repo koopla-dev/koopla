@@ -248,7 +248,9 @@ Or with an error:
 
 The same call would fail again after -32700, -32600, -32601 or -32602, so the hub **MUST NOT** retry them.
 
-MCP apps are called through MCP's own `tools/call`, not through these messages. Spec 0.1 fixes the messages; a later draft adds how they travel over HTTPS and WebSocket, including authentication.
+Over HTTPS, the hub sends each request as an HTTP `POST` to the app's `transport.url`, with `Content-Type: application/json`. The app answers with status `200` and the response as a JSON body of at most 1 MiB. Any other status means the app didn't take the call. The hub doesn't follow redirects.
+
+MCP apps are called through MCP's own `tools/call`, not through these messages. A later draft adds how the messages travel over WebSocket, and how an app checks that a call came from the hub.
 
 ## 8. The hub's API
 

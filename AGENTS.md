@@ -35,7 +35,6 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 These are named here only. Each arrives with its ADR or issue:
 
-- inside `hub/internal/`: `transport/jsonrpc` (P1)
 - the WebSocket transport, the local daemon and a Python SDK (P4)
 - `adapters/`, MIT (Later)
 - the website and docs site (P3). Its folder needs an update to ADR-0001 §1 first. It implements:

@@ -46,6 +46,13 @@ type ReadTx interface {
 	PairingCode(ctx context.Context, id domain.PairingCodeID) (domain.PairingCode, error)
 	// PairingCodeByHash looks a code up by the hash of its normalised text.
 	PairingCodeByHash(ctx context.Context, hash string) (domain.PairingCode, error)
+	// AppTokens returns one app's tokens, revoked ones included, in any
+	// order.
+	AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error)
+
+	// CallRecords returns every attempt of one call, in any order. It
+	// returns none, and no error, for a call it does not have.
+	CallRecords(ctx context.Context, id domain.CallID) ([]domain.CallRecord, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -65,4 +72,11 @@ type Tx interface {
 	DeletePairingCodes(ctx context.Context, expiredBefore time.Time) error
 	// DeleteSessions deletes the sessions that expired before a time.
 	DeleteSessions(ctx context.Context, expiredBefore time.Time) error
+
+	// AddCallRecord stores the record of a new attempt. Its (ID, Attempt)
+	// must be new.
+	AddCallRecord(ctx context.Context, r domain.CallRecord) error
+	// DeleteCallRecords deletes up to limit records of attempts that
+	// started before a time, oldest first.
+	DeleteCallRecords(ctx context.Context, startedBefore time.Time, limit int) error
 }

@@ -1,0 +1,338 @@
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"maps"
+	"sync"
+	"time"
+
+	"github.com/koopla-dev/koopla/hub/internal/domain"
+)
+
+// Caller sends one attempt of a call to an app and returns its answer
+// (ADR-0009 §4). transport/jsonrpc implements it for "http" apps.
+//
+// Send returns an Answer when the app answered with a JSON-RPC response to
+// this call, whatever the response says. Otherwise it returns a
+// *domain.UnreachableError, a *domain.BadResponseError, or an error wrapping
+// domain.ErrURLNotAllowed. Any error once ctx has ended counts as a timeout
+// or an interruption, and any other error is a bug in the hub.
+//
+// The adapter checks the protocol; Calls checks the contract.
+type Caller interface {
+	Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error)
+}
+
+// pruneLimit is how many records past retention each recorded attempt
+// deletes (ADR-0009 §6).
+const pruneLimit = 10
+
+// errActionTimeout is the cause of a call context whose action's timeout
+// passed, which tells a timeout from an interruption.
+var errActionTimeout = errors.New("the action's timeout passed")
+
+// Calls sends calls to apps' actions, checks them against the apps' current
+// manifests, and records every attempt (ADR-0009 §2). It is safe for
+// concurrent use.
+type Calls struct {
+	store     Store
+	callers   map[domain.TransportKind]Caller
+	now       func() time.Time
+	random    io.Reader
+	randomMu  sync.Mutex
+	log       *slog.Logger
+	contracts *contracts
+}
+
+// NewCalls returns Calls on store, sending through one caller per transport
+// kind. now and random are as for NewAccess. log gets one line for each
+// attempt that isn't ok, never with a body.
+func NewCalls(store Store, callers map[domain.TransportKind]Caller, now func() time.Time, random io.Reader, log *slog.Logger) *Calls {
+	return &Calls{
+		store:     store,
+		callers:   maps.Clone(callers),
+		now:       now,
+		random:    random,
+		log:       log,
+		contracts: newContracts(),
+	}
+}
+
+// Call sends one attempt of a call and records it.
+//
+// who needs actions:call:<app>; otherwise Call fails with a
+// *domain.ForbiddenError and records nothing. A request no caller should
+// build, such as an attempt below 1 or params that aren't JSON, fails with
+// an error matching domain.ErrInvalidCallRequest. Any other error means the
+// hub failed, as in its store.
+//
+// Every way the app or the call can fail is an outcome in the returned
+// record, never an error: callers branch on record.Outcome. The input is
+// checked before sending, so an invalid one never reaches the app.
+func (c *Calls) Call(ctx context.Context, who domain.Principal, req domain.CallRequest) (domain.CallRecord, error) {
+	if err := who.Require(domain.ActionsCall(req.App)); err != nil {
+		return domain.CallRecord{}, err
+	}
+	if err := checkRequest(req); err != nil {
+		return domain.CallRecord{}, err
+	}
+	if req.ID == "" {
+		id, err := c.newID()
+		if err != nil {
+			return domain.CallRecord{}, err
+		}
+		req.ID = id
+	}
+	rec := domain.CallRecord{
+		ID:        req.ID,
+		Attempt:   req.Meta.Attempt,
+		App:       req.App,
+		Action:    req.Action,
+		Rule:      req.Meta.Rule,
+		Event:     req.Meta.Event,
+		StartedAt: c.now(),
+		Params:    req.Params,
+	}
+
+	t, err := c.target(ctx, req.App, rec.StartedAt)
+	if err != nil {
+		return domain.CallRecord{}, err
+	}
+	if err := c.attempt(ctx, t, req, &rec); err != nil {
+		return domain.CallRecord{}, err
+	}
+	// The app may have run the action even if ctx ended, so record anyway.
+	if err := c.record(context.WithoutCancel(ctx), rec); err != nil {
+		return domain.CallRecord{}, err
+	}
+	if rec.Outcome != domain.CallOK {
+		c.log.Warn("a call to an app did not succeed", "id", rec.ID, "attempt", rec.Attempt,
+			"app", rec.App, "action", rec.Action, "outcome", rec.Outcome, "reason", rec.Reason)
+	}
+	return rec, nil
+}
+
+func checkRequest(req domain.CallRequest) error {
+	switch {
+	case req.Meta.Attempt < 1:
+		return fmt.Errorf("%w: attempt %d is below 1", domain.ErrInvalidCallRequest, req.Meta.Attempt)
+	case req.ID == "" && req.Meta.Attempt != 1:
+		return fmt.Errorf("%w: attempt %d needs the call's id", domain.ErrInvalidCallRequest, req.Meta.Attempt)
+	case req.App == "" || req.Action == "":
+		return fmt.Errorf("%w: it names no app or no action", domain.ErrInvalidCallRequest)
+	case !json.Valid(req.Params):
+		return fmt.Errorf("%w: its params are not JSON", domain.ErrInvalidCallRequest)
+	}
+	return nil
+}
+
+func (c *Calls) newID() (domain.CallID, error) {
+	c.randomMu.Lock()
+	defer c.randomMu.Unlock()
+	var b [domain.IDBytes]byte
+	if _, err := io.ReadFull(c.random, b[:]); err != nil {
+		return "", fmt.Errorf("read random bytes: %w", err)
+	}
+	return domain.NewCallID(b), nil
+}
+
+// target is what Call reads about the app before it sends.
+type target struct {
+	found    bool
+	manifest domain.ManifestRecord // the current version
+	serving  bool
+}
+
+func (c *Calls) target(ctx context.Context, app domain.AppID, now time.Time) (target, error) {
+	var t target
+	err := c.store.View(ctx, func(tx ReadTx) error {
+		a, err := tx.App(ctx, app)
+		var notFound *domain.NotFoundError
+		switch {
+		case errors.As(err, &notFound):
+			return nil
+		case err != nil:
+			return err
+		}
+		t.found = true
+		if t.manifest, err = tx.Manifest(ctx, app, a.Current.String()); err != nil {
+			return err
+		}
+		tokens, err := tx.AppTokens(ctx, app)
+		if err != nil {
+			return err
+		}
+		t.serving = domain.CanReceiveCalls(tokens, now)
+		return nil
+	})
+	return t, err
+}
+
+// attempt refuses, checks and sends the call, and fills in rec's outcome.
+// It returns an error only when the hub failed.
+func (c *Calls) attempt(ctx context.Context, t target, req domain.CallRequest, rec *domain.CallRecord) error {
+	if !t.found {
+		refuse(rec, domain.RefusedAppNotFound)
+		return nil
+	}
+	rec.Version = t.manifest.Version
+	caller, hasCaller := c.callers[t.manifest.Transport.Kind]
+	action, hasAction := t.manifest.Action(req.Action)
+	switch {
+	case !t.serving:
+		refuse(rec, domain.RefusedNotServing)
+		return nil
+	case !hasCaller:
+		refuse(rec, domain.RefusedTransportUnsupported)
+		return nil
+	case !hasAction:
+		refuse(rec, domain.RefusedActionNotFound)
+		return nil
+	}
+
+	contract, err := c.contracts.get(t.manifest.Manifest)
+	if err != nil {
+		return err
+	}
+	invalid, err := broken(contract.CheckInput(req.Action, req.Params))
+	if err != nil {
+		return err
+	}
+	if invalid != nil {
+		rec.Outcome, rec.Problems = domain.CallInputInvalid, invalid.Problems
+		return nil
+	}
+
+	callCtx, cancel := context.WithTimeoutCause(ctx, action.Timeout, errActionTimeout)
+	defer cancel()
+	sent := c.now()
+	answer, err := caller.Send(callCtx, t.manifest.Transport, req)
+	rec.Duration = max(0, c.now().Sub(sent)).Truncate(time.Millisecond)
+	if err != nil {
+		return failed(callCtx, err, rec)
+	}
+
+	rec.HTTPStatus, rec.Response = answer.HTTPStatus, answer.Body
+	if answer.Error != nil {
+		rec.Outcome, rec.ErrorCode = domain.CallAppError, answer.Error.Code
+		return nil
+	}
+	invalid, err = broken(contract.CheckOutput(req.Action, answer.Result))
+	if err != nil {
+		return err
+	}
+	rec.Outcome = domain.CallOK
+	if invalid != nil {
+		rec.Outcome, rec.Problems = domain.CallOutputInvalid, invalid.Problems
+	}
+	return nil
+}
+
+// refuse marks the attempt refused. Nothing was sent, so it has no
+// duration, as the store keeps it.
+func refuse(rec *domain.CallRecord, reason domain.RefusalReason) {
+	rec.Outcome, rec.Reason, rec.Duration = domain.CallRefused, reason, 0
+}
+
+// broken sorts the result of a contract check: the value broke the schema,
+// or the check could not run, which is the hub's failure.
+func broken(err error) (*domain.InvalidPayloadError, error) {
+	var invalid *domain.InvalidPayloadError
+	switch {
+	case err == nil:
+		return nil, nil
+	case errors.As(err, &invalid):
+		return invalid, nil
+	default:
+		return nil, err
+	}
+}
+
+// failed maps a Caller's error to the attempt's outcome (ADR-0009 §4).
+func failed(callCtx context.Context, err error, rec *domain.CallRecord) error {
+	var (
+		unreachable *domain.UnreachableError
+		bad         *domain.BadResponseError
+	)
+	rec.Detail = err.Error()
+	switch {
+	case callCtx.Err() != nil:
+		rec.Outcome = domain.CallInterrupted
+		if errors.Is(context.Cause(callCtx), errActionTimeout) {
+			rec.Outcome = domain.CallTimeout
+		}
+	case errors.Is(err, domain.ErrURLNotAllowed):
+		refuse(rec, domain.RefusedURLNotAllowed)
+	case errors.As(err, &unreachable):
+		rec.Outcome, rec.HTTPStatus = domain.CallUnreachable, unreachable.HTTPStatus
+	case errors.As(err, &bad):
+		// Problems say what is wrong when there are any, so Detail
+		// doesn't repeat them.
+		rec.Outcome, rec.HTTPStatus, rec.Problems, rec.Response = domain.CallBadResponse, bad.HTTPStatus, bad.Problems, bad.Body
+		rec.Detail = bad.Reason
+	default:
+		return fmt.Errorf("send call %s to %s: %w", rec.ID, rec.App, err)
+	}
+	return nil
+}
+
+// record adds the attempt's record, deletes up to pruneLimit records past
+// retention, and marks the app as seen when it answered. It reads the app
+// again, so it never undoes a publish made during the call.
+func (c *Calls) record(ctx context.Context, rec domain.CallRecord) error {
+	now := c.now()
+	return c.store.Update(ctx, func(tx Tx) error {
+		if err := tx.AddCallRecord(ctx, rec); err != nil {
+			return err
+		}
+		if err := tx.DeleteCallRecords(ctx, now.Add(-domain.CallRetention), pruneLimit); err != nil {
+			return err
+		}
+		if !rec.Outcome.Answered() {
+			return nil
+		}
+		app, err := tx.App(ctx, rec.App)
+		if err != nil || !now.After(app.LastSeen) {
+			return err
+		}
+		app.LastSeen = now
+		return tx.PutApp(ctx, app)
+	})
+}
+
+// contracts keeps one compiled contract per app, replaced when the app's
+// current manifest changes. A digest names one document forever, so an
+// entry is never stale, and there are never more entries than apps.
+type contracts struct {
+	mu      sync.Mutex
+	byApp   map[domain.AppID]*domain.Contract
+	compile func(domain.Manifest) (*domain.Contract, error)
+}
+
+func newContracts() *contracts {
+	return &contracts{byApp: map[domain.AppID]*domain.Contract{}, compile: domain.NewContract}
+}
+
+// get returns the contract of m, compiling it outside the lock when the
+// cache holds another version.
+func (c *contracts) get(m domain.Manifest) (*domain.Contract, error) {
+	c.mu.Lock()
+	cached, ok := c.byApp[m.App]
+	c.mu.Unlock()
+	if ok && cached.Manifest().Digest == m.Digest {
+		return cached, nil
+	}
+	compiled, err := c.compile(m)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	c.byApp[m.App] = compiled
+	c.mu.Unlock()
+	return compiled, nil
+}
