@@ -12,6 +12,7 @@ The canvas is the target for layout, spacing, type, colour, copy and states. All
 | `tokens.json`       | The design tokens: the one source for colour, type, spacing, radii, shadows and motion ([ADR-0002](../docs/adr/0002-design-tokens.md)).                                                                                                      |
 | `tokens.light.json` | The light theme's colours, laid over `tokens.json`. Not from the canvas: the BORG-403 shell spec is their source ([ADR-0008 §7](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md#7-tokens-into-tailwind-and-the-light-theme)). |
 | `tailwind.css`      | Generated from both token files by `scripts/tailwind.ts`: the Tailwind 4 `@theme` every web UI imports.                                                                                                                                      |
+| `specs/`            | Designer specs for screens the canvas has no board for yet. Each is the target until its board exists.                                                                                                                                       |
 | `artboards.json`    | Which PNG each artboard renders to.                                                                                                                                                                                                          |
 | `render.js`         | Renders every artboard to its PNG.                                                                                                                                                                                                           |
 | `test/`             | Checks that `tokens.json` matches the artboards, that every artboard has its PNG, that the light theme is complete and passes contrast, and that `tailwind.css` is current.                                                                  |
@@ -58,6 +59,12 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433).
 | koopla test              | `source/CliTest.dc.html`  | `artboards/cli/test.png`            | 1280×880  | BORG-409 |
 | koopla --help and errors | `source/CliHelp.dc.html`  | `artboards/cli/help-and-errors.png` | 1280×980  | BORG-399 |
 | koopla dev (terminal UI) | `source/CliDev.dc.html`   | `artboards/cli/dev.png`             | 1440×940  | BORG-423 |
+
+### Specs without a board
+
+| Screen                                        | Spec                         | Built in |
+| --------------------------------------------- | ---------------------------- | -------- |
+| Dashboard sign-in and the signed-out hub card | `specs/dashboard-sign-in.md` | BORG-445 |
 
 ### Reading an artboard
 
@@ -117,4 +124,6 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: no light theme. The dashboard has one, designed in the BORG-403 shell spec and kept in `tokens.light.json`. Add it to the canvas, then give `tokens.light.json` a canvas test like `tokens.json`'s.
 - Dashboard: no command palette (⌘K). BORG-403 builds it from the shell spec §4. Add a board for its empty, typing, no-results and long-name states.
 - Dashboard: no reconnect banner. BORG-403 builds it from the shell spec §3 (reconnecting, lost, offline, back online). Add a board for its states.
+- Dashboard: no sign-in board and no signed-out hub card. BORG-445 builds them from `specs/dashboard-sign-in.md`. Add a board for the panel's default, error and session-ended states, and the "Signed out" row to the hub card.
+- Form fields: the input border (`border.control`) is 1.3:1 on `bg.surface` in dark and 1.5:1 in light, below the 3:1 that WCAG 1.4.11 asks of a component's boundary. Every field on the canvas uses it (Settings, sign-in). Each field has a visible label above it, so it stays identifiable, but the canvas should give fields a stronger border, then the dashboard follows in one change.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.

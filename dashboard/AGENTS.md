@@ -46,3 +46,9 @@ Tokens: `design/tokens.json`. Each PNG shows its artboard's first state. Tabs, f
 | Settings                | `design/artboards/dashboard/settings.png`               | `design/source/Settings.dc.html`              |
 | Settings, Members       | `design/artboards/dashboard/settings-members.png`       | `design/source/SettingsMembers.dc.html`       |
 | Settings, Notifications | `design/artboards/dashboard/settings-notifications.png` | `design/source/SettingsNotifications.dc.html` |
+
+Screens without a board are specified in `design/specs/` ("Specs without a board" in [`design/README.md`](../design/README.md)):
+
+| Screen                              | Spec                                |
+| ----------------------------------- | ----------------------------------- |
+| Sign-in and the signed-out hub card | `design/specs/dashboard-sign-in.md` |
