@@ -64,9 +64,11 @@ hub/
     │                        events, rules, contract compatibility, typed errors. No I/O.
     ├── core/                use cases (register app, route call, deliver event, apply rules,
     │                        check contract). Declares the ports it needs as interfaces.
-    ├── store/sqlite/        storage adapter: implements core's store ports
-    ├── transport/jsonrpc/   JSON-RPC 2.0 over HTTPS: inbound handler → core, plus the outbound
-    │                        dispatcher that implements core's port
+    ├── store/sqlite/        storage adapter: implements core's store port (ADR-0005)
+    ├── transport/httpapi/   the hub's HTTP API under /api/v1, for apps, the CLI and the
+    │                        dashboard (ADR-0005)
+    ├── transport/jsonrpc/   JSON-RPC 2.0 calls to apps: the outbound dispatcher that implements
+    │                        core's port
     ├── dashboard/           serves the embedded dashboard build (§6)
     └── conformance/         tests only: runs the hub against spec/fixtures
 ```
@@ -228,9 +230,9 @@ Each job starts with the local composite action `.github/actions/setup`. It runs
 
 Each is written before its code:
 
-- **Hub core:** domain model, ports, typed errors and manifest validation. Due before the P1 hub registry.
-- **Storage:** SQLite driver (cgo-free `modernc.org/sqlite` or `mattn/go-sqlite3`) and migrations. P1.
-- **Transport:** JSON-RPC 2.0 over HTTPS and authentication between apps and the hub. P1.
+- **Hub core:** domain model, ports, typed errors and manifest validation. Decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md).
+- **Storage:** SQLite driver and migrations. Decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md).
+- **Transport:** JSON-RPC 2.0 calls to apps over HTTPS, and authentication between apps and the hub. P1. The hub's own HTTP API is decided in [ADR-0005](0005-hub-core-storage-and-registry-api.md).
 - **JS SDK public API**, including the Node versions it supports. P1.
 - **CLI command structure and output.** P1.
 - **How Go and TS types are derived from the `spec/` schemas.** Decided in [ADR-0003](0003-spec-layout-versioning-and-consumption.md).
