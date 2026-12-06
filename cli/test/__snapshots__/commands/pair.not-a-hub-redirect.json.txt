@@ -6,8 +6,11 @@
     "why": "It redirects to http://localhost:7400/login, and pair doesn't follow redirects.",
     "try": [
       {
-        "label": "use the hub's address",
-        "command": "koopla pair --hub http://localhost:7400"
+        "label": "check what runs on port 7400"
+      },
+      {
+        "label": "or use another hub",
+        "command": "koopla pair --hub https://hub.acme.internal"
       }
     ],
     "docs": "https://koopla.dev/docs/errors/not-a-hub",

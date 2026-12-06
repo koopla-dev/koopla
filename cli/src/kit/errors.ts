@@ -172,10 +172,15 @@ export class UnknownFlagError extends CliError {
 
 export class BadArgumentError extends CliError {
   readonly code = "E-BAD-ARGUMENT";
-  /** name: the argument or flag, e.g. "--hub"; reason: why it's bad. */
-  constructor(name: string, reason: Text, command?: string) {
+  /**
+   * name: the argument or flag, e.g. "--hub"; reason: why it's bad, after
+   * the name; command: the command whose help to suggest; why: what a good
+   * value looks like, as a sentence.
+   */
+  constructor(name: string, reason: Text, command?: string, why?: Text) {
     super({
       title: [t.subject(name), " ", ...itemsOf(reason)],
+      ...(why === undefined ? {} : { why }),
       tries:
         command === undefined
           ? [helpTry()]

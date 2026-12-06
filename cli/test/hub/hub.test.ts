@@ -19,6 +19,7 @@ import {
   shortAddress,
   unreachableOf,
 } from "../../src/hub/index.js";
+import { portOf } from "../../src/hub/address.js";
 import {
   CancelledError,
   HubUnreachableError,
@@ -72,6 +73,14 @@ describe("parseHubAddress", () => {
     ["https://localhost:7400", "https://localhost:7400"],
   ])("shows %s as %s in a hint", (address, short) => {
     expect(shortAddress(address)).toBe(short);
+  });
+
+  it.each([
+    ["http://localhost:7500", "7500"],
+    ["http://localhost", "80"],
+    ["https://hub.acme.internal", "443"],
+  ])("%s connects to port %s", (address, port) => {
+    expect(portOf(address)).toBe(port);
   });
 });
 
@@ -170,6 +179,55 @@ describe("the probe", () => {
     expect(error).toBeInstanceOf(NotAHubError);
     expect((error as CliError).details).toEqual(details);
   });
+
+  it.each([
+    [
+      DEFAULT_HUB,
+      [
+        { label: "check what runs on port 7400" },
+        {
+          label: "or use another hub",
+          command: "pair --hub https://hub.acme.internal",
+        },
+      ],
+    ],
+    [
+      "http://localhost:3000",
+      [
+        {
+          label: "use the hub's address",
+          command: "pair --hub http://localhost:7400",
+        },
+      ],
+    ],
+  ] as const)("not a hub at %s: what to try", (hub, tries) => {
+    const error = new NotAHubError(
+      hub,
+      { kind: "status", status: 200 },
+      "pair",
+    );
+    expect(
+      error.tries.map((tried) =>
+        tried.command === undefined
+          ? { label: tried.label }
+          : { label: tried.label, command: tried.command.text },
+      ),
+    ).toEqual(tries);
+  });
+
+  it.each([
+    ["http://localhost:7500", "docker run -p 7500:7400 koopla/hub"],
+    ["http://localhost", "docker run -p 80:7400 koopla/hub"],
+  ])(
+    "nothing at %s given by --hub: start one on its port",
+    async (hub, command) => {
+      const error = await rejection(
+        probe({ hub, source: "flag" }, options(scriptedHub({}).fetch)),
+      );
+      expect(error).toBeInstanceOf(HubUnreachableError);
+      expect((error as CliError).tries[0]?.command?.text).toBe(command);
+    },
+  );
 
   it.each(["refused", "dns", "tls", "timeout"] as const)(
     "no answer, %s, is E-HUB-UNREACHABLE with its source",

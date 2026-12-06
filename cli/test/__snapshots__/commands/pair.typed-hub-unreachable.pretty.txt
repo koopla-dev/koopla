@@ -1,5 +1,5 @@
 
-  {w}Pair{/} {w}shop{/} with a hub
+  {w}Pair shop with a hub{/}
 
 {g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}https://hub.acme.internal{/}
 

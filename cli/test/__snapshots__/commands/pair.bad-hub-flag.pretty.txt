@@ -1,5 +1,6 @@
 
-  {r}✕{/} {w}--hub{/} {w}isn't a hub address{/}{d} · use http:// or https://, with no query{/}
+  {r}✕{/} {w}--hub{/} {w}hub.acme.internal?x=1 isn't a hub address{/}
+    {d}Use http:// or https://, with no query.{/}
 
     {w}Try{/}
     {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}

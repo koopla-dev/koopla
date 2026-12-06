@@ -7,9 +7,9 @@ fail  5 rules use shop, 3 break with 2.4.1
 
 ok    token saved to .env.local as KOOPLA_TOKEN, already in .gitignore
 
-  ok    shop is paired with hub.local
-    scopes      actions:serve · contracts:publish · events:publish
-    dashboard   http://localhost:7400/apps/shop
+ok    shop is paired with hub.local
+      scopes      actions:serve, contracts:publish, events:publish
+      dashboard   http://localhost:7400/apps/shop
 --- stderr
 ask   Hub address (found one running on localhost:7400) http://localhost:7400
 ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X

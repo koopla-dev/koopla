@@ -11,6 +11,7 @@ import {
   planLines,
   sectionLines,
   warningLines,
+  type FieldValue,
   type NextStep,
   type PlanItem,
   type Row,
@@ -72,6 +73,11 @@ export interface LineOptions {
    * in .gitignore".
    */
   readonly joined?: boolean;
+  /**
+   * Where the line starts in pretty mode, such as 2 for the status line over
+   * pair's fields. Plain lines start at column 0, so their word column holds.
+   */
+  readonly indent?: number;
 }
 
 export interface AsideOptions {
@@ -130,7 +136,7 @@ export interface Ui<FlagName extends string = string> {
     options?: SectionOptions,
   ): void;
   plan(title: Text, items: readonly PlanItem[], unchanged: number): void;
-  fields(entries: readonly (readonly [key: string, value: Text])[]): void;
+  fields(entries: readonly (readonly [key: string, value: FieldValue])[]): void;
   note(text: Text): void;
   /** A paragraph at indent 2, under the line before it. */
   aside(text: Text, options?: AsideOptions): void;
@@ -308,7 +314,7 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
             text,
             details,
             out.look,
-            0,
+            out.look.pretty ? (lineOptions.indent ?? 0) : 0,
             lineOptions.joined === true
               ? "joined"
               : lineOptions.spaced === true,

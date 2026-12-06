@@ -7,9 +7,9 @@ ok    2 rules use shop, all compatible
 
 ok    token saved to .env.local as KOOPLA_TOKEN and KOOPLA_HUB, already in .gitignore
 
-  ok    shop is paired with hub.local
-    scopes      actions:serve · contracts:publish · events:publish
-    dashboard   https://hub.acme.internal/apps/shop
+ok    shop is paired with hub.local
+      scopes      actions:serve, contracts:publish, events:publish
+      dashboard   https://hub.acme.internal/apps/shop
 
 The SDK connects when your app starts, so restart it if it's running.
 --- stderr

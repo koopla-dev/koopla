@@ -5,6 +5,7 @@ import {
   DEFAULT_HUB,
   isLoopback,
   parseHubAddress,
+  portOf,
   type AddressProblem,
 } from "./address.js";
 import { HubClient, TIMEOUTS, type ClientOptions } from "./client.js";
@@ -107,7 +108,9 @@ export function unreachableContext(
           ? [
               {
                 label: "start one",
-                command: t.command("docker run -p 7400:7400 koopla/hub"),
+                command: t.command(
+                  `docker run -p ${portOf(hub)}:7400 koopla/hub`,
+                ),
               },
             ]
           : [{ label: "check that a hub runs at that address" }],

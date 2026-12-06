@@ -2,7 +2,8 @@
 // §6. Each class builds its copy from facts. Every problem the client can
 // meet maps here, so a later command adds its own beside these.
 import type { CheckProblem, Problem } from "@koopla/spec/types";
-import { CliError, t } from "../kit/index.js";
+import { CliError, t, type Try } from "../kit/index.js";
+import { DEFAULT_HUB, portOf } from "./address.js";
 
 const SETTINGS = "Settings › Pairing";
 
@@ -31,18 +32,34 @@ export class NotAHubError extends CliError {
         answer.kind === "status"
           ? `It answered ${String(answer.status)} where a hub asks for a token.`
           : `It redirects to ${answer.to}, and ${command} doesn't follow redirects.`,
-      tries: [
-        {
-          label: "use the hub's address",
-          command: t.koopla(command, "--hub", "http://localhost:7400"),
-        },
-      ],
+      tries: notAHubTries(hub, command),
       details:
         answer.kind === "status"
           ? { hub, status: answer.status }
           : { hub, redirect: answer.to },
     });
   }
+}
+
+/**
+ * Where to look instead: the local hub, or, when that is the address that
+ * answered, what runs on its port and another hub (spec cli-pair §6).
+ */
+function notAHubTries(hub: string, command: string): Try[] {
+  if (hub !== DEFAULT_HUB)
+    return [
+      {
+        label: "use the hub's address",
+        command: t.koopla(command, "--hub", DEFAULT_HUB),
+      },
+    ];
+  return [
+    { label: `check what runs on port ${portOf(hub)}` },
+    {
+      label: "or use another hub",
+      command: t.koopla(command, "--hub", "https://hub.acme.internal"),
+    },
+  ];
 }
 
 export class PairingCodeInvalidError extends CliError {

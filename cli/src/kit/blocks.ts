@@ -288,21 +288,46 @@ export function planLines(
   ];
 }
 
-/** scopes      actions:serve · events:publish */
+/** A field's value: text, or a list joined by the kit's separator. */
+export type FieldValue = Text | { readonly list: readonly Text[] };
+
+/**
+ * scopes      actions:serve · events:publish. The keys sit at indent 4, or
+ * under the word column in plain mode (OUTPUT.md §1).
+ */
 export function fieldsLines(
-  entries: readonly (readonly [key: string, value: Text])[],
+  entries: readonly (readonly [key: string, value: FieldValue])[],
   look: Look,
 ): string[] {
   return table(
     entries.map(([key, value]) => ({
       lead: [],
-      cells: [[piece(escape(key), dim(look))], valuePieces(value, look)],
+      cells: [[piece(escape(key), dim(look))], fieldPieces(value, look)],
     })),
-    4,
+    look.pretty ? 4 : WORD_COLUMN,
     FIELDS_GAP,
     0,
     look,
   );
+}
+
+function fieldPieces(value: FieldValue, look: Look): Piece[] {
+  if (!isList(value)) return valuePieces(value, look);
+  // The separator's word, in the value's colour: the list is the value.
+  const { text } = separator(look);
+  return valuePieces(
+    value.list.flatMap((item, i) => [
+      ...(i > 0 ? [text] : []),
+      ...itemsOf(item),
+    ]),
+    look,
+  );
+}
+
+function isList(
+  value: FieldValue,
+): value is { readonly list: readonly Text[] } {
+  return typeof value === "object" && "list" in value;
 }
 
 /** An empty value prints "none", so columns don't collapse. */

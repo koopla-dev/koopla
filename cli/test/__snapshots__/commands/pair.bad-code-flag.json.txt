@@ -2,7 +2,8 @@
   "ok": false,
   "error": {
     "code": "E-BAD-ARGUMENT",
-    "message": "--code isn't a pairing code, codes look like KPL-7Q4-M2X",
+    "message": "--code KPL-7Q4 isn't a pairing code",
+    "why": "Codes look like KPL-7Q4-M2X.",
     "try": [
       {
         "label": "see its arguments and flags",

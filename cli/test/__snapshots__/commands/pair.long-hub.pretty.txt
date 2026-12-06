@@ -1,9 +1,8 @@
 
-  {w}Pair{/} {w}shop{/} with a hub
+  {w}Pair shop with a hub{/}
 
-{g}›{/} Hub address {d}(from{/}
-  {d}--hub){/} {b}https://koopla-hub.internal.platform.acme-corporation.example/eu-west-1{/}
-{b}/koopla{/}
+{g}›{/} Hub address {d}(from --hub){/}
+  {b}https://koopla-hub.internal.platform.acme-corporation.example/eu-west-1/koopla{/}
 {g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
 {g}✓{/} Code accepted{d} · single use, now spent{/}
 {g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}

@@ -3,7 +3,8 @@
 --- stderr
 error http://localhost:7400 isn't a Koopla hub
       why: It redirects to http://localhost:7400/login, and pair doesn't follow redirects.
-      try: use the hub's address: npx koopla pair --hub http://localhost:7400
+      try: check what runs on port 7400
+      try: or use another hub: npx koopla pair --hub https://hub.acme.internal
       code: E-NOT-A-HUB  docs: https://koopla.dev/docs/errors/not-a-hub
 
 [exit 1]

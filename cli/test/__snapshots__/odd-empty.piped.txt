@@ -1,6 +1,6 @@
 --- stdout
-    name          shop
-    description   none
+      name          shop
+      description   none
 --- stderr
 (nothing)
 

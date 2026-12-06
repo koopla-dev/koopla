@@ -106,8 +106,9 @@ export function readLine(
 }
 
 /**
- * A prompt with its answer, wrapped at spaces in the look's width with a
- * hanging indent, so a long hint or address is never cut (OUTPUT.md §8).
+ * A prompt with its answer. When they don't fit on one line, the question
+ * and its hint stay whole on the first line and the answer goes on its own
+ * line at indent 2, wrapped at spaces, so nothing is cut (OUTPUT.md §8).
  */
 export function answerLines(
   message: Text,
@@ -115,20 +116,24 @@ export function answerLines(
   answer: Text,
   look: Look,
 ): string[] {
+  const prompt = promptPieces(message, hint, look);
+  const answered = piecesOf(answer, look);
+  const whole = [...prompt, piece(" "), ...answered];
+  if (look.width === null || widthOf(whole) <= look.width)
+    return [paintPieces(whole, look)];
   const lead = leadPiece("answer", look);
-  return fit(
-    {
-      lead,
-      hang: widthOf(lead),
-      body: [
-        ...promptPieces(message, hint, look).slice(lead.length),
-        piece(" "),
-        ...piecesOf(answer, look),
-      ],
-    },
-    look,
-  );
+  const indent = piece(" ".repeat(ANSWER_INDENT));
+  return [
+    ...fit(
+      { lead, hang: widthOf(lead), body: prompt.slice(lead.length) },
+      look,
+    ),
+    ...fit({ lead: [indent], hang: ANSWER_INDENT, body: answered }, look),
+  ];
 }
+
+/** Where an answer too wide for its prompt's line starts. */
+const ANSWER_INDENT = 2;
 
 /**
  * Moves back over the prompt just answered, which took rows terminal rows

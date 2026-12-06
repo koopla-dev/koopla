@@ -144,14 +144,24 @@ Each method is one of the blocks in OUTPUT.md §9. The kit owns their indents, s
 export interface Ui<FlagName extends string = string> {
   // Results, on stdout.
   header(tagline: Text): void; // koopla 0.1.0 · wire your apps together
-  line(symbol: SymbolName | null, text: Text, details?: readonly Text[]): void; // ✓ wrote koopla.json  3 actions · 2 events
+  line(
+    symbol: SymbolName | null,
+    text: Text,
+    details?: readonly Text[],
+    options?: { spaced?: boolean; joined?: boolean; indent?: number },
+  ): void; // ✓ wrote koopla.json  3 actions · 2 events; indent is pretty only, plain lines keep column 0
   section(
     title: Text | null,
     rows: readonly Row[],
     options?: { column?: number },
   ): void; // a bold title and aligned rows; column sets a minimum first-column width, as help's 17
   plan(title: Text, items: readonly PlanItem[], unchanged: number): void; // + ~ - rows and the "1 to add · …" summary
-  fields(entries: readonly (readonly [key: string, value: Text])[]): void; // scopes      actions:serve · events:publish
+  fields(
+    entries: readonly (readonly [
+      key: string,
+      value: Text | { list: readonly Text[] },
+    ])[],
+  ): void; // scopes      actions:serve · events:publish; a list joins with the separator
   note(text: Text): void; // the closing hint, in detail style
   blank(): void; // one empty line; repeated and leading calls collapse
 
@@ -372,7 +382,7 @@ export function exitCodeOf(error: CliError): ExitCode; // errorCodes[error.code]
 // One class per code. Each takes facts and builds its own copy.
 export class UnknownCommandError extends CliError {} // (input, suggestion?)
 export class UnknownFlagError extends CliError {} // (flag, command?, { flag, argv }?): argv is the corrected command line
-export class BadArgumentError extends CliError {} // (name, reason)
+export class BadArgumentError extends CliError {} // (name, reason, command?, why?)
 export class NeedsAnswerError extends CliError {} // (question, flag, hasDefault)
 export class HubUnreachableError extends CliError {} // (hub, { cause })
 export class InternalError extends CliError {} // ({ cause }, argv): suggests KOOPLA_DEBUG=1 and the same command

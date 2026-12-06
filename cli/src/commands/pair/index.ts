@@ -4,7 +4,6 @@
 import { join } from "node:path";
 import type { BrokenRule, Pairing } from "@koopla/spec/types";
 import {
-  BadArgumentError,
   t,
   type JsonObject,
   type JsonValue,
@@ -32,11 +31,14 @@ import {
 } from "../../router/index.js";
 import {
   addressReason,
+  badAddress,
+  badCode,
   closing,
   codeReason,
   header,
   hubHint,
   hubShadowed,
+  isPairingCode,
   normaliseCode,
   plainHttpWarning,
   publishedDetails,
@@ -133,18 +135,10 @@ async function session(ctx: Context<Flags>) {
   );
   if (given.hub !== undefined) {
     const parsed = parseHubAddress(given.hub);
-    if (!parsed.ok)
-      throw new BadArgumentError(
-        "--hub",
-        addressReason(parsed.problem),
-        "pair",
-      );
+    if (!parsed.ok) throw badAddress("--hub", given.hub, parsed.problem);
   }
-  if (given.code !== undefined) {
-    const reason = codeReason(given.code);
-    if (reason !== undefined)
-      throw new BadArgumentError("--code", reason, "pair");
-  }
+  if (given.code !== undefined && !isPairingCode(given.code))
+    throw badCode(given.code);
 
   // 2. The files: git's answers, and that both can be written.
   const answer = await askGit(ctx.exec, root, ENV_FILE, ctx.signal);
@@ -173,8 +167,7 @@ async function session(ctx: Context<Flags>) {
     env: env["KOOPLA_HUB"],
     envFile: envFile.values["KOOPLA_HUB"],
   });
-  if (!read.ok)
-    throw new BadArgumentError(read.name, addressReason(read.problem), "pair");
+  if (!read.ok) throw badAddress(read.name, read.value, read.problem);
   let client = await ui.step("Looking for a hub", () =>
     probe(read.candidate, options),
   );
@@ -213,7 +206,7 @@ async function session(ctx: Context<Flags>) {
     hint: "Settings › Pairing in the dashboard",
     flag: "code",
     answer: "subject",
-    validate: codeReason,
+    validate: (value) => (isPairingCode(value) ? undefined : codeReason()),
     normalize: normaliseCode,
   });
 
@@ -259,24 +252,14 @@ async function session(ctx: Context<Flags>) {
   }
   ui.blank();
   const dashboard = `${hub}/apps/${encodeURIComponent(manifest.app)}`;
-  ui.section(
-    null,
-    [
-      {
-        symbol: "done",
-        cells: [
-          [
-            t.subject(manifest.app),
-            " is paired with ",
-            t.subject(pairing.hub.name),
-          ],
-        ],
-      },
-    ],
+  ui.line(
+    "done",
+    [t.subject(manifest.app), " is paired with ", t.subject(pairing.hub.name)],
+    [],
     { indent: 2 },
   );
   ui.fields([
-    ["scopes", pairing.token.scopes.join(" · ")],
+    ["scopes", { list: pairing.token.scopes }],
     ["dashboard", t.link(dashboard)],
   ]);
 

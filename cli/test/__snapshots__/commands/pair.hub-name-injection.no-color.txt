@@ -7,9 +7,9 @@ ok    No rules use shop yet
 
 ok    token saved to .env.local as KOOPLA_TOKEN, already in .gitignore
 
-  ok    shop is paired with evil\x07hub
-    scopes      actions:serve · contracts:publish · events:publish
-    dashboard   http://localhost:7400/apps/shop
+ok    shop is paired with evil\x07hub
+      scopes      actions:serve, contracts:publish, events:publish
+      dashboard   http://localhost:7400/apps/shop
 
 The SDK connects when your app starts, so restart it if it's running.
 --- stderr

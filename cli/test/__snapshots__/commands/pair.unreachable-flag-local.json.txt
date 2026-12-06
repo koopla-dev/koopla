@@ -7,7 +7,7 @@
     "try": [
       {
         "label": "start one",
-        "command": "docker run -p 7400:7400 koopla/hub"
+        "command": "docker run -p 7500:7400 koopla/hub"
       }
     ],
     "docs": "https://koopla.dev/docs/errors/hub-unreachable",

@@ -55,6 +55,12 @@ export function isLoopback(address: string): boolean {
   return isLoopbackHost(new URL(address).hostname);
 }
 
+/** The port a normalised address connects to: 7400, or 80 and 443 by default. */
+export function portOf(address: string): string {
+  const url = new URL(address);
+  return url.port || (url.protocol === "https:" ? "443" : "80");
+}
+
 /** The host name of a normalised address: hub.lan. */
 export function hostOf(address: string): string {
   return new URL(address).hostname;

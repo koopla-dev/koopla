@@ -1,7 +1,13 @@
 // What pair says, built from facts (spec cli-pair). The session in index.ts
 // decides when; this file decides the words.
 import { checkHubAPI } from "@koopla/spec/validate";
-import { count, t, type Text, type Warning } from "../../kit/index.js";
+import {
+  BadArgumentError,
+  count,
+  t,
+  type Text,
+  type Warning,
+} from "../../kit/index.js";
 import {
   hostOf,
   shortAddress,
@@ -13,9 +19,9 @@ import type { GitignorePlan } from "./gitignore.js";
 
 export const CODE_SAMPLE = "KPL-7Q4-M2X";
 
-/** The header: "Pair shop with a hub", the word and the app bold (§1). */
+/** The header: "Pair shop with a hub", the whole line bold (§1). */
 export function header(app: string): Text {
-  return [t.subject("Pair"), " ", t.subject(app), " with a hub"];
+  return t.subject(`Pair ${app} with a hub`);
 }
 
 /** "Hub address"'s hint, per source (§2.1). */
@@ -34,17 +40,34 @@ export function hubHint(candidate: Candidate): string {
   }
 }
 
-/** Why an address isn't one (§5): "isn't a hub address · use http://…". */
+const ADDRESS_ADVICE: Readonly<Record<AddressProblem, string>> = {
+  malformed: "use http:// or https://",
+  scheme: "use http:// or https://",
+  credentials: "use http:// or https://, with no user name or password",
+  query: "use http:// or https://, with no query",
+  fragment: "use http:// or https://, with no fragment",
+};
+
+/** Why a typed address isn't one (§5): "isn't a hub address · use http://…". */
 export function addressReason(problem: AddressProblem): Text {
-  const scheme = "use http:// or https://";
-  const advice: Record<AddressProblem, string> = {
-    malformed: scheme,
-    scheme,
-    credentials: `${scheme}, with no user name or password`,
-    query: `${scheme}, with no query`,
-    fragment: `${scheme}, with no fragment`,
-  };
-  return ["isn't a hub address", t.detail(advice[problem])];
+  return ["isn't a hub address", t.detail(ADDRESS_ADVICE[problem])];
+}
+
+/**
+ * An address given by --hub or KOOPLA_HUB that isn't one (§5): the value in
+ * the headline, the advice as the why.
+ */
+export function badAddress(
+  name: string,
+  value: string,
+  problem: AddressProblem,
+): BadArgumentError {
+  return new BadArgumentError(
+    name,
+    [value, " isn't a hub address"],
+    "pair",
+    sentence(ADDRESS_ADVICE[problem]),
+  );
 }
 
 /**
@@ -59,11 +82,31 @@ export function normaliseCode(value: string): string {
     : value.trim();
 }
 
-/** Why a code isn't one, checked against the spec's pattern, or undefined. */
-export function codeReason(value: string): Text | undefined {
-  return checkHubAPI("PairingCodeText", normaliseCode(value)).length === 0
-    ? undefined
-    : ["isn't a pairing code", t.detail(`codes look like ${CODE_SAMPLE}`)];
+/** Whether a value is a pairing code once normalised (the spec's pattern). */
+export function isPairingCode(value: string): boolean {
+  return checkHubAPI("PairingCodeText", normaliseCode(value)).length === 0;
+}
+
+/** Why a typed code isn't one (§5): "isn't a pairing code · codes look…". */
+export function codeReason(): Text {
+  return ["isn't a pairing code", t.detail(CODE_ADVICE)];
+}
+
+/** A --code that isn't one (§5): the value in the headline. */
+export function badCode(value: string): BadArgumentError {
+  return new BadArgumentError(
+    "--code",
+    [value, " isn't a pairing code"],
+    "pair",
+    sentence(CODE_ADVICE),
+  );
+}
+
+const CODE_ADVICE = `codes look like ${CODE_SAMPLE}`;
+
+/** Advice as a sentence: "Codes look like KPL-7Q4-M2X." */
+function sentence(advice: string): string {
+  return `${advice.charAt(0).toUpperCase()}${advice.slice(1)}.`;
 }
 
 /** W-PLAIN-HTTP (§2.3). */

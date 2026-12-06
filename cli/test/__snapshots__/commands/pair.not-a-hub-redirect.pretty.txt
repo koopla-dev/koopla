@@ -4,7 +4,8 @@
     {d}redirects.{/}
 
     {w}Try{/}
-    {d}·{/} use the hub's address: {g}npx koopla pair --hub http://localhost:7400{/}
+    {d}·{/} check what runs on port 7400
+    {d}·{/} or use another hub: {g}npx koopla pair --hub https://hub.acme.internal{/}
 
   {d}E-NOT-A-HUB · koopla.dev/docs/errors/not-a-hub{/}
 

@@ -1,8 +1,8 @@
 
-  {w}Pair{/} {w}shop{/} with a hub
+  {w}Pair shop with a hub{/}
 
-{g}›{/} Hub address {d}(found{/} {d}one{/} {d}running{/} {d}on{/} {d}http://hub.lan:7400,{/} {d}from{/}
-  {d}KOOPLA_HUB){/} {b}http://hub.lan:7400{/}
+{g}›{/} Hub address {d}(found one running on http://hub.lan:7400, from KOOPLA_HUB){/}
+  {b}http://hub.lan:7400{/}
 {y}!{/} The token will cross the network unencrypted  {d}plain HTTP to hub.lan{/}
     Fine on a network you trust. Otherwise serve the hub over HTTPS first.
 {g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}

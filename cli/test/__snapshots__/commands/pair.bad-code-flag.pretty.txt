@@ -1,5 +1,6 @@
 
-  {r}✕{/} {w}--code{/} {w}isn't a pairing code{/}{d} · codes look like KPL-7Q4-M2X{/}
+  {r}✕{/} {w}--code{/} {w}KPL-7Q4 isn't a pairing code{/}
+    {d}Codes look like KPL-7Q4-M2X.{/}
 
     {w}Try{/}
     {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}
