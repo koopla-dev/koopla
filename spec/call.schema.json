@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koopla.dev/spec/0.1/call.schema.json",
+  "title": "Koopla call 0.1",
+  "description": "One JSON-RPC 2.0 message of an action call: the hub's request, or the app's result or error. params and result are checked against the action's own input and output schemas. Specification: https://github.com/koopla-dev/koopla/blob/main/spec/README.md#7-transport",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/result" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "request": {
+      "description": "The hub asks the app to run one action.",
+      "type": "object",
+      "required": ["jsonrpc", "id", "method", "params", "meta"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "$ref": "#/$defs/id" },
+        "method": {
+          "description": "The action name, without the app id.",
+          "$ref": "manifest.schema.json#/$defs/actionName"
+        },
+        "params": {
+          "description": "The action's input.",
+          "type": "object"
+        },
+        "meta": { "$ref": "#/$defs/meta" }
+      },
+      "additionalProperties": false
+    },
+    "meta": {
+      "description": "Why the hub made the call.",
+      "type": "object",
+      "required": ["attempt"],
+      "properties": {
+        "rule": {
+          "description": "The rule that made the call.",
+          "type": "string",
+          "minLength": 1
+        },
+        "event": {
+          "description": "The id of the event that triggered the rule.",
+          "type": "string",
+          "minLength": 1
+        },
+        "attempt": {
+          "description": "1 on the first try, then one more on each retry.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "description": "The app ran the action.",
+      "type": "object",
+      "required": ["jsonrpc", "id", "result"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "$ref": "#/$defs/id" },
+        "result": { "description": "The action's output." }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "description": "The app did not run the action, or it failed.",
+      "type": "object",
+      "required": ["jsonrpc", "id", "error"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": {
+          "description": "null only when the app could not read the request's id.",
+          "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }]
+        },
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "type": "integer" },
+            "message": { "type": "string" },
+            "data": {}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "id": {
+      "description": "Identifies one call. It stays the same on every attempt.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  }
+}

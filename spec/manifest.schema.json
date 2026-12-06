@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koopla.dev/spec/0.1/manifest.schema.json",
+  "title": "Koopla manifest 0.1",
+  "description": "What an app can do: the actions other apps may call, the events it publishes and the schemas of both. Specification: https://github.com/koopla-dev/koopla/blob/main/spec/README.md",
+  "type": "object",
+  "required": ["koopla", "app", "version", "transport"],
+  "properties": {
+    "koopla": {
+      "description": "Spec version this manifest follows.",
+      "const": "0.1"
+    },
+    "app": {
+      "description": "Unique app id. Lowercase letters, digits and hyphens, starting with a letter.",
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "version": {
+      "description": "Semantic version (semver.org 2.0.0) of this manifest. See §6.",
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+    },
+    "transport": {
+      "description": "How the hub reaches the app. See §7.",
+      "oneOf": [
+        { "$ref": "#/$defs/httpTransport" },
+        { "$ref": "#/$defs/websocketTransport" },
+        { "$ref": "#/$defs/mcpTransport" }
+      ]
+    },
+    "actions": {
+      "description": "Map of action name to action. See §3.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/actionName" },
+      "additionalProperties": { "$ref": "#/$defs/action" }
+    },
+    "events": {
+      "description": "Map of event name to event. See §4.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/eventName" },
+      "additionalProperties": { "$ref": "#/$defs/event" }
+    },
+    "schemas": {
+      "description": "Shared JSON Schemas, referenced with $ref. See §5.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/schemaName" },
+      "additionalProperties": { "$ref": "#/$defs/schema" }
+    }
+  },
+  "if": {
+    "required": ["transport"],
+    "properties": {
+      "transport": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "const": "mcp" } }
+      }
+    }
+  },
+  "then": {
+    "properties": { "events": { "type": "object", "maxProperties": 0 } }
+  },
+  "$defs": {
+    "httpTransport": {
+      "description": "A web app. The hub sends calls to url over HTTPS.",
+      "type": "object",
+      "required": ["kind", "url"],
+      "properties": {
+        "kind": { "const": "http" },
+        "url": { "$ref": "#/$defs/url" }
+      },
+      "additionalProperties": false
+    },
+    "websocketTransport": {
+      "description": "A desktop app. The app opens a WebSocket to the hub and receives calls on it.",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "const": "websocket" }
+      },
+      "additionalProperties": false
+    },
+    "mcpTransport": {
+      "description": "An MCP server. The hub reads its tools as actions; it publishes no events.",
+      "type": "object",
+      "required": ["kind", "url"],
+      "properties": {
+        "kind": { "const": "mcp" },
+        "url": { "$ref": "#/$defs/url" }
+      },
+      "additionalProperties": false
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048,
+      "pattern": "^https?://[^\\s]+$"
+    },
+    "actionName": {
+      "description": "snake_case, unique within the app.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+    },
+    "eventName": {
+      "description": "noun.past_tense_verb, each part in snake_case.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*\\.[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+    },
+    "schemaName": {
+      "description": "Letters, digits and underscores, starting with a letter.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "action": {
+      "description": "Something other apps may ask this app to do. See §3.",
+      "type": "object",
+      "required": ["input", "output"],
+      "properties": {
+        "description": { "type": "string" },
+        "input": { "$ref": "#/$defs/inputSchema" },
+        "output": { "$ref": "#/$defs/schema" },
+        "idempotent": {
+          "description": "Calling the action twice with the same input has the same effect as calling it once, so the hub can retry it safely.",
+          "type": "boolean",
+          "default": false
+        },
+        "timeoutMs": {
+          "description": "How long the hub waits for a response, in milliseconds.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000,
+          "default": 10000
+        }
+      },
+      "additionalProperties": false
+    },
+    "event": {
+      "description": "Something that happened in the app. See §4.",
+      "type": "object",
+      "required": ["payload"],
+      "properties": {
+        "description": { "type": "string" },
+        "payload": { "$ref": "#/$defs/schema" }
+      },
+      "additionalProperties": false
+    },
+    "inputSchema": {
+      "description": "An action's input is always a JSON object (JSON-RPC params), so its schema declares \"type\": \"object\" itself or through a $ref at its root.",
+      "$ref": "#/$defs/schema",
+      "type": "object",
+      "properties": { "$ref": true, "type": { "const": "object" } },
+      "anyOf": [{ "required": ["$ref"] }, { "required": ["type"] }]
+    },
+    "schema": {
+      "description": "A JSON Schema 2020-12 schema that keeps the manifest complete on its own (§5): $ref points into the manifest's schemas, and keywords that change how references resolve are not allowed.",
+      "$comment": "$dynamicAnchor extends the 2020-12 meta-schema, so these rules hold for every subschema, not only the top one. The anyOf keeps Ajv's default strict mode quiet.",
+      "$dynamicAnchor": "meta",
+      "$ref": "https://json-schema.org/draft/2020-12/schema",
+      "anyOf": [
+        { "type": "boolean" },
+        {
+          "type": "object",
+          "properties": {
+            "$ref": {
+              "type": "string",
+              "pattern": "^#/schemas/[A-Za-z][A-Za-z0-9_]*(/.*)?$"
+            },
+            "$id": false,
+            "$schema": false,
+            "$anchor": false,
+            "$dynamicAnchor": false,
+            "$dynamicRef": false
+          }
+        }
+      ]
+    }
+  }
+}
