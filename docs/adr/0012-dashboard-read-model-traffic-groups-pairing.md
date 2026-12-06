@@ -109,7 +109,7 @@ LatestCallAt(ctx context.Context) (time.Time, bool, error)
 - `LastCallTimes` must seek once per app, not scan 7 days of log, so it gets an index. `SELECT app, MAX(started_at) … GROUP BY app` would scan it; a correlated `MAX` for each row of `apps` seeks.
 
 ```sql
--- migrations/0006_calls_by_app.sql
+-- migrations/0007_calls_by_app.sql
 CREATE INDEX calls_by_app ON calls (app, started_at);
 ```
 
