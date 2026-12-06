@@ -655,7 +655,7 @@ A mapping case:
 2. It prints the plan, wording each change itself from `RulePlan` and the active `RuleSet`, and asks for confirmation.
 3. It sends `PUT /api/v1/rules` with the plan's `basedOn`.
 
-Rollback, "last ran" and the audit record are BORG-402's own.
+Rollback, "last ran" and the audit record are BORG-402's own: [ADR-0017](0017-koopla-rules-apply-rollback-audit-and-last-ran.md) decides them.
 
 **P2.**
 
