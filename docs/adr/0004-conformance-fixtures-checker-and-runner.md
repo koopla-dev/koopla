@@ -232,12 +232,12 @@ A package's test is then `it.each(conformanceCases(subject))("$name", ({ check }
 
 ### 5. Who runs the suite
 
-| Package | Conformance test                            | Subject today                           | Changes to its own code in                                                    |
-| ------- | ------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------- |
-| spec    | `spec/conformance`, `spec/test/conformance` | the checker                             | (none: this tests the checker itself)                                         |
-| hub     | `hub/internal/conformance`                  | the checker: manifests, calls, payloads | BORG-393 (manifests), BORG-395 (calls, payloads), BORG-407 (compat)           |
-| SDK     | `sdk-js/test/conformance`                   | the checker: manifests, calls, payloads | BORG-398                                                                      |
-| CLI     | `cli/test/conformance`, new                 | the checker: manifests                  | BORG-400 (manifests), BORG-409 (compat, if the CLI compares manifests itself) |
+| Package | Conformance test                            | Subject today                           | Changes to its own code in                                                                                                  |
+| ------- | ------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| spec    | `spec/conformance`, `spec/test/conformance` | the checker                             | (none: this tests the checker itself)                                                                                       |
+| hub     | `hub/internal/conformance`                  | the checker: manifests, calls, payloads | BORG-393 (manifests), BORG-395 (calls, payloads; [ADR-0009 §9](0009-hub-calls-to-apps.md#9-conformance)), BORG-407 (compat) |
+| SDK     | `sdk-js/test/conformance`                   | the checker: manifests, calls, payloads | BORG-398                                                                                                                    |
+| CLI     | `cli/test/conformance`, new                 | the checker: manifests                  | BORG-400 (manifests), BORG-409 (compat, if the CLI compares manifests itself)                                               |
 
 - Until a package has its own code for a kind, its subject for that kind is the checker, so the wiring already runs in CI. When a PR gives a package its own path for a kind, such as the hub's publish endpoint decoding into domain types after the check, it switches that kind's subject in the same PR. Until then, each stand-in is marked with the issue that replaces it, such as `TODO(BORG-393)`, and QA checks for it.
 - `make conformance` runs `./spec/conformance`, `./hub/internal/conformance` and the `conformance` script of every package, now including `@koopla/spec` and `@koopla/cli`. `make test` leaves them out. CI's `conformance` job already runs `make conformance`.

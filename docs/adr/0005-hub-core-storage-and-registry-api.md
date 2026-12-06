@@ -17,7 +17,7 @@ What we decide here becomes the pattern for the issues that follow:
 - **Postgres** comes later, behind the same port as SQLite.
 - **The P3 release** cross-compiles one static binary for macOS, Linux and Windows.
 
-This ADR does not decide authentication or scopes (BORG-394, decided in [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md)), how the hub sends JSON-RPC calls to apps (BORG-395), or the dashboard's live event stream ([ADR-0008](0008-dashboard-serving-live-updates-and-theming.md)).
+This ADR does not decide authentication or scopes (BORG-394, decided in [ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md)), how the hub sends JSON-RPC calls to apps (BORG-395, decided in [ADR-0009](0009-hub-calls-to-apps.md)), or the dashboard's live event stream ([ADR-0008](0008-dashboard-serving-live-updates-and-theming.md)).
 
 ## Decision
 
@@ -40,7 +40,7 @@ flowchart LR
   core --> domain --> validate["spec/validate"]
 ```
 
-- `transport/httpapi` is new. ADR-0001 §2 named only `transport/jsonrpc`, which BORG-395 still creates for the calls the hub sends to apps. The two transports never import each other.
+- `transport/httpapi` is new. ADR-0001 §2 named only `transport/jsonrpc`, which BORG-395 still creates for the calls the hub sends to apps ([ADR-0009](0009-hub-calls-to-apps.md)). The two transports never import each other.
 - Domain types carry no JSON tags and no SQL. Each adapter maps them to its own wire or row types, so the API and the database can change without touching the model.
 - depguard gets one new rule in the implementation PR: `modernc.org/sqlite` is allowed only in `hub/internal/store/sqlite`, the same way the JSON Schema validator is kept inside `spec/validate`.
 
@@ -68,7 +68,7 @@ The rules:
 - **Version identity is the exact string**, build metadata included. `1.2.0+a` and `1.2.0+b` are two versions. Lists sort by semver precedence, highest first, and then by `PublishedAt`, newest first.
 - **The current version is the last one published, not the highest.** If an app rolls back its deploy and publishes `1.1.0` again, `1.1.0` is current, because that is what it serves.
 - **Canonical form.** The hub decodes the document with `UseNumber` and encodes it again with `encoding/json` and `SetEscapeHTML(false)`: object keys sorted, no whitespace, numbers exactly as written. `Digest` is `sha256:` followed by the hex SHA-256 of the canonical bytes. Two publishes that differ only in key order or whitespace are the same version. Unknown top-level fields stay in the document (README §2 says to ignore them, not to drop them).
-- **Presence.** `PresenceTimeout` is 90 seconds. Every publish and every heartbeat (§7) sets `LastSeen`. SDKs send a heartbeat every 30 seconds, so an app is offline after three missed ones. From BORG-395, an answered call also counts. Online or offline is worked out when it is read, never stored, so nothing has to run in the background to mark apps offline.
+- **Presence.** `PresenceTimeout` is 90 seconds. Every publish and every heartbeat (§7) sets `LastSeen`. SDKs send a heartbeat every 30 seconds, so an app is offline after three missed ones. From BORG-395, an answered call also counts ([ADR-0009 §2](0009-hub-calls-to-apps.md#2-the-call-use-case)). Online or offline is worked out when it is read, never stored, so nothing has to run in the background to mark apps offline.
 - **Time** comes from a `func() time.Time` that `cmd` passes in, in UTC and truncated to milliseconds, so stored and read values compare equal in tests.
 
 ### 3. Core: the registry
