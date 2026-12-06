@@ -20,19 +20,20 @@ const current = () =>
 describe("the nav", () => {
   it("lists the seven pages in order", async () => {
     await renderDashboard();
-    expect(
-      within(nav())
-        .getAllByRole("link")
-        .map((l) => l.textContent),
-    ).toEqual([
+    const links = within(nav()).getAllByRole("link");
+    const names = [
       "Overview",
-      "Apps0",
+      "Apps, 0 apps",
       "Rules",
       "Events",
       "Contracts",
       "Audit log",
       "Settings",
-    ]);
+    ];
+    expect(links).toHaveLength(names.length);
+    names.forEach((name, i) => {
+      expect(within(nav()).getByRole("link", { name })).toBe(links[i]);
+    });
   });
 
   it.each([
@@ -66,20 +67,33 @@ describe("the nav", () => {
   it("counts apps up to 999, then 999+, and shows no count while loading", async () => {
     const apps = (n: number) =>
       Array.from({ length: n }, (_, i) => app(`app-${String(i)}`));
+    const visible = (link: HTMLElement) =>
+      link.querySelector("span[aria-hidden=true]")?.textContent;
     const { unmount } = await renderDashboard({ apps: apps(3) });
-    expect(within(nav()).getByRole("link", { name: /^Apps/ }).textContent).toBe(
-      "Apps3",
-    );
+    expect(
+      visible(within(nav()).getByRole("link", { name: "Apps, 3 apps" })),
+    ).toBe("3");
     unmount();
+    const one = await renderDashboard({ apps: apps(1) });
+    expect(
+      within(nav()).getByRole("link", { name: "Apps, 1 app" }),
+    ).toBeTruthy();
+    one.unmount();
     const big = await renderDashboard({ apps: apps(1000) });
-    expect(within(nav()).getByRole("link", { name: /^Apps/ }).textContent).toBe(
-      "Apps999+",
-    );
+    expect(
+      visible(within(nav()).getByRole("link", { name: "Apps, 1000 apps" })),
+    ).toBe("999+");
     big.unmount();
     await renderDashboard({ apps: "loading" });
-    expect(within(nav()).getByRole("link", { name: /^Apps/ }).textContent).toBe(
-      "Apps",
-    );
+    expect(within(nav()).getByRole("link", { name: "Apps" })).toBeTruthy();
+  });
+
+  // Screen readers say "Apps, 5 apps", never "Apps5" (spec §2).
+  it("names the count in words and hides the digits from screen readers", async () => {
+    await renderDashboard({ apps: [app("a"), app("b")] });
+    const link = within(nav()).getByRole("link", { name: "Apps, 2 apps" });
+    expect(link.querySelector("span[aria-hidden=true]")?.textContent).toBe("2");
+    expect(link.querySelector(".sr-only")?.textContent).toBe(", 2 apps");
   });
 });
 
@@ -113,6 +127,22 @@ describe("focus", () => {
     const skip = screen.getByRole("link", { name: "Skip to content" });
     expect(document.activeElement).toBe(skip);
     expect(skip.getAttribute("href")).toBe("#main");
+  });
+
+  // not-sr-only resets padding, so the padding is set again on focus, after
+  // it. e2e/run.ts measures the computed padding in Chrome.
+  it("keeps the skip link's padding when it shows on focus", async () => {
+    await renderDashboard();
+    const classes = screen
+      .getByRole("link", { name: "Skip to content" })
+      .className.split(" ");
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "focus:not-sr-only",
+        "focus:px-12",
+        "focus:py-8",
+      ]),
+    );
   });
 
   it("moves to the h1 after a navigation, not on the first load", async () => {

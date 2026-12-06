@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { useHubStatus } from "../live/live.js";
-import { isMac, OpenPaletteContext } from "../ui/palette.js";
+import { isPaletteKey, OpenPaletteContext } from "../ui/palette.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { pageFor, type ShellPage } from "./pages.js";
 import { ReconnectBanner } from "./ReconnectBanner.js";
@@ -58,22 +58,21 @@ export function Shell({
     focusAfterClose.current = undefined;
   }, [paletteOpen]);
 
-  // ⌘K or Ctrl+K toggles the palette from anywhere, text fields included.
+  // ⌘K or Ctrl+K opens the palette from anywhere, text fields included.
+  // While it is open, the palette handles the key itself, so that it can fade
+  // out, or stay open when the key comes during the fade.
   useEffect(() => {
+    if (paletteOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      const mod = isMac() ? e.metaKey : e.ctrlKey;
-      if (!mod || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") {
-        return;
-      }
+      if (!isPaletteKey(e)) return;
       e.preventDefault();
-      if (paletteOpen) closePalette(true);
-      else openPalette();
+      openPalette();
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  }, [paletteOpen, openPalette, closePalette]);
+  }, [paletteOpen, openPalette]);
 
   // The body doesn't scroll behind the open palette.
   useEffect(() => {

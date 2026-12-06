@@ -9,6 +9,11 @@ export function countText(n: number): string {
   return n > 999 ? "999+" : String(n);
 }
 
+/** A count as screen readers hear it: "5 apps", in full past 999. */
+export function countWords(n: number): string {
+  return `${String(n)} ${n === 1 ? "app" : "apps"}`;
+}
+
 /**
  * The main nav (spec §2). The current item is the page whose first path
  * segment matches; Overview only on /. Counts show once their list loaded,
@@ -42,10 +47,19 @@ export function Nav({ pages }: { pages: readonly ShellPage[] }) {
           >
             <Icon name={page.icon} size={18} />
             <span className="flex-1">{page.label}</span>
+            {/* Screen readers hear "Apps, 5 apps", never "Apps5" (spec §2).
+                Hidden text, not aria-label, so the name still contains the
+                visible label (WCAG 2.5.3). */}
             {count !== undefined && (
-              <span className="font-mono text-12 text-text-subtle">
-                {countText(count)}
-              </span>
+              <>
+                <span
+                  aria-hidden
+                  className="font-mono text-12 text-text-subtle"
+                >
+                  {countText(count)}
+                </span>
+                <span className="sr-only">{`, ${countWords(count)}`}</span>
+              </>
             )}
           </Link>
         );

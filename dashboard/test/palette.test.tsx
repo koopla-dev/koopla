@@ -89,6 +89,21 @@ describe("opening", () => {
     expect(document.body.style.overflow).toBe("hidden");
   });
 
+  it("stays open when Ctrl+K comes during the close fade", async () => {
+    const user = userEvent.setup();
+    const { input } = await open(user);
+    await user.type(input, "shop");
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("{Control>}k{/Control}");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const dialog = screen.getByRole("dialog", { name: "Command palette" });
+    expect(dialog.parentElement?.className).not.toContain(
+      "animate-palette-out",
+    );
+    expect((input as HTMLInputElement).value).toBe("shop");
+    expect(document.activeElement).toBe(input);
+  });
+
   it("starts with an empty query each time", async () => {
     const user = userEvent.setup();
     const { input } = await open(user);

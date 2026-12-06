@@ -16,6 +16,7 @@ import { useTheme, type ThemeChoice } from "../theme/theme.js";
 import { Dot } from "../ui/Dot.js";
 import { Icon } from "../ui/Icon.js";
 import { Kbd } from "../ui/Kbd.js";
+import { isPaletteKey } from "../ui/palette.js";
 import type { ShellPage } from "./pages.js";
 
 /** Rows per group while typing, and apps shown with no query (spec §4). */
@@ -270,6 +271,23 @@ export function CommandPalette({ pages, onClose }: CommandPaletteProps) {
     },
     [],
   );
+  // ⌘K or Ctrl+K closes, or, during the fade, cancels the close.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (!isPaletteKey(e)) return;
+      e.preventDefault();
+      if (closing === undefined) {
+        close(true);
+        return;
+      }
+      clearTimeout(closeTimer.current);
+      setClosing(undefined);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  });
   const choose = (o: Option) => {
     close(o.run() === "closed");
   };

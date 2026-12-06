@@ -192,15 +192,60 @@ async function axe(page: Page, label: string): Promise<number> {
   return found.length;
 }
 
-/** A description of the focused element, for the walkthrough log. */
-const focused = (page: Page) =>
-  page.evaluate(() => {
-    const el = document.activeElement;
-    if (!el || el === document.body) return "body";
-    const name =
-      el.getAttribute("aria-label") ?? el.textContent.trim().slice(0, 40);
-    return `${el.tagName.toLowerCase()}${el.getAttribute("role") ? `[role=${el.getAttribute("role") ?? ""}]` : ""} "${name}"`;
-  });
+/** The focused element's role and accessible name, as a screen reader hears it. */
+const focused = async (page: Page) =>
+  (await page.evaluate(() => document.activeElement === document.body))
+    ? "body"
+    : ((await page.locator(":focus").ariaSnapshot()).split("\n")[0] ?? "")
+        .replace(/^- /, "")
+        .replace(/:$/, "");
+
+/**
+ * Where the shell's rows sit and how tall they are, in CSS pixels, measured
+ * on Dashboard.dc.html in Chrome at 1440×900 (design review of #16).
+ */
+const ARTBOARD = {
+  "brand row height": 23,
+  "hub card height": 58,
+  "nav item height": 36,
+  "nav start y": 145,
+  "Apps item y": 183,
+  "h1 height": 31,
+} as const;
+
+/** Measures the shell against ARTBOARD; returns the number of mismatches. */
+async function measure(page: Page, theme: string): Promise<number> {
+  const box = async (selector: string) => {
+    const b = await page.locator(selector).first().boundingBox();
+    if (!b) throw new Error(`no box for ${selector}`);
+    return b;
+  };
+  const brand = await box("aside > div >> nth=0");
+  const card = await box('aside [role="group"]');
+  const nav = page.locator('nav[aria-label="Main"] a');
+  const first = await nav.nth(0).boundingBox();
+  const apps = await nav.nth(1).boundingBox();
+  const h1 = await box("main h1");
+  if (!first || !apps) throw new Error("no nav items");
+  const got: Record<keyof typeof ARTBOARD, number> = {
+    "brand row height": brand.height,
+    "hub card height": card.height,
+    "nav item height": first.height,
+    "nav start y": first.y,
+    "Apps item y": apps.y,
+    "h1 height": h1.height,
+  };
+  let off = 0;
+  for (const [name, want] of Object.entries(ARTBOARD)) {
+    const have = Math.round(got[name as keyof typeof ARTBOARD] * 10) / 10;
+    const ok = Math.abs(have - want) <= 0.5;
+    if (!ok) off++;
+    note(
+      `  ${name} ${theme}: ${String(have)} (artboard ${String(want)})${ok ? "" : " ✗"}`,
+    );
+  }
+  return off;
+}
 
 async function main() {
   if (process.env["SKIP_BUILD"] === undefined) {
@@ -230,6 +275,7 @@ async function main() {
 
   const browser = await chromium.launch({ executablePath: findChrome() });
   let violations = 0;
+  let mismatches = 0;
   const cspErrors: string[] = [];
   try {
     for (const theme of themes) {
@@ -256,6 +302,23 @@ async function main() {
       await page.evaluate(() => document.fonts.ready);
       await shot(page, `overview-${theme}`);
       violations += await axe(page, `overview ${theme}`);
+      mismatches += await measure(page, theme);
+
+      // The skip link keeps its padding when focus shows it (spec §6).
+      await page.keyboard.press("Tab");
+      const padding = await page
+        .getByRole("link", { name: "Skip to content" })
+        .evaluate((el) => getComputedStyle(el).padding);
+      const paddingOk = padding === "8px 12px";
+      if (!paddingOk) mismatches++;
+      note(`  skip link padding ${theme}: ${padding}${paddingOk ? "" : " ✗"}`);
+      await shot(page, `skip-link-focus-${theme}`, {
+        x: 0,
+        y: 0,
+        width: 320,
+        height: 160,
+      });
+      await page.keyboard.press("Shift+Tab");
       await sideBySide(
         context,
         `overview-vs-artboard-${theme}`,
@@ -385,6 +448,14 @@ async function main() {
         note(
           `  ${paletteKey} from the Events link, then Esc → focus ${await focused(page)}`,
         );
+        await page.keyboard.press(paletteKey);
+        await input.waitFor();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press(paletteKey);
+        await page.waitForTimeout(400);
+        note(
+          `  ${paletteKey}, Esc, then ${paletteKey} during the fade → palette ${(await page.getByRole("dialog").isVisible()) ? "stays open" : "closed ✗"}, focus ${await focused(page)}`,
+        );
       }
       await context.close();
     }
@@ -395,11 +466,13 @@ async function main() {
   }
 
   note(`\naxe violations: ${String(violations)}`);
+  note(`Measurements off the artboard: ${String(mismatches)}`);
   note(
     `CSP errors and page errors: ${cspErrors.length === 0 ? "none" : cspErrors.join("; ")}`,
   );
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
-  if (violations > 0 || cspErrors.length > 0) process.exitCode = 1;
+  if (violations > 0 || mismatches > 0 || cspErrors.length > 0)
+    process.exitCode = 1;
 }
 
 await main();

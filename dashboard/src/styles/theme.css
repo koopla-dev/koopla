@@ -63,6 +63,17 @@
   }
 }
 
+/* The canvas never sets a line height, so its text uses the browser's own
+ * default, normal. Tailwind's preflight sets 1.5, which makes every row
+ * taller than on the artboard. A component that needs a ratio uses a leading
+ * token. */
+@layer base {
+  html,
+  :host {
+    line-height: normal;
+  }
+}
+
 /* The theme (ADR-0008 §8): the system's by default, or the saved choice that
  * public/theme.js sets before first paint. */
 :root {
