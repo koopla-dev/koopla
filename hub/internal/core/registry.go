@@ -1,5 +1,8 @@
 // Package core holds the hub's use cases. It declares the ports its adapters
 // implement and depends only on domain (ADR-0005 §3, §4).
+//
+// Every use case takes the principal it acts for as the argument after ctx
+// and authorises it before doing anything else (ADR-0006 §6).
 package core
 
 import (
@@ -41,37 +44,34 @@ type AppStatus struct {
 // Publish checks a manifest and stores it as a new version of its app. The
 // app becomes current at that version and is marked as seen.
 //
+// who needs contracts:publish, checked before the manifest is parsed. Then
+// it must act for the manifest's app, with actions:serve if it declares
+// actions and events:publish if it declares events. Otherwise Publish fails
+// with a *domain.ForbiddenError.
+//
 // Republishing a stored version with the same digest changes no record. With
 // a different digest it fails with a *domain.VersionConflictError. An invalid
 // manifest fails with a *domain.InvalidManifestError or domain.ErrNotJSON.
-func (r *Registry) Publish(ctx context.Context, doc []byte) (Published, error) {
+func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte) (Published, error) {
+	if err := who.Require(domain.ScopeContractsPublish); err != nil {
+		return Published{}, err
+	}
 	// Parse before the transaction, so checking schemas never holds the
 	// write lock.
 	m, err := domain.ParseManifest(doc)
 	if err != nil {
 		return Published{}, err
 	}
+	if err := who.AuthorizePublish(m); err != nil {
+		return Published{}, err
+	}
 	now := r.now()
 
 	var out Published
 	err = r.store.Update(ctx, func(tx Tx) error {
-		stored, err := tx.Manifest(ctx, m.App, m.Version.String())
-		var notFound *domain.NotFoundError
-		switch {
-		case err == nil:
-			if stored.Digest != m.Digest {
-				return &domain.VersionConflictError{App: m.App, Version: m.Version.String()}
-			}
-			out = Published{Record: stored}
-		case errors.As(err, &notFound):
-			out = Published{Record: domain.ManifestRecord{Manifest: m, PublishedAt: now}, Created: true}
-			if err := tx.AddManifest(ctx, out.Record); err != nil {
-				return err
-			}
-		default:
-			return err
-		}
-		return tx.PutApp(ctx, domain.App{ID: m.App, Current: m.Version, LastSeen: now})
+		var err error
+		out, err = publish(ctx, tx, m, now)
+		return err
 	})
 	if err != nil {
 		return Published{}, err
@@ -79,9 +79,40 @@ func (r *Registry) Publish(ctx context.Context, doc []byte) (Published, error) {
 	return out, nil
 }
 
-// Heartbeat marks an app as seen. It fails with a *domain.NotFoundError for
-// an app that never published.
-func (r *Registry) Heartbeat(ctx context.Context, id domain.AppID) error {
+// publish is the step Publish and Access.Pair share: it stores a parsed
+// manifest as a new version of its app, makes it current and marks the app
+// as seen.
+func publish(ctx context.Context, tx Tx, m domain.Manifest, now time.Time) (Published, error) {
+	var out Published
+	stored, err := tx.Manifest(ctx, m.App, m.Version.String())
+	var notFound *domain.NotFoundError
+	switch {
+	case err == nil:
+		if stored.Digest != m.Digest {
+			return Published{}, &domain.VersionConflictError{App: m.App, Version: m.Version.String()}
+		}
+		out = Published{Record: stored}
+	case errors.As(err, &notFound):
+		out = Published{Record: domain.ManifestRecord{Manifest: m, PublishedAt: now}, Created: true}
+		if err := tx.AddManifest(ctx, out.Record); err != nil {
+			return Published{}, err
+		}
+	default:
+		return Published{}, err
+	}
+	if err := tx.PutApp(ctx, domain.App{ID: m.App, Current: m.Version, LastSeen: now}); err != nil {
+		return Published{}, err
+	}
+	return out, nil
+}
+
+// Heartbeat marks an app as seen. who must act for the app; no scope is
+// needed, since every app has presence. It fails with a
+// *domain.NotFoundError for an app that never published.
+func (r *Registry) Heartbeat(ctx context.Context, who domain.Principal, id domain.AppID) error {
+	if err := who.RequireApp(id); err != nil {
+		return err
+	}
 	now := r.now()
 	return r.store.Update(ctx, func(tx Tx) error {
 		app, err := tx.App(ctx, id)
@@ -93,8 +124,12 @@ func (r *Registry) Heartbeat(ctx context.Context, id domain.AppID) error {
 	})
 }
 
-// Apps returns every app, ordered by id.
-func (r *Registry) Apps(ctx context.Context) ([]AppStatus, error) {
+// Apps returns every app, ordered by id. Only the operator reads the
+// registry.
+func (r *Registry) Apps(ctx context.Context, who domain.Principal) ([]AppStatus, error) {
+	if err := who.RequireOperator(); err != nil {
+		return nil, err
+	}
 	now := r.now()
 	var out []AppStatus
 	err := r.store.View(ctx, func(tx ReadTx) error {
@@ -119,8 +154,11 @@ func (r *Registry) Apps(ctx context.Context) ([]AppStatus, error) {
 }
 
 // App returns one app. It fails with a *domain.NotFoundError for an app that
-// never published.
-func (r *Registry) App(ctx context.Context, id domain.AppID) (AppStatus, error) {
+// never published. Only the operator reads the registry.
+func (r *Registry) App(ctx context.Context, who domain.Principal, id domain.AppID) (AppStatus, error) {
+	if err := who.RequireOperator(); err != nil {
+		return AppStatus{}, err
+	}
 	now := r.now()
 	var out AppStatus
 	err := r.store.View(ctx, func(tx ReadTx) error {
@@ -139,7 +177,11 @@ func (r *Registry) App(ctx context.Context, id domain.AppID) (AppStatus, error) 
 
 // Manifests returns every version of an app: highest precedence first, then
 // newest first. It fails with a *domain.NotFoundError for an unknown app.
-func (r *Registry) Manifests(ctx context.Context, id domain.AppID) ([]domain.ManifestRecord, error) {
+// Only the operator reads the registry.
+func (r *Registry) Manifests(ctx context.Context, who domain.Principal, id domain.AppID) ([]domain.ManifestRecord, error) {
+	if err := who.RequireOperator(); err != nil {
+		return nil, err
+	}
 	var out []domain.ManifestRecord
 	err := r.store.View(ctx, func(tx ReadTx) error {
 		if _, err := tx.App(ctx, id); err != nil {
@@ -164,8 +206,12 @@ func (r *Registry) Manifests(ctx context.Context, id domain.AppID) ([]domain.Man
 
 // Manifest returns one version of an app, looked up by its exact text. It
 // fails with a *domain.NotFoundError whose Version is empty for an unknown
-// app, and set for an unknown version of a known app.
-func (r *Registry) Manifest(ctx context.Context, id domain.AppID, version string) (domain.ManifestRecord, error) {
+// app, and set for an unknown version of a known app. Only the operator
+// reads the registry.
+func (r *Registry) Manifest(ctx context.Context, who domain.Principal, id domain.AppID, version string) (domain.ManifestRecord, error) {
+	if err := who.RequireOperator(); err != nil {
+		return domain.ManifestRecord{}, err
+	}
 	var out domain.ManifestRecord
 	err := r.store.View(ctx, func(tx ReadTx) error {
 		if _, err := tx.App(ctx, id); err != nil {

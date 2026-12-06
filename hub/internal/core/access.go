@@ -1,0 +1,506 @@
+package core
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/koopla-dev/koopla/hub/internal/domain"
+)
+
+// lastUsedPrecision is how stale a token's LastUsedAt may get before
+// Authenticate writes it again: at most one write per token per minute.
+const lastUsedPrecision = time.Minute
+
+// Access authenticates requests and manages the credentials behind them:
+// the operator token, dashboard sessions, pairing codes and app tokens
+// (ADR-0006).
+type Access struct {
+	store    Store
+	now      func() time.Time
+	random   io.Reader
+	randomMu sync.Mutex
+	attempts *attempts
+}
+
+// NewAccess returns an Access on store. now is the hub's clock, as for
+// NewRegistry. random is the source of every secret and id: crypto/rand in
+// the hub, fixed bytes in tests.
+func NewAccess(store Store, now func() time.Time, random io.Reader) *Access {
+	return &Access{store: store, now: now, random: random, attempts: newAttempts()}
+}
+
+// CreatedCode is a new pairing code. Code is its text, such as
+// "KPL-7Q4-M2X", which the hub never shows again.
+type CreatedCode struct {
+	Code        string
+	PairingCode domain.PairingCode
+}
+
+// Paired is the outcome of exchanging a pairing code. Secret is the new app
+// token, which the hub never shows again.
+type Paired struct {
+	Secret    string
+	Token     domain.Token
+	Published Published
+}
+
+// Authenticate returns the principal a secret acts for. Every request
+// checks the store, with no cache, so a revoked token fails on its next
+// request (ADR-0006 §7). It fails with domain.ErrUnauthenticated for a
+// secret that is unknown, revoked or expired.
+func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Principal, error) {
+	if secret == "" {
+		return domain.Principal{}, domain.ErrUnauthenticated
+	}
+	hash := domain.HashSecret(secret)
+	now := a.now()
+
+	var token domain.Token
+	err := a.store.View(ctx, func(tx ReadTx) error {
+		var err error
+		token, err = activeToken(ctx, tx, hash, now)
+		return err
+	})
+	if err != nil {
+		return domain.Principal{}, err
+	}
+	if !token.LastUsedAt.IsZero() && now.Sub(token.LastUsedAt) <= lastUsedPrecision {
+		return token.Principal(), nil
+	}
+	err = a.store.Update(ctx, func(tx Tx) error {
+		// Read again: the token may have been revoked since.
+		var err error
+		token, err = activeToken(ctx, tx, hash, now)
+		if err != nil {
+			return err
+		}
+		token.LastUsedAt = now
+		return tx.PutToken(ctx, token)
+	})
+	if err != nil {
+		return domain.Principal{}, err
+	}
+	return token.Principal(), nil
+}
+
+func activeToken(ctx context.Context, tx ReadTx, hash string, now time.Time) (domain.Token, error) {
+	token, err := tx.TokenByHash(ctx, hash)
+	var notFound *domain.TokenNotFoundError
+	switch {
+	case errors.As(err, &notFound):
+		return domain.Token{}, domain.ErrUnauthenticated
+	case err != nil:
+		return domain.Token{}, err
+	case !token.Active(now):
+		return domain.Token{}, domain.ErrUnauthenticated
+	}
+	return token, nil
+}
+
+// EnsureOperator creates the operator token when the store has no active
+// one, and returns its secret with created true. Otherwise it returns
+// created false and no secret: the hub shows a secret only once.
+func (a *Access) EnsureOperator(ctx context.Context) (secret string, created bool, err error) {
+	token, s, err := a.newToken(domain.TokenOperator)
+	if err != nil {
+		return "", false, err
+	}
+	err = a.store.Update(ctx, func(tx Tx) error {
+		tokens, err := tx.Tokens(ctx)
+		if err != nil {
+			return err
+		}
+		created = !slices.ContainsFunc(tokens, func(t domain.Token) bool {
+			return t.Kind == domain.TokenOperator && t.Active(token.CreatedAt)
+		})
+		if !created {
+			return nil
+		}
+		return tx.PutToken(ctx, token)
+	})
+	if err != nil || !created {
+		return "", false, err
+	}
+	return s, true, nil
+}
+
+// ResetOperator revokes the operator token and every session, and returns
+// a new operator token. It is how an operator who lost the token gets back
+// in (ADR-0006 §3).
+func (a *Access) ResetOperator(ctx context.Context) (string, error) {
+	token, secret, err := a.newToken(domain.TokenOperator)
+	if err != nil {
+		return "", err
+	}
+	now := token.CreatedAt
+	err = a.store.Update(ctx, func(tx Tx) error {
+		tokens, err := tx.Tokens(ctx)
+		if err != nil {
+			return err
+		}
+		for _, t := range tokens {
+			if t.Kind == domain.TokenApp || !t.RevokedAt.IsZero() {
+				continue
+			}
+			t.RevokedAt = now
+			if err := tx.PutToken(ctx, t); err != nil {
+				return err
+			}
+		}
+		return tx.PutToken(ctx, token)
+	})
+	if err != nil {
+		return "", err
+	}
+	return secret, nil
+}
+
+// SignIn creates a dashboard session for the operator and returns its
+// secret and expiry. Only the operator token signs in, so a session can't
+// extend itself. It also deletes expired sessions.
+func (a *Access) SignIn(ctx context.Context, who domain.Principal) (secret string, expires time.Time, err error) {
+	if err := who.RequireOperator(); err != nil {
+		return "", time.Time{}, err
+	}
+	session, secret, err := a.newToken(domain.TokenSession)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	session.ExpiresAt = session.CreatedAt.Add(domain.SessionLifetime)
+	err = a.store.Update(ctx, func(tx Tx) error {
+		credential, err := tx.Token(ctx, who.Token)
+		if err != nil {
+			return err
+		}
+		if credential.Kind != domain.TokenOperator {
+			return &domain.ForbiddenError{}
+		}
+		if err := tx.DeleteSessions(ctx, session.CreatedAt); err != nil {
+			return err
+		}
+		return tx.PutToken(ctx, session)
+	})
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return secret, session.ExpiresAt, nil
+}
+
+// SignOut revokes the session the principal authenticated with. For any
+// other credential it changes nothing.
+func (a *Access) SignOut(ctx context.Context, who domain.Principal) error {
+	if who.Token == "" {
+		return nil
+	}
+	now := a.now()
+	return a.store.Update(ctx, func(tx Tx) error {
+		t, err := tx.Token(ctx, who.Token)
+		if err != nil {
+			return err
+		}
+		if t.Kind != domain.TokenSession || !t.RevokedAt.IsZero() {
+			return nil
+		}
+		t.RevokedAt = now
+		return tx.PutToken(ctx, t)
+	})
+}
+
+// errCodeTaken reports a new code whose hash a stored code already has.
+// CreatePairingCode then draws another.
+var errCodeTaken = errors.New("the pairing code is taken")
+
+// CreatePairingCode creates a code the operator hands to whoever runs
+// koopla pair. Without scopes it grants domain.DefaultScopes. It fails with
+// an *domain.InvalidScopeError for a scope the hub does not grant, or an
+// actions:call:<app> for an app it does not have.
+func (a *Access) CreatePairingCode(ctx context.Context, who domain.Principal, scopes []string) (CreatedCode, error) {
+	if err := who.RequireOperator(); err != nil {
+		return CreatedCode{}, err
+	}
+	granted := domain.DefaultScopes()
+	if len(scopes) > 0 {
+		granted = make([]domain.Scope, 0, len(scopes))
+		for _, text := range scopes {
+			s, err := domain.ParseScope(text)
+			if err != nil {
+				return CreatedCode{}, err
+			}
+			granted = append(granted, s)
+		}
+		granted = domain.SortScopes(granted)
+	}
+
+	for {
+		created, err := a.createPairingCode(ctx, granted)
+		if !errors.Is(err, errCodeTaken) {
+			return created, err
+		}
+	}
+}
+
+func (a *Access) createPairingCode(ctx context.Context, scopes []domain.Scope) (CreatedCode, error) {
+	var idBytes [domain.IDBytes]byte
+	if err := a.read(idBytes[:]); err != nil {
+		return CreatedCode{}, err
+	}
+	text, err := a.pairingCodeText()
+	if err != nil {
+		return CreatedCode{}, err
+	}
+	now := a.now()
+	code := domain.PairingCode{
+		ID:        domain.NewPairingCodeID(idBytes),
+		Hash:      domain.HashSecret(text),
+		Scopes:    scopes,
+		CreatedAt: now,
+		ExpiresAt: now.Add(domain.PairingCodeLifetime),
+	}
+	err = a.store.Update(ctx, func(tx Tx) error {
+		for _, s := range scopes {
+			if app := s.App(); app != "" {
+				if err := appExists(ctx, tx, app, s); err != nil {
+					return err
+				}
+			}
+		}
+		if err := tx.DeletePairingCodes(ctx, now.Add(-domain.PairingCodeRetention)); err != nil {
+			return err
+		}
+		_, err := tx.PairingCodeByHash(ctx, code.Hash)
+		var notFound *domain.PairingCodeNotFoundError
+		switch {
+		case err == nil:
+			return errCodeTaken
+		case !errors.As(err, &notFound):
+			return err
+		}
+		return tx.PutPairingCode(ctx, code)
+	})
+	if err != nil {
+		return CreatedCode{}, err
+	}
+	return CreatedCode{Code: domain.FormatPairingCode(text), PairingCode: code}, nil
+}
+
+// appExists checks that the app a scope names is on this hub (ADR-0006 §5).
+func appExists(ctx context.Context, tx ReadTx, app domain.AppID, s domain.Scope) error {
+	_, err := tx.App(ctx, app)
+	var notFound *domain.NotFoundError
+	if errors.As(err, &notFound) {
+		return &domain.InvalidScopeError{Scope: string(s)}
+	}
+	return err
+}
+
+// pairingCodeText draws a code's 6 normalised characters.
+func (a *Access) pairingCodeText() (string, error) {
+	var random [32]byte
+	for {
+		if err := a.read(random[:]); err != nil {
+			return "", err
+		}
+		if text, ok := domain.NewPairingCodeText(random[:]); ok {
+			return text, nil
+		}
+	}
+}
+
+// CodeStatus is a pairing code with its state when it was read, on the
+// hub's clock.
+type CodeStatus struct {
+	Code   domain.PairingCode
+	Status domain.PairingCodeStatus
+}
+
+// PairingCode returns a code and its state, without its text. It fails with
+// a *domain.PairingCodeNotFoundError for an id the hub does not have.
+func (a *Access) PairingCode(ctx context.Context, who domain.Principal, id domain.PairingCodeID) (CodeStatus, error) {
+	if err := who.RequireOperator(); err != nil {
+		return CodeStatus{}, err
+	}
+	now := a.now()
+	var out domain.PairingCode
+	err := a.store.View(ctx, func(tx ReadTx) error {
+		var err error
+		out, err = tx.PairingCode(ctx, id)
+		return err
+	})
+	if err != nil {
+		return CodeStatus{}, err
+	}
+	return CodeStatus{Code: out, Status: out.Status(now)}, nil
+}
+
+// Pair exchanges a pairing code for an app token and publishes the
+// manifest that comes with it, in one transaction (ADR-0006 §4). The code is
+// the credential, so Pair takes no principal.
+//
+// It fails with domain.ErrPairingCodeInvalid, ErrPairingCodeExpired or
+// ErrPairingCodeUsed, each of which spends one of the hub's attempts, and
+// with a *domain.TooManyAttemptsError once they are used up. It also fails
+// with Publish's errors, and with a *domain.ForbiddenError when the code's
+// scopes don't cover what the manifest declares. None of those spends the
+// code.
+func (a *Access) Pair(ctx context.Context, code string, doc []byte) (Paired, error) {
+	if retryAfter, ok := a.attempts.take(a.now()); !ok {
+		return Paired{}, &domain.TooManyAttemptsError{RetryAfter: retryAfter}
+	}
+	out, err := a.pair(ctx, code, doc)
+	if !errors.Is(err, domain.ErrPairingCodeInvalid) &&
+		!errors.Is(err, domain.ErrPairingCodeExpired) &&
+		!errors.Is(err, domain.ErrPairingCodeUsed) {
+		a.attempts.giveBack()
+	}
+	return out, err
+}
+
+func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, error) {
+	// Parse before the transaction, as Publish does.
+	m, err := domain.ParseManifest(doc)
+	if err != nil {
+		return Paired{}, err
+	}
+	normalized, err := domain.NormalizePairingCode(code)
+	if err != nil {
+		return Paired{}, err
+	}
+	token, secret, err := a.newToken(domain.TokenApp)
+	if err != nil {
+		return Paired{}, err
+	}
+	now := token.CreatedAt
+	token.App = m.App
+
+	var out Paired
+	err = a.store.Update(ctx, func(tx Tx) error {
+		c, err := tx.PairingCodeByHash(ctx, domain.HashSecret(normalized))
+		var notFound *domain.PairingCodeNotFoundError
+		switch {
+		case errors.As(err, &notFound):
+			return domain.ErrPairingCodeInvalid
+		case err != nil:
+			return err
+		}
+		switch c.Status(now) {
+		case domain.PairingCodeUsed:
+			return domain.ErrPairingCodeUsed
+		case domain.PairingCodeExpired:
+			return domain.ErrPairingCodeExpired
+		case domain.PairingCodeActive:
+		}
+		token.Scopes = c.Scopes
+		if err := token.Principal().AuthorizePublish(m); err != nil {
+			return err
+		}
+		published, err := publish(ctx, tx, m, now)
+		if err != nil {
+			return err
+		}
+		if err := tx.PutToken(ctx, token); err != nil {
+			return err
+		}
+		c.UsedAt, c.Token = now, token.ID
+		if err := tx.PutPairingCode(ctx, c); err != nil {
+			return err
+		}
+		out = Paired{Secret: secret, Token: token, Published: published}
+		return nil
+	})
+	if err != nil {
+		return Paired{}, err
+	}
+	return out, nil
+}
+
+// Tokens returns the active app tokens, ordered by app id and newest first
+// within an app.
+func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Token, error) {
+	if err := who.RequireOperator(); err != nil {
+		return nil, err
+	}
+	var all []domain.Token
+	err := a.store.View(ctx, func(tx ReadTx) error {
+		var err error
+		all, err = tx.Tokens(ctx)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	now := a.now()
+	out := slices.DeleteFunc(all, func(t domain.Token) bool {
+		return t.Kind != domain.TokenApp || !t.Active(now)
+	})
+	slices.SortFunc(out, func(x, y domain.Token) int {
+		return cmp.Or(
+			cmp.Compare(x.App, y.App),
+			y.CreatedAt.Compare(x.CreatedAt),
+			cmp.Compare(x.ID, y.ID),
+		)
+	})
+	return out, nil
+}
+
+// RevokeToken revokes an app token, for good. Revoking it again changes
+// nothing. It fails with a *domain.TokenNotFoundError for an id that is not
+// an app token's.
+func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error {
+	if err := who.RequireOperator(); err != nil {
+		return err
+	}
+	now := a.now()
+	return a.store.Update(ctx, func(tx Tx) error {
+		t, err := tx.Token(ctx, id)
+		if err != nil {
+			return err
+		}
+		if t.Kind != domain.TokenApp {
+			return &domain.TokenNotFoundError{ID: id}
+		}
+		if !t.RevokedAt.IsZero() {
+			return nil
+		}
+		t.RevokedAt = now
+		return tx.PutToken(ctx, t)
+	})
+}
+
+// newToken makes a token of kind, created now, with its secret. Random
+// bytes are drawn here, outside any transaction, since Update may run its
+// function again.
+func (a *Access) newToken(kind domain.TokenKind) (domain.Token, string, error) {
+	var (
+		idBytes     [domain.IDBytes]byte
+		secretBytes [domain.SecretBytes]byte
+	)
+	if err := a.read(idBytes[:]); err != nil {
+		return domain.Token{}, "", err
+	}
+	if err := a.read(secretBytes[:]); err != nil {
+		return domain.Token{}, "", err
+	}
+	s := domain.NewSecret(kind, secretBytes)
+	return domain.Token{
+		ID:        domain.NewTokenID(idBytes),
+		Kind:      kind,
+		Hash:      s.Hash,
+		Prefix:    s.Prefix,
+		CreatedAt: a.now(),
+	}, s.Text, nil
+}
+
+func (a *Access) read(p []byte) error {
+	a.randomMu.Lock()
+	defer a.randomMu.Unlock()
+	if _, err := io.ReadFull(a.random, p); err != nil {
+		return fmt.Errorf("read random bytes: %w", err)
+	}
+	return nil
+}

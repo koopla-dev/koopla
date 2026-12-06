@@ -3,6 +3,8 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -32,6 +34,16 @@ var t0 = time.Date(2026, 12, 6, 15, 20, 15, 91_000_000, time.UTC)
 
 type request struct {
 	method, path, contentType, body string
+	// bearer is sent as Authorization: Bearer, and cookie as the session
+	// cookie, when set.
+	bearer, cookie string
+	header         http.Header
+}
+
+// as returns the request authenticated with secret as a bearer token.
+func (r request) as(secret string) request {
+	r.bearer = secret
+	return r
 }
 
 func post(path, body string) request {
@@ -40,9 +52,12 @@ func post(path, body string) request {
 
 func get(path string) request { return request{method: http.MethodGet, path: path} }
 
-// TestGolden pins each endpoint's status, headers and body, and every error
-// of ADR-0005 §6, to testdata/<name>.golden. Run with -update to rewrite them
-// after a deliberate change, and review the diff.
+func del(path string) request { return request{method: http.MethodDelete, path: path} }
+
+// TestGolden pins each registry endpoint's status, headers and body, and
+// every error of ADR-0005 §6, to testdata/<name>.golden. Requests act as the
+// operator. Run with -update to rewrite them after a deliberate change, and
+// review the diff.
 func TestGolden(t *testing.T) {
 	t.Parallel()
 
@@ -83,29 +98,32 @@ func TestGolden(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, clock := newAPI(t)
+			e := newEnv(t)
 			for _, doc := range tt.setup {
-				if rec := do(handler, post("/api/v1/manifests", doc)); rec.Code != http.StatusCreated {
-					t.Fatalf("setup publish: %d %s", rec.Code, rec.Body)
-				}
-				clock.Advance(time.Minute)
+				e.publish(t, doc)
+				e.clock.Advance(time.Minute)
 			}
 
-			checkGolden(t, tt.name, do(handler, tt.req))
+			checkGolden(t, tt.name, e.do(tt.req.as(e.operator)))
 		})
 	}
 }
 
-// TestGoldenInternal checks that an unexpected failure is logged and that
-// its details never reach the client.
+// TestGoldenInternal checks that an unexpected failure is logged, and that
+// neither its details reach the client nor the credential reaches the log.
 func TestGoldenInternal(t *testing.T) {
 	t.Parallel()
 
 	var logs bytes.Buffer
-	reg := core.NewRegistry(failingStore{}, func() time.Time { return t0 })
-	handler := httpapi.New(reg, slog.New(slog.NewTextHandler(&logs, nil)))
+	now := func() time.Time { return t0 }
+	handler := httpapi.New(
+		core.NewRegistry(failingStore{}, now),
+		core.NewAccess(failingStore{}, now, &counterRandom{}),
+		slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+	)
 
-	rec := do(handler, get("/api/v1/apps"))
+	const secret = "kpl_op_0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab"
+	rec := do(handler, get("/api/v1/apps").as(secret))
 	checkGolden(t, "internal", rec)
 	if strings.Contains(rec.Body.String(), "disk on fire") {
 		t.Error("the response leaks the internal error")
@@ -113,25 +131,25 @@ func TestGoldenInternal(t *testing.T) {
 	if !strings.Contains(logs.String(), "disk on fire") {
 		t.Errorf("the internal error is not logged; log: %q", logs.String())
 	}
+	if strings.Contains(logs.String(), secret) {
+		t.Errorf("the log holds the bearer token: %q", logs.String())
+	}
 }
 
 func TestTwoVersionsCanBothBeFetched(t *testing.T) {
 	t.Parallel()
 
-	handler, clock := newAPI(t)
+	e := newEnv(t)
 	invoicer := fixture(t, "manifests/valid/invoicer.json")
 	versions := map[string][]byte{
 		"1.2.0":         invoicer,
 		"1.3.0-beta+b7": bytes.Replace(invoicer, []byte(`"1.2.0"`), []byte(`"1.3.0-beta+b7"`), 1),
 	}
 	for _, doc := range versions {
-		rec := do(handler, post("/api/v1/manifests", string(doc)))
-		if rec.Code != http.StatusCreated {
-			t.Fatalf("publish: %d %s", rec.Code, rec.Body)
-		}
-		clock.Advance(time.Second)
+		rec := e.publish(t, string(doc))
+		e.clock.Advance(time.Second)
 		// Location names the version, and following it works.
-		if got := do(handler, get(rec.Header().Get("Location"))); got.Code != http.StatusOK {
+		if got := e.do(get(rec.Header().Get("Location")).as(e.operator)); got.Code != http.StatusOK {
 			t.Errorf("GET Location %s: %d", rec.Header().Get("Location"), got.Code)
 		}
 	}
@@ -141,7 +159,7 @@ func TestTwoVersionsCanBothBeFetched(t *testing.T) {
 			"/api/v1/apps/invoicer/manifests/" + version,
 			"/api/v1/apps/invoicer/manifests/" + strings.ReplaceAll(version, "+", "%2B"),
 		} {
-			rec := do(handler, get(path))
+			rec := e.do(get(path).as(e.operator))
 			if rec.Code != http.StatusOK {
 				t.Errorf("GET %s: %d %s", path, rec.Code, rec.Body)
 				continue
@@ -163,7 +181,15 @@ func TestTwoVersionsCanBothBeFetched(t *testing.T) {
 	}
 }
 
-func newAPI(t *testing.T) (http.Handler, *clock) {
+// env is the API on a fresh SQLite store with a fake clock, deterministic
+// random bytes and a bootstrapped operator.
+type env struct {
+	handler  http.Handler
+	clock    *clock
+	operator string // the operator token
+}
+
+func newEnv(t *testing.T) *env {
 	t.Helper()
 	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	if err != nil {
@@ -175,18 +201,54 @@ func newAPI(t *testing.T) (http.Handler, *clock) {
 		}
 	})
 	c := &clock{now: t0}
+	access := core.NewAccess(store, c.Now, &counterRandom{})
+	operator, _, err := access.EnsureOperator(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	log := slog.New(slog.NewTextHandler(testWriter{t}, nil))
-	return httpapi.New(core.NewRegistry(store, c.Now), log), c
+	return &env{
+		handler:  httpapi.New(core.NewRegistry(store, c.Now), access, log),
+		clock:    c,
+		operator: operator,
+	}
 }
 
-func do(h http.Handler, r request) *httptest.ResponseRecorder {
+func (e *env) do(r request) *httptest.ResponseRecorder { return do(e.handler, r) }
+
+// publish publishes a manifest as the operator.
+func (e *env) publish(t *testing.T, doc string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := e.do(post("/api/v1/manifests", doc).as(e.operator))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("publish: %d %s", rec.Code, rec.Body)
+	}
+	return rec
+}
+
+func do(h http.Handler, r request) *httptest.ResponseRecorder { return serve(h, newRequest(r)) }
+
+func serve(h http.Handler, req *http.Request) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func newRequest(r request) *http.Request {
 	req := httptest.NewRequestWithContext(context.Background(), r.method, r.path, strings.NewReader(r.body))
 	if r.contentType != "" {
 		req.Header.Set("Content-Type", r.contentType)
 	}
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	return rec
+	if r.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+r.bearer)
+	}
+	if r.cookie != "" {
+		req.AddCookie(&http.Cookie{Name: "koopla_session", Value: r.cookie}) //nolint:gosec // G124: a request sends only the name and value
+	}
+	for name, values := range r.header {
+		req.Header[name] = values
+	}
+	return req
 }
 
 // checkGolden compares the response with testdata/<name>.golden: the status,
@@ -196,7 +258,7 @@ func checkGolden(t *testing.T, name string, rec *httptest.ResponseRecorder) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d %s\n", rec.Code, http.StatusText(rec.Code))
-	for _, h := range []string{"Content-Type", "Location"} {
+	for _, h := range []string{"Content-Type", "Location", "WWW-Authenticate", "Retry-After", "Set-Cookie"} {
 		if v := rec.Header().Get(h); v != "" {
 			fmt.Fprintf(&b, "%s: %s\n", h, v)
 		}
@@ -253,6 +315,26 @@ var errDisk = errors.New("disk on fire")
 func (failingStore) View(context.Context, func(core.ReadTx) error) error { return errDisk }
 func (failingStore) Update(context.Context, func(core.Tx) error) error   { return errDisk }
 func (failingStore) Close() error                                        { return nil }
+
+// counterRandom is a deterministic stand-in for crypto/rand: SHA-256 of a
+// counter, so codes, ids and secrets in the golden files are stable.
+type counterRandom struct {
+	mu sync.Mutex
+	n  uint64
+}
+
+func (r *counterRandom) Read(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := 0; i < len(p); {
+		r.n++
+		var counter [8]byte
+		binary.LittleEndian.PutUint64(counter[:], r.n)
+		sum := sha256.Sum256(counter[:])
+		i += copy(p[i:], sum[:])
+	}
+	return len(p), nil
+}
 
 type testWriter struct{ t *testing.T }
 

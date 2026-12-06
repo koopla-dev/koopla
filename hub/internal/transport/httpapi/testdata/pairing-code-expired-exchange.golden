@@ -1,0 +1,10 @@
+410 Gone
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/pairing-code-expired",
+  "title": "The pairing code has expired",
+  "status": 410,
+  "detail": "A code works for 10 minutes. Create a new one in the hub's Settings.",
+  "code": "pairing_code_expired"
+}
