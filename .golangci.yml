@@ -1,0 +1,99 @@
+# golangci-lint v2 configuration (ADR-0001 §4). Every finding fails the run.
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errname
+    - errorlint
+    - exhaustive
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - nolintlint
+    - revive
+    - unconvert
+    - unparam
+    - usestdlibvars
+  settings:
+    nolintlint:
+      require-specific: true
+      require-explanation: true
+    # The hub's import rules (ADR-0001 §2): dependencies point inward, from
+    # cmd through the adapters to core and domain. Rules cover packages that do
+    # not exist yet so they hold from the first commit that creates them.
+    depguard:
+      rules:
+        domain:
+          files:
+            - "**/hub/internal/domain/**"
+            # Tests may also use go-cmp (ADR-0001 §2).
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/koopla-dev/koopla/spec
+          deny:
+            - pkg: net
+              desc: domain is pure; network I/O belongs in a transport adapter
+            - pkg: database
+              desc: domain is pure; storage belongs in a store adapter
+            - pkg: os/exec
+              desc: domain is pure; it must not run processes
+        core:
+          files:
+            - "**/hub/internal/core/**"
+            # Tests may also use go-cmp (ADR-0001 §2).
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/koopla-dev/koopla/hub/internal/domain
+          deny:
+            - pkg: net/http
+              desc: core declares ports; HTTP belongs in a transport adapter
+            - pkg: database/sql
+              desc: core declares ports; SQL belongs in a store adapter
+        store:
+          files:
+            - "**/hub/internal/store/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/dashboard
+              desc: adapters never import each other
+        transport:
+          files:
+            - "**/hub/internal/transport/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/store
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/dashboard
+              desc: adapters never import each other
+        dashboard:
+          files:
+            - "**/hub/internal/dashboard/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/store
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport
+              desc: adapters never import each other
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/koopla-dev/koopla

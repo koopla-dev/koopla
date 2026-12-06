@@ -1,0 +1,2 @@
+/* Design tokens arrive with BORG-430; until then this only loads Tailwind. */
+@import "tailwindcss";

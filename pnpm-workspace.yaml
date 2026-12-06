@@ -1,0 +1,12 @@
+packages:
+  - spec
+  - sdk-js
+  - cli
+  - dashboard
+  - examples/*
+
+# ADR-0001 §4: eslint-plugin-jsx-a11y 6.10.2 still declares eslint <=9 as its
+# peer. It is verified on ESLint 10; drop this rule once the plugin declares 10.
+peerDependencyRules:
+  allowedVersions:
+    eslint-plugin-jsx-a11y>eslint: "10"

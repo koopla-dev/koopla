@@ -1,0 +1,233 @@
+# ADR-0001: Monorepo layout and toolchain
+
+- **Status:** Accepted
+- **Date:** 2026-12-06
+- **Issue:** BORG-389
+
+## Context
+
+The spec, hub, JS SDK, CLI and dashboard live in one repository so they change together. The owner's quality bar asks for:
+
+- small packages with one job each, and dependencies that point inward
+- contracts generated from or checked against `spec/`, never hand-copied
+- strict linting (golangci-lint, `tsc --strict`, ESLint, Prettier)
+- tests that run against `spec/fixtures`
+- one command that builds and tests everything on a fresh clone
+
+This ADR sets the boundaries that every later issue builds on. It does not cover the spec format, the hub's domain model, storage, transport, the SDK's public API or the CLI's command structure. Each of those gets its own ADR before its code (see [Next ADRs](#next-adrs)).
+
+## Decision
+
+### 1. Top-level layout
+
+```text
+koopla/
+├── go.mod, go.sum          one Go module for the whole repo (§2)
+├── package.json            private workspace root: dev tooling only
+├── pnpm-workspace.yaml     workspace packages and pnpm settings (§3)
+├── Makefile                the single entry point (§5)
+├── tsconfig.base.json      strict compiler options every TS package extends
+├── tsconfig.json           project references for `tsc -b`
+├── eslint.config.js        one flat config, one root run
+├── .prettierrc.json, .prettierignore
+├── .golangci.yml
+├── .nvmrc
+├── .github/                CI workflow and a shared setup action (§8)
+├── scripts/                repo-wide checks (check-todos.sh)
+├── docs/adr/               ADRs, NNNN-kebab-title.md
+├── design/                 artboard exports and tokens (BORG-430)
+├── spec/                   manifest and protocol schemas and fixtures: a Go package and an npm package
+├── hub/                    the hub binary (Go)
+├── sdk-js/                 @koopla/sdk
+├── cli/                    @koopla/cli, bin `koopla`
+├── dashboard/              @koopla/dashboard (React, Vite, Tailwind), embedded in the hub
+└── examples/               example apps, one folder each
+```
+
+Product folders sit at the top level, without `packages/` or `apps/` grouping. With five packages, grouping adds path depth and nothing else, and one folder per licence keeps §7 easy to read. `adapters/` is reserved for MIT adapters. Adding any other top-level folder needs an update to this ADR.
+
+### 2. Go: one module at the root
+
+- `go.mod` sits at the repo root with module path `github.com/koopla-dev/koopla`, `go 1.27` and `toolchain go1.27.4`. CI reads the Go version from this file.
+- `go.mod` declares `ignore node_modules`. Without it, `./...` walks into pnpm's `node_modules`, and some npm packages ship `.go` files that break `go vet ./...`. The directive has been checked with Go 1.27: it skips `node_modules` at any depth.
+- Go code lives in two places:
+  - **`spec/spec.go`** (package `spec`): uses `//go:embed` to export the schemas and fixtures as `fs.FS`. This is the only way Go code reads contracts: no copies, no generate step.
+  - **`hub/`**: everything else, under `hub/internal/`. The compiler then stops any code outside `hub/` from importing hub code, which enforces the licence direction in §7.
+
+Hub package layout:
+
+```text
+hub/
+├── cmd/koopla-hub/          main: config and wiring. The only package that imports adapters.
+└── internal/
+    ├── domain/              the model and its rules as pure functions: apps, manifests, actions,
+    │                        events, rules, contract compatibility, typed errors. No I/O.
+    ├── core/                use cases (register app, route call, deliver event, apply rules,
+    │                        check contract). Declares the ports it needs as interfaces.
+    ├── store/sqlite/        storage adapter: implements core's store ports
+    ├── transport/jsonrpc/   JSON-RPC 2.0 over HTTPS: inbound handler → core, plus the outbound
+    │                        dispatcher that implements core's port
+    ├── dashboard/           serves the embedded dashboard build (§6)
+    └── conformance/         tests only: runs the hub against spec/fixtures
+```
+
+To place code:
+
+- A pure function of values goes in `domain`.
+- Code that needs a port or a `context.Context` goes in `core`.
+- Code that talks to SQL, HTTP, WebSocket or the filesystem goes in an adapter package named after its technology.
+
+A directory is created when its first code lands. P0 creates only `cmd/koopla-hub` and `internal/conformance`. The import rules below apply from the first commit, enforced by depguard in `.golangci.yml`:
+
+| Package                               | May import                                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `hub/internal/domain`                 | stdlib (excluding `net/...`, `database/...`, `os/exec`), `spec`. A third-party library needs an ADR. |
+| `hub/internal/core`                   | `domain`, stdlib (excluding `net/http`, `database/sql`)                                              |
+| `store/*`, `transport/*`, `dashboard` | `core`, `domain`, `spec` and the libraries for their own technology. Never each other.               |
+| `hub/cmd/*`                           | anything                                                                                             |
+
+Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for diffs. There is no assertion framework. Tests run with `go test -race -shuffle=on`. The `domain` and `core` rules skip `_test.go` files, so tests there can use go-cmp.
+
+### 3. TypeScript: one pnpm workspace
+
+`pnpm-workspace.yaml` lists `spec`, `sdk-js`, `cli`, `dashboard` and `examples/*`.
+
+| Folder       | Package                      | Build                              | Published?                  |
+| ------------ | ---------------------------- | ---------------------------------- | --------------------------- |
+| `spec`       | `@koopla/spec`               | none in P0 (it exports files)      | decided in BORG-390         |
+| `sdk-js`     | `@koopla/sdk`                | `tsc -b` → `dist/` (ESM + `.d.ts`) | from P3                     |
+| `cli`        | `@koopla/cli` (bin `koopla`) | `tsc -b` → `dist/`                 | from P3                     |
+| `dashboard`  | `@koopla/dashboard`          | `vite build` → `dashboard/dist/`   | never (embedded in the hub) |
+| `examples/*` | `@koopla-examples/<name>`    | its own                            | never                       |
+
+- Every package is `"private": true` until the P3 release pipeline turns on publishing for the ones that ship. The `@koopla` npm scope has to be claimed before then; if it is taken, only the package names change.
+- Every package is `"type": "module"` and ESM-only. Workspace dependencies use `workspace:*`.
+- TS code reads contracts through the `@koopla/spec` package, for example `require.resolve("@koopla/spec/package.json")`. It never uses a relative path such as `../spec`.
+- **Node** is pinned in `.nvmrc` to `24`, the LTS line our machines and runners use (maintained until 2028-04). The runtime range supported by published packages is decided in the SDK ADR.
+- **pnpm** is pinned by `"packageManager": "pnpm@12.26.0"` in the root `package.json`, and pnpm switches to that version automatically. CI uses `pnpm/action-setup`, which reads the same field. Do not use Corepack: Node 25 and later no longer bundle it.
+- **TypeScript** is pinned to 6.0.x, not 7. typescript-eslint 8.74 (current) supports only `typescript <6.1`, and type-aware linting is part of the quality bar. Moving to TS 7 is a one-line bump once typescript-eslint supports it.
+- `tsconfig.base.json` turns on `strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`, `verbatimModuleSyntax`, `isolatedModules` and `forceConsistentCasingInFileNames`. It targets ES2023 with `module`/`moduleResolution` set to `NodeNext`.
+- The dashboard overrides the base config with `Bundler` resolution, `jsx: react-jsx` and DOM libs.
+- The root `tsconfig.json` lists every package as a project reference, so a single `tsc -b` typechecks all of them in dependency order.
+- Every TS package tests with Vitest. The dashboard adds jsdom and Testing Library.
+
+### 4. Lint and format: strict, zero warnings
+
+| Tool                            | Covers                                  | Settings                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| golangci-lint v2.15.0           | Go                                      | Linters: `linters.default: standard` plus bodyclose, depguard (§2), errname, errorlint, exhaustive, gocritic, gosec, misspell, nilerr, noctx, nolintlint (`require-specific`, `require-explanation`), revive, unconvert, unparam, usestdlibvars. Formatters: gofumpt, goimports with local prefix `github.com/koopla-dev/koopla`.         |
+| tsc                             | TS                                      | `tsconfig.base.json` (§3)                                                                                                                                                                                                                                                                                                                 |
+| ESLint 10 + typescript-eslint 8 | TS, TSX                                 | One flat config run from the root with `--max-warnings 0`. Uses `strictTypeChecked` and `stylisticTypeChecked` with `projectService`, and `@eslint-community/eslint-comments` (`require-description`, `no-unlimited-disable`). The dashboard adds `react-hooks` and `jsx-a11y` strict (WCAG 2.1 AA). `eslint-config-prettier` comes last. |
+| Prettier 3                      | TS, JS, JSON, Markdown, YAML, CSS, HTML | Defaults; CI runs `prettier --check .`                                                                                                                                                                                                                                                                                                    |
+| `scripts/check-todos.sh`        | all tracked files                       | Fails on `TODO`, `FIXME`, `XXX` or `HACK` unless it is written as `TODO(BORG-123)` or `TODO(#123)`. It skips itself and this ADR, which name the markers.                                                                                                                                                                                 |
+
+- `eslint-plugin-jsx-a11y` 6.10.2 still declares a peer range of `eslint ≤9`, and ESLint 9 is out of support. It has been checked on ESLint 10.16 with TS 6.0.3: it reports violations correctly. Allow the peer through one scoped rule in `pnpm-workspace.yaml` (`peerDependencyRules.allowedVersions: { "eslint-plugin-jsx-a11y>eslint": "10" }`). Remove the rule when the plugin declares ESLint 10.
+- Every `//nolint` and `eslint-disable` must name a specific rule and give a reason.
+
+### 5. One entry point: `make`
+
+CI runs the same targets, so local runs match CI.
+
+| Target             | What it does                                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make` (`all`)     | `install`, `build`, `test` and `conformance`. Needs only Go, Node and pnpm. This is the "fresh clone builds and tests every package" command. |
+| `make install`     | `pnpm install --frozen-lockfile`. Go modules download on demand.                                                                              |
+| `make build`       | `tsc -b`, the dashboard's `vite build`, `go build ./...`, and the binary `bin/koopla-hub`                                                     |
+| `make test`        | Unit tests without conformance: `go test -race -shuffle=on` and `pnpm -r test`                                                                |
+| `make conformance` | Only the conformance suites (§9)                                                                                                              |
+| `make lint`        | golangci-lint, ESLint, `prettier --check`, `tsc -b` and `check-todos.sh`                                                                      |
+| `make fmt`         | `golangci-lint fmt`, `prettier --write` and `eslint --fix`                                                                                    |
+| `make check`       | `lint` plus `all`: everything CI enforces                                                                                                     |
+| `make clean`       | Removes build outputs                                                                                                                         |
+
+- The Makefile pins `GOLANGCI_LINT_VERSION`. `make lint` checks it against the installed `golangci-lint version` and stops with an install hint if they differ. CI installs the same version, so a mismatch fails CI.
+- Keep the Makefile compatible with GNU Make 3.81, the version macOS ships: no `.ONESHELL`, no grouped targets.
+- On Windows, use WSL. Native Windows development is revisited with P4 (desktop).
+
+### 6. How the dashboard is embedded
+
+- `dashboard/` builds to `dashboard/dist/` and knows nothing about the hub.
+- When the hub starts serving the dashboard (P1), `make build` copies that output into `hub/internal/dashboard/dist/`. The directory is gitignored except for a committed `.gitkeep`, and the hub embeds it with `//go:embed all:dist`.
+- Go still compiles, tests and lints without a dashboard build. In that case the hub answers dashboard routes with a plain "dashboard not built" response.
+- P0 creates nothing under `hub/internal/dashboard/`.
+
+### 7. Licence per folder
+
+| Path                                                                      | Licence       | Why                                                                       |
+| ------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| `hub/`, `dashboard/`                                                      | AGPL-3.0-only | The dashboard ships inside the hub binary, so it takes the hub's licence. |
+| `spec/`                                                                   | Apache-2.0    | Owner decision.                                                           |
+| `sdk-js/`, `cli/`, `adapters/` (later), `examples/`                       | MIT           | Owner decision. Examples use MIT because they are meant to be copied.     |
+| Everything else (root config, `scripts/`, `docs/`, `design/`, `.github/`) | AGPL-3.0-only | Covered by the root `LICENSE`.                                            |
+
+- The root `LICENSE` holds the AGPL-3.0 text, so GitHub labels the repo by its main product. `LICENSING.md` lists this table, following the pattern Grafana uses.
+- Every folder named in the table carries its own full `LICENSE` file, because each published artefact must include its licence.
+- Every `package.json` sets the matching SPDX `license` field.
+- Code may depend only on code under the same licence or a more permissive one. AGPL code may use Apache-2.0 or MIT code; Apache-2.0 and MIT code never import AGPL code. Go's `internal/` rule enforces this for Go. In the workspace, `@koopla/dashboard` is private and no package may depend on it.
+- We choose `-only` over `-or-later` so the licence stays the version the owner chose. This can still be changed while we hold all the copyright, which ends with the first outside contribution. Whether to require a CLA or DCO is a P3 question.
+
+### 8. CI
+
+The workflow is `.github/workflows/ci.yml`.
+
+- **Triggers:** `pull_request`, and `push` to `main`.
+- **Permissions:** `contents: read`.
+- **Concurrency:** a new push to the same PR cancels the older run.
+- **Runners:** `ubuntu-latest` only. macOS and Windows join in P4 with the desktop transport.
+- **Timeout:** `timeout-minutes: 10` on every job.
+
+Each job starts with the local composite action `.github/actions/setup`. It runs `setup-go` (version from `go.mod`, with module cache), `pnpm/action-setup`, `setup-node` (version from `.nvmrc`, with pnpm cache) and `make install`. The jobs run in parallel:
+
+| Job           | Runs                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `lint`        | `golangci/golangci-lint-action` with `install-only: true` and the pinned version, then `make lint`            |
+| `test`        | `make test`                                                                                                   |
+| `conformance` | `make conformance`                                                                                            |
+| `build`       | `make build`                                                                                                  |
+| `ci`          | Needs all four, runs with `if: always()`, and fails unless all four passed. This is the one check to require. |
+
+- First-party `actions/*` are referenced by major tag. Third-party actions (pnpm, golangci) are pinned to a full commit SHA with a version comment.
+- **Enforcement:** GitHub Free offers neither branch protection nor rulesets on private organisation repos. Until the repo goes public at P3, the QA merge gate (`gh pr checks --watch`) is the only enforcement. At P3, add a ruleset that requires `ci`. The repo is already set to squash-merge only, with branches deleted on merge.
+- **Budget:** a private repo on the free plan gets 2,000 Actions minutes a month. One push costs about 8–10 runner-minutes. If we approach the cap, merge `conformance` and `lint` into fewer jobs before paying for more.
+
+### 9. Conformance runner (in P0: wired but trivial)
+
+- In P0, `spec/fixtures/` contains only a `README.md`. `go:embed` needs at least one file, and the README says that BORG-391 owns the fixtures.
+- **Go:** `hub/internal/conformance/` walks `spec.Fixtures` for `*.json` files and runs one subtest per file. The P0 assertion is only that each file parses as JSON. Zero fixtures pass, and the test logs the count.
+- **TS:** `sdk-js/test/conformance/` does the same walk through `@koopla/spec`. Each package exposes it as its `conformance` script, and its `test` script excludes `test/conformance/`.
+- BORG-391 replaces the P0 assertion with real behaviour and adds a guard that fails when no fixtures are found.
+
+## Options considered
+
+- **One Go module per folder** (`hub/go.mod` plus `spec/go.mod`, tied together with `go.work` and `replace`). This makes the module boundary match the licence boundary. It needs two modules, a workspace file and a replace directive just to embed the schemas, and `internal/` already gives us the import boundary. Rejected.
+- **A hub-only Go module plus `go generate` copying the schemas into the hub.** This duplicates spec files in the repo and needs a drift check. Rejected.
+- **`packages/*` and `apps/*` grouping.** Nothing is gained at five packages. Rejected.
+- **pnpm scripts, Turborepo, just or Taskfile as the entry point.**
+  - pnpm scripts would make Go-only work depend on Node and would turn cross-language commands into JSON strings.
+  - just and Taskfile are extra installs.
+  - Turborepo's caching does not pay off at this size. Revisit it if CI takes longer than about 10 minutes.
+  - Make is already on macOS, Linux and CI runners. Chosen.
+- **TypeScript 7.** Blocked by typescript-eslint (§3).
+- **ESLint 9 for jsx-a11y's peer range.** ESLint 9 is out of support. Rejected in favour of the scoped peer rule (§4).
+
+## Consequences
+
+- A fresh clone needs Go, Node and pnpm. Running `make lint` also needs golangci-lint.
+- Boundaries are enforced by tools (`internal/`, depguard, workspace dependencies, ESLint), not only by review.
+- CI runs exactly the `make` targets, so every CI failure reproduces locally.
+- Hub and spec share one Go module version, under the product's `v*` tags. A future Go SDK (MIT) should be its own nested module so that its users don't download hub code. We decide that when the SDK exists.
+- Until typescript-eslint supports TS 7, typechecking is slower than it could be.
+- Native Windows development is unsupported until P4.
+- While the repo is private, nothing technically stops a merge with red CI; the QA gate is the control.
+
+## Next ADRs
+
+Each is written before its code:
+
+- **Hub core:** domain model, ports, typed errors and manifest validation. Due before the P1 hub registry.
+- **Storage:** SQLite driver (cgo-free `modernc.org/sqlite` or `mattn/go-sqlite3`) and migrations. P1.
+- **Transport:** JSON-RPC 2.0 over HTTPS and authentication between apps and the hub. P1.
+- **JS SDK public API**, including the Node versions it supports. P1.
+- **CLI command structure and output.** P1.
+- **How Go and TS types are derived from the `spec/` schemas.** Decided with BORG-390.
+- **Where the shared design tokens live and how the dashboard consumes them.** Decided with BORG-430.
