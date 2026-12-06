@@ -349,6 +349,7 @@ export type WarningCode = keyof typeof warningCodes;
 export abstract class CliError extends Error {
   abstract readonly code: ErrorCode;
   readonly title: Text; // what happened, one line. Error.message is its plain text.
+  readonly suggestion: Suggestion | undefined; // the one most likely fix, such as did-you-mean
   readonly why: Text | undefined; // the likely cause
   readonly list: readonly Text[]; // facts under the cause, such as each manifest problem
   readonly tries: readonly Try[]; // what to try, most likely first
@@ -363,15 +364,16 @@ export function exitCodeOf(error: CliError): ExitCode; // errorCodes[error.code]
 
 // One class per code. Each takes facts and builds its own copy.
 export class UnknownCommandError extends CliError {} // (input, suggestion?)
-export class UnknownFlagError extends CliError {} // (flag, suggestion?)
+export class UnknownFlagError extends CliError {} // (flag, command?, { flag, argv }?): argv is the corrected command line
 export class BadArgumentError extends CliError {} // (name, reason)
 export class NeedsAnswerError extends CliError {} // (question, flag, hasDefault)
 export class HubUnreachableError extends CliError {} // (hub, { cause })
-export class InternalError extends CliError {} // ({ cause })
+export class InternalError extends CliError {} // ({ cause }, argv): suggests KOOPLA_DEBUG=1 and the same command
 export class CancelledError extends Error {} // a signal: exit 130 or 143, prints nothing
 ```
 
-- **The copy lives in the class.** A constructor takes facts, such as the hub's address or the closest command, and builds the title, why and tries from them, so an error reads the same wherever it is thrown. The kit renders every `CliError` in the layout of OUTPUT.md §5, with the code and docs footer on every error, usage errors included.
+- **The copy lives in the class.** A constructor takes facts, such as the hub's address or the closest command, and builds the title, why and tries from them, so an error reads the same wherever it is thrown.
+- **A suggestion is what to try, not why.** `Suggestion` is `{ line, label, command }`. A terminal shows `line` under the title in the default foreground ("Did you mean koopla rules apply?"). Plain mode prints its `command` as the first `try:`, and JSON puts `{ label, command }` first in `error.try`, so a script can run `error.try[0].command` for any error. Unknown commands and flags always carry one: the closest match, or the help command when nothing is close. The kit renders every `CliError` in the layout of OUTPUT.md §5, with the code and docs footer on every error, usage errors included.
 - **Command-specific errors** live beside their command, such as `commands/init/errors.ts`, and use a code from the catalogue.
 - **`cli.ts` is the one place that catches.** A `CliError` is rendered and exits with its code. A `CancelledError` exits with 130 or 143. `parseArgs` errors become `UnknownFlagError` or `BadArgumentError`. Anything else becomes an `InternalError` whose `why` is the original message; its stack trace goes to stderr only when `KOOPLA_DEBUG` is set.
 - **Spec problems pass through unchanged.** When the CLI refuses a manifest (BORG-400), the error has its own code, such as `E-MANIFEST-INVALID` (exit 1). It carries the spec checker's problems exactly as the checker returns them, `{ code, at, message }` (ADR-0004 §1), as `details.problems`, and lists them in `list`. The CLI never renames a code the spec defines.
