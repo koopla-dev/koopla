@@ -68,6 +68,9 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := rulesProblem(err); ok {
 		return p, true
 	}
+	if p, ok := eventLogProblem(err); ok {
+		return p, true
+	}
 	var (
 		invalid  *domain.InvalidManifestError
 		conflict *domain.VersionConflictError
@@ -190,6 +193,30 @@ func rulesProblem(err error) (problem, bool) {
 		return newProblem(http.StatusConflict, "contracts_changed",
 			"A contract changed during the check",
 			"An app published a new manifest while the rules were checked against it. Apply again."), true
+	default:
+		return problem{}, false
+	}
+}
+
+// eventLogProblem maps the errors of the Events feed's reads (ADR-0015 §3,
+// §5).
+func eventLogProblem(err error) (problem, bool) {
+	var (
+		query    *domain.InvalidQueryError
+		notFound *domain.EventNotFoundError
+	)
+	switch {
+	case errors.As(err, &query):
+		p := newProblem(http.StatusBadRequest, "query_invalid",
+			"The query is invalid",
+			fmt.Sprintf("The query has %d %s. Each parameter is given once, with a value hub-api.schema.json allows.",
+				len(query.Problems), plural(len(query.Problems), "problem", "problems")))
+		p.Problems = problemItems(query.Problems)
+		return p, true
+	case errors.As(err, &notFound):
+		return newProblem(http.StatusNotFound, "event_not_found",
+			"Event not found",
+			fmt.Sprintf("No event has the id %q. Events are kept for 7 days.", notFound.ID)), true
 	default:
 		return problem{}, false
 	}

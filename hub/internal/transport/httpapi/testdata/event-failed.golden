@@ -1,0 +1,63 @@
+200 OK
+Content-Type: application/json
+
+{
+  "id": "evt_01M95Z7KNKY4ZEDVAMX8NAX7Y4",
+  "app": "shop",
+  "event": "order.paid",
+  "receivedAt": "2026-12-06T15:23:19.091Z",
+  "valid": true,
+  "status": "failed",
+  "changes": 2,
+  "version": "4.0.1",
+  "payload": {
+    "order": {
+      "id": "ord_1",
+      "lines": [
+        {
+          "sku": "A",
+          "quantity": 1
+        }
+      ]
+    },
+    "customer": {
+      "email": "ana@example.com"
+    },
+    "total": 129.9,
+    "currency": "EUR"
+  },
+  "ruleSet": 1,
+  "deliveries": [
+    {
+      "rule": "invoice-on-order",
+      "call": "call_23d7f42b1cdc1f0d492ebd756ed0fe80",
+      "app": "invoicer",
+      "action": "create_invoice",
+      "state": "failed",
+      "attempts": 1,
+      "maxAttempts": 5,
+      "reason": "not_retryable",
+      "last": {
+        "attempt": 1,
+        "outcome": "timeout",
+        "startedAt": "2026-12-06T15:23:20.091Z",
+        "durationMs": 10000
+      },
+      "input": {
+        "amount": 129.9,
+        "billTo": "ana@example.com",
+        "currency": "EUR"
+      },
+      "calls": [
+        {
+          "attempt": 1,
+          "startedAt": "2026-12-06T15:23:20.091Z",
+          "durationMs": 10000,
+          "outcome": "timeout",
+          "version": "1.2.0",
+          "detail": "no answer in 10s"
+        }
+      ]
+    }
+  ]
+}

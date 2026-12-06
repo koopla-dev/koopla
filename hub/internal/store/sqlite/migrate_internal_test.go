@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
 	"github.com/koopla-dev/koopla/hub/internal/domain"
@@ -308,5 +309,85 @@ func TestMigrateKeepsCalls(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestMigrateKeepsDeliveries opens a database that 0007 created and holds
+// an event with a delivery that has made an attempt, and reads it as a row
+// of the Events feed after the upgrade: its changes start at 0, and the
+// next move adds 1 (ADR-0015 §8).
+func TestMigrateKeepsDeliveries(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:7]); err != nil {
+		t.Fatal(err)
+	}
+	const id = "evt_01M95W1M3YKGZ538QGFD6HHSN1"
+	for _, stmt := range []string{
+		`INSERT INTO manifests VALUES ('shop', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps (app, current_version, last_seen_at) VALUES ('shop', '1.0.0', 0)`,
+		`INSERT INTO rule_sets VALUES (1, 0, 'tok_operator', '')`,
+		`INSERT INTO rules VALUES (1, 'r', 'rules/r.yaml', 'sha256:00', '{"rule":"r","on":"shop.order.paid","call":"shop.refund","retry":{"attempts":3}}')`,
+		`INSERT INTO events VALUES ('` + id + `', 'shop', 'order.paid', '1.0.0', 1000, '{}', NULL, 1)`,
+		`INSERT INTO deliveries (event, rule, rule_set, call, app, params, state, attempts, due_at)
+		 VALUES ('` + id + `', 'r', 1, 'call_0000000000000001', 'shop', '{}', 'pending', 1, 2000)`,
+		`INSERT INTO calls (id, attempt, app, action, version, rule, event, started_at, duration_ms, outcome, params)
+		 VALUES ('call_0000000000000001', 1, 'shop', 'refund', '1.0.0', 'r', '` + id + `', 1500, 10000, 'timeout', '{}')`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	read := func() domain.EventSummary {
+		var rows []domain.EventSummary
+		if err := store.View(ctx, func(tx core.ReadTx) error {
+			var err error
+			rows, err = tx.EventsByID(ctx, []domain.EventID{id})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 1 || len(rows[0].Deliveries) != 1 {
+			t.Fatalf("EventsByID after the upgrade = %+v, want the event with its delivery", rows)
+		}
+		return rows[0]
+	}
+	row := read()
+	d := row.Deliveries[0]
+	if row.Status() != domain.EventRetrying || d.Changes != 0 || d.Action != "refund" || d.MaxAttempts != 3 ||
+		d.Last == nil || d.Last.Outcome != domain.CallTimeout || d.Last.Duration != 10*time.Second {
+		t.Errorf("the row after the upgrade = %+v %+v, want retrying with 0 changes, refund, 3 attempts and the timeout", row, d)
+	}
+	if err := store.Update(ctx, func(tx core.Tx) error {
+		_, err := tx.ClaimDelivery(ctx, d.Call, 2)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read().Changes(); got != 1 {
+		t.Errorf("changes after a claim = %d, want 1", got)
 	}
 }

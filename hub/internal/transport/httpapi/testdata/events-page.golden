@@ -1,0 +1,61 @@
+200 OK
+Content-Type: application/json
+
+{
+  "events": [
+    {
+      "id": "evt_01M95Z7HQ36PZ34B899YEHAJMA",
+      "app": "shop",
+      "event": "order.paid",
+      "receivedAt": "2026-12-06T15:23:17.091Z",
+      "valid": true,
+      "status": "retrying",
+      "changes": 2,
+      "deliveries": [
+        {
+          "rule": "invoice-on-order",
+          "call": "call_f0a0278e4372459cca6159cd5e71cfee",
+          "app": "invoicer",
+          "action": "create_invoice",
+          "state": "pending",
+          "attempts": 1,
+          "maxAttempts": 5,
+          "dueAt": "2026-12-06T15:23:48.211Z",
+          "last": {
+            "attempt": 1,
+            "outcome": "app_error",
+            "startedAt": "2026-12-06T15:23:18.091Z",
+            "durationMs": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "evt_01M95Z7FRKFJFT2DPM84ZTC5SP",
+      "app": "shop",
+      "event": "order.paid",
+      "receivedAt": "2026-12-06T15:23:15.091Z",
+      "valid": true,
+      "status": "delivered",
+      "changes": 2,
+      "deliveries": [
+        {
+          "rule": "invoice-on-order",
+          "call": "call_d86e8112f3c4c4442126f8e9f44f1686",
+          "app": "invoicer",
+          "action": "create_invoice",
+          "state": "delivered",
+          "attempts": 1,
+          "maxAttempts": 5,
+          "last": {
+            "attempt": 1,
+            "outcome": "ok",
+            "startedAt": "2026-12-06T15:23:16.091Z",
+            "durationMs": 84
+          }
+        }
+      ]
+    }
+  ],
+  "next": null
+}

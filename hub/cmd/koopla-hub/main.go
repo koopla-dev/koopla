@@ -3,8 +3,8 @@
 // It is the one package that wires the hub's adapters together (ADR-0001 §2,
 // ADR-0005 §8, ADR-0008 §1): it opens the store, which runs its migrations,
 // builds the registry, access, the feed, the health monitor, calls with
-// their JSON-RPC caller (ADR-0009), and the rule engine with its dispatcher
-// (ADR-0010), creates the operator token and the key that signs calls on the
+// their JSON-RPC caller (ADR-0009), the rule engine with its dispatcher
+// (ADR-0010), and the Events feed with its activity (ADR-0015), creates the operator token and the key that signs calls on the
 // first start, and serves the HTTP API under /api/ and the dashboard at /
 // until SIGINT or SIGTERM.
 //
@@ -165,8 +165,19 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		monitoring.Wait()
 	}()
 
+	// Activity sends the rows of the events that Events and the dispatcher
+	// change. It reads the store, so it stops before the store closes.
+	activity := core.NewActivity(store, feed, log)
+	activityCtx, stopActivity := context.WithCancel(ctx)
+	var sendingActivity sync.WaitGroup
+	sendingActivity.Go(func() { activity.Run(activityCtx, core.ActivityInterval) })
+	defer func() {
+		stopActivity()
+		sendingActivity.Wait()
+	}()
+
 	calls := core.NewCalls(store, callers(cfg.allowHTTPApps, callKey), now, rand.Reader, log)
-	dispatcher := core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers)
+	dispatcher := core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
 	dispatching.Go(func() { dispatcher.Run(dispatchCtx, shutdownTimeout) })
@@ -182,9 +193,10 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
 		Registry: core.NewRegistry(store, feed, now, dispatcher.Notify),
 		Access:   access,
-		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify),
+		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
 		Rules:    core.NewRules(store, feed, now),
 		Traffic:  core.NewTraffic(store, now),
+		EventLog: core.NewEventLog(store, now),
 		Feed:     feed,
 		Monitor:  monitor,
 		Name:     cfg.name,

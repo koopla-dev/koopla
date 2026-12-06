@@ -42,14 +42,17 @@ const (
 
 // Monitor checks the hub's health and notices when apps go online or offline
 // (ADR-0008 §4). Each check is one read-only transaction that lists the apps
-// and reads when the newest call started:
+// and reads when the newest call started and the newest event arrived:
 //
 //   - the store check fails if that read errors or times out
 //   - when any app's presence differs from the previous check, it publishes
 //     TopicApps
 //   - while the newest call started less than an hour and a minute ago, it
 //     publishes TopicTraffic, so windows that empty are seen too
-//     (ADR-0012 §2). An idle hub publishes nothing.
+//     (ADR-0012 §2)
+//   - while the newest call or the newest event is that recent, it
+//     publishes TopicEventStats (ADR-0015 §6). An idle hub publishes
+//     nothing.
 //
 // It publishes TopicHub when the health changes. Presence is still computed
 // when it is read (ADR-0005 §2); the monitor only notices when it changes.
@@ -123,8 +126,12 @@ func (m *Monitor) Check(ctx context.Context) {
 		m.feed.Publish(TopicApps)
 	}
 	m.online = read.online
-	if read.called && now.Sub(read.latestCall) < trafficTail {
+	calls := read.called && now.Sub(read.latestCall) < trafficTail
+	if calls {
 		m.feed.Publish(TopicTraffic)
+	}
+	if calls || read.evented && now.Sub(read.latestEvent) < trafficTail {
+		m.feed.Publish(TopicEventStats)
 	}
 }
 
@@ -135,6 +142,9 @@ type checkRead struct {
 	// latestCall is when the newest call started, if called.
 	latestCall time.Time
 	called     bool
+	// latestEvent is when the newest event was received, if evented.
+	latestEvent time.Time
+	evented     bool
 }
 
 func (m *Monitor) read(ctx context.Context, now time.Time) (checkRead, error) {
@@ -150,7 +160,10 @@ func (m *Monitor) read(ctx context.Context, now time.Time) (checkRead, error) {
 		for _, app := range apps {
 			out.online[app.ID] = app.Online(now)
 		}
-		out.latestCall, out.called, err = tx.LatestCallAt(ctx)
+		if out.latestCall, out.called, err = tx.LatestCallAt(ctx); err != nil {
+			return err
+		}
+		out.latestEvent, out.evented, err = tx.LatestEventAt(ctx)
 		return err
 	})
 	return out, err

@@ -107,8 +107,9 @@ func TestMonitorPublishesPresenceFlips(t *testing.T) {
 }
 
 // TestMonitorPublishesTrafficForAnHourAndAMinute checks that every check
-// publishes TopicTraffic while the newest call started less than 61 minutes
-// ago, and none on an empty log or after that (ADR-0012 §2).
+// publishes TopicTraffic, and TopicEventStats with it, while the newest call
+// started less than 61 minutes ago, and none on an empty log or after that
+// (ADR-0012 §2, ADR-0015 §6).
 func TestMonitorPublishesTrafficForAnHourAndAMinute(t *testing.T) {
 	t.Parallel()
 	env := newMonitor(t)
@@ -127,7 +128,7 @@ func TestMonitorPublishesTrafficForAnHourAndAMinute(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	traffic := []core.Topic{core.TopicTraffic}
+	traffic := []core.Topic{core.TopicEventStats, core.TopicTraffic}
 	for _, after := range []time.Duration{0, 5 * time.Second, time.Hour, 61*time.Minute - time.Millisecond} {
 		env.clock.Set(called.Add(after))
 		if diff := cmp.Diff(traffic, env.check(t)); diff != "" {
@@ -145,6 +146,43 @@ func TestMonitorPublishesTrafficForAnHourAndAMinute(t *testing.T) {
 	env.clock.Set(called)
 	if got := env.check(t); slices.Contains(got, core.TopicTraffic) {
 		t.Errorf("a check that can't read the store published %v", got)
+	}
+}
+
+// TestMonitorPublishesEventStatsForAnHourAndAMinute checks that an event
+// with no call keeps TopicEventStats coming, without TopicTraffic, while it
+// is less than 61 minutes old (ADR-0015 §6).
+func TestMonitorPublishesEventStatsForAnHourAndAMinute(t *testing.T) {
+	t.Parallel()
+	env := newMonitor(t)
+	mustPublish(t, env.reg, manifest("1.2.0", "create_invoice"))
+	env.check(t)
+
+	received := env.clock.Now()
+	err := env.store.Update(t.Context(), func(tx core.Tx) error {
+		app, err := tx.App(t.Context(), "invoicer")
+		if err != nil {
+			return err
+		}
+		return tx.AddEvent(t.Context(), domain.EventRecord{
+			ID: "evt_01M95W1M3YKGZ538QGFD6HHSN1", App: "invoicer", Event: "invoice.paid", Version: app.Current,
+			ReceivedAt: received, Payload: []byte(`{}`),
+		}, nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, after := range []time.Duration{0, 61*time.Minute - time.Millisecond} {
+		env.clock.Set(received.Add(after))
+		// The app went offline meanwhile, which the check also publishes.
+		got := slices.DeleteFunc(env.check(t), func(topic core.Topic) bool { return topic == core.TopicApps })
+		if diff := cmp.Diff([]core.Topic{core.TopicEventStats}, got); diff != "" {
+			t.Errorf("the check %s after the event (-want +got):\n%s", after, diff)
+		}
+	}
+	env.clock.Set(received.Add(61 * time.Minute))
+	if got := env.check(t); slices.Contains(got, core.TopicEventStats) {
+		t.Errorf("the check 61m after the event published %v, want no event-stats", got)
 	}
 }
 

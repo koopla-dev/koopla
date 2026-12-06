@@ -1,0 +1,23 @@
+200 OK
+Content-Type: application/json
+
+{
+  "id": "evt_01M95Z7PKBSEYNZ68CADM4TYQ6",
+  "app": "shop",
+  "event": "order.shipped",
+  "receivedAt": "2026-12-06T15:23:22.091Z",
+  "valid": false,
+  "status": "failed",
+  "changes": 0,
+  "version": "4.0.1",
+  "payload": {},
+  "problems": [
+    {
+      "code": "event_not_found",
+      "at": "/event",
+      "message": "shop 4.0.1 declares no event \"order.shipped\""
+    }
+  ],
+  "ruleSet": null,
+  "deliveries": []
+}

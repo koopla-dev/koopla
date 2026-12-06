@@ -278,7 +278,7 @@ func (a *Activity) Run(ctx context.Context, interval time.Duration)
 - **Nobody watching.** While the feed has no subscribers, `Run` clears the changed ids and reads nothing.
 - **The read comes after every commit it reports,** so a row is never older than the change that queued it.
 
-**`core.Feed`** gains rows next to topics. Each subscription keeps its pending rows by event id, where a newer row replaces an older one, up to 1,000 rows. Past that, it drops them and sets `gap`. `PublishActivity` never blocks, like `Publish`. `Take` returns the topics, the rows and `gap`, and the stream handler sends `hub` and `invalidate` as before, then the rows in messages of at most 200.
+**`core.Feed`** gains rows next to topics. Each subscription keeps its pending rows by event id, where a newer row replaces an older one, up to 1,000 rows. Past that, it drops them and sets `gap`. `PublishActivity` never blocks, like `Publish`. `Take` returns the topics as before and `TakeActivity` the rows and `gap`, and the stream handler sends `hub` and `invalidate` as before, then the rows in messages of at most 200.
 
 ### 8. Merging and resuming
 

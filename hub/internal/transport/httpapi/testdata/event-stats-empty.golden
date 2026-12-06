@@ -1,0 +1,293 @@
+200 OK
+Content-Type: application/json
+
+{
+  "at": "2026-12-06T15:20:15.091Z",
+  "range": "7d",
+  "bucketSeconds": 10800,
+  "buckets": [
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    }
+  ],
+  "events": 0,
+  "failed": 0,
+  "deliveredFirstTry": null
+}

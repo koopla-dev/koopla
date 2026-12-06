@@ -1,0 +1,70 @@
+200 OK
+Content-Type: application/json
+
+{
+  "id": "evt_01M95Z7FRKFJFT2DPM84ZTC5SP",
+  "app": "shop",
+  "event": "order.paid",
+  "receivedAt": "2026-12-06T15:23:15.091Z",
+  "valid": true,
+  "status": "delivered",
+  "changes": 2,
+  "version": "4.0.1",
+  "payload": {
+    "order": {
+      "id": "ord_1",
+      "lines": [
+        {
+          "sku": "A",
+          "quantity": 1
+        }
+      ]
+    },
+    "customer": {
+      "email": "ana@example.com"
+    },
+    "total": 129.9,
+    "currency": "EUR"
+  },
+  "ruleSet": 1,
+  "deliveries": [
+    {
+      "rule": "invoice-on-order",
+      "call": "call_d86e8112f3c4c4442126f8e9f44f1686",
+      "app": "invoicer",
+      "action": "create_invoice",
+      "state": "delivered",
+      "attempts": 1,
+      "maxAttempts": 5,
+      "last": {
+        "attempt": 1,
+        "outcome": "ok",
+        "startedAt": "2026-12-06T15:23:16.091Z",
+        "durationMs": 84
+      },
+      "input": {
+        "amount": 129.9,
+        "billTo": "ana@example.com",
+        "currency": "EUR"
+      },
+      "calls": [
+        {
+          "attempt": 1,
+          "startedAt": "2026-12-06T15:23:16.091Z",
+          "durationMs": 84,
+          "outcome": "ok",
+          "httpStatus": 200,
+          "version": "1.2.0",
+          "response": {
+            "jsonrpc": "2.0",
+            "id": "x",
+            "result": {
+              "id": "INV-2041",
+              "status": "sent"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

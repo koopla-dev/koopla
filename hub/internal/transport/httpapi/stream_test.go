@@ -73,6 +73,7 @@ func openStream(t *testing.T, handler http.Handler, secret string) *stream {
 	go func() {
 		defer close(s.lines)
 		sc := bufio.NewScanner(resp.Body)
+		sc.Buffer(nil, 1<<20) // an activity message of 200 rows is past the default 64 KiB
 		for sc.Scan() {
 			select {
 			case s.lines <- sc.Text():
