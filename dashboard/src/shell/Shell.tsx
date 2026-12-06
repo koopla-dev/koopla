@@ -20,6 +20,11 @@ function focusHeading(): void {
   document.querySelector<HTMLElement>("main h1")?.focus();
 }
 
+/** A path's page: its first segment, "apps" in /apps/shop. */
+function pageOf(pathname: string): string {
+  return pathname.split("/")[1] ?? "";
+}
+
 /** The item a path names below its page, such as shop in /apps/shop. */
 function itemOf(pathname: string): string | undefined {
   const segment = pathname.split("/")[2];
@@ -135,12 +140,18 @@ export function Shell({
       focusHeading();
   }, [status.settled, signedOut]);
 
-  // Focus moves to the h1 after each client-side navigation, never on the
-  // first load. onRendered fires once the new page is in the DOM.
+  // Focus moves to the h1 when a client-side navigation changes the page,
+  // never on the first load. Inside a page (/apps to /apps/shop, a view, a
+  // filter) focus stays on the control that was used (BORG-404 design
+  // review). onRendered fires once the new page is in the DOM.
   useEffect(
     () =>
       router.subscribe("onRendered", (e) => {
-        if (e.fromLocation !== undefined && e.pathChanged) focusHeading();
+        if (
+          e.fromLocation !== undefined &&
+          pageOf(e.fromLocation.pathname) !== pageOf(e.toLocation.pathname)
+        )
+          focusHeading();
       }),
     [router],
   );

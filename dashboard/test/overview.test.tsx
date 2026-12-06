@@ -72,7 +72,7 @@ describe("Overview with 2–8 apps (spec §2a)", () => {
     const crm = chips().getByRole("button", { name: "crm, offline 12 min" });
     expect(crm.getAttribute("aria-pressed")).toBe("true");
     expect(
-      chips().getByRole("button", { name: "budget, 3 calls failing" }),
+      chips().getByRole("button", { name: "budget, 3 failing calls" }),
     ).toBeTruthy();
     // Problems first, then busiest: crm is ranked first and picked.
     expect(screen.getByRole("heading", { level: 2, name: "crm" })).toBeTruthy();
@@ -86,7 +86,7 @@ describe("Overview with 2–8 apps (spec §2a)", () => {
     const user = userEvent.setup();
     const { router } = await renderDashboard({ ...eight(), tokens: [] });
     await user.click(
-      chips().getByRole("button", { name: "budget, 3 calls failing" }),
+      chips().getByRole("button", { name: "budget, 3 failing calls" }),
     );
     expect(router.state.location.search).toEqual({ app: "budget" });
     expect(
@@ -123,6 +123,14 @@ describe("Overview with 2–8 apps (spec §2a)", () => {
     ).toBeTruthy();
     expect(screen.getByText("Nothing needs you right now")).toBeTruthy();
     expect(screen.getByText("All online")).toBeTruthy();
+  });
+
+  it("shows chips' states in short, and in full in their names", async () => {
+    await renderDashboard({ ...eight(), tokens: [] });
+    const budget = chips().getByRole("button", {
+      name: "budget, 3 failing calls",
+    });
+    expect(budget.textContent).toBe("budget 3 failing");
   });
 
   it("shows No apps yet with the pairing panel at 0 apps", async () => {
@@ -179,9 +187,27 @@ describe("Overview with 9+ apps (spec §2b)", () => {
         name: "Finance, 4 apps, 40 calls per minute, all healthy",
       }),
     ).toBeTruthy();
+    // The summary's parts don't overlap: they add up to the bar.
+    expect(screen.getByText("4 apps · 3 online · 1 offline")).toBeTruthy();
+    expect(screen.getAllByText("4 apps, all healthy")).toHaveLength(2);
     const needs = screen.getByRole("region", { name: "Needs attention" });
     expect(within(needs).getByText("app-04 is offline")).toBeTruthy();
     expect(within(needs).getByText("Sales · 3 min")).toBeTruthy();
+  });
+
+  it("names the Other cluster in short, and its groups in full", async () => {
+    const many = Array.from({ length: 9 }, (_, i) =>
+      anApp(`solo-${String(i)}`, { group: `G${String(i)}` }),
+    );
+    await renderDashboard({
+      apps: many,
+      traffic: trafficOf(many.map((a) => someTraffic(a.app))),
+    });
+    const other = screen.getByRole("button", {
+      name: /^Other \(4 groups\), 4 apps, /,
+    });
+    expect(other.textContent).toBe("Other");
+    expect(screen.getAllByText("1 app, all healthy")).toHaveLength(5);
   });
 
   it("titles each dot, and a click on the dots picks the cluster", async () => {

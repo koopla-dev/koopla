@@ -81,7 +81,7 @@ describe("the list and filters", () => {
     await user.click(screen.getByRole("button", { name: "1 offline" }));
     expect(router.state.location.search).toEqual({ status: "offline" });
     expect(names()).toEqual(["crm0/m"]);
-    await user.click(screen.getByRole("button", { name: "1 calls failing" }));
+    await user.click(screen.getByRole("button", { name: "1 failing" }));
     expect(names()).toEqual(["budget10/m"]);
   });
 
@@ -101,6 +101,24 @@ describe("the list and filters", () => {
     const shop = list().getByRole("link", { name: /^shop/ });
     expect(shop.getAttribute("aria-current")).toBe("page");
     expect(document.title).toBe("shop · Apps · hub.local · Koopla");
+  });
+
+  it("keeps focus on a list link chosen with Enter", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderDashboard({
+      path: "/apps",
+      apps,
+      traffic,
+      tokens,
+    });
+    const shop = list().getByRole("link", { name: /^shop/ });
+    shop.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/apps/shop");
+    });
+    expect(shop.getAttribute("aria-current")).toBe("page");
+    expect(document.activeElement).toBe(shop);
   });
 
   it("says when no app has the id in the URL", async () => {
@@ -198,5 +216,13 @@ describe("pairing from Apps", () => {
     expect(
       screen.getByRole("heading", { name: "Pair a new app" }),
     ).toBeTruthy();
+    // The card is open already: nothing in the header would do anything.
+    expect(screen.getByText("0 apps")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pair an app" })).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("button", { name: "0 apps" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Close pairing panel" }),
+    ).toBeNull();
   });
 });

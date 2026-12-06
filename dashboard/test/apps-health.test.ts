@@ -4,6 +4,7 @@ import {
   connectedVia,
   duration,
   perMinute,
+  plural,
 } from "../src/features/apps/format.js";
 import {
   clusters,
@@ -45,14 +46,15 @@ describe("appHealth: one state, the first that matches (spec §1)", () => {
     );
     expect(h.state).toBe("failing");
     expect(h.needsAttention).toBe(true);
-    expect(shortText(h, "http", "chip")).toBe("3 calls failing");
+    expect(shortText(h, "http", "chip")).toBe("3 failing");
+    expect(shortText(h, "http", "label")).toBe("3 failing calls");
     expect(
       shortText(
         appHealth(anApp("b"), someTraffic("b", { failingCalls: 1 }), NOW),
         "http",
-        "chip",
+        "list",
       ),
-    ).toBe("1 call failing");
+    ).toBe("1 failing call");
   });
 
   it("newly paired: first seen under 24 h ago and never called", () => {
@@ -60,7 +62,8 @@ describe("appHealth: one state, the first that matches (spec §1)", () => {
     const h = appHealth(app, someTraffic("notes", { lastCallAt: null }), NOW);
     expect(h.state).toBe("new");
     expect(h.needsAttention).toBe(false);
-    expect(shortText(h, "websocket", "chip")).toBe("paired 3 min ago");
+    expect(shortText(h, "websocket", "chip")).toBe("paired 3 min");
+    expect(shortText(h, "websocket", "label")).toBe("paired 3 min ago");
     const later = appHealth(
       anApp("notes", { firstSeenAt: iso(NOW - 24 * 60 * MIN) }),
       someTraffic("notes", { lastCallAt: null }),
@@ -83,6 +86,7 @@ describe("appHealth: one state, the first that matches (spec §1)", () => {
       NOW,
     );
     expect(shortText(old, "http", "list")).toBe("no calls in 7 days");
+    expect(shortText(old, "http", "chip")).toBe("no calls");
   });
 
   it("healthy says its rate and kind in lists, its kind on chips", () => {
@@ -94,6 +98,7 @@ describe("appHealth: one state, the first that matches (spec §1)", () => {
     expect(h.state).toBe("healthy");
     expect(shortText(h, "http", "list")).toBe("42/min · web app");
     expect(shortText(h, "mcp", "chip")).toBe("mcp server");
+    expect(shortText(h, "mcp", "label")).toBe("mcp server");
   });
 
   it("while traffic loads, only offline can be told", () => {
@@ -167,6 +172,15 @@ describe("format", () => {
     expect(perMinute(0.2)).toBe("<1");
     expect(perMinute(41.6)).toBe("42");
     expect(perMinute(4543)).toBe("4,543");
+  });
+
+  it("writes one or many of a thing, with separators", () => {
+    expect(plural(0, "app")).toBe("0 apps");
+    expect(plural(1, "app")).toBe("1 app");
+    expect(plural(2, "app")).toBe("2 apps");
+    expect(plural(1, "failing call")).toBe("1 failing call");
+    expect(plural(1200, "failing call")).toBe("1,200 failing calls");
+    expect(plural(2, "match", "matches")).toBe("2 matches");
   });
 
   it("says how each kind connects", () => {

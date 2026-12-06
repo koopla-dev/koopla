@@ -1,5 +1,12 @@
 import type { App, AppTraffic, CallFailure } from "@koopla/spec/types";
-import { ago, duration, KIND_LABEL, perMinute, plural } from "./format.js";
+import {
+  ago,
+  count,
+  duration,
+  KIND_LABEL,
+  perMinute,
+  plural,
+} from "./format.js";
 
 /**
  * An app's one health state, the first that matches in this order
@@ -97,27 +104,37 @@ export function compareHealth(a: Ranked, b: Ranked): number {
 }
 
 /**
- * The state as a few words, for chips, lists and the table (spec §1). Healthy
- * apps say their rate and kind in lists, and only their kind on a chip.
+ * The state as a few words (spec §1). Each chip, list row and table row
+ * shows one:
+ * - "list": the full form, and a healthy app's rate and kind.
+ * - "label": the full form, and a healthy app's kind: a chip's accessible
+ *   name.
+ * - "chip": the short form, which never truncates (BORG-404 design review).
+ *   Each is the start of the full form or inside it, so the visible text
+ *   stays inside the accessible name (WCAG 2.5.3).
  */
 export function shortText(
   health: Health,
   kind: App["transport"]["kind"],
-  where: "chip" | "list",
+  where: "chip" | "label" | "list",
 ): string {
+  const chip = where === "chip";
   switch (health.state) {
     case "offline":
       return `offline ${duration(health.offlineFor ?? 0)}`;
     case "failing":
-      return `${plural(health.failingCalls, "call")} failing`;
+      return chip
+        ? `${count(health.failingCalls)} failing`
+        : plural(health.failingCalls, "failing call");
     case "new":
-      return `paired ${ago(health.pairedAgo)}`;
+      return chip
+        ? `paired ${duration(health.pairedAgo)}`
+        : `paired ${ago(health.pairedAgo)}`;
     case "quiet":
-      return health.pairedAgo > LOG_KEEPS_MS
-        ? "no calls in 7 days"
-        : "no calls yet";
+      if (health.pairedAgo <= LOG_KEEPS_MS) return "no calls yet";
+      return chip ? "no calls" : "no calls in 7 days";
     case "healthy":
-      if (where === "chip" || health.callsPerMinute === undefined) {
+      if (where !== "list" || health.callsPerMinute === undefined) {
         return KIND_LABEL[kind];
       }
       return `${perMinute(health.callsPerMinute)}/min · ${KIND_LABEL[kind]}`;

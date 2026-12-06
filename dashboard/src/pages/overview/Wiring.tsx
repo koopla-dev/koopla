@@ -68,7 +68,7 @@ const pct = (v: number, of: number) => `${String((v / of) * 100)}%`;
 export function Wiring({ views, selected, onSelect, hub, now }: WiringProps) {
   const placed = placeChips(views);
   const chipName = (v: AppView) =>
-    `${v.id}, ${shortText(v.health, v.app.transport.kind, "chip")}`;
+    `${v.id}, ${shortText(v.health, v.app.transport.kind, "label")}`;
   return (
     <div className="wire-host">
       <div className="relative hidden aspect-wiring rounded-12 bg-bg-inset wire-dots wire-wide:block">
@@ -136,7 +136,7 @@ export function Wiring({ views, selected, onSelect, hub, now }: WiringProps) {
                     {v.id}
                   </span>{" "}
                   <span
-                    className={`truncate font-mono wire-chip-sub ${failing ? "text-status-danger" : "text-text-muted"}`}
+                    className={`font-mono wire-chip-sub whitespace-nowrap ${failing ? "text-status-danger" : "text-text-muted"}`}
                   >
                     {shortText(v.health, v.app.transport.kind, "chip")}
                   </span>
@@ -166,7 +166,7 @@ export function Wiring({ views, selected, onSelect, hub, now }: WiringProps) {
                 {v.id}
               </span>{" "}
               <span
-                className={`font-mono text-12 ${v.health.state === "failing" ? "text-status-danger" : "text-text-muted"}`}
+                className={`shrink-0 font-mono text-12 whitespace-nowrap ${v.health.state === "failing" ? "text-status-danger" : "text-text-muted"}`}
               >
                 {shortText(v.health, v.app.transport.kind, "chip")}
               </span>

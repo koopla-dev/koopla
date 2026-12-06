@@ -10,6 +10,7 @@ import { ApiError } from "../../api/errors.js";
 import { count, perMinute } from "../../features/apps/format.js";
 import { groupApps } from "../../features/apps/groups.js";
 import { useAppsView, type AppView } from "../../features/apps/view.js";
+import { NoApps } from "../../features/pairing/NoApps.js";
 import { PairingPanel } from "../../features/pairing/PairingPanel.js";
 import { LoadError, LoadingRows } from "../../ui/LoadStates.js";
 import { AppList } from "./AppList.js";
@@ -106,20 +107,9 @@ export function AppsPage() {
     ) : (
       <LoadingRows label="Loading apps" />
     );
-  } else if (views.length === 0 && !pairOpen) {
-    content = (
-      <section className="flex flex-col gap-16 rounded-16 bg-bg-surface p-22">
-        <div>
-          <h2 className="m-0 text-15 font-semibold">No apps yet</h2>
-          <p className="m-0 mt-6 text-13 text-text-muted">
-            Pair your first app: create a code, then run{" "}
-            <code className="font-mono">koopla pair</code> in the app&apos;s
-            folder.
-          </p>
-        </div>
-        <PairingPanel />
-      </section>
-    );
+  } else if (views.length === 0) {
+    // The pairing card is already open: no filters, views or "Pair an app".
+    content = <NoApps />;
   } else if (views.length > 0) {
     content = (
       <div className="grid grid-cols-1 gap-14 wide:grid-cols-apps">
@@ -170,7 +160,10 @@ export function AppsPage() {
           >
             Apps
           </h1>
-          {views && (
+          {views?.length === 0 && (
+            <p className="m-0 mt-4 text-13 text-text-muted">0 apps</p>
+          )}
+          {views !== undefined && views.length > 0 && (
             <Figures
               views={views}
               status={search.status}
@@ -181,52 +174,54 @@ export function AppsPage() {
             />
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-10">
-          <button
-            ref={pairButton}
-            type="button"
-            aria-expanded={pairOpen}
-            aria-controls={pairId}
-            onClick={() => {
-              setSearch({ pair: pairOpen ? undefined : true }, false);
-            }}
-            className="focus-ring flex h-field items-center rounded-10 border border-border-control px-14 text-13 text-text-secondary hover:border-border-hover hover:text-text-primary"
-          >
-            Pair an app
-          </button>
-          <div
-            role="tablist"
-            aria-label="View"
-            className="flex gap-2 rounded-11 border border-border-default bg-bg-surface p-4"
-          >
-            {VIEWS.map((v) => {
-              const on = v.view === view;
-              return (
-                <button
-                  key={v.view}
-                  id={`${tabsId}-${v.view}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  aria-controls={`${tabsId}-panel`}
-                  tabIndex={on ? 0 : -1}
-                  onKeyDown={onTabKey}
-                  onClick={() => {
-                    setSearch(
-                      { view: v.view === "table" ? "table" : undefined },
-                      false,
-                    );
-                  }}
-                  className={`focus-ring rounded-8 px-14 py-8 text-13 transition-colors duration-200 ${on ? "bg-accent-default text-text-on-accent" : "text-text-muted hover:text-text-primary"}`}
-                >
-                  {v.label}
-                </button>
-              );
-            })}
+        {views?.length !== 0 && (
+          <div className="flex flex-wrap items-center gap-10">
+            <button
+              ref={pairButton}
+              type="button"
+              aria-expanded={pairOpen}
+              aria-controls={pairId}
+              onClick={() => {
+                setSearch({ pair: pairOpen ? undefined : true }, false);
+              }}
+              className="focus-ring flex h-field items-center rounded-10 border border-border-control px-14 text-13 text-text-secondary hover:border-border-hover hover:text-text-primary"
+            >
+              Pair an app
+            </button>
+            <div
+              role="tablist"
+              aria-label="View"
+              className="flex gap-2 rounded-11 border border-border-default bg-bg-surface p-4"
+            >
+              {VIEWS.map((v) => {
+                const on = v.view === view;
+                return (
+                  <button
+                    key={v.view}
+                    id={`${tabsId}-${v.view}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    aria-controls={`${tabsId}-panel`}
+                    tabIndex={on ? 0 : -1}
+                    onKeyDown={onTabKey}
+                    onClick={() => {
+                      setSearch(
+                        { view: v.view === "table" ? "table" : undefined },
+                        false,
+                      );
+                    }}
+                    className={`focus-ring rounded-8 px-14 py-8 text-13 transition-colors duration-200 ${on ? "bg-accent-default text-text-on-accent" : "text-text-muted hover:text-text-primary"}`}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </div>
-      {pairOpen && (
+      {pairOpen && views?.length !== 0 && (
         <PairingPanel
           id={pairId}
           headingRef={pairHeading}
@@ -311,7 +306,7 @@ function Figures({
           "failing",
           failing,
           "text-status-danger",
-          "calls failing",
+          "failing",
         )}
       {status === "problems" &&
         button(

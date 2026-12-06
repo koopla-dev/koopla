@@ -4,7 +4,7 @@ import { ApiError } from "../../api/errors.js";
 import { clusters, groupApps, groupKey } from "../../features/apps/groups.js";
 import { plural } from "../../features/apps/format.js";
 import { useAppsView, type AppView } from "../../features/apps/view.js";
-import { PairingPanel } from "../../features/pairing/PairingPanel.js";
+import { NoApps } from "../../features/pairing/NoApps.js";
 import { useHubName } from "../../live/live.js";
 import { LoadError, LoadingRows } from "../../ui/LoadStates.js";
 import { PageHeader } from "../../ui/PageHeader.js";
@@ -84,23 +84,6 @@ function problemTitle(error: Error): string {
   return error instanceof ApiError
     ? (error.problem?.title ?? error.message)
     : error.message;
-}
-
-/** 0 apps (spec §2c): one card with the pairing panel. */
-function NoApps() {
-  return (
-    <section className="flex flex-col gap-16 rounded-16 bg-bg-surface p-22">
-      <div>
-        <h2 className="m-0 text-15 font-semibold">No apps yet</h2>
-        <p className="m-0 mt-6 text-13 text-text-muted">
-          Pair your first app: create a code, then run{" "}
-          <code className="font-mono">koopla pair</code> in the app&apos;s
-          folder.
-        </p>
-      </div>
-      <PairingPanel />
-    </section>
-  );
 }
 
 /**

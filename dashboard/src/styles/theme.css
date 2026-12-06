@@ -44,6 +44,7 @@
   --width-col-calls: 76px;
   --width-col-spark: 128px; /* --width-spark plus the 18px end padding */
   --max-height-group-list: 380px; /* OverviewScale.dc.html group panel list; spec §2b */
+  --min-width-name: 50%; /* a group panel row's name keeps half the row (BORG-404 design review) */
   --size-mark: 7px; /* AppsTable.dc.html list and table dots */
   --size-mark-square: 8px; /* OverviewScale.dc.html group panel dots */
   --size-badge: 24px; /* OverviewScale.dc.html Needs attention badge */

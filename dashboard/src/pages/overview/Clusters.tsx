@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import {
   ago,
+  count,
   duration,
   perMinute,
   plural,
@@ -65,12 +66,21 @@ const pct = (v: number, of: number) => `${String((v / of) * 100)}%`;
 /** "budget failing · old-crm offline", or "12 apps, all healthy". */
 function noteOf(c: Cluster): string {
   const bad = c.apps.filter((v) => v.health.needsAttention);
-  if (bad.length === 0) return `${String(c.apps.length)} apps, all healthy`;
+  if (bad.length === 0) return `${plural(c.apps.length, "app")}, all healthy`;
   return bad
     .map(
       (v) => `${v.id} ${v.health.state === "failing" ? "failing" : "offline"}`,
     )
     .join(" · ");
+}
+
+/**
+ * The name a cluster shows: "Other" without its "(4 groups)", which the
+ * calls per minute would cut (BORG-404 design review). The group panel's
+ * heading and the accessible name keep it.
+ */
+function shortName(c: Cluster): string {
+  return c.key === OTHER ? "Other" : c.name;
 }
 
 /**
@@ -183,7 +193,7 @@ export function Clusters({
                   }}
                   className="min-w-0 truncate wire-cluster-hit text-left wire-cluster-name font-semibold"
                 >
-                  {c.name}
+                  {shortName(c)}
                 </button>
                 <span
                   aria-hidden="true"
@@ -264,11 +274,13 @@ export function GroupPanel({
     width: `${String((n / total) * 100)}%`,
     minWidth: n > 0 ? "2px" : 0,
   });
+  // The parts don't overlap, so they add up to the bar: online is healthy,
+  // as the canvas's nOk (BORG-404 design review).
   const summary = [
     plural(total, "app"),
-    ok + cluster.failing > 0 && `${String(ok + cluster.failing)} online`,
-    cluster.failing > 0 && `${plural(cluster.failing, "call")} failing`,
-    cluster.offline > 0 && `${String(cluster.offline)} offline`,
+    ok > 0 && `${count(ok)} online`,
+    cluster.failing > 0 && `${count(cluster.failing)} failing`,
+    cluster.offline > 0 && `${count(cluster.offline)} offline`,
   ].filter(Boolean);
   return (
     <section
@@ -327,14 +339,15 @@ export function GroupPanel({
                 />
                 <span
                   title={v.id}
-                  className="min-w-0 grow truncate text-13-5 text-text-primary"
+                  className="min-w-name grow truncate text-13-5 text-text-primary"
                 >
                   {v.id}
                 </span>
-                {/* The note gives way first, so the name stays readable. */}
+                {/* The note gives way first: the name keeps at least half
+                    the row (BORG-404 design review). */}
                 <span
                   title={noteText}
-                  className={`min-w-0 shrink-3 truncate text-12 ${v.health.state === "failing" ? "text-status-danger" : "text-text-subtle"}`}
+                  className={`min-w-0 truncate text-12 ${v.health.state === "failing" ? "text-status-danger" : "text-text-subtle"}`}
                 >
                   {noteText}
                 </span>

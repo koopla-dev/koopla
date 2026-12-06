@@ -192,7 +192,6 @@ function OneThing({ view, now }: { view: AppView; now: number }) {
             Last seen {hoursMinutes(Date.parse(app.presence.lastSeenAt))}. Calls
             to it wait in the retry queue.
           </Text>
-          <BoxLink to={app.app}>Open in Apps →</BoxLink>
         </Box>
       );
     case "failing": {
@@ -285,16 +284,4 @@ function Title({
 
 function Text({ children }: { children: ReactNode }) {
   return <p className="m-0 mt-6 text-12-5 text-text-muted">{children}</p>;
-}
-
-function BoxLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link
-      to="/apps/$id"
-      params={{ id: to }}
-      className="focus-ring mt-8 inline-block rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
-    >
-      {children}
-    </Link>
-  );
 }
