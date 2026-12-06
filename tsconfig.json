@@ -4,6 +4,7 @@
   "references": [
     { "path": "sdk-js" },
     { "path": "cli" },
-    { "path": "dashboard" }
+    { "path": "dashboard" },
+    { "path": "design" }
   ]
 }
