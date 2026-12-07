@@ -42,7 +42,7 @@ func TestGoldenAccess(t *testing.T) {
 			return post("/api/v1/pairing-codes", `{"scopes":["events:publish","actions:call:notes","events:publish"]}`).as(e.operator)
 		}},
 		{"pairing-code-scope-invalid", "Problem", func(_ *testing.T, e *env) request {
-			return post("/api/v1/pairing-codes", `{"scopes":["actions:serve","contracts:check"]}`).as(e.operator)
+			return post("/api/v1/pairing-codes", `{"scopes":["actions:serve","events:subscribe:shop"]}`).as(e.operator)
 		}},
 		{"pairing-code-scope-unknown-app", "Problem", func(_ *testing.T, e *env) request {
 			return post("/api/v1/pairing-codes", `{"scopes":["actions:call:nope"]}`).as(e.operator)
@@ -119,6 +119,8 @@ func TestGoldenAccess(t *testing.T) {
 			if rec := e.do(post("/api/v1/apps/notes/heartbeat", "").as(shop.Secret)); rec.Code != http.StatusNoContent {
 				t.Fatalf("heartbeat: %d %s", rec.Code, rec.Body)
 			}
+			e.clock.Advance(time.Minute)
+			e.createCIToken(t, "invoicer")
 			return get("/api/v1/tokens").as(e.operator)
 		}},
 		{"tokens-empty", "TokenList", func(_ *testing.T, e *env) request {
@@ -193,11 +195,13 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 		post("/api/v1/pairing-codes", `{}`),
 		get("/api/v1/pairing-codes/" + codeID),
 		get("/api/v1/tokens"),
+		post("/api/v1/tokens", `{"kind":"ci","app":"notes"}`),
 		del("/api/v1/tokens/tok_0000000000000000"),
 		{method: http.MethodPost, path: "/api/v1/session"},
 	}
 	others := []request{
 		post("/api/v1/manifests", notes),
+		post("/api/v1/manifests/check", notes),
 		post("/api/v1/apps/notes/heartbeat", ""),
 		get("/api/v1/call-keys"),
 		{method: http.MethodDelete, path: "/api/v1/session"},
@@ -222,9 +226,9 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 			t.Errorf("%s %s with an app token: %d %s, want 403 forbidden", r.method, r.path, rec.Code, rec.Body)
 		}
 	}
-	// The app's own writes, and reading the hub's call keys, work with its
-	// token.
-	for _, r := range others[:3] {
+	// The app's own writes, its check, and reading the hub's call keys,
+	// work with its token.
+	for _, r := range others[:4] {
 		if rec := e.do(r.as(app)); rec.Code >= 300 {
 			t.Errorf("%s %s with the app's token: %d %s", r.method, r.path, rec.Code, rec.Body)
 		}

@@ -4,7 +4,19 @@ Content-Type: application/json
 {
   "tokens": [
     {
+      "id": "tok_e48d939f60d90eb5",
+      "kind": "ci",
+      "app": "invoicer",
+      "prefix": "kpl_ci_1023",
+      "scopes": [
+        "contracts:check"
+      ],
+      "createdAt": "2026-12-06T15:24:15.091Z",
+      "lastUsedAt": null
+    },
+    {
       "id": "tok_18d8d609947c6b82",
+      "kind": "app",
       "app": "invoicer",
       "prefix": "kpl_live_a4bd",
       "scopes": [
@@ -17,6 +29,7 @@ Content-Type: application/json
     },
     {
       "id": "tok_aae89fc0f03e2959",
+      "kind": "app",
       "app": "notes",
       "prefix": "kpl_live_6cc1",
       "scopes": [

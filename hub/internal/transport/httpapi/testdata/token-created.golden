@@ -1,0 +1,17 @@
+201 Created
+Content-Type: application/json
+
+{
+  "secret": "kpl_ci_f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485",
+  "token": {
+    "id": "tok_f0a0278e4372459c",
+    "kind": "ci",
+    "app": "budget",
+    "prefix": "kpl_ci_f13e",
+    "scopes": [
+      "contracts:check"
+    ],
+    "createdAt": "2026-12-06T15:24:15.091Z",
+    "lastUsedAt": null
+  }
+}

@@ -1,0 +1,131 @@
+200 OK
+Content-Type: application/json
+
+{
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "name": "hub.local"
+  },
+  "live": {
+    "app": "budget",
+    "version": "3.0.2",
+    "digest": "sha256:8312453244af0522398a7fe40d78c9bd50d6256fd43d1954d92df04e54ebddf0",
+    "publishedAt": "2026-12-06T15:20:15.091Z",
+    "actions": 2,
+    "events": 0
+  },
+  "publish": "new",
+  "nextVersion": "4.0.0",
+  "using": 2,
+  "report": {
+    "breaking": true,
+    "affected": [
+      "expenses-to-budget",
+      "invoice-to-budget"
+    ],
+    "findings": [
+      {
+        "code": "type_changed",
+        "effect": "breaking",
+        "at": "/actions/add_row/input",
+        "path": [
+          "amount"
+        ],
+        "reason": "number → string",
+        "rules": [
+          {
+            "rule": "invoice-to-budget",
+            "fields": [
+              "amount"
+            ]
+          }
+        ]
+      },
+      {
+        "code": "required_added",
+        "effect": "breaking",
+        "at": "/actions/add_row/input",
+        "path": [
+          "category"
+        ],
+        "reason": "now required",
+        "rules": [
+          {
+            "rule": "expenses-to-budget",
+            "fields": []
+          },
+          {
+            "rule": "invoice-to-budget",
+            "fields": []
+          }
+        ]
+      },
+      {
+        "code": "field_removed",
+        "effect": "breaking",
+        "at": "/actions/add_row/input",
+        "path": [
+          "currency"
+        ],
+        "reason": "removed",
+        "rules": [
+          {
+            "rule": "expenses-to-budget",
+            "fields": [
+              "currency"
+            ]
+          }
+        ]
+      },
+      {
+        "code": "type_changed",
+        "effect": "breaking",
+        "at": "/actions/sync_row/input",
+        "path": [
+          "rowId"
+        ],
+        "reason": "string → integer",
+        "rules": []
+      },
+      {
+        "code": "field_added",
+        "effect": "safe",
+        "at": "/actions/sync_row/output",
+        "path": [
+          "rows"
+        ],
+        "reason": "added",
+        "rules": []
+      },
+      {
+        "code": "field_added",
+        "effect": "safe",
+        "at": "/actions/sync_row/output",
+        "path": [
+          "syncedAt"
+        ],
+        "reason": "added",
+        "rules": []
+      }
+    ]
+  },
+  "rules": [
+    {
+      "rule": "expenses-to-budget",
+      "on": "expenses.expense.approved",
+      "call": "budget.add_row",
+      "map": {
+        "currency": "$.currency"
+      }
+    },
+    {
+      "rule": "invoice-to-budget",
+      "on": "invoicer.invoice.paid",
+      "call": "budget.add_row",
+      "map": {
+        "amount": "$.amount"
+      }
+    }
+  ]
+}

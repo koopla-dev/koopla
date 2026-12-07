@@ -58,6 +58,7 @@ const (
 	"rules": [{"rule": "invoice-to-budget", "on": "invoicer.invoice.paid", "call": "budget.add_row", "map": {"amount": "$.total"}}]}`
 )
 
+//nolint:gosec // G101: a made-up CI token's listing, which holds no secret
 const okCIToken = `{"id": "tok_5d1c0b7e9a2f4c12", "kind": "ci", "app": "budget", "prefix": "kpl_ci_55f1",
 	"scopes": ["contracts:check"], "createdAt": "2026-12-07T10:21:40.502Z", "lastUsedAt": null}`
 

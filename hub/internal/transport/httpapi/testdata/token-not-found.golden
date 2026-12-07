@@ -5,6 +5,6 @@ Content-Type: application/problem+json
   "type": "https://koopla.dev/docs/errors/token-not-found",
   "title": "Token not found",
   "status": 404,
-  "detail": "No app token has the id \"tok_0000000000000000\".",
+  "detail": "No app or CI token has the id \"tok_0000000000000000\".",
   "code": "token_not_found"
 }

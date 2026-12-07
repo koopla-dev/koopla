@@ -6,7 +6,7 @@
  */
 export type Timestamp = string;
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid and webhook_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid, webhook_invalid and token_request_invalid. Each code is in README §9's table or ADR-0004 §1.
  *
  * @minItems 1
  */

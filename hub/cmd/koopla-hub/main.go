@@ -210,19 +210,20 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, now, rand.Reader, dispatcher.Notify),
-		Access:   access,
-		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
-		Rules:    core.NewRules(store, feed, now, rand.Reader),
-		Traffic:  core.NewTraffic(store, now),
-		EventLog: core.NewEventLog(store, now),
-		Audit:    core.NewAudit(store, feed, now, rand.Reader),
-		Feed:     feed,
-		Monitor:  monitor,
-		Name:     cfg.name,
-		Version:  version,
-		Log:      log,
-		Now:      now,
+		Registry:  core.NewRegistry(store, feed, now, rand.Reader, dispatcher.Notify),
+		Access:    access,
+		Contracts: core.NewContracts(store),
+		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
+		Rules:     core.NewRules(store, feed, now, rand.Reader),
+		Traffic:   core.NewTraffic(store, now),
+		EventLog:  core.NewEventLog(store, now),
+		Audit:     core.NewAudit(store, feed, now, rand.Reader),
+		Feed:      feed,
+		Monitor:   monitor,
+		Name:      cfg.name,
+		Version:   version,
+		Log:       log,
+		Now:       now,
 	}))
 	mux.Handle("/", dashboard.New(dashboard.Files()))
 

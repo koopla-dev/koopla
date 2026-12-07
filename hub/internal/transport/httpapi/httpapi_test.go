@@ -330,6 +330,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	handler := httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, c.Now, streamRandom(1), func() {}),
 		Access:    access,
+		Contracts: core.NewContracts(store),
 		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}, activity.Changed),
 		Rules:     core.NewRules(rulesStore, feed, c.Now, streamRandom(2)),
 		Traffic:   core.NewTraffic(store, c.Now),
