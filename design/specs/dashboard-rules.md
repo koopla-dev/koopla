@@ -190,15 +190,15 @@ As on the board, with padding `20`, the dashed WHEN card, the MAP card, the THEN
 
 **Line 2 changes with the rule's state.** The note goes on the side it's about:
 
-| State                                  | Card        | Note                                                                                          | Card border                     |
-| -------------------------------------- | ----------- | --------------------------------------------------------------------------------------------- | ------------------------------- |
-| Paused by a contract on the `call` app | THEN        | "invoicer v3.1.0 breaks it", in `status.danger`                                               | `status.danger` at `opacity.88` |
-| Paused by a contract on the `on` app   | WHEN        | "shop v2.0.0 breaks it", in `status.danger`                                                   | the same, still dashed          |
-| Failing                                | THEN        | "last call: {why}", from Events' failure words (`dashboard-events.md` §1), in `status.danger` | the same                        |
-| Retrying, the app offline              | THEN        | "invoicer is offline · retrying"                                                              | `border.tag`                    |
-| Retrying, the app online               | THEN        | "retrying the last call"                                                                      | `border.tag`                    |
-| Pinned (and running)                   | either side | "on invoicer · pinned to v3.0.2"                                                              | `border.tag`                    |
-| The app or event doesn't exist         | that side   | "shop has no event order.paid", or "no app shop", in `status.danger`                          | `status.danger` at `opacity.88` |
+| State                                  | Card        | Note                                                                                                    | Card border                     |
+| -------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Paused by a contract on the `call` app | THEN        | "invoicer v3.1.0 breaks it", in `status.danger`                                                         | `status.danger` at `opacity.88` |
+| Paused by a contract on the `on` app   | WHEN        | "shop v2.0.0 breaks it", in `status.danger`                                                             | the same, still dashed          |
+| Failing                                | THEN        | "last call: {why}", from Events' failure words (`dashboard-events.md` §1), in `status.danger`           | the same                        |
+| Retrying, the app offline              | THEN        | "invoicer is offline · retrying"                                                                        | `border.tag`                    |
+| Retrying, the app online               | THEN        | "retrying the last call"                                                                                | `border.tag`                    |
+| Pinned (and running)                   | either side | "on invoicer · pinned to v3.0.2"                                                                        | `border.tag`                    |
+| The app or event doesn't exist         | that side   | "no app shop" in `status.danger`. A missing event is named on Mapping, and in edit mode on the card too | `status.danger` at `opacity.88` |
 
 **The wires,** as on the board: `accent.fg`, marching, while the rule runs; `status.danger`, still, when failing; `border.hover`, still, while paused or for a draft. Under reduced motion they never march.
 
@@ -229,6 +229,7 @@ As on the board: TARGET FIELD, FROM EVENT, SAMPLE and TYPE, the row grid, and th
 
 - **Problems** at a row's field (`/map/{field}` from `check` or `run`, or `/input/{field}…`) show under the row, in its full width, as 12px `status.danger` lines: "✕ {message}", with the code in mono `text.subtle` after it. For example: "✕ The event has no field customer.emial · source_not_found". The row's grid gets `aria-describedby` to them.
 - **Problems not at a field** (`/map` for `field_required`, `/on`, `/call`, `/retry`) show above the table in the same style, and `/on` and `/call` also mark their card (§4.4).
+- **A problem at `/input` itself** (the input check's required fields, reported at the parent as ADR-0004 does) shows above the table only while no `/map…` problem exists. A failed or missing row leaves its field out of the input, so the input check then only repeats what the row already says. The page never reads a problem's message to find its field. Test run still lists it under step 4, and the edit bar counts only what Mapping shows.
 - **The note,** as on the board, becomes: "Expressions are JSONata over the event's payload. Values come from the event above. Every field is checked against both apps' contracts when the rule is deployed." The JSONata link goes to `https://docs.jsonata.org/`.
 
 ### 5.2 The event picker
@@ -299,7 +300,7 @@ At the bottom of the detail, sticky, with padding `12 20`, a `border.row` top ed
 - **Left:** 12.5px `text.muted`. "Not saved", "1 problem" or "3 problems" in `status.danger` (each a link to the first problem's field), or "Saving…".
 - **Right:** **Cancel** (secondary) and **Save draft** (the board's accent button, 34px). Save draft is disabled only while saving, or with nothing changed, or with a duplicate target field. It's allowed with problems: a draft can fail the check (ADR-0023 §2), and the bar says what `koopla rules apply` will refuse.
 - **Below the buttons,** one line in 12px `text.subtle`: "Saving keeps a draft on this hub. It runs nothing until it's in git."
-- **⌘S / Ctrl+S** saves while a field in the form has focus. It's a modifier shortcut, so WCAG 2.1.4 doesn't apply, and it's listed in the ⌘K palette's shortcuts.
+- **⌘S / Ctrl+S** saves while a field in the form has focus. It's a modifier shortcut, so WCAG 2.1.4 doesn't apply.
 
 ### 6.4 Saving
 
@@ -455,7 +456,7 @@ Shown while the rule is paused, between the header and the draft bar, with margi
 A disclosure under the panel's buttons (not a popover, so it can hold an error and a problem list), padding `12 0 0`, a `border.row` top edge:
 
 - **The app,** when both of the rule's apps have earlier versions: a segmented control, "Pin invoicer" / "Pin shop", defaulting to the app that broke it. Otherwise "Pin invoicer to" as text.
-- **Versions** as a radio group, legend "Version", newest first, without the current one (ADR-0023 §7): "v3.0.2 · published Dec 1 · last worked with this rule" for `good`, then "v3.0.1 · published Nov 20". The `good` version is chosen by default. After 6, the group scrolls inside a 220px box.
+- **Versions** as a radio group, legend "Version", highest version first, as the hub lists them, without the current one (ADR-0023 §7): "v3.0.2 · published Dec 1 · last worked with this rule" for `good`, then "v3.0.1 · published Nov 20". The `good` version is chosen by default. After 6, the group scrolls inside a 220px box.
 - **The note** (12.5px `text.muted`): "The rule runs against v3.0.2 while invoicer stays on v3.1.0. Unpin it once the rule works with the current version."
 - **Buttons:** **Pin to v3.0.2** (accent, its label follows the choice) and **Cancel**.
 - **Loading:** "Loading invoicer's versions…". **None stored:** "invoicer has no earlier version on this hub to pin to." and the Pin button is hidden.
@@ -533,7 +534,7 @@ Both switch to `ruleStatus` and the words in §1 in this PR (ADR-0023 §6), so a
   - **"View all 212"** links to `/rules`.
   - **The empty state** gains "+ New rule", linking to `/rules?new=1`.
 - **Rule lanes:**
-  - A paused lane draws its wire in `border.hover`, still, with a "paused" tag at the lane's end, and its rpm reads "paused".
+  - A paused lane draws its wire in `border.hover`, still, and its RUNS / MIN column reads "paused" as a tag.
   - A failing lane is unchanged. A retrying lane uses `text.muted`.
   - A lane's rule id links to `/rules?rule={id}`.
 - **An offline target** stays what it is today: a note from the app's health, not a rule status.
