@@ -1,0 +1,11 @@
+--- stdout
+budget@1.0.0 against hub.local, no rules use this app
+
+ok    budget isn't on hub.local yet, its first deploy adds it
+
+ok    Nothing to compare, 0.6s
+exit code 0, koopla.dev/docs/contracts
+--- stderr
+(nothing)
+
+[exit 0]

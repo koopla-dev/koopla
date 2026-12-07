@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "app": "budget",
+  "version": "1.0.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": null,
+  "publish": "new",
+  "next_version": null,
+  "rules": {
+    "using": 0,
+    "affected": []
+  },
+  "findings": [],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

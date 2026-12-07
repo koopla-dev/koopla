@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "command": "test",
+  "summary": "Check this app against its live contract",
+  "usage": "koopla test [flags]",
+  "args": [],
+  "flags": [
+    {
+      "flag": "--hub",
+      "type": "string",
+      "help": "The hub to check against, instead of KOOPLA_HUB or localhost"
+    },
+    {
+      "flag": "--format",
+      "type": "string",
+      "help": "github adds annotations to pull requests"
+    }
+  ],
+  "docs": "https://koopla.dev/docs/cli/test",
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

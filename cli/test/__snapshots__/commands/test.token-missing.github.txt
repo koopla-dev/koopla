@@ -1,0 +1,12 @@
+--- stdout
+::stop-commands::6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b
+::6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b::
+::error title=E-TOKEN-MISSING::No token to check budget with%0Atest sends koopla.json to the hub with this app's token or its CI token. Set KOOPLA_TOKEN in the environment or in .env.local.%0Ahttps://koopla.dev/docs/errors/token-missing
+--- stderr
+error No token to check budget with
+      why: test sends koopla.json to the hub with this app's token or its CI token. Set KOOPLA_TOKEN in the environment or in .env.local.
+      try: on your laptop, pair this app: npx koopla pair
+      try: in CI, store a CI token as the secret KOOPLA_TOKEN: https://koopla.dev/docs/contracts
+      code: E-TOKEN-MISSING  docs: https://koopla.dev/docs/errors/token-missing
+
+[exit 1]

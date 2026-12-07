@@ -1,0 +1,22 @@
+
+  {w}budget@3.1.0{/} {d}against hub.local · 2 rules use this app{/}
+
+{g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+
+  {r}✕{/} reconcile_quarterly_bank_statement_rows  input.amount  {d}number {/}→{d} string{/}    {r}br{/}
+{r}eaking{/}
+  {g}✓{/} reconcile_quarterly_bank_statement_rows  output        {d}matches{/}
+
+  {w}Rules this would break{/}
+  {r}✕{/} quarterly-bank-statements-to-budget-reconciliation  {d}maps $.amount{/} →
+                                                        {d}reconcile_quarterly_bank{/}
+{d}_statement_rows.amount{/}
+
+  {w}Two ways to fix it{/}
+  {d}1{/}  Keep the old fields and add the new ones beside them {d}(safe){/}
+  {d}2{/}  Release {w}4.0.0{/} and update the rules  {g}npx koopla rules apply{/}
+
+{r}✕{/} {r}1 breaking change{/}{d} · 1 passed · 0.6s{/}
+{d}exit code 1 · koopla.dev/docs/contracts{/}
+
+[exit 1]

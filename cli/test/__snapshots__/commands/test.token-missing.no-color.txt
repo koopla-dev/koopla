@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error No token to check budget with
+      why: test sends koopla.json to the hub with this app's token or its CI token. Set KOOPLA_TOKEN in the environment or in .env.local.
+      try: on your laptop, pair this app: npx koopla pair
+      try: in CI, store a CI token as the secret KOOPLA_TOKEN: https://koopla.dev/docs/contracts
+      code: E-TOKEN-MISSING  docs: https://koopla.dev/docs/errors/token-missing
+
+[exit 1]

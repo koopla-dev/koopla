@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--format github and --json can't be used together",
+    "why": "Each is a machine format, and a run prints one.",
+    "try": [
+      {
+        "label": "pull-request annotations",
+        "command": "koopla test --format github"
+      },
+      {
+        "label": "or JSON",
+        "command": "koopla test --json"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--format",
+    "value": "github"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

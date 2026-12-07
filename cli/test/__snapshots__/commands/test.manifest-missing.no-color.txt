@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error No koopla.json in this folder
+      why: test checks this app's koopla.json, so it runs in the app's root.
+      try: describe this app first: npx koopla init
+      try: in CI, set the step's working-directory to the app's folder
+      code: E-MANIFEST-MISSING  docs: https://koopla.dev/docs/errors/manifest-missing
+
+[exit 1]

@@ -45,6 +45,11 @@ import {
 } from "../../src/operator.js";
 import { AuditChainBrokenError } from "../../src/commands/audit/errors.js";
 import {
+  TokenInvalidError,
+  TokenMissingError,
+  TokenOtherAppError,
+} from "../../src/commands/test/errors.js";
+import {
   HubError,
   NotAHubError,
   PairingCodeExpiredError,
@@ -399,6 +404,13 @@ describe("the code catalogue (ADR-0006 §5)", () => {
       "hub.local",
       "UTC",
     ),
+    new TokenMissingError("budget"),
+    new TokenInvalidError("budget", {
+      kind: "malformed",
+      looks: "operator",
+      source: "env",
+    }),
+    new TokenOtherAppError("budget", "invoicer", "env_file"),
   ];
 
   it("has one error class per catalogued code", () => {

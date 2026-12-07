@@ -1,0 +1,17 @@
+
+  {w}budget@3.1.0{/} {d}against hub.local · 2 rules use this app{/}
+
+{g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+
+  {g}✓{/} add_row     input            {d}matches{/}
+  {y}!{/} add_row     output.currency  {d}removed{/}    {y}breaking{/}{d} · no rule uses it{/}
+  {g}✓{/} sync_row    input            {d}matches{/}
+  {g}✓{/} sync_row    output           {d}matches{/}
+
+{y}!{/} 1 breaking change needs a new major version  {d}3.1.0{/} → {d}4.0.0{/}
+    No rule uses it, but other apps may. Set version to 4.0.0 in koopla.json.
+
+{y}!{/} {y}1 breaking change, no rule uses it{/}{d} · 3 passed · 0.6s{/}
+{d}exit code 0 · koopla.dev/docs/contracts{/}
+
+[exit 0]

@@ -1,0 +1,25 @@
+--- stdout
+::stop-commands::6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b
+budget@3.1.0 against hub.local, 2 rules use this app
+
+ok    Compared with v3.0.2, live on hub.local
+
+fail  add_row    input.::error::x  number -> string    breaking
+ok    add_row    output            matches
+
+Rules this would break
+fail  invoice-to-budget   maps $.note ::warning file=x::owned -> add_row.::error::x
+
+Two ways to fix it
+1  Keep the old fields and add the new ones beside them (safe)
+2  Release 4.0.0 and update the rules  npx koopla rules apply
+
+fail  1 breaking change, 1 passed, 0.6s
+exit code 1, koopla.dev/docs/contracts
+::6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b::
+::error file=koopla.json,line=14,col=11,title=add_row input.%3A%3Aerror%3A%3Ax breaks 1 rule::number → string%0ARule invoice-to-budget maps $.note ::warning file=x::owned → add_row.::error::x.%0AKeep the old fields and add the new ones beside them, or release 4.0.0 and update the rules.
+::error title=E-RULES-INCOMPATIBLE::1 breaking change · 1 rule would break on hub.local%0Ahttps://koopla.dev/docs/errors/rules-incompatible
+--- stderr
+(nothing)
+
+[exit 1]

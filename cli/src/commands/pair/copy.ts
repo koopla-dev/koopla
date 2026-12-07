@@ -9,6 +9,7 @@ import {
   type Warning,
 } from "../../kit/index.js";
 import {
+  addressAdvice,
   hostOf,
   shortAddress,
   type AddressProblem,
@@ -40,34 +41,9 @@ export function hubHint(candidate: Candidate): string {
   }
 }
 
-const ADDRESS_ADVICE: Readonly<Record<AddressProblem, string>> = {
-  malformed: "use http:// or https://",
-  scheme: "use http:// or https://",
-  credentials: "use http:// or https://, with no user name or password",
-  query: "use http:// or https://, with no query",
-  fragment: "use http:// or https://, with no fragment",
-};
-
 /** Why a typed address isn't one (§5): "isn't a hub address · use http://…". */
 export function addressReason(problem: AddressProblem): Text {
-  return ["isn't a hub address", t.detail(ADDRESS_ADVICE[problem])];
-}
-
-/**
- * An address given by --hub or KOOPLA_HUB that isn't one (§5): the value in
- * the headline, the advice as the why.
- */
-export function badAddress(
-  name: string,
-  value: string,
-  problem: AddressProblem,
-): BadArgumentError {
-  return new BadArgumentError(
-    name,
-    [value, " isn't a hub address"],
-    "pair",
-    sentence(ADDRESS_ADVICE[problem]),
-  );
+  return ["isn't a hub address", t.detail(addressAdvice(problem))];
 }
 
 /**

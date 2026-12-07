@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error The hub refused koopla.json
+      why: It doesn't pass the hub's manifest check.
+      - /actions/add_row/input  must be an object schema
+      try: fix it, then: npx koopla test
+      code: E-MANIFEST-INVALID  docs: https://koopla.dev/docs/errors/manifest-invalid
+
+[exit 1]

@@ -1,0 +1,52 @@
+{
+  "ok": false,
+  "app": "budget",
+  "version": "3.0.2",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "conflict",
+  "next_version": null,
+  "rules": {
+    "using": 2,
+    "affected": []
+  },
+  "findings": [
+    {
+      "code": "field_added",
+      "effect": "safe",
+      "at": "/actions/add_row/output",
+      "path": [
+        "created"
+      ],
+      "reason": "added",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 29,
+        "column": 7
+      }
+    }
+  ],
+  "error": {
+    "code": "E-VERSION-CONFLICT",
+    "message": "hub.local already has budget@3.0.2, and it's different",
+    "why": "A published version can't change: the deploy would get version_conflict.",
+    "try": [
+      {
+        "label": "bump version in koopla.json, then",
+        "command": "koopla test"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/version-conflict",
+    "app": "budget",
+    "version": "3.0.2",
+    "next_version": null
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

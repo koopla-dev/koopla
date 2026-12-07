@@ -38,6 +38,8 @@ export type ManifestRead =
   | {
       readonly kind: "found";
       readonly document: JsonObject;
+      /** The file as read, for positions in it (ADR-0021 §7). */
+      readonly text: string;
       readonly format: Format;
     };
 
@@ -59,7 +61,7 @@ export async function readManifest(root: string): Promise<ManifestRead> {
   const problems = checkDocument(parsed);
   if (problems.length > 0 || !isObject(parsed))
     return { kind: "invalid", problems };
-  return { kind: "found", document: parsed, format: formatOf(text) };
+  return { kind: "found", document: parsed, text, format: formatOf(text) };
 }
 
 /**

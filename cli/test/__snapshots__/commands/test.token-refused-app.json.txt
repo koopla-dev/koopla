@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-TOKEN-INVALID",
+    "message": "The hub at http://localhost:7400 doesn't accept this token",
+    "why": "It may have been revoked. KOOPLA_TOKEN comes from .env.local.",
+    "try": [
+      {
+        "label": "pair again",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/token-invalid",
+    "hub": "http://localhost:7400",
+    "source": "env_file",
+    "token": "app"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

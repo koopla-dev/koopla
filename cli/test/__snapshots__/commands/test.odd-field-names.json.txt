@@ -1,0 +1,103 @@
+{
+  "ok": false,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "new",
+  "next_version": "4.0.0",
+  "rules": {
+    "using": 2,
+    "affected": [
+      {
+        "rule": "invoice-to-budget",
+        "on": "invoicer.invoice.paid",
+        "call": "budget.add_row",
+        "map": {
+          "unit.price": "$.lines[0].price"
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/add_row/input",
+      "path": [
+        "line items"
+      ],
+      "reason": "integer → number",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 17,
+        "column": 11
+      }
+    },
+    {
+      "code": "field_added",
+      "effect": "safe",
+      "at": "/actions/add_row/input",
+      "path": [
+        "say \"hi\""
+      ],
+      "reason": "added",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 20,
+        "column": 11
+      }
+    },
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/add_row/input",
+      "path": [
+        "unit.price"
+      ],
+      "reason": "string → number",
+      "rules": [
+        {
+          "rule": "invoice-to-budget",
+          "fields": [
+            "unit.price"
+          ]
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 14,
+        "column": 11
+      }
+    },
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/add_row/input",
+      "path": [
+        "金额"
+      ],
+      "reason": "number → string",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 23,
+        "column": 11
+      }
+    }
+  ],
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "3 breaking changes, 1 rule would break on hub.local",
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]
