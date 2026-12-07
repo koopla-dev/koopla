@@ -69,10 +69,6 @@
     {
       "at": "/group",
       "message": "must be at least 1 character"
-    },
-    {
-      "at": "/group",
-      "message": "must have no control characters and no white space at either end"
     }
   ],
   "group-leading-space.json": [

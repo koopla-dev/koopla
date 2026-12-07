@@ -513,3 +513,58 @@ describe("patternMessages", () => {
     ).toThrow('no pattern at "/properties/nope" in manifest.schema.json');
   });
 });
+
+// An empty value that breaks minLength shows only the length message: its
+// pattern failure at the same place would only repeat that it is empty
+// (BORG-456). A value with characters that breaks both shows both.
+describe("an empty value", () => {
+  it("shows only the length message for an empty group", () => {
+    expect(
+      problemsOf({
+        koopla: "0.1",
+        app: "forms",
+        version: "1.0.0",
+        group: "",
+        transport: { kind: "websocket" },
+      }),
+    ).toEqual([
+      { code: "schema", at: "/group", message: "must be at least 1 character" },
+    ]);
+  });
+
+  it.each([
+    ["", ["must NOT have fewer than 3 characters"]],
+    [
+      "A",
+      [
+        "must NOT have fewer than 3 characters",
+        'must match pattern "^[a-z]+$"',
+      ],
+    ],
+  ])("in an app's own schema: %j", (code, messages) => {
+    const result = checkManifest({
+      koopla: "0.1",
+      app: "forms",
+      version: "1.0.0",
+      transport: { kind: "websocket" },
+      actions: {
+        submit: {
+          input: {
+            type: "object",
+            properties: {
+              code: { type: "string", minLength: 3, pattern: "^[a-z]+$" },
+            },
+          },
+          output: true,
+        },
+      },
+    });
+    if (!result.ok) {
+      throw new Error("want a valid manifest");
+    }
+
+    expect(result.manifest.check(actionInput("submit"), { code })).toEqual(
+      messages.map((message) => ({ code: "schema", at: "/code", message })),
+    );
+  });
+});

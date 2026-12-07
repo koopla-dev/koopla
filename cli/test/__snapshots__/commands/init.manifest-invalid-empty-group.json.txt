@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-INVALID",
+    "message": "koopla.json isn't a valid manifest",
+    "why": "init only merges into a koopla.json it can read. Nothing was changed.",
+    "try": [
+      {
+        "label": "fix it and run init again",
+        "command": "koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-invalid",
+    "problems": [
+      {
+        "code": "schema",
+        "at": "/group",
+        "message": "must be at least 1 character"
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

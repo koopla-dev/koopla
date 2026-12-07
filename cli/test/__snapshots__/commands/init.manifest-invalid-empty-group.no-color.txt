@@ -1,0 +1,13 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Next.js 16  app router, TypeScript, pnpm
+--- stderr
+
+error koopla.json isn't a valid manifest
+      why: init only merges into a koopla.json it can read. Nothing was changed.
+      - /group  must be at least 1 character
+      try: fix it and run init again: npx koopla init
+      code: E-MANIFEST-INVALID  docs: https://koopla.dev/docs/errors/manifest-invalid
+
+[exit 1]
