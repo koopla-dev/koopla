@@ -9,6 +9,11 @@ export interface Order {
   currency: string;
   /** The id of the order.paid event, once the order is paid. */
   paidEvent?: string;
+  /**
+   * True while order.paid is being published, so a second Pay, such as a
+   * double-click, publishes nothing.
+   */
+  paying?: boolean;
 }
 
 /** The order the end-to-end test pays (ADR-0018 §3). Keep its id. */

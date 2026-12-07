@@ -13,9 +13,12 @@ export async function POST(
   if (order === undefined) {
     return new Response(`There is no order ${id}.`, { status: 404 });
   }
-  if (order.paidEvent !== undefined) {
+  // Paid, or being paid by an earlier press of Pay: publish nothing, so one
+  // order sends one event. The SDK's publish takes no idempotency key.
+  if (order.paidEvent !== undefined || order.paying === true) {
     return seeOther("/");
   }
+  order.paying = true;
   try {
     const receipt = await orderPaid.publish(orderPaidPayload(order));
     order.paidEvent = receipt.id;
@@ -33,6 +36,8 @@ export async function POST(
     return seeOther(
       `/?${new URLSearchParams({ failed: id, reason: error.code })}`,
     );
+  } finally {
+    order.paying = false;
   }
 }
 

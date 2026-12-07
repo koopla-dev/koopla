@@ -32,7 +32,7 @@ pnpm koopla init --dry-run --yes         # must show no change: koopla.json matc
 Change one of these and update `e2e/test/quickstart.test.ts` in the same PR (ADR-0018 §3):
 
 - The first order's id is `FIRST_ORDER` (`ord_1001`), and it starts unpaid.
-- `POST /orders/{id}/pay` answers `303` with `Location: /?paid=<order>&event=<evt id>` when the hub took the event, and `/?failed=<order>&reason=<KooplaErrorCode>` when it didn't. An unknown order is `404`. A paid order publishes nothing and goes back to `/`.
+- `POST /orders/{id}/pay` answers `303` with `Location: /?paid=<order>&event=<evt id>` when the hub took the event, and `/?failed=<order>&reason=<KooplaErrorCode>` when it didn't. An unknown order is `404`. A paid order, or one whose Pay is still publishing (a double-click), publishes nothing and goes back to `/`, so each order sends one event.
 - `GET /` answers `200` once the server is ready.
 - The payload holds `customer.email`, `total` and `currency`, which `../rules/invoice-on-order.yaml` maps.
 
