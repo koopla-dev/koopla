@@ -62,6 +62,8 @@ export default defineConfig(
   globalIgnores(["spec/src/types/"]),
   // Apps koopla init runs on in tests: their code is test data.
   globalIgnores(["cli/test/fixtures/apps/"]),
+  // What Next.js generates for the example shop.
+  globalIgnores(["examples/shop/.next/", "examples/shop/next-env.d.ts"]),
 
   eslint.configs.recommended,
   comments.recommended,
@@ -200,6 +202,14 @@ export default defineConfig(
       jsxA11y.flatConfigs.strict,
     ],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    // The example shop's pages get the dashboard's React rules (ADR-0018 §2).
+    files: ["examples/shop/**/*.tsx"],
+    extends: [
+      reactHooks.configs.flat["recommended-latest"],
+      jsxA11y.flatConfigs.strict,
+    ],
   },
   {
     // theme.js runs before the app, as a classic script (ADR-0008 §8).

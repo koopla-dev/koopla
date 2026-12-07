@@ -1,0 +1,277 @@
+// The quickstart in examples/README.md, end to end, on real processes: the
+// hub, the koopla CLI, the shop and the invoicer (ADR-0018 §4). Each step
+// names the README step it stands for. A PR that changes one changes the
+// other.
+import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { parseEnv } from "node:util";
+import type { EventDetail } from "@koopla/spec/types";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { Child } from "../src/child.ts";
+import { koopla } from "../src/cli.ts";
+import { childEnv } from "../src/env.ts";
+import { Hub } from "../src/hub.ts";
+import { examples } from "../src/paths.ts";
+import { freePort } from "../src/ports.ts";
+import { Run } from "../src/run.ts";
+import { until } from "../src/wait.ts";
+
+/** The shop's first test order (examples/shop/AGENTS.md). */
+const FIRST_ORDER = "ord_1001";
+const RULE = "invoice-on-order";
+
+const apps = ["invoicer", "shop"] as const;
+type AppName = (typeof apps)[number];
+
+/** Where each app serves the hub's calls (ADR-0011 §5). */
+const koopla_path: Record<AppName, string> = {
+  invoicer: "/koopla",
+  shop: "/api/koopla",
+};
+/** What answers 200 once each app is ready. */
+const ready_path: Record<AppName, string> = {
+  invoicer: "/invoices",
+  shop: "/",
+};
+
+const appStartMs = 30_000;
+const deliveryMs = 15_000;
+
+interface Invoice {
+  id: string;
+  status: string;
+  billTo: string;
+  amount: number;
+  currency: string;
+}
+
+describe("the quickstart", () => {
+  let run: Run;
+  let hub: Hub;
+  let broken = false;
+  const codes = {} as Record<AppName, string>;
+  const base = {} as Record<AppName, string>;
+  const tokens = {} as Record<AppName, string>;
+  const running = {} as Record<AppName, Child>;
+  let event = "";
+
+  beforeAll(async () => {
+    run = await Run.create();
+    for (const app of apps) {
+      base[app] = `http://127.0.0.1:${String(await freePort())}`;
+    }
+  });
+
+  afterAll(async () => {
+    await run.close();
+  });
+
+  // A step runs only when every step before it passed. When one fails, the
+  // log gets the last lines of each process and the step's CLI result.
+  beforeEach(({ skip, onTestFailed }) => {
+    if (broken) skip();
+    run.beginStep();
+    onTestFailed(() => {
+      broken = true;
+      console.error(run.report());
+    });
+  });
+
+  it("0. (koopla init) each committed koopla.json is what init writes from the code", async () => {
+    for (const app of apps) {
+      const init = run.cli(
+        await koopla(["init", "--dry-run", "--yes"], {
+          cwd: join(examples, app),
+        }),
+      );
+
+      expect(init.result).toMatchObject({ ok: true, app, changes: [] });
+    }
+  });
+
+  it("1. runs the hub", async () => {
+    hub = await Hub.start(run.dir);
+    run.track(hub.child);
+
+    expect(hub.operatorToken).toMatch(/^kpl_op_/);
+  });
+
+  it("2. creates a pairing code for each app", async () => {
+    for (const app of apps) {
+      codes[app] = await hub.createPairingCode();
+    }
+
+    expect(Object.values(codes)).toEqual([
+      expect.stringMatching(/^KPL-/),
+      expect.stringMatching(/^KPL-/),
+    ]);
+  });
+
+  it("3. pairs each app", async () => {
+    for (const app of apps) {
+      // A copy of koopla.json, so pair writes .env.local and .gitignore in
+      // the temporary folder, never in the repo (ADR-0018 §4).
+      const copy = join(run.dir, app);
+      await mkdir(copy);
+      await copyFile(
+        join(examples, app, "koopla.json"),
+        join(copy, "koopla.json"),
+      );
+
+      const pair = run.cli(
+        await koopla(["pair", "--hub", hub.url, "--code", codes[app]], {
+          cwd: copy,
+          env: { KOOPLA_APP_URL: `${base[app]}${koopla_path[app]}` },
+        }),
+      );
+
+      expect(pair.result).toMatchObject({ ok: true, app });
+      const env = parseEnv(await readFile(join(copy, ".env.local"), "utf8"));
+      expect(env["KOOPLA_TOKEN"]).toMatch(/^kpl_live_/);
+      tokens[app] = env["KOOPLA_TOKEN"] ?? "";
+    }
+  });
+
+  it("4. applies the rule", async () => {
+    const apply = run.cli(
+      await koopla(["rules", "apply", "../rules", "--hub", hub.url, "--yes"], {
+        cwd: join(examples, "shop"),
+        env: { KOOPLA_OPERATOR_TOKEN: hub.operatorToken },
+      }),
+    );
+
+    expect(apply.result).toMatchObject({
+      ok: true,
+      applied: true,
+      rules: [
+        {
+          rule: RULE,
+          change: "added",
+          from: "shop@2.4.1",
+          to: "invoicer@1.2.0",
+        },
+      ],
+    });
+    // TODO(BORG-411): also check the rules.applied audit entry, once the
+    // audit log has a read API.
+  });
+
+  it("5. starts both apps", async () => {
+    for (const app of apps) {
+      running[app] = run.track(
+        Child.start(app, "pnpm", ["start"], {
+          cwd: join(examples, app),
+          env: childEnv({
+            PORT: new URL(base[app]).port,
+            KOOPLA_HUB: hub.url,
+            KOOPLA_TOKEN: tokens[app],
+            KOOPLA_APP_URL: `${base[app]}${koopla_path[app]}`,
+          }),
+        }),
+      );
+    }
+
+    for (const app of apps) {
+      const status = await until(
+        `start the ${app}`,
+        appStartMs,
+        async () => {
+          const res = await fetch(`${base[app]}${ready_path[app]}`);
+          await res.body?.cancel();
+          return res.status === 200
+            ? { done: true, value: res.status }
+            : {
+                done: false,
+                seen: `GET ${ready_path[app]}: ${String(res.status)}`,
+              };
+        },
+        [running[app]],
+      );
+      expect(status).toBe(200);
+    }
+  });
+
+  it("6. pays a test order", async () => {
+    const res = await fetch(`${base.shop}/orders/${FIRST_ORDER}/pay`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "",
+      redirect: "manual",
+    });
+
+    expect(res.status).toBe(303);
+    const location = new URL(res.headers.get("Location") ?? "", base.shop);
+    expect(location.pathname).toBe("/");
+    expect(location.searchParams.get("paid")).toBe(FIRST_ORDER);
+    event = location.searchParams.get("event") ?? "";
+    expect(event).toMatch(/^evt_/);
+  });
+
+  it("7. watches it run: the invoicer bills the customer", async () => {
+    const { invoice, detail } = await until(
+      "watch it run",
+      deliveryMs,
+      async () => {
+        const res = await fetch(`${base.invoicer}/invoices`);
+        const { invoices } = (await res.json()) as { invoices: Invoice[] };
+        const detail = await hub.event(event);
+        const delivery = detail.deliveries.find((d) => d.rule === RULE);
+        const invoice = invoices[0];
+        if (invoice === undefined || delivery?.state !== "delivered") {
+          return {
+            done: false,
+            seen: `${String(invoices.length)} invoices; event ${detail.status}, delivery ${String(delivery?.state)}`,
+          };
+        }
+        return { done: true, value: { invoice, detail } };
+      },
+      [hub.child, running.shop, running.invoicer],
+    );
+
+    const payload = detail.payload as {
+      customer: { email: string };
+      total: number;
+      currency: string;
+    };
+    expect(invoice).toEqual({
+      id: expect.stringMatching(/^inv_/) as string,
+      status: "open",
+      billTo: payload.customer.email,
+      amount: payload.total,
+      currency: payload.currency,
+    });
+
+    // The hub's record of the event, which the Events page shows: the
+    // entry the test checks until the audit log has a read API (BORG-411).
+    expect(detail).toMatchObject<Partial<EventDetail>>({
+      id: event,
+      app: "shop",
+      event: "order.paid",
+      valid: true,
+      status: "delivered",
+    });
+    expect(detail.deliveries).toHaveLength(1);
+    const [delivery] = detail.deliveries;
+    expect(delivery).toMatchObject({
+      rule: RULE,
+      app: "invoicer",
+      action: "create_invoice",
+      state: "delivered",
+      input: {
+        billTo: payload.customer.email,
+        amount: payload.total,
+        currency: payload.currency,
+      },
+    });
+    // The invoicer's JSON-RPC answer, as the hub recorded it.
+    expect(delivery?.calls[0]).toMatchObject({
+      attempt: 1,
+      outcome: "ok",
+      response: { jsonrpc: "2.0", id: delivery?.call, result: invoice },
+    });
+    // Exactly one invoice: the order sent one event, and the call wasn't
+    // repeated.
+    const res = await fetch(`${base.invoicer}/invoices`);
+    expect(await res.json()).toEqual({ invoices: [invoice] });
+  });
+});

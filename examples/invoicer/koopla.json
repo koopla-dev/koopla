@@ -1,0 +1,63 @@
+{
+  "koopla": "0.1",
+  "app": "invoicer",
+  "version": "1.2.0",
+  "transport": {
+    "kind": "http",
+    "url": "http://localhost:3001/koopla"
+  },
+  "actions": {
+    "create_invoice": {
+      "description": "Create an invoice, or return the one this call already created",
+      "input": {
+        "type": "object",
+        "properties": {
+          "billTo": {
+            "type": "string",
+            "format": "email",
+            "description": "Who pays the invoice"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "An ISO 4217 code, such as EUR"
+          }
+        },
+        "required": ["billTo", "amount", "currency"]
+      },
+      "output": {
+        "$ref": "#/schemas/Invoice"
+      },
+      "idempotent": true
+    }
+  },
+  "events": {},
+  "schemas": {
+    "Invoice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "const": "open"
+        },
+        "billTo": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "status", "billTo", "amount", "currency"],
+      "description": "An invoice, as create_invoice returns it and GET /invoices lists it."
+    }
+  }
+}

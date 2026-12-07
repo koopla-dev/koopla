@@ -1,0 +1,43 @@
+# e2e/: guide for coding agents
+
+`@koopla/e2e`: the quickstart in [`examples/README.md`](../examples/README.md), end to end, on real processes. It starts the hub, pairs both example apps with the `koopla` CLI, applies the rule, starts the apps, pays an order in the shop, and checks the invoice and the hub's record of the event. AGPL like the rest of the root's tooling, private and never published. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides it; read §4 before you change a step.
+
+## Commands
+
+Run from the repo root.
+
+```sh
+make e2e                                 # builds the SDK, the CLI, the hub (no dashboard) and the shop, then runs the test
+pnpm --filter @koopla/e2e e2e            # only the test, once those are built
+pnpm exec eslint --max-warnings 0 e2e
+pnpm exec prettier --check e2e
+make check                               # before you push: includes make e2e
+```
+
+It has an `e2e` script and no `test` script, so `make test` (`pnpm -r test`) skips it. It runs on macOS and Linux. Windows isn't supported (ADR-0001 §5).
+
+## Layout
+
+| File                      | Job                                                                                       |
+| ------------------------- | ----------------------------------------------------------------------------------------- |
+| `test/quickstart.test.ts` | The steps, numbered as in ADR-0018 §4, each named after its quickstart step               |
+| `src/run.ts`              | One run: its temporary folder, its processes, the failure report and the clean-up         |
+| `src/child.ts`            | A long-running process in its own group: its output, and SIGTERM then SIGKILL after 5 s   |
+| `src/hub.ts`              | Starts `bin/koopla-hub`, reads the operator token from stderr, and the API calls it needs |
+| `src/cli.ts`              | Runs the `koopla` bin with `--json`                                                       |
+| `src/wait.ts`             | Polls every 100 ms until done, a timeout or a watched process exits                       |
+| `src/env.ts`              | A child's environment: the test's own without `KOOPLA_*`, plus the variables given        |
+| `src/ports.ts`            | A free loopback port                                                                      |
+| `src/paths.ts`            | The repo, the hub binary and the `koopla` bin                                             |
+
+## Boundaries
+
+- It imports only `@koopla/spec/types` from the repo. It reaches the hub, the CLI and the examples as processes or over HTTP, never through their code or the hub's database.
+- A run never writes into the repo: the hub's database and the copies `koopla pair` writes to live in a temporary folder, removed when the run ends. It never touches a developer's `.env.local`, and uses free ports, so it can run beside a developer's own hub and apps.
+- No step asks anything. Every answer is a flag, and `--json` fails a missing one with `E-NEEDS-ANSWER`.
+- When a step fails, the later steps are skipped, and the log gets the last 100 lines of each process and the failed step's CLI result. The hub's operator token appears there: it belongs to a throwaway database.
+- What it relies on in each example is listed in that example's `AGENTS.md`. `dashboard/e2e/run.ts` also starts a hub; if a third harness needs one, move it to one place through an update to ADR-0018.
+
+## Designs
+
+None.

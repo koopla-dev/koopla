@@ -10,3 +10,7 @@ design/source/canvas.json
 # snapshots are the CLI's output byte for byte, koopla.json files included.
 cli/test/fixtures/apps/
 cli/test/__snapshots__/
+
+# What Next.js generates for the example shop (examples/shop/.gitignore).
+examples/shop/.next/
+examples/shop/next-env.d.ts

@@ -1,0 +1,7 @@
+# koopla pair writes the app's token here. Never commit it.
+.env.local
+node_modules/
+# What Next.js generates
+.next/
+next-env.d.ts
+*.tsbuildinfo
