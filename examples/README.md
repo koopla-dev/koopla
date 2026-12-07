@@ -12,7 +12,7 @@ Everything in this folder is licensed under [MIT](LICENSE), so you can copy it i
 
 ## Quickstart
 
-It takes about five minutes. Every pull request runs these same steps in CI ([`e2e/`](../e2e/)), so they keep working.
+Once the repo is built, it takes about five minutes. Every pull request runs these same steps in CI ([`e2e/`](../e2e/)), so they keep working.
 
 ### Before you start
 
@@ -45,7 +45,7 @@ Each app's `koopla.json` is its contract, written from the code by `pnpm koopla 
 
 ### 3. Pair each app
 
-In the dashboard, open **Settings › Pairing and tokens** and create a pairing code. Then, in a second terminal:
+In the dashboard, open **Settings › Pairing and tokens** and create a pairing code. Then, in a second terminal at the repo root:
 
 ```sh
 cd examples/invoicer
@@ -74,7 +74,7 @@ The CLI checks the rule against both apps' contracts, shows what it will change 
 
 ### 5. Watch it run
 
-Start each app in its own terminal:
+From the repo root, start each app in its own terminal:
 
 ```sh
 cd examples/invoicer && pnpm dev    # http://localhost:3001

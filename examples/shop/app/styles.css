@@ -74,6 +74,13 @@ a {
   color: inherit;
 }
 
+/* On a narrow screen only the table scrolls sideways, never the page
+   (WCAG 1.4.10). position keeps the visually hidden labels inside it. */
+.orders {
+  position: relative;
+  overflow-x: auto;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -98,7 +105,10 @@ th {
   font-variant-numeric: tabular-nums;
 }
 
+/* Wide enough for "Paid · view event", so paying an order doesn't shift
+   the other columns. */
 .action {
+  width: 9em;
   text-align: right;
   white-space: nowrap;
 }

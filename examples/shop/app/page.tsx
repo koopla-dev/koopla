@@ -32,27 +32,29 @@ export default async function OrdersPage({
         </p>
       </header>
       <Outcome search={search} />
-      <table>
-        <caption className="visually-hidden">Test orders</caption>
-        <thead>
-          <tr>
-            <th scope="col">Order</th>
-            <th scope="col">Customer</th>
-            <th scope="col">Item</th>
-            <th scope="col" className="number">
-              Total
-            </th>
-            <th scope="col">
-              <span className="visually-hidden">Payment</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...orders.values()].map((order) => (
-            <OrderRow key={order.id} order={order} />
-          ))}
-        </tbody>
-      </table>
+      <div className="orders">
+        <table>
+          <caption className="visually-hidden">Test orders</caption>
+          <thead>
+            <tr>
+              <th scope="col">Order</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Item</th>
+              <th scope="col" className="number">
+                Total
+              </th>
+              <th scope="col" className="action">
+                <span className="visually-hidden">Payment</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...orders.values()].map((order) => (
+              <OrderRow key={order.id} order={order} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </main>
   );
 }
@@ -77,7 +79,10 @@ function OrderRow({ order }: { order: Order }): ReactNode {
             </button>
           </form>
         ) : (
-          <a href={eventUrl(order.paidEvent)}>Paid · view event</a>
+          <a href={eventUrl(order.paidEvent)}>
+            Paid · view event
+            <span className="visually-hidden"> for {order.id}</span>
+          </a>
         )}
       </td>
     </tr>
