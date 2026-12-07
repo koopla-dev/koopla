@@ -3,7 +3,7 @@
 
   {w}Replay on hub.local{/}{d} · with the rules as they ran{/}
 
-  budget.add_row    {d}3 calls · rule invoice-to-budget · failed{/}
+  budget.add_row    {d}3 calls · rule invoice-to-budget · schema mismatch{/}
 
   {d}3 to replay{/}
 

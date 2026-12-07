@@ -158,7 +158,12 @@ export interface Ui<FlagName extends string = string> {
     ending?: string,
   ): void;
   fields(entries: readonly (readonly [key: string, value: FieldValue])[]): void;
-  note(text: Text): void;
+  /**
+   * A closing hint. A link follows the words behind a separator when the
+   * line fits. Otherwise the words stay whole and the link goes on its own
+   * line at indent 2, with no separator (cli-replay.md §1).
+   */
+  note(text: Text, link?: string): void;
   /** A paragraph at indent 2, under the line before it. */
   aside(text: Text, options?: AsideOptions): void;
   blank(): void;
@@ -364,8 +369,8 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     fields(entries) {
       if (out.look) out.print(fieldsLines(entries, out.look));
     },
-    note(text) {
-      if (out.look) out.print(noteLines(text, out.look), true);
+    note(text, link) {
+      if (out.look) out.print(noteLines(text, out.look, link), true);
     },
     aside(text, asideOptions = {}) {
       if (out.look)

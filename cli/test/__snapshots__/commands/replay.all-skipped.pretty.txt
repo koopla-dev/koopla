@@ -5,7 +5,7 @@
     Its rule's map failed, so nothing was ever sent. Replay it with the current
     rules: {g}npx koopla replay --app budget --against current{/}
 
-{g}✓{/} Nothing to replay{d} · none of them can be replayed as asked{/}
+{g}✓{/} Nothing to replay{d} · it can't be replayed as asked{/}
 
 {d}Docs koopla.dev/docs/cli/replay · add --json for machine-readable output{/}
 

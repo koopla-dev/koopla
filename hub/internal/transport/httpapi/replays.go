@@ -93,6 +93,8 @@ type replayItemBody struct {
 	RuleSet    ruleSetMoveBody `json:"ruleSet"`
 	Reason     string          `json:"reason"`
 	Attempts   int             `json:"attempts"`
+	// Last is null when the call has no recorded attempt.
+	Last *attemptSummaryBody `json:"last"`
 	// Skip is null for a call the replay runs.
 	Skip *replaySkipBody `json:"skip"`
 }
@@ -169,7 +171,7 @@ func replayItems(items []domain.ReplayItem) []replayItemBody {
 		out[i] = replayItemBody{
 			Call: string(c.Call), Event: string(c.Event), ReceivedAt: timestamp(c.ReceivedAt), Rule: string(c.Rule),
 			App: string(c.App), Action: c.Action, RuleSet: ruleSetMoveBody{From: c.From, To: c.To},
-			Reason: string(c.Reason), Attempts: c.Attempts,
+			Reason: string(c.Reason), Attempts: c.Attempts, Last: attemptSummary(c.Last),
 		}
 		if c.Skip != nil {
 			out[i].Skip = &replaySkipBody{Code: string(c.Skip.Code)}

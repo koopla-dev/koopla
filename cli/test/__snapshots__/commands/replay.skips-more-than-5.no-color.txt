@@ -11,7 +11,7 @@ warn  17 calls can't be replayed with the rules as they ran
 
   Replay on hub.local, with the rules as they ran
 
-  budget.add_row    1 call, rule invoice-to-budget, failed
+  budget.add_row    1 call, rule invoice-to-budget, schema mismatch
 
   1 to replay, 17 skipped
 

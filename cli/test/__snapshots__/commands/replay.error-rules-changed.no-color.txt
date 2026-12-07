@@ -3,7 +3,7 @@ ok    Found 3 failed calls on hub.local  from 3 events, oldest 1 hour ago
 
   Replay on hub.local, with the current rules, revision 9
 
-  budget.add_row    3 calls, rule invoice-to-budget, revision 8 -> 9, failed
+  budget.add_row    3 calls, rule invoice-to-budget, revision 8 -> 9, schema mismatch
 
   3 to replay
 --- stderr

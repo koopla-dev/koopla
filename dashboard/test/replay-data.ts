@@ -122,6 +122,7 @@ export function item(patch: Partial<ReplayItem> = {}): ReplayItem {
     ruleSet: { from: 3, to: 3 },
     reason: "not_retryable",
     attempts: 1,
+    last: null,
     skip: null,
     ...patch,
   };

@@ -784,6 +784,10 @@ export interface ReplayItem {
    * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.
    */
   attempts: number;
+  /**
+   * The call's newest recorded attempt, or null when none was recorded. Its outcome words why the call failed.
+   */
+  last: AttemptSummary | null;
   skip: ReplaySkip | null;
 }
 /**

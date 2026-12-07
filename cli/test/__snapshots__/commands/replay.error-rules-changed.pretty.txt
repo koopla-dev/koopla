@@ -3,7 +3,7 @@
 
   {w}Replay on hub.local{/}{d} · with the current rules, revision 9{/}
 
-  budget.add_row    {d}3 calls · rule invoice-to-budget · revision 8{/} → {d}9 · failed{/}
+  budget.add_row    {d}3 calls · rule invoice-to-budget · revision 8{/} → {d}9 …{/}
 
   {d}3 to replay{/}
 

@@ -3,7 +3,7 @@ ok    Found 1 failed call on hub.local  from evt_01KC2D4F6H8J0K2M4N6P8Q0001
 
   Replay on hub.local, with the rules as they ran
 
-  budget.add_row    1 call, rule invoice-to-budget, failed
+  budget.add_row    1 call, rule invoice-to-budget, schema mismatch
 
   1 to replay
 

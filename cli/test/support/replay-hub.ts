@@ -49,6 +49,12 @@ export function item(i: number, more: Partial<ReplayItem> = {}): ReplayItem {
     ruleSet: { from: 8, to: 8 },
     reason: "not_retryable",
     attempts: 1,
+    last: {
+      attempt: 1,
+      outcome: "output_invalid",
+      startedAt: minutesAgo(120 - i * 10),
+      durationMs: 64,
+    },
     skip: null,
     ...more,
   };

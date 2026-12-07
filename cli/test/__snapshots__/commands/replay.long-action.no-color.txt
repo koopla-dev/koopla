@@ -3,8 +3,8 @@ ok    Found 2 failed calls on hub.local  from 2 events, oldest 1 hour ago
 
   Replay on hub.local, with the rules as they ran
 
-  accounts-receivable-ledger.record_customer_invoice_line  1 call, rule invoice-to-budget, failed
-  budget.add_row    1 call, rule invoice-to-budget, failed
+  accounts-receivable-ledger.record_customer_invoice_line  1 call, rule invoice-to-budget, schema mismatch
+  budget.add_row    1 call, rule invoice-to-budget, schema mismatch
 
   2 to replay
 

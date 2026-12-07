@@ -41,6 +41,8 @@ type candidate struct {
 	delivery domain.Delivery
 	// action is what the delivery's own rule calls.
 	action string
+	// last is the delivery's newest recorded attempt, nil when it has none.
+	last *domain.AttemptSummary
 }
 
 // selection is what a replay read: its candidates, oldest event first, the
@@ -267,7 +269,7 @@ func rerunAll(ctx context.Context, sel selection, against domain.Against, replay
 		}
 		item := domain.ReplayItem{
 			Call: d.Call, Event: d.Event, ReceivedAt: c.event.ReceivedAt, Rule: d.Rule, App: d.App, Action: c.action,
-			From: d.RuleSet, To: d.RuleSet, Reason: d.Reason, Attempts: d.Attempts, Skip: skip,
+			From: d.RuleSet, To: d.RuleSet, Reason: d.Reason, Attempts: d.Attempts, Last: c.last, Skip: skip,
 		}
 		if skip == nil && against == domain.AgainstCurrent {
 			item.App, item.Action, item.To = active.Rule.Call.App, active.Rule.Call.Action, next.RuleSet
@@ -296,7 +298,7 @@ func (r *Replays) read(ctx context.Context, req domain.ReplayRequest) (selection
 			}
 			for _, d := range ds {
 				if d.Call == t.delivery.Call {
-					out.candidates = append(out.candidates, candidate{event: e, delivery: d, action: t.delivery.Action})
+					out.candidates = append(out.candidates, candidate{event: e, delivery: d, action: t.delivery.Action, last: t.delivery.Last})
 				}
 			}
 		}

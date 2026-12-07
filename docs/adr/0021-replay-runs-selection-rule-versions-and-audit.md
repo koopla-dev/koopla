@@ -243,6 +243,7 @@ A plan and a start, as rules have (ADR-0010 §6). Starting never needs the plan,
       "app": "budget", "action": "add_row",        // what the replay calls
       "ruleSet": { "from": 8, "to": 8 },           // to differs only for current
       "reason": "not_retryable", "attempts": 1,
+      "last": { "attempt": 1, "outcome": "output_invalid", … },  // AttemptSummary, or null
       "skip": null                                 // or { "code": "map_failed", "problems": [ … ] }
     }
   ],
@@ -262,6 +263,7 @@ A plan and a start, as rules have (ADR-0010 §6). Starting never needs the plan,
 { "replay": { /* Replay */ }, "calls": [ /* ReplayItem, as in the plan */ ] }
 ```
 
+- **A plan's item carries `last`, the delivery's `AttemptSummary`,** as `DeliverySummary` does. `reason` alone says "not_retryable" or "attempts_exhausted"; the plan's why, which a person reads before saying yes, comes from `last.outcome` ("3 calls · rule invoice-to-budget · schema mismatch"). The read the selection already makes returns it.
 - **A failure's `last` is a `CallAttempt` without its `response`,** not an `AttemptSummary`: the CLI and the Audit page word it as the Events page does ("app error -32001 in 38 ms", "output breaks contract v3.1.0", "refused: app not found"), which needs its `errorCode`, `version` and `reason`. Up to 10 are read, so the cost is 10 reads by call id.
 - **`DeliverySummary` gains `replay`:** `null`, or `{ "id", "at", "actor", "against", "base" }`. The page needs nothing else for "Replayed by you", "✓ replayed" and "attempt 2 of 5" after a replay (`attempts − base`). Rows grow only when replayed.
 - **Problems:** `422 replay_invalid` with `problems`, for a body the schema refuses, as `rules_invalid` is for rules. `422 replay_too_large`. `409 nothing_to_replay`. `404 replay_not_found`. `409 rules_changed` is reused.

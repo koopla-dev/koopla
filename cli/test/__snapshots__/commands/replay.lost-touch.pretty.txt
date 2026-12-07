@@ -3,7 +3,7 @@
 
   {w}Replay on hub.local{/}{d} · with the rules as they ran{/}
 
-  budget.add_row    {d}3 calls · rule invoice-to-budget · failed{/}
+  budget.add_row    {d}3 calls · rule invoice-to-budget · schema mismatch{/}
 
   {d}3 to replay{/}
 
@@ -17,7 +17,7 @@
     They go on without this command. Follow them at
     {b}http://localhost:7400/events?app=budget{/}
 
-{d}Logged in the audit log as{/}
-{w}the operator{/}{d} · {/}{b}http://localhost:7400/audit?kind=replay{/}
+{d}Logged in the audit log as{/} {w}the operator{/}
+  {b}http://localhost:7400/audit?kind=replay{/}
 
 [exit 0]

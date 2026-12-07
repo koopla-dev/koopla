@@ -1226,6 +1226,7 @@
         "ruleSet",
         "reason",
         "attempts",
+        "last",
         "skip"
       ],
       "additionalProperties": false,
@@ -1274,6 +1275,17 @@
         },
         "attempts": {
           "$ref": "#/$defs/DeliverySummary/properties/attempts"
+        },
+        "last": {
+          "description": "The call's newest recorded attempt, or null when none was recorded. Its outcome words why the call failed.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AttemptSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "skip": {
           "oneOf": [

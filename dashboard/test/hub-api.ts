@@ -294,6 +294,7 @@ export class FakeEventsApi {
           },
           reason: d.reason,
           attempts: d.attempts,
+          last: d.last,
           skip:
             original && d.reason === "mapping_error"
               ? { code: "no_input" }

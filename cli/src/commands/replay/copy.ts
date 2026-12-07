@@ -183,7 +183,7 @@ export function nothingDetail(
   why:
     | { readonly kind: "filter"; readonly hub: string }
     | { readonly kind: "ids"; readonly ids: readonly string[] }
-    | { readonly kind: "skipped" }
+    | { readonly kind: "skipped"; readonly calls: number }
     | { readonly kind: "at-start" },
 ): string {
   switch (why.kind) {
@@ -196,7 +196,9 @@ export function nothingDetail(
         : `none of these ${String(why.ids.length)} ids has a failed call`;
     }
     case "skipped":
-      return "none of them can be replayed as asked";
+      return why.calls === 1
+        ? "it can't be replayed as asked"
+        : "none of them can be replayed as asked";
     case "at-start":
       return "these calls stopped failing after the plan";
   }
@@ -215,17 +217,14 @@ export function docsHint(): Text {
   ];
 }
 
-/** The audit line (§1): who it was logged as, and where to read it. */
-export function auditLine(hub: string): Text {
-  return [
-    t.detail("Logged in the audit log as"),
-    " ",
-    t.subject("the operator"),
-    // An empty detail puts the separator before the link.
-    t.detail(""),
-    t.link(`${hub}/audit?kind=replay`),
-  ];
-}
+/** The audit line (§1): who it was logged as. auditLink is where to read it. */
+export const AUDIT_LINE: Text = [
+  t.detail("Logged in the audit log as"),
+  " ",
+  t.subject("the operator"),
+];
+
+export const auditLink = (hub: string): string => `${hub}/audit?kind=replay`;
 
 /** The start line (§1). */
 export function startedText(id: string): Text {

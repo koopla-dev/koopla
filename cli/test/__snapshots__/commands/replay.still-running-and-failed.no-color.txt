@@ -3,7 +3,7 @@ ok    Found 4 failed calls on hub.local  from 4 events, oldest 1 hour ago
 
   Replay on hub.local, with the rules as they ran
 
-  budget.add_row    4 calls, rule invoice-to-budget, failed
+  budget.add_row    4 calls, rule invoice-to-budget, schema mismatch
 
   4 to replay
 

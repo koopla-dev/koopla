@@ -420,6 +420,7 @@ export class FakeHub {
           ruleSet: { from, to: original ? from : this.apps.rules.revision },
           reason: d.reason,
           attempts: d.attempts,
+          last: d.last,
           skip:
             this.replay.skips[d.call] ??
             (original && d.reason === "mapping_error"

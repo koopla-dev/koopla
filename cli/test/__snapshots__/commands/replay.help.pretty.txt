@@ -10,9 +10,8 @@
   {w}Options{/}
         --app <app>          {d}Only failed calls that involve this app{/}
         --rule <rule>        {d}Only failed calls for this rule{/}
-        --since <when>       {d}Events received from then: a time, or 30m, 2h, 3d{/}
-                             {d}ago{/}
-        --until <when>       {d}Events received before then{/}
+        --since <when>       {d}Events received since: a time, or 30m, 2h or 3d{/}
+        --until <when>       {d}Events received before: a time, or 30m, 2h or 3d{/}
         --all                {d}Every failed call on the hub{/}
         --against <rules>    {d}original (default): the rules as they ran. current:{/}
                              {d}the rules the hub runs now{/}

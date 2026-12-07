@@ -7,7 +7,7 @@
 
   {w}Replay on hub.local{/}{d} · with the current rules, revision 9{/}
 
-  budget.add_row    {d}3 calls · rule invoice-to-budget · revision 8{/} → {d}9 · failed{/}
+  budget.add_row    {d}3 calls · rule invoice-to-budget · revision 8{/} → {d}9 …{/}
 
   {d}3 to replay · 1 skipped{/}
 
@@ -16,7 +16,7 @@
 {g}✓{/} Started replay {w}rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S{/}  {d}3 calls{/}
 {g}✓{/} Delivered {w}3{/} of 3 calls in {w}0.5s{/}
 
-{d}Logged in the audit log as{/}
-{w}the operator{/}{d} · {/}{b}http://localhost:7400/audit?kind=replay{/}
+{d}Logged in the audit log as{/} {w}the operator{/}
+  {b}http://localhost:7400/audit?kind=replay{/}
 
 [exit 0]

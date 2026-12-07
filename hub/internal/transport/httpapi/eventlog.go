@@ -229,12 +229,18 @@ func deliverySummary(d domain.DeliverySummary) deliverySummaryBody {
 	if d.State == domain.DeliveryPending {
 		out.DueAt = timestamp(d.DueAt)
 	}
-	if l := d.Last; l != nil {
-		out.Last = &attemptSummaryBody{
-			Attempt: l.Attempt, Outcome: string(l.Outcome), StartedAt: timestamp(l.StartedAt), DurationMs: l.Duration.Milliseconds(),
-		}
-	}
+	out.Last = attemptSummary(d.Last)
 	return out
+}
+
+// attemptSummary is l's body, or nil before an attempt is recorded.
+func attemptSummary(l *domain.AttemptSummary) *attemptSummaryBody {
+	if l == nil {
+		return nil
+	}
+	return &attemptSummaryBody{
+		Attempt: l.Attempt, Outcome: string(l.Outcome), StartedAt: timestamp(l.StartedAt), DurationMs: l.Duration.Milliseconds(),
+	}
 }
 
 func eventDetail(d domain.EventDetail) eventDetailBody {

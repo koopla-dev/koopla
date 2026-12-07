@@ -6,7 +6,7 @@ warn  1 call can't be replayed with the rules as they ran
 
   Replay on hub.local, with the rules as they ran
 
-  budget.add_row    3 calls, rule invoice-to-budget, failed
+  budget.add_row    3 calls, rule invoice-to-budget, schema mismatch
 
   3 to replay, 1 skipped
 

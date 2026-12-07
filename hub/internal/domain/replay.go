@@ -302,6 +302,8 @@ type ReplayItem struct {
 	From, To int
 	Reason   FailReason
 	Attempts int
+	// Last is the call's newest recorded attempt, nil when it has none.
+	Last *AttemptSummary
 	// Skip is nil for a call the replay runs.
 	Skip *ReplaySkip
 }

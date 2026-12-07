@@ -45,7 +45,8 @@ import {
 import { ago } from "../rules/copy.js";
 import {
   againstWords,
-  auditLine,
+  AUDIT_LINE,
+  auditLink,
   confirmQuestion,
   deliveredText,
   docsHint,
@@ -103,12 +104,12 @@ const flags = {
   since: {
     type: "string",
     value: "<when>",
-    help: "Events received from then: a time, or 30m, 2h, 3d ago",
+    help: "Events received since: a time, or 30m, 2h or 3d",
   },
   until: {
     type: "string",
     value: "<when>",
-    help: "Events received before then",
+    help: "Events received before: a time, or 30m, 2h or 3d",
   },
   all: { type: "boolean", help: "Every failed call on the hub" },
   against: {
@@ -225,7 +226,9 @@ async function session(ctx: Context<Flags>) {
   if (toReplay.length === 0) {
     ui.next(fixes, { said: true });
     ui.blank();
-    ui.line("done", NOTHING, [nothingDetail({ kind: "skipped" })]);
+    ui.line("done", NOTHING, [
+      nothingDetail({ kind: "skipped", calls: plan.calls.length }),
+    ]);
     ui.note(docsHint());
     return done(result({}));
   }
@@ -301,7 +304,7 @@ async function session(ctx: Context<Flags>) {
   if (ctx.flags["no-wait"] === true) {
     ui.next([...fixes, ...changedFixes], { said: true });
     ui.aside(notWaiting(follow), { quiet: true });
-    ui.note(auditLine(hub));
+    ui.note(AUDIT_LINE, auditLink(hub));
     return done(startedResult());
   }
   const waited = await ui.step(
@@ -368,7 +371,7 @@ async function session(ctx: Context<Flags>) {
     );
   }
   ui.next([...fixes, ...changedFixes], { said: true });
-  ui.note(auditLine(hub));
+  ui.note(AUDIT_LINE, auditLink(hub));
   return done(startedResult(last));
 }
 
@@ -666,7 +669,9 @@ function planRows(
               ],
             ]
           : [];
-      const whys = [...new Set(group.map((c) => whyOf(c.reason, undefined)))];
+      const whys = [
+        ...new Set(group.map((c) => whyOf(c.reason, c.last?.outcome))),
+      ];
       return {
         cells: [
           action,

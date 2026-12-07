@@ -38,6 +38,12 @@ Location: /api/v1/replays/rpl_01M95Z7QJKEZQ7SSJWGK9R8SDR
       },
       "reason": "not_retryable",
       "attempts": 1,
+      "last": {
+        "attempt": 1,
+        "outcome": "timeout",
+        "startedAt": "2026-12-06T15:23:20.091Z",
+        "durationMs": 10000
+      },
       "skip": null
     }
   ]

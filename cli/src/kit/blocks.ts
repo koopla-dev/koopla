@@ -17,7 +17,7 @@ import {
   type Piece,
 } from "./render.js";
 import { ERROR_WORD, WORD_COLUMN } from "./symbols.js";
-import { itemsOf, type Span, type SymbolName, type Text } from "./text.js";
+import { itemsOf, t, type Span, type SymbolName, type Text } from "./text.js";
 
 export interface Row {
   readonly symbol?: SymbolName;
@@ -369,11 +369,21 @@ function valuePieces(value: Text, look: Look): Piece[] {
 }
 
 /** The closing hint: detail style, with commands in green. */
-export function noteLines(text: Text, look: Look): string[] {
-  return fit(
-    { lead: [], hang: 0, body: piecesOf(text, look, dim(look)) },
-    look,
-  );
+export function noteLines(text: Text, look: Look, link?: string): string[] {
+  const body = (more: Text = []): Piece[] =>
+    piecesOf([...itemsOf(text), ...itemsOf(more)], look, dim(look));
+  if (link === undefined) return fit({ lead: [], hang: 0, body: body() }, look);
+  // An empty detail puts the separator before the link.
+  const whole = body([t.detail(""), t.link(link)]);
+  if (look.width === null || widthOf(whole) <= look.width)
+    return [paintPieces(whole, look)];
+  return [
+    ...fit({ lead: [], hang: 0, body: body() }, look),
+    ...fit(
+      { lead: [piece("  ")], hang: 2, body: piecesOf(t.link(link), look) },
+      look,
+    ),
+  ];
 }
 
 /** ┃ Next  npx koopla dev, or a numbered list. */

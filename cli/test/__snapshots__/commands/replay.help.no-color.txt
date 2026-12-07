@@ -10,8 +10,8 @@
   Options
         --app <app>          Only failed calls that involve this app
         --rule <rule>        Only failed calls for this rule
-        --since <when>       Events received from then: a time, or 30m, 2h, 3d ago
-        --until <when>       Events received before then
+        --since <when>       Events received since: a time, or 30m, 2h or 3d
+        --until <when>       Events received before: a time, or 30m, 2h or 3d
         --all                Every failed call on the hub
         --against <rules>    original (default): the rules as they ran. current: the rules the hub runs now
         --no-wait            Start the replay, then exit without the result

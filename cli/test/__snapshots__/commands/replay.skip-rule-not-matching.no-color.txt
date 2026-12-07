@@ -6,7 +6,7 @@ warn  1 call can't be replayed: rule invoice-to-budget no longer listens for inv
 
   Replay on hub.local, with the current rules, revision 9
 
-  budget.add_row    3 calls, rule invoice-to-budget, revision 8 -> 9, failed
+  budget.add_row    3 calls, rule invoice-to-budget, revision 8 -> 9, schema mismatch
 
   3 to replay, 1 skipped
 

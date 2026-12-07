@@ -3,9 +3,9 @@ ok    Found 5 failed calls on hub.local  from 5 events, oldest 1 hour ago
 
   Replay on hub.local, with the rules as they ran
 
-  budget.add_row         3 calls, rules invoice-to-budget, refunds, failed
+  budget.add_row         3 calls, rules invoice-to-budget, refunds, schema mismatch
   crm.add_note           1 call, rule notes-to-crm, expired
-  mailer.send_receipt    1 call, rule receipt, failed
+  mailer.send_receipt    1 call, rule receipt, schema mismatch
 
   5 to replay
 
