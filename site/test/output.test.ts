@@ -148,5 +148,67 @@ describe("dist/", () => {
         landing?.querySelectorAll("[data-tabs] [data-tab-heading]"),
       ).toHaveLength(3);
     });
+
+    // Without JS the panels show in order at full length (spec §7.5): a
+    // panel never shrinks below its content to share the card's height.
+    it("keeps each code panel at its content height", () => {
+      const panels = [
+        ...(landing?.querySelectorAll("[data-tabs] [role=region]") ?? []),
+      ];
+      expect(panels).toHaveLength(3);
+      for (const panel of panels) {
+        expect(panel.classList).toContain("shrink-0");
+        expect(panel.classList).not.toContain("flex-1");
+      }
+    });
+  });
+
+  // The board's containers are content-box: 1200 px of content inside
+  // their padding (Main.dc.html .wrap).
+  describe("gives every padded container 1200 px of content", () => {
+    it.each(pages)("$name", ({ doc }) => {
+      const padded = [...doc.querySelectorAll(".max-w-page")].filter((e) =>
+        [...e.classList].some((c) => /^(md:)?px-/.test(c)),
+      );
+      expect(padded.length).toBeGreaterThan(0);
+      for (const container of padded) {
+        expect(container.classList, container.tagName).toContain("box-content");
+      }
+    });
+  });
+
+  // Below 760 px the docker command takes three lines with a two-space
+  // indent, so Copy keeps its place on the right at 390 px (spec §10); it
+  // always copies one line.
+  describe("the docker command", () => {
+    const landing = pages.find((p) => p.name === "/")?.doc;
+    const button = landing?.querySelector("[data-copy^='docker run']");
+    const code = button
+      ?.closest("[data-copy-box]")
+      ?.querySelector("[data-copy-source]");
+    const shown = (hidden: string) => {
+      const copy = code?.cloneNode(true);
+      if (!(copy instanceof Element)) return "";
+      for (const e of copy.querySelectorAll(hidden)) e.remove();
+      return copy.textContent;
+    };
+
+    it("copies one line", () => {
+      expect(button?.getAttribute("data-copy")).toBe(
+        "docker run -p 127.0.0.1:7400:7400 ghcr.io/koopla-dev/hub:0.1",
+      );
+    });
+
+    it("shows two lines from 760 px", () => {
+      expect(shown(".md\\:hidden")).toBe(
+        "docker run -p 127.0.0.1:7400:7400 \\\n    ghcr.io/koopla-dev/hub:0.1",
+      );
+    });
+
+    it("shows three lines below 760 px", () => {
+      expect(shown(".max-md\\:hidden")).toBe(
+        "docker run \\\n  -p 127.0.0.1:7400:7400 \\\n  ghcr.io/koopla-dev/hub:0.1",
+      );
+    });
   });
 });

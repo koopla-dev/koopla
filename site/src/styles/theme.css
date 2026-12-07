@@ -7,8 +7,10 @@
   /* Resets such as inset-0 and m-0. The one step not on the canvas. */
   --spacing-0: 0px;
 
-  /* Breakpoints: stacked below md, the graph from lg, the workflow's two
-   * panels side by side from xl (spec §3.1, §5.4, §7). */
+  /* Breakpoints: the docker command's Copy beside it from sm, stacked
+   * below md, the graph from lg, the workflow's two panels side by side
+   * from xl (spec §3.1, §5.4, §7, §10). */
+  --breakpoint-sm: 380px;
   --breakpoint-md: 760px;
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1200px;

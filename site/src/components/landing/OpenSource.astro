@@ -34,7 +34,10 @@ const folders = [
 ];
 ---
 
-<section id="open-source" class="mx-auto max-w-page px-20 pt-140 md:px-32">
+<section
+  id="open-source"
+  class="mx-auto box-content max-w-page px-20 pt-140 md:px-32"
+>
   <div class="grid grid-cols-1 items-start gap-56 lg:grid-cols-2">
     <div>
       <Eyebrow>Open source</Eyebrow>
@@ -48,7 +51,7 @@ const folders = [
       <div class="mt-28">
         <CopyCommand
           lines={DOCKER}
-          copy={DOCKER.join(" ")}
+          copy={DOCKER.flat().join(" ")}
           label="Copy the docker command"
           size="inline"
         />

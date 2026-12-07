@@ -12,8 +12,8 @@ export const HERO_TEXT =
 /** The hero's install command (spec §1, §4.1). */
 export const INSTALL = "npm i -D @koopla/cli";
 
-/** The Open source section's command, shown on two lines (spec §10). */
+/** The Open source section's command: two lines, three below 760 px (spec §10). */
 export const DOCKER = [
-  "docker run -p 127.0.0.1:7400:7400",
-  "ghcr.io/koopla-dev/hub:0.1",
+  ["docker run", "-p 127.0.0.1:7400:7400"],
+  ["ghcr.io/koopla-dev/hub:0.1"],
 ] as const;
