@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}More than 1000 failed calls match{/}
+    {d}A replay takes up to 1000 calls, so you can check what runs before it does.{/}
+
+    {w}Try{/}
+    {d}·{/} narrow it by app: {g}--app budget{/}
+    {d}·{/} by rule: {g}--rule invoice-to-budget{/}
+    {d}·{/} by time: {g}--since 3h --until 2h{/}
+
+  {d}E-REPLAY-TOO-LARGE · koopla.dev/docs/errors/replay-too-large{/}
+
+[exit 1]

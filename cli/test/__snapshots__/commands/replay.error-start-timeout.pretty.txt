@@ -1,0 +1,20 @@
+
+{g}✓{/} Found {w}3{/} failed calls on hub.local  {d}from 3 events · oldest 1 hour ago{/}
+
+  {w}Replay on hub.local{/}{d} · with the rules as they ran{/}
+
+  budget.add_row    {d}3 calls · rule invoice-to-budget · failed{/}
+
+  {d}3 to replay{/}
+
+{g}›{/} Replay 3 calls on hub.local? {d}(y/N){/} {g}yes{/}
+
+  {r}✕{/} {w}hub.local didn't answer in time{/}
+    {d}The replay may have started.{/}
+
+    {w}Try{/}
+    {d}·{/} run it again, it's safe: {g}npx koopla replay --app budget{/}
+
+  {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}
+
+[exit 3]

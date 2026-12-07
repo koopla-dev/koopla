@@ -1,0 +1,8 @@
+--- stdout
+(nothing)
+--- stderr
+error --since is later than --until
+      why: Nothing can arrive after 10:00 and before 08:00.
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

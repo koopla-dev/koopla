@@ -23,6 +23,11 @@ export interface Row {
   readonly symbol?: SymbolName;
   /** All but the last are padded to the block's widest, up to 32 cells. */
   readonly cells: readonly [Text, ...Text[]];
+  /**
+   * Dim details after the last cell, behind separators, dropped from the
+   * end with … when the line is too wide: the last cell always shows.
+   */
+  readonly more?: readonly Text[];
 }
 export interface PlanItem {
   readonly change: "added" | "changed" | "removed";
@@ -52,6 +57,8 @@ export interface WarningLine {
   readonly message: Text;
   /** Dim details after two spaces, such as where it was found. */
   readonly context?: readonly Text[];
+  /** Dim lines under it, before the fix, such as the ids it is about. */
+  readonly items?: readonly Text[];
 }
 
 /** A name column never grows past this; longer names break alignment. */
@@ -176,6 +183,9 @@ export function sectionLines(
       rows.map((row) => ({
         lead: row.symbol === undefined ? [] : leadPiece(row.symbol, look),
         cells: row.cells.map((cell) => piecesOf(cell, look)),
+        details: (row.more ?? []).map((more) =>
+          piecesOf(more, look, dim(look)),
+        ),
       })),
       at,
       SECTION_GAP,
@@ -211,8 +221,8 @@ export function warningLines(
   const at = look.pretty && under ? 2 : 0;
   const fixAt = look.pretty ? 4 : WORD_COLUMN;
   return [
-    ...warnings.flatMap((warning) =>
-      lineLines(
+    ...warnings.flatMap((warning) => [
+      ...lineLines(
         "attention",
         warning.message,
         warning.context ?? [],
@@ -220,7 +230,17 @@ export function warningLines(
         at,
         (warning.context ?? []).length > 0,
       ),
-    ),
+      ...(warning.items ?? []).flatMap((item) =>
+        fit(
+          {
+            lead: [indent(fixAt)],
+            hang: fixAt,
+            body: piecesOf(item, look, dim(look)),
+          },
+          look,
+        ),
+      ),
+    ]),
     ...(fix === undefined
       ? []
       : fit(

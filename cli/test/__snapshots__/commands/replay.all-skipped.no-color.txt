@@ -1,0 +1,13 @@
+--- stdout
+ok    Found 1 failed call on hub.local  from evt_01KC2D4F6H8J0K2M4N6P8Q0001
+warn  1 call can't be replayed with the rules as they ran
+      evt_01KC2D4F6H8J0K2M4N6P8Q0001  budget.add_row
+      Its rule's map failed, so nothing was ever sent. Replay it with the current rules: npx koopla replay --app budget --against current
+
+ok    Nothing to replay, none of them can be replayed as asked
+
+Docs koopla.dev/docs/cli/replay, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]

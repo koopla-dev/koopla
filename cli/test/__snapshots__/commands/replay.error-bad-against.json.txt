@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--against takes original or current, not latest",
+    "why": "original replays with the rules as they ran. current replays with the rules the hub runs now.",
+    "try": [],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--against",
+    "value": "latest"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

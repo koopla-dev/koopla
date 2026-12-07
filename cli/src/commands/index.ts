@@ -4,6 +4,7 @@ import type { Command } from "../router/index.js";
 import { verify } from "./audit/verify.js";
 import { init } from "./init/index.js";
 import { pair } from "./pair/index.js";
+import { replay } from "./replay/index.js";
 import { apply } from "./rules/apply.js";
 import { rollback } from "./rules/rollback.js";
 
@@ -12,5 +13,6 @@ export const commands: readonly Command[] = [
   pair,
   apply,
   rollback,
+  replay,
   verify,
 ];

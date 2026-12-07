@@ -81,6 +81,7 @@ export async function run(
       cwd: host.cwd,
       env: host.env,
       now: host.now,
+      sleep: host.sleep,
       signal: host.signal,
       version,
       exec: host.exec,

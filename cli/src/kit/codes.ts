@@ -143,6 +143,15 @@ export const errorCodes = {
     summary:
       "The hub's audit log has entries that were changed, rewritten or removed.",
   },
+  "E-REPLAY-TOO-LARGE": {
+    exit: ExitCode.Failed,
+    summary:
+      "More than 1000 failed calls match the replay, so nothing was replayed.",
+  },
+  "E-REPLAY-FAILED": {
+    exit: ExitCode.Failed,
+    summary: "Replayed calls failed again.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -179,6 +188,14 @@ export const warningCodes = {
   "W-RULES-UNCOMMITTED": {
     summary:
       "The rules folder has uncommitted changes, so the hub would run rules that aren't in git.",
+  },
+  "W-REPLAY-SKIPPED": {
+    summary:
+      "Failed calls the replay takes can't be replayed with the rules it was asked for, or changed before it started.",
+  },
+  "W-REPLAY-RUNNING": {
+    summary:
+      "Replayed calls were still pending or sending when koopla replay stopped waiting. The replay goes on.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

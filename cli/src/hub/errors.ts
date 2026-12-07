@@ -309,3 +309,43 @@ export function rulesError(
   }
   return new HubError(failed, problem, command);
 }
+
+/** The problems a replay command words itself (ADR-0021 §10). */
+export type ReplayConflict =
+  "replay_too_large" | "nothing_to_replay" | "rules_changed";
+
+/**
+ * The hub refused a replay for a reason the command words: more than 1,000
+ * calls match, nothing was left to replay at the start, or rules kept
+ * changing while it mapped. Not a CliError: the command knows the flags to
+ * suggest (ADR-0021 §10).
+ */
+export class ReplayRefusedError extends Error {
+  readonly conflict: ReplayConflict;
+  constructor(conflict: ReplayConflict) {
+    super(conflict.replaceAll("_", " "));
+    this.name = "ReplayRefusedError";
+    this.conflict = conflict;
+  }
+}
+
+/**
+ * The error for a problem a replay endpoint answered with. failed is the
+ * headline for any other: "hub.local couldn't replay the calls".
+ */
+export function replayError(
+  problem: Problem,
+  hub: string,
+  failed: string,
+  command: CommandLine,
+): Error {
+  switch (problem.code) {
+    case "unauthenticated":
+      return new TokenRefusedError(hub);
+    case "replay_too_large":
+    case "nothing_to_replay":
+    case "rules_changed":
+      return new ReplayRefusedError(problem.code);
+  }
+  return new HubError(failed, problem, command);
+}

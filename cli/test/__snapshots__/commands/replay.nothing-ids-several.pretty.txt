@@ -1,0 +1,6 @@
+
+{g}✓{/} Nothing to replay{d} · none of these 3 ids has a failed call{/}
+
+{d}Docs koopla.dev/docs/cli/replay · add --json for machine-readable output{/}
+
+[exit 0]

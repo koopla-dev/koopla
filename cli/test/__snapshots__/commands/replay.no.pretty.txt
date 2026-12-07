@@ -1,0 +1,16 @@
+
+{g}✓{/} Found {w}3{/} failed calls on hub.local  {d}from 3 events · oldest 1 hour ago{/}
+
+  {w}Replay on hub.local{/}{d} · with the rules as they ran{/}
+
+  budget.add_row    {d}3 calls · rule invoice-to-budget · failed{/}
+
+  {d}3 to replay{/}
+
+{g}›{/} Replay 3 calls on hub.local? {d}(y/N){/} {g}no{/}
+
+  {d}Nothing replayed{/}
+
+{d}Docs koopla.dev/docs/cli/replay · add --json for machine-readable output{/}
+
+[exit 0]

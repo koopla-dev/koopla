@@ -1,0 +1,30 @@
+--- stdout
+  koopla replay, Run failed calls again
+
+  Usage
+    koopla replay [id...] [flags]
+
+  Arguments
+    <id>    Event or call ids, up to 100
+
+  Options
+        --app <app>          Only failed calls that involve this app
+        --rule <rule>        Only failed calls for this rule
+        --since <when>       Events received from then: a time, or 30m, 2h, 3d ago
+        --until <when>       Events received before then
+        --all                Every failed call on the hub
+        --against <rules>    original (default): the rules as they ran. current: the rules the hub runs now
+        --no-wait            Start the replay, then exit without the result
+        --hub <url>          The hub to replay on (default: KOOPLA_HUB, .env.local, then localhost:7400)
+
+  Global options
+        --json               Print one JSON object on stdout
+        --no-color           Print words instead of symbols and colour
+    -y, --yes                Answer yes, or the default, to every question
+    -h, --help               Show this help
+
+  Docs https://koopla.dev/docs/cli/replay
+--- stderr
+(nothing)
+
+[exit 0]

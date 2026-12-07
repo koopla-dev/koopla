@@ -1,0 +1,23 @@
+
+{g}✓{/} Found {w}3{/} failed calls on hub.local  {d}from 3 events · oldest 1 hour ago{/}
+
+  {w}Replay on hub.local{/}{d} · with the rules as they ran{/}
+
+  budget.add_row    {d}3 calls · rule invoice-to-budget · failed{/}
+
+  {d}3 to replay{/}
+
+{g}›{/} Replay 3 calls on hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Started replay {w}rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S{/}  {d}3 calls{/}
+↻ Can't reach hub.local, trying again (2 of 3)
+↻ Can't reach hub.local, trying again (3 of 3)
+{g}✓{/} Delivered {w}1{/} of 3 calls
+{y}!{/} Lost touch with hub.local while waiting
+    They go on without this command. Follow them at
+    {b}http://localhost:7400/events?app=budget{/}
+
+{d}Logged in the audit log as{/}
+{w}the operator{/}{d} · {/}{b}http://localhost:7400/audit?kind=replay{/}
+
+[exit 0]

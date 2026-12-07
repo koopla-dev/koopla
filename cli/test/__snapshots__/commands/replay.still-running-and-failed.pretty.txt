@@ -1,0 +1,30 @@
+
+{g}✓{/} Found {w}4{/} failed calls on hub.local  {d}from 4 events · oldest 1 hour ago{/}
+
+  {w}Replay on hub.local{/}{d} · with the rules as they ran{/}
+
+  budget.add_row    {d}4 calls · rule invoice-to-budget · failed{/}
+
+  {d}4 to replay{/}
+
+{g}›{/} Replay 4 calls on hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Started replay {w}rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S{/}  {d}4 calls{/}
+{g}✓{/} Delivered {w}1{/} of 4 calls
+{y}!{/} 2 calls are still running after 30s
+    They go on without this command. Follow them at
+    {b}http://localhost:7400/events?app=budget{/}
+
+  {r}✕{/} {w}1 replayed call failed again{/}
+    {d}The cause may not be fixed yet. Each call is kept, with every attempt.{/}
+
+    {w}budget.add_row{/}  {d}evt_01KC2D4F6H8J0K2M4N6P8Q0004{/}
+    {d}·{/} output breaks contract v3.1.0
+
+    {w}Try{/}
+    {d}·{/} see why: {b}http://localhost:7400/events?event=evt_01KC2D4F6H8J0K2M4N6P8Q0004{/}
+    {d}·{/} fix the cause, then: {g}npx koopla replay --app budget{/}
+
+  {d}E-REPLAY-FAILED · koopla.dev/docs/errors/replay-failed{/}
+
+[exit 1]

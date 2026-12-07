@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-OPERATOR-TOKEN-MISSING",
+    "message": "No operator token",
+    "why": "Only the operator can replay calls. Set KOOPLA_OPERATOR_TOKEN in the environment or in .env.local.",
+    "try": [
+      {
+        "label": "find it where the hub first started: it prints it once"
+      },
+      {
+        "label": "lost it? reset it",
+        "command": "koopla-hub --reset-operator-token"
+      },
+      {
+        "label": "in CI, store it as a secret named KOOPLA_OPERATOR_TOKEN"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/operator-token-missing"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

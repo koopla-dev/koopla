@@ -9,6 +9,8 @@ export interface Host {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
   readonly now: () => number;
+  /** Waits ms milliseconds, or less when the signal aborts. */
+  readonly sleep: (ms: number) => Promise<void>;
   /** Aborted with "SIGINT" or "SIGTERM" as its reason. */
   readonly signal: AbortSignal;
   /** Runs a program, such as the package manager (ADR-0014 §7). */

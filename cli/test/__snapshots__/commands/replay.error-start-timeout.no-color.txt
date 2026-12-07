@@ -1,0 +1,16 @@
+--- stdout
+ok    Found 3 failed calls on hub.local  from 3 events, oldest 1 hour ago
+
+  Replay on hub.local, with the rules as they ran
+
+  budget.add_row    3 calls, rule invoice-to-budget, failed
+
+  3 to replay
+--- stderr
+ask   Replay 3 calls on hub.local? (y/N) yes
+error hub.local didn't answer in time
+      why: The replay may have started.
+      try: run it again, it's safe: npx koopla replay --app budget
+      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
+
+[exit 3]

@@ -107,7 +107,8 @@ export function route(
   );
   if (values["help"] === true) return { kind: "help", command };
 
-  const extra = positionals[command.args.length];
+  const repeats = command.args.at(-1)?.repeats === true;
+  const extra = repeats ? undefined : positionals[command.args.length];
   if (extra !== undefined) {
     throw new BadArgumentError(
       extra,

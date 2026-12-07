@@ -1,0 +1,8 @@
+
+  {r}✕{/} {w}--against takes original or current, not latest{/}
+    {d}original replays with the rules as they ran. current replays with the rules{/}
+    {d}the hub runs now.{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

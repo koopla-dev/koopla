@@ -1,0 +1,15 @@
+--- stdout
+ok    Found 3 failed calls on hub.local  from 3 events, oldest 1 hour ago
+
+  Replay on hub.local, with the rules as they ran
+
+  budget.add_row    3 calls, rule invoice-to-budget, failed
+
+  3 to replay
+--- stderr
+error Can't ask: Replay 3 calls on hub.local?
+      why: There's no terminal to ask in.
+      try: say yes with: --yes
+      code: E-NEEDS-ANSWER  docs: https://koopla.dev/docs/errors/needs-answer
+
+[exit 2]

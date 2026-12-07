@@ -37,6 +37,11 @@ export interface ArgSpec {
   readonly name: string;
   readonly help: string;
   readonly required?: boolean;
+  /**
+   * It takes every positional from here on, as [id...] in usage. Only the
+   * last argument may repeat.
+   */
+  readonly repeats?: boolean;
 }
 
 /** The help groups, in their order. */
@@ -113,6 +118,8 @@ export interface Context<F extends FlagSpecs> {
   readonly now: () => number;
   /** Aborted on Ctrl-C or SIGTERM. */
   readonly signal: AbortSignal;
+  /** Waits ms milliseconds on the host's clock. Tests move a fake one. */
+  readonly sleep: (ms: number) => Promise<void>;
   /** koopla's own version, as the header prints it. */
   readonly version: string;
   /** Runs a program, such as the package manager. */
@@ -151,11 +158,14 @@ export interface Command {
 export function defineCommand<const F extends FlagSpecs, R extends Result>(
   spec: CommandSpec<F, R>,
 ): Command {
+  const args = spec.args ?? [];
+  if (args.slice(0, -1).some((arg) => arg.repeats === true))
+    throw new Error(`${spec.path.join(" ")}: only the last argument repeats`);
   return {
     path: spec.path,
     group: spec.group,
     summary: spec.summary,
-    args: spec.args ?? [],
+    args,
     flags: spec.flags,
     run: (ctx) => spec.run(ctx as Context<F>),
   };

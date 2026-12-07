@@ -1,0 +1,42 @@
+--- stdout
+ok    Found 24 failed calls on hub.local  from 24 events, oldest 1 hour ago
+
+  Replay on hub.local, with the rules as they ran
+
+  budget.add_row    24 calls, rule invoice-to-budget, failed
+
+  24 to replay
+
+
+ok    Started replay rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S  24 calls
+--- stderr
+ask   Replay 24 calls on hub.local? (y/N) yes
+
+error 24 replayed calls failed again
+      why: The cause may not be fixed yet. Each call is kept, with every attempt.
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0001
+        - outcome unknown, not retried, the action isn't idempotent
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0002
+        - output breaks contract v3.1.0
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0003
+        - output breaks contract v3.1.0
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0004
+        - outcome unknown, not retried, the action isn't idempotent
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0005
+        - output breaks contract v3.1.0
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0006
+        - output breaks contract v3.1.0
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0007
+        - outcome unknown, not retried, the action isn't idempotent
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0008
+        - output breaks contract v3.1.0
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q0009
+        - output breaks contract v3.1.0
+      - budget.add_row  evt_01KC2D4F6H8J0K2M4N6P8Q000A
+        - outcome unknown, not retried, the action isn't idempotent
+      - … and 14 more
+      try: see why: http://localhost:7400/events?app=budget&status=failed
+      try: fix the cause, then: npx koopla replay --app budget
+      code: E-REPLAY-FAILED  docs: https://koopla.dev/docs/errors/replay-failed
+
+[exit 1]

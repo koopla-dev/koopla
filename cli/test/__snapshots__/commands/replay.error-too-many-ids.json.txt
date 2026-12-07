@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "Too many ids: 140",
+    "why": "koopla replay takes up to 100 at a time.",
+    "try": [
+      {
+        "label": "filter by app, rule or time instead",
+        "command": "--app, --rule, --since"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "<id>",
+    "count": 140
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

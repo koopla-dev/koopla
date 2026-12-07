@@ -170,7 +170,13 @@ function success(request: Request, status: number): HubAPIDef | undefined {
   const path = new URL(request.url).pathname;
   if (path === "/api/v1/pairings")
     return status === 201 ? "Pairing" : undefined;
+  if (path === "/api/v1/replays")
+    return status === 201 ? "ReplayStarted" : undefined;
   if (status !== 200) return undefined;
+  if (path === "/api/v1/replays/plan") return "ReplayPlan";
+  if (path.startsWith("/api/v1/replays/")) return "Replay";
+  if (/^\/api\/v1\/apps\/[^/]+$/u.test(path)) return "App";
+  if (/^\/api\/v1\/events\/[^/]+$/u.test(path)) return "EventDetail";
   if (path === "/api/v1/hub") return "Hub";
   if (path === "/api/v1/rules/plan") return "RulePlan";
   if (path === "/api/v1/rules")

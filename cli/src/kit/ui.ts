@@ -51,6 +51,12 @@ export interface Warning {
    */
   readonly context?: readonly Text[];
   /**
+   * What it is about, one dim line each at indent 4 before the fix, such as
+   * the ids of the calls a replay skipped. JSON leaves them out: details
+   * carries the facts.
+   */
+  readonly items?: readonly Text[];
+  /**
    * How to fix it: a line of its own at indent 4 in the default foreground,
    * and the end of the message in JSON.
    */
@@ -93,6 +99,11 @@ export interface AsideOptions {
 export interface Step {
   /** ↻ Can't reach the hub, trying again in 2s (2 of 5) */
   retrying(message: Text): void;
+  /**
+   * Rewrites the spinner's label in place: "Waiting for 3 calls  1
+   * delivered". Only the animation shows it, so nothing needed is only here.
+   */
+  progress(label: string): void;
 }
 
 export interface ConfirmPrompt {
@@ -164,7 +175,11 @@ export interface Ui<FlagName extends string = string> {
    * all of them. Each warning's own fix is still in its JSON message.
    */
   warnAll(warnings: readonly Warning[], fix: Text): void;
-  next(steps: readonly NextStep[]): void;
+  /**
+   * The Next block. said: the output already gave these commands, such as
+   * an error's tries, so only --json's next gets them.
+   */
+  next(steps: readonly NextStep[], options?: { readonly said?: boolean }): void;
 
   // Progress, on stderr.
   step<T>(label: string, work: (step: Step) => Promise<T>): Promise<T>;
@@ -373,10 +388,10 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       if (out.look && list.length > 0)
         out.print(warningLines(list, fix, out.look));
     },
-    next(steps) {
+    next(steps, nextOptions = {}) {
       if (nextSteps.length > 0) throw new Error("next() called twice");
       nextSteps = steps;
-      if (out.look && steps.length > 0)
+      if (out.look && steps.length > 0 && nextOptions.said !== true)
         out.print(nextLines(steps, out.look), true);
     },
 
@@ -403,6 +418,9 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
               retrying(message) {
                 if (err.look)
                   err.print(lineLines("retrying", message, [], err.look));
+              },
+              progress(text) {
+                spinner?.relabel(text);
               },
             }),
             abortion(options.signal),

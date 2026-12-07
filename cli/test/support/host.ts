@@ -26,6 +26,8 @@ export interface FakeOptions {
   readonly fetch?: Fetch;
   /** The clock, in milliseconds: 0 for ever by default. */
   readonly now?: () => number;
+  /** Waits on the clock: at once by default. A test moves its clock here. */
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 export interface ExecCall {
@@ -93,6 +95,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       options.fetch ??
       ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
     now: options.now ?? (() => 0),
+    sleep: options.sleep ?? (() => Promise.resolve()),
     signal: controller.signal,
     text: (name) =>
       writes
