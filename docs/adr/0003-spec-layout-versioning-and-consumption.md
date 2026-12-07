@@ -64,6 +64,28 @@ spec/
 
 - `$ref` resolves against the manifest: `#/schemas/Invoice` is the `Invoice` entry of `schemas`. Implementations build that resource from the manifest's `schemas` (plus `actions` and `events` when they compile a schema in place). They never load the whole manifest as a schema document, because a top-level `$schema` would change its dialect.
 - `format` is an annotation, never an assertion, which is the 2020-12 default. Validators differ in which formats they check and how, and the same payload must pass or fail the same way in Go and TypeScript.
+- **Patterns use a portable syntax** (BORG-436). Go's `regexp` (RE2) and JavaScript's `RegExp` accept different patterns, and some patterns both accept still match differently. Tested on Go 1.27 and Node 24:
+
+  | Pattern         | Go                                                | JavaScript (`u` flag)     |
+  | --------------- | ------------------------------------------------- | ------------------------- |
+  | `^(?!x)`        | refuses it                                        | lookahead                 |
+  | `(?i)abc`       | case-insensitive                                  | refuses it                |
+  | `\@`            | `@`                                               | refuses it                |
+  | `a{1001}`       | refuses it                                        | 1001 times                |
+  | `.`             | matches `\r` and U+2028                           | doesn't match them        |
+  | `\s`            | ASCII whitespace only                             | also `\v`, U+00A0, U+3000 |
+  | `a{01}`         | the text `a{01}`                                  | `a` once                  |
+  | `\d`, `\w`, `$` | ASCII digits, ASCII word characters, the very end | the same                  |
+
+  So:
+  - Every `pattern`, and every name under `patternProperties`, in a manifest's schemas **and in the spec's own schemas** is a _portable pattern_. README §5 gives the grammar. It is the token list that JSON Schema 2020-12 Core §6.4 recommends (characters, sets and ranges, `*` `+` `?` and counted repetition with their lazy forms, `^`, `$`, groups and `|`), plus escaped syntax characters, `\t` `\n` `\v` `\f` `\r`, `.`, `\d` `\w` `\s` and their negations, and `\p{…}` and `\P{…}` with a Unicode General_Category short name. `Cs` is left out: Go reads a lone surrogate in JSON as U+FFFD and JavaScript keeps it, so `\p{Cs}` can't match the same way.
+  - Limits keep every portable pattern inside what both engines compile: at most 1000 characters (code points), counts from 0 to 1000 with no leading zeros, and nested counts that multiply to at most 1000, which is Go's own rule. Go also refuses programs over about 3.3 million instructions; the worst 1000-character patterns repeated 1000 times stay under it.
+  - A portable pattern means what it means in ECMA-262 with the `u` flag, JSON Schema's dialect. The README lists the characters `.`, `\d`, `\w` and `\s` match, so no implementation depends on its engine's defaults.
+  - README §5 check 3 refuses any other pattern with the code `pattern_not_portable`, at the `pattern` value or the `patternProperties` member ([ADR-0004 §1](0004-conformance-fixtures-checker-and-runner.md#1-an-invalid-fixture-names-a-code-and-a-location)). It walks every schema, including shared schemas no action uses, and runs before any engine compiles a pattern. A manifest is then accepted or refused by the syntax alone, the same way in every implementation.
+  - **TypeScript** compiles portable patterns with Ajv's native `RegExp` and the `u` flag (Ajv's default `unicodeRegExp`). Nothing changes there.
+  - **Go** gives every `jsonschema.Compiler` in `spec/validate` one regexp engine, through `Compiler.UseRegexpEngine`, and the `patternProperties` lookup in `shape.go` calls the same function. It parses the portable pattern and compiles its RE2 equivalent, rewriting the three tokens whose meaning differs: `.` becomes `[^\n\r\x{2028}\x{2029}]`, and `\s` and `\S` become explicit classes (inside a set, their ranges). Everything else passes through unchanged. The hub keeps RE2's linear-time matching. The spec's own schemas get the same engine, so the `[^\s]` in `transport.url` stops meaning ASCII whitespace in Go only.
+  - The syntax can grow in a minor version (§2), such as with `\b` or named groups, when each addition has fixtures that both languages pass.
+
 - An action's input is always a JSON object, because JSON-RPC `params` must be an object or an array. The schema requires an input schema to declare `"type": "object"` or to `$ref` a shared schema. Implementations check that the shared schema declares it.
 
 ### 4. How packages use the spec
@@ -108,6 +130,11 @@ The conformance runners ([ADR-0004](0004-conformance-fixtures-checker-and-runner
 - **Hand-written TypeScript types, checked by tests.** The TypeScript types are the SDK's public authoring API and must match the schema exactly. Generating them guarantees that without a test to maintain. Rejected.
 - **Versioned folders from the start (`spec/0.1/`).** There is only one version to keep apart, and the issue asks for `spec/manifest.schema.json`. The folder appears when 0.1 is frozen and 0.2 starts. Deferred.
 - **Validate fixtures with Ajv in this PR instead of Go.** Rejected for now; see §5.
+- **An ECMA-262 engine in Go** (`dlclark/regexp2` in ECMAScript mode through `UseRegexpEngine`, option 2 in BORG-436). It would accept lookaround and backreferences, but it backtracks. The hub runs each app's patterns on every call and event that reaches the app, so one pattern such as `(a+)+$` could stall the shared hub, and a match timeout would make the same value pass or fail depending on load. It wouldn't close the gap either: regexp2's ECMAScript mode is .NET's reading of ECMA-262, not V8's `u` mode, so it accepts `(?i)` and escapes such as `\@` that Ajv refuses. JavaScript engines also differ by version: `(?i:…)` compiles in Node 24 but not in Node 22, the SDK's minimum. Every later implementation, such as the Python SDK in P4, would need an ECMA-262 engine as well. Rejected in favour of the portable syntax (§3).
+- **RE2's dialect everywhere** (`re2js` behind Ajv's `code.regExp`). Go and TypeScript would agree, but on a dialect that isn't JSON Schema's, so editors and other validators would disagree with the hub about the same manifest. The SDK would also carry a regex engine into every app. Rejected.
+- **A syntax each engine reads natively, with no rewriting.** It would have to leave out `.` and `\s`, which most real patterns use. Rejected in favour of rewriting three tokens in Go.
+- **Check the syntax in `manifest.schema.json`**, with a pattern that matches patterns. A regular expression can't check balanced groups or nested counts, the pattern would be unreadable, and its message could only say "not portable". Rejected for a §5 check that names the construct and where it is.
+- **Accept any pattern both engines compile, and document how they differ.** The hub would refuse values that the SDK accepted, as `.` and `\s` show. Rejected.
 
 ## Consequences
 
@@ -115,5 +142,7 @@ The conformance runners ([ADR-0004](0004-conformance-fixtures-checker-and-runner
 - Each implementation needs a JSON Schema 2020-12 validator that supports `$dynamicRef`. The two chosen ones do. A later SDK, such as Python in P4, has to pick one that does too; [Bowtie](https://bowtie.report) shows which.
 - Schemas written by generators or MCP servers often use `#/$defs/...` and `$schema`. The SDK and the MCP adapter (P2) normalise them by moving shared definitions into `schemas`, rewriting their `$ref`s and dropping `$schema`.
 - `format` never fails validation, so an app that needs, for example, a real email address checks it in its own code.
+- A pattern can't use lookaround, backreferences, named groups, flags or `\b`. The checker names the construct and its position, so the CLI and SDK can report it before the hub does. Schemas from generators or MCP servers that use them are refused with `pattern_not_portable`, and the MCP adapter (P2) decides whether to drop or rewrite those patterns.
+- `\p{…}` follows each platform's Unicode tables. Go 1.27 and Node 24 both have Unicode 17, but an older runtime may not know a newly assigned character, and then `\p{L}` doesn't match it there. The same holds for any validator that supports `\p{…}`.
 - 0.1 can change in place until P3. After the release, a fix to the schema means a new spec version.
 - The `$id` URLs should resolve once the website exists (BORG-416), so that editors can load the schema from `$schema`. Until then they are names only.
