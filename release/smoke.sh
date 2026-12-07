@@ -141,7 +141,17 @@ check_hub() {
 	bin=$work/bin
 	mkdir -p "$bin"
 	if [ "$os" = windows ]; then
-		case ${PROCESSOR_ARCHITECTURE:-} in ARM64) arch=arm64 ;; *) arch=amd64 ;; esac
+		# Git Bash may itself run emulated, so ask Windows for its own
+		# architecture rather than trusting PROCESSOR_ARCHITECTURE.
+		os_arch=$(powershell.exe -NoProfile -Command '[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture' | tr -d '\r')
+		case $os_arch in
+		Arm64) arch=arm64 ;;
+		X64) arch=amd64 ;;
+		*)
+			record hub fail "no Windows build for $os_arch"
+			return
+			;;
+		esac
 		zip=koopla-hub_windows_$arch.zip
 		if [ "$from" = dist ]; then
 			cp "$dir/$zip" "$dir/checksums.txt" "$work/"
@@ -281,7 +291,11 @@ check_image() {
 			record image fail "cosign couldn't verify $image"
 		fi
 	fi
-	size=$(docker image inspect --format '{{.Size}}' "$image")
+	# The flattened file system, uncompressed: the same measure whichever
+	# image store the daemon uses.
+	size_probe=$(docker create "$image")
+	size=$(docker export "$size_probe" | wc -c | tr -d ' ')
+	docker rm "$size_probe" >/dev/null
 	if [ "$size" -le "$size_budget" ]; then
 		record image ok "linux/$arch is $((size / 1000000)) MB, within 40 MB"
 	else
