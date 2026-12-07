@@ -115,6 +115,10 @@ type Use struct {
 	Fields []string
 }
 
+// Codes returns every Code, in the order of §3. The runner checks fixtures
+// against it.
+func Codes() []Code
+
 type Effect string
 
 const (
@@ -129,8 +133,8 @@ const (
 
 ```go
 // Reads returns what each map entry's expression reads of the payload,
-// sorted by field: the paths ReferencedPaths lists, and whether that list
-// is complete. Computed once, at Compile.
+// sorted by field: the paths ReferencedPaths lists, sorted and unique, and
+// whether that list is complete. Computed once, at Compile.
 func (m *Mapping) Reads() []Read
 
 type Read struct {
@@ -158,28 +162,28 @@ Only `actions`, `events` and the schemas they reach are compared. `koopla`, `app
    - **items** (a schema-valued `items`) are flattened the same way, and compared at the same path.
    - **bounds** take the tightest value per kind: one lower bound from `minimum` and `exclusiveMinimum`, one upper bound from `maximum` and `exclusiveMaximum`, then `minLength`, `maxLength`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `uniqueItems`, and `additionalProperties` when it is `false`. A bound gets wider when it lets more values through.
    - **`pattern` and `multipleOf`** are compared for equality only. Either one changing is neither wider nor narrower.
-   - **Other validation keywords** are compared whole, as canonical JSON: `anyOf`, `oneOf`, `not`, `if`, `then`, `else`, `dependentRequired`, `dependentSchemas`, `prefixItems`, `contains`, `minContains`, `maxContains`, `patternProperties`, a schema-valued `additionalProperties`, `propertyNames`, `unevaluatedProperties` and `unevaluatedItems`. The checker doesn't look inside them.
+   - **Other validation keywords** are compared whole, as canonical JSON: `anyOf`, `oneOf`, `not`, `if`, `then`, `else`, `dependentRequired`, `dependentSchemas`, `prefixItems`, `contains`, `minContains`, `maxContains`, `patternProperties`, a schema-valued `additionalProperties`, `propertyNames`, `unevaluatedProperties` and `unevaluatedItems`. The checker doesn't look inside them, but it does resolve the `$ref`s in them, up to 8 deep, so a change in a schema they reference is a `schema_changed` too. `additionalProperties: true` allows what leaving it out allows, so it is neither a bound nor compared whole.
    - **Annotations are ignored:** `title`, `description`, `examples`, `default`, `deprecated`, `readOnly`, `writeOnly`, `$comment`, `format` (an annotation, README §5), `contentEncoding`, `contentMediaType` and `contentSchema`. `$defs` is reached only through `$ref`.
 4. **The codes,** one finding per node and code:
 
-   | Code                 | The change                                                                          | Path         |
-   | -------------------- | ----------------------------------------------------------------------------------- | ------------ |
-   | `action_removed`     | the action is gone                                                                  | empty        |
-   | `action_added`       | a new action                                                                        | empty        |
-   | `event_removed`      | the event is gone                                                                   | empty        |
-   | `event_added`        | a new event                                                                         | empty        |
-   | `field_removed`      | a property is no longer declared. Renaming is removing one and adding another       | the property |
-   | `field_added`        | a new property, required or not                                                     | the property |
-   | `required_added`     | a property declared on both sides is now required, or an undeclared name is         | the property |
-   | `required_removed`   | a property declared on both sides is no longer required                             | the property |
-   | `type_changed`       | the types differ                                                                    | the node     |
-   | `values_changed`     | the `const` or `enum` values differ                                                 | the node     |
-   | `constraint_changed` | a bound, `pattern` or `multipleOf` differs. One finding lists all of them           | the node     |
-   | `schema_changed`     | a keyword compared whole differs, or the walk is deeper than 8 and the rest differs | the node     |
+   | Code                 | The change                                                                           | Path         |
+   | -------------------- | ------------------------------------------------------------------------------------ | ------------ |
+   | `action_removed`     | the action is gone                                                                   | empty        |
+   | `action_added`       | a new action                                                                         | empty        |
+   | `event_removed`      | the event is gone                                                                    | empty        |
+   | `event_added`        | a new event                                                                          | empty        |
+   | `field_removed`      | a property is no longer declared. Renaming is removing one and adding another        | the property |
+   | `field_added`        | a new property, required or not                                                      | the property |
+   | `required_added`     | a property declared on both sides is now required, or an undeclared name is          | the property |
+   | `required_removed`   | a property declared on both sides is no longer required, or an undeclared name isn't | the property |
+   | `type_changed`       | the types differ                                                                     | the node     |
+   | `values_changed`     | the `const` or `enum` values differ                                                  | the node     |
+   | `constraint_changed` | a bound, `pattern` or `multipleOf` differs. One finding lists all of them            | the node     |
+   | `schema_changed`     | a keyword compared whole differs, or the walk is deeper than 8 and the rest differs  | the node     |
 
    A field that is added and required is one `field_added`, and a field that is removed is one `field_removed`, without a `required_` finding beside it. Findings of an array and of its items share a path, so when both have the same code they merge into one finding: the reasons join with `; ` and the effect is breaking if either is.
 
-5. **Recursion stops at a depth of 8,** as in `Lookup` and `Samples`. Below that the two subtrees are compared as canonical JSON, `$ref`s unresolved, and a difference is one `schema_changed`. A recursive schema that didn't change is equal there, and one that did is reported.
+5. **Recursion stops at a depth of 8,** as in `Lookup` and `Samples`. Each property and each `items` is one level, so a recursive array of arrays stops too. Below that the two subtrees are compared as canonical JSON, `$ref`s unresolved, and a difference is one `schema_changed`. A recursive schema that didn't change is equal there, and one that did is reported.
 
 ### 4. Breaking or safe
 
