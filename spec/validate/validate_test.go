@@ -135,10 +135,10 @@ func TestProblemsAreStable(t *testing.T) {
 }
 
 // A name that breaks propertyNames in an app's own schema is at the member,
-// as in TypeScript, wherever the object is (BORG-478). The validator's own
-// location for it can name a member it checked later (#276), so each case
-// has other members after the object, and runs often enough for Go's map
-// order to visit them in every order.
+// as in TypeScript, wherever the object is (BORG-478). v6.0.3 of the
+// validator could report it at a member it checked later (#276; ADR-0004 §1
+// pins a fixed build), so each case has other members after the object, and
+// runs often enough for Go's map order to visit them in every order.
 func TestPropertyNamesInAnAppSchemaAreReportedAtTheMember(t *testing.T) {
 	t.Parallel()
 
