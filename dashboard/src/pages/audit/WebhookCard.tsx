@@ -9,7 +9,8 @@ import {
 import { count } from "../../features/apps/format.js";
 import { useClock } from "../../ui/clock.js";
 import { hoursMinutes } from "../../ui/time.js";
-import { problemTitle, RetryButton } from "./parts.js";
+import { problemTitle } from "../../api/errors.js";
+import { RetryButton } from "../../ui/LoadStates.js";
 import { shortTime } from "./time.js";
 
 /** Why entry sentSeq + 1 can't be delivered, one sentence a code (spec §6). */

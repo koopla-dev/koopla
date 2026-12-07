@@ -12,7 +12,7 @@ import {
   type Part,
   type TextLine,
 } from "./describe.js";
-import { CopyButton } from "./parts.js";
+import { CopyButton } from "../../ui/CopyButton.js";
 import { fullTime } from "./time.js";
 
 /** Details show this many lines of one key before "Show all" (spec §3). */

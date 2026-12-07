@@ -21,7 +21,7 @@ export interface RuleView {
 }
 
 /** "shop.order.paid" → ["shop", "order.paid"]: the app id has no dot. */
-function split(address: string): [string, string] {
+export function splitAddress(address: string): [string, string] {
   const dot = address.indexOf(".");
   return [address.slice(0, dot), address.slice(dot + 1)];
 }
@@ -41,8 +41,8 @@ export function joinRules(
     views.filter((v) => v.health.state === "offline").map((v) => v.id),
   );
   return rules.map((r): RuleView => {
-    const [onApp, event] = split(r.on);
-    const [callApp, action] = split(r.call);
+    const [onApp, event] = splitAddress(r.on);
+    const [callApp, action] = splitAddress(r.call);
     const t = numbers.get(r.rule);
     const lastCall = traffic === undefined ? undefined : (t?.lastCall ?? null);
     const failing =
