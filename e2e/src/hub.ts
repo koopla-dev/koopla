@@ -6,6 +6,7 @@ import type {
   EventDetail,
   PairingCode,
   Problem,
+  RuleStates,
 } from "@koopla/spec/types";
 import { Child } from "./child.ts";
 import { childEnv } from "./env.ts";
@@ -91,6 +92,11 @@ export class Hub {
       "GET",
       `/api/v1/events/${encodeURIComponent(id)}`,
     );
+  }
+
+  /** GET /api/v1/rules/state: each active rule, running or paused. */
+  ruleStates(): Promise<RuleStates> {
+    return this.api<RuleStates>("GET", "/api/v1/rules/state");
   }
 
   /**
