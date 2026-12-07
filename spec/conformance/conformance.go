@@ -261,6 +261,7 @@ func Checker() Subject {
 		Event:   validate.Event,
 		Rule:    validate.Rule,
 		Mapping: checkMapping,
+		Compare: compareVersions,
 		Payload: func(manifest []byte, schema string, value []byte) error {
 			m, err := validate.Manifest(manifest)
 			if err != nil {
