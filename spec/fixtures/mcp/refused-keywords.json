@@ -1,0 +1,91 @@
+{
+  "description": "A tool whose schemas use $id, $anchor, $dynamicRef or $dynamicAnchor is skipped with the checker's schema code (§5, §7).",
+  "tools": [
+    {
+      "name": "with_id",
+      "inputSchema": {
+        "$id": "https://schemas.example/input.json",
+        "type": "object"
+      }
+    },
+    {
+      "name": "with_anchor",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$anchor": "name",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "with_dynamic_ref",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "$dynamicRef": "#node"
+          }
+        }
+      }
+    },
+    {
+      "name": "with_dynamic_anchor",
+      "inputSchema": {
+        "$dynamicAnchor": "node",
+        "type": "object"
+      }
+    },
+    {
+      "name": "plain",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "actions": {
+    "plain": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  "skipped": [
+    {
+      "tool": "with_anchor",
+      "code": "schema"
+    },
+    {
+      "tool": "with_dynamic_anchor",
+      "code": "schema"
+    },
+    {
+      "tool": "with_dynamic_ref",
+      "code": "schema"
+    },
+    {
+      "tool": "with_id",
+      "code": "schema"
+    }
+  ],
+  "relaxed": []
+}

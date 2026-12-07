@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,6 +78,7 @@ func TestRunDefaults(t *testing.T) {
 		`-db string`, `(default "koopla-hub.db")`,
 		`-name string`, `(default "` + host + `")`,
 		`-reset-operator-token`,
+		`-mcp-config string`,
 	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("--help does not show %s:\n%s", want, stderr.String())
@@ -190,8 +192,9 @@ type runningHub struct {
 	exit   chan int
 }
 
-// start runs the hub on a free port and waits until it listens.
-func start(t *testing.T, db string) *runningHub {
+// start runs the hub on a free port, with any more flags, and waits until
+// it listens.
+func start(t *testing.T, db string, flags ...string) *runningHub {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	logs, logw := io.Pipe()
@@ -202,7 +205,8 @@ func start(t *testing.T, db string) *runningHub {
 		exit:   make(chan int, 1),
 	}
 	go func() {
-		h.exit <- run(ctx, []string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, io.Discard, logw)
+		args := append([]string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, flags...)
+		h.exit <- run(ctx, args, io.Discard, logw)
 		_ = logw.Close()
 	}()
 
@@ -332,10 +336,13 @@ func TestAllowHTTPAppsReachesTheAdapters(t *testing.T) {
 	req := domain.CallRequest{ID: "call_0000000000000001", App: "a", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
 	entry := domain.AuditEntry{Seq: 1, ID: "aud_01KBX8G7Q0R5T2V4W6Y8Z0A1B2", Action: domain.AuditTokenOperatorCreated, Detail: []byte(`{}`)}
 	for _, allow := range []bool{false, true} {
-		callers, sender := outbound(allow, testCallKey)
+		reach, err := newOutbound(config{allowHTTPApps: allow}, testCallKey, slog.New(slog.DiscardHandler), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-		_, callErr := callers[domain.TransportHTTP].Send(ctx, to, req)
-		sendErr := sender.Send(ctx, to.URL, entry)
+		_, callErr := reach.callers[domain.TransportHTTP].Send(ctx, to, req)
+		sendErr := reach.audit.Send(ctx, to.URL, entry)
 		cancel()
 		for name, err := range map[string]error{"call": callErr, "audit entry": sendErr} {
 			if refused := errors.Is(err, domain.ErrURLNotAllowed); refused == allow {
@@ -365,8 +372,11 @@ func TestCallersSign(t *testing.T) {
 
 	to := domain.Transport{Kind: domain.TransportHTTP, URL: app.URL}
 	req := domain.CallRequest{ID: "call_0000000000000001", App: "notes", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
-	callers, _ := outbound(false, testCallKey)
-	if _, err := callers[domain.TransportHTTP].Send(t.Context(), to, req); err != nil {
+	reach, err := newOutbound(config{}, testCallKey, slog.New(slog.DiscardHandler), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reach.callers[domain.TransportHTTP].Send(t.Context(), to, req); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	keys := []callsig.PublicKey{testCallKey.Public().Key}

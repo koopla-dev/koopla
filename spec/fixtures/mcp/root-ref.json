@@ -1,0 +1,66 @@
+{
+  "description": "A $ref to the root (#) moves the input into schemas as <action>_input, and the action's input refers to it (§7).",
+  "tools": [
+    {
+      "name": "save_tree",
+      "description": "Save a tree of folders",
+      "inputSchema": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "actions": {
+    "save_tree": {
+      "description": "Save a tree of folders",
+      "input": {
+        "$ref": "#/schemas/save_tree_input"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    },
+    "save_tree_input": {
+      "properties": {
+        "children": {
+          "items": {
+            "$ref": "#/schemas/save_tree_input"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["name"],
+      "type": "object"
+    }
+  },
+  "skipped": [],
+  "relaxed": []
+}

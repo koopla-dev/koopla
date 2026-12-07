@@ -14,6 +14,16 @@
       "flag": "--code",
       "type": "string",
       "help": "The pairing code from Settings › Pairing"
+    },
+    {
+      "flag": "--mcp",
+      "type": "string",
+      "help": "Pair the MCP server at this address instead of this app"
+    },
+    {
+      "flag": "--app",
+      "type": "string",
+      "help": "The MCP server's app id, with --mcp"
     }
   ],
   "docs": "https://koopla.dev/docs/cli/pair",

@@ -13,6 +13,11 @@
 // messages through domain.ParseEventMessage, rules through domain.ParseRule,
 // and event payloads and maps through the HTTP API, as an app's events and
 // koopla rules apply reach it.
+//
+// MCP cases go through the hub's sync path (ADR-0025 §9): each case's tools
+// are served by the official Go SDK's server over Streamable HTTP, which
+// the hub's MCP adapter pairs and syncs through the API, and the manifest is
+// read back from it.
 package conformance_test
 
 import (
@@ -65,6 +70,7 @@ func TestHub(t *testing.T) {
 		},
 		Mapping: hub.plan,
 		Sign:    signCall,
+		MCP:     hub.syncMCP,
 	})
 }
 
@@ -288,7 +294,7 @@ func mustJSON(s string) json.RawMessage {
 // plan's check, since their other apps aren't on the hub.
 func (h hubs) compare(before, after []byte, rules [][]byte) (compat.Report, error) {
 	var report compat.Report
-	err := h.withStore(func(ctx context.Context, store *sqlite.Store, api http.Handler, token string) error {
+	err := h.withStore(nil, func(ctx context.Context, store *sqlite.Store, api http.Handler, token string) error {
 		m, err := domain.ParseManifest(before)
 		if err != nil {
 			return fmt.Errorf("before: %w", err)
@@ -347,13 +353,14 @@ func checkReport(body []byte) (compat.Report, error) {
 
 // with runs fn against a hub on a fresh store, with its operator token.
 func (h hubs) with(fn func(ctx context.Context, api http.Handler, token string) error) error {
-	return h.withStore(func(ctx context.Context, _ *sqlite.Store, api http.Handler, token string) error {
+	return h.withStore(nil, func(ctx context.Context, _ *sqlite.Store, api http.Handler, token string) error {
 		return fn(ctx, api, token)
 	})
 }
 
-// withStore is with, and hands fn the store too.
-func (h hubs) withStore(fn func(ctx context.Context, store *sqlite.Store, api http.Handler, token string) error) (err error) {
+// withStore is with, and hands fn the store too. With servers, the API
+// pairs and syncs MCP apps through them.
+func (h hubs) withStore(servers core.MCPServers, fn func(ctx context.Context, store *sqlite.Store, api http.Handler, token string) error) (err error) {
 	dir, err := os.MkdirTemp(h.dir, "hub-")
 	if err != nil {
 		return err
@@ -376,7 +383,7 @@ func (h hubs) withStore(fn func(ctx context.Context, store *sqlite.Store, api ht
 	if err != nil {
 		return err
 	}
-	api := httpapi.New(httpapi.Config{
+	cfg := httpapi.Config{
 		Registry: core.NewRegistry(store, feed, now, rand.Reader, core.Hooks{}),
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, func() {}, func(domain.EventID) {}),
@@ -386,7 +393,11 @@ func (h hubs) withStore(fn func(ctx context.Context, store *sqlite.Store, api ht
 		Name:     "conformance",
 		Version:  "dev",
 		Log:      log,
-	})
+	}
+	if servers != nil {
+		cfg.MCP = core.NewMCP(access, servers)
+	}
+	api := httpapi.New(cfg)
 
 	return fn(ctx, store, api, token)
 }

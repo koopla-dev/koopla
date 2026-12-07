@@ -1,0 +1,83 @@
+{
+  "description": "A manifest is complete on its own (§5), so a tool with a remote or relative-file $ref is skipped with the checker's schema code, and one whose local $ref names nothing with unresolved_ref (§7).",
+  "tools": [
+    {
+      "name": "geocode",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "https://schemas.example/address.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "lookup",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "street": {
+            "$ref": "address.json#/properties/street"
+          }
+        }
+      }
+    },
+    {
+      "name": "find",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "$ref": "#/$defs/Place"
+          }
+        }
+      }
+    },
+    {
+      "name": "ping",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "actions": {
+    "ping": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  "skipped": [
+    {
+      "tool": "find",
+      "code": "unresolved_ref"
+    },
+    {
+      "tool": "geocode",
+      "code": "schema"
+    },
+    {
+      "tool": "lookup",
+      "code": "schema"
+    }
+  ],
+  "relaxed": []
+}

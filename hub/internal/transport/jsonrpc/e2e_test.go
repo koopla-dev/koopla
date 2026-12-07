@@ -149,7 +149,7 @@ func newE2E(t *testing.T, a *app) *e2e {
 	callers := map[domain.TransportKind]core.Caller{domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: "test", Key: hubKey})}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return &e2e{
-		store: store, path: path, calls: core.NewCalls(store, callers, now, rand.Reader, log), access: access, now: now,
+		store: store, path: path, calls: core.NewCalls(store, core.NewFeed(), callers, now, rand.Reader, log), access: access, now: now,
 		operator: operator, invoicer: paired.Token.Principal(), ahead: ahead,
 	}
 }

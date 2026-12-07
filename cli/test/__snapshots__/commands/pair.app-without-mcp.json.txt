@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--app only names an MCP server",
+    "why": "Use it with --mcp <url>. This app's id comes from its koopla.json.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--app"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

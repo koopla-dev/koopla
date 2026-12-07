@@ -56,7 +56,9 @@ import {
   TokenOtherAppError,
 } from "../../src/commands/test/errors.js";
 import {
+  AppManagedError,
   HubError,
+  McpUnreachableError,
   NotAHubError,
   PairingCodeExpiredError,
   PairingCodeInvalidError,
@@ -421,6 +423,19 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new EnvFileTrackedError(".env.local"),
     new FileUnwritableError(".env.local", { spent: false, reason: "folder" }),
     new RulesIncompatibleError("shop", "2.4.1", 1, [], false),
+    new McpUnreachableError(
+      {
+        server: "https://mailer.acme.internal/mcp",
+        app: "mailer",
+        code: "KPL-7Q4-M2X",
+      },
+      "It didn't answer.",
+    ),
+    new AppManagedError({
+      server: "https://mailer.acme.internal/mcp",
+      app: "mailer",
+      code: "KPL-7Q4-M2X",
+    }),
     new OperatorTokenMissingError(),
     new OperatorTokenInvalidError({ kind: "other", source: "env" }),
     new RuleSyntaxError([], ["rules", "apply"]),

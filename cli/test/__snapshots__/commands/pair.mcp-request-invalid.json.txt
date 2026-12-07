@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-ERROR",
+    "message": "The hub couldn't pair mailer",
+    "why": "The request breaks the spec. (pairing_request_invalid)",
+    "try": [
+      {
+        "label": "run it again",
+        "command": "koopla pair --mcp https://mailer.acme.internal/mcp --app mailer"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-error",
+    "problem": {
+      "code": "pairing_request_invalid",
+      "detail": "The request breaks the spec."
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

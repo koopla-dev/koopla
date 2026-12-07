@@ -88,9 +88,9 @@
       "additionalProperties": false
     },
     "mcpTransport": {
-      "description": "An MCP server. The hub reads its tools as actions; it publishes no events.",
+      "description": "An MCP server. The hub reads its tools as actions; it publishes no events. A server reached over streamable HTTP has a url; a stdio server has none, and the hub runs it from its own config.",
       "type": "object",
-      "required": ["kind", "url"],
+      "required": ["kind"],
       "properties": {
         "kind": { "const": "mcp" },
         "url": { "$ref": "#/$defs/url" }

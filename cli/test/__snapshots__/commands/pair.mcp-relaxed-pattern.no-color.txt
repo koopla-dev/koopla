@@ -1,0 +1,23 @@
+--- stdout
+  Pair an MCP server with a hub
+
+ok    Code accepted, single use, now spent
+ok    Published mailer@1.0.0  2 actions from 2 tools
+warn  send_email has a pattern the hub can't check
+      /actions/send_email/input/properties/to/pattern
+      must be a portable pattern: "(?!" at character 2 is a lookahead
+      The server still checks it. A portable pattern lets the hub check it too.
+ok    No rules use mailer yet
+
+ok    mailer is paired with hub.local
+      server      https://mailer.acme.internal/mcp
+      scopes      actions:serve
+      dashboard   http://localhost:7400/apps/mailer
+
+The hub checks mailer's tools every 30 seconds and publishes each change.
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   App id (from mailer.acme.internal) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+[exit 0]

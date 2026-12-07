@@ -1,0 +1,31 @@
+--- stdout
+  Pair an MCP server with a hub
+
+ok    Code accepted, single use, now spent
+ok    Published mailer@1.0.0  1 action from 3 tools
+warn  2fa-verify isn't an action
+      "2fa-verify" becomes "2fa_verify", which starts with a digit
+warn  files.read isn't an action
+      inputSchema's $ref "#/$defs/Path" names nothing in it
+      Rules can't call them. Fix them on the server, and the next sync adds them.
+warn  send_email has a pattern the hub can't check
+      /actions/send_email/input/properties/to/pattern
+      must be a portable pattern: "(?!" at character 2 is a lookahead
+warn  send_email has a pattern the hub can't check
+      /schemas/send_email_Handle/pattern
+      must be a portable pattern: "(?i)" at character 2 is a flag group
+      The server still checks them. Portable patterns let the hub check them too.
+ok    No rules use mailer yet
+
+ok    mailer is paired with hub.local
+      server      https://mailer.acme.internal/mcp
+      scopes      actions:serve
+      dashboard   http://localhost:7400/apps/mailer
+
+The hub checks mailer's tools every 30 seconds and publishes each change.
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   App id (from mailer.acme.internal) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+[exit 0]

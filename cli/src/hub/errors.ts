@@ -3,7 +3,12 @@
 // meet maps here, so a later command adds its own beside these.
 import type { CheckProblem, Problem } from "@koopla/spec/types";
 import { BadArgumentError, CliError, t, type Try } from "../kit/index.js";
-import { DEFAULT_HUB, portOf, type AddressProblem } from "./address.js";
+import {
+  DEFAULT_HUB,
+  isLoopback,
+  portOf,
+  type AddressProblem,
+} from "./address.js";
 
 const SETTINGS = "Settings › Pairing";
 
@@ -21,9 +26,12 @@ export const commandName = (command: CommandLine): string =>
 export const commandArgv = (command: CommandLine): readonly string[] =>
   typeof command === "string" ? [command] : command.argv;
 
-const newCode = (label: string) => ({
+/** pair as the user runs it again, before the code: ["pair"] for an app. */
+const PAIR: readonly string[] = ["pair"];
+
+const newCode = (label: string, again: readonly string[]) => ({
   label: `${label} in ${SETTINGS}, then`,
-  command: t.koopla("pair"),
+  command: t.koopla(...again),
 });
 
 const ADDRESS_ADVICE: Readonly<Record<AddressProblem, string>> = {
@@ -111,11 +119,12 @@ function notAHubTries(hub: string, command: CommandLine): Try[] {
 
 export class PairingCodeInvalidError extends CliError {
   readonly code = "E-PAIRING-CODE-INVALID";
-  constructor(hub: string, pairingCode: string) {
+  /** again: the command line to run again, before --code. */
+  constructor(hub: string, pairingCode: string, again = PAIR) {
     super({
       title: ["The hub at ", hub, " doesn't know ", pairingCode],
       why: "It may be mistyped, or from another hub. The code isn't spent.",
-      tries: [newCode("check it, or get a new one")],
+      tries: [newCode("check it, or get a new one", again)],
       details: { hub },
     });
   }
@@ -123,22 +132,22 @@ export class PairingCodeInvalidError extends CliError {
 
 export class PairingCodeExpiredError extends CliError {
   readonly code = "E-PAIRING-CODE-EXPIRED";
-  constructor(pairingCode: string) {
+  constructor(pairingCode: string, again = PAIR) {
     super({
       title: [pairingCode, " has expired"],
       why: "A code lasts 10 minutes.",
-      tries: [newCode("get a new one")],
+      tries: [newCode("get a new one", again)],
     });
   }
 }
 
 export class PairingCodeUsedError extends CliError {
   readonly code = "E-PAIRING-CODE-USED";
-  constructor(pairingCode: string) {
+  constructor(pairingCode: string, again = PAIR) {
     super({
       title: [pairingCode, " was already used"],
       why: "A code pairs one app, once.",
-      tries: [newCode("get a new one")],
+      tries: [newCode("get a new one", again)],
     });
   }
 }
@@ -146,14 +155,14 @@ export class PairingCodeUsedError extends CliError {
 export class TooManyAttemptsError extends CliError {
   readonly code = "E-TOO-MANY-ATTEMPTS";
   /** retryAfter: seconds, from the Retry-After header. */
-  constructor(retryAfter: number, pairingCode: string) {
+  constructor(retryAfter: number, pairingCode: string, again = PAIR) {
     super({
       title: `The hub is refusing codes for ${String(retryAfter)}s`,
       why: "Too many codes failed in the last minute. Yours isn't spent.",
       tries: [
         {
           label: "wait, then run it again",
-          command: t.koopla("pair", "--code", pairingCode),
+          command: t.koopla(...again, "--code", pairingCode),
         },
       ],
       details: { retry_after: retryAfter },
@@ -163,11 +172,17 @@ export class TooManyAttemptsError extends CliError {
 
 export class ScopeMissingError extends CliError {
   readonly code = "E-SCOPE-MISSING";
-  constructor(scope: string, app: string) {
+  /** mcp: the code pairs that MCP server, whose tools the hub calls with it. */
+  constructor(scope: string, app: string, mcp?: McpFacts) {
     super({
       title: ["This code doesn't grant ", t.subject(scope)],
-      why: `${app}'s koopla.json needs it. A token keeps its scopes for life.`,
-      tries: [newCode("create a code that grants it")],
+      why: `${mcp === undefined ? `${app}'s koopla.json needs it.` : `The hub calls ${app}'s tools with it.`} A token keeps its scopes for life.`,
+      tries: [
+        newCode(
+          "create a code that grants it",
+          mcp === undefined ? PAIR : mcpArgv(mcp),
+        ),
+      ],
       details: { scope },
     });
   }
@@ -188,6 +203,94 @@ export class VersionConflictError extends CliError {
       details: { app, version },
     });
   }
+}
+
+/** What an MCP pairing is about, for its errors' copy (spec cli-pair §9). */
+export interface McpFacts {
+  /** The server's address, as sent. */
+  readonly server: string;
+  readonly app: string;
+  /** The code as sent, in its canonical form. */
+  readonly code: string;
+}
+
+/** pair --mcp with the same answers, before --code. */
+export const mcpArgv = ({
+  server,
+  app,
+}: Pick<McpFacts, "server" | "app">): readonly string[] => [
+  "pair",
+  "--mcp",
+  server,
+  "--app",
+  app,
+];
+
+/**
+ * The hub couldn't list the server's tools: mcp_unreachable (ADR-0025 §7).
+ * detail: the problem's, which says why. The code isn't spent.
+ */
+export class McpUnreachableError extends CliError {
+  readonly code = "E-MCP-UNREACHABLE";
+  constructor(facts: McpFacts, detail: string) {
+    const plain =
+      new URL(facts.server).protocol === "http:" && !isLoopback(facts.server);
+    super({
+      title: ["The hub can't reach the MCP server at ", facts.server],
+      why: `${sentence(detail)} The code isn't spent.`,
+      tries: [
+        {
+          label: "check that the server answers there from where the hub runs",
+        },
+        ...(plain
+          ? [
+              {
+                label: "for plain HTTP to another host, start the hub with",
+                command: t.command("koopla-hub --allow-http-apps"),
+              },
+            ]
+          : []),
+        {
+          label: "then run it again",
+          command: t.koopla(...mcpArgv(facts), "--code", facts.code),
+        },
+      ],
+      details: {
+        server: facts.server,
+        problem: { code: "mcp_unreachable", detail },
+      },
+    });
+  }
+}
+
+/** The hub's MCP config declares the app: app_managed (ADR-0025 §7). */
+export class AppManagedError extends CliError {
+  readonly code = "E-APP-MANAGED";
+  constructor(facts: McpFacts) {
+    super({
+      title: ["The hub's MCP config already declares ", t.subject(facts.app)],
+      why: `The hub runs ${facts.app} itself, so only its operator changes it. The code isn't spent.`,
+      tries: [
+        {
+          label: "pair this server under another app id",
+          command: t.koopla(
+            "pair",
+            "--mcp",
+            facts.server,
+            "--code",
+            facts.code,
+          ),
+        },
+      ],
+      details: { app: facts.app, server: facts.server },
+    });
+  }
+}
+
+/** Text as a sentence: trimmed, with a full stop when it has none. */
+function sentence(text: string): string {
+  const trimmed = text.trim();
+  return /[.!?]$/u.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
 /** Any other problem, or an answer that isn't one. */
@@ -232,9 +335,14 @@ export interface PairingFacts {
   /** The code as sent, in its canonical form: KPL-7Q4-M2X. */
   readonly code: string;
   readonly app: string;
-  readonly version: string;
+  /** koopla.json's version; undefined for an MCP server, whose the hub picks. */
+  readonly version: string | undefined;
+  /** The MCP server's address, for the mcp form (ADR-0025 §7). */
+  readonly server: string | undefined;
   /** Seconds, from Retry-After. */
   readonly retryAfter: number | undefined;
+  /** The command to run again, for any other problem. */
+  readonly command: CommandLine;
 }
 
 /** The error for a problem POST /api/v1/pairings answered with. */
@@ -242,28 +350,52 @@ export function pairingError(
   problem: Problem,
   facts: PairingFacts,
 ): CliError | ManifestRefusedError {
+  const mcp: McpFacts | undefined =
+    facts.server === undefined
+      ? undefined
+      : { server: facts.server, app: facts.app, code: facts.code };
+  const again = mcp === undefined ? commandArgv(facts.command) : mcpArgv(mcp);
   switch (problem.code) {
     case "pairing_code_invalid":
-      return new PairingCodeInvalidError(facts.hub, facts.code);
+      return new PairingCodeInvalidError(facts.hub, facts.code, again);
     case "pairing_code_expired":
-      return new PairingCodeExpiredError(facts.code);
+      return new PairingCodeExpiredError(facts.code, again);
     case "pairing_code_used":
-      return new PairingCodeUsedError(facts.code);
+      return new PairingCodeUsedError(facts.code, again);
     case "too_many_attempts":
       return new TooManyAttemptsError(
         facts.retryAfter ?? retryAfterOf(problem.detail) ?? 60,
         facts.code,
+        again,
       );
     case "version_conflict":
-      return new VersionConflictError(facts.app, facts.version, facts.code);
+      if (facts.version !== undefined)
+        return new VersionConflictError(facts.app, facts.version, facts.code);
+      break;
     case "manifest_invalid":
-      return new ManifestRefusedError(problem.problems ?? []);
+      if (mcp === undefined)
+        return new ManifestRefusedError(problem.problems ?? []);
+      break;
     case "forbidden":
       if (problem.scope !== undefined)
-        return new ScopeMissingError(problem.scope, facts.app);
+        return new ScopeMissingError(problem.scope, facts.app, mcp);
+      break;
+    case "mcp_unreachable":
+      if (mcp !== undefined)
+        return new McpUnreachableError(mcp, problem.detail);
+      break;
+    case "app_managed":
+      if (mcp !== undefined) return new AppManagedError(mcp);
       break;
   }
-  return new HubError(`The hub couldn't pair ${facts.app}`, problem, "pair");
+  // pairing_request_invalid lands here too: pair checks the app id and the
+  // address against the spec before sending, so only a hub on another
+  // version of the spec answers it, and its detail and code say what it
+  // refused.
+  return new HubError(`The hub couldn't pair ${facts.app}`, problem, {
+    name: "pair",
+    argv: again,
+  });
 }
 
 /** "Try again in 42 seconds." → 42, when Retry-After is missing. */

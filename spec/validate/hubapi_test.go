@@ -46,6 +46,17 @@ const (
 		"rules": [{"rule": "invoice-on-order", "fields": ["currency"]}]}]}]}}`
 )
 
+// okMCPSync is a first sync of an MCP server with three tools, one of them
+// skipped, and okMCPPairing the pairing that made it.
+const (
+	okMCPSync = `{"app": "mailer", "outcome": "published", "version": "1.0.0", "previous": null, "tools": 3,
+		"skipped": [{"tool": "2fa_verify", "code": "name_invalid", "message": "\"2fa_verify\" becomes \"2fa_verify\", which starts with a digit"}],
+		"relaxed": [], "rules": {"using": 0, "paused": []}}`
+	okMCPPairing = `{"token": ` + okListEntry + `,
+		"manifest": {"app": "mailer", "version": "1.0.0", "digest": "sha256:` + zeros64 + `", "publishedAt": "2026-12-06T15:21:40.502Z", "actions": 2, "events": 0},
+		"hub": {"name": "hub.local"}, "rules": {"using": 0, "paused": []}, "mcp": ` + okMCPSync + `}`
+)
+
 // okRuleState is a rule paused by a contract and pinned at its other app.
 const okRuleState = `{"rule": "invoice-on-order", "state": "paused", "pauses": [{"cause": "contract", "app": "invoicer",
 	"good": "1.2.0", "broken": "2.0.0", "findings": [{"code": "field_removed", "effect": "breaking",
@@ -115,6 +126,10 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "PairingRequest", doc: `{"code": "7q4 m2x", "manifest": {"koopla": "0.1"}}`},
 		{def: "Pairing", doc: okPairing},
 		{def: "Pairing", doc: okPairingHead + `, "rules": {"using": 0, "paused": []}}`},
+		{def: "PairingRequest", doc: `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "https://mailer.acme.internal/mcp"}}`},
+		{def: "Pairing", doc: okMCPPairing},
+		{def: "McpSync", doc: okMCPSync},
+		{def: "McpSync", doc: strings.Replace(strings.Replace(okMCPSync, `"published"`, `"unchanged"`, 1), `"1.0.0"`, `"2.0.0"`, 1)},
 		{def: "ContractCheck", doc: okCheck},
 		{def: "ContractCheck", doc: `{"app": "budget", "version": "1.0.0", "hub": {"name": "hub.local"}, "live": null, "publish": "new",
 			"nextVersion": null, "using": 0, "report": {"breaking": false, "affected": [], "findings": []}, "rules": []}`},
@@ -257,10 +272,50 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			doc:  `"KPL-OIL-012"`,
 		},
 		{
-			name: "a pairing request without a manifest",
+			name: "a pairing request with neither a manifest nor an MCP server",
 			def:  "PairingRequest",
 			doc:  `{"code": "KPL-7Q4-M2X"}`,
-			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'manifest'"}},
+			want: []validate.Problem{
+				{Code: validate.CodeSchema, At: "", Message: "missing property 'manifest'"},
+				{Code: validate.CodeSchema, At: "", Message: "missing property 'mcp'"},
+			},
+		},
+		{
+			name: "a pairing request with both a manifest and an MCP server",
+			def:  "PairingRequest",
+			doc:  `{"code": "KPL-7Q4-M2X", "manifest": {}, "mcp": {"app": "mailer", "url": "https://mailer.example/mcp"}}`,
+		},
+		{
+			name: "an MCP pairing request for a stdio server",
+			def:  "PairingRequest",
+			doc:  `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "stdio:node main.js"}}`,
+		},
+		{
+			name: "an MCP pairing request with an app id that isn't one",
+			def:  "McpPairingRequest",
+			doc:  `{"code": "KPL-7Q4-M2X", "mcp": {"app": "Mailer", "url": "https://mailer.example/mcp"}}`,
+		},
+		{
+			name: "a pairing with a secret and an MCP sync",
+			def:  "Pairing",
+			doc:  strings.Replace(okMCPPairing, `{"token"`, `{"secret": "kpl_live_3f9a`+zeros60+`", "token"`, 1),
+		},
+		{
+			name: "a pairing with neither a secret nor an MCP sync",
+			def:  "Pairing",
+			doc:  strings.Replace(okPairing, `"secret": "kpl_live_3f9a`+zeros60+`", `, "", 1),
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'secret'"}},
+		},
+		{
+			name: "a sync with a skip code of no kind",
+			def:  "McpSync",
+			doc:  strings.Replace(okMCPSync, `"name_invalid"`, `"renamed"`, 1),
+		},
+		{
+			name: "a sync without its relaxed patterns",
+			def:  "McpSync",
+			doc:  strings.Replace(okMCPSync, `"relaxed": [], `, "", 1),
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'relaxed'"}},
 		},
 		{
 			name: "a pairing without its rules",

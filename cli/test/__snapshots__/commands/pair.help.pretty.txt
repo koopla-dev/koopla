@@ -7,6 +7,8 @@
   {w}Options{/}
         --hub <url>      {d}The hub's address, instead of looking for one{/}
         --code <code>    {d}The pairing code from Settings › Pairing{/}
+        --mcp <url>      {d}Pair the MCP server at this address instead of this app{/}
+        --app <id>       {d}The MCP server's app id, with --mcp{/}
 
   {w}Global options{/}
         --json           {d}Print one JSON object on stdout{/}

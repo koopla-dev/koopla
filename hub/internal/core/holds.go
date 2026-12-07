@@ -288,9 +288,10 @@ type published struct {
 	// current one now.
 	prev *domain.ManifestRecord
 	next domain.ManifestRecord
-	// created reports a new version, which gets contract.published by who.
+	// created reports a new version, which gets contract.published by who,
+	// or by the hub when who is nil.
 	created bool
-	who     domain.Principal
+	who     *domain.Principal
 	now     time.Time
 }
 

@@ -1,0 +1,151 @@
+{
+  "description": "A draft-07 schema is read as 2020-12 once its definitions move into schemas (§7). items as an array, additionalItems and dependencies mean something else in 2020-12, so a tool that uses one is skipped with keyword_unsupported.",
+  "tools": [
+    {
+      "name": "book_room",
+      "description": "Book a room",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "required": ["guest", "nights"],
+        "properties": {
+          "guest": {
+            "$ref": "#/definitions/Guest"
+          },
+          "nights": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "definitions": {
+          "Guest": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "tag_point",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "array",
+            "items": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "merge_rows",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "array",
+            "items": [
+              {
+                "type": "string"
+              }
+            ],
+            "additionalItems": false
+          }
+        }
+      }
+    },
+    {
+      "name": "ship",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "express": {
+            "type": "boolean"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "dependencies": {
+          "express": ["phone"]
+        }
+      }
+    }
+  ],
+  "actions": {
+    "book_room": {
+      "description": "Book a room",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "guest": {
+            "$ref": "#/schemas/book_room_Guest"
+          },
+          "nights": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": ["guest", "nights"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    },
+    "book_room_Guest": {
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["name"],
+      "type": "object"
+    }
+  },
+  "skipped": [
+    {
+      "tool": "merge_rows",
+      "code": "keyword_unsupported"
+    },
+    {
+      "tool": "ship",
+      "code": "keyword_unsupported"
+    },
+    {
+      "tool": "tag_point",
+      "code": "keyword_unsupported"
+    }
+  ],
+  "relaxed": []
+}

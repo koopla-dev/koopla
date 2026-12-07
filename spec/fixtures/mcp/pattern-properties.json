@@ -1,0 +1,66 @@
+{
+  "description": "A patternProperties name the checker refuses skips the tool with pattern_not_portable, since dropping it would hand its properties to additionalProperties; a portable one is kept (§7).",
+  "tools": [
+    {
+      "name": "set_labels",
+      "inputSchema": {
+        "type": "object",
+        "patternProperties": {
+          "^(?!x-)[a-z]+$": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_headers",
+      "inputSchema": {
+        "type": "object",
+        "patternProperties": {
+          "^x-[a-z]+$": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "actions": {
+    "set_headers": {
+      "input": {
+        "additionalProperties": false,
+        "patternProperties": {
+          "^x-[a-z]+$": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  "skipped": [
+    {
+      "tool": "set_labels",
+      "code": "pattern_not_portable"
+    }
+  ],
+  "relaxed": []
+}

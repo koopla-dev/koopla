@@ -19,6 +19,7 @@ import {
   type VerifyResult,
 } from "./callsig.js";
 import { compatCaseErrors } from "./compat.js";
+import { mcpCaseErrors, mcpManifest } from "./mcp.js";
 import { isObject, resolve } from "./jsonpointer.js";
 import { Code, type Problem } from "./problems.js";
 import { checkCall, checkEvent, checkManifest, checkRule } from "./validate.js";
@@ -127,7 +128,9 @@ export const callSig = {
  * Returns one case per fixture of the kinds the subject handles. Compat cases
  * run when the subject has manifest, to check that each is well formed
  * (ADR-0020 §6–7) and that manifest accepts both sides: only Go compares
- * manifests (ADR-0020 §1). Payload
+ * manifests (ADR-0020 §1). MCP cases run when the subject has manifest too,
+ * to check that each is well formed (ADR-0025 §3.6) and that manifest
+ * accepts its actions and schemas: only Go translates tool lists. Payload
  * cases also check their manifest with manifest, when the subject has it.
  * Mapping cases run when the subject has rule, to check that each is well
  * formed. Valid signature cases run when the subject has sign or verify, and
@@ -222,6 +225,27 @@ export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
         }
       });
     }
+    add("mcp", async (raw) => {
+      const c = fields(
+        raw,
+        "description",
+        "tools",
+        "actions",
+        "schemas",
+        "skipped",
+        "relaxed",
+      );
+      const errors = mcpCaseErrors(c);
+      if (errors.length > 0) {
+        fixture(errors.join("\n"));
+      }
+      const problems = await manifest(mcpManifest(c["actions"], c["schemas"]));
+      if (problems.length > 0) {
+        fail(
+          `the subject refuses the case's actions and schemas:\n${describe(problems)}`,
+        );
+      }
+    });
   }
   if (event) {
     add("events/valid", async (doc) => {
@@ -257,7 +281,8 @@ export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
   return cases;
 }
 
-// The fixture tree: every folder and the folders inside it (ADR-0004 §3).
+// The fixture tree: every folder and the folders inside it (ADR-0004 §3). A
+// folder without any holds its cases itself.
 const layout: ReadonlyMap<string, readonly string[]> = new Map([
   ["calls", ["valid", "invalid"]],
   ["compat", ["breaking", "safe"]],
@@ -270,6 +295,8 @@ const layout: ReadonlyMap<string, readonly string[]> = new Map([
   ["mappings", ["valid", "invalid"]],
   // Signed calls (README §7, ADR-0009 §8).
   ["signatures", ["valid", "invalid"]],
+  // Tool lists and what they become (README §7, ADR-0025 §3.6).
+  ["mcp", []],
 ]);
 
 const fixturesDir = join(
@@ -301,13 +328,15 @@ function listFixtures(): Map<string, string[]> {
     }
   }
   for (const [kind, subs] of layout) {
-    for (const name of list(kind)) {
-      if (!subs.includes(name) || !isDir(join(fixturesDir, kind, name))) {
-        errors.push(`${kind}/${name}: not part of the fixture layout`);
+    if (subs.length > 0) {
+      for (const name of list(kind)) {
+        if (!subs.includes(name) || !isDir(join(fixturesDir, kind, name))) {
+          errors.push(`${kind}/${name}: not part of the fixture layout`);
+        }
       }
     }
-    for (const sub of subs) {
-      const dir = `${kind}/${sub}`;
+    const dirs = subs.length > 0 ? subs.map((sub) => `${kind}/${sub}`) : [kind];
+    for (const dir of dirs) {
       const found: string[] = [];
       for (const name of list(dir)) {
         const path = `${dir}/${name}`;

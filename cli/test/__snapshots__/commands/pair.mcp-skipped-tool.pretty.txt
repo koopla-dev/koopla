@@ -1,0 +1,21 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}mailer@1.0.0{/}  {d}2 actions from 3 tools{/}
+  {y}!{/} {w}2fa-verify{/} isn't an action
+    {d}"2fa-verify" becomes "2fa_verify", which starts with a digit{/}
+    Rules can't call it. Fix it on the server, and the next sync adds it.
+{g}✓{/} No rules use mailer yet
+
+  {g}✓{/} {w}mailer{/} is paired with {w}hub.local{/}
+    {d}server{/}      {b}https://mailer.acme.internal/mcp{/}
+    {d}scopes{/}      actions:serve
+    {d}dashboard{/}   {b}http://localhost:7400/apps/mailer{/}
+
+{d}The hub checks mailer's tools every 30 seconds and publishes each change.{/}
+
+[exit 0]

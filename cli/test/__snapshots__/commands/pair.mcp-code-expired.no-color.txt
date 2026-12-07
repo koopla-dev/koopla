@@ -1,0 +1,13 @@
+--- stdout
+  Pair an MCP server with a hub
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   App id (from mailer.acme.internal) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error KPL-7Q4-M2X has expired
+      why: A code lasts 10 minutes.
+      try: get a new one in Settings › Pairing, then: npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer
+      code: E-PAIRING-CODE-EXPIRED  docs: https://koopla.dev/docs/errors/pairing-code-expired
+
+[exit 1]

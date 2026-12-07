@@ -14,8 +14,9 @@ Shared fixtures that every Koopla implementation tests against: the hub in Go, a
 | `events/valid`, `events/invalid`         | messages an app sends to publish an event                                                  | [`event.schema.json`](../event.schema.json)                                  |
 | `rules/valid`, `rules/invalid`           | rules, as JSON                                                                             | [`rule.schema.json`](../rule.schema.json)                                    |
 | `mappings/valid`, `mappings/invalid`     | a rule and the manifests of its apps                                                       | the checks of [§9](../README.md#checking-a-rule), in Go only                 |
+| `mcp`                                    | an MCP server's tool list, and the actions and schemas it becomes                          | the rules of [§7, MCP servers](../README.md#mcp-servers), in Go only         |
 
-Every file is `*.json`, apart from this README. No folder is empty, and there are no other folders.
+Every file is `*.json`, apart from this README. No folder is empty, and there are no other folders: `mcp` holds its cases itself.
 
 ## Valid documents
 
@@ -163,6 +164,42 @@ A file in `compat/breaking/` or `compat/safe/` is one change from one manifest v
 
   A checker also gives each finding a one-line `reason` for people. Fixtures leave it out.
 
+## MCP tool lists
+
+A file in `mcp/` is one MCP server's tool list and what a hub makes of it ([§7, MCP servers](../README.md#mcp-servers), [ADR-0025 §3](../../docs/adr/0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#3-tools-become-actions-specmcptools-spec-7)):
+
+```text
+{
+  "description": "A pattern the checker refuses is dropped and listed in relaxed (§7) …",
+  "tools": [
+    { "name": "sign_up", "description": "Create an account", "inputSchema": { … } }
+  ],
+  "actions": { "sign_up": { "description": "Create an account", "input": { … }, "output": { "$ref": "#/schemas/ToolContent" } } },
+  "schemas": { "ToolContent": { … }, "sign_up_Handle": { "type": "string" } },
+  "skipped": [],
+  "relaxed": [
+    { "tool": "sign_up", "at": "/actions/sign_up/input/properties/email/pattern" },
+    { "tool": "sign_up", "at": "/schemas/sign_up_Handle/pattern" }
+  ]
+}
+```
+
+- `tools`: the tools as a `tools/list` result holds them, with only the members the hub reads: `name`, `title`, `description`, `inputSchema`, `outputSchema` and `annotations` (`title`, `readOnlyHint`, `idempotentHint`, `destructiveHint`, `openWorldHint`).
+- `actions` and `schemas`: the manifest's, which together pass the checker. `schemas` is `{}` when there are none.
+- `skipped`: the tools that are not actions, each with its `tool` and its `code`, sorted by tool, then code. Each tool is an action or a skip.
+
+  | Code                                                                   | The tool                                                                                                      |
+  | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+  | `name_invalid`                                                         | has a name that becomes empty, starts with a digit or is longer than 64 characters                            |
+  | `name_collision`                                                       | becomes the same action name as another tool                                                                  |
+  | `keyword_unsupported`                                                  | uses `items` as an array, `additionalItems` or `dependencies`                                                 |
+  | `schema_name_invalid`                                                  | moves a schema into `schemas` under a name longer than 64 characters, or one two different schemas would have |
+  | `schema`, `unresolved_ref`, `input_not_object`, `pattern_not_portable` | breaks the checker, with that code ([Invalid documents](#invalid-documents))                                  |
+
+- `relaxed`: the patterns dropped from kept tools, each with its `tool` and `at`, a JSON Pointer to where the pattern was in the manifest, sorted by tool, then at.
+
+A hub also gives each skip and relaxed pattern a one-line `message` for people. Fixtures leave it out. `mcp/docs-search.json` becomes the actions of `manifests/valid/mcp-server.json`, and `mcp/mailer.json`'s `send_email` those of `manifests/valid/mcp-stdio.json`, so the two sets agree.
+
 ## Signatures
 
 A file in `signatures/valid/` or `signatures/invalid/` is one call as an app receives it over HTTPS, with the app's clock:
@@ -199,6 +236,7 @@ The keys are made up for the fixtures, and the signatures were made with the off
 - **Invalid document or payload:** it refuses the input, and one of the problems it reports has the expected `code` and `at`. Other problems may come with it, because a value that matches no branch of a `oneOf` fails in every branch.
 - **Mapping:** as for a document, with the problems pointing into the rule.
 - **Compatibility pair:** it reports exactly the case's findings, in order, each with a one-line `reason`. Only Go has a subject for these; the TypeScript runner checks that each case is well formed, as for mappings.
+- **MCP tool list:** it makes exactly the case's actions and schemas, skips the case's tools with their codes and relaxes its patterns, in order, each with a one-line `message`. Only Go has a subject for these; the TypeScript runner checks that each case is well formed.
 - **Valid signature:** it verifies the call, and signing the case's id, timestamp and body with `secretKey` gives one of the signatures in `webhook-signature`.
 - **Invalid signature:** it refuses the call with the expected `code`.
 

@@ -1,0 +1,15 @@
+--- stdout
+  Pair an MCP server with a hub
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   App id (from mailer.lan) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error The hub can't reach the MCP server at http://mailer.lan:4101/mcp
+      why: The hub doesn't call plain HTTP on mailer.lan, which isn't loopback. The code isn't spent.
+      try: check that the server answers there from where the hub runs
+      try: for plain HTTP to another host, start the hub with: koopla-hub --allow-http-apps
+      try: then run it again: npx koopla pair --mcp http://mailer.lan:4101/mcp --app mailer --code KPL-7Q4-M2X
+      code: E-MCP-UNREACHABLE  docs: https://koopla.dev/docs/errors/mcp-unreachable
+
+[exit 1]

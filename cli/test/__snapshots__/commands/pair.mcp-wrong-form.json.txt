@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-ERROR",
+    "message": "The hub couldn't pair mailer",
+    "why": "Its answer isn't an MCP pairing koopla can read. (response_invalid)",
+    "try": [
+      {
+        "label": "run it again",
+        "command": "koopla pair --mcp https://mailer.acme.internal/mcp --app mailer"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-error",
+    "problem": {
+      "code": "response_invalid",
+      "detail": "Its answer isn't an MCP pairing koopla can read."
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

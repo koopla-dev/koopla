@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}--app{/} {w}Mailer isn't an app id{/}
+    {d}Use lowercase letters, digits and hyphens, starting with a letter.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]
