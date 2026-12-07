@@ -114,6 +114,9 @@ func (h *feedHub) statusCases(t *testing.T) {
 	h.event(t, "shop", paid, false, del("invoice-on-order", domain.DeliveryPending, 0))
 	h.event(t, "shop", paid, false, del("invoice-on-order", domain.DeliverySending, 1))
 	h.event(t, "shop", "order.refunded", false)
+	h.event(t, "shop", paid, false, del("invoice-on-order", domain.DeliveryPaused, 0))
+	h.event(t, "shop", paid, false, del("invoice-on-order", domain.DeliveryPaused, 2), del("notify", domain.DeliveryPending, 1))
+	h.event(t, "shop", paid, false, del("invoice-on-order", domain.DeliveryPaused, 1), del("notify", domain.DeliveryFailed, 1))
 	h.event(t, "shop", paid, false, del("invoice-on-order", domain.DeliveryDelivered, 1), del("notify", domain.DeliveryDelivered, 2))
 	h.event(t, "shop", paid, false, del("invoice-on-order", domain.DeliveryPending, 2), del("notify", domain.DeliveryFailed, 1))
 	h.event(t, "shop", paid, false, del("invoice-on-order", domain.DeliveryPending, 0), del("notify", domain.DeliverySending, 3))
@@ -190,7 +193,7 @@ func TestEventStatusAgreesWithStatusOf(t *testing.T) {
 			want.Delivered++
 		case domain.EventFailed:
 			want.Failed++
-		case domain.EventRetrying, domain.EventPending, domain.EventUnmatched:
+		case domain.EventPaused, domain.EventRetrying, domain.EventPending, domain.EventUnmatched:
 		}
 		if r.Valid && len(r.Deliveries) > 0 {
 			want.Matched++
@@ -383,6 +386,7 @@ func TestListEventsUsesIndexes(t *testing.T) {
 		"problems": {Statuses: []domain.EventStatus{domain.EventFailed, domain.EventRetrying}},
 		"failed":   {Statuses: []domain.EventStatus{domain.EventFailed}},
 		"retrying": {Statuses: []domain.EventStatus{domain.EventRetrying}},
+		"paused":   {Statuses: []domain.EventStatus{domain.EventPaused, domain.EventFailed}},
 		"rule":     {Rule: "notify", App: "shop"},
 		"app":      {App: "invoicer", Q: "invoice"},
 		"all":      {Statuses: []domain.EventStatus{domain.EventDelivered}},
@@ -430,10 +434,10 @@ func TestEveryMoveAddsAChange(t *testing.T) {
 		move  func(tx core.Tx) (bool, error)
 		moved bool
 	}{
-		{"claim", func(tx core.Tx) (bool, error) { return tx.ClaimDelivery(ctx, call, 1) }, true},
-		{"claim again", func(tx core.Tx) (bool, error) { return tx.ClaimDelivery(ctx, call, 1) }, false},
+		{"claim", func(tx core.Tx) (bool, error) { return tx.ClaimDelivery(ctx, call, 1, nil) }, true},
+		{"claim again", func(tx core.Tx) (bool, error) { return tx.ClaimDelivery(ctx, call, 1, nil) }, false},
 		{"unclaim", func(tx core.Tx) (bool, error) { return tx.UnclaimDelivery(ctx, call, 1, t0) }, true},
-		{"claim", func(tx core.Tx) (bool, error) { return tx.ClaimDelivery(ctx, call, 1) }, true},
+		{"claim", func(tx core.Tx) (bool, error) { return tx.ClaimDelivery(ctx, call, 1, nil) }, true},
 		{"set", func(tx core.Tx) (bool, error) {
 			return tx.SetDelivery(ctx, call, 1, domain.Delivery{State: domain.DeliveryPending, Attempts: 1, DueAt: t0})
 		}, true},
