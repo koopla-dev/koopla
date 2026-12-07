@@ -23,19 +23,33 @@ func TestCanReceiveCalls(t *testing.T) {
 	noServe := serving
 	noServe.ID, noServe.Scopes = "tok_3", []domain.Scope{domain.ScopeContractsPublish, domain.ScopeEventsPublish}
 
+	http := domain.Transport{Kind: domain.TransportHTTP, URL: "https://invoicer.example/rpc"}
+	// A paired MCP server is allowed calls by its token, as an http app is.
+	paired := domain.Transport{Kind: domain.TransportMCP, URL: "https://mailer.example/mcp"}
+	// A stdio server's grant is the hub's MCP config, which only the adapter
+	// knows: it refuses an app it doesn't run (ADR-0025 §6).
+	stdio := domain.Transport{Kind: domain.TransportMCP}
+
 	tests := []struct {
 		name   string
+		to     domain.Transport
 		tokens []domain.Token
 		want   bool
 	}{
-		{"no token", nil, false},
-		{"an active token with actions:serve", []domain.Token{serving}, true},
-		{"a revoked token", []domain.Token{revoked}, false},
-		{"a token without actions:serve", []domain.Token{noServe}, false},
-		{"a revoked token and an active one", []domain.Token{revoked, noServe, serving}, true},
+		{"no token", http, nil, false},
+		{"an active token with actions:serve", http, []domain.Token{serving}, true},
+		{"a revoked token", http, []domain.Token{revoked}, false},
+		{"a token without actions:serve", http, []domain.Token{noServe}, false},
+		{"a revoked token and an active one", http, []domain.Token{revoked, noServe, serving}, true},
+		{"a paired MCP server with no token", paired, nil, false},
+		{"a paired MCP server with an active token with actions:serve", paired, []domain.Token{serving}, true},
+		{"a paired MCP server with a revoked token", paired, []domain.Token{revoked}, false},
+		{"a paired MCP server with a token without actions:serve", paired, []domain.Token{noServe}, false},
+		{"a stdio MCP server with no token", stdio, nil, true},
+		{"a stdio MCP server with a revoked token", stdio, []domain.Token{revoked}, true},
 	}
 	for _, tt := range tests {
-		if got := domain.CanReceiveCalls(tt.tokens, t0.Add(time.Hour)); got != tt.want {
+		if got := domain.CanReceiveCalls(tt.to, tt.tokens, t0.Add(time.Hour)); got != tt.want {
 			t.Errorf("CanReceiveCalls with %s = %t, want %t", tt.name, got, tt.want)
 		}
 	}

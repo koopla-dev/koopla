@@ -172,15 +172,51 @@ func names(m map[string]json.RawMessage) []string {
 	return out
 }
 
+// WithVersion returns the manifest with its "version" set to v, in
+// canonical form, and everything else as it was. A version never makes a
+// valid manifest invalid, so it is not checked again. The hub picks an MCP
+// app's versions itself (ADR-0025 §5), and compares two of its documents
+// without their versions by giving one the other's.
+func (m Manifest) WithVersion(v Version) (Manifest, error) {
+	doc, err := decodeNumbers(m.Document)
+	if err != nil {
+		return Manifest{}, err
+	}
+	fields, ok := doc.(map[string]any)
+	if !ok {
+		return Manifest{}, fmt.Errorf("canonicalize: the manifest is not an object")
+	}
+	fields["version"] = v.String()
+	canonical, err := encodeCanonical(fields)
+	if err != nil {
+		return Manifest{}, err
+	}
+	return DecodeManifest(canonical)
+}
+
 // canonicalize re-encodes a JSON document, a manifest or a rule, with object keys sorted, no
 // whitespace, no HTML escaping, and numbers exactly as written (ADR-0005 §2).
 func canonicalize(doc []byte) ([]byte, error) {
+	v, err := decodeNumbers(doc)
+	if err != nil {
+		return nil, err
+	}
+	return encodeCanonical(v)
+}
+
+// decodeNumbers decodes one JSON value, keeping numbers as written.
+func decodeNumbers(doc []byte) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
 		return nil, fmt.Errorf("canonicalize: %w", err)
 	}
+	return v, nil
+}
+
+// encodeCanonical encodes a decoded value as canonicalize does.
+func encodeCanonical(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

@@ -77,9 +77,12 @@ func (v Version) CompareMajor(w Version) int { return compareNumeric(v.major, w.
 
 // NextMajor returns the first release of the next major version:
 // 3.0.2 gives 4.0.0, and 0.4.1-rc.1 gives 1.0.0.
-func (v Version) NextMajor() Version {
-	major := increment(v.major)
-	return Version{text: major + ".0.0", major: major, minor: "0", patch: "0"}
+func (v Version) NextMajor() Version { return release(increment(v.major), "0", "0") }
+
+// release returns the version major.minor.patch, with no pre-release or
+// build part. Each part is digits without a leading zero.
+func release(major, minor, patch string) Version {
+	return Version{text: major + "." + minor + "." + patch, major: major, minor: minor, patch: patch}
 }
 
 // increment adds one to a digit string, of any length.
