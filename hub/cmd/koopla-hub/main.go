@@ -219,6 +219,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		Access:   core.NewAccess(store, feed, now, rand.Reader, hooks),
 		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
 		Rules:    core.NewRules(store, feed, now, rand.Reader, hooks),
+		Drafts:   core.NewDrafts(store, feed, now),
 		Traffic:  core.NewTraffic(store, now),
 		EventLog: core.NewEventLog(store, now),
 		Audit:    core.NewAudit(store, feed, now, rand.Reader),

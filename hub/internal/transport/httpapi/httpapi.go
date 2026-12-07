@@ -5,8 +5,9 @@
 // Server-Sent Events stream (ADR-0008 §3, §4), read the keys the hub signs
 // its calls with (ADR-0009 §8), publish events, read, plan and apply the
 // rule set (ADR-0010 §9), read the apps' traffic (ADR-0012 §1), read the
-// Events feed, whose rows also stream as activity messages (ADR-0015), and
-// read, verify and export the audit log and set its webhook (ADR-0019).
+// Events feed, whose rows also stream as activity messages (ADR-0015),
+// preview rules, keep drafts of them and read one rule's revisions
+// (ADR-0023), and read, verify and export the audit log and set its webhook (ADR-0019).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -53,6 +54,7 @@ type Config struct {
 	Access   *core.Access
 	Events   *core.Events
 	Rules    *core.Rules
+	Drafts   *core.Drafts
 	Traffic  *core.Traffic
 	EventLog *core.EventLog
 	Audit    *core.Audit
@@ -79,6 +81,7 @@ type api struct {
 	access        *core.Access
 	events        *core.Events
 	rules         *core.Rules
+	drafts        *core.Drafts
 	traffic       *core.Traffic
 	eventLog      *core.EventLog
 	audit         *core.Audit
@@ -104,6 +107,7 @@ func New(cfg Config) http.Handler {
 		access:    cfg.Access,
 		events:    cfg.Events,
 		rules:     cfg.Rules,
+		drafts:    cfg.Drafts,
 		traffic:   cfg.Traffic,
 		eventLog:  cfg.EventLog,
 		audit:     cfg.Audit,
@@ -132,7 +136,9 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
 	mux.Handle("POST /api/v1/apps/{app}/events", a.authenticated(a.publishEvent))
 	mux.Handle("GET /api/v1/rules", a.authenticated(a.activeRules))
+	mux.Handle("GET /api/v1/rules/revisions", a.authenticated(a.ruleRevisions))
 	mux.Handle("GET /api/v1/rules/revisions/{revision}", a.authenticated(a.ruleRevision))
+	mux.Handle("POST /api/v1/rules/preview", a.authenticated(a.previewRule))
 	mux.Handle("POST /api/v1/rules/plan", a.authenticated(a.planRules))
 	mux.Handle("PUT /api/v1/rules", a.authenticated(a.applyRules))
 	mux.Handle("GET /api/v1/rules/state", a.authenticated(a.ruleStates))
@@ -140,6 +146,9 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /api/v1/rules/{rule}/resume", a.authenticated(a.resumeRule))
 	mux.Handle("PUT /api/v1/rules/{rule}/pins/{app}", a.authenticated(a.pinRule))
 	mux.Handle("DELETE /api/v1/rules/{rule}/pins/{app}", a.authenticated(a.unpinRule))
+	mux.Handle("GET /api/v1/rule-drafts", a.authenticated(a.ruleDrafts))
+	mux.Handle("PUT /api/v1/rule-drafts/{rule}", a.authenticated(a.saveRuleDraft))
+	mux.Handle("DELETE /api/v1/rule-drafts/{rule}", a.authenticated(a.discardRuleDraft))
 	mux.Handle("GET /api/v1/apps", a.authenticated(a.apps))
 	mux.Handle("GET /api/v1/apps/{app}", a.authenticated(a.app))
 	mux.Handle("GET /api/v1/apps/{app}/check", a.authenticated(a.appCheck))
@@ -510,16 +519,21 @@ func (a *api) notFound(w http.ResponseWriter, r *http.Request, _ domain.Principa
 // readBody checks a write's Content-Type and reads its body, up to maxBody.
 // It answers the request itself and returns false when it can't be read.
 func (a *api) readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	return a.readBodyUpTo(w, r, maxBody)
+}
+
+// readBodyUpTo is readBody with a smaller limit.
+func (a *api) readBodyUpTo(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, bool) {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/json" {
 		writeProblem(w, problemUnsupportedMediaType())
 		return nil, false
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):
-		writeProblem(w, problemTooLarge())
+		writeProblem(w, problemTooLarge(limit))
 		return nil, false
 	case err != nil:
 		a.fail(w, r, err)

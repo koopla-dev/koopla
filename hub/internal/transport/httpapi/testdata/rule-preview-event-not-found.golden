@@ -1,0 +1,10 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/event-not-found",
+  "title": "Event not found",
+  "status": 404,
+  "detail": "No event has the id \"evt_01M95W1M3YKGZ538QGFD6HHSN9\". Events are kept for 7 days.",
+  "code": "event_not_found"
+}

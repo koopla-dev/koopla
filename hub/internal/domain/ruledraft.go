@@ -65,7 +65,7 @@ func (d RuleDraft) Lands(digest string) bool { return d.Digest == digest }
 // it.
 func ParseRuleDraft(id RuleID, doc []byte, at time.Time, who TokenID) (RuleDraft, error) {
 	if err := validate.HubAPI("RuleDraftRequest", doc); err != nil {
-		return RuleDraft{}, requestError("the draft", err)
+		return RuleDraft{}, plainSource(doc, requestError("the draft", err))
 	}
 	var d struct {
 		Source string          `json:"source"`
@@ -94,6 +94,37 @@ func ParseRuleDraft(id RuleID, doc []byte, at time.Time, who TokenID) (RuleDraft
 		out.Base = *d.Base
 	}
 	return out, nil
+}
+
+// sourceMessage is what a source that breaks RuleDraftRequest's pattern
+// is told, in place of the pattern itself.
+const sourceMessage = "the file must be a path inside the repository with / separators, " +
+	"no empty, . or .. folder, ending in .yaml, .yml or .json"
+
+// plainSource gives a problem at /source a message for people when the
+// source breaks the pattern, rather than the validator's, which quotes the
+// regular expression.
+func plainSource(doc []byte, err error) error {
+	var invalid *InvalidRulesError
+	if !errors.As(err, &invalid) {
+		return err
+	}
+	var d struct {
+		Source any `json:"source"`
+	}
+	if json.Unmarshal(doc, &d) != nil {
+		return err
+	}
+	source, ok := d.Source.(string)
+	if !ok || source == "" || len(source) > 1024 {
+		return err
+	}
+	for i, p := range invalid.Problems {
+		if p.At == "/source" && p.Code == validate.CodeSchema {
+			invalid.Problems[i].Message = sourceMessage
+		}
+	}
+	return err
 }
 
 // DraftUnchanged is the *InvalidRulesError of a draft that equals the

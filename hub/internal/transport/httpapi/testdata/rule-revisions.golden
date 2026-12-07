@@ -1,0 +1,31 @@
+200 OK
+Content-Type: application/json
+
+{
+  "revisions": [
+    {
+      "revision": 3,
+      "appliedAt": "2026-12-06T15:24:15.091Z",
+      "commit": "main@1d2e3f4",
+      "change": "removed",
+      "source": null,
+      "digest": null
+    },
+    {
+      "revision": 2,
+      "appliedAt": "2026-12-06T15:23:15.091Z",
+      "commit": "main@9c1e0aa",
+      "change": "changed",
+      "source": "rules/invoice-on-order.yaml",
+      "digest": "sha256:95f0ecd3d3a90eae64eff0a4b68931f4ac454463edbc0638326fa845f9b8af51"
+    },
+    {
+      "revision": 1,
+      "appliedAt": "2026-12-06T15:22:15.091Z",
+      "commit": "main@4f2a91c",
+      "change": "added",
+      "source": "rules/invoice-on-order.yaml",
+      "digest": "sha256:132d013c44b605fd0b992377296eba7f2cbbe452a9803b7a6dede543bd5de9bb"
+    }
+  ]
+}

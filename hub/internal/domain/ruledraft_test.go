@@ -81,6 +81,9 @@ func TestParseRuleDraftRefuses(t *testing.T) {
 			found := false
 			for _, p := range invalid.Problems {
 				found = found || (p.Code == tc.code && p.At == tc.at)
+				if p.At == "/source" && strings.Contains(p.Message, "^") {
+					t.Errorf("the source's message quotes the pattern: %s", p.Message)
+				}
 			}
 			if !found {
 				t.Errorf("problems = %v, want %s at %s", invalid.Problems, tc.code, tc.at)

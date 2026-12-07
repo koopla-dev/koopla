@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/rules-invalid",
+  "title": "The rules are invalid",
+  "status": 422,
+  "detail": "The draft has 1 problem. Nothing was saved.",
+  "code": "rules_invalid",
+  "problems": [
+    {
+      "code": "rule_mismatch",
+      "at": "/rule/rule",
+      "message": "the draft is saved as \"another-rule\", and its rule is \"invoice-on-order\""
+    }
+  ]
+}

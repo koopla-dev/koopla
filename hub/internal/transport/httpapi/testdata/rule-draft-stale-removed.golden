@@ -1,0 +1,12 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/draft-stale",
+  "title": "The rule changed since the edit began",
+  "status": 409,
+  "detail": "gone was removed in git while it was being edited. Save again with a null base to keep it as a new rule.",
+  "code": "draft_stale",
+  "rule": "gone",
+  "digest": null
+}

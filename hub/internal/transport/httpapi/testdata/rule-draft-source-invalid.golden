@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/rules-invalid",
+  "title": "The rules are invalid",
+  "status": 422,
+  "detail": "The draft has 1 problem. Nothing was saved.",
+  "code": "rules_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/source",
+      "message": "the file must be a path inside the repository with / separators, no empty, . or .. folder, ending in .yaml, .yml or .json"
+    }
+  ]
+}
