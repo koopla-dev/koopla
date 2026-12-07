@@ -62,7 +62,7 @@ hub/internal/
 │   ├── events.go           + reports each recorded event as changed
 │   ├── dispatcher.go       + reports each delivery change
 │   └── monitor.go          + publishes event-stats (§6)
-├── store/sqlite/           + migrations/0008_events_feed.sql (§4, §8)
+├── store/sqlite/           + migrations/0009_events_feed.sql (§4, §8)
 └── transport/httpapi/      + GET /api/v1/events, /events/{id}, /event-stats; activity on the stream
 dashboard/src/
 ├── live/                   + activity messages and useActivity() (§11)
@@ -183,7 +183,7 @@ Filters combine with AND:
 Each of these is an index whose order is the event id, so it yields events newest first:
 
 ```sql
--- migrations/0008_events_feed.sql
+-- migrations/0009_events_feed.sql
 CREATE INDEX events_by_app       ON events (app, id);
 CREATE INDEX events_invalid      ON events (id) WHERE problems IS NOT NULL;
 CREATE INDEX deliveries_by_app   ON deliveries (app, event);
@@ -373,7 +373,7 @@ Tests come first, as in ADR-0005 §9.
 | Where               | Tests                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `domain`            | `StatusOf` on every row of §2, including precedence and an invalid event. `EventFilter.Matches` on every row of §4. `ComputeEventStats` with a fixed clock: bucket edges for each range, empty buckets, `deliveredFirstTry` with no matched events                                                                                                                                                                                                        |
-| `store/sqlite`      | The status expression agrees with `StatusOf`, and the list with `Matches`, on the same cases. Paging by `before` returns every event once. The 5,000-candidate cap returns a short page with a `next`. Each source in §4 uses its index (`EXPLAIN QUERY PLAN` shows no scan of `events`). Every move adds 1 to `changes`. `ExpireDeliveries` returns events. Migrating a database made by `0007`                                                          |
+| `store/sqlite`      | The status expression agrees with `StatusOf`, and the list with `Matches`, on the same cases. Paging by `before` returns every event once. The 5,000-candidate cap returns a short page with a `next`. Each source in §4 uses its index (`EXPLAIN QUERY PLAN` shows no scan of `events`). Every move adds 1 to `changes`. `ExpireDeliveries` returns events. Migrating a database made by `0008`                                                          |
 | `core`              | `EventLog` refuses an app token. `Activity` with a fake clock: changes within a tick coalesce; more than 200 wait for the next tick; 10,000 give a gap; nothing is read without subscribers. `Feed`: a stuck subscriber gets a gap after 1,000 rows and never blocks a publish. On SQLite with a fake `Caller`, 3,000 events through `Events.Publish` and the dispatcher reach a subscriber, each in its final state. The monitor publishes `event-stats` |
 | `transport/httpapi` | Golden files for the three routes, `query_invalid` (an unknown status, `limit` 0, a repeated parameter) and `event_not_found`. The stream's `activity` and `gap` messages. Every body and `data:` passes `validate.HubAPI`                                                                                                                                                                                                                                |
 | `dashboard`         | `EventFeed`: merge by `changes` in both orders, a reset on refetch and on a gap, the hold limit, pause and `newCount`, rows that arrive before the first page. `matches` on §4's cases. The URL's `problems`. axe in both themes                                                                                                                                                                                                                          |

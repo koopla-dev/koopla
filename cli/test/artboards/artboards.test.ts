@@ -25,7 +25,7 @@ describe("CLI style guide: one result, three audiences", () => {
         "",
         "{g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}",
         "{g}✓{/} 2 rules use shop{d} · all compatible{/}",
-        "{y}!{/} {w}refund_order.input.reason{/} is any{d} · set to string for now{/}",
+        "{y}!{/} {w}refund_order.input.reason{/} is any{d} · accepts any value for now{/}",
         "",
         "{g}┃{/} {w}Next{/}  {g}npx koopla dev{/}",
         "",
@@ -42,7 +42,7 @@ describe("CLI style guide: one result, three audiences", () => {
       [
         "ok    Published shop@2.4.1  3 actions, 2 events",
         "ok    2 rules use shop, all compatible",
-        "warn  refund_order.input.reason is any, set to string for now",
+        "warn  refund_order.input.reason is any, accepts any value for now",
         "",
         "next  npx koopla dev",
         "",
@@ -64,7 +64,8 @@ describe("CLI style guide: one result, three audiences", () => {
         {
           code: "W-SCHEMA-ANY",
           at: "/actions/refund_order/input/properties/reason",
-          message: "refund_order.input.reason is any, set to string for now",
+          message:
+            "refund_order.input.reason is any, accepts any value for now",
         },
       ],
       next: ["koopla dev"],

@@ -8,6 +8,7 @@ import type {
   EventStatus,
   ManifestDetail,
   PairingCode,
+  RuleSet,
   Token,
   TokenList,
   Topic,
@@ -26,6 +27,7 @@ export const queryKeys = {
   manifest: (app: string, version: string) =>
     ["apps", app, "manifests", version] as const,
   traffic: ["traffic"] satisfies [Topic],
+  rules: ["rules"] satisfies [Topic],
   tokens: ["tokens"] satisfies [Topic],
   pairingCode: (id: string) => ["pairing-codes", id] satisfies [Topic, string],
   /**
@@ -99,6 +101,12 @@ export const manifestQuery = (app: string, version: string) =>
 export const trafficQuery = queryOptions({
   queryKey: queryKeys.traffic,
   queryFn: ({ signal }) => getJSON<Traffic>("/api/v1/traffic", signal),
+});
+
+/** The active rule set: which apps each rule joins (ADR-0012 §9). */
+export const rulesQuery = queryOptions({
+  queryKey: queryKeys.rules,
+  queryFn: ({ signal }) => getJSON<RuleSet>("/api/v1/rules", signal),
 });
 
 /** A range of the Events header and chart (ADR-0015 §6). */

@@ -6,6 +6,7 @@ import { createInterface, emitKeypressEvents } from "node:readline";
 import { CancelledError } from "./errors.js";
 import type { InputStream, OutputStream } from "./mode.js";
 import {
+  fit,
   leadPiece,
   markPiece,
   paintPieces,
@@ -19,7 +20,7 @@ import {
 import { ESC, type Color } from "./style.js";
 import { marks } from "./symbols.js";
 import { itemsOf, type Text } from "./text.js";
-import { CLEAR_LINE, HIDE_CURSOR, SHOW_CURSOR } from "./spinner.js";
+import { HIDE_CURSOR, SHOW_CURSOR } from "./spinner.js";
 
 export interface Terminal {
   readonly stdin: InputStream;
@@ -104,9 +105,57 @@ export function readLine(
   });
 }
 
-/** Moves back onto the line just answered and prints it with its answer. */
-export function rewriteAnswered(stderr: OutputStream, line: string): void {
-  stderr.write(`${ESC}[1A${CLEAR_LINE}${line}\n`);
+/**
+ * A prompt with its answer. When they don't fit on one line, the question
+ * and its hint stay whole on the first line and the answer goes on its own
+ * line at indent 2, wrapped at spaces, so nothing is cut (OUTPUT.md §8).
+ */
+export function answerLines(
+  message: Text,
+  hint: Text | undefined,
+  answer: Text,
+  look: Look,
+): string[] {
+  const prompt = promptPieces(message, hint, look);
+  const answered = piecesOf(answer, look);
+  const whole = [...prompt, piece(" "), ...answered];
+  if (look.width === null || widthOf(whole) <= look.width)
+    return [paintPieces(whole, look)];
+  const lead = leadPiece("answer", look);
+  const indent = piece(" ".repeat(ANSWER_INDENT));
+  return [
+    ...fit(
+      { lead, hang: widthOf(lead), body: prompt.slice(lead.length) },
+      look,
+    ),
+    ...fit({ lead: [indent], hang: ANSWER_INDENT, body: answered }, look),
+  ];
+}
+
+/** Where an answer too wide for its prompt's line starts. */
+const ANSWER_INDENT = 2;
+
+/**
+ * Moves back over the prompt just answered, which took rows terminal rows
+ * with what was typed, and prints it with its answer.
+ */
+export function rewriteAnswered(
+  stderr: OutputStream,
+  lines: readonly string[],
+  rows = 1,
+): void {
+  stderr.write(`${ESC}[${String(rows)}A\r${ESC}[0J${lines.join("\n")}\n`);
+}
+
+/** How many terminal rows a prompt and what was typed after it take. */
+export function promptRows(
+  prompt: readonly Piece[],
+  typed: string,
+  look: Look,
+): number {
+  const width = look.width ?? Number.MAX_SAFE_INTEGER;
+  const used = widthOf(prompt) + 1 + widthOf([piece(typed)]);
+  return Math.max(1, Math.ceil(used / width));
 }
 
 export interface Choice<T> {
@@ -116,9 +165,13 @@ export interface Choice<T> {
   readonly chosen: boolean;
 }
 
+/** A choose list shows this many rows, and scrolls past them. */
+export const CHOOSE_ROWS = 12;
+
 /**
  * A multi-select list: ↑/↓ (and j/k) move, space toggles, a toggles all,
- * Enter confirms, Ctrl-C cancels. Returns which choices are selected.
+ * Enter confirms, Ctrl-C cancels. Returns which choices are selected. Past
+ * CHOOSE_ROWS items the list scrolls, and a dim line says what's hidden.
  */
 export function readChoices<T>(
   terminal: Terminal,
@@ -128,18 +181,24 @@ export function readChoices<T>(
   const { stdin, stderr, look, signal } = terminal;
   const selected = choices.map((choice) => choice.chosen);
   let cursor = 0;
+  let top = 0;
   let drawn = 0;
   const dim: Color | null = look.color ? "bright-black" : null;
   const column =
     Math.max(...choices.map((c) => widthOf(piecesOf(c.label, look)))) + 4;
 
   const draw = (active: boolean): void => {
+    if (cursor < top) top = cursor;
+    if (cursor >= top + CHOOSE_ROWS) top = cursor - CHOOSE_ROWS + 1;
+    const shown = choices.slice(top, top + CHOOSE_ROWS);
+    const hidden = hiddenLine(top, choices.length - top - shown.length, look);
     const lines = [
       paintPieces(
         piecesOf(message, look, look.color ? "bold-white" : null),
         look,
       ),
-      ...choices.map((choice, i) => {
+      ...shown.map((choice, offset) => {
+        const i = top + offset;
         const on = selected[i] === true;
         const pointer =
           active && i === cursor
@@ -158,6 +217,14 @@ export function readChoices<T>(
         const styled = on ? row : row.map((p) => ({ ...p, color: dim }));
         return paintPieces([...pointer, ...styled], look);
       }),
+      ...(hidden === undefined
+        ? []
+        : [
+            paintPieces(
+              [piece(look.glyphs ? "  " : "      "), piece(hidden, dim)],
+              look,
+            ),
+          ]),
       paintPieces(
         [
           piece(look.glyphs ? "  " : "      "),
@@ -228,4 +295,24 @@ export function readChoices<T>(
     stdin.on("keypress", onKey);
     draw(true);
   });
+}
+
+/** "↑ 3 more · ↓ 43 more", or undefined when nothing is hidden. */
+function hiddenLine(
+  above: number,
+  below: number,
+  look: Look,
+): string | undefined {
+  const parts = look.glyphs
+    ? [
+        above > 0 ? `${marks.above.glyph} ${String(above)} more` : "",
+        below > 0 ? `${marks.below.glyph} ${String(below)} more` : "",
+      ]
+    : [
+        above > 0 ? `${String(above)} more ${marks.above.word}` : "",
+        below > 0 ? `${String(below)} more ${marks.below.word}` : "",
+      ];
+  const kept = parts.filter((part) => part !== "");
+  if (kept.length === 0) return undefined;
+  return kept.join(look.glyphs ? marks.separator.glyph : marks.separator.word);
 }

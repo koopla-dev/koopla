@@ -1,0 +1,56 @@
+{
+  "ok": true,
+  "app": "shop",
+  "version": "0.1.0",
+  "dry_run": true,
+  "frameworks": [
+    {
+      "id": "next",
+      "name": "Next.js",
+      "version": "16.5.0",
+      "detail": "app router"
+    }
+  ],
+  "package_manager": "pnpm",
+  "files": {
+    "koopla.json": "unchanged",
+    "AGENTS.md": "unchanged"
+  },
+  "changes": [
+    {
+      "kind": "action",
+      "name": "refund_order",
+      "change": "changed",
+      "details": [
+        "input adds note"
+      ]
+    },
+    {
+      "kind": "schema",
+      "name": "Order",
+      "change": "changed",
+      "details": [
+        "total is now string, was number"
+      ]
+    }
+  ],
+  "counts": {
+    "actions": 3,
+    "events": 2,
+    "schemas": 5
+  },
+  "sdk": "present",
+  "warnings": [
+    {
+      "code": "W-VERSION-UNCHANGED",
+      "at": "/version",
+      "message": "koopla.json changes, and version is still 0.1.0. If a hub already has 0.1.0, bump version: a major bump if it breaks callers.",
+      "version": "0.1.0"
+    }
+  ],
+  "next": [
+    "koopla init"
+  ]
+}
+
+[exit 0]

@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-TOO-MANY-ATTEMPTS",
+    "message": "The hub is refusing codes for 42s",
+    "why": "Too many codes failed in the last minute. Yours isn't spent.",
+    "try": [
+      {
+        "label": "wait, then run it again",
+        "command": "koopla pair --code KPL-7Q4-M2X"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/too-many-attempts",
+    "retry_after": 42
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

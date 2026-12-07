@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -218,6 +219,20 @@ type ruleSets struct {
 type compiledSet struct {
 	revision int
 	byOn     map[domain.EventAddress][]domain.Rule // each sorted by id
+}
+
+// using returns the set's rules whose on or call names app, by id.
+func (s *compiledSet) using(app domain.AppID) []domain.Rule {
+	var out []domain.Rule
+	for _, rules := range s.byOn {
+		for _, r := range rules {
+			if r.Uses(app) {
+				out = append(out, r)
+			}
+		}
+	}
+	slices.SortFunc(out, func(x, y domain.Rule) int { return cmp.Compare(x.ID, y.ID) })
+	return out
 }
 
 // lookup returns the compiled set of revision, or nil when the cache holds

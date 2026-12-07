@@ -166,6 +166,7 @@ export class FakeHub {
     if (path === "/api/v1/apps") json({ apps: this.apps.apps });
     else if (path === "/api/v1/traffic") json(this.apps.traffic);
     else if (path === "/api/v1/tokens") json({ tokens: this.apps.tokens });
+    else if (path === "/api/v1/rules") json(this.apps.rules);
     else if (manifest?.[1] !== undefined) {
       const body = this.apps.manifests[decodeURIComponent(manifest[1])];
       if (body === undefined) fail(404, "not_found", "No manifest.");

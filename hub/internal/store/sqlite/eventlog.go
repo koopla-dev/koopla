@@ -13,7 +13,7 @@ import (
 )
 
 // The reads of the Events feed (ADR-0015 §3–§6,
-// migrations/0008_events_feed.sql).
+// migrations/0009_events_feed.sql).
 
 // statusExpr is an event's status (ADR-0015 §2) in SQL, for the event
 // aliased e: one aggregate over its deliveries through their primary key.

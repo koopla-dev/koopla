@@ -4,6 +4,7 @@ import type {
   App,
   EventSummary,
   Hub,
+  RuleSet,
   Token,
   Traffic,
 } from "@koopla/spec/types";
@@ -122,6 +123,8 @@ interface Options {
   traffic?: Traffic;
   /** The active tokens, already in the cache; left out, they stay loading. */
   tokens?: Token[];
+  /** The active rule set, already in the cache; left out, it stays loading. */
+  rules?: RuleSet;
 }
 
 interface Rendered {
@@ -144,6 +147,7 @@ export async function renderDashboard({
   api,
   traffic,
   tokens,
+  rules,
 }: Options = {}): Promise<Rendered> {
   const live = new FakeLive({ ...online, ...status });
   const queryClient = newQueryClient();
@@ -171,6 +175,7 @@ export async function renderDashboard({
   if (Array.isArray(apps)) queryClient.setQueryData(queryKeys.apps, apps);
   if (traffic) queryClient.setQueryData(queryKeys.traffic, traffic);
   if (tokens) queryClient.setQueryData(queryKeys.tokens, tokens);
+  if (rules) queryClient.setQueryData(queryKeys.rules, rules);
   const router = newRouter(createMemoryHistory({ initialEntries: [path] }));
   const view = render(
     <QueryClientProvider client={queryClient}>

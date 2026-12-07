@@ -1,0 +1,51 @@
+{
+  "ok": true,
+  "app": "shop",
+  "version": "2.4.1",
+  "hub": {
+    "url": "http://hub.lan:7400",
+    "name": "hub.local"
+  },
+  "published": {
+    "actions": 3,
+    "events": 2
+  },
+  "rules": {
+    "using": 2,
+    "compatible": 2,
+    "broken": []
+  },
+  "token": {
+    "id": "tok_5d1c0b7e9a2f4c11",
+    "prefix": "kpl_live_3f9a",
+    "scopes": [
+      "actions:serve",
+      "contracts:publish",
+      "events:publish"
+    ]
+  },
+  "env_file": {
+    "path": ".env.local",
+    "change": "created",
+    "variables": [
+      "KOOPLA_TOKEN",
+      "KOOPLA_HUB"
+    ],
+    "replaced": null
+  },
+  "gitignore": {
+    "path": ".gitignore",
+    "change": "unchanged"
+  },
+  "dashboard": "http://hub.lan:7400/apps/shop",
+  "warnings": [
+    {
+      "code": "W-PLAIN-HTTP",
+      "message": "The token will cross the network unencrypted. Fine on a network you trust. Otherwise serve the hub over HTTPS first.",
+      "hub": "http://hub.lan:7400"
+    }
+  ],
+  "next": []
+}
+
+[exit 0]

@@ -1,0 +1,34 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Next.js 16  app router, TypeScript, pnpm
+ok    Found 1 declared with the SDK, 2 routes and 1 server action  in <0.1s
+
+
+Events, found in your webhook handlers and database writes
+  add   order.paid         app/api/stripe/route.ts:18
+  add   refund.created     lib/refunds.ts:42
+
+ok    Built 4 schemas
+
+ok    wrote koopla.json       3 actions, 2 events, 4 schemas
+ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
+
+warn  koopla.json names 4 things your code doesn't declare  get_order, create_discount, order.paid, refund.created
+      Serve them with @koopla/sdk, or connect() fails. AGENTS.md says how.
+
+next  1  Run a hub         docker run -p 7400:7400 koopla/hub
+next  2  Pair this app     npx koopla pair
+
+Docs koopla.dev/docs/quickstart, add --json for machine-readable output
+--- stderr
+Which of these should other apps be able to call?
+      [x] refund_order       app.action, lib/koopla.ts:7
+      [x] get_order          GET /api/orders/[id]
+      [ ] list_products      GET /api/products
+      [x] create_discount    server action, lib/discounts.ts
+      space to toggle, a for all, enter to confirm
+ask   3 of 4 selected ok
+ask   Publish these 2 events? (Y/n) yes
+
+[exit 0]

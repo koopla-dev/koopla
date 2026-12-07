@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-UNREACHABLE",
+    "message": "Can't reach a hub at https://hub.acme.internal",
+    "why": "Nothing is listening on port 443.",
+    "try": [
+      {
+        "label": "check that a hub runs at that address"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-unreachable",
+    "hub": "https://hub.acme.internal",
+    "reason": "refused",
+    "source": "flag"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 3]

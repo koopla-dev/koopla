@@ -33,6 +33,8 @@ export interface Span {
   readonly text: string;
   /** For a koopla command: environment set before it, "KOOPLA_DEBUG=1". */
   readonly env?: string;
+  /** For a koopla command: a command to run first, "cd ../.." → "cd ../.. && …". */
+  readonly before?: string;
 }
 
 /** A plain string is body text in the terminal's default foreground. */
@@ -60,7 +62,12 @@ export const t = {
 
 /** A koopla span as a command line, with its environment and runner. */
 export function kooplaLine(span: Span, runner: string): string {
-  return [span.env, runner, span.text]
+  return [
+    span.before === undefined ? undefined : `${span.before} &&`,
+    span.env,
+    runner,
+    span.text,
+  ]
     .filter((part) => part !== undefined && part !== "")
     .join(" ");
 }

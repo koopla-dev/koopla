@@ -1,0 +1,15 @@
+
+  {w}Pair shop with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+
+  {r}✕{/} {w}The hub couldn't pair shop{/}
+    {d}The hub could not complete the request. (internal){/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}npx koopla pair{/}
+
+  {d}E-HUB-ERROR · koopla.dev/docs/errors/hub-error{/}
+
+[exit 1]

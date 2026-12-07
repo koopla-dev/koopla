@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PAIRING-CODE-USED",
+    "message": "KPL-7Q4-M2X was already used",
+    "why": "A code pairs one app, once.",
+    "try": [
+      {
+        "label": "get a new one in Settings › Pairing, then",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/pairing-code-used"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

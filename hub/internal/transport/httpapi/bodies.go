@@ -181,9 +181,10 @@ func optionalTimestamp(t time.Time) *string {
 
 // trafficBody is the body of GET /api/v1/traffic (ADR-0012 §1).
 type trafficBody struct {
-	At   string           `json:"at"`
-	Hub  hubTrafficBody   `json:"hub"`
-	Apps []appTrafficBody `json:"apps"`
+	At    string            `json:"at"`
+	Hub   hubTrafficBody    `json:"hub"`
+	Apps  []appTrafficBody  `json:"apps"`
+	Rules []ruleTrafficBody `json:"rules"`
 }
 
 type hubTrafficBody struct {
@@ -199,6 +200,21 @@ type appTrafficBody struct {
 	// LastFailure and LastCallAt are null when there is none.
 	LastFailure *callFailureBody `json:"lastFailure"`
 	LastCallAt  *string          `json:"lastCallAt"`
+}
+
+type ruleTrafficBody struct {
+	Rule           string  `json:"rule"`
+	CallsPerMinute float64 `json:"callsPerMinute"`
+	// LastCall is null when the rule has no calls in the log.
+	LastCall *ruleCallBody `json:"lastCall"`
+}
+
+type ruleCallBody struct {
+	Outcome string `json:"outcome"`
+	At      string `json:"at"`
+	// DurationMs is null when nothing was sent.
+	DurationMs *int64 `json:"durationMs"`
+	Retrying   bool   `json:"retrying"`
 }
 
 type seriesBody struct {
@@ -262,7 +278,8 @@ func traffic(t domain.Traffic) trafficBody {
 			CallsPerMinute: t.Hub.CallsPerMinute,
 			LastHour:       series(t.Hub.LastHour),
 		},
-		Apps: make([]appTrafficBody, 0, len(t.Apps)),
+		Apps:  make([]appTrafficBody, 0, len(t.Apps)),
+		Rules: make([]ruleTrafficBody, 0, len(t.Rules)),
 	}
 	for _, a := range t.Apps {
 		body := appTrafficBody{
@@ -279,6 +296,17 @@ func traffic(t domain.Traffic) trafficBody {
 			body.LastCallAt = &last
 		}
 		out.Apps = append(out.Apps, body)
+	}
+	for _, r := range t.Rules {
+		body := ruleTrafficBody{Rule: string(r.Rule), CallsPerMinute: r.CallsPerMinute}
+		if c := r.LastCall; c != nil {
+			body.LastCall = &ruleCallBody{Outcome: string(c.Outcome), At: timestamp(c.StartedAt), Retrying: r.Retrying}
+			if c.Outcome.Attempted() {
+				ms := c.Duration.Milliseconds()
+				body.LastCall.DurationMs = &ms
+			}
+		}
+		out.Rules = append(out.Rules, body)
 	}
 	return out
 }
@@ -322,10 +350,9 @@ func writeBody(w http.ResponseWriter, status int, contentType string, body any) 
 	_, _ = w.Write(buf.Bytes()) // the client went away; nothing left to tell it
 }
 
-// The bodies of ADR-0007 §4 and §9. pairingCodeBody is PairingCode, and
-// tokenList and tokenBody are TokenList and Token, in hub-api.schema.json
-// (BORG-438). BORG-401 moves the pairing exchange's body into spec/
-// (ADR-0007 §12).
+// The bodies of ADR-0007 §4 and §9. pairingCodeBody is PairingCode,
+// tokenList and tokenBody are TokenList and Token, and pairedBody is
+// Pairing, in hub-api.schema.json (ADR-0007 §12, ADR-0016 §4).
 
 type pairingCodeBody struct {
 	ID string `json:"id"`
@@ -360,6 +387,41 @@ type pairedBody struct {
 	Secret   string          `json:"secret"`
 	Token    tokenBody       `json:"token"`
 	Manifest manifestSummary `json:"manifest"`
+	Hub      pairedHub       `json:"hub"`
+	Rules    appRules        `json:"rules"`
+}
+
+// pairedHub names the hub, which an app token can't read otherwise.
+type pairedHub struct {
+	Name string `json:"name"`
+}
+
+type appRules struct {
+	Using  int          `json:"using"`
+	Broken []brokenRule `json:"broken"`
+}
+
+type brokenRule struct {
+	Rule     string        `json:"rule"`
+	On       string        `json:"on"`
+	Call     string        `json:"call"`
+	Problems []problemItem `json:"problems"`
+}
+
+func pairedResponse(p core.Paired, hubName string) pairedBody {
+	rules := appRules{Using: p.Rules.Using, Broken: make([]brokenRule, len(p.Rules.Broken))}
+	for i, b := range p.Rules.Broken {
+		rules.Broken[i] = brokenRule{
+			Rule: string(b.Rule), On: b.On.String(), Call: b.Call.String(), Problems: problemItems(b.Problems),
+		}
+	}
+	return pairedBody{
+		Secret:   p.Secret,
+		Token:    token(p.Token),
+		Manifest: summary(p.Published.Record),
+		Hub:      pairedHub{Name: hubName},
+		Rules:    rules,
+	}
 }
 
 func pairingCode(s core.CodeStatus) pairingCodeBody {

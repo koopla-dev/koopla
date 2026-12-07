@@ -12,7 +12,7 @@ The canvas is the target for layout, spacing, type, colour, copy and states. All
 | `tokens.json`       | The design tokens: the one source for colour, type, spacing, radii, shadows and motion ([ADR-0002](../docs/adr/0002-design-tokens.md)).                                                                                                      |
 | `tokens.light.json` | The light theme's colours, laid over `tokens.json`. Not from the canvas: the BORG-403 shell spec is their source ([ADR-0008 §7](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md#7-tokens-into-tailwind-and-the-light-theme)). |
 | `tailwind.css`      | Generated from both token files by `scripts/tailwind.ts`: the Tailwind 4 `@theme` every web UI imports.                                                                                                                                      |
-| `specs/`            | Designer specs for screens the canvas has no board for yet. Each is the target until its board exists.                                                                                                                                       |
+| `specs/`            | Designer specs for screens the canvas has no board for yet, and for the states a board doesn't show. Each is the target until a board shows it.                                                                                              |
 | `artboards.json`    | Which PNG each artboard renders to.                                                                                                                                                                                                          |
 | `render.js`         | Renders every artboard to its PNG.                                                                                                                                                                                                           |
 | `test/`             | Checks that `tokens.json` matches the artboards, that every artboard has its PNG, that the light theme is complete and passes contrast, and that `tailwind.css` is current.                                                                  |
@@ -38,7 +38,7 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | Hub dashboard (Overview)                    | `source/Dashboard.dc.html`             | `artboards/dashboard/overview.png`               | 1440×1320 | BORG-403, BORG-404 |
 | Hub: Overview at 56 apps                    | `source/OverviewScale.dc.html`         | `artboards/dashboard/overview-56-apps.png`       | 1440×1180 | BORG-404           |
 | Hub dashboard at 56 apps (Apps, Focus view) | `source/DashboardScale.dc.html`        | `artboards/dashboard/apps-focus.png`             | 1440×900  | BORG-404           |
-| Hub: Apps, Rule lanes view                  | `source/AppsRules.dc.html`             | `artboards/dashboard/apps-rule-lanes.png`        | 1440×900  | BORG-404           |
+| Hub: Apps, Rule lanes view                  | `source/AppsRules.dc.html`             | `artboards/dashboard/apps-rule-lanes.png`        | 1440×900  | BORG-446           |
 | Hub: Apps, Table view                       | `source/AppsTable.dc.html`             | `artboards/dashboard/apps-table.png`             | 1440×900  | BORG-404           |
 | Hub: Events                                 | `source/Events.dc.html`                | `artboards/dashboard/events.png`                 | 1440×1000 | BORG-405           |
 | Hub: Rules                                  | `source/Rules.dc.html`                 | `artboards/dashboard/rules.png`                  | 1440×1000 | BORG-412           |
@@ -60,11 +60,13 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | koopla --help and errors | `source/CliHelp.dc.html`  | `artboards/cli/help-and-errors.png` | 1280×980  | BORG-399 |
 | koopla dev (terminal UI) | `source/CliDev.dc.html`   | `artboards/cli/dev.png`             | 1440×940  | BORG-423 |
 
-### Specs without a board
+### Specs beyond the boards
 
-| Screen                                        | Spec                         | Built in |
-| --------------------------------------------- | ---------------------------- | -------- |
-| Dashboard sign-in and the signed-out hub card | `specs/dashboard-sign-in.md` | BORG-445 |
+| Screen                                                                              | Spec                         | Built in |
+| ----------------------------------------------------------------------------------- | ---------------------------- | -------- |
+| Dashboard sign-in and the signed-out hub card                                       | `specs/dashboard-sign-in.md` | BORG-445 |
+| `koopla init`: later runs, the plan, `--dry-run`, errors, warnings, AGENTS.md       | `specs/cli-init.md`          | BORG-400 |
+| `koopla pair`: where the hub was found, a broken rule, re-pairing, warnings, errors | `specs/cli-pair.md`          | BORG-401 |
 
 ### Specs that extend a board
 
@@ -128,6 +130,11 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - `koopla test`: a red `●` marks "rules this would break", but `●` means live or online. BORG-409 uses `✕` there; fix the canvas.
 - Site: Docs: "Before you start" asks for Node 20+, but Node 20 reached end of life on 2026-04-30 and `@koopla/sdk` supports Node 22 and later ([ADR-0011 §8](../docs/adr/0011-js-sdk-public-api.md#8-package-layout-dependencies-and-runtimes)). Say Node 22+ when the docs site is built in P3, and fix the canvas.
 - Site: Docs: the "Add the SDK" sample never says where the hub's calls arrive. An app also needs one line that serves them: `export const POST = app.fetch` in a Next.js route, or `server.post("/koopla", expressHandler(app))` in Express ([ADR-0011 §5](../docs/adr/0011-js-sdk-public-api.md#5-serving-calls-the-core-and-the-adapters)). Show it per framework when the docs site is built in P3, and add it on the canvas.
+- `koopla init` and CLI style guide: a schema gap reads `set to string for now, edit it in koopla.json`. Init leaves a gap open (`{}`) instead of guessing a type ([ADR-0014 §4](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md#4-json-schema-from-typescript-types)), so the copy is now `is any` with the source file as the detail, and one fix line in default fg: `It accepts any value for now. Type it in code or set it in koopla.json.` ([`specs/cli-init.md`](specs/cli-init.md) §4). The style guide's sample becomes `is any · accepts any value for now`, and its "Instead of / Write" row `reason is any, accepts any value for now`. Fix both boards.
+- `koopla init`: `Found 14 routes and 3 server actions` sits above a list of 4. The line counts what the list offers, so the `next-shop` fixture prints `Found 3 routes and 1 server action`. The Next block's `Watch it live  npx koopla dev` names a P4 command: a Next step shows only once its command exists, as help does. `added @koopla/sdk · 1 dependency` shows the duration instead. Fix the board, and add the later-run plan from `specs/cli-init.md` §6.
+- `koopla pair`: design note 1 says pair "only asks for an address when it finds nothing". Both sessions do the opposite: the pair board asks to confirm a hub it found, and the help board stops with `E-HUB-UNREACHABLE` when it finds none. The CLI builds the sessions ([ADR-0016 §2](../docs/adr/0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md#2-finding-the-hub)). Change the note to "pair looks at KOOPLA_HUB and localhost first, and offers the hub it finds. When nothing answers, it says how to start one."
+- `koopla pair`: the closing line's `Run npx koopla dev to watch traffic` names a P4 command. Until BORG-423 registers `dev`, the line is `The SDK connects when your app starts, so restart it if it's running.` ([`specs/cli-pair.md`](specs/cli-pair.md) §1). Add the restart hint to the board's line too: a running app reads its environment only at start.
+- `koopla pair`: the paired block starts with a green `●`, which means live or online ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §1). The app isn't online until it next starts, so BORG-401 uses `✓`. The board's two scopes are sample data: a default code grants three, and the CLI prints the token's. `Published shop@2.4.1 · 3 actions` uses the style guide's two-space gap instead (`Published shop@2.4.1  3 actions`). Fix the board, and add the states in `specs/cli-pair.md`: a broken rule, re-pairing, the warnings and the errors.
 - CLI boards: commands to copy show `npx koopla` on some boards and `koopla` on others. The CLI picks the prefix from how it was launched ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §8), so either is right on a board.
 - Dashboard: no light theme. The dashboard has one, designed in the BORG-403 shell spec and kept in `tokens.light.json`. Add it to the canvas, then give `tokens.light.json` a canvas test like `tokens.json`'s.
 - Dashboard: no command palette (⌘K). BORG-403 builds it from the shell spec §4. Add a board for its empty, typing, no-results and long-name states.
@@ -143,4 +150,6 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: Apps (Focus, Rule lanes, Table): no way to pair an app and no empty-hub state. BORG-404 adds a "Pair an app" button with the Settings pairing panel, and "No apps yet" with that panel. Add both to the boards.
 - Dashboard: Apps, Table: the table stops at 14 rows ("Showing 14 of 56"). BORG-404 lists every app that passes the filter. Fix the canvas.
 - Dashboard: Events: the board has no empty, loading, error or "deleted after 7 days" states, no app or rule filter, no pending or unmatched rows, and no input or response per call. Its Live toggle's name changes with its state. BORG-405 builds them from `specs/dashboard-events.md`. Add them to the board.
+- Dashboard: Overview: the Rules panel's rows have on/off toggles and count runs "today". P1 rules come from git and nothing pauses them yet, so BORG-446 leaves the toggles out and shows each rule's calls per minute, as the rest of the page does. It shares the bottom row with BORG-405's Event stream, as on the board. Its "View all" opens Apps › Rule lanes, which lists every rule, until the Rules page (BORG-412) replaces the placeholder. Fix the canvas when the Rules page (P2) designs pausing.
+- Dashboard: Apps, Rule lanes: the board stops at 9 lanes ("Busiest 9 of 212 rules"). BORG-446 lists every rule that touches the filtered apps (spec §3), and colours a lane by its own last call rather than its apps'. Fix the canvas.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.

@@ -7,7 +7,7 @@
     "try": [
       {
         "label": "answer it with",
-        "command": "--actions <value>"
+        "command": "--actions one"
       },
       {
         "label": "take the default with",

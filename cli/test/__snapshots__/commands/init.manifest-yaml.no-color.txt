@@ -1,0 +1,13 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Next.js 16  app router, TypeScript, pnpm
+--- stderr
+
+error This app has koopla.yaml, and init writes koopla.json
+      why: The SDK reads koopla.json only, so init won't write a second manifest.
+      try: convert it to koopla.json, then run: npx koopla init
+      try: or start over: mv koopla.yaml koopla.old.yaml && npx koopla init
+      code: E-MANIFEST-YAML  docs: https://koopla.dev/docs/errors/manifest-yaml
+
+[exit 1]

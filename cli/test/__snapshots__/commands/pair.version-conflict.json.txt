@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-VERSION-CONFLICT",
+    "message": "The hub already has shop@2.4.1, and it's different",
+    "why": "A published version can't change. The code isn't spent.",
+    "try": [
+      {
+        "label": "bump version in koopla.json, then",
+        "command": "koopla pair --code KPL-7Q4-M2X"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/version-conflict",
+    "app": "shop",
+    "version": "2.4.1"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

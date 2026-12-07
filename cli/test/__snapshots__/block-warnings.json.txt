@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "warnings": [
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/actions/refund_order.input.reason",
+      "message": "refund_order.input.reason is any. It accepts any value for now. Type it in code or set it in koopla.json.",
+      "file": "app/api/orders/[id]/refund/route.ts:9"
+    },
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/actions/create_discount.output.rules",
+      "message": "create_discount.output.rules is a Map. It accepts any value for now. Type it in code or set it in koopla.json.",
+      "file": "lib/discounts.ts:30"
+    },
+    {
+      "code": "W-VERSION-UNCHANGED",
+      "message": "koopla.json changes, and version is still 0.1.0. If a hub already has 0.1.0, bump version: a major bump if it breaks callers."
+    }
+  ],
+  "next": []
+}
+
+[exit 0]

@@ -1,5 +1,10 @@
 import type { ErrorObject } from "ajv/dist/2020.js";
 import { pointer } from "./jsonpointer.js";
+import {
+  lengthMessages,
+  type LengthMessages,
+  type PlainMessages,
+} from "./messages.js";
 
 /**
  * Which kind of rule a document breaks (ADR-0004 §1). The list is closed: a
@@ -72,17 +77,43 @@ const combinators = new Set([
   "$dynamicRef",
 ]);
 
-/** Turns Ajv's errors into problems by the rules of ADR-0004 §1. */
+/**
+ * Turns Ajv's errors into problems by the rules of ADR-0004 §1. A failed
+ * pattern or length limit that plain has a message for gets it. A name that
+ * breaks a length limit gets the plain message in any schema, since Ajv's
+ * message for it doesn't say what is wrong.
+ */
 export function schemaProblems(
   errors: readonly ErrorObject[] | null | undefined,
+  plain?: PlainMessages,
 ): Problem[] {
   const problems: Problem[] = [];
   const add = (at: string, message: string): void => {
     problems.push({ code: Code.Schema, at, message });
   };
+  const plainMessage = (e: ErrorObject): string | undefined =>
+    e.keyword === "pattern"
+      ? plain?.patterns.get(
+          String((e.params as Record<string, unknown>)["pattern"]),
+        )
+      : plain && lengthMessage(e, plain.lengths);
+  const plainName = (e: ErrorObject): string | undefined =>
+    lengthMessage(e, plain?.lengths ?? lengthMessages) ?? plainMessage(e);
+
+  // A name that breaks propertyNames is one problem, at the member. When the
+  // name breaks rules with plain messages, such as a length limit or a
+  // pattern, those messages are the problem's, in Ajv's order.
+  const names = new Map<string, string[]>();
+  for (const e of errors ?? []) {
+    const message = e.propertyName === undefined ? undefined : plainName(e);
+    if (e.propertyName !== undefined && message !== undefined) {
+      const at = e.instancePath + pointer(e.propertyName);
+      names.set(at, [...(names.get(at) ?? []), message]);
+    }
+  }
 
   for (const e of errors ?? []) {
-    const message = e.message ?? e.keyword;
+    const message = plainMessage(e) ?? e.message ?? e.keyword;
     if (e.propertyName !== undefined) {
       continue; // inside propertyNames: its propertyNames error is the problem
     }
@@ -100,9 +131,11 @@ export function schemaProblems(
           message,
         );
         break;
-      case "propertyNames":
-        add(e.instancePath + pointer(String(params["propertyName"])), message);
+      case "propertyNames": {
+        const at = e.instancePath + pointer(String(params["propertyName"]));
+        add(at, names.get(at)?.join("; ") ?? message);
         break;
+      }
       case "not":
         // Nothing fails inside a not, so the not is the problem.
         add(e.instancePath, message);
@@ -121,6 +154,17 @@ export function schemaProblems(
     }
   }
   return problems;
+}
+
+function lengthMessage(
+  e: ErrorObject,
+  lengths: LengthMessages,
+): string | undefined {
+  if (e.keyword !== "minLength" && e.keyword !== "maxLength") {
+    return undefined;
+  }
+  const limit = (e.params as Record<string, unknown>)["limit"];
+  return typeof limit === "number" ? lengths[e.keyword](limit) : undefined;
 }
 
 /** Sorts problems and drops duplicates, so the output is stable. */

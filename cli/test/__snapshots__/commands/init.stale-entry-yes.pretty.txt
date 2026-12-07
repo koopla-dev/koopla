@@ -1,0 +1,20 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
+{g}✓{/} Read {w}koopla.json{/}  {d}shop@0.1.0 · 3 actions · 2 events{/}
+{g}✓{/} Found {w}2{/} routes, {w}1{/} server action and {w}1{/} only in koopla.json  {d}in <0.1s{/}
+
+{g}›{/} Which of these should other apps be able to call? 3 of 4 selected {g}✓{/}
+
+{g}✓{/} Built {w}5{/} schemas
+
+{g}✓{/} {w}koopla.json{/} is up to date  {d}3 actions · 2 events · 5 schemas{/}
+{g}✓{/} {w}AGENTS.md{/} is up to date
+
+{y}!{/} koopla.json keeps {w}refund_order{/}, and init can't find its code
+    Remove it with {g}npx koopla init{/}, or restore its code.
+
+{d}Docs koopla.dev/docs/cli/init · add --json for machine-readable output{/}
+
+[exit 0]

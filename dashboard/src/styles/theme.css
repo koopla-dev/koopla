@@ -49,6 +49,19 @@
   --size-mark-square: 8px; /* OverviewScale.dc.html group panel dots */
   --size-badge: 24px; /* OverviewScale.dc.html Needs attention badge */
   --size-control: 30px; /* spec §4 the pairing card's Close ×, as tall as --height-control */
+  /* Rules on Overview and Apps (BORG-446). */
+  --width-col-dir: 70px; /* DashboardScale.dc.html connections DIR */
+  --width-col-per-min: 80px; /* DashboardScale.dc.html connections PER MIN */
+  --width-col-last-call: 110px; /* DashboardScale.dc.html connections LAST CALL */
+  --width-lane-link: 40px; /* AppsRules.dc.html the line between chips */
+  --width-col-runs: 120px; /* AppsRules.dc.html RUNS / MIN */
+  /* AppsRules.dc.html: three equal chips and two 40px links share what RUNS
+     leaves. EVENT and RULE hold a chip and its link, ACTION only a chip. */
+  --width-col-lane: calc(
+    (100% - var(--width-col-runs) - 2 * var(--width-lane-link)) / 3 +
+      var(--width-lane-link)
+  );
+  --width-lane-number: 36px; /* AppsRules.dc.html the number beside the bar */
   --aspect-wiring: 720 / 360; /* Dashboard.dc.html .wire */
   --aspect-clusters: 900 / 440; /* OverviewScale.dc.html and DashboardScale.dc.html .wire */
   --grid-template-columns-facts: auto minmax(0, 1fr); /* Dashboard.dc.html app panel facts */
@@ -403,6 +416,34 @@
 }
 @utility wire-focus-status {
   font-size: 1.4cqw;
+}
+
+/* A connected app on Focus: 21cqw wide (DashboardScale.dc.html). */
+@utility wire-peer {
+  width: 21cqw;
+  min-height: 24px;
+  gap: 1.2cqw;
+  padding: 1.3cqw 1.6cqw;
+  border-radius: 1.4cqw;
+}
+@utility wire-peer-name {
+  font-size: 1.75cqw;
+}
+@utility wire-peer-via {
+  font-size: 1.3cqw;
+}
+@utility wire-peer-dot {
+  width: 0.9cqw;
+  height: 0.9cqw;
+}
+/* "SENDS TO SHOP" and "SHOP CALLS" over each side, centred on the side's
+ * x; a long id gets an ellipsis inside its quarter of the box. */
+@utility wire-side-label {
+  position: absolute;
+  top: 4%;
+  translate: -50% 0;
+  max-width: 25%;
+  font-size: 1.35cqw;
 }
 
 /* The wiring's text would fall below 11px under 560px: there the chips

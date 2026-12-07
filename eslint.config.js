@@ -34,17 +34,34 @@ const kitThroughIndex = {
   group: ["**/kit/*", "!**/kit/index.js"],
   message: "Import the output kit only through kit/index.js (ADR-0006 §1).",
 };
+// TypeScript is a heavy runtime dependency: only manifest/program.ts loads it
+// (ADR-0014 §3). Everything else imports its types.
+const typescriptOnlyTypes = {
+  name: "typescript",
+  allowTypeImports: true,
+  message:
+    "Only cli/src/manifest/program.ts loads typescript; take it from the Scan (ADR-0014 §3).",
+};
 const outputGlyphs = "[\\u001b✓✕↻●○┃◉◯]";
 const printThroughKit = {
   message:
     "Escape sequences and status glyphs belong to the kit: use ctx.ui's blocks and t.symbol() (ADR-0006 §8).",
 };
+const glyphSelectors = [
+  { selector: `Literal[value=/${outputGlyphs}/]`, ...printThroughKit },
+  {
+    selector: `TemplateElement[value.cooked=/${outputGlyphs}/]`,
+    ...printThroughKit,
+  },
+];
 
 export default defineConfig(
   globalIgnores(["**/dist/", "**/coverage/"]),
   // Generated from the schemas by spec/scripts/types.ts (ADR-0003 §4). A test
   // keeps them in step; they are not edited by hand.
   globalIgnores(["spec/src/types/"]),
+  // Apps koopla init runs on in tests: their code is test data.
+  globalIgnores(["cli/test/fixtures/apps/"]),
 
   eslint.configs.recommended,
   comments.recommended,
@@ -88,20 +105,49 @@ export default defineConfig(
           name: "process",
           message: "Only cli/src/main.ts touches the process (ADR-0006 §4).",
         },
+        {
+          name: "fetch",
+          message:
+            "Only cli/src/main.ts touches the network: commands hand ctx.fetch to hub/'s client (ADR-0016 §1).",
+        },
       ],
       "no-restricted-imports": [
         "error",
         {
-          paths: [conformanceRunner, ...processModules, ...readlineModules],
+          paths: [
+            conformanceRunner,
+            ...processModules,
+            ...readlineModules,
+            typescriptOnlyTypes,
+          ],
           patterns: [kitThroughIndex],
         },
       ],
       "no-restricted-syntax": [
         "error",
-        { selector: `Literal[value=/${outputGlyphs}/]`, ...printThroughKit },
+        ...glyphSelectors,
         {
-          selector: `TemplateElement[value.cooked=/${outputGlyphs}/]`,
-          ...printThroughKit,
+          selector: "CallExpression[callee.property.name='fetch']",
+          message:
+            "Only hub/'s client sends requests: hand ctx.fetch to HubClient (ADR-0016 §1).",
+        },
+      ],
+    },
+  },
+  {
+    files: ["cli/src/hub/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...glyphSelectors],
+    },
+  },
+  {
+    files: ["cli/src/manifest/program.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [conformanceRunner, ...processModules, ...readlineModules],
+          patterns: [kitThroughIndex],
         },
       ],
     },

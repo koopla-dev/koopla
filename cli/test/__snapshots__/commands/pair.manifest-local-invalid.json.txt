@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-INVALID",
+    "message": "koopla.json isn't a valid manifest",
+    "why": "pair publishes this app's koopla.json, so it has to be valid. Nothing was sent.",
+    "try": [
+      {
+        "label": "fix it, then",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-invalid",
+    "problems": [
+      {
+        "code": "schema",
+        "at": "/version",
+        "message": "must be a semver version, such as 1.2.0"
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

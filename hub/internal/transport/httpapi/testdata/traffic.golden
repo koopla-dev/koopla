@@ -2,9 +2,9 @@
 Content-Type: application/json
 
 {
-  "at": "2026-12-06T17:20:15.091Z",
+  "at": "2026-12-06T17:21:15.091Z",
   "hub": {
-    "callsPerMinute": 1.2,
+    "callsPerMinute": 1.4,
     "lastHour": {
       "bucketSeconds": 60,
       "counts": [
@@ -66,7 +66,7 @@ Content-Type: application/json
         0,
         2,
         0,
-        1,
+        2,
         3
       ]
     }
@@ -98,7 +98,7 @@ Content-Type: application/json
     },
     {
       "app": "invoicer",
-      "callsPerMinute": 1,
+      "callsPerMinute": 1.2,
       "lastHour": {
         "bucketSeconds": 300,
         "counts": [
@@ -113,16 +113,16 @@ Content-Type: application/json
           0,
           1,
           1,
-          5
+          6
         ]
       },
-      "failingCalls": 1,
+      "failingCalls": 2,
       "lastFailure": {
         "action": "create_invoice",
-        "outcome": "output_invalid",
-        "at": "2026-12-06T17:17:14.591Z"
+        "outcome": "input_invalid",
+        "at": "2026-12-06T17:19:45.091Z"
       },
-      "lastCallAt": "2026-12-06T17:19:45.091Z"
+      "lastCallAt": "2026-12-06T17:20:45.091Z"
     },
     {
       "app": "notes",
@@ -147,6 +147,57 @@ Content-Type: application/json
       "failingCalls": 0,
       "lastFailure": null,
       "lastCallAt": null
+    },
+    {
+      "app": "shop",
+      "callsPerMinute": 0,
+      "lastHour": {
+        "bucketSeconds": 300,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "failingCalls": 0,
+      "lastFailure": null,
+      "lastCallAt": null
+    }
+  ],
+  "rules": [
+    {
+      "rule": "archive-order",
+      "callsPerMinute": 0.2,
+      "lastCall": {
+        "outcome": "input_invalid",
+        "at": "2026-12-06T17:19:45.091Z",
+        "durationMs": null,
+        "retrying": false
+      }
+    },
+    {
+      "rule": "invoice-on-order",
+      "callsPerMinute": 0.8,
+      "lastCall": {
+        "outcome": "ok",
+        "at": "2026-12-06T17:20:15.091Z",
+        "durationMs": 40,
+        "retrying": false
+      }
+    },
+    {
+      "rule": "quiet-order",
+      "callsPerMinute": 0,
+      "lastCall": null
     }
   ]
 }

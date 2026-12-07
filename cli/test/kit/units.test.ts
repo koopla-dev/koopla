@@ -21,8 +21,33 @@ import {
   warningCodes,
   type CliError,
 } from "../../src/kit/index.js";
+import {
+  FrameworkUnsupportedError,
+  InstallFailedError,
+  NoPackageJsonError,
+} from "../../src/commands/init/errors.js";
+import {
+  EnvFileTrackedError,
+  FileUnwritableError,
+  ManifestMissingError,
+  RulesIncompatibleError,
+} from "../../src/commands/pair/errors.js";
+import {
+  HubError,
+  NotAHubError,
+  PairingCodeExpiredError,
+  PairingCodeInvalidError,
+  PairingCodeUsedError,
+  ScopeMissingError,
+  TooManyAttemptsError,
+  VersionConflictError,
+} from "../../src/hub/index.js";
+import {
+  ManifestInvalidError,
+  ManifestYamlError,
+} from "../../src/manifest/index.js";
 import { CODE_FORMAT } from "../../src/kit/codes.js";
-import { escapeData } from "../../src/kit/render.js";
+import { escapeData, fit, piecesOf, type Look } from "../../src/kit/render.js";
 import { paint, roleColor, sgr } from "../../src/kit/style.js";
 import { symbols } from "../../src/kit/symbols.js";
 
@@ -156,6 +181,12 @@ describe("modes, per stream (ADR-0006 §2)", () => {
     ).toEqual({ kind: "plain" });
   });
 
+  it("FORCE_COLOR colours a dumb terminal too, without animation", () => {
+    expect(
+      modes({ env: { ...utf8, TERM: "dumb", FORCE_COLOR: "1" } }).stdout,
+    ).toEqual({ kind: "pretty", live: false, glyphs: true, width: 80 });
+  });
+
   it("is interactive only when stdin and stderr are terminals", () => {
     expect(modes({ stdin: pipe }).interactive).toBe(false);
     expect(modes({ stderr: pipe }).interactive).toBe(false);
@@ -226,6 +257,41 @@ describe("colour", () => {
   });
 });
 
+describe("fitting a line to the width (OUTPUT.md §8)", () => {
+  const look: Look = {
+    pretty: true,
+    color: false,
+    glyphs: true,
+    width: 40,
+    runner: "koopla",
+  };
+  const line = (text: string): string[] =>
+    fit({ lead: [], hang: 2, body: piecesOf(text, look) }, look);
+
+  it("wraps at spaces with a hanging indent, keeping the spaces it doesn't break at", () => {
+    expect(
+      line("/version  must be a semver version, such as 1.2.0 or 2.0.0-beta.1"),
+    ).toEqual([
+      "/version  must be a semver version, such",
+      "  as 1.2.0 or 2.0.0-beta.1",
+    ]);
+  });
+
+  it("prints a token wider than the line whole, on a line of its own", () => {
+    const token = `"^(${"0|[1-9][0-9]*".repeat(4)})$"`;
+    expect(line(`/version  must match pattern ${token} here`)).toEqual([
+      "/version  must match pattern",
+      // The terminal soft-wraps the token; "here" follows where it ends.
+      `  ${token} here`,
+    ]);
+  });
+
+  it("doesn't break before a too-wide token that starts the line", () => {
+    const token = "x".repeat(50);
+    expect(line(`${token} after`)).toEqual([`${token} after`]);
+  });
+});
+
 describe("escaping data", () => {
   it.each([
     ["shop\u001b[2J", "shop"],
@@ -272,6 +338,34 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new NeedsAnswerError("Hub address", "hub", true),
     new HubUnreachableError("http://localhost:7400", "refused"),
     new InternalError({ cause: new Error("boom") }, ["pair"]),
+    new NoPackageJsonError(".."),
+    new FrameworkUnsupportedError(false),
+    new ManifestInvalidError(
+      { kind: "invalid", problems: [] },
+      { why: "", tries: [] },
+    ),
+    new ManifestYamlError("koopla.yaml", { title: "", why: "", tries: [] }),
+    new InstallFailedError("pnpm add @koopla/sdk", 1, ["koopla.json"], [], ""),
+    new ManifestMissingError(),
+    new NotAHubError(
+      "http://localhost:3000",
+      { kind: "status", status: 200 },
+      "pair",
+    ),
+    new PairingCodeInvalidError("http://localhost:7400", "KPL-7Q4-M2X"),
+    new PairingCodeExpiredError("KPL-7Q4-M2X"),
+    new PairingCodeUsedError("KPL-7Q4-M2X"),
+    new TooManyAttemptsError(42, "KPL-7Q4-M2X"),
+    new ScopeMissingError("events:publish", "shop"),
+    new VersionConflictError("shop", "2.4.1", "KPL-7Q4-M2X"),
+    new HubError(
+      "The hub couldn't pair shop",
+      { code: "x", detail: "y" },
+      "pair",
+    ),
+    new EnvFileTrackedError(".env.local"),
+    new FileUnwritableError(".env.local", { spent: false, reason: "folder" }),
+    new RulesIncompatibleError("shop", "2.4.1", 1, [], false),
   ];
 
   it("has one error class per catalogued code", () => {

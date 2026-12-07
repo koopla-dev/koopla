@@ -351,25 +351,44 @@ The fixtures in [`fixtures/signatures/`](fixtures/README.md#signatures) name why
 
 A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, such as its dashboard and the `koopla` CLI. It is JSON, and every error is an RFC 9457 problem with a stable `code`. [`hub-api.schema.json`](hub-api.schema.json) defines each body under `$defs`:
 
-| Definition                                                             | Body of                                                                                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `ManifestSummary`                                                      | `POST /api/v1/manifests`                                                                                     |
-| `AppList`, `App`                                                       | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`                                                                 |
-| `ManifestList`, `ManifestDetail`                                       | `GET /api/v1/apps/{app}/manifests[/{version}]`                                                               |
-| `Hub`                                                                  | `GET /api/v1/hub`: the hub's name, version, health                                                           |
-| `CallKeyList`                                                          | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication))                              |
-| `Traffic` (`AppTraffic`, `Series`, `CallFailure`)                      | `GET /api/v1/traffic`: calls per minute, the last hour and failing calls, per app and for the hub            |
-| `EventReceipt`                                                         | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                                                |
-| `RuleSet` (`ActiveRule`)                                               | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                                                    |
-| `RuleSetRequest`                                                       | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                                             |
-| `RulePlan` (`PlannedRule`)                                             | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                               |
-| `PairingCode`                                                          | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                               |
-| `TokenList`, `Token`                                                   | `GET /api/v1/tokens`: the active app tokens                                                                  |
-| `EventPage` (`EventSummary`, `DeliverySummary`)                        | `GET /api/v1/events`: events with their deliveries, newest first, filtered by `EventQuery`                   |
-| `EventDetail` (`DeliveryDetail`, `CallAttempt`)                        | `GET /api/v1/events/{id}`: one event's payload, each mapped input and every attempt's response               |
-| `EventStats` (`EventBucket`)                                           | `GET /api/v1/event-stats`: events, failures and first-try deliveries per bucket of `EventStatsQuery`'s range |
-| `StreamMessage` (`HubMessage`, `InvalidateMessage`, `ActivityMessage`) | each `data:` line of `GET /api/v1/stream`                                                                    |
-| `Problem`                                                              | every error                                                                                                  |
+| Definition                                                                   | Body of                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ManifestSummary`                                                            | `POST /api/v1/manifests`                                                                                                                                 |
+| `AppList`, `App`                                                             | `GET /api/v1/apps`, `GET /api/v1/apps/{app}`                                                                                                             |
+| `ManifestList`, `ManifestDetail`                                             | `GET /api/v1/apps/{app}/manifests[/{version}]`                                                                                                           |
+| `Hub`                                                                        | `GET /api/v1/hub`: the hub's name, version, health                                                                                                       |
+| `CallKeyList`                                                                | `GET /api/v1/call-keys`: the keys calls are signed with ([§7](#authentication))                                                                          |
+| `Traffic` (`AppTraffic`, `Series`, `CallFailure`, `RuleTraffic`, `RuleCall`) | `GET /api/v1/traffic`: calls per minute, the last hour and failing calls, per app and for the hub, and each active rule's calls per minute and last call |
+| `EventReceipt`                                                               | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                                                                                            |
+| `RuleSet` (`ActiveRule`)                                                     | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                                                                                                |
+| `RuleSetRequest`                                                             | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                                                                                         |
+| `RulePlan` (`PlannedRule`)                                                   | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                                                                           |
+| `PairingCode`                                                                | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                                                                           |
+| `PairingRequest`                                                             | the request of `POST /api/v1/pairings`                                                                                                                   |
+| `Pairing` (`AppRules`, `BrokenRule`)                                         | `POST /api/v1/pairings`: the app's token, its manifest, the hub's name and the rules that use it                                                         |
+| `TokenList`, `Token`                                                         | `GET /api/v1/tokens`: the active app tokens                                                                                                              |
+| `EventPage` (`EventSummary`, `DeliverySummary`)                              | `GET /api/v1/events`: events with their deliveries, newest first, filtered by `EventQuery`                                                               |
+| `EventDetail` (`DeliveryDetail`, `CallAttempt`)                              | `GET /api/v1/events/{id}`: one event's payload, each mapped input and every attempt's response                                                           |
+| `EventStats` (`EventBucket`)                                                 | `GET /api/v1/event-stats`: events, failures and first-try deliveries per bucket of `EventStatsQuery`'s range                                             |
+| `StreamMessage` (`HubMessage`, `InvalidateMessage`, `ActivityMessage`)       | each `data:` line of `GET /api/v1/stream`                                                                                                                |
+| `Problem`                                                                    | every error                                                                                                                                              |
+
+**Pairing.** `POST /api/v1/pairings` is the only route that takes no credential: the pairing code in its body is one. It takes `{ code, manifest }`, and in one step spends the code, publishes the manifest and creates the app's token. The hub reads `code` leniently, ignoring case, spaces, hyphens and the `KPL` prefix, while `PairingCodeText` is the form it shows, such as `KPL-7Q4-M2X`. The `201` holds the token's secret, the only time it is shown, and `rules`: how many active rules use the app in their `on` or `call`, and those that break with the new manifest, with the problems of [§9](#checking-a-rule). A broken rule doesn't stop the pairing. The exchange fails with one of these problems:
+
+| Status        | `code`                                | When                                                                                                    |
+| ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `400`         | `pairing_code_invalid`                | the hub has no such code                                                                                |
+| `410`         | `pairing_code_expired`                | the code is more than 10 minutes old                                                                    |
+| `410`         | `pairing_code_used`                   | the code already paired an app                                                                          |
+| `429`         | `too_many_attempts`                   | too many codes failed recently, each of the three above counting once. `Retry-After` says when to retry |
+| `403`         | `forbidden`                           | the code doesn't grant a scope the manifest needs. The problem's `scope` names it                       |
+| `422`         | `manifest_invalid`                    | the manifest breaks [Appendix A](#a-json-schema-for-manifests). Its `problems` say where                |
+| `409`         | `version_conflict`                    | the hub has this `app` and `version` with another manifest                                              |
+| `400` / `415` | `not_json` / `unsupported_media_type` | the body isn't JSON, or isn't sent as `application/json`                                                |
+
+None of them spends the code. The first three each count as a failed attempt.
+
+Every other route needs a token as `Authorization: Bearer <token>`, or the dashboard's session cookie, and answers `401` `unauthenticated` without one. That `401` is all a client without a credential learns, so it is how a client knows that an address is a Koopla hub.
 
 `GET /api/v1/stream` is a Server-Sent Events stream that says what changed. It never carries bodies: payloads, inputs and responses come only from their endpoints. It sends a `hub` message first on every connection and again whenever the hub's health changes. After a change that alters what a list endpoint returns, it sends `invalidate` with the changed collections, its `topics`. Besides saying what changed, it sends the rows of events that were recorded or whose deliveries changed in `activity` messages, which a client upserts by each row's `changes`; `gap` means rows were dropped and the client refetches. The stream keeps no backlog, so a client refetches what it shows on every `hub` message. Clients **MUST** ignore message types and topics they don't know: new ones are added without a new version.
 

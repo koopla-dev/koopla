@@ -1,0 +1,12 @@
+--- stdout
+ok    Built 5 schemas  2 need a look
+warn  refund_order.input.reason is any  app/api/orders/[id]/refund/route.ts:9
+warn  create_discount.output.rules is a Map  lib/discounts.ts:30
+      Each accepts any value for now. Type it in code or set it in koopla.json.
+
+warn  koopla.json changes, and version is still 0.1.0
+      If a hub already has 0.1.0, bump version: a major bump if it breaks callers.
+--- stderr
+(nothing)
+
+[exit 0]

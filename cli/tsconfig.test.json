@@ -13,5 +13,6 @@
     {
       "path": "../spec/tsconfig.lib.json"
     }
-  ]
+  ],
+  "exclude": ["test/fixtures/apps"]
 }

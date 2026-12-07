@@ -24,7 +24,7 @@ It is done when the example shop app from the quickstart works using only the SD
   - `POST /api/v1/manifests` publishes a manifest. Publishing the same version again with the same digest succeeds and changes nothing, "because the SDK publishes on every connect". The same version with a different document is a `409 version_conflict`.
   - SDKs send a heartbeat every 30 seconds, and an app is offline after 90 seconds without one.
 - **[ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md)**:
-  - `koopla pair` (BORG-401) publishes the manifest and saves the token to `.env.local` as `KOOPLA_TOKEN`. Nothing else goes in that file.
+  - `koopla pair` (BORG-401) publishes the manifest and saves the token to `.env.local` as `KOOPLA_TOKEN`. Nothing else goes in that file, except `KOOPLA_HUB` when the hub isn't the default `http://localhost:7400` ([ADR-0016 §5](0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md#5-envlocal)).
   - §12 says the SDK sends `Authorization: Bearer $KOOPLA_TOKEN` and branches on `unauthenticated` and `forbidden`.
 - **[ADR-0009](0009-hub-calls-to-apps.md)**:
   - §4 is the HTTPS contract the SDK serves: a `POST` to `transport.url`, answered with `200` and at most 1 MiB.

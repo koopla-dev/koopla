@@ -1,6 +1,7 @@
 // The Ui every command prints and asks through (ADR-0006 §3.2). Commands
 // never see the mode: every mode comes from the same calls.
 import {
+  asideLines,
   errorLines,
   fieldsLines,
   headerLines,
@@ -9,6 +10,8 @@ import {
   noteLines,
   planLines,
   sectionLines,
+  warningLines,
+  type FieldValue,
   type NextStep,
   type PlanItem,
   type Row,
@@ -22,27 +25,64 @@ import {
   plainText,
   type CliError,
   type JsonObject,
+  type Try,
 } from "./errors.js";
 import type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";
 import {
+  answerLines,
   promptPieces,
+  promptRows,
   readChoices,
   readLine,
   rewriteAnswered,
   type Choice,
   type Terminal,
 } from "./prompt.js";
-import { lookOf, paintPieces, piece, piecesOf, type Look } from "./render.js";
+import { lookOf, paintPieces, type Look } from "./render.js";
 import { Spinner } from "./spinner.js";
 import { itemsOf, t, type Span, type SymbolName, type Text } from "./text.js";
 
 export interface Warning {
   readonly code: WarningCode;
   readonly message: Text;
+  /**
+   * Dim details after two spaces, such as the source line of a gap. JSON
+   * leaves them out of the message: details carries the facts.
+   */
+  readonly context?: readonly Text[];
+  /**
+   * How to fix it: a line of its own at indent 4 in the default foreground,
+   * and the end of the message in JSON.
+   */
+  readonly fix?: Text;
   /** An RFC 6901 pointer into the document, like the spec's Problem. */
   readonly at?: string;
   /** More facts for --json. */
   readonly details?: JsonObject;
+}
+
+export interface LineOptions {
+  /**
+   * Details follow two spaces even when the text doesn't end with its
+   * subject, so they read as a column: "Found 3 routes  in 0.4s".
+   */
+  readonly spaced?: boolean;
+  /**
+   * The first detail finishes the sentence after one space, and the rest
+   * follow separators: "token saved to .env.local as KOOPLA_TOKEN · already
+   * in .gitignore".
+   */
+  readonly joined?: boolean;
+  /**
+   * Where the line starts in pretty mode, such as 2 for the status line over
+   * pair's fields. Plain lines start at column 0, so their word column holds.
+   */
+  readonly indent?: number;
+}
+
+export interface AsideOptions {
+  /** Bright black, for a note nobody needs in order to act. */
+  readonly quiet?: boolean;
 }
 
 export interface Step {
@@ -54,6 +94,8 @@ export interface ConfirmPrompt {
   readonly message: Text;
   /** Shown as (Y/n) or (y/N). Anything that changes a hub defaults to false. */
   readonly default: boolean;
+  /** What else to try when there is no terminal to ask in, after --yes. */
+  readonly tries?: readonly Try[];
 }
 export interface InputPrompt<F extends string> {
   readonly message: Text;
@@ -66,6 +108,11 @@ export interface InputPrompt<F extends string> {
   readonly answer?: "link" | "path" | "subject";
   /** The reason a value is invalid, or undefined. */
   readonly validate?: (value: string) => Text | undefined;
+  /**
+   * A valid answer in its canonical form, as it is shown and returned:
+   * kpl-7q4m2x → KPL-7Q4-M2X.
+   */
+  readonly normalize?: (value: string) => string;
 }
 export interface ChoosePrompt<T, F extends string> {
   readonly message: Text;
@@ -77,19 +124,36 @@ export interface ChoosePrompt<T, F extends string> {
 export interface Ui<FlagName extends string = string> {
   // Results, on stdout.
   header(tagline: Text): void;
-  line(symbol: SymbolName | null, text: Text, details?: readonly Text[]): void;
+  line(
+    symbol: SymbolName | null,
+    text: Text,
+    details?: readonly Text[],
+    options?: LineOptions,
+  ): void;
   section(
     title: Text | null,
     rows: readonly Row[],
     options?: SectionOptions,
   ): void;
   plan(title: Text, items: readonly PlanItem[], unchanged: number): void;
-  fields(entries: readonly (readonly [key: string, value: Text])[]): void;
+  fields(entries: readonly (readonly [key: string, value: FieldValue])[]): void;
   note(text: Text): void;
+  /** A paragraph at indent 2, under the line before it. */
+  aside(text: Text, options?: AsideOptions): void;
   blank(): void;
 
   // Printed, and also collected into the JSON object.
   warn(warning: Warning): void;
+  /**
+   * Warnings under a step's result line, at indent 2, then one fix line for
+   * all of them. Each warning's own fix is still in its JSON message.
+   */
+  warnUnder(warnings: readonly Warning[], fix: Text): void;
+  /**
+   * Warnings of one kind, one line each at indent 0, then one fix line for
+   * all of them. Each warning's own fix is still in its JSON message.
+   */
+  warnAll(warnings: readonly Warning[], fix: Text): void;
   next(steps: readonly NextStep[]): void;
 
   // Progress, on stderr.
@@ -164,6 +228,12 @@ class Channel {
     });
   }
 
+  /** A prompt writes to the stream itself: the screen no longer ends blank. */
+  prompted(): void {
+    this.print([]);
+    this.screen.lastBlank = false;
+  }
+
   blank(): void {
     if (this.look === null || !this.screen.started || this.screen.lastBlank)
       return;
@@ -204,6 +274,7 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
 
   const terminal = (): Terminal => {
     if (err.look === null) throw new Error("no terminal to prompt on");
+    err.prompted();
     return {
       stdin: options.stdin,
       stderr: options.stderr,
@@ -232,16 +303,7 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
   ): void => {
     const look = err.look;
     if (look === null) return;
-    err.print([
-      paintPieces(
-        [
-          ...promptPieces(message, hint, look),
-          piece(" "),
-          ...piecesOf(answer, look),
-        ],
-        look,
-      ),
-    ]);
+    err.print(answerLines(message, hint, answer, look));
   };
   const flag = (name: string): unknown => options.flags[name];
 
@@ -249,8 +311,20 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     header(tagline) {
       if (out.look) out.print(headerLines(options.version, tagline, out.look));
     },
-    line(symbol, text, details = []) {
-      if (out.look) out.print(lineLines(symbol, text, details, out.look));
+    line(symbol, text, details = [], lineOptions = {}) {
+      if (out.look)
+        out.print(
+          lineLines(
+            symbol,
+            text,
+            details,
+            out.look,
+            out.look.pretty ? (lineOptions.indent ?? 0) : 0,
+            lineOptions.joined === true
+              ? "joined"
+              : lineOptions.spaced === true,
+          ),
+        );
     },
     section(title, rows, sectionOptions) {
       if (out.look)
@@ -265,13 +339,26 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     note(text) {
       if (out.look) out.print(noteLines(text, out.look), true);
     },
+    aside(text, asideOptions = {}) {
+      if (out.look)
+        out.print(asideLines(text, out.look, asideOptions.quiet === true));
+    },
     blank() {
       out.blank();
     },
     warn(warning) {
       warnings.push(warning);
-      if (out.look)
-        out.print(lineLines("attention", warning.message, [], out.look));
+      if (out.look) out.print(warningLines([warning], warning.fix, out.look));
+    },
+    warnUnder(list, fix) {
+      warnings.push(...list);
+      if (out.look && list.length > 0)
+        out.print(warningLines(list, fix, out.look, true));
+    },
+    warnAll(list, fix) {
+      warnings.push(...list);
+      if (out.look && list.length > 0)
+        out.print(warningLines(list, fix, out.look));
     },
     next(steps) {
       if (nextSteps.length > 0) throw new Error("next() called twice");
@@ -325,15 +412,19 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
           return true;
         }
         if (!modes.interactive)
-          throw new NeedsAnswerError(prompt.message, undefined, false);
+          throw new NeedsAnswerError(
+            prompt.message,
+            undefined,
+            false,
+            undefined,
+            prompt.tries,
+          );
         const term = terminal();
-        err.print([]);
+        const asked = promptPieces(prompt.message, hint, term.look);
         for (;;) {
-          const reply = (
-            await readLine(term, promptPieces(prompt.message, hint, term.look))
-          )
-            .trim()
-            .toLowerCase();
+          const typed = await readLine(term, asked);
+          const rows = promptRows(asked, typed, term.look);
+          const reply = typed.trim().toLowerCase();
           const yes =
             reply === ""
               ? prompt.default
@@ -345,18 +436,20 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
           if (yes !== undefined) {
             rewriteAnswered(
               options.stderr,
-              answerLine(
-                term.look,
+              answerLines(
                 prompt.message,
                 hint,
                 t.command(yes ? "yes" : "no"),
+                term.look,
               ),
+              rows,
             );
             return yes;
           }
           rewriteAnswered(
             options.stderr,
-            answerLine(term.look, prompt.message, hint, t.bad(reply)),
+            answerLines(prompt.message, hint, t.bad(reply), term.look),
+            rows,
           );
         }
       });
@@ -373,8 +466,9 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
           const problem = prompt.validate?.(given);
           if (problem !== undefined)
             throw new BadArgumentError(`--${prompt.flag}`, problem);
-          answered(prompt.message, prompt.hint, shown(given));
-          return given;
+          const value = prompt.normalize?.(given) ?? given;
+          answered(prompt.message, prompt.hint, shown(value));
+          return value;
         }
         if (options.yes) {
           if (prompt.default === undefined)
@@ -390,32 +484,34 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
           );
         }
         const term = terminal();
-        err.print([]);
+        const asked = promptPieces(prompt.message, prompt.hint, term.look);
         for (;;) {
-          const typed = (
-            await readLine(
-              term,
-              promptPieces(prompt.message, prompt.hint, term.look),
-            )
-          ).trim();
+          const raw = await readLine(term, asked);
+          const rows = promptRows(asked, raw, term.look);
+          const typed = raw.trim();
           const value = typed === "" ? (prompt.default ?? "") : typed;
           const problem =
             value === "" ? "needs an answer" : prompt.validate?.(value);
+          const canonical =
+            problem === undefined
+              ? (prompt.normalize?.(value) ?? value)
+              : value;
           rewriteAnswered(
             options.stderr,
-            answerLine(
-              term.look,
+            answerLines(
               prompt.message,
               prompt.hint,
-              problem === undefined ? shown(value) : t.bad(value),
+              problem === undefined ? shown(canonical) : t.bad(value),
+              term.look,
             ),
+            rows,
           );
-          if (problem === undefined) return value;
+          if (problem === undefined) return canonical;
           const what =
             value === ""
               ? itemsOf(problem)
               : [t.subject(value), " ", ...itemsOf(problem)];
-          err.print(lineLines("failed", what, [], term.look, 2));
+          err.print(lineLines("failed", what, [], term.look, 2, false, true));
         }
       });
     },
@@ -460,9 +556,16 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
           return pick(defaults);
         }
         if (!modes.interactive)
-          throw new NeedsAnswerError(prompt.message, prompt.flag, true);
+          throw new NeedsAnswerError(
+            prompt.message,
+            prompt.flag,
+            true,
+            prompt.choices
+              .filter((choice) => choice.chosen)
+              .map((choice) => choice.label)
+              .join(","),
+          );
         const term = terminal();
-        err.print([]);
         const picked = await readChoices(term, prompt.message, prompt.choices);
         err.print([
           paintPieces(
@@ -503,20 +606,4 @@ function abortion(signal: AbortSignal): Promise<never> {
     if (signal.aborted) cancel();
     else signal.addEventListener("abort", cancel, { once: true });
   });
-}
-
-function answerLine(
-  look: Look,
-  message: Text,
-  hint: Text | undefined,
-  answer: Text,
-): string {
-  return paintPieces(
-    [
-      ...promptPieces(message, hint, look),
-      piece(" "),
-      ...piecesOf(answer, look),
-    ],
-    look,
-  );
 }

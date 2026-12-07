@@ -311,7 +311,7 @@ Its order follows the board, with the parts it doesn't draw added below the payl
 
 ### Event stream (2 to 8 apps, `Dashboard.dc.html`)
 
-- **Placement:** the row below Live wiring and the app panel. P1 hides the Rules panel (BORG-404 spec §7), so the Event stream spans the full width.
+- **Placement:** the row below Live wiring and the app panel, beside the Rules panel (BORG-446), in the columns of the row above, as on the board.
 - **Header:**
   - the dot (`beat` while Live and connected, still `text.disabled` when paused or disconnected) and the h2 "Event stream"
   - the All / Problems segmented control, with `aria-pressed`. Problems is `status=problems`.
@@ -355,7 +355,7 @@ Its order follows the board, with the parts it doesn't draw added below the payl
 7. Per-call sections below the payload: Input sent, Attempts and Response.
 8. Date dividers in the list. Ids instead of display names ("from invoicer").
 9. New rows fade in, with no slide, and only in batches of up to 5.
-10. On Overview, the Event stream spans the full width, its lines are links, and Problems promises 7 days, not "the last few minutes".
+10. On Overview, the Event stream's lines are links, and Problems promises 7 days, not "the last few minutes".
 11. The empty, loading, error, no-match and gone states the board doesn't have.
 
 **Add to "Known issues in the canvas":** the Events board has no empty, loading, error or gone states, no app or rule filter, no pending or unmatched rows, and no input or response. Its Live toggle's name changes with its state.

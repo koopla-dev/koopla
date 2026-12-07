@@ -7,7 +7,7 @@
     "try": [
       {
         "label": "answer it with",
-        "command": "--actions <value>"
+        "command": "--actions refund_order,get_order,create_discount"
       },
       {
         "label": "take the default with",

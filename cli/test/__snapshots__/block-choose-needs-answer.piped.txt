@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error Can't ask: Which of these should other apps be able to call?
+      why: There's no terminal to ask in.
+      try: answer it with: --actions refund_order,get_order,create_discount
+      try: take the default with: --yes
+      code: E-NEEDS-ANSWER  docs: https://koopla.dev/docs/errors/needs-answer
+
+[exit 2]

@@ -1,9 +1,21 @@
-import type { App, AppTraffic, Token, Traffic } from "@koopla/spec/types";
+import type {
+  App,
+  AppTraffic,
+  RuleSet,
+  Token,
+  Traffic,
+} from "@koopla/spec/types";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { appsQuery, tokensQuery, trafficQuery } from "../../api/queries.js";
+import {
+  appsQuery,
+  rulesQuery,
+  tokensQuery,
+  trafficQuery,
+} from "../../api/queries.js";
 import { useClock } from "../../ui/clock.js";
 import { appHealth, compareHealth, type Health } from "./health.js";
+import { joinRules, type RuleView } from "./rules.js";
 
 /** One app joined with its traffic, its tokens' scopes and its health. */
 export interface AppView {
@@ -62,19 +74,34 @@ export interface AppsView {
   views: AppView[] | undefined;
   /** The traffic body, for the hub's totals. */
   traffic: Traffic | undefined;
+  /** The rule set query: its status decides the rules' loading and error states. */
+  ruleSet: ReturnType<typeof useQuery<RuleSet>>;
+  /** The active rules with their traffic, by id; undefined until both lists arrive. */
+  rules: RuleView[] | undefined;
   now: number;
 }
 
-/** The apps, traffic and tokens queries, joined. Overview and Apps read it. */
+/**
+ * The apps, traffic, tokens and rules queries, joined. Overview and Apps
+ * read it.
+ */
 export function useAppsView(): AppsView {
   const apps = useQuery(appsQuery);
   const traffic = useQuery(trafficQuery);
   const tokens = useQuery(tokensQuery);
+  const ruleSet = useQuery(rulesQuery);
   // Relative times stay true: re-read every 15 s.
   const now = useClock(15_000);
   const views = useMemo(
     () => apps.data && joinApps(apps.data, traffic.data, tokens.data, now),
     [apps.data, traffic.data, tokens.data, now],
   );
-  return { apps, views, traffic: traffic.data, now };
+  const rules = useMemo(
+    () =>
+      views &&
+      ruleSet.data &&
+      joinRules(ruleSet.data.rules, traffic.data, views),
+    [views, ruleSet.data, traffic.data],
+  );
+  return { apps, views, traffic: traffic.data, ruleSet, rules, now };
 }

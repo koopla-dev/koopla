@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-UNREACHABLE",
+    "message": "Can't reach a hub at https://hub.acme.internal",
+    "why": "Nothing is listening on port 443. KOOPLA_HUB points here.",
+    "try": [
+      {
+        "label": "check the address in KOOPLA_HUB"
+      },
+      {
+        "label": "or use the local hub",
+        "command": "koopla pair --hub http://localhost:7400"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-unreachable",
+    "hub": "https://hub.acme.internal",
+    "reason": "refused",
+    "source": "env"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 3]

@@ -312,7 +312,7 @@ func TestMigrateKeepsCalls(t *testing.T) {
 	}
 }
 
-// TestMigrateKeepsDeliveries opens a database that 0007 created and holds
+// TestMigrateKeepsDeliveries opens a database that 0008 created and holds
 // an event with a delivery that has made an attempt, and reads it as a row
 // of the Events feed after the upgrade: its changes start at 0, and the
 // next move adds 1 (ADR-0015 §8).
@@ -329,7 +329,7 @@ func TestMigrateKeepsDeliveries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := migrate(ctx, db, all[:7]); err != nil {
+	if err := migrate(ctx, db, all[:8]); err != nil {
 		t.Fatal(err)
 	}
 	const id = "evt_01M95W1M3YKGZ538QGFD6HHSN1"

@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}Can't reach a hub at https://hub.acme.internal{/}
+    {d}Nothing is listening on port 443. KOOPLA_HUB points here.{/}
+
+    {w}Try{/}
+    {d}·{/} check the address in KOOPLA_HUB
+    {d}·{/} or use the local hub: {g}npx koopla pair --hub http://localhost:7400{/}
+
+  {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}
+
+[exit 3]

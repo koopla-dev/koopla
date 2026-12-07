@@ -31,11 +31,21 @@ describe.each([
     expect(checkHubAPI("AppList", { apps: hub.apps })).toEqual([]);
     expect(checkHubAPI("Traffic", hub.traffic)).toEqual([]);
     expect(checkHubAPI("TokenList", { tokens: hub.tokens })).toEqual([]);
+    expect(checkHubAPI("RuleSet", hub.rules)).toEqual([]);
     for (const detail of Object.values(hub.manifests)) {
       expect(checkHubAPI("ManifestDetail", detail)).toEqual([]);
       expect(checkManifest(detail.manifest).ok).toBe(true);
     }
   });
+});
+
+it("gives every rule its traffic, and the 60 apps hub the lanes and more", () => {
+  for (const hub of [eightApps(NOW), sixtyApps(NOW), longData(NOW)]) {
+    expect(hub.traffic.rules.map((r) => r.rule)).toEqual(
+      hub.rules.rules.map((r) => r.rule),
+    );
+  }
+  expect(sixtyApps(NOW).rules.rules).toHaveLength(70);
 });
 
 it("uses a 63-character id", () => {

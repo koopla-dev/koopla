@@ -1,0 +1,13 @@
+--- stdout
+  Pair shop with a hub
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error Can't reach a hub at http://localhost:7400
+      why: localhost didn't answer in time. The code may be spent.
+      try: run it again: npx koopla pair
+      try: if the code is spent, get a new one in Settings › Pairing
+      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
+
+[exit 3]

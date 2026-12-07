@@ -65,7 +65,7 @@ export const styleGuideSample = defineCommand({
       message: [
         t.subject("refund_order.input.reason"),
         " is any",
-        t.detail("set to string for now"),
+        t.detail("accepts any value for now"),
       ],
     });
     ui.next([{ command: t.koopla("dev") }]);

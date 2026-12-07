@@ -12,6 +12,7 @@ import {
   plural,
 } from "../../features/apps/format.js";
 import { OUTCOME_TEXT } from "../../features/apps/health.js";
+import { rulesOf, type RuleView } from "../../features/apps/rules.js";
 import type { AppView } from "../../features/apps/view.js";
 import { MoreList } from "../../ui/MoreList.js";
 import { hoursMinutes } from "../../ui/time.js";
@@ -43,16 +44,20 @@ export const DOCS_URL = "https://koopla.dev/docs";
  */
 export function AppPanel({
   view,
+  rules,
   why,
   now,
   id,
 }: {
   view: AppView;
+  /** Every active rule; undefined while they load. */
+  rules: readonly RuleView[] | undefined;
   why: Why;
   now: number;
   id: string;
 }) {
   const { app } = view;
+  const own = rules && rulesOf(app.app, rules);
   const online = app.presence.status === "online";
   return (
     <section
@@ -97,6 +102,10 @@ export function AppPanel({
             ? "–"
             : `${perMinute(view.health.callsPerMinute)}/min`}
         </dd>
+        <dt className="text-text-subtle">Rules</dt>
+        <dd className="m-0 min-w-0">
+          <RuleChips rules={own} />
+        </dd>
       </dl>
       <Link
         to="/events"
@@ -106,7 +115,7 @@ export function AppPanel({
         See its events →
       </Link>
       <ManifestNames app={app.app} version={app.current.version} />
-      <OneThing view={view} now={now} />
+      <OneThing view={view} rules={own?.length} now={now} />
       <div className="mt-auto flex">
         <Link
           to="/apps/$id"
@@ -117,6 +126,29 @@ export function AppPanel({
         </Link>
       </div>
     </section>
+  );
+}
+
+/** The app's rules: mono chips, the first 3, then "+N more" (spec §2a, §5). */
+function RuleChips({ rules }: { rules: readonly RuleView[] | undefined }) {
+  if (rules === undefined) return <>–</>;
+  if (rules.length === 0)
+    return <span className="text-text-subtle">None yet</span>;
+  return (
+    <MoreList
+      items={rules}
+      shown={3}
+      label={(r) => r.id}
+      render={(r) => (
+        <span
+          key={r.id}
+          title={r.id}
+          className="max-w-full truncate rounded-6 border border-border-control bg-bg-raised px-8 py-4 font-mono text-12"
+        >
+          {r.id}
+        </span>
+      )}
+    />
   );
 }
 
@@ -185,7 +217,16 @@ function Note({ children }: { children: ReactNode }) {
 }
 
 /** The highest-ranked thing about the app, never a list (spec §2a). */
-function OneThing({ view, now }: { view: AppView; now: number }) {
+function OneThing({
+  view,
+  rules,
+  now,
+}: {
+  view: AppView;
+  /** How many rules use it; undefined while they load. */
+  rules: number | undefined;
+  now: number;
+}) {
   const { health, app } = view;
   const plain = "border-border-default bg-bg-surface";
   switch (health.state) {
@@ -234,8 +275,14 @@ function OneThing({ view, now }: { view: AppView; now: number }) {
               : "No calls yet"}
           </Title>
           <Text>
-            No rule uses it yet. Rules live in git: add one, then run{" "}
-            <code className="font-mono">koopla rules apply</code>.
+            {rules ? (
+              `${plural(rules, "rule")} ${rules === 1 ? "uses" : "use"} it, but nothing has called it yet.`
+            ) : (
+              <>
+                No rule uses it yet. Rules live in git: add one, then run{" "}
+                <code className="font-mono">koopla rules apply</code>.
+              </>
+            )}
           </Text>
           <a
             href={DOCS_URL}

@@ -1,0 +1,8 @@
+
+{g}✓{/} Built 5 schemas
+
+{g}›{/} Write these changes? {d}(Y/n){/} {g}yes{/}
+
+{g}✓{/} Wrote koopla.json
+
+[exit 0]

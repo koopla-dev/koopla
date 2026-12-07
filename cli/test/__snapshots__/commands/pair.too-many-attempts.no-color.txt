@@ -1,0 +1,12 @@
+--- stdout
+  Pair shop with a hub
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error The hub is refusing codes for 42s
+      why: Too many codes failed in the last minute. Yours isn't spent.
+      try: wait, then run it again: npx koopla pair --code KPL-7Q4-M2X
+      code: E-TOO-MANY-ATTEMPTS  docs: https://koopla.dev/docs/errors/too-many-attempts
+
+[exit 1]

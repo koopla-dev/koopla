@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-MISSING",
+    "message": "No koopla.json in this folder",
+    "why": "pair publishes this app's koopla.json, so it runs in the app's root.",
+    "try": [
+      {
+        "label": "describe this app first",
+        "command": "koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-missing"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

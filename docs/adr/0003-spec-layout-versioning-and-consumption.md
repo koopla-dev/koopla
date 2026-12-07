@@ -23,6 +23,7 @@ spec/
 ├── README.md              the specification (normative prose, examples)
 ├── manifest.schema.json   JSON Schema for a manifest
 ├── call.schema.json       JSON Schema for the JSON-RPC messages of one action call
+├── manifest.messages.json plain messages for manifest.schema.json's patterns and length limits (§4)
 ├── spec.go                Go package spec: embeds the schemas and the fixtures
 ├── spec_test.go           checks that schemas, fixtures and README agree (§5)
 ├── validate/              Go checker (ADR-0004)
@@ -73,6 +74,8 @@ spec/
 | SDK and CLI (TS) | schemas, types, fixtures | `@koopla/spec/manifest.schema.json`, `@koopla/spec/call.schema.json`, types | Ajv 8, `ajv/dist/2020`                     |
 | website (P3)     | `README.md`              | rendered at build time                                                      | n/a                                        |
 | editors          | `manifest.schema.json`   | the manifest's `$schema` field                                              | the editor's own                           |
+
+**Data both checkers read.** A table the checkers share, such as `manifest.messages.json` (the plain message for each `pattern` in the manifest schema, keyed by the JSON Pointer of its subschema, and for each length keyword, with `{limit}` where the limit goes), is a JSON file in `spec/` read the same way as the schemas: Go through a `go:embed` variable in package `spec` (`spec.ManifestMessages`), TypeScript through a JSON import that the build copies into `dist/`. Neither language copies its entries or generates code from it, and each checker fails on a key that names no pattern in the schema (BORG-453, BORG-455).
 
 **Validators.** Both support JSON Schema 2020-12 with `$dynamicRef`, which the extension in §3 needs, and both were run on the same 45 valid and invalid manifests and calls while writing this ADR. They agreed on every one. The Go validator also compiled action schemas against the example manifest the way §3 describes.
 

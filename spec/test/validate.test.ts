@@ -142,6 +142,49 @@ describe("checkHubAPI", () => {
     );
   });
 
+  it("checks the pairing exchange", () => {
+    const pairing = {
+      secret: `kpl_live_${"0".repeat(64)}`,
+      token: {
+        id: "tok_5d1c0b7e9a2f4c11",
+        app: "budget",
+        prefix: "kpl_live_0000",
+        scopes: ["actions:serve"],
+        createdAt: "2026-12-06T15:21:40.502Z",
+        lastUsedAt: null,
+      },
+      manifest: app.current,
+      hub: { name: "hub.local" },
+      rules: {
+        using: 1,
+        broken: [
+          {
+            rule: "invoice-on-order",
+            on: "shop.order.paid",
+            call: "budget.add_row",
+            problems: [
+              { code: "action_not_found", at: "/call", message: "no" },
+            ],
+          },
+        ],
+      },
+    };
+    expect(checkHubAPI("Pairing", pairing)).toEqual([]);
+    expect(
+      checkHubAPI("PairingRequest", { code: "7q4m2x", manifest: {} }),
+    ).toEqual([]);
+    expect(
+      checkHubAPI("Pairing", { ...pairing, rules: { using: 0 } }),
+    ).toContainEqual(expect.objectContaining({ code: "schema", at: "/rules" }));
+  });
+
+  it("knows a pairing code's canonical form", () => {
+    expect(checkHubAPI("PairingCodeText", "KPL-7Q4-M2X")).toEqual([]);
+    for (const code of ["kpl-7q4-m2x", "KPL-7Q4", "KPL-OIL-012", "7Q4-M2X"]) {
+      expect(checkHubAPI("PairingCodeText", code)).not.toEqual([]);
+    }
+  });
+
   it("throws for a definition that doesn't exist", () => {
     expect(() => checkHubAPI("Nope", {})).toThrow(UnknownDefinitionError);
     expect(() => checkHubAPI("toString", {})).toThrow(UnknownDefinitionError);

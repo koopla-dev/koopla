@@ -16,6 +16,16 @@ import (
 //go:embed manifest.schema.json
 var ManifestSchema []byte
 
+// ManifestMessages is manifest.messages.json: the plain messages for
+// ManifestSchema. "patterns" has one for every pattern, keyed by the JSON
+// Pointer of the subschema that holds it, such as "/properties/version".
+// "lengths" says a minLength or maxLength limit, with "{limit}" where the
+// limit goes. Both checkers read it, so a person never sees a regular
+// expression and gets the same words in Go and TypeScript.
+//
+//go:embed manifest.messages.json
+var ManifestMessages []byte
+
 // CallSchema is call.schema.json: the JSON Schema for the JSON-RPC messages of
 // one action call. It refers to ManifestSchema by $id, so register both.
 //

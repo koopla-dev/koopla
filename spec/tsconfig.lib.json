@@ -10,6 +10,7 @@
   "include": ["src"],
   "files": [
     "manifest.schema.json",
+    "manifest.messages.json",
     "call.schema.json",
     "event.schema.json",
     "rule.schema.json",

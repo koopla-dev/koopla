@@ -55,10 +55,13 @@ function streamMode(inputs: ModeInputs, stream: StreamInfo): StreamMode {
   if (inputs.noColor || nonEmpty(env["NO_COLOR"])) return { kind: "plain" };
   const glyphs = utf8(env);
   const forced = nonEmpty(env["FORCE_COLOR"]) && env["FORCE_COLOR"] !== "0";
-  if (forced && !stream.isTTY) {
+  const dumb = env["TERM"] === "dumb";
+  // Forced colour beats TTY detection, TERM=dumb included (OUTPUT.md §4),
+  // but never animates: a dumb terminal can't rewrite a line.
+  if (forced && (!stream.isTTY || dumb)) {
     return { kind: "pretty", live: false, glyphs, width: LAYOUT_WIDTH };
   }
-  if (!stream.isTTY || env["TERM"] === "dumb") return { kind: "plain" };
+  if (!stream.isTTY || dumb) return { kind: "plain" };
   const columns = stream.columns ?? LAYOUT_WIDTH;
   return {
     kind: "pretty",

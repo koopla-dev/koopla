@@ -16,8 +16,11 @@ import (
 var printer = message.NewPrinter(language.English)
 
 // schemaProblems turns the validator's error tree into problems by the rules
-// of ADR-0004 §1. err is the result of (*jsonschema.Schema).Validate.
-func schemaProblems(err error) []Problem {
+// of ADR-0004 §1. err is the result of (*jsonschema.Schema).Validate. A failed
+// pattern or length limit that plain has a message for gets it; plain may be
+// nil. A name that breaks a length limit gets the plain message in any
+// schema, since the validator's message for it doesn't say what is wrong.
+func schemaProblems(err error, plain *plainMessages) []Problem {
 	if err == nil {
 		return nil
 	}
@@ -26,11 +29,11 @@ func schemaProblems(err error) []Problem {
 		return []Problem{{Code: CodeSchema, At: "", Message: err.Error()}}
 	}
 	var problems []Problem
-	collect(verr, &problems)
+	collect(verr, plain, &problems)
 	return problems
 }
 
-func collect(e *jsonschema.ValidationError, problems *[]Problem) {
+func collect(e *jsonschema.ValidationError, plain *plainMessages, problems *[]Problem) {
 	at := jsonpointer.New(e.InstanceLocation...)
 	add := func(at, msg string) {
 		*problems = append(*problems, Problem{Code: CodeSchema, At: at, Message: msg})
@@ -45,23 +48,83 @@ func collect(e *jsonschema.ValidationError, problems *[]Problem) {
 			add(at, e.ErrorKind.LocalizedString(printer))
 		}
 		for _, c := range e.Causes {
-			collect(c, problems)
+			collect(c, plain, problems)
 		}
 	case *kind.AdditionalProperties:
 		for _, name := range k.Properties {
 			add(at+jsonpointer.New(name), fmt.Sprintf("%q is not allowed", name))
 		}
 	case *kind.PropertyNames:
-		add(propertyNameAt(e.SchemaURL, k.Property), e.ErrorKind.LocalizedString(printer))
+		// A name that breaks propertyNames is one problem, at the member. When
+		// the name breaks rules with plain messages, such as a length limit or
+		// a pattern, those messages are the problem's.
+		msg := plainName(e.Causes, plain)
+		if msg == "" {
+			msg = e.ErrorKind.LocalizedString(printer)
+		}
+		add(propertyNameAt(e.SchemaURL, k.Property), msg)
+	case *kind.Pattern, *kind.MinLength, *kind.MaxLength:
+		msg := plainMessage(k, plain)
+		if msg == "" {
+			msg = e.ErrorKind.LocalizedString(printer)
+		}
+		add(at, msg)
 	default:
 		// A keyword that failed. contains and minContains also hold the
 		// failures of the keyword inside them on each item, which are
 		// problems too.
 		add(at, e.ErrorKind.LocalizedString(printer))
 		for _, c := range e.Causes {
-			collect(c, problems)
+			collect(c, plain, problems)
 		}
 	}
+}
+
+// plainMessage is the plain message for a failed pattern or length limit, or
+// "" when plain has none or is nil.
+func plainMessage(k jsonschema.ErrorKind, plain *plainMessages) string {
+	if plain == nil {
+		return ""
+	}
+	switch k := k.(type) {
+	case *kind.Pattern:
+		return plain.patterns[k.Want]
+	case *kind.MinLength:
+		return plain.lengths.MinLength.say(k.Want)
+	case *kind.MaxLength:
+		return plain.lengths.MaxLength.say(k.Want)
+	}
+	return ""
+}
+
+// plainName joins the plain messages of the rules a name broke inside
+// propertyNames, at any depth, such as through the $ref to $defs/actionName.
+// They come in the order the TypeScript checker gives them, Ajv's: length
+// limits, then the pattern. Length limits get their plain message even when
+// plain is nil. It returns "" when no broken rule has one.
+func plainName(causes []*jsonschema.ValidationError, plain *plainMessages) string {
+	forNames := plain
+	if forNames == nil {
+		forNames = &plainMessages{lengths: manifestMessages().lengths}
+	}
+	var lengths, pattern []string
+	var walk func([]*jsonschema.ValidationError)
+	walk = func(causes []*jsonschema.ValidationError) {
+		for _, c := range causes {
+			msg := plainMessage(c.ErrorKind, forNames)
+			switch c.ErrorKind.(type) {
+			case *kind.MinLength, *kind.MaxLength:
+				lengths = append(lengths, msg)
+			case *kind.Pattern:
+				if msg != "" {
+					pattern = append(pattern, msg)
+				}
+			}
+			walk(c.Causes)
+		}
+	}
+	walk(causes)
+	return strings.Join(append(lengths, pattern...), "; ")
 }
 
 // propertyNameAt works out where a propertyNames failure is.

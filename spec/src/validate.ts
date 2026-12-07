@@ -16,6 +16,7 @@ import manifestSchema from "../manifest.schema.json" with { type: "json" };
 import ruleSchema from "../rule.schema.json" with { type: "json" };
 import { manifestChecks, manifestSchemas } from "./checks.js";
 import { pointer } from "./jsonpointer.js";
+import { manifestMessages } from "./messages.js";
 import {
   Code,
   schemaProblems,
@@ -77,7 +78,7 @@ export function checkManifest(doc: unknown): ManifestCheck {
   });
 
   if (!schemas.manifest(doc)) {
-    return fail(schemaProblems(schemas.manifest.errors));
+    return fail(schemaProblems(schemas.manifest.errors, manifestMessages));
   }
   const manifest = doc as Record<string, unknown>; // the schema requires an object
   const problems = manifestChecks(manifest);
@@ -135,7 +136,14 @@ export function checkHubAPI(def: string, doc: unknown): readonly Problem[] {
   return validate(doc) ? [] : sortProblems(schemaProblems(validate.errors));
 }
 
-const options = { validateFormats: false, allErrors: true } as const;
+// allowUnionTypes: event.schema.json's payload lists every JSON type in one
+// "type" array. Without it, Ajv's strict mode logs a warning to the console
+// of every program that checks a document, such as koopla init.
+const options = {
+  validateFormats: false,
+  allErrors: true,
+  allowUnionTypes: true,
+} as const;
 
 interface SpecSchemas {
   readonly manifest: ValidateFunction;

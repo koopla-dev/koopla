@@ -12,6 +12,7 @@ import { CTRL_C, type FakeHost } from "../support/host.js";
 import { snapshot, type Invocation } from "../support/modes.js";
 
 const DOWN = "\u001b[B";
+const UP = "\u001b[A";
 
 async function show(
   name: string,
@@ -54,7 +55,20 @@ describe("result blocks", () => {
       ui.line(
         "attention",
         [t.subject("refund_order.input.reason"), " is ", t.type("any")],
-        [["set to string for now, edit it in ", t.path("koopla.json")]],
+        ["app/api/orders/[id]/refund/route.ts:9"],
+        { spaced: true },
+      );
+      ui.line(
+        "done",
+        [
+          "Found ",
+          t.subject("3"),
+          " routes and ",
+          t.subject("1"),
+          " server action",
+        ],
+        ["in 0.4s"],
+        { spaced: true },
       );
       ui.line("live", [
         t.subject("shop"),
@@ -171,6 +185,115 @@ describe("result blocks", () => {
     });
   });
 
+  it("aligned step results, titled at indent 0, and asides", async () => {
+    await show("results", (ui) => {
+      ui.section(
+        [t.subject("Events"), t.detail("found in your webhook handlers")],
+        [
+          {
+            symbol: "added",
+            cells: ["order.paid", t.detail("app/api/stripe/route.ts:18")],
+          },
+          {
+            symbol: "added",
+            cells: ["refund.created", t.detail("lib/refunds.ts:42")],
+          },
+        ],
+        { indent: 2 },
+      );
+      ui.blank();
+      ui.section(
+        null,
+        [
+          {
+            symbol: "done",
+            cells: [
+              ["wrote ", t.subject("koopla.json")],
+              [t.detail("3 actions"), t.detail("2 events")],
+            ],
+          },
+          {
+            symbol: "done",
+            cells: [["wrote ", t.subject("AGENTS.md")], t.detail("the block")],
+          },
+        ],
+        { indent: 0, column: 24 },
+      );
+      ui.aside("Claude Code reads CLAUDE.md, which doesn't import AGENTS.md", {
+        quiet: true,
+      });
+      ui.blank();
+      ui.aside([
+        "Your code doesn't serve these yet. ",
+        t.path("AGENTS.md"),
+        " tells your coding tool how.",
+      ]);
+    });
+  });
+
+  it("warnings with a fix line, alone and under a result", async () => {
+    await show("warnings", (ui) => {
+      ui.line(
+        "done",
+        ["Built ", t.subject("5"), " schemas"],
+        ["2 need a look"],
+        {
+          spaced: true,
+        },
+      );
+      const gap = (name: string, type: string, source: string) => ({
+        code: "W-SCHEMA-ANY" as const,
+        at: `/actions/${name}`,
+        message: [t.subject(name), " is ", t.type(type)],
+        context: [source],
+        fix: "It accepts any value for now. Type it in code or set it in koopla.json.",
+        details: { file: source },
+      });
+      ui.warnUnder(
+        [
+          gap(
+            "refund_order.input.reason",
+            "any",
+            "app/api/orders/[id]/refund/route.ts:9",
+          ),
+          gap("create_discount.output.rules", "a Map", "lib/discounts.ts:30"),
+        ],
+        "Each accepts any value for now. Type it in code or set it in koopla.json.",
+      );
+      ui.blank();
+      ui.warn({
+        code: "W-VERSION-UNCHANGED",
+        message: [
+          "koopla.json changes, and version is still ",
+          t.subject("0.1.0"),
+        ],
+        fix: "If a hub already has 0.1.0, bump version: a major bump if it breaks callers.",
+      });
+    });
+  });
+
+  it("warnings of one kind, sharing one fix line", async () => {
+    await show("warnings-shared-fix", (ui) => {
+      ui.line("done", [t.subject("koopla.json"), " is up to date"]);
+      ui.blank();
+      const stale = (name: string, section: string) => ({
+        code: "W-MANIFEST-STALE" as const,
+        at: `/${section}/${name}`,
+        message: [
+          "koopla.json keeps ",
+          t.subject(name),
+          ", and init can't find its code",
+        ],
+        fix: ["Remove it with ", t.koopla("init"), ", or restore its code."],
+        details: { name },
+      });
+      ui.warnAll(
+        [stale("refund_order", "actions"), stale("order.shipped", "events")],
+        ["Remove them with ", t.koopla("init"), ", or restore their code."],
+      );
+    });
+  });
+
   it("key-value fields, with an empty value", async () => {
     await show("fields", (ui) => {
       ui.line("live", [
@@ -271,6 +394,20 @@ describe("prompts", () => {
     await show("confirm", confirm, { answers: ["y\r"] });
   });
 
+  it("blank lines around a prompt", async () => {
+    await show(
+      "confirm-spaced",
+      async (ui) => {
+        ui.line("done", "Built 5 schemas");
+        ui.blank();
+        await ui.confirm({ message: "Write these changes?", default: true });
+        ui.blank();
+        ui.line("done", "Wrote koopla.json");
+      },
+      { answers: ["\r"] },
+    );
+  });
+
   it("confirm with --yes", async () => {
     await snapshot("block-confirm-yes", ["confirm", "--yes"], {
       commands: [scenario("confirm", confirm)],
@@ -358,6 +495,43 @@ describe("prompts", () => {
 
   it("choose with --yes takes the defaults", async () => {
     await show("choose-yes", actions, {}, ["--yes"]);
+  });
+
+  it("choose with no terminal names the defaults as the flag's value", async () => {
+    await snapshot(
+      "block-choose-needs-answer",
+      ["choose"],
+      { commands: [scenario("choose", actions)] },
+      ["piped", "json"],
+    );
+  });
+
+  const sixty = (ui: Ui) =>
+    ui
+      .choose({
+        message: "Which of these should other apps be able to call?",
+        flag: "actions",
+        choices: Array.from({ length: 60 }, (_, i) => ({
+          value: i,
+          label: `action_${String(i + 1).padStart(2, "0")}`,
+          detail: `POST /api/things/${String(i + 1)}`,
+          chosen: i % 4 === 0,
+        })),
+      })
+      .then((picked) => {
+        ui.line("done", ["Picked ", t.subject(count(picked.length, "action"))]);
+      });
+
+  it("a long choose list scrolls past 12 rows", async () => {
+    await show("choose-long", sixty, {
+      answers: [`${UP}${UP} \r`],
+    });
+  });
+
+  it("a long choose list scrolled into the middle shows both ends", async () => {
+    await show("choose-long-middle", sixty, {
+      answers: [`${DOWN.repeat(20)} \r`],
+    });
   });
 });
 

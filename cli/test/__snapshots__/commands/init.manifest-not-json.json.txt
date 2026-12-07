@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-INVALID",
+    "message": "koopla.json isn't valid JSON",
+    "why": "init only merges into a koopla.json it can read. Nothing was changed.",
+    "try": [
+      {
+        "label": "fix it and run init again",
+        "command": "koopla init"
+      },
+      {
+        "label": "or start over",
+        "command": "mv koopla.json koopla.old.json && koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-invalid",
+    "line": 3,
+    "column": 9,
+    "parse_error": "expected ':' after property name"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

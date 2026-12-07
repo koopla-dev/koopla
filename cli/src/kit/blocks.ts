@@ -38,6 +38,17 @@ export interface NextStep {
 export interface SectionOptions {
   /** The first column's minimum width, in cells: help uses 17. */
   readonly column?: number;
+  /**
+   * The rows' indent, with the title 2 to the left of it. Defaults to 4 with
+   * a title and 2 without. Step results that line up use 0.
+   */
+  readonly indent?: number;
+}
+/** What a warning line shows (OUTPUT.md §9.3). */
+export interface WarningLine {
+  readonly message: Text;
+  /** Dim details after two spaces, such as where it was found. */
+  readonly context?: readonly Text[];
 }
 
 /** A name column never grows past this; longer names break alignment. */
@@ -53,12 +64,13 @@ const bold = (look: Look): "bold-white" | null =>
   look.color ? "bold-white" : null;
 
 /** koopla 0.1.0 · wire your apps together */
+/** The header, then a blank line, as on every board. */
 export function headerLines(
   version: string,
   tagline: Text,
   look: Look,
 ): string[] {
-  return fit(
+  const lines = fit(
     {
       lead: [indent(2)],
       hang: 2,
@@ -71,6 +83,7 @@ export function headerLines(
     },
     look,
   );
+  return [...lines, ""];
 }
 
 /**
@@ -85,6 +98,12 @@ export function lineLines(
   details: readonly Text[],
   look: Look,
   at = 0,
+  spaced: boolean | "joined" = false,
+  /**
+   * Details that are needed to act: they wrap with the body instead of being
+   * dropped when the line is too wide. "joined" implies it.
+   */
+  keep = false,
 ): string[] {
   const items = [...itemsOf(text)];
   const trailing: Text[] = [];
@@ -100,13 +119,35 @@ export function lineLines(
     const last = items.at(-1);
     return typeof last === "object" && last.role === "subject";
   })();
+  const gap =
+    spaced === "joined"
+      ? [piece(" ")]
+      : endsWithSubject || spaced
+        ? [piece("  ")]
+        : [separator(look)];
+  const detailPieces = all.map((d) => piecesOf(d, look, dim(look)));
+  if ((keep || spaced === "joined") && detailPieces.length > 0) {
+    // Needed to act, so part of the body: it wraps, and is never dropped.
+    const kept = detailPieces.flatMap((d, i) => [
+      ...(i > 0 ? [separator(look)] : []),
+      ...d,
+    ]);
+    return fit(
+      {
+        lead,
+        hang: widthOf(lead),
+        body: [...piecesOf(items, look), ...gap, ...kept],
+      },
+      look,
+    );
+  }
   return fit(
     {
       lead,
       hang: widthOf(lead),
       body: piecesOf(items, look),
-      details: all.map((d) => piecesOf(d, look, dim(look))),
-      gap: endsWithSubject ? [piece("  ")] : [separator(look)],
+      details: detailPieces,
+      gap,
     },
     look,
   );
@@ -124,14 +165,15 @@ export function sectionLines(
   options: SectionOptions = {},
 ): string[] {
   const lines: string[] = [];
-  if (title !== null) lines.push(...titleLines(title, look));
+  const at = options.indent ?? (title === null ? 2 : 4);
+  if (title !== null) lines.push(...titleLines(title, look, at - 2));
   lines.push(
     ...table(
       rows.map((row) => ({
         lead: row.symbol === undefined ? [] : leadPiece(row.symbol, look),
         cells: row.cells.map((cell) => piecesOf(cell, look)),
       })),
-      title === null ? 2 : 4,
+      at,
       SECTION_GAP,
       options.column ?? 0,
       look,
@@ -140,9 +182,58 @@ export function sectionLines(
   return lines;
 }
 
-function titleLines(title: Text, look: Look): string[] {
+function titleLines(title: Text, look: Look, at = 2): string[] {
   return fit(
-    { lead: [indent(2)], hang: 2, body: piecesOf(title, look, bold(look)) },
+    {
+      lead: at > 0 ? [indent(at)] : [],
+      hang: at,
+      body: piecesOf(title, look, bold(look)),
+    },
+    look,
+  );
+}
+
+/**
+ * Warnings, then one line saying how to fix them, in the default foreground
+ * so it is never only dim (OUTPUT.md §2). Under a step result the warnings
+ * sit at indent 2. Plain mode keeps its word column instead.
+ */
+export function warningLines(
+  warnings: readonly WarningLine[],
+  fix: Text | undefined,
+  look: Look,
+  under = false,
+): string[] {
+  const at = look.pretty && under ? 2 : 0;
+  const fixAt = look.pretty ? 4 : WORD_COLUMN;
+  return [
+    ...warnings.flatMap((warning) =>
+      lineLines(
+        "attention",
+        warning.message,
+        warning.context ?? [],
+        look,
+        at,
+        (warning.context ?? []).length > 0,
+      ),
+    ),
+    ...(fix === undefined
+      ? []
+      : fit(
+          { lead: [indent(fixAt)], hang: fixAt, body: piecesOf(fix, look) },
+          look,
+        )),
+  ];
+}
+
+/** A paragraph at indent 2: a note under a result, or a dim aside. */
+export function asideLines(text: Text, look: Look, quiet: boolean): string[] {
+  return fit(
+    {
+      lead: [indent(2)],
+      hang: 2,
+      body: piecesOf(text, look, quiet ? dim(look) : null),
+    },
     look,
   );
 }
@@ -197,21 +288,46 @@ export function planLines(
   ];
 }
 
-/** scopes      actions:serve · events:publish */
+/** A field's value: text, or a list joined by the kit's separator. */
+export type FieldValue = Text | { readonly list: readonly Text[] };
+
+/**
+ * scopes      actions:serve · events:publish. The keys sit at indent 4, or
+ * under the word column in plain mode (OUTPUT.md §1).
+ */
 export function fieldsLines(
-  entries: readonly (readonly [key: string, value: Text])[],
+  entries: readonly (readonly [key: string, value: FieldValue])[],
   look: Look,
 ): string[] {
   return table(
     entries.map(([key, value]) => ({
       lead: [],
-      cells: [[piece(escape(key), dim(look))], valuePieces(value, look)],
+      cells: [[piece(escape(key), dim(look))], fieldPieces(value, look)],
     })),
-    4,
+    look.pretty ? 4 : WORD_COLUMN,
     FIELDS_GAP,
     0,
     look,
   );
+}
+
+function fieldPieces(value: FieldValue, look: Look): Piece[] {
+  if (!isList(value)) return valuePieces(value, look);
+  // The separator's word, in the value's colour: the list is the value.
+  const { text } = separator(look);
+  return valuePieces(
+    value.list.flatMap((item, i) => [
+      ...(i > 0 ? [text] : []),
+      ...itemsOf(item),
+    ]),
+    look,
+  );
+}
+
+function isList(
+  value: FieldValue,
+): value is { readonly list: readonly Text[] } {
+  return typeof value === "object" && "list" in value;
 }
 
 /** An empty value prints "none", so columns don't collapse. */
@@ -285,6 +401,16 @@ export function errorLines(error: CliError, look: Look): string[] {
       ...error.list.map((item) =>
         sub("-", piecesOf(item, look)).replace("-: ", "- "),
       ),
+      ...error.groups.flatMap((group) => [
+        sub("-", piecesOf(group.title, look)).replace("-: ", "- "),
+        ...group.items.map((item) =>
+          paintPieces(
+            [indent(WORD_COLUMN + 2), piece("- "), ...piecesOf(item, look)],
+            look,
+          ),
+        ),
+      ]),
+      ...error.output.map((line) => sub("out", piecesOf(line, look))),
       ...error.tries.map((attempt) =>
         sub("try", tryPieces(attempt.label, attempt.command, look)),
       ),
@@ -330,9 +456,35 @@ export function errorLines(error: CliError, look: Look): string[] {
       ),
     );
   }
+  if (error.list.length > 0) lines.push("");
   for (const item of error.list) {
     lines.push(
       ...fit({ lead: bullet, hang: 6, body: piecesOf(item, look) }, look),
+    );
+  }
+  // Each group: its title at indent 4, its items as bullets, a blank line
+  // between groups.
+  for (const group of error.groups) {
+    lines.push(
+      "",
+      ...fit(
+        { lead: [indent(4)], hang: 4, body: piecesOf(group.title, look) },
+        look,
+      ),
+    );
+    for (const item of group.items) {
+      lines.push(
+        ...fit({ lead: bullet, hang: 6, body: piecesOf(item, look) }, look),
+      );
+    }
+  }
+  if (error.output.length > 0) lines.push("");
+  for (const line of error.output) {
+    lines.push(
+      ...fit(
+        { lead: [indent(4)], hang: 4, body: piecesOf(line, look, dim(look)) },
+        look,
+      ),
     );
   }
   if (error.tries.length > 0) {

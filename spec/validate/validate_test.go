@@ -102,7 +102,7 @@ func TestInvalidErrorSaysWhatAndWhere(t *testing.T) {
 		"koopla": "0.1", "app": "Invoicer", "version": "1.2",
 		"transport": {"kind": "websocket"}
 	}`))
-	want := `invalid: schema at "/app": 'Invoicer' does not match pattern '^[a-z][a-z0-9]*(-[a-z0-9]+)*$' (and 1 more)`
+	want := `invalid: schema at "/app": must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync (and 1 more)`
 	if err == nil || err.Error() != want {
 		t.Errorf("Error() = %v, want %q", err, want)
 	}

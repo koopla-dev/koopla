@@ -10,11 +10,7 @@ export type Timestamp = string;
  *
  * @minItems 1
  */
-export type Problems = {
-  code: string;
-  at: string;
-  message: string;
-}[];
+export type Problems = CheckProblem[];
 /**
  * An event's status, derived from whether it broke its contract and from its deliveries; the worst delivery decides. failed: it broke its contract or a delivery failed. retrying: a delivery waits for or is making a second or later attempt. pending: a delivery waits for or is making its first. unmatched: it matched no rule. delivered: every delivery was delivered.
  */
@@ -138,6 +134,10 @@ export type DeliveryDetail = {
  * @minItems 1
  */
 export type Scopes = string[];
+/**
+ * A pairing code in its canonical form, such as KPL-7Q4-M2X: KPL and two groups of 3 characters from an alphabet without 0, 1, I, L and O.
+ */
+export type PairingCodeText = string;
 /**
  * A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.
  */
@@ -312,7 +312,19 @@ export interface Problem {
    * The active revision of the rule set, for rules_changed.
    */
   revision?: number;
+  /**
+   * The scope the request lacks, for forbidden, or the scope the hub doesn't grant, for scope_invalid.
+   */
+  scope?: string;
   problems?: Problems;
+}
+/**
+ * One problem a checker found in a document: its code, an RFC 6901 pointer into the document, and a message for people.
+ */
+export interface CheckProblem {
+  code: string;
+  at: string;
+  message: string;
 }
 /**
  * One of the hub's health checks. A failing check has a detail for people (the full error is in the hub's log) and the since time of its first failure in this run of failures.
@@ -768,6 +780,54 @@ export interface Traffic {
    * Every registered app, ordered by id.
    */
   apps: AppTraffic[];
+  /**
+   * Every rule of the active set, ordered by id. Empty when no set was applied.
+   */
+  rules: RuleTraffic[];
+}
+/**
+ * One active rule's calls, from the log's rule column.
+ */
+export interface RuleTraffic {
+  rule: string;
+  /**
+   * Attempts that started in the last 5 minutes, divided by 5. Not rounded.
+   */
+  callsPerMinute: number;
+  /**
+   * The rule's newest attempt, or null when the log, which keeps 7 days, has none.
+   */
+  lastCall: RuleCall | null;
+}
+/**
+ * The newest attempt of a rule's calls.
+ */
+export interface RuleCall {
+  /**
+   * How the attempt ended: any outcome of README §7.
+   */
+  outcome:
+    | "ok"
+    | "app_error"
+    | "output_invalid"
+    | "bad_response"
+    | "timeout"
+    | "interrupted"
+    | "unreachable"
+    | "input_invalid"
+    | "refused";
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  at: string;
+  /**
+   * How long the attempt took, or null when nothing was sent (input_invalid, refused).
+   */
+  durationMs: number | null;
+  /**
+   * Whether the attempt's delivery will be attempted again: it waits for its next attempt or has one in flight.
+   */
+  retrying: boolean;
 }
 /**
  * POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token. It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. A used code names the app it paired and the token it created.
@@ -788,6 +848,70 @@ export interface PairingCode {
   usedAt?: Timestamp;
   app?: string;
   tokenId?: string;
+}
+/**
+ * POST /api/v1/pairings: exchanges a pairing code for an app token and publishes the manifest (ADR-0007 §4). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.
+ */
+export interface PairingRequest {
+  code: string;
+  /**
+   * The app's manifest, checked against manifest.schema.json.
+   */
+  manifest: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app checked against it (ADR-0016 §4).
+ */
+export interface Pairing {
+  /**
+   * The app token, shown only here.
+   */
+  secret: string;
+  token: Token;
+  manifest: ManifestSummary;
+  hub: {
+    /**
+     * The hub's name: its --name flag, or the machine's host name.
+     */
+    name: string;
+  };
+  rules: AppRules;
+}
+/**
+ * The active rules that use an app, in its on or its call, checked against the manifest just published. It is advice: a rule applied meanwhile isn't in it.
+ */
+export interface AppRules {
+  /**
+   * How many rules use the app.
+   */
+  using: number;
+  /**
+   * The rules that break with the new manifest, in rule order.
+   */
+  broken: BrokenRule[];
+}
+/**
+ * A rule that breaks with a manifest, and why. problems are domain.CheckRule's, pointing into the rule, with the codes of ADR-0010 §5.
+ */
+export interface BrokenRule {
+  /**
+   * The rule's id.
+   */
+  rule: string;
+  /**
+   * The event it waits for, as app.event.
+   */
+  on: string;
+  /**
+   * The action it calls, as app.action.
+   */
+  call: string;
+  /**
+   * @minItems 1
+   */
+  problems: CheckProblem[];
 }
 /**
  * Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.

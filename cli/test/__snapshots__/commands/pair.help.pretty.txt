@@ -1,0 +1,19 @@
+
+  {w}koopla pair{/}{d} · Connect this app to a hub{/}
+
+  {w}Usage{/}
+    koopla pair [flags]
+
+  {w}Options{/}
+        --hub <url>      {d}The hub's address, instead of looking for one{/}
+        --code <code>    {d}The pairing code from Settings › Pairing{/}
+
+  {w}Global options{/}
+        --json           {d}Print one JSON object on stdout{/}
+        --no-color       {d}Print words instead of symbols and colour{/}
+    -y, --yes            {d}Answer yes, or the default, to every question{/}
+    -h, --help           {d}Show this help{/}
+
+  Docs {b}koopla.dev/docs/cli/pair{/}
+
+[exit 0]

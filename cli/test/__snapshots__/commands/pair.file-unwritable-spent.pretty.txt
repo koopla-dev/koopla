@@ -1,0 +1,19 @@
+
+  {w}Pair shop with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
+{g}✓{/} {w}2{/} rules use shop{d} · all compatible{/}
+
+  {r}✕{/} {w}Can't write .env.local, and the code is spent{/}
+    {d}The new token kpl_live_3f9a exists, but isn't saved anywhere.{/}
+
+    {w}Try{/}
+    {d}·{/} revoke kpl_live_3f9a in Settings › Pairing
+    {d}·{/} fix the file, then pair with a new code: {g}npx koopla pair{/}
+
+  {d}E-FILE-UNWRITABLE · koopla.dev/docs/errors/file-unwritable{/}
+
+[exit 1]

@@ -4,6 +4,7 @@
 // every body against hub-api.schema.json. All sample data is made up, after
 // the canvas's (Dashboard.dc.html, OverviewScale.dc.html).
 import type {
+  ActiveRule,
   App,
   AppTraffic,
   CallAttempt,
@@ -13,6 +14,8 @@ import type {
   EventStatus,
   EventSummary,
   ManifestDetail,
+  RuleSet,
+  RuleTraffic,
   Token,
   Traffic,
 } from "@koopla/spec/types";
@@ -23,7 +26,20 @@ export interface FixtureHub {
   tokens: Token[];
   /** Each app's current manifest, by app id. */
   manifests: Record<string, ManifestDetail>;
+  rules: RuleSet;
 }
+
+/**
+ * A rule: its id, "app.event", "app.action", its calls per minute and how
+ * its last call went. "none" has no calls in the log.
+ */
+type RuleSpec = [
+  id: string,
+  on: string,
+  call: string,
+  callsPerMinute: number,
+  last: "ok" | "failing" | "retrying" | "none",
+];
 
 const MIN = 60_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -65,7 +81,54 @@ function lastHour(id: string, cpm: number): number[] {
   );
 }
 
-function build(now: number, specs: Spec[]): FixtureHub {
+/** The active rule set and each rule's traffic. */
+function ruleBodies(
+  now: number,
+  specs: readonly RuleSpec[],
+): { set: RuleSet; traffic: RuleTraffic[] } {
+  const sorted = [...specs].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const rules = sorted.map(([id, on, call]): ActiveRule => ({
+    rule: id,
+    on,
+    call,
+    source: `rules/${id}.yaml`,
+    digest: `sha256:${hash(id).toString(16).padStart(64, "0")}`,
+    definition: { call, map: {}, on, rule: id },
+  }));
+  const traffic = sorted.map(([id, , , cpm, last]): RuleTraffic => ({
+    rule: id,
+    callsPerMinute: cpm,
+    lastCall:
+      last === "none"
+        ? null
+        : {
+            outcome:
+              last === "ok"
+                ? "ok"
+                : last === "failing"
+                  ? "output_invalid"
+                  : "unreachable",
+            at: iso(now - 20_000),
+            durationMs: last === "retrying" ? 10_000 : 12 + (hash(id) % 80),
+            retrying: last === "retrying",
+          },
+  }));
+  return {
+    set: {
+      revision: rules.length === 0 ? 0 : 7,
+      appliedAt: rules.length === 0 ? null : iso(now - 3 * 60 * MIN),
+      commit: rules.length === 0 ? "" : "main@4f2a91c",
+      rules,
+    },
+    traffic,
+  };
+}
+
+function build(
+  now: number,
+  specs: Spec[],
+  ruleSpecs: readonly RuleSpec[] = [],
+): FixtureHub {
   const apps: App[] = [];
   const traffic: AppTraffic[] = [];
   const tokens: Token[] = [];
@@ -154,6 +217,7 @@ function build(now: number, specs: Spec[]): FixtureHub {
     };
   }
   const total = traffic.reduce((n, t) => n + t.callsPerMinute, 0);
+  const rules = ruleBodies(now, ruleSpecs);
   return {
     apps: apps.sort((a, b) => (a.app < b.app ? -1 : 1)),
     traffic: {
@@ -168,67 +232,112 @@ function build(now: number, specs: Spec[]): FixtureHub {
         },
       },
       apps: traffic,
+      rules: rules.traffic,
     },
     tokens,
     manifests,
+    rules: rules.set,
   };
 }
 
 /** Overview.png: 8 apps, crm offline 12 min, budget's calls failing. */
 export function eightApps(now: number): FixtureHub {
-  return build(now, [
-    {
-      id: "shop",
-      callsPerMinute: 21,
-      actions: ["get_order", "refund_order"],
-      events: ["order.paid", "refund.created"],
-    },
-    {
-      id: "invoicer",
-      callsPerMinute: 14,
-      actions: ["create_invoice", "void_invoice"],
-      events: ["invoice.created", "invoice.paid"],
-    },
-    {
-      id: "notes",
-      kind: "websocket",
-      callsPerMinute: 3,
-      actions: ["create_entry", "search"],
-      events: ["entry.saved"],
-    },
-    {
-      id: "crm",
-      offlineFor: 12,
-      actions: ["upsert_contact"],
-      events: ["contact.updated"],
-    },
-    {
-      id: "mailer",
-      kind: "mcp",
-      callsPerMinute: 9,
-      actions: ["send_receipt", "send_email"],
-    },
-    {
-      id: "budget",
-      kind: "websocket",
-      callsPerMinute: 6,
-      failing: 3,
-      actions: ["add_row", "sync_row"],
-    },
-    {
-      id: "stock",
-      callsPerMinute: 4,
-      actions: ["reserve_item"],
-      events: ["level.low"],
-    },
-    {
-      id: "cal",
-      kind: "websocket",
-      pairedAgo: 3,
-      noCalls: true,
-      actions: ["create_event"],
-    },
-  ]);
+  return build(
+    now,
+    [
+      {
+        id: "shop",
+        callsPerMinute: 21,
+        actions: ["get_order", "refund_order"],
+        events: ["order.paid", "refund.created"],
+      },
+      {
+        id: "invoicer",
+        callsPerMinute: 14,
+        actions: ["create_invoice", "void_invoice"],
+        events: ["invoice.created", "invoice.paid"],
+      },
+      {
+        id: "notes",
+        kind: "websocket",
+        callsPerMinute: 3,
+        actions: ["create_entry", "search"],
+        events: ["entry.saved"],
+      },
+      {
+        id: "crm",
+        offlineFor: 12,
+        actions: ["upsert_contact"],
+        events: ["contact.updated"],
+      },
+      {
+        id: "mailer",
+        kind: "mcp",
+        callsPerMinute: 9,
+        actions: ["send_receipt", "send_email"],
+      },
+      {
+        id: "budget",
+        kind: "websocket",
+        callsPerMinute: 6,
+        failing: 3,
+        actions: ["add_row", "sync_row"],
+      },
+      {
+        id: "stock",
+        callsPerMinute: 4,
+        actions: ["reserve_item"],
+        events: ["level.low"],
+      },
+      {
+        id: "cal",
+        kind: "websocket",
+        pairedAgo: 3,
+        noCalls: true,
+        actions: ["create_event"],
+      },
+    ],
+    // Dashboard.dc.html's Rules panel, on these 8 apps.
+    [
+      [
+        "invoice-on-order",
+        "shop.order.paid",
+        "invoicer.create_invoice",
+        12,
+        "ok",
+      ],
+      [
+        "receipt-on-paid",
+        "invoicer.invoice.paid",
+        "mailer.send_receipt",
+        9,
+        "ok",
+      ],
+      [
+        "notes-to-crm",
+        "notes.entry.saved",
+        "crm.upsert_contact",
+        0.4,
+        "retrying",
+      ],
+      ["low-stock-reminder", "stock.level.low", "cal.create_event", 0, "none"],
+      [
+        "invoice-to-budget",
+        "invoicer.invoice.created",
+        "budget.add_row",
+        6,
+        "failing",
+      ],
+      [
+        "void-on-refund",
+        "shop.refund.created",
+        "invoicer.void_invoice",
+        1,
+        "ok",
+      ],
+      ["reserve-on-order", "shop.order.paid", "stock.reserve_item", 4, "ok"],
+    ],
+  );
 }
 
 const slug = (name: string) => name.toLowerCase().replaceAll(" ", "-");
@@ -239,6 +348,7 @@ function grouped(
   now: number,
   groups: [string, string[]][],
   problems: Record<string, Partial<Spec>>,
+  rules: readonly RuleSpec[] = [],
 ): FixtureHub {
   const specs = groups.flatMap(([group, names]) =>
     names.map((name, i): Spec => {
@@ -252,105 +362,185 @@ function grouped(
       };
     }),
   );
-  return build(now, specs);
+  return build(now, specs, rules);
+}
+
+/**
+ * AppsRules.dc.html's 9 lanes, two more that call invoicer (the app
+ * DashboardScale.dc.html focuses), then a quiet rule from each other app to
+ * the warehouse: 70 rules.
+ */
+function sixtyRules(ids: readonly string[]): RuleSpec[] {
+  const lanes: RuleSpec[] = [
+    [
+      "invoice-on-order",
+      "shop.order.paid",
+      "invoicer.create_invoice",
+      148,
+      "ok",
+    ],
+    [
+      "receipt-on-paid",
+      "invoicer.invoice.paid",
+      "mailer.send_receipt",
+      131,
+      "ok",
+    ],
+    [
+      "reorder-from-supplier",
+      "stock.level.low",
+      "purchasing.create_po",
+      96,
+      "ok",
+    ],
+    ["ticket-to-crm", "helpdesk.ticket.opened", "crm.log_activity", 88, "ok"],
+    [
+      "notify-customer",
+      "shipping.label.created",
+      "mailer.send_email",
+      74,
+      "ok",
+    ],
+    [
+      "invoice-to-budget",
+      "invoicer.invoice.created",
+      "budget.add_row",
+      41,
+      "failing",
+    ],
+    ["update-stock", "scanner.item.scanned", "stock.adjust_level", 37, "ok"],
+    [
+      "start-onboarding",
+      "hiring.offer.accepted",
+      "onboarding.create_plan",
+      9,
+      "ok",
+    ],
+    [
+      "notes-to-crm",
+      "notes.entry.saved",
+      "old-crm.upsert_contact",
+      6,
+      "retrying",
+    ],
+    [
+      "refund-to-invoicer",
+      "refunds.refund.issued",
+      "invoicer.void_invoice",
+      4,
+      "ok",
+    ],
+    ["payout-on-invoice", "invoicer.invoice.paid", "payouts.schedule", 3, "ok"],
+  ];
+  const quiet = ids
+    .filter((id) => id !== "warehouse-sync")
+    .map((id): RuleSpec => [
+      `${id}-to-warehouse`,
+      `${id}.record.changed`,
+      "warehouse-sync.upsert",
+      (hash(id) % 5) / 2,
+      hash(id) % 7 === 0 ? "none" : "ok",
+    ]);
+  return [...lanes, ...quiet];
 }
 
 /** overview-56-apps.png, grown to 60: six groups, a few problems. */
 export function sixtyApps(now: number): FixtureHub {
-  return grouped(
-    now,
+  const groups: [string, string[]][] = [
     [
+      "Finance",
       [
-        "Finance",
-        [
-          "Invoicer",
-          "Budget",
-          "Payroll",
-          "Expenses",
-          "Tax Export",
-          "Ledger",
-          "Payouts",
-          "Subscriptions",
-          "Refunds",
-          "FX Rates",
-          "Receipts",
-          "Billing Portal",
-        ],
-      ],
-      [
-        "Sales",
-        [
-          "Shop",
-          "CRM",
-          "Old CRM",
-          "Quotes",
-          "Leads",
-          "Pricing",
-          "Partner Portal",
-          "Contracts",
-          "Demo Booker",
-          "Referrals",
-        ],
-      ],
-      [
-        "Ops",
-        [
-          "Stock",
-          "Shipping",
-          "Returns",
-          "Scanner",
-          "Suppliers",
-          "Purchasing",
-          "Fleet",
-          "Calendar",
-          "Field Notes",
-          "Rota",
-          "Assets",
-          "Maintenance",
-        ],
-      ],
-      [
-        "Support",
-        [
-          "Helpdesk",
-          "Mailer",
-          "Chat Widget",
-          "Status Page",
-          "Feedback",
-          "Knowledge Base",
-          "Surveys",
-        ],
-      ],
-      [
-        "Data",
-        [
-          "Analytics",
-          "Warehouse Sync",
-          "Reports",
-          "Forecasts",
-          "Exports",
-          "Metrics",
-          "Audit",
-          "Backups",
-          "Dashboards",
-        ],
-      ],
-      [
-        "Internal",
-        [
-          "Onboarding",
-          "Access Requests",
-          "Wiki",
-          "Hiring",
-          "Desk Booking",
-          "Lunch Orders",
-          "Holidays",
-          "Inventory Sheet",
-          "Notes",
-          "Polls",
-        ],
+        "Invoicer",
+        "Budget",
+        "Payroll",
+        "Expenses",
+        "Tax Export",
+        "Ledger",
+        "Payouts",
+        "Subscriptions",
+        "Refunds",
+        "FX Rates",
+        "Receipts",
+        "Billing Portal",
       ],
     ],
+    [
+      "Sales",
+      [
+        "Shop",
+        "CRM",
+        "Old CRM",
+        "Quotes",
+        "Leads",
+        "Pricing",
+        "Partner Portal",
+        "Contracts",
+        "Demo Booker",
+        "Referrals",
+      ],
+    ],
+    [
+      "Ops",
+      [
+        "Stock",
+        "Shipping",
+        "Returns",
+        "Scanner",
+        "Suppliers",
+        "Purchasing",
+        "Fleet",
+        "Calendar",
+        "Field Notes",
+        "Rota",
+        "Assets",
+        "Maintenance",
+      ],
+    ],
+    [
+      "Support",
+      [
+        "Helpdesk",
+        "Mailer",
+        "Chat Widget",
+        "Status Page",
+        "Feedback",
+        "Knowledge Base",
+        "Surveys",
+      ],
+    ],
+    [
+      "Data",
+      [
+        "Analytics",
+        "Warehouse Sync",
+        "Reports",
+        "Forecasts",
+        "Exports",
+        "Metrics",
+        "Audit",
+        "Backups",
+        "Dashboards",
+      ],
+    ],
+    [
+      "Internal",
+      [
+        "Onboarding",
+        "Access Requests",
+        "Wiki",
+        "Hiring",
+        "Desk Booking",
+        "Lunch Orders",
+        "Holidays",
+        "Inventory Sheet",
+        "Notes",
+        "Polls",
+      ],
+    ],
+  ];
+  return grouped(
+    now,
+    groups,
     {
       budget: { failing: 4 },
       payouts: { failing: 1 },
@@ -359,6 +549,7 @@ export function sixtyApps(now: number): FixtureHub {
       "chat-widget": { pairedAgo: 40, noCalls: true },
       "inventory-sheet": { noCalls: true, callsPerMinute: 0 },
     },
+    sixtyRules(groups.flatMap(([, names]) => names.map(slug))),
   );
 }
 
@@ -406,6 +597,29 @@ export function longData(now: number): FixtureHub {
         events: ["entry.saved", "entry.deleted"],
       },
     },
+    [
+      [
+        "sync-field-notes-for-the-alps-team-into-the-quarterly-planning-board",
+        `${LONG_ID}.entry.saved`,
+        "wiki.create_page",
+        2,
+        "ok",
+      ],
+      [
+        "invoice-on-order",
+        "shop.order.paid",
+        `${LONG_ID}.create_entry`,
+        5,
+        "ok",
+      ],
+      [
+        "budget-to-notes",
+        "budget.row.added",
+        `${LONG_ID}.update_entry`,
+        1,
+        "failing",
+      ],
+    ],
   );
 }
 

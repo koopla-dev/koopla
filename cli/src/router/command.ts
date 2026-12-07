@@ -1,6 +1,12 @@
 // A command is one defineCommand (ADR-0006 §4). The router parses its flags
 // and arguments, and the command prints only through ctx.ui.
-import type { ErrorCode, JsonObject, Text, Ui } from "../kit/index.js";
+import type {
+  CliError,
+  ErrorCode,
+  JsonObject,
+  Text,
+  Ui,
+} from "../kit/index.js";
 
 export interface FlagSpec {
   readonly type: "string" | "boolean";
@@ -45,11 +51,18 @@ export type Result = JsonObject & {
   readonly next?: never;
 };
 
-export interface Failure {
-  readonly code: ErrorCode;
-  /** "4 breaking changes" */
-  readonly message: Text;
-}
+/**
+ * What a check found: a code and a summary line, or a whole error when the
+ * check explains itself with an error block, as a broken rule does. Its
+ * block then ends the output, and JSON's error is the whole error.
+ */
+export type Failure =
+  | {
+      readonly code: ErrorCode;
+      /** "4 breaking changes" */
+      readonly message: Text;
+    }
+  | CliError;
 
 export type Outcome<R extends Result> =
   | { readonly kind: "done"; readonly result: R }
@@ -68,6 +81,29 @@ export function failed<R extends Result>(
   return { kind: "failed", result, failure };
 }
 
+/** What a program printed and how it exited. */
+export interface ExecResult {
+  readonly exitCode: number;
+  /** stdout and stderr, interleaved as written. */
+  readonly output: string;
+}
+
+/**
+ * Runs a program, such as the package manager (ADR-0014 §7). main.ts uses
+ * node:child_process; tests script the results. Aborting the signal stops it.
+ */
+export type Exec = (
+  command: string,
+  args: readonly string[],
+  options: { readonly cwd: string; readonly signal: AbortSignal },
+) => Promise<ExecResult>;
+
+/**
+ * Sends an HTTP request: the WHATWG fetch, which main.ts passes. Tests answer
+ * by URL. Only hub/'s client calls it (ADR-0016 §1).
+ */
+export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
 export interface Context<F extends FlagSpecs> {
   readonly args: readonly string[];
   readonly flags: FlagValues<F>;
@@ -77,6 +113,17 @@ export interface Context<F extends FlagSpecs> {
   readonly now: () => number;
   /** Aborted on Ctrl-C or SIGTERM. */
   readonly signal: AbortSignal;
+  /** koopla's own version, as the header prints it. */
+  readonly version: string;
+  /** Runs a program, such as the package manager. */
+  readonly exec: Exec;
+  /** Sends an HTTP request. Commands hand it to hub/'s client. */
+  readonly fetch: Fetch;
+  /**
+   * --yes was given. Prompts answer it themselves: a command reads it only
+   * where --yes's answer isn't the interactive default (ADR-0014 §5).
+   */
+  readonly yes: boolean;
 }
 
 export interface CommandSpec<F extends FlagSpecs, R extends Result> {

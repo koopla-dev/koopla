@@ -3,7 +3,12 @@ import { useId, useState } from "react";
 import { ApiError } from "../../api/errors.js";
 import { clusters, groupApps, groupKey } from "../../features/apps/groups.js";
 import { plural } from "../../features/apps/format.js";
-import { useAppsView, type AppView } from "../../features/apps/view.js";
+import type { RuleView } from "../../features/apps/rules.js";
+import {
+  useAppsView,
+  type AppsView,
+  type AppView,
+} from "../../features/apps/view.js";
 import { NoApps } from "../../features/pairing/NoApps.js";
 import { useHubName } from "../../live/live.js";
 import { LoadError, LoadingRows } from "../../ui/LoadStates.js";
@@ -13,6 +18,7 @@ import { AppPanel, whyFirst, type Why } from "./AppPanel.js";
 import { Clusters, GroupPanel, NeedsAttention } from "./Clusters.js";
 import { EventStream, LiveEvents } from "./EventPanels.js";
 import { HubPill } from "./HubPill.js";
+import { RulesPanel } from "./RulesPanel.js";
 import { StatCards } from "./StatCards.js";
 import { Wiring } from "./Wiring.js";
 
@@ -25,7 +31,7 @@ export const GROUPED_FROM = 9;
 /** Overview (Dashboard.dc.html and OverviewScale.dc.html, spec §2). */
 export function OverviewPage() {
   const hub = useHubName();
-  const { apps, views, traffic, now } = useAppsView();
+  const { apps, views, traffic, ruleSet, rules, now } = useAppsView();
   const large = views !== undefined && views.length >= GROUPED_FROM;
   const grouping = large ? groupApps(views) : undefined;
 
@@ -58,7 +64,15 @@ export function OverviewPage() {
       />
     );
   } else {
-    body = <SmallOverview views={views} hub={hub} now={now} />;
+    body = (
+      <SmallOverview
+        views={views}
+        rules={rules}
+        ruleSet={ruleSet}
+        hub={hub}
+        now={now}
+      />
+    );
   }
 
   return (
@@ -74,7 +88,12 @@ export function OverviewPage() {
         }
       />
       {views !== undefined && views.length > 0 && (
-        <StatCards views={views} traffic={traffic} large={large} />
+        <StatCards
+          views={views}
+          traffic={traffic}
+          rules={rules}
+          large={large}
+        />
       )}
       {body}
     </>
@@ -115,10 +134,14 @@ function usePick(
 
 function SmallOverview({
   views,
+  rules,
+  ruleSet,
   hub,
   now,
 }: {
   views: readonly AppView[];
+  rules: readonly RuleView[] | undefined;
+  ruleSet: AppsView["ruleSet"];
   hub: string;
   now: number;
 }) {
@@ -149,11 +172,24 @@ function SmallOverview({
             />
           </div>
         </section>
-        <AppPanel view={view} why={why} now={now} id={panelId} />
+        <AppPanel view={view} rules={rules} why={why} now={now} id={panelId} />
       </div>
-      {/* P1 hides the Rules panel, so the stream spans the full width
-        (BORG-405 spec §8). */}
-      <EventStream />
+      {/* The bottom row: the Event stream beside Rules, in the columns of
+          the row above, as on the board (BORG-405 spec §8). */}
+      <div className="grid grid-cols-1 gap-14 wide:grid-cols-overview">
+        <EventStream />
+        {rules ? (
+          <RulesPanel rules={rules} />
+        ) : ruleSet.isError ? (
+          <LoadError
+            title="Couldn't load rules."
+            detail={problemTitle(ruleSet.error)}
+            onRetry={() => void ruleSet.refetch()}
+          />
+        ) : (
+          <LoadingRows label="Loading rules" rows={5} />
+        )}
+      </div>
     </>
   );
 }

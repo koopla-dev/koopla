@@ -131,14 +131,21 @@ func TestGolden(t *testing.T) {
 }
 
 // TestGoldenTraffic pins GET /api/v1/traffic on a log with calls to known
-// apps, retries, failures and a call to an app the hub doesn't know.
+// apps, retries, failures, a call to an app the hub doesn't know, and the
+// calls of the active rules.
 func TestGoldenTraffic(t *testing.T) {
 	t.Parallel()
 
 	e := newEnv(t)
-	for _, name := range []string{"manifests/valid/invoicer.json", "manifests/valid/minimal.json", "manifests/valid/group.json"} {
+	for _, name := range []string{"manifests/valid/invoicer.json", "manifests/valid/minimal.json", "manifests/valid/group.json", "manifests/valid/shop.json"} {
 		e.publish(t, string(fixture(t, name)))
 	}
+	// Three rules: one whose last call was ok, one whose last call was
+	// never sent, and one with no calls.
+	rule := func(id string) string {
+		return `{"source": "rules/` + id + `.yaml", "rule": ` + strings.Replace(quickstartRule, "invoice-on-order", id, 1) + `}`
+	}
+	e.applyRules(t, `{"commit": "main@4f2a91c", "rules": [`+rule("invoice-on-order")+`, `+rule("archive-order")+`, `+rule("quiet-order")+`]}`)
 	e.clock.Advance(2 * time.Hour)
 	at := e.clock.Now()
 
@@ -164,6 +171,14 @@ func TestGoldenTraffic(t *testing.T) {
 		call("call_healed000000001", 2, "invoicer", domain.CallOK, time.Minute),
 		call("call_ghost0000000001", 1, "ghost", domain.CallRefused, 10*time.Second),
 	)
+	for i := range records {
+		if strings.HasPrefix(string(records[i].ID), "call_retried") || strings.HasPrefix(string(records[i].ID), "call_healed") {
+			records[i].Rule = "invoice-on-order"
+		}
+	}
+	unsent := call("call_unsent0000000001", 1, "invoicer", domain.CallInputInvalid, 90*time.Second)
+	unsent.Rule, unsent.Duration = "archive-order", 0
+	records = append(records, unsent)
 	err := e.store.Update(t.Context(), func(tx core.Tx) error {
 		for _, r := range records {
 			if err := tx.AddCallRecord(t.Context(), r); err != nil {
@@ -366,9 +381,8 @@ func newRequest(r request) *http.Request {
 	return req
 }
 
-// notInSpec marks a response that only its golden file pins: the pairing
-// exchange, the session and the authentication problems, which move into
-// spec/ with their first TypeScript reader, BORG-401 (ADR-0007 §12).
+// notInSpec marks a response that only its golden file pins: the session's,
+// which only the dashboard's sign-in reads.
 const notInSpec = "-"
 
 // checkGolden compares the response with testdata/<name>.golden: the status,

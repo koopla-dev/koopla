@@ -3,6 +3,7 @@
 // signal.
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
+import type { ExecResult, Fetch } from "../../src/router/index.js";
 
 export interface Write {
   readonly stream: "stdout" | "stderr";
@@ -17,10 +18,23 @@ export interface FakeOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** One chunk per prompt, sent when the prompt starts reading. */
   readonly answers?: readonly string[];
+  /** The working directory: a fixture app's copy. */
+  readonly cwd?: string;
+  /** What each program run exits with: exit 0 and no output by default. */
+  readonly exec?: (command: string, args: readonly string[]) => ExecResult;
+  /** Answers HTTP requests: test/support/hub.ts scripts a hub. */
+  readonly fetch?: Fetch;
+}
+
+export interface ExecCall {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
 }
 
 export interface FakeHost extends Host {
   readonly writes: Write[];
+  readonly execs: ExecCall[];
   text(stream: "stdout" | "stderr"): string;
   abort(reason: "SIGINT" | "SIGTERM"): void;
 }
@@ -50,6 +64,7 @@ class FakeStdin extends PassThrough {
 
 export function fakeHost(options: FakeOptions = {}): FakeHost {
   const writes: Write[] = [];
+  const execs: ExecCall[] = [];
   const controller = new AbortController();
   const stream = (name: Write["stream"], isTTY: boolean) => ({
     isTTY,
@@ -60,11 +75,21 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
   });
   return {
     writes,
+    execs,
     stdout: stream("stdout", options.stdoutTTY ?? false),
     stderr: stream("stderr", options.stderrTTY ?? false),
     stdin: new FakeStdin(options.stdinTTY ?? false, options.answers ?? []),
     env: options.env ?? {},
-    cwd: "/work/shop",
+    cwd: options.cwd ?? "/work/shop",
+    exec: (command, args, { cwd }) => {
+      execs.push({ command, args, cwd });
+      return Promise.resolve(
+        options.exec?.(command, args) ?? { exitCode: 0, output: "" },
+      );
+    },
+    fetch:
+      options.fetch ??
+      ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
     now: () => 0,
     signal: controller.signal,
     text: (name) =>

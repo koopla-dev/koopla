@@ -17,24 +17,14 @@ func ExecForTest(ctx context.Context, s *Store, query string) error {
 
 // LastCallTimesPlanForTest returns the detail of each step of
 // LastCallTimes' query plan, as EXPLAIN QUERY PLAN reports it.
-func LastCallTimesPlanForTest(ctx context.Context, s *Store) (_ []string, err error) {
-	rows, err := s.reader.QueryContext(ctx, "EXPLAIN QUERY PLAN "+lastCallTimesQuery)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	var out []string
-	for rows.Next() {
-		var (
-			id, parent, unused int
-			detail             string
-		)
-		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
-			return nil, err
-		}
-		out = append(out, detail)
-	}
-	return out, rows.Err()
+func LastCallTimesPlanForTest(ctx context.Context, s *Store) ([]string, error) {
+	return planForTest(ctx, s, lastCallTimesQuery)
+}
+
+// ActiveRuleCallsPlanForTest is LastCallTimesPlanForTest for the query of
+// ActiveRuleCalls that finds each rule's newest attempt.
+func ActiveRuleCallsPlanForTest(ctx context.Context, s *Store) ([]string, error) {
+	return planForTest(ctx, s, ruleLastCallsQuery)
 }
 
 // ListEventsPlanForTest returns the detail of each step of the query plan
@@ -52,6 +42,8 @@ func EventCountsPlanForTest(ctx context.Context, s *Store) ([]string, error) {
 	return planForTest(ctx, s, eventCountsQuery, sql.Named("since", 0), sql.Named("until", 1), sql.Named("bucket", 1))
 }
 
+// planForTest returns the detail of each step of query's plan, run with
+// args.
 func planForTest(ctx context.Context, s *Store, query string, args ...any) (_ []string, err error) {
 	rows, err := s.reader.QueryContext(ctx, "EXPLAIN QUERY PLAN "+query, args...)
 	if err != nil {

@@ -21,7 +21,7 @@ func TestComputeTrafficWithNoCalls(t *testing.T) {
 	t.Parallel()
 
 	apps := []domain.App{{ID: "notes"}, {ID: "budget"}}
-	got := domain.ComputeTraffic(t0, apps, nil, nil, nil)
+	got := domain.ComputeTraffic(t0, apps, nil, nil, nil, nil)
 	quiet := func(id domain.AppID) domain.AppTraffic {
 		return domain.AppTraffic{App: id, LastHour: domain.Series{Bucket: 5 * time.Minute, Counts: zeros(12)}}
 	}
@@ -29,13 +29,14 @@ func TestComputeTrafficWithNoCalls(t *testing.T) {
 		At:  t0,
 		Hub: domain.HubTraffic{LastHour: domain.Series{Bucket: time.Minute, Counts: zeros(60)}},
 		// Ordered by id, whatever order the apps come in.
-		Apps: []domain.AppTraffic{quiet("budget"), quiet("notes")},
+		Apps:  []domain.AppTraffic{quiet("budget"), quiet("notes")},
+		Rules: []domain.RuleTraffic{},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("ComputeTraffic with no calls (-want +got):\n%s", diff)
 	}
 
-	none := domain.ComputeTraffic(t0, nil, nil, nil, nil)
+	none := domain.ComputeTraffic(t0, nil, nil, nil, nil, nil)
 	if none.Apps == nil || len(none.Apps) != 0 {
 		t.Errorf("Apps with no apps = %#v, want an empty slice", none.Apps)
 	}
@@ -58,7 +59,7 @@ func TestComputeTrafficWindows(t *testing.T) {
 		minute(at, "budget", 60, 50),  // starts at at: the next read's
 		minute(at, "ghost", 59, 4),    // an app the hub doesn't know
 	}
-	got := domain.ComputeTraffic(at, []domain.App{{ID: "budget"}}, activity, nil, nil)
+	got := domain.ComputeTraffic(at, []domain.App{{ID: "budget"}}, activity, nil, nil, nil)
 
 	hub := zeros(60)
 	hub[0], hub[54], hub[55], hub[59] = 1, 7, 3, 2+4
@@ -75,6 +76,7 @@ func TestComputeTrafficWindows(t *testing.T) {
 			CallsPerMinute: float64(3+2) / 5,
 			LastHour:       domain.Series{Bucket: 5 * time.Minute, Counts: app},
 		}},
+		Rules: []domain.RuleTraffic{},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("ComputeTraffic (-want +got):\n%s", diff)
@@ -93,7 +95,7 @@ func TestComputeTrafficBucketsSumToTheHour(t *testing.T) {
 		activity = append(activity, minute(t0, "budget", k, n))
 		total += n
 	}
-	got := domain.ComputeTraffic(t0, []domain.App{{ID: "budget"}}, activity, nil, nil)
+	got := domain.ComputeTraffic(t0, []domain.App{{ID: "budget"}}, activity, nil, nil, nil)
 	sum := func(counts []int) int {
 		s := 0
 		for _, c := range counts {
@@ -132,7 +134,7 @@ func TestComputeTrafficFailingCalls(t *testing.T) {
 		failing("call_healed", 2, domain.CallOK, at.Add(-time.Minute)),                                             // …and succeeded: doesn't count
 		{ID: "call_other", Attempt: 1, App: "notes", Outcome: domain.CallRefused, StartedAt: at.Add(-time.Second)}, // another app's
 	}
-	got := domain.ComputeTraffic(at, []domain.App{{ID: "budget"}, {ID: "notes"}}, nil, calls, nil)
+	got := domain.ComputeTraffic(at, []domain.App{{ID: "budget"}, {ID: "notes"}}, nil, calls, nil, nil)
 
 	if n := got.Apps[0].FailingCalls; n != 2 {
 		t.Errorf("budget's FailingCalls = %d, want 2: call_edge and call_retried, once", n)
@@ -145,7 +147,7 @@ func TestComputeTrafficFailingCalls(t *testing.T) {
 		t.Errorf("notes: FailingCalls = %d, LastFailure = %+v, want call_other", n, got.Apps[1].LastFailure)
 	}
 
-	healed := domain.ComputeTraffic(at, []domain.App{{ID: "budget"}}, nil, calls[5:7], nil)
+	healed := domain.ComputeTraffic(at, []domain.App{{ID: "budget"}}, nil, calls[5:7], nil, nil)
 	if a := healed.Apps[0]; a.FailingCalls != 0 || a.LastFailure != nil {
 		t.Errorf("a call whose latest attempt is ok: FailingCalls = %d, LastFailure = %+v, want 0 and nil", a.FailingCalls, a.LastFailure)
 	}
@@ -156,7 +158,7 @@ func TestComputeTrafficLastCallAt(t *testing.T) {
 
 	last := t0.Add(-3 * 24 * time.Hour)
 	got := domain.ComputeTraffic(t0, []domain.App{{ID: "budget"}, {ID: "notes"}}, nil, nil,
-		map[domain.AppID]time.Time{"budget": last, "ghost": t0})
+		map[domain.AppID]time.Time{"budget": last, "ghost": t0}, nil)
 	if !got.Apps[0].LastCallAt.Equal(last) {
 		t.Errorf("budget's LastCallAt = %s, want %s", got.Apps[0].LastCallAt, last)
 	}
@@ -165,5 +167,55 @@ func TestComputeTrafficLastCallAt(t *testing.T) {
 	}
 	if len(got.Apps) != 2 {
 		t.Errorf("Apps = %+v, want only the registered apps", got.Apps)
+	}
+}
+
+// TestComputeTrafficRules checks each active rule's numbers (ADR-0012 §9):
+// its calls per minute over the rate's window, counted from the minutes
+// with its id, and its newest attempt.
+func TestComputeTrafficRules(t *testing.T) {
+	t.Parallel()
+
+	at := t0
+	ruled := func(app domain.AppID, rule domain.RuleID, k, attempts int) domain.CallMinute {
+		m := minute(at, app, k, attempts)
+		m.Rule = rule
+		return m
+	}
+	activity := []domain.CallMinute{
+		ruled("invoicer", "invoice-on-order", 54, 9), // before the rate's window
+		ruled("invoicer", "invoice-on-order", 55, 3),
+		ruled("invoicer", "invoice-on-order", 59, 2),
+		ruled("invoicer", "invoice-on-order", 60, 40), // starts at at: the next read's
+		ruled("budget", "invoice-to-budget", 58, 1),
+		ruled("budget", "gone", 59, 6), // a rule no longer active
+		minute(at, "invoicer", 59, 4),  // a call made for no rule
+	}
+	last := domain.CallSummary{
+		ID: "call_1", Attempt: 2, App: "budget", Action: "add_row", Rule: "invoice-to-budget",
+		StartedAt: at.Add(-time.Minute), Duration: 59 * time.Millisecond, Outcome: domain.CallOutputInvalid,
+	}
+	rules := []domain.RuleCall{
+		{Rule: "quiet"},
+		{Rule: "invoice-to-budget", Last: &last, Retrying: true},
+		{Rule: "invoice-on-order"},
+	}
+	got := domain.ComputeTraffic(at, []domain.App{{ID: "budget"}, {ID: "invoicer"}}, activity, nil, nil, rules)
+
+	want := []domain.RuleTraffic{
+		{Rule: "invoice-on-order", CallsPerMinute: float64(3+2) / 5},
+		{Rule: "invoice-to-budget", CallsPerMinute: float64(1) / 5, LastCall: &last, Retrying: true},
+		{Rule: "quiet"},
+	}
+	if diff := cmp.Diff(want, got.Rules, cmp.Comparer(versionEqual)); diff != "" {
+		t.Errorf("Rules: every active rule, ordered by id (-want +got):\n%s", diff)
+	}
+	if n := got.Apps[1].CallsPerMinute; n != float64(3+2+4)/5 {
+		t.Errorf("invoicer's CallsPerMinute = %v, want its minutes of every rule and of none summed", n)
+	}
+
+	none := domain.ComputeTraffic(at, nil, nil, nil, nil, nil)
+	if none.Rules == nil || len(none.Rules) != 0 {
+		t.Errorf("Rules with no active rules = %#v, want an empty slice", none.Rules)
 	}
 }

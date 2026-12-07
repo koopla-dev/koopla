@@ -1,0 +1,11 @@
+--- stdout
+  Pair shop with a hub
+--- stderr
+ask   Hub address (found one running on localhost:7400) https://hub.acme.internal
+
+error Can't reach a hub at https://hub.acme.internal
+      why: Nothing is listening on port 443.
+      try: check that a hub runs at that address
+      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
+
+[exit 3]

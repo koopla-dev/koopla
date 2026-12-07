@@ -34,6 +34,75 @@ export const errorCodes = {
     exit: ExitCode.HubUnreachable,
     summary: "Nothing answered at the hub's address.",
   },
+  "E-NO-PACKAGE-JSON": {
+    exit: ExitCode.Failed,
+    summary: "There is no package.json in the current folder.",
+  },
+  "E-FRAMEWORK-UNSUPPORTED": {
+    exit: ExitCode.Failed,
+    summary: "koopla init can't read this app's framework yet.",
+  },
+  "E-MANIFEST-INVALID": {
+    exit: ExitCode.Failed,
+    summary: "koopla.json isn't JSON, or fails the spec's checks.",
+  },
+  "E-MANIFEST-YAML": {
+    exit: ExitCode.Failed,
+    summary: "The app has koopla.yaml, and the SDK reads only koopla.json.",
+  },
+  "E-INSTALL-FAILED": {
+    exit: ExitCode.Failed,
+    summary: "The package manager couldn't add a package.",
+  },
+  "E-MANIFEST-MISSING": {
+    exit: ExitCode.Failed,
+    summary: "There is no koopla.json in the current folder.",
+  },
+  "E-NOT-A-HUB": {
+    exit: ExitCode.Failed,
+    summary: "Something answered at the address, but not as a Koopla hub.",
+  },
+  "E-PAIRING-CODE-INVALID": {
+    exit: ExitCode.Failed,
+    summary: "The hub doesn't know the pairing code.",
+  },
+  "E-PAIRING-CODE-EXPIRED": {
+    exit: ExitCode.Failed,
+    summary: "The pairing code is older than 10 minutes.",
+  },
+  "E-PAIRING-CODE-USED": {
+    exit: ExitCode.Failed,
+    summary: "The pairing code already paired an app.",
+  },
+  "E-TOO-MANY-ATTEMPTS": {
+    exit: ExitCode.Failed,
+    summary: "The hub refuses pairing codes for now, after too many failed.",
+  },
+  "E-SCOPE-MISSING": {
+    exit: ExitCode.Failed,
+    summary: "The pairing code doesn't grant a scope koopla.json needs.",
+  },
+  "E-VERSION-CONFLICT": {
+    exit: ExitCode.Failed,
+    summary: "The hub has this app version with a different manifest.",
+  },
+  "E-HUB-ERROR": {
+    exit: ExitCode.Failed,
+    summary: "The hub refused the request, or failed while handling it.",
+  },
+  "E-ENV-FILE-TRACKED": {
+    exit: ExitCode.Failed,
+    summary:
+      "Git tracks .env.local, so a token written there would be committed.",
+  },
+  "E-FILE-UNWRITABLE": {
+    exit: ExitCode.Failed,
+    summary: "A file koopla needs to write can't be written.",
+  },
+  "E-RULES-INCOMPATIBLE": {
+    exit: ExitCode.Failed,
+    summary: "A rule that uses the app breaks with its new manifest.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -44,6 +113,29 @@ export const warningCodes = {
   "W-SCHEMA-ANY": {
     summary:
       "A schema accepts any value, so contract checks can't see changes.",
+  },
+  "W-MANIFEST-MISMATCH": {
+    summary:
+      "koopla.json and the code's SDK declarations name different actions or events, so connect() fails.",
+  },
+  "W-MANIFEST-STALE": {
+    summary:
+      "koopla.json declares an action or event init can't find in the code, so other apps may rely on something this app no longer serves.",
+  },
+  "W-VERSION-UNCHANGED": {
+    summary:
+      "koopla.json changed and its version didn't, so publishing it may get version_conflict.",
+  },
+  "W-AGENTS-MD-MARKERS": {
+    summary: "AGENTS.md's koopla markers don't pair up, so it was left alone.",
+  },
+  "W-PLAIN-HTTP": {
+    summary:
+      "The token comes back over plain HTTP from a hub that isn't on this machine.",
+  },
+  "W-ENV-SHADOWED": {
+    summary:
+      "The environment sets a variable that overrides what pair wrote to .env.local.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

@@ -1,0 +1,343 @@
+{
+  "ok": true,
+  "app": "orders-api",
+  "version": "2.1.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "express",
+      "name": "Express",
+      "version": "5.3.0"
+    }
+  ],
+  "package_manager": "yarn",
+  "files": {
+    "koopla.json": "created",
+    "AGENTS.md": "created"
+  },
+  "changes": [
+    {
+      "kind": "action",
+      "name": "create_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "get_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget01",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget02",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget03",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget04",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget05",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget06",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget07",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget08",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget09",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget10",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget11",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget12",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget13",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget14",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget15",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget16",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget17",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget18",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget19",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget20",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget21",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget22",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget23",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget24",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget25",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget26",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget27",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget28",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget29",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget30",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget31",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget32",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget33",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget34",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget35",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget36",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget37",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget38",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget39",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget40",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget41",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget42",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget43",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget44",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget45",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget46",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget47",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget48",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget49",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget50",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget51",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget52",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget53",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget54",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget55",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_widget56",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "PlaceOrder",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Order",
+      "change": "added"
+    },
+    {
+      "kind": "file",
+      "name": "AGENTS.md",
+      "change": "added"
+    },
+    {
+      "kind": "dependency",
+      "name": "@koopla/sdk",
+      "change": "added"
+    }
+  ],
+  "counts": {
+    "actions": 58,
+    "events": 0,
+    "schemas": 2
+  },
+  "sdk": "added",
+  "warnings": [],
+  "next": [
+    "docker run -p 7400:7400 koopla/hub",
+    "koopla pair"
+  ]
+}
+
+[exit 0]

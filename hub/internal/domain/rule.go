@@ -145,6 +145,28 @@ func digest(doc []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
+// Uses reports whether the rule's on or its call names app (ADR-0016 §4).
+func (r Rule) Uses(app AppID) bool { return r.On.App == app || r.Call.App == app }
+
+// AppRules is what checking the active rules that use one app against a
+// new manifest of it found (ADR-0016 §4). It is advice: a rule applied
+// after the check isn't in it.
+type AppRules struct {
+	// Using is how many rules use the app.
+	Using int
+	// Broken are the rules that break with the new manifest, by id.
+	Broken []BrokenRule
+}
+
+// BrokenRule is a rule that breaks with a manifest, with CheckRule's
+// problems, which point into the rule.
+type BrokenRule struct {
+	Rule     RuleID
+	On       EventAddress
+	Call     ActionAddress
+	Problems []validate.Problem
+}
+
 // RuleCheck is what checking a rule against its apps found.
 type RuleCheck struct {
 	// From and To are the manifests checked against: the event's app and

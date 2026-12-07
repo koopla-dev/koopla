@@ -1,0 +1,38 @@
+{
+  "ok": true,
+  "app": "shop",
+  "version": "0.1.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "next",
+      "name": "Next.js",
+      "version": "16.5.0",
+      "detail": "app router"
+    }
+  ],
+  "package_manager": "pnpm",
+  "files": {
+    "koopla.json": "unchanged",
+    "AGENTS.md": "unchanged"
+  },
+  "changes": [],
+  "counts": {
+    "actions": 3,
+    "events": 2,
+    "schemas": 5
+  },
+  "sdk": "present",
+  "warnings": [
+    {
+      "code": "W-MANIFEST-STALE",
+      "at": "/actions/refund_order",
+      "message": "koopla.json keeps refund_order, and init can't find its code. Remove it with koopla init, or restore its code.",
+      "kind": "action",
+      "name": "refund_order"
+    }
+  ],
+  "next": []
+}
+
+[exit 0]

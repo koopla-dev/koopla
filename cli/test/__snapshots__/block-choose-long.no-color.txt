@@ -1,0 +1,21 @@
+--- stdout
+ok    Picked 16 actions
+--- stderr
+Which of these should other apps be able to call?
+      [x] action_49    POST /api/things/49
+      [ ] action_50    POST /api/things/50
+      [ ] action_51    POST /api/things/51
+      [ ] action_52    POST /api/things/52
+      [x] action_53    POST /api/things/53
+      [ ] action_54    POST /api/things/54
+      [ ] action_55    POST /api/things/55
+      [ ] action_56    POST /api/things/56
+      [x] action_57    POST /api/things/57
+      [ ] action_58    POST /api/things/58
+      [x] action_59    POST /api/things/59
+      [ ] action_60    POST /api/things/60
+      48 more above
+      space to toggle, a for all, enter to confirm
+ask   16 of 60 selected ok
+
+[exit 0]
