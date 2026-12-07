@@ -100,6 +100,10 @@ func (r *Rules) Plan(ctx context.Context, who domain.Principal, req domain.RuleS
 // entry in the same transaction, and Apply publishes TopicRules and
 // TopicAudit after the commit. A restored set keeps its revision's commit (ADR-0017 §4).
 //
+// In the same transaction, every draft whose rule and digest equal a rule
+// of the new set is deleted: the apply landed it (ADR-0023 §2). Apply then
+// publishes TopicRuleDrafts too.
+//
 // In the same transaction, a changed rule loses its contract pauses and
 // its pins, and resumes when no pause is left, its paused deliveries
 // released under the new revision. A removed rule loses its pauses and
@@ -125,10 +129,13 @@ func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.Rule
 		return domain.RulePlan{}, err
 	}
 	out := p.RulePlan
-	var h held
+	var (
+		h      held
+		landed int
+	)
 	err = r.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
-		h = held{}
+		h, landed = held{}, 0
 		active, err := tx.ActiveRuleSet(ctx)
 		if err != nil {
 			return err
@@ -158,7 +165,10 @@ func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.Rule
 		if err := appendAudit(ctx, tx, entry); err != nil {
 			return err
 		}
-		h, err = applyHolds(ctx, tx, who, now, ids, p)
+		if h, err = applyHolds(ctx, tx, who, now, ids, p); err != nil {
+			return err
+		}
+		landed, err = tx.DeleteLandedDrafts(ctx, recordDigests(p.records))
 		return err
 	})
 	if err != nil {
@@ -169,7 +179,19 @@ func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.Rule
 		r.feed.Publish(TopicAudit)
 		h.notify(r.feed, r.hooks)
 	}
+	if landed > 0 {
+		r.feed.Publish(TopicRuleDrafts)
+	}
 	return out, nil
+}
+
+// recordDigests maps each rule to its digest.
+func recordDigests(records []domain.RuleRecord) map[domain.RuleID]string {
+	out := make(map[domain.RuleID]string, len(records))
+	for _, rec := range records {
+		out[rec.ID] = rec.Digest
+	}
+	return out
 }
 
 // applyHolds is Apply's part of ADR-0022 §8, after the new revision is
@@ -276,6 +298,35 @@ type planRead struct {
 	pinned map[string]domain.ManifestRecord
 }
 
+// read fills in what checking rules needs, in tx: the active set, the
+// current manifest of every app in current, every pause and pin, and the
+// manifests pins name.
+func (in *planRead) read(ctx context.Context, tx ReadTx) error {
+	var err error
+	if in.active, err = tx.ActiveRuleSet(ctx); err != nil {
+		return err
+	}
+	for id := range in.current {
+		if in.current[id], err = currentManifest(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	if in.pauses, err = tx.RulePauses(ctx); err != nil {
+		return err
+	}
+	if in.pins, err = tx.RulePins(ctx); err != nil {
+		return err
+	}
+	for _, p := range in.pins {
+		m, err := tx.Manifest(ctx, p.App, p.Version.String())
+		if err != nil {
+			return err
+		}
+		in.pinned[domain.AppVersion{App: p.App, Version: p.Version}.String()] = m
+	}
+	return nil
+}
+
 func (r *Rules) plan(ctx context.Context, req domain.RuleSetRequest) (plan, error) {
 	req, err := r.resolve(ctx, req)
 	if err != nil {
@@ -291,31 +342,10 @@ func (r *Rules) plan(ctx context.Context, req domain.RuleSetRequest) (plan, erro
 	}
 	err = r.store.View(ctx, func(tx ReadTx) error {
 		var err error
-		if in.active, err = tx.ActiveRuleSet(ctx); err != nil {
-			return err
-		}
 		if in.activity, err = tx.RuleActivity(ctx); err != nil {
 			return err
 		}
-		for id := range in.current {
-			if in.current[id], err = currentManifest(ctx, tx, id); err != nil {
-				return err
-			}
-		}
-		if in.pauses, err = tx.RulePauses(ctx); err != nil {
-			return err
-		}
-		if in.pins, err = tx.RulePins(ctx); err != nil {
-			return err
-		}
-		for _, p := range in.pins {
-			m, err := tx.Manifest(ctx, p.App, p.Version.String())
-			if err != nil {
-				return err
-			}
-			in.pinned[domain.AppVersion{App: p.App, Version: p.Version}.String()] = m
-		}
-		return nil
+		return in.read(ctx, tx)
 	})
 	if err != nil {
 		return plan{}, err
