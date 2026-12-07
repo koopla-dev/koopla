@@ -1,12 +1,12 @@
 // The `koopla` commands that code on a page runs, for test:dist's check that
-// each is in the CLI's registry (BORG-495). Code runs the CLI where `koopla`,
-// or `@koopla/cli` after a package runner, starts a line, follows a `$ `
-// prompt, a package runner such as `npx --yes`, or opens a quoted string.
+// each is in the CLI's registry (BORG-495). Code runs the CLI where `koopla`
+// starts a line, follows a `$ ` prompt, a package runner such as
+// `npx --yes`, or opens a quoted string.
 // Prose and output that only mention the word, such as "its koopla markers",
 // don't count.
 
 const INVOCATION =
-  /(?:^[ \t]*|\$ |"|\b(?:npx(?: --yes| -y)?|pnpm (?:exec|dlx)|yarn(?: dlx)?|bunx) )(?:koopla|@koopla\/cli)((?: [a-z][a-z0-9-]*(?![a-z0-9./-]))*)/gmu;
+  /(?:^[ \t]*|\$ |"|\b(?:npx(?: --yes| -y)?|pnpm (?:exec|dlx)|yarn(?: dlx)?|bunx) )koopla((?: [a-z][a-z0-9-]*(?![a-z0-9./-]))*)/gmu;
 
 /**
  * The words after each `koopla` that the text runs, up to the first flag,

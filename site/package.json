@@ -19,7 +19,7 @@
   "dependencies": {
     "@fontsource/geist": "5.3.1",
     "@fontsource/geist-mono": "5.3.1",
-    "@koopla/cli": "workspace:*",
+    "koopla": "workspace:*",
     "@koopla/design": "workspace:*",
     "@koopla/spec": "workspace:*"
   },

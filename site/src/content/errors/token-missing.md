@@ -26,7 +26,7 @@ Run `koopla test` in the app's folder, where `.env.local` is.
 Create a CI token for the app in the dashboard, under **Settings › Pairing and tokens**, and store it as a secret. Then pass it to the step as `KOOPLA_TOKEN`:
 
 ```yaml
-- run: npx --yes @koopla/cli test --format github
+- run: npx --yes koopla test --format github
   env:
     KOOPLA_HUB: ${{ vars.KOOPLA_HUB }}
     KOOPLA_TOKEN: ${{ secrets.KOOPLA_CI_TOKEN }}

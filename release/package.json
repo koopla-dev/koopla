@@ -1,0 +1,19 @@
+{
+  "name": "@koopla/release",
+  "version": "0.0.0",
+  "description": "Builds, smoke-tests and publishes the release artefacts, and drafts the release notes (ADR-0029).",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "draft-notes": "node src/main.ts",
+    "test": "vitest run --dir test"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "vitest": "5.1.2"
+  }
+}

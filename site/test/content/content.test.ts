@@ -2,7 +2,7 @@
 // registry and both code catalogues.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { reference } from "@koopla/cli/reference";
+import { reference } from "koopla/reference";
 import problemCodes from "@koopla/spec/problem-codes.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 import { renderHtml, renderTwin } from "../../src/markdown/pipeline.ts";

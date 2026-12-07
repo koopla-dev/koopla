@@ -1,4 +1,4 @@
-// @koopla/cli/reference is the data the docs site builds the CLI reference
+// koopla/reference is the data the docs site builds the CLI reference
 // and the error pages from (ADR-0028 §6). It must say what koopla --help says,
 // so each command's entry is compared with its own --help.
 import { describe, expect, it } from "vitest";
@@ -44,7 +44,7 @@ async function help(argv: readonly string[]): Promise<{
   };
 }
 
-describe("@koopla/cli/reference", () => {
+describe("koopla/reference", () => {
   it("is plain JSON data", () => {
     expect(JSON.parse(JSON.stringify(data))).toEqual(data);
   });

@@ -1,4 +1,4 @@
-// @koopla/cli/reference: the command registry, the flags and the code
+// koopla/reference: the command registry, the flags and the code
 // catalogue as plain data, for the docs site's CLI reference and error pages
 // (ADR-0028 §6). It is for the docs build, not a stable API: its shape
 // follows what the site needs. Importing it runs no command and touches no

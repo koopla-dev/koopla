@@ -10,7 +10,7 @@ export const HERO_TEXT =
   "Koopla is an open-source hub that wires your web and desktop apps together. MCP-style self-description, without AI deciding what runs.";
 
 /** The hero's install command (spec §1, §4.1). */
-export const INSTALL = "npm i -D @koopla/cli";
+export const INSTALL = "npm i -D koopla";
 
 /** The Open source section's command: two lines, three below 760 px (spec §10). */
 export const DOCKER = [

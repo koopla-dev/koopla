@@ -50,7 +50,7 @@ export interface PlanItem {
 export interface NextStep {
   /** "Pair this app" */
   readonly label?: string;
-  /** t.koopla("pair") or t.command("docker run -p 7400:7400 koopla/hub") */
+  /** t.koopla("pair") or t.command("docker run -p 127.0.0.1:7400:7400 koopla/hub") */
   readonly command: Span;
 }
 export interface SectionOptions {

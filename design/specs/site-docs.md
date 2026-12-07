@@ -670,7 +670,7 @@ The WAI-ARIA combobox with listbox pattern (ADR §7):
 
 ## 8. CLI pages (no board)
 
-Both are docs pages (§2) with generated parts from `@koopla/cli/reference` (ADR §6). The sidebar marks "CLI".
+Both are docs pages (§2) with generated parts from `koopla/reference` (ADR §6). The sidebar marks "CLI".
 
 ### 8.1 A command: `/docs/cli/<command>/`
 

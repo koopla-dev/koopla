@@ -4,7 +4,7 @@ The "Site: GitHub README" artboard (`artboards/site/github-readme.png`, `source/
 
 The README is plain GitHub-flavoured Markdown with the small HTML GitHub allows (`<p align>`, `<picture>`, `<img>`, `<details>`). GitHub strips `<style>`, scripts and inline `style`, so everything the board styles beyond Markdown lives inside two images, the hero and the demo (§3, §4).
 
-**Names come from BORG-418.** The image, binary, install script and npm names below are what BORG-418's release pipeline produces, as decided on that issue so far: the image `ghcr.io/koopla-dev/hub` (Docker Hub `koopla/hub` only once BORG-473 adds its secrets), the binary `koopla-hub`, and the npm packages `@koopla/cli` and `@koopla/sdk`. Where BORG-418's ADR settles a name or URL differently (the image tag, the `install.sh` URL), the ADR wins: change the README and §2 here in the same PR.
+**Names come from BORG-418.** The image, binary, install script and npm names below are what BORG-418's release pipeline produces, as decided on that issue so far: the image `ghcr.io/koopla-dev/hub` (Docker Hub `koopla/hub` only once BORG-473 adds its secrets), the binary `koopla-hub`, and the npm packages `koopla` (the CLI, `@koopla/cli` until ADR-0029 §10 renamed it so `npx koopla` resolves to it) and `@koopla/sdk`. Where BORG-418's ADR settles a name or URL differently (the image tag, the `install.sh` URL), the ADR wins: change the README and §2 here in the same PR.
 
 **Sample data on the board:** none of the README's copy is sample data, but three of its facts are wrong for this repo: the package table lists separate repos (`koopla-dev/hub`, `koopla-dev/cli`, …) when this is a monorepo, it lists a PyPI package and `adapters/` that don't exist yet, and it ticks v0.1 before v0.1 ships. §2 corrects each one and §9 lists them for the canvas.
 
@@ -109,7 +109,7 @@ koopla-hub
 Open [localhost:7400](http://localhost:7400) and sign in with the token. Then add Koopla to an app and pair it:
 
 ```sh
-npm install --save-dev @koopla/cli
+npm install --save-dev koopla
 npx koopla init
 npx koopla pair --hub http://localhost:7400
 ```
@@ -125,7 +125,7 @@ The full walkthrough, with two example apps and a rule, is in the [quickstart](e
 | [`hub/`](hub/)             | `koopla-hub`, the server: one binary, the dashboard built in | AGPL-3.0   |
 | [`dashboard/`](dashboard/) | The hub's web dashboard                                      | AGPL-3.0   |
 | [`sdk-js/`](sdk-js/)       | `@koopla/sdk`, for TypeScript and JavaScript apps            | MIT        |
-| [`cli/`](cli/)             | `@koopla/cli`, the `koopla` command: init, pair, test, rules | MIT        |
+| [`cli/`](cli/)             | `koopla`, the CLI: init, pair, test, rules                   | MIT        |
 | [`spec/`](spec/)           | The manifest specification, its schemas and shared fixtures  | Apache-2.0 |
 | [`examples/`](examples/)   | Two example apps and the quickstart                          | MIT        |
 | [`design/`](design/)       | Every design artboard and the design tokens                  | MIT        |
@@ -164,7 +164,7 @@ PR #51 (BORG-414, [ADR-0025](../../docs/adr/0025-mcp-servers-as-apps-lifecycles-
 - **Say only what works.** The board's first bullet names desktop apps and "apps you can't change": those are v0.2 and later. Contributing's "adapters are the easiest place to start … under `adapters/`" names a folder that doesn't exist yet, and License's "SDKs … and adapters" too. Each now names what exists, and the Roadmap says what's coming.
 - **The pre-release note** stays until BORG-419 publishes v0.1. BORG-419 then deletes it, ticks v0.1 in the Roadmap and swaps in the live release badge (§5), in one commit, and checks the koopla.dev links (§7). It's a GitHub alert (`> [!NOTE]`), which GitHub themes in light and dark.
 - **The hub binds to localhost.** The board's `-p 7400:7400` publishes the hub on every network the machine is on, before anyone has signed in. `-p 127.0.0.1:7400:7400` keeps the binary's own default (`--listen 127.0.0.1:7400`). The board's `-d` stays, so `docker logs` follows it: the operator token is printed once, and without that line a reader who ran `-d` never sees it.
-- **The CLI is installed, not fetched.** The board's `npm install @koopla/sdk` then `npx koopla init` makes npx look for an npm package called `koopla`, which isn't ours. `npm install --save-dev @koopla/cli` puts the `koopla` command in the app, and `koopla init` adds `@koopla/sdk` itself ([`cli-init.md`](cli-init.md)).
+- **The CLI is installed, not fetched.** The board's `npm install @koopla/sdk` then `npx koopla init` makes npx look for an npm package called `koopla`, which isn't ours. `npm install --save-dev koopla` puts the `koopla` command in the app, and `koopla init` adds `@koopla/sdk` itself ([`cli-init.md`](cli-init.md)).
 - **`koopla pair`** needs a pairing code, which the board leaves out. The sentence after the block says where to make one, in the dashboard's words.
 - **Links in the body point into the repo** (quickstart, spec, licences), so they work from a fork or a clone and before koopla.dev is live. The links row is the board's, to the site.
 - **"License"** follows the board and GitHub's own spelling in the README's headings and table. LICENSING.md keeps its "Licence".
@@ -291,7 +291,7 @@ GitHub themes all Markdown, tables, code blocks and the `> [!NOTE]` alert by its
 - **What the build found:** BORG-418 hadn't produced its dry run yet (its ADR wasn't written), so there was no image, no `install.sh` and no publishable tarball: `@koopla/cli` and `@koopla/sdk` are still private and depend on `@koopla/spec` through `workspace:*`. The PR checked what exists today against local builds and lists the rest for BORG-418's dry run.
 - **At launch (BORG-419)**, the same commands on a clean machine from the real registries, and the koopla.dev links resolve.
 
-The commands, in order: `docker run …`, `docker logs koopla-hub`, `curl … | sh`, `koopla-hub`, `npm install --save-dev @koopla/cli`, `npx koopla init`, `npx koopla pair --hub http://localhost:7400`, and the demo's `npx koopla rules apply rules` and `npx koopla test`, which §4.3's capture runs.
+The commands, in order: `docker run …`, `docker logs koopla-hub`, `curl … | sh`, `koopla-hub`, `npm install --save-dev koopla`, `npx koopla init`, `npx koopla pair --hub http://localhost:7400`, and the demo's `npx koopla rules apply rules` and `npx koopla test`, which §4.3's capture runs.
 
 ## 9. Known issues in the canvas
 

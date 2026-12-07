@@ -99,7 +99,7 @@ koopla-hub
 Open [localhost:7400](http://localhost:7400) and sign in with the token. Then add Koopla to an app and pair it:
 
 ```sh
-npm install --save-dev @koopla/cli
+npm install --save-dev koopla
 npx koopla init
 npx koopla pair --hub http://localhost:7400
 ```
@@ -115,7 +115,7 @@ The full walkthrough, with two example apps and a rule, is in the [quickstart](e
 | [`hub/`](hub/)             | `koopla-hub`, the server: one binary, the dashboard built in | AGPL-3.0   |
 | [`dashboard/`](dashboard/) | The hub's web dashboard                                      | AGPL-3.0   |
 | [`sdk-js/`](sdk-js/)       | `@koopla/sdk`, for TypeScript and JavaScript apps            | MIT        |
-| [`cli/`](cli/)             | `@koopla/cli`, the `koopla` command: init, pair, test, rules | MIT        |
+| [`cli/`](cli/)             | `koopla`, the CLI: init, pair, test, rules                   | MIT        |
 | [`spec/`](spec/)           | The manifest specification, its schemas and shared fixtures  | Apache-2.0 |
 | [`examples/`](examples/)   | Two example apps and the quickstart                          | MIT        |
 | [`design/`](design/)       | Every design artboard and the design tokens                  | MIT        |

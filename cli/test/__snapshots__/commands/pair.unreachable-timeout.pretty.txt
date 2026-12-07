@@ -3,7 +3,7 @@
     {d}localhost didn't answer in time.{/}
 
     {w}Try{/}
-    {d}·{/} start one: {g}docker run -p 7400:7400 koopla/hub{/}
+    {d}·{/} start one: {g}docker run -p 127.0.0.1:7400:7400 koopla/hub{/}
     {d}·{/} or use another hub: {g}npx koopla pair --hub https://hub.acme.internal{/}
 
   {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}

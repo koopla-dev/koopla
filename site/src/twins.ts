@@ -1,7 +1,7 @@
 // The Markdown twin of every page, for coding agents (ADR-0028 §9): the same
 // sources as the HTML, with generated parts as Markdown tables and every link
 // absolute.
-import type { ReferenceCommand, ReferenceFlag } from "@koopla/cli/reference";
+import type { ReferenceCommand, ReferenceFlag } from "koopla/reference";
 import { renderTwin } from "./markdown/pipeline.ts";
 import { cli, httpStatus, senders, type ErrorSlug } from "./reference.ts";
 import { releaseNotes } from "./releases/notes.ts";

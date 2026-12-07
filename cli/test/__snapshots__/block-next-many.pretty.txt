@@ -2,7 +2,7 @@
 {g}✓{/} wrote {w}koopla.json{/}  {d}3 actions{/}
 
 {g}┃{/} {w}Next{/}
-{g}┃{/} {d}1{/}  Run a hub         {g}docker run -p 7400:7400 koopla/hub{/}
+{g}┃{/} {d}1{/}  Run a hub         {g}docker run -p 127.0.0.1:7400:7400 koopla/hub{/}
 {g}┃{/} {d}2{/}  Pair this app     {g}npx koopla pair{/}
 {g}┃{/} {d}3{/}  Watch it live     {g}npx koopla dev{/}
 

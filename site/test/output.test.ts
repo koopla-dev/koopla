@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { ErrorCode } from "@koopla/cli/reference";
+import type { ErrorCode } from "koopla/reference";
 import { describe, expect, it } from "vitest";
 import { isCommand, shownCommands } from "./support/commands.ts";
 import { SESSION } from "../src/snippets/session.ts";
@@ -301,7 +301,7 @@ describe("the URLs the repo prints (ADR-0028 §12)", () => {
   });
 
   it("every code's page exists", async () => {
-    const { codes } = (await import("@koopla/cli/reference")).reference();
+    const { codes } = (await import("koopla/reference")).reference();
     const problems = JSON.parse(
       readFileSync(join(REPO, "spec", "problem-codes.json"), "utf8"),
     ) as { codes: Record<string, unknown> };
@@ -326,7 +326,7 @@ describe("every koopla command shown is in the CLI's registry", () => {
   const UNKNOWN: ErrorCode = "E-UNKNOWN-COMMAND";
 
   it("on every page", async () => {
-    const { commands } = (await import("@koopla/cli/reference")).reference();
+    const { commands } = (await import("koopla/reference")).reference();
     const paths = commands.map((c: { path: readonly string[] }) => c.path);
     const unknown = pages.flatMap((page) =>
       [...page.doc.querySelectorAll("pre, code")]

@@ -9,7 +9,6 @@ describe("shownCommands (BORG-495)", () => {
           "$ npx koopla rules apply rules/ --yes",
           "$ koopla init my-app",
           "  - run: npx --yes koopla test --format github",
-          "  - run: npx --yes @koopla/cli test",
           "$ pnpm dlx koopla init",
           'next: ["git diff rules/", "koopla rules apply rules/"]',
         ].join("\n"),
@@ -17,7 +16,6 @@ describe("shownCommands (BORG-495)", () => {
     ).toEqual([
       ["rules", "apply"],
       ["init", "my-app"],
-      ["test"],
       ["test"],
       ["init"],
       ["rules", "apply"],
@@ -38,7 +36,7 @@ describe("shownCommands (BORG-495)", () => {
           "    Did you mean koopla rules apply?",
           "koopla.json",
           "$ koopla-hub",
-          "pnpm add @koopla/cli",
+          "pnpm add koopla",
         ].join("\n"),
       ),
     ).toEqual([]);

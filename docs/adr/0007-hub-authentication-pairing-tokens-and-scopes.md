@@ -474,7 +474,7 @@ If BORG-395 needs something from pairing to authenticate the hub's calls to an a
 - **Every API request except the pairing exchange needs a credential.** The `httpapi` golden tests and the conformance subject gain an operator token, and the registry's methods take a `who`.
 - **The dashboard can read nothing until it signs in.** Its sign-in screen has no artboard yet, so it needs a Designer spec before the first dashboard page that reads the API.
 - **The first start prints a secret to stderr,** which under Docker ends up in `docker logs`. If logs are shared, rotate it with `--reset-operator-token`.
-- **Authentication no longer depends on listening on loopback, but TLS does.** Tokens sent over plain HTTP can be read on the network, and the hub doesn't terminate TLS. The P3 release (BORG-418) decides on built-in TLS or a reverse-proxy recipe, and the Docker image's listen address.
+- **Authentication no longer depends on listening on loopback, but TLS does.** Tokens sent over plain HTTP can be read on the network, and the hub doesn't terminate TLS. The P3 release (BORG-418) decides on built-in TLS or a reverse-proxy recipe, and the Docker image's listen address. Decided in [ADR-0029 §5](0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md#5-the-hub-image-its-listen-address-and-tls): a reverse proxy, with no built-in TLS in v0.1, and `0.0.0.0:7400` inside the container, published on `127.0.0.1` by the documented `docker run`.
 - **Accepted risks:**
   - A pairing code can claim an existing app id (§4).
   - Someone flooding the pairing endpoint can delay pairing by up to a minute at a time.

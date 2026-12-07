@@ -157,7 +157,7 @@ Errors go to **stderr**. The layout is the help artboard's, exactly:
     Nothing is listening on port 7400.
 
     Try
-    · start one: docker run -p 7400:7400 koopla/hub
+    · start one: docker run -p 127.0.0.1:7400:7400 koopla/hub
     · or use another hub: koopla pair --hub https://hub.acme.internal
 
   E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable
@@ -178,7 +178,7 @@ Plain (one record per line, so `grep error` finds it):
 ```
 error Can't reach a hub at http://localhost:7400
       why: Nothing is listening on port 7400.
-      try: start one: docker run -p 7400:7400 koopla/hub
+      try: start one: docker run -p 127.0.0.1:7400:7400 koopla/hub
       try: or use another hub: koopla pair --hub https://hub.acme.internal
       code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
 ```
@@ -193,7 +193,10 @@ JSON (stdout, stderr stays silent):
     "message": "Can't reach a hub at http://localhost:7400",
     "why": "Nothing is listening on port 7400.",
     "try": [
-      { "label": "start one", "command": "docker run -p 7400:7400 koopla/hub" },
+      {
+        "label": "start one",
+        "command": "docker run -p 127.0.0.1:7400:7400 koopla/hub"
+      },
       {
         "label": "or use another hub",
         "command": "koopla pair --hub https://hub.acme.internal"
@@ -285,7 +288,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
 7. **Next block**, on stdout, after one blank line. Single: `┃ Next  npx koopla dev`. Several:
    ```
    ┃ Next
-   ┃ 1  Run a hub         docker run -p 7400:7400 koopla/hub
+   ┃ 1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
    ┃ 2  Pair this app     npx koopla pair
    ```
    Green `┃`, bold `Next`, bright black numbers, default fg labels, green commands. Steps the output already gave, such as an error's tries or a warning's fix line, are `said`: JSON's `next` lists them, with no block (`koopla test`'s `koopla init`). Every successful command ends with a Next block or a closing hint line (bright black, with green commands, such as `Docs koopla.dev/docs/quickstart · add --json for machine-readable output`).

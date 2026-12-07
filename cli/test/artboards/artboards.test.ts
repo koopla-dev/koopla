@@ -164,7 +164,7 @@ describe("koopla --help and errors", () => {
         "    {d}Nothing is listening on port 7400.{/}",
         "",
         "    {w}Try{/}",
-        "    {d}·{/} start one: {g}docker run -p 7400:7400 koopla/hub{/}",
+        "    {d}·{/} start one: {g}docker run -p 127.0.0.1:7400:7400 koopla/hub{/}",
         "    {d}·{/} or use another hub: {g}koopla pair --hub https://hub.acme.internal{/}",
         "",
         "  {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}",
@@ -184,7 +184,7 @@ describe("koopla --help and errors", () => {
       [
         "error Can't reach a hub at http://localhost:7400",
         "      why: Nothing is listening on port 7400.",
-        "      try: start one: docker run -p 7400:7400 koopla/hub",
+        "      try: start one: docker run -p 127.0.0.1:7400:7400 koopla/hub",
         "      try: or use another hub: koopla pair --hub https://hub.acme.internal",
         "      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable",
         "",
@@ -204,7 +204,10 @@ describe("koopla --help and errors", () => {
         message: "Can't reach a hub at http://localhost:7400",
         why: "Nothing is listening on port 7400.",
         try: [
-          { label: "start one", command: "docker run -p 7400:7400 koopla/hub" },
+          {
+            label: "start one",
+            command: "docker run -p 127.0.0.1:7400:7400 koopla/hub",
+          },
           {
             label: "or use another hub",
             command: "koopla pair --hub https://hub.acme.internal",

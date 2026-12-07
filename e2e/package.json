@@ -9,7 +9,7 @@
     "e2e": "vitest run"
   },
   "devDependencies": {
-    "@koopla/cli": "workspace:*",
+    "koopla": "workspace:*",
     "@koopla/spec": "workspace:*",
     "@types/node": "24.19.4",
     "vitest": "5.1.2"

@@ -1,10 +1,22 @@
 {
-  "name": "@koopla/cli",
+  "name": "koopla",
   "version": "0.0.0",
   "description": "The koopla command-line tool.",
-  "private": true,
   "type": "module",
   "license": "MIT",
+  "homepage": "https://koopla.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koopla-dev/koopla.git",
+    "directory": "cli"
+  },
+  "bugs": "https://github.com/koopla-dev/koopla/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24"
+  },
   "bin": {
     "koopla": "./dist/main.js"
   },

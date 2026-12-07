@@ -71,7 +71,7 @@ The help board's state, exactly, for the default address:
     Nothing is listening on port 7400.
 
     Try
-    · start one: docker run -p 7400:7400 koopla/hub
+    · start one: docker run -p 127.0.0.1:7400:7400 koopla/hub
     · or use another hub: koopla pair --hub https://hub.acme.internal
 
   E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable

@@ -23,7 +23,7 @@ export type JsonObject = Readonly<Record<string, JsonValue>>;
 export interface Try {
   /** "start one" */
   readonly label: Text;
-  /** t.command("docker run -p 7400:7400 koopla/hub") */
+  /** t.command("docker run -p 127.0.0.1:7400:7400 koopla/hub") */
   readonly command?: Span;
 }
 
@@ -327,7 +327,7 @@ export class HubUnreachableError extends CliError {
         tries: context.tries ?? [
           {
             label: "start one",
-            command: t.command("docker run -p 7400:7400 koopla/hub"),
+            command: t.command("docker run -p 127.0.0.1:7400:7400 koopla/hub"),
           },
           {
             label: "or use another hub",

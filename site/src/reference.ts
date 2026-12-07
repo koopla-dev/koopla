@@ -1,6 +1,6 @@
 // The CLI's registry and the two code catalogues, as the docs pages need
 // them (ADR-0028 §6). Both come from the code that uses them.
-import { reference, type ReferenceCode } from "@koopla/cli/reference";
+import { reference, type ReferenceCode } from "koopla/reference";
 import problemCodes from "@koopla/spec/problem-codes.json" with { type: "json" };
 
 export const cli = reference();

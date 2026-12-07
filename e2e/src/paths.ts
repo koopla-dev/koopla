@@ -10,10 +10,10 @@ export const examples = join(root, "examples");
 /** Built by make e2e, without the dashboard. */
 export const hubBinary = join(root, "bin/koopla-hub");
 
-/** The koopla bin, found through @koopla/cli's package.json. */
+/** The koopla bin, found through the koopla package's package.json. */
 export const kooplaBin = ((): string => {
   const manifest = createRequire(import.meta.url).resolve(
-    "@koopla/cli/package.json",
+    "koopla/package.json",
   );
   const { bin } = JSON.parse(readFileSync(manifest, "utf8")) as {
     bin: { koopla: string };

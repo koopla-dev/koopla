@@ -145,7 +145,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: npx --yes @koopla/cli test --format github
+      - run: npx --yes koopla test --format github
         env:
           KOOPLA_HUB: ${{ vars.KOOPLA_HUB }}
           KOOPLA_TOKEN: ${{ secrets.KOOPLA_CI_TOKEN }}

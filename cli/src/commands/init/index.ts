@@ -904,7 +904,7 @@ async function nextSteps(addByHand: string | undefined): Promise<NextStep[]> {
       : [{ label: "Add the SDK", command: t.command(addByHand) }]),
     {
       label: "Run a hub",
-      command: t.command("docker run -p 7400:7400 koopla/hub"),
+      command: t.command("docker run -p 127.0.0.1:7400:7400 koopla/hub"),
     },
     ...(registered("pair")
       ? [{ label: "Pair this app", command: t.koopla("pair") }]

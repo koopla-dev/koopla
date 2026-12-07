@@ -21,13 +21,13 @@ pnpm exec prettier --check site
 make check                                              # before you push
 ```
 
-- The build imports `@koopla/cli/reference` and `@koopla/spec/validate` from their `dist/`: `make site` builds them first; on their own, run `make build-cli`.
+- The build imports `koopla/reference` and `@koopla/spec/validate` from their `dist/`: `make site` builds them first; on their own, run `make build-cli`.
 - `make lighthouse` and `e2e` need Google Chrome. Set `CHROME_PATH` (Lighthouse) or `CHROME` (e2e) to another binary. The e2e runs locally only; CI's `site` job runs `make lighthouse` and uploads `site` (the build) and `lighthouse` (the reports).
 - Every script sets `ASTRO_TELEMETRY_DISABLED=1`.
 
 ## Boundaries
 
-- **Depends inward only:** `@koopla/design` (tokens), `@koopla/spec` (the README, schemas, checker and `problem-codes.json`) and `@koopla/cli/reference` (the registry and codes, for the docs build only). Nothing imports the site. Like the examples, it is MIT, so it never imports AGPL code. The spec is read from the package root, never copied (`src/sources/spec.ts`).
+- **Depends inward only:** `@koopla/design` (tokens), `@koopla/spec` (the README, schemas, checker and `problem-codes.json`) and `koopla/reference` (the registry and codes, for the docs build only). Nothing imports the site. Like the examples, it is MIT, so it never imports AGPL code. The spec is read from the package root, never copied (`src/sources/spec.ts`).
 - **One frame.** `src/layouts/Base.astro` is every page's `<head>`, skip link, `Header` and `Footer`. `Header` has two variants: `landing` (Main.dc.html) and `docs` (the sticky one the docs, spec, changelog and 404 share). The landing page's `<main>` is Base's; the other pages draw their own `<main id="content">` beside their sidebars. `src/links.ts` is where every link goes.
 - **The HTML is the final state** (ADR-0027 §5). The whole terminal session, every wire, every tab panel and the ticker are in the built HTML. Animations are CSS, declared only under `prefers-reduced-motion: no-preference`, and an entrance's keyframes start from hidden with `backwards` fill. Without JS or under reduced motion, every page reads in full. `test:dist` checks it.
 - **Scripts only add interaction.** One module per behaviour in `src/scripts/` (`copy`, `tabs`, `trace`, `replay`, `motion`, `search`, `toc`, `filter`), each finding its markup by a `data-*` attribute and doing nothing without it. `site.ts` is the one entry that `Base.astro` loads. Each module takes its browser dependencies (clipboard, `IntersectionObserver`, Pagefind) as options, so `test/scripts/` drives it in jsdom. `copy.ts` and `tabs.ts` document their markup at the top: every Copy button and every tab group on the site, the landing page's and the docs' code blocks alike, uses that one contract.

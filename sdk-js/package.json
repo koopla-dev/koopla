@@ -2,9 +2,18 @@
   "name": "@koopla/sdk",
   "version": "0.0.0",
   "description": "Koopla SDK for JavaScript and TypeScript apps.",
-  "private": true,
   "type": "module",
   "license": "MIT",
+  "homepage": "https://koopla.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koopla-dev/koopla.git",
+    "directory": "sdk-js"
+  },
+  "bugs": "https://github.com/koopla-dev/koopla/issues",
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22"
   },

@@ -1,5 +1,5 @@
 // /docs/cli/<command>.md: a command page's twin (ADR-0028 §9).
-import type { ReferenceCommand } from "@koopla/cli/reference";
+import type { ReferenceCommand } from "koopla/reference";
 import type { APIRoute, GetStaticPaths } from "astro";
 import { cli } from "../../../reference.ts";
 import { cliProse } from "../../../sources/load.ts";
