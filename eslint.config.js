@@ -3,6 +3,7 @@
 import comments from "@eslint-community/eslint-plugin-eslint-comments/configs";
 import eslint from "@eslint/js";
 import prettier from "eslint-config-prettier";
+import astro from "eslint-plugin-astro";
 import tailwind from "eslint-plugin-better-tailwindcss";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -64,6 +65,8 @@ export default defineConfig(
   globalIgnores(["cli/test/fixtures/apps/"]),
   // What Next.js generates for the example shop.
   globalIgnores(["examples/shop/.next/", "examples/shop/next-env.d.ts"]),
+  // What Astro and Lighthouse CI generate for the site (ADR-0027).
+  globalIgnores(["site/.astro/", "site/.lighthouseci/", "site/e2e-output/"]),
 
   eslint.configs.recommended,
   comments.recommended,
@@ -229,6 +232,52 @@ export default defineConfig(
       "better-tailwindcss": {
         // Tailwind is the dashboard's dependency, not the root's.
         cwd: "dashboard",
+        entryPoint: "src/styles/index.css",
+      },
+    },
+    rules: {
+      "better-tailwindcss/no-unknown-classes": "error",
+      "better-tailwindcss/no-restricted-classes": [
+        "error",
+        { restrict: restrictedClasses() },
+      ],
+    },
+  },
+
+  {
+    // The site's pages: Astro's rules and jsx-a11y strict. Type-aware rules
+    // stay on .ts files, which hold the logic (ADR-0027 §8).
+    files: ["site/**/*.astro"],
+    extends: [
+      astro.configs["flat/recommended"],
+      astro.configs["flat/jsx-a11y-strict"],
+    ],
+    rules: {
+      // A code scroller is a named region you can focus, so it scrolls by
+      // keyboard (spec §7.3; axe's scrollable-region-focusable).
+      "astro/jsx-a11y/no-noninteractive-tabindex": [
+        "error",
+        { roles: ["tabpanel", "region"], tags: [] },
+      ],
+    },
+  },
+  {
+    // A <script> in an .astro file is parsed as its own virtual .ts file,
+    // outside every tsconfig: no type-aware rules there.
+    files: ["site/**/*.astro/*.ts"],
+    extends: [tseslint.configs.disableTypeChecked],
+  },
+  {
+    files: ["site/src/**/*.ts", "site/e2e/**/*.ts"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    // Only token utilities, as in the dashboard (ADR-0027 §4).
+    files: ["site/src/**/*.{astro,ts}"],
+    plugins: { "better-tailwindcss": tailwind },
+    settings: {
+      "better-tailwindcss": {
+        cwd: "site",
         entryPoint: "src/styles/index.css",
       },
     },

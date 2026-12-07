@@ -75,14 +75,15 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 
 ### Specs that extend a board
 
-| Screen                                                          | Spec                                   | Built in                                    |
-| --------------------------------------------------------------- | -------------------------------------- | ------------------------------------------- |
-| Events, and Overview's Event stream and Live events panels      | `specs/dashboard-events.md`            | BORG-405; replay (§12) BORG-410             |
-| Audit log, and `koopla audit verify`                            | `specs/dashboard-audit.md`             | BORG-411; `replay.started` (§3.14) BORG-410 |
-| Settings › Pairing and tokens: Create CI token                  | `specs/dashboard-settings-ci-token.md` | BORG-482                                    |
-| Contracts                                                       | `specs/dashboard-contracts.md`         | BORG-413                                    |
-| Rules: editing, drafts and export, the preview, pauses and pins | `specs/dashboard-rules.md`             | BORG-412                                    |
-| GitHub README: copy, the demo, light and dark, badges, topics   | `specs/readme.md`                      | BORG-417                                    |
+| Screen                                                                                         | Spec                                   | Built in                                    |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------- |
+| Events, and Overview's Event stream and Live events panels                                     | `specs/dashboard-events.md`            | BORG-405; replay (§12) BORG-410             |
+| Audit log, and `koopla audit verify`                                                           | `specs/dashboard-audit.md`             | BORG-411; `replay.started` (§3.14) BORG-410 |
+| Settings › Pairing and tokens: Create CI token                                                 | `specs/dashboard-settings-ci-token.md` | BORG-482                                    |
+| Contracts                                                                                      | `specs/dashboard-contracts.md`         | BORG-413                                    |
+| Rules: editing, drafts and export, the preview, pauses and pins                                | `specs/dashboard-rules.md`             | BORG-412                                    |
+| GitHub README: copy, the demo, light and dark, badges, topics                                  | `specs/readme.md`                      | BORG-417                                    |
+| koopla.dev landing page: the caught breaking change, motion and pausing, small screens, states | `specs/site-landing.md`                | BORG-415                                    |
 
 ### Reading an artboard
 
@@ -185,4 +186,5 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: Rules: "Showing the busiest 8 of 212" hides paused and failing rules. BORG-412 lists every rule, busiest first and virtualised, with a search box and the footer "212 rules · busiest first". Fix the board.
 - Dashboard: Rules: `invoice-to-budget` reads "failing" with a breaking contract. Since ADR-0022 the hub pauses it, so BORG-412 shows it paused, with the contract's reason in the pause panel and "budget v3.1.0 breaks it" on its THEN card. Fix the board.
 - Dashboard: Rules: the board has no search, no editing, no drafts, export, event picker, pause panel or pin picker, and no empty, loading, error or removed states. BORG-412 builds them from [`specs/dashboard-rules.md`](specs/dashboard-rules.md). Add them to the board.
+- Landing page: the hero's `npx koopla init` makes npx fetch an npm package called `koopla`, which isn't ours: the page shows `npm i -D @koopla/cli`. The terminal's lines aren't the CLI's (`✓ scanned 14 routes`, `✓ paired as invoicer`, `● online`), and it stops after `koopla pair`, before the breaking change the issue asks for: BORG-415 plays `init`, `pair`, `rules apply` and a failing `koopla test` in the CLI's words. Untraced app chips fade to 42 % opacity, which drops their names to about 2.6:1, so they dim by colour instead. The graph's `cqw` text is under 10 px below 1024 px, so it hides there. Nothing pauses the looping motion (WCAG 2.2.2): the page adds a "Pause animations" control under the graph. "Hub dashboard" in the footer has nowhere to go on a public site and is removed. "Web and desktop today" while desktop apps are v0.2. The docker command publishes the hub on every network and names an image that isn't published: the page uses `docker run -p 127.0.0.1:7400:7400 ghcr.io/koopla-dev/hub:0.1`. BORG-415 builds all of this from [`specs/site-landing.md`](specs/site-landing.md). Fix the board.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.

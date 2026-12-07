@@ -1,0 +1,95 @@
+---
+// Open source (Main.dc.html #open-source; spec §10): the docker command
+// and the folders in the one repository, stacked below 1024 px.
+import CopyCommand from "../CopyCommand.astro";
+import { DOCKER } from "./copy.ts";
+import Eyebrow from "./Eyebrow.astro";
+
+const folders = [
+  {
+    folder: "spec/",
+    what: "The manifest spec and its schemas",
+    licence: "Apache-2.0",
+  },
+  {
+    folder: "hub/",
+    what: "The server, with the dashboard built in",
+    licence: "AGPL-3.0",
+  },
+  {
+    folder: "sdk-js/",
+    what: "The SDK for TypeScript and JavaScript",
+    licence: "MIT",
+  },
+  {
+    folder: "cli/",
+    what: "Init, pairing, rules and contract tests",
+    licence: "MIT",
+  },
+  {
+    folder: "examples/",
+    what: "Two example apps and the quickstart",
+    licence: "MIT",
+  },
+];
+---
+
+<section
+  id="open-source"
+  class="mx-auto box-content max-w-page px-20 pt-140 md:px-32"
+>
+  <div class="grid grid-cols-1 items-start gap-56 lg:grid-cols-2">
+    <div>
+      <Eyebrow>Open source</Eyebrow>
+      <h2 class="mt-14 text-display-m leading-105 font-semibold tracking--35">
+        Self-host it. Free, forever.
+      </h2>
+      <p class="mt-18 text-17 leading-160 text-text-muted">
+        The hub is one binary you run anywhere. The SDKs are MIT, so your apps
+        keep whatever license they have.
+      </p>
+      <div class="mt-28">
+        <CopyCommand
+          lines={DOCKER}
+          copy={DOCKER.flat().join(" ")}
+          label="Copy the docker command"
+          size="inline"
+        />
+      </div>
+    </div>
+    <div class="overflow-hidden rounded-18 border border-border-default">
+      <table class="w-full border-collapse text-left">
+        <caption class="sr-only">
+          Folders in the koopla-dev/koopla repository
+        </caption>
+        <thead class="sr-only">
+          <tr>
+            <th scope="col">Folder</th>
+            <th scope="col">What it is</th>
+            <th scope="col">Licence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {folders.map((row) => (
+            <tr class="border-b border-border-row even:bg-bg-surface last:border-b-0 max-md:grid max-md:grid-cols-2">
+              <th
+                scope="row"
+                class="py-18 pl-22 align-middle font-mono text-14 font-regular whitespace-nowrap max-md:pb-6"
+              >
+                {row.folder}
+              </th>
+              <td class="px-12 py-18 text-center align-middle text-14 text-text-muted max-md:col-span-2 max-md:row-start-2 max-md:px-22 max-md:pt-0 max-md:text-left">
+                {row.what}
+              </td>
+              <td class="py-18 pr-22 text-right align-middle max-md:pb-6">
+                <span class="rounded-6 border border-border-tag px-8 py-3 font-mono text-12 whitespace-nowrap text-text-secondary">
+                  {row.licence}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

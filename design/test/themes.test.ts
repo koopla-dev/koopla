@@ -53,7 +53,14 @@ const SHELL_BACKGROUNDS = [
   "bg.selected",
   "bg.danger-subtle",
 ];
-const PAIRS: { fg: string; on: string[]; min: number; use: string }[] = [
+const PAIRS: {
+  fg: string;
+  on: string[];
+  min: number;
+  use: string;
+  /** Only in these themes. The site is dark only (ADR-0027 §4). */
+  themes?: Theme[];
+}[] = [
   { fg: "text.primary", on: SHELL_BACKGROUNDS, min: TEXT, use: "text" },
   { fg: "text.secondary", on: SHELL_BACKGROUNDS, min: TEXT, use: "text" },
   { fg: "text.muted", on: SHELL_BACKGROUNDS, min: TEXT, use: "text" },
@@ -72,6 +79,27 @@ const PAIRS: { fg: string; on: string[]; min: number; use: string }[] = [
     on: ["bg.raised"],
     min: TEXT,
     use: "notes in the Rules page's popovers and panels (BORG-412 §14)",
+  },
+  {
+    fg: "text.primary",
+    on: ["bg.accent-selected", "bg.accent-subtle"],
+    min: TEXT,
+    use: "the landing page's pressed app chip and its production card (site-landing.md §15)",
+    themes: ["dark"],
+  },
+  {
+    fg: "text.muted",
+    on: ["bg.accent-selected"],
+    min: TEXT,
+    use: "a pressed app chip's kind (site-landing.md §5.3)",
+    themes: ["dark"],
+  },
+  {
+    fg: "accent.default",
+    on: ["bg.accent-subtle"],
+    min: TEXT,
+    use: "the landing page's production card (site-landing.md §15)",
+    themes: ["dark"],
   },
   {
     fg: "text.on-accent",
@@ -209,7 +237,7 @@ describe.each(themes)("contrast in the %s theme", (name) => {
   const { values } = theme(name);
   const colour = (path: string) => String(values.get(`color.${path}`));
 
-  for (const pair of PAIRS) {
+  for (const pair of PAIRS.filter((p) => p.themes?.includes(name) ?? true)) {
     for (const bg of pair.on) {
       it(`${pair.fg} on ${bg} (${pair.use}) is at least ${String(pair.min)}:1`, () => {
         const ratio = contrast(colour(pair.fg), colour(bg));

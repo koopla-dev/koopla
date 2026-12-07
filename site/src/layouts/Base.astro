@@ -1,0 +1,55 @@
+---
+// Every page's frame: <head>, the skip link, the header and the footer
+// (ADR-0027 §3; spec §2).
+import tokens from "@koopla/design/tokens.json" with { type: "json" };
+import geist400 from "@fontsource/geist/files/geist-latin-400-normal.woff2?url";
+import geist600 from "@fontsource/geist/files/geist-latin-600-normal.woff2?url";
+import mono400 from "@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2?url";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import "../styles/index.css";
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+// The Latin files the first screen uses: the h1, the paragraph and the
+// install command (ADR-0027 §4).
+const preload = [geist600, geist400, mono400];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content={tokens.color.bg.canvas.$value} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {preload.map((href) => (
+      <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />
+    ))}
+  </head>
+  <body class="bg-bg-canvas font-sans text-text-primary antialiased">
+    <a
+      href="#main"
+      class="focus-ring sr-only rounded-8 bg-bg-raised px-14 py-9 text-14 text-text-primary focus:not-sr-only focus:fixed focus:top-16 focus:left-16 focus:z-10"
+    >
+      Skip to content
+    </a>
+    <div class="overflow-x-clip">
+      <Header />
+      <main id="main" tabindex="-1" class="focus:outline-none">
+        <slot />
+      </main>
+      <Footer />
+    </div>
+    <script>
+      import "../scripts/site.ts";
+    </script>
+  </body>
+</html>

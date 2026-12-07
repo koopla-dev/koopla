@@ -1,0 +1,93 @@
+---
+// The hub graph (Main.dc.html .wire; spec §5): one aria-hidden drawing of
+// wires and the hub, and eight chips you can press to trace an app's wires
+// (trace.ts). Shown from 1024 px; below that, "Works with" says the same in
+// text (spec §5.4).
+import Logo from "../Logo.astro";
+import { APPS, PILLS, VIEW, hint, position, wires } from "./graph.ts";
+
+const paths = wires();
+---
+
+<div data-trace class="max-lg:hidden">
+  <div
+    data-loops
+    class="graph-host relative mx-auto mt-72 max-w-page motion-safe:animate-rise-graph"
+  >
+    <svg
+      viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
+      aria-hidden="true"
+      class="absolute inset-0 size-full overflow-visible"
+    >
+      {paths.map((wire) => (
+        <path
+          d={wire.d}
+          fill="none"
+          stroke-width="1.5"
+          class="stroke-border-wire"
+        />
+      ))}
+      {paths.map((wire) => (
+        <path
+          d={wire.d}
+          data-wire={wire.app}
+          class="wire-flow motion-loop"
+          style={`--dur: ${wire.duration}; --delay: ${wire.delay}`}
+        />
+      ))}
+    </svg>
+    <div aria-hidden="true" class="graph-hub graph-centre">
+      <div class="motion-loop absolute inset-0 rounded-hub-node border border-accent-default motion-safe:animate-ring motion-reduce:hidden"></div>
+      <div class="motion-loop absolute inset-0 rounded-hub-node border border-accent-default motion-safe:animate-ring-late motion-reduce:hidden"></div>
+      <div class="graph-hub-inner motion-loop absolute inset-0 flex flex-col items-center justify-center rounded-hub-node border border-border-hover bg-bg-raised motion-safe:animate-glow">
+        <Logo class="graph-hub-logo" />
+        <span class="graph-hub-name font-semibold tracking--10">
+          koopla hub
+        </span>
+        <span class="graph-hub-pills flex flex-col items-center">
+          {PILLS.map((pill) => (
+            <span
+              class="graph-hub-pill motion-loop rounded-pill border font-mono whitespace-nowrap"
+              style={`--delay: ${pill.delay}`}
+            >
+              {pill.label}
+            </span>
+          ))}
+        </span>
+      </div>
+    </div>
+    <div role="group" aria-label="Example apps on a hub">
+      {APPS.map((app) => {
+        const at = position(app);
+        return (
+          <button
+            type="button"
+            data-app={app.id}
+            aria-pressed="false"
+            disabled
+            class="group graph-chip focus-ring flex cursor-pointer items-center border border-border-control bg-bg-raised text-left text-text-primary disabled:cursor-default aria-pressed:border-accent-default aria-pressed:bg-bg-accent-selected"
+            style={`--x: ${at.x}; --y: ${at.y}`}
+          >
+            <span class="graph-chip-dot flex-none rounded-circle bg-accent-default" />
+            <span class="graph-chip-gap flex min-w-0 flex-col">
+              <span class="graph-chip-name font-semibold group-data-dim:text-text-subtle">
+                {app.name}
+              </span>{" "}
+              <span class="graph-chip-kind font-mono text-text-muted group-data-dim:text-text-subtle">
+                {app.kind}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  </div>
+  <p
+    data-trace-hint
+    aria-live="polite"
+    hidden
+    class="mt-18 text-center font-mono text-13 text-text-subtle"
+  >
+    {hint(undefined)}
+  </p>
+</div>

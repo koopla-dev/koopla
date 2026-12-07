@@ -1,0 +1,13 @@
+/* Tailwind, then the design tokens, which remove Tailwind's own scales
+ * (ADR-0002 §4), then the site's theme layer (ADR-0027 §4). */
+@import "tailwindcss";
+@import "@koopla/design/tailwind.css";
+@import "./theme.css";
+
+/* Geist and Geist Mono at the weights the pages use, bundled with the build:
+ * the site never calls a font service (ADR-0027 §4, §6). */
+@import "@fontsource/geist/400.css";
+@import "@fontsource/geist/500.css";
+@import "@fontsource/geist/600.css";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/500.css";

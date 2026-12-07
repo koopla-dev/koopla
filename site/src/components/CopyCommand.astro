@@ -1,0 +1,99 @@
+---
+// A command with a Copy button (spec §4.1, §10). The command is selectable
+// text; the button copies `copy`, which may differ from what's shown (the
+// docker command shows on two lines, three below 760 px, and copies as
+// one). Without JS the button stays hidden, and its divider with it
+// (copy.ts). Below 380 px the docker command fills the width, so Copy
+// moves under it, divided by a top border.
+interface Props {
+  /**
+   * The lines shown, joined with a shell continuation. A line's parts are
+   * joined with a space, or put on lines of their own below 760 px.
+   */
+  lines: readonly (readonly string[])[];
+  /** What Copy puts on the clipboard. */
+  copy: string;
+  /** The button's accessible name, which never changes. */
+  label: string;
+  /** hero: the install command; inline: the Open source section's. */
+  size: "hero" | "inline";
+}
+const { lines, copy, label, size } = Astro.props;
+/**
+ * A shell continuation. Below 760 px the docker command takes three lines
+ * in 13 px with a two-space indent, so Copy still fits on its right at
+ * 390 px (spec §10).
+ */
+const WIDE = " \\\n    ";
+const NARROW = " \\\n  ";
+type Piece = { text: string; only?: "narrow" | "wide" };
+const breakBetween = (wide: string): Piece[] => [
+  { text: NARROW, only: "narrow" },
+  { text: wide, only: "wide" },
+];
+const pieces: Piece[] = lines.flatMap((parts, i) => [
+  ...(i > 0 ? breakBetween(WIDE) : []),
+  ...parts.flatMap((text, j) => [
+    ...(j > 0 ? breakBetween(" ") : []),
+    { text },
+  ]),
+]);
+const hero = size === "hero";
+---
+
+<div
+  data-copy-box
+  class:list={[
+    "inline-flex max-w-full flex-wrap items-stretch rounded-12 border font-mono text-left",
+    hero
+      ? "border-border-control bg-bg-raised text-15"
+      : "border-border-default bg-bg-surface text-14 max-md:text-13 max-sm:flex-col",
+  ]}
+>
+  <span
+    class:list={[
+      "flex min-w-0 items-baseline gap-12 pr-6",
+      hero ? "py-13 pl-18" : "py-14 pl-18",
+    ]}
+  >
+    <span aria-hidden="true" class="flex-none text-accent-default select-none">
+      $
+    </span>
+    <code
+      data-copy-source
+      class="min-w-0 whitespace-pre-wrap text-text-primary"
+    >
+      {pieces.map((p) =>
+        p.only === undefined ? (
+          p.text
+        ) : (
+          <span class={p.only === "narrow" ? "md:hidden" : "max-md:hidden"}>
+            {p.text}
+          </span>
+        ),
+      )}
+    </code>
+  </span>
+  <button
+    type="button"
+    data-copy={copy}
+    aria-label={label}
+    hidden
+    class:list={[
+      "group focus-ring flex min-h-target flex-none cursor-pointer items-center self-stretch rounded-12 pr-16 pl-6 text-12 text-text-subtle hover:text-text-primary",
+      !hero &&
+        "max-sm:rounded-t-none max-sm:border-t max-sm:border-border-control max-sm:pl-18",
+    ]}
+  >
+    <span
+      data-copy-label
+      class:list={[
+        "fade-colour min-w-copy-label border-l border-border-control pl-12 text-left group-data-copied:text-accent-default group-data-failed:text-status-warning",
+        !hero && "max-sm:border-l-0 max-sm:pl-0",
+      ]}
+    >
+      Copy
+    </span>
+  </button>
+  <span data-copy-status role="status" class="sr-only"></span>
+</div>

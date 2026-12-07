@@ -312,7 +312,7 @@ dashboard/src/
 
 - **Component sizes**, named by role in Tailwind's per-property size namespaces (`--width-*`, `--height-*`, `--size-*`, `--max-height-*`): `--width-sidebar: 220px`, `--width-search: 210px`, `--width-palette: 560px`, `--height-control: 30px`, `--size-hub-tile: 30px`, `--size-dot: 8px`, `--max-height-palette-results: 360px`. That gives `w-sidebar`, `h-control` and `size-dot`. A size is named once and reused, so Overview's Pause button and the banner's Retry share `h-control`. Sizes are not added to `tokens.json`: ADR-0002's test covers spacing, not widths, and a component's size is the component's decision.
 - **`--spacing-0: 0px`**, the one step that isn't on the canvas, for resets such as `min-w-0` and `inset-0`. Without it those classes produce nothing.
-- **Keyframes** from the canvas (`beat`, `spin`, `rise` and the rest), as `@keyframes` with `--animate-*` variables built from the motion tokens. They move into `@koopla/design` when the website needs them too.
+- **Keyframes** from the canvas (`beat`, `spin`, `rise` and the rest), as `@keyframes` with `--animate-*` variables built from the motion tokens. They stay here: the website's boards define keyframes with the same names but other values, so the site keeps its own ([ADR-0027 §4](0027-site-package-astro-tokens-demo-and-lighthouse.md#4-tokens-and-styles)).
 - **Compositions** of tokens that differ by theme, such as the palette's backdrop: `base.black` at `opacity.AA` in dark and `opacity.30` in light, written with `light-dark()` over token variables.
 - `:root { color-scheme: light dark }`, `[data-theme="light"] { color-scheme: light }` and `[data-theme="dark"] { color-scheme: dark }` (§8).
 

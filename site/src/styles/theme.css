@@ -1,0 +1,421 @@
+/* The site's theme layer (ADR-0027 §4): what the pages need that is not a
+ * canvas token, in one reviewed file. Each entry names the Main artboard
+ * (Main.dc.html) or the section of design/specs/site-landing.md it comes
+ * from. Everything else comes from @koopla/design/tailwind.css. */
+
+@theme {
+  /* Resets such as inset-0 and m-0. The one step not on the canvas. */
+  --spacing-0: 0px;
+
+  /* Breakpoints: the docker command's Copy beside it from sm, stacked
+   * below md, the graph from lg, the workflow's two panels side by side
+   * from xl (spec §3.1, §5.4, §7, §10). */
+  --breakpoint-sm: 380px;
+  --breakpoint-md: 760px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1200px;
+
+  /* Widths (Main.dc.html). */
+  --max-width-page: 1200px; /* header, sections and footer */
+  --max-width-hero-title: 1000px; /* the h1 */
+  --max-width-hero-text: 640px; /* the hero's paragraph */
+  --max-width-title: 760px; /* "One manifest. One rule. …" */
+  --max-width-title-wide: 820px; /* "Prototype with an agent. …", the closing h2 */
+  --max-width-lead: 620px; /* the workflow's paragraph */
+  --max-width-closing: 520px; /* the closing paragraph */
+  --min-width-copy-label: 48px; /* the Copy label's column */
+  --min-height-target: 44px; /* spec §4.1: the Copy button's height */
+  --size-traffic: 11px; /* the terminal's three dots */
+  --size-icon-box: 40px; /* the How cards' icon boxes */
+  --width-cursor: 9px; /* the terminal cursor, spec §7.2 */
+  --height-cursor: 18px;
+  --aspect-graph: 1200 / 420; /* .wire */
+  --grid-template-columns-header: minmax(0, 1fr) auto minmax(0, 1fr); /* .hdr */
+  --grid-template-columns-freeze: minmax(0, 1fr) auto minmax(0, 1fr); /* AI TO EXPLORE cards */
+
+  /* Animations from the board, with its own timings (spec §12). Each is used
+   * only under motion-safe. Main's rise moves 16 px, the dashboard's 8 px,
+   * so the site keeps its own keyframes (ADR-0027 §4). */
+  --animate-rise-pill: rise 0.7s backwards;
+  --animate-rise-title: rise 0.8s 0.08s backwards;
+  --animate-rise-text: rise 0.8s 0.16s backwards;
+  --animate-rise-actions: rise 0.8s 0.24s backwards;
+  --animate-rise-graph: rise 1s 0.35s backwards;
+  --animate-ring: ring 3s ease-out infinite;
+  --animate-ring-late: ring 3s 1.5s ease-out infinite;
+  --animate-glow: glow 3s ease-in-out infinite;
+  --animate-ticker: ticker 50s linear infinite;
+  --animate-blink: blink 1s steps(1) infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* Main's flow: the dash travels one dash period along the wire. */
+@keyframes flow {
+  to {
+    stroke-dashoffset: -226;
+  }
+}
+
+@keyframes ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes glow {
+  50% {
+    box-shadow: var(--shadow-glow);
+  }
+}
+
+@keyframes lit {
+  0%,
+  34%,
+  100% {
+    border-color: var(--color-bg-toggle-off);
+    color: var(--color-text-subtle);
+    background-color: transparent;
+  }
+  8%,
+  22% {
+    border-color: var(--color-accent-default);
+    color: var(--color-text-primary);
+    background-color: color-mix(
+      in srgb,
+      var(--color-accent-default) var(--opacity-14),
+      transparent
+    );
+  }
+}
+
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Entrances start from the hidden state; the resting style is the visible
+ * one, so the HTML is the final state (ADR-0027 §5). */
+@keyframes type {
+  from {
+    max-width: 0;
+  }
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Dark only: the canvas has no light site (ADR-0027 §4). */
+:root {
+  color-scheme: dark;
+}
+
+/* The canvas never sets a line height, so its text uses the browser's
+ * default, normal, as in the dashboard. */
+@layer base {
+  html,
+  :host {
+    line-height: normal;
+  }
+}
+
+/* The focus ring (spec §14): an outline, so it survives forced colours. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: 2px;
+  }
+}
+
+/* The board's link colours, as the base for links in running text and
+ * the footer's (spec §3.3). */
+@utility link-accent {
+  color: var(--color-accent-default);
+  &:hover {
+    color: var(--color-accent-hover);
+  }
+}
+
+/* Main's .btn: lifts 1 px on hover and presses on click, under
+ * no-preference only (spec §12). */
+@utility btn-lift {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      transform var(--duration-150) ease,
+      filter var(--duration-200),
+      border-color var(--duration-200),
+      color var(--duration-200);
+    &:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.1);
+    }
+    &:active {
+      transform: translateY(1px) scale(0.98);
+    }
+  }
+}
+
+/* Main's .lift: the How and Works with cards rise 4 px on hover. */
+@utility lift {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      transform var(--duration-350) var(--ease-out),
+      border-color var(--duration-350),
+      background-color var(--duration-350);
+    &:hover {
+      transform: translateY(-4px);
+      border-color: var(--color-border-hover);
+      background-color: var(--color-bg-lift);
+    }
+  }
+}
+
+/* Nav links and tabs fade their colour on hover (Main.dc.html .nav, .tab). */
+@utility fade-colour {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      color var(--duration-200),
+      background-color var(--duration-200);
+  }
+}
+
+/* The hero's grid: 56 px squares in base.white at opacity.09, fading out
+ * from the top centre (Main.dc.html #top). */
+@utility hero-grid {
+  inset: -90px 0 0 0;
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--color-base-white) var(--opacity-09), transparent)
+        1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-base-white) var(--opacity-09), transparent)
+        1px,
+      transparent 1px
+    );
+  background-size: 56px 56px;
+  mask-image: radial-gradient(
+    ellipse 70% 60% at 50% 20%,
+    #000 20%,
+    transparent 75%
+  );
+}
+
+/* The ticker's edge fade (Main.dc.html), decoration only (spec §13). */
+@utility ticker-fade {
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 12%,
+    #000 88%,
+    transparent
+  );
+}
+
+/* ---- The hub graph (Main.dc.html .wire; spec §5) ---- */
+
+/* Sizes in cqw of the drawing, with floors so text stays readable at
+ * 1024 px, where 1cqw is 9.6 px (spec §5.4). */
+@utility graph-host {
+  container-type: inline-size;
+  aspect-ratio: var(--aspect-graph);
+}
+/* The hub, in the middle of the drawing. */
+@utility graph-centre {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+}
+@utility graph-hub {
+  width: 15cqw;
+  aspect-ratio: 1;
+}
+@utility graph-hub-inner {
+  gap: 0.6cqw;
+}
+@utility graph-hub-logo {
+  width: 3.4cqw;
+  height: 2.4cqw;
+}
+@utility graph-hub-name {
+  font-size: max(13px, 1.35cqw);
+}
+@utility graph-hub-pills {
+  gap: 0.35cqw;
+  margin-top: 0.4cqw;
+}
+@utility graph-hub-pill {
+  font-size: max(11px, 0.85cqw);
+  padding: 0.2cqw 0.7cqw;
+  border-color: var(--color-bg-toggle-off);
+  color: var(--color-text-subtle);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lit 2.7s var(--delay, 0s) ease-in-out infinite;
+  }
+}
+
+/* An app chip, placed by its centre: the style attribute sets --x and --y. */
+@utility graph-chip {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+  width: 15cqw;
+  gap: 1cqw;
+  padding: 1cqw 1.2cqw;
+  border-radius: 1cqw;
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      border-color var(--duration-250),
+      background-color var(--duration-250),
+      color var(--duration-300),
+      scale var(--duration-300) var(--ease-out);
+    &:hover:enabled {
+      scale: 1.05;
+    }
+  }
+}
+@utility graph-chip-dot {
+  width: 0.7cqw;
+  height: 0.7cqw;
+  box-shadow: 0 0 0 0.35cqw
+    color-mix(
+      in srgb,
+      var(--color-accent-default) var(--opacity-22),
+      transparent
+    );
+  /* A dimmed chip's dot: border.hover, no halo (spec §5.3). */
+  .group[data-dim] & {
+    background-color: var(--color-border-hover);
+    box-shadow: none;
+  }
+}
+@utility graph-chip-gap {
+  gap: 0.2cqw;
+}
+@utility graph-chip-name {
+  font-size: max(13px, 1.25cqw);
+}
+@utility graph-chip-kind {
+  font-size: max(12px, 0.95cqw);
+}
+
+/* A wire's moving dot (Main.dc.html): --dur and --delay come from the
+ * graph's data. Not drawn under reduced motion (spec §12). */
+@utility wire-flow {
+  display: none;
+  fill: none;
+  stroke: var(--color-accent-default);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 6 220;
+  @media (prefers-reduced-motion: no-preference) {
+    display: inline;
+    animation: flow var(--dur) linear var(--delay) infinite;
+    transition: opacity var(--duration-350);
+  }
+  /* The traced app's wire runs at 1.1 s, the others fade (spec §5.2). */
+  &[data-active] {
+    --dur: 1.1s;
+  }
+  &[data-dim] {
+    opacity: var(--opacity-08);
+  }
+}
+
+/* ---- The terminal (spec §7) ---- */
+
+/* A line shows at its --delay; under reduced motion it rests shown. */
+@utility term-show {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: show var(--duration-200) var(--delay) backwards;
+  }
+}
+
+/* A typed command: --chars characters in --type, from --type-delay. */
+@utility term-type {
+  display: inline-block;
+  vertical-align: bottom;
+  overflow: hidden;
+  white-space: pre;
+  max-width: calc(var(--chars) * 1ch);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: type var(--type) steps(var(--chars), end) var(--type-delay)
+      backwards;
+  }
+}
+
+@utility term-cursor {
+  width: var(--width-cursor);
+  height: var(--height-cursor);
+  vertical-align: middle;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: var(--animate-blink);
+  }
+}
+
+/* ---- Code panels (spec §7.5, §7.6) ---- */
+
+/* Decorative line numbers: a CSS counter with empty alternative text, so
+ * screen readers, copying and contrast checks skip them (spec §7.6). */
+@utility code-lines {
+  counter-reset: line;
+}
+@utility code-line {
+  counter-increment: line;
+  &::before {
+    content: counter(line);
+    content: counter(line) / "";
+    display: inline-block;
+    flex: none;
+    width: 18px;
+    margin-right: 18px;
+    text-align: right;
+    color: var(--color-text-disabled);
+  }
+  /* Lines rise in, 30 ms apart, when their tab is selected (spec §7.5). */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-rise] & {
+      animation: rise 0.35s calc(var(--i) * 30ms) backwards;
+    }
+  }
+}
+
+/* ---- Pausing (spec §6, §12) ---- */
+
+/* The pause control freezes every loop where it is; motion.ts also pauses
+ * loops that are off screen. The cursor stops, shown. */
+@utility motion-loop {
+  [data-motion="paused"] &,
+  [data-offscreen] & {
+    animation-play-state: paused;
+  }
+}
+@layer utilities {
+  [data-motion="paused"] .term-cursor {
+    animation: none;
+  }
+}

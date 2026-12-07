@@ -4,6 +4,7 @@ packages:
   - sdk-js
   - cli
   - dashboard
+  - site
   - examples/*
   - e2e
   - release

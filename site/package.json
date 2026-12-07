@@ -1,0 +1,40 @@
+{
+  "name": "@koopla/site",
+  "version": "0.0.0",
+  "description": "koopla.dev: the Koopla website and docs, a static Astro build (ADR-0027).",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
+    "test": "vitest run --dir test --exclude '**/output.test.ts'",
+    "test:dist": "vitest run test/output.test.ts",
+    "lighthouse": "lhci autorun",
+    "e2e": "node e2e/run.ts"
+  },
+  "dependencies": {
+    "@fontsource/geist": "5.3.1",
+    "@fontsource/geist-mono": "5.3.1",
+    "@koopla/design": "workspace:*",
+    "@koopla/spec": "workspace:*"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@lhci/cli": "0.16.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "24.19.4",
+    "astro": "7.4.14",
+    "axe-core": "4.14.1",
+    "jsdom": "31.0.1",
+    "playwright-core": "1.65.2",
+    "shiki": "4.6.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

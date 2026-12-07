@@ -22,14 +22,16 @@ On Windows, use WSL.
 | ------------------ | ------------------------------------------------------------------------------------------------- |
 | `make`             | `install`, `build`, `test` and `conformance`: builds and tests all                                |
 | `make install`     | `pnpm install --frozen-lockfile`                                                                  |
-| `make build`       | `tsc -b`, the dashboard build, `go build`, the hub with it embedded                               |
+| `make build`       | `tsc -b`, the dashboard and site builds, `go build`, the hub with the dashboard embedded          |
 | `make test`        | Unit tests for every package, without conformance                                                 |
 | `make conformance` | The conformance suites, which run against `spec/fixtures`                                         |
 | `make e2e`         | The quickstart and MCP apps end to end, on the hub, the CLI and the examples (ADR-0018, ADR-0025) |
 | `make readme-demo` | Captures the README's demo from a real run and redraws its images. Not run in CI                  |
-| `make lint`        | golangci-lint, `tsc -b`, ESLint, Prettier, shellcheck and `check-todos.sh`                        |
+| `make site`        | Builds koopla.dev into `site/dist/` and checks the built pages (ADR-0027)                         |
+| `make lighthouse`  | `make site`, then Lighthouse CI on `site/dist/`. Needs Google Chrome                              |
+| `make lint`        | golangci-lint, `tsc -b`, `astro check`, ESLint, Prettier, shellcheck and `check-todos.sh`         |
 | `make fmt`         | Rewrites Go, TS and other files in their canonical format                                         |
-| `make check`       | `lint`, `make` and `e2e`: everything CI enforces. Run it before you push.                         |
+| `make check`       | `lint`, `make`, `e2e` and `lighthouse`: everything CI enforces. Run it before you push.           |
 | `make clean`       | Removes build outputs                                                                             |
 | `make dist`        | Every release artefact in `dist/`, for `KOOPLA_VERSION` (ADR-0029 §4)                             |
 | `make smoke`       | Installs and runs every artefact in `dist/` on this machine (ADR-0029 §8)                         |
@@ -58,7 +60,7 @@ Every `//nolint` and `eslint-disable` comment names a specific rule and gives a 
 - Never push to `main`. Every change goes through a PR.
 - Start the PR title with the issue key, for example `BORG-123: Add the app registry`.
 - Keep PRs small: one capability or one design artboard each.
-- The `ci` check must be green. It passes only when `lint`, `test`, `conformance` and `build` all pass.
+- The `ci` check must be green. It passes only when every other job in `.github/workflows/ci.yml` passes.
 - PRs are squash-merged, and the branch is deleted on merge.
 - UI PRs include screenshots next to the matching artboard and name any deviation with a reason.
 - Every PR body ends with a `## Changelog` section, which the release notes are drafted from ([ADR-0029 §11](docs/adr/0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md#11-release-notes)). Write `none` when users won't notice the change. Otherwise write a fenced `yaml` list of changes, each with a `kind` (`added`, `changed`, `deprecated`, `removed`, `fixed` or `security`), an `area` (`hub`, `cli`, `sdk` or `spec`) and one line of `text`. A breaking change adds `breaking: true` and a `migrate` line that says how to move. Leave out `pr`: the drafter adds it. Write `text` for someone who uses Koopla, not for a reviewer: what they can do now or what behaves differently, in one line of about 90 characters or fewer, with no full stop. Name commands, flags and files in backticks, and quote a `text` that starts with one.

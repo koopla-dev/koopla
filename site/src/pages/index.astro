@@ -1,0 +1,21 @@
+---
+// The koopla.dev landing page (BORG-415): the Main artboard, to
+// design/specs/site-landing.md.
+import Agents from "../components/landing/Agents.astro";
+import { HERO_TEXT, TITLE } from "../components/landing/copy.ts";
+import Hero from "../components/landing/Hero.astro";
+import How from "../components/landing/How.astro";
+import OpenSource from "../components/landing/OpenSource.astro";
+import Start from "../components/landing/Start.astro";
+import Workflow from "../components/landing/Workflow.astro";
+import Base from "../layouts/Base.astro";
+---
+
+<Base title={TITLE} description={HERO_TEXT}>
+  <Hero />
+  <Workflow />
+  <How />
+  <Agents />
+  <OpenSource />
+  <Start />
+</Base>

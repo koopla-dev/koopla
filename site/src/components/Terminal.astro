@@ -1,0 +1,87 @@
+---
+// The workflow terminal (Main.dc.html; spec §7.1 to §7.4). The HTML holds
+// the whole session; CSS types it line by line from the delays computed
+// here, and replay.ts holds it until it's half in view and restarts it on
+// Replay. Reduced motion and no animation get the session at rest.
+import { SESSION, SESSION_TITLE } from "../snippets/session.ts";
+import { timeline } from "../snippets/timing.ts";
+import { ROLE_CLASS } from "./roles.ts";
+
+const { lines, cursor } = timeline(SESSION);
+const ms = (n: number) => `${String(n)}ms`;
+---
+
+<div
+  data-terminal
+  data-loops
+  class="flex min-w-0 flex-col overflow-hidden rounded-18 border border-border-default bg-bg-surface"
+>
+  <div class="flex items-center gap-8 border-b border-border-row px-16 py-14">
+    <span
+      aria-hidden="true"
+      class="size-traffic rounded-circle bg-bg-toggle-off"
+    ></span>
+    <span
+      aria-hidden="true"
+      class="size-traffic rounded-circle bg-bg-toggle-off"
+    ></span>
+    <span
+      aria-hidden="true"
+      class="size-traffic rounded-circle bg-bg-toggle-off"
+    ></span>
+    <span class="flex-1 text-center font-mono text-12 text-text-subtle">
+      {SESSION_TITLE}
+    </span>
+    <button
+      type="button"
+      data-replay
+      hidden
+      aria-label="Replay the terminal session"
+      class="btn-lift focus-ring cursor-pointer rounded-8 border border-border-control px-10 py-5 font-mono text-12 text-text-muted hover:border-border-hover hover:text-text-primary motion-reduce:hidden"
+    >
+      <span aria-hidden="true">↻</span> Replay
+    </button>
+  </div>
+  <div
+    role="region"
+    aria-label="Terminal session"
+    tabindex="0"
+    class="focus-ring flex-1 overflow-x-auto px-24 py-22 font-mono text-13 leading-190 md:text-14"
+  >
+    {lines.map(({ line, delay, type }) =>
+      line.kind === "command" ? (
+        <div
+          class:list={["term-show whitespace-nowrap", line.gap && "mt-10"]}
+          style={`--delay: ${ms(delay)}`}
+        >
+          <span class="whitespace-pre text-accent-default">$ </span>
+          <span
+            class="term-type text-text-primary"
+            style={`--chars: ${String(line.text.length)}; --type: ${ms(type?.duration ?? 0)}; --type-delay: ${ms(type?.delay ?? 0)}`}
+          >
+            {line.text}
+          </span>
+        </div>
+      ) : (
+        <div
+          class:list={["term-show whitespace-nowrap", line.gap && "mt-10"]}
+          style={`--delay: ${ms(delay)}`}
+        >
+          {line.spans.map((span) => (
+            <span class:list={["whitespace-pre", ROLE_CLASS[span.role]]}>
+              {span.text}
+            </span>
+          ))}
+        </div>
+      ),
+    )}
+    <div
+      aria-hidden="true"
+      class="term-show mt-10 whitespace-nowrap"
+      style={`--delay: ${ms(cursor)}`}
+    >
+      <span class="whitespace-pre text-accent-default">$ </span>
+      <span class="term-cursor motion-loop inline-block bg-text-primary"></span>
+    </div>
+  </div>
+</div>

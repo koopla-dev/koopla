@@ -1,0 +1,46 @@
+---
+// The board's link buttons (Main.dc.html .btn): primary is the accent
+// fill, outline has a border.control edge, ghost has neither.
+import type { HTMLAttributes } from "astro/types";
+
+type Variant = "primary" | "outline" | "ghost";
+/** s: the header's; m: the hero's; l: the closing section's. */
+type Size = "s" | "m" | "l";
+
+interface Props extends HTMLAttributes<"a"> {
+  href: string;
+  variant: Variant;
+  size: Size;
+}
+const { href, variant, size, class: className, ...rest } = Astro.props;
+
+const look: Record<Variant, string> = {
+  primary: "bg-accent-default font-semibold text-text-on-accent",
+  outline: "border border-border-control text-text-primary",
+  ghost: "text-text-primary",
+};
+const box: Record<Size, string> = {
+  s: "rounded-10 py-9 text-14",
+  m: "rounded-12 py-13 text-15",
+  l: "rounded-12 py-14 text-15",
+};
+const padding: Record<Variant, Record<Size, string>> = {
+  primary: { s: "px-16", m: "px-22", l: "px-24" },
+  outline: { s: "px-14", m: "px-18", l: "px-22" },
+  ghost: { s: "px-14", m: "px-18", l: "px-18" },
+};
+---
+
+<a
+  href={href}
+  class:list={[
+    "btn-lift focus-ring flex items-center gap-8",
+    look[variant],
+    box[size],
+    padding[variant][size],
+    className,
+  ]}
+  {...rest}
+>
+  <slot />
+</a>
