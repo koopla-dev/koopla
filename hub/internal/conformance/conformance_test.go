@@ -1,8 +1,7 @@
 // Package conformance runs the hub against the shared fixtures in spec/fixtures
-// (ADR-0004 §5). Until the hub has its own code for a kind, the spec checker
-// stands in for it, marked with the issue that replaces it: compat cases
-// compare through spec/compat until BORG-408's publish step does
-// (ADR-0020 §7).
+// (ADR-0004 §5). Compat cases go through the hub's publish step: the rules
+// are stored as the active set, the two versions published, and the app's
+// check read back from the API (ADR-0022 §12).
 //
 // Calls and action payloads go through the hub's own code (ADR-0009 §9):
 // responses through the JSON-RPC adapter's real Send, and payloads through
@@ -41,6 +40,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 	"github.com/koopla-dev/koopla/spec/callsig"
+	"github.com/koopla-dev/koopla/spec/compat"
 	"github.com/koopla-dev/koopla/spec/conformance"
 	"github.com/koopla-dev/koopla/spec/validate"
 )
@@ -54,9 +54,7 @@ func TestHub(t *testing.T) {
 		Manifest: hub.publish,
 		Call:     receiveCall(checker.Call),
 		Payload:  checkPayload(hub.publishEvent),
-		// TODO(BORG-408): compare in the hub's publish step, which pauses
-		// the rules a new version breaks (ADR-0020 §8).
-		Compare: checker.Compare,
+		Compare:  hub.compare,
 		Event: func(doc []byte) error {
 			_, err := domain.ParseEventMessage(doc)
 			return err
@@ -284,8 +282,78 @@ func mustJSON(s string) json.RawMessage {
 	return b
 }
 
+// compare stores rules as the active set, publishes before and then after,
+// and returns the report the publish step stored, as GET
+// /api/v1/apps/{app}/check sends it. The rules are stored without the
+// plan's check, since their other apps aren't on the hub.
+func (h hubs) compare(before, after []byte, rules [][]byte) (compat.Report, error) {
+	var report compat.Report
+	err := h.withStore(func(ctx context.Context, store *sqlite.Store, api http.Handler, token string) error {
+		m, err := domain.ParseManifest(before)
+		if err != nil {
+			return fmt.Errorf("before: %w", err)
+		}
+		set := domain.RuleSetRecord{Revision: 1, AppliedAt: time.Now().UTC(), AppliedBy: "tok_conformance"}
+		for i, doc := range rules {
+			r, err := domain.ParseRule(fmt.Sprintf("rules/%d.yaml", i), doc)
+			if err != nil {
+				return fmt.Errorf("rule %d: %w", i, err)
+			}
+			set.Rules = append(set.Rules, r.RuleRecord)
+		}
+		if err := store.Update(ctx, func(tx core.Tx) error { return tx.AddRuleSet(ctx, set) }); err != nil {
+			return err
+		}
+		for _, doc := range [][]byte{before, after} {
+			if rec := serve(ctx, api, token, http.MethodPost, "/api/v1/manifests", doc); rec.Code != http.StatusCreated {
+				return fmt.Errorf("publish: %d %s", rec.Code, rec.Body)
+			}
+		}
+		rec := serve(ctx, api, token, http.MethodGet, "/api/v1/apps/"+string(m.App)+"/check", nil)
+		if rec.Code != http.StatusOK {
+			return fmt.Errorf("GET check: %d %s", rec.Code, rec.Body)
+		}
+		report, err = checkReport(rec.Body.Bytes())
+		return err
+	})
+	return report, err
+}
+
+// checkReport turns an AppCheck body back into the report it sends.
+func checkReport(body []byte) (compat.Report, error) {
+	var check struct {
+		Report struct {
+			Findings []struct {
+				Code   compat.Code   `json:"code"`
+				Effect compat.Effect `json:"effect"`
+				At     string        `json:"at"`
+				Path   []string      `json:"path"`
+				Reason string        `json:"reason"`
+				Rules  []compat.Use  `json:"rules"`
+			} `json:"findings"`
+		} `json:"report"`
+	}
+	if err := json.Unmarshal(body, &check); err != nil {
+		return compat.Report{}, fmt.Errorf("decode the check: %w", err)
+	}
+	var out compat.Report
+	for _, f := range check.Report.Findings {
+		out.Findings = append(out.Findings, compat.Finding{
+			Code: f.Code, Effect: f.Effect, At: f.At, Path: f.Path, Reason: f.Reason, Rules: f.Rules,
+		})
+	}
+	return out, nil
+}
+
 // with runs fn against a hub on a fresh store, with its operator token.
-func (h hubs) with(fn func(ctx context.Context, api http.Handler, token string) error) (err error) {
+func (h hubs) with(fn func(ctx context.Context, api http.Handler, token string) error) error {
+	return h.withStore(func(ctx context.Context, _ *sqlite.Store, api http.Handler, token string) error {
+		return fn(ctx, api, token)
+	})
+}
+
+// withStore is with, and hands fn the store too.
+func (h hubs) withStore(fn func(ctx context.Context, store *sqlite.Store, api http.Handler, token string) error) (err error) {
 	dir, err := os.MkdirTemp(h.dir, "hub-")
 	if err != nil {
 		return err
@@ -303,16 +371,16 @@ func (h hubs) with(fn func(ctx context.Context, api http.Handler, token string) 
 	now := func() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 	feed := core.NewFeed()
 	log := slog.New(slog.DiscardHandler)
-	access := core.NewAccess(store, feed, now, rand.Reader)
+	access := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{})
 	token, _, err := access.EnsureOperator(ctx)
 	if err != nil {
 		return err
 	}
 	api := httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, now, rand.Reader, func() {}),
+		Registry: core.NewRegistry(store, feed, now, rand.Reader, core.Hooks{}),
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, func() {}, func(domain.EventID) {}),
-		Rules:    core.NewRules(store, feed, now, rand.Reader),
+		Rules:    core.NewRules(store, feed, now, rand.Reader, core.Hooks{}),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, now, log),
 		Name:     "conformance",
@@ -320,7 +388,7 @@ func (h hubs) with(fn func(ctx context.Context, api http.Handler, token string) 
 		Log:      log,
 	})
 
-	return fn(ctx, api, token)
+	return fn(ctx, store, api, token)
 }
 
 // readBack GETs the published version and requires the document back,
