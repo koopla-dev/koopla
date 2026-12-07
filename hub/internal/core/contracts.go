@@ -60,18 +60,7 @@ func (c *Contracts) Check(ctx context.Context, who domain.Principal, doc []byte)
 		default:
 			same = &stored
 		}
-		revision, err := tx.RuleSetRevision(ctx)
-		if err != nil || revision == 0 {
-			return err
-		}
-		if set = c.ruleSets.lookup(revision); set != nil {
-			return nil
-		}
-		active, err := tx.ActiveRuleSet(ctx)
-		if err != nil {
-			return err
-		}
-		set, err = c.ruleSets.compile(active)
+		set, err = activeSet(ctx, tx, c.ruleSets)
 		return err
 	})
 	if err != nil {

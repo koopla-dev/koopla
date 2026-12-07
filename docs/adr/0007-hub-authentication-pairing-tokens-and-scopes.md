@@ -385,7 +385,7 @@ CREATE TABLE pairing_codes (
 ) STRICT;
 ```
 
-- **`migrations/0012_ci_tokens.sql`** ([ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens)) rebuilds `tokens` with SQLite's table-rebuild steps, because SQLite can't alter a `CHECK`: `kind` also accepts `ci`, and `CHECK ((kind IN ('app', 'ci')) = (app IS NOT NULL))`. It rebuilds `pairing_codes` in the same transaction, since its `token` column references `tokens`, and every row is kept.
+- **`migrations/0013_ci_tokens.sql`** ([ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens)) rebuilds `tokens` with SQLite's table-rebuild steps, because SQLite can't alter a `CHECK`: `kind` also accepts `ci`, and `CHECK ((kind IN ('app', 'ci')) = (app IS NOT NULL))`. It rebuilds `pairing_codes` in the same transaction, since its `token` column references `tokens`, and every row is kept.
 
 - **`transport/httpapi`**:
   - `New` takes the `Access` alongside the `Registry`.

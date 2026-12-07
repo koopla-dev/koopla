@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"github.com/koopla-dev/koopla/spec/compat"
-	"github.com/koopla-dev/koopla/spec/validate"
 )
 
 // ContractCheck is what publishing a manifest would do, decided without
@@ -27,7 +26,7 @@ type ContractCheck struct {
 	NextVersion Version
 	// Using counts the active rules whose on or call names the app.
 	Using  int
-	Report compat.Report
+	Report CompatReport
 	// Rules are the rules some finding of Report names, sorted by id.
 	Rules []RuleUse
 }
@@ -59,22 +58,18 @@ type RuleUse struct {
 // CheckContract decides what publishing m would do. live is the app's
 // current manifest and same the stored manifest with m's version, each nil
 // when there is none. rules is the active rule set; those that name m's app
-// at either end are compared (ADR-0020 §5). It is the one decision the check
-// endpoint and the publish step share (ADR-0021 §1). Pure.
+// at either end are compared (ADR-0020 §5). The report is CompareContracts',
+// the comparison the publish step makes before it pauses Report.Affected()
+// (ADR-0022 §3), so a check and a publish agree on it (ADR-0021 §1). Pure.
 //
 // The contract of same and m is compared without transport, whose URL a
 // deploy sets: equal is PublishUnchanged, different is PublishConflict.
 func CheckContract(m Manifest, live, same *ManifestRecord, rules []Rule) (ContractCheck, error) {
 	out := ContractCheck{App: m.App, Version: m.Version, Live: live, Publish: PublishNew}
-	var using []compat.Rule
+	var using []Rule
 	for _, r := range rules {
 		if r.Uses(m.App) {
-			using = append(using, compat.Rule{
-				ID:   string(r.ID),
-				On:   compat.Ref{App: string(r.On.App), Name: r.On.Event},
-				Call: compat.Ref{App: string(r.Call.App), Name: r.Call.Action},
-				Map:  r.Map,
-			})
+			using = append(using, r)
 		}
 	}
 	out.Using = len(using)
@@ -92,15 +87,15 @@ func CheckContract(m Manifest, live, same *ManifestRecord, rules []Rule) (Contra
 		return out, nil
 	}
 
-	before, err := validate.Manifest(live.Document)
+	before, err := NewContract(live.Manifest)
 	if err != nil {
 		return ContractCheck{}, fmt.Errorf("check the contract: the live manifest: %w", err)
 	}
-	after, err := validate.Manifest(m.Document)
+	after, err := NewContract(m)
 	if err != nil {
 		return ContractCheck{}, fmt.Errorf("check the contract: %w", err)
 	}
-	report, err := compat.Compare(before, after, using)
+	report, err := CompareContracts(before, after, using)
 	if err != nil {
 		return ContractCheck{}, fmt.Errorf("check the contract: %w", err)
 	}

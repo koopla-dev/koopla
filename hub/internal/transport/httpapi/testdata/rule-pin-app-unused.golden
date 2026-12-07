@@ -1,0 +1,12 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/pin-app-unused",
+  "title": "The rule doesn't use this app",
+  "status": 422,
+  "detail": "invoice-on-order neither waits for an event of budget nor calls it, so it can't be pinned to it.",
+  "code": "pin_app_unused",
+  "app": "budget",
+  "rule": "invoice-on-order"
+}

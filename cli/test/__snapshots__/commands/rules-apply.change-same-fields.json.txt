@@ -24,7 +24,8 @@
       "to": "invoicer@1.0.0",
       "changes": [],
       "last_ran_at": "2026-12-06T14:58:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     }
   ],
   "warnings": [],

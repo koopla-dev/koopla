@@ -37,6 +37,7 @@ import {
 import { FakeHub } from "./fake-hub.ts";
 import {
   boardEvents,
+  brokenContract,
   eightApps,
   emptyHub,
   longChips,
@@ -1149,6 +1150,12 @@ async function eventsPages(browser: Browser): Promise<number> {
       await at(`/events?event=${board.ids.unmatched}`, "events-unmatched");
       await at("/events?app=budget&status=problems", "events-budget-problems");
 
+      note("\n### A paused rule (ADR-0022)");
+      await at(
+        `/events?status=paused&event=${board.ids.paused}`,
+        "events-paused-rule",
+      );
+
       note("\n### Paused");
       await visit(page, `${fake.base}/events`);
       await page.getByRole("button", { name: "Live, pause" }).click();
@@ -1283,6 +1290,13 @@ async function eventsPages(browser: Browser): Promise<number> {
       await page.waitForTimeout(400);
       await shot(page, `overview-event-stream-paused-${theme}`, "full");
       bad += await axe(page, `overview paused ${theme}`);
+      fake.events = board;
+      fake.apps = brokenContract(now);
+      // A failing contract ranks first, so budget is the panel's pick.
+      await at("/", "overview-contract", true, [
+        "✕ Contract v3.1.0 has 4 breaking changes",
+      ]);
+      fake.apps = eightApps(now);
       fake.events = noEvents(now);
       await at("/", "overview-event-stream-empty", true);
       fake.apps = sixtyApps(now);

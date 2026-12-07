@@ -30,3 +30,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0019](0019-audit-log-hash-chain-verify-export-and-webhook.md)           | The audit log: entries, the hash chain, `koopla audit verify`, the CSV export and the webhook stream | Accepted |
 | [0020](0020-compatibility-checker-findings-and-rule-use.md)              | The compatibility checker: `spec/compat`, findings, what rules use and the compat fixtures           | Accepted |
 | [0021](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md)      | koopla test: the check endpoint, CI tokens, exit codes and `--format github`                         | Accepted |
+| [0022](0022-auto-pause-paused-queue-and-pinning.md)                      | Auto-pause, the paused queue and pinning rules to a contract version                                 | Accepted |

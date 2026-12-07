@@ -43,7 +43,8 @@
         }
       ],
       "last_ran_at": "2026-12-06T14:51:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     }
   ],
   "warnings": [],

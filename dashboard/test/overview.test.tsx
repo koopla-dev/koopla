@@ -1,10 +1,12 @@
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import type { App } from "@koopla/spec/types";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { anApp, iso, MIN, NOW, someTraffic, trafficOf } from "./data.js";
 import {
   event,
   eventId,
+  pausedDelivery,
   retryingDelivery,
   schemaMismatch,
 } from "./events-data.js";
@@ -247,6 +249,225 @@ describe("Overview with 9+ apps (spec §2b)", () => {
   });
 });
 
+/** budget's v3.1.0 has 4 breaking changes from v3.0.2 and pauses rules. */
+function breaking(
+  paused: string[] = ["expenses-to-budget", "invoice-to-budget"],
+  breakingChanges = 4,
+): Pick<App, "contract"> {
+  return {
+    contract: {
+      version: "3.1.0",
+      against: "3.0.2",
+      breaking: breakingChanges,
+      paused,
+    },
+  };
+}
+
+describe("a failing contract (ADR-0022 §10)", () => {
+  /** The canvas's 8 apps with budget's contract pausing rules too. */
+  function eightBreaking(paused?: string[], changes?: number) {
+    const { apps, traffic } = eight();
+    return {
+      apps: apps.map((a) =>
+        a.app === "budget" ? { ...a, ...breaking(paused, changes) } : a,
+      ),
+      traffic,
+    };
+  }
+
+  it("ranks the app first and says what broke, as on the board", async () => {
+    await renderDashboard({ ...eightBreaking(), tokens: [] });
+    const budget = chips().getByRole("button", {
+      name: "budget, contract failing, 2 rules paused",
+    });
+    expect(budget.textContent).toBe("budget contract failing");
+    // Contract failing is rank 0: above crm, which is offline.
+    expect(budget.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "budget" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("✕ Contract v3.1.0 has 4 breaking changes"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Compared with v3.0.2. 2 rules are paused until it is fixed.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Review the 4 changes in the Audit log →" })
+        .getAttribute("href"),
+    ).toBe("/audit?app=budget");
+  });
+
+  it("counts it in Needs attention", async () => {
+    await renderDashboard({ ...eightBreaking(), tokens: [] });
+    expect(
+      screen.getByRole("link", {
+        name: "Needs attention: 2, 1 contract breaking, 1 app offline. Show them",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("says 1 rule is paused and 1 breaking change", async () => {
+    await renderDashboard({
+      ...eightBreaking(["invoice-to-budget"], 1),
+      tokens: [],
+    });
+    expect(
+      chips().getByRole("button", {
+        name: "budget, contract failing, 1 rule paused",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("✕ Contract v3.1.0 has 1 breaking change"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Compared with v3.0.2. 1 rule is paused until it is fixed.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", {
+        name: "Review the change in the Audit log →",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("isn't a failing contract once no rule is paused", async () => {
+    const { apps, traffic } = eight();
+    await renderDashboard({
+      apps: apps.map((a) =>
+        a.app === "budget" ? { ...a, ...breaking([], 2) } : a,
+      ),
+      traffic,
+      tokens: [],
+    });
+    expect(
+      chips().getByRole("button", { name: "budget, 3 failing calls" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Contract v3\.1\.0/)).toBeNull();
+  });
+
+  it("shows it as soon as the apps topic is invalidated", async () => {
+    const { apps, traffic } = eight();
+    const { queryClient } = await renderDashboard({
+      apps,
+      traffic,
+      tokens: [],
+    });
+    expect(screen.queryByText(/Contract v3\.1\.0/)).toBeNull();
+    const now = apps.map((a) =>
+      a.app === "budget" ? { ...a, ...breaking() } : a,
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url === "/api/v1/apps"
+          ? Promise.resolve(
+              new Response(JSON.stringify({ apps: now }), {
+                headers: { "Content-Type": "application/json" },
+              }),
+            )
+          : new Promise<Response>(() => undefined),
+      ),
+    );
+    // What the stream's invalidate message for "apps" does (ADR-0008 §6).
+    // The manifests under ["apps"] never answer here, so don't wait for them.
+    act(() => {
+      void queryClient.invalidateQueries({ queryKey: ["apps"] });
+    });
+    // The panel keeps the app it shows (spec §2a); the chip and the card move.
+    expect(
+      await chips().findByRole("button", {
+        name: "budget, contract failing, 2 rules paused",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", {
+        name: "Needs attention: 2, 1 contract breaking, 1 app offline. Show them",
+      }),
+    ).toBeTruthy();
+  });
+
+  describe("with 9+ apps", () => {
+    const groups = ["Finance", "Sales", "Ops"];
+    const apps = (patch: (i: number) => Partial<App> = () => ({})) =>
+      Array.from({ length: 12 }, (_, i) =>
+        anApp(`app-${String(i).padStart(2, "0")}`, {
+          group: groups[i % 3] ?? "Ops",
+          ...patch(i),
+        }),
+      );
+    const needs = () =>
+      within(screen.getByRole("region", { name: "Needs attention" }));
+
+    it("leads Needs attention with the board's row, which opens the Audit log", async () => {
+      await renderDashboard({
+        apps: apps((i) => ({
+          ...(i === 0 && breaking()),
+          ...(i === 4 && {
+            presence: {
+              status: "offline" as const,
+              lastSeenAt: iso(NOW - 3 * MIN),
+            },
+          }),
+        })),
+      });
+      const rows = needs().getAllByRole("link");
+      expect(rows.map((r) => r.textContent)).toEqual([
+        "✕app-00 contract v3.1.0 is breakingFinance · 2 rules pausedReview →",
+        expect.stringContaining("app-04 is offline"),
+      ]);
+      expect(rows[0]?.getAttribute("href")).toBe("/audit?app=app-00");
+      // The cluster says it fails, as the board's "budget failing".
+      expect(
+        screen.getByRole("button", {
+          name: "Finance, 4 apps, 0 calls per minute, 1 failing",
+        }),
+      ).toBeTruthy();
+      expect(screen.getByTitle("app-00 · contract failing")).toBeTruthy();
+    });
+
+    it("reaches Review with the keyboard and opens the Audit log for the app", async () => {
+      const user = userEvent.setup();
+      const { router } = await renderDashboard({
+        apps: apps((i) => (i === 3 ? breaking(["invoice-to-budget"], 1) : {})),
+      });
+      const review = needs().getByRole("link", {
+        name: /^app-03 contract v3\.1\.0 is breaking.*1 rule paused.*Review →$/,
+      });
+      for (let i = 0; i < 80 && document.activeElement !== review; i++)
+        await user.tab();
+      expect(document.activeElement).toBe(review);
+      await user.keyboard("{Enter}");
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/audit");
+      });
+      expect(router.state.location.search).toEqual({ app: "app-03" });
+    });
+
+    it("keeps long ids and many paused rules on one line each", async () => {
+      const long = `field-notes-${"x".repeat(51)}`;
+      const many = Array.from({ length: 212 }, (_, i) => `rule-${String(i)}`);
+      await renderDashboard({
+        apps: [
+          ...apps(),
+          anApp(long, { group: "Finance", ...breaking(many, 1204) }),
+        ],
+      });
+      const title = needs().getByText(`${long} contract v3.1.0 is breaking`);
+      expect(title.className).toContain("truncate");
+      expect(title.getAttribute("title")).toBe(
+        `${long} contract v3.1.0 is breaking`,
+      );
+      expect(needs().getByText("Finance · 212 rules paused")).toBeTruthy();
+    });
+  });
+});
+
 describe("the event panels (spec §8)", () => {
   /** Ten events, the newest a failed one and the one before retrying. */
   function feed() {
@@ -321,6 +542,29 @@ describe("the event panels (spec §8)", () => {
     expect(lines(stream)[0]?.getAttribute("href")).toContain(eventId(10));
     await user.click(within(stream).getByRole("button", { name: "Resume" }));
     expect(lines(stream)[0]?.getAttribute("href")).toContain(eventId(11));
+  });
+
+  it("says a paused rule's call is queued (ADR-0022 §10)", async () => {
+    const hub = feed();
+    hub.events = [
+      ...hub.events,
+      event(11, {
+        app: "invoicer",
+        event: "invoice.created",
+        status: "paused",
+        deliveries: [pausedDelivery()],
+      }),
+    ];
+    await renderDashboard({ ...eight(), tokens: [], api: hub.handle });
+    const stream = screen.getByRole("region", { name: "Event stream" });
+    await waitFor(() => {
+      expect(lines(stream)).toHaveLength(8);
+    });
+    const [first] = lines(stream);
+    expect(spoken(first)).toMatch(
+      /, invoicer\.invoice\.created to budget\.add_row, paused, held until the rule resumes$/,
+    );
+    expect(first?.textContent).toContain("❚❚ paused");
   });
 
   it("says when there are no events yet", async () => {

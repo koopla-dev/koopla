@@ -154,25 +154,25 @@ func TestCheckContract(t *testing.T) {
 			name: "a changed contract under a stored version conflicts",
 			m:    atVersion(t, after, "1.2.0"), live: record(before), same: record(before), rules: rules,
 			publish: domain.PublishConflict, next: "2.0.0", using: 4, findings: 1,
-			uses: []domain.RuleUse{invoiceOnOrder(removed.rules, map[string]string{"currency": "$.currency"})},
+			uses: []domain.RuleUse{invoiceOnOrderUse(removed.rules, map[string]string{"currency": "$.currency"})},
 		},
 		{
 			name: "a breaking change under a new major needs no next version",
 			m:    after, live: record(before), rules: rules,
 			publish: domain.PublishNew, using: 4, findings: 1,
-			uses: []domain.RuleUse{invoiceOnOrder(removed.rules, map[string]string{"currency": "$.currency"})},
+			uses: []domain.RuleUse{invoiceOnOrderUse(removed.rules, map[string]string{"currency": "$.currency"})},
 		},
 		{
 			name: "a breaking change under the same major needs the next one",
 			m:    unbumped, live: record(before), rules: rules,
 			publish: domain.PublishNew, next: "2.0.0", using: 4, findings: 1,
-			uses: []domain.RuleUse{invoiceOnOrder(removed.rules, map[string]string{"currency": "$.currency"})},
+			uses: []domain.RuleUse{invoiceOnOrderUse(removed.rules, map[string]string{"currency": "$.currency"})},
 		},
 		{
 			name: "the next major is the live one's plus one, whatever the version checked",
 			m:    atVersion(t, after, "0.9.0"), live: record(atVersion(t, before, "9.4.1")), rules: rules,
 			publish: domain.PublishNew, next: "10.0.0", using: 4, findings: 1,
-			uses: []domain.RuleUse{invoiceOnOrder(removed.rules, map[string]string{"currency": "$.currency"})},
+			uses: []domain.RuleUse{invoiceOnOrderUse(removed.rules, map[string]string{"currency": "$.currency"})},
 		},
 		{
 			name: "rules that use a removed action as a whole have no entries",
@@ -219,7 +219,7 @@ func TestCheckContract(t *testing.T) {
 	}
 }
 
-func invoiceOnOrder(rules []domain.Rule, entries map[string]string) domain.RuleUse {
+func invoiceOnOrderUse(rules []domain.Rule, entries map[string]string) domain.RuleUse {
 	for _, r := range rules {
 		if r.ID == "invoice-on-order" {
 			return domain.RuleUse{ID: r.ID, On: r.On, Call: r.Call, Entries: entries}

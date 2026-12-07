@@ -1,0 +1,14 @@
+--- stdout
+  Plan for hub.local, main@4f2a91c
+
+  edit  invoice-on-order    adds map.lines, resumes with 12 held events
+  warn  ship-on-paid        stays paused by shop@2.4.1, 4 events held
+        - /map/order  reads id, which order.paid doesn't declare
+        - /map/total  total is a string, and create_shipment wants a number, so this wraps
+  warn  slack-on-paid       stays paused by hand, pinned to slack@1.2.0
+
+  1 to change, 2 stay paused, 8 unchanged
+--- stderr
+(nothing)
+
+[exit 0]

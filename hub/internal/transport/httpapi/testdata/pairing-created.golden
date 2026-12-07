@@ -29,6 +29,6 @@ Content-Type: application/json
   },
   "rules": {
     "using": 0,
-    "broken": []
+    "paused": []
   }
 }

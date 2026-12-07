@@ -37,7 +37,8 @@
         }
       ],
       "last_ran_at": "2026-12-06T14:58:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "notes-to-crm",
@@ -53,7 +54,8 @@
         }
       ],
       "last_ran_at": "2026-12-06T14:51:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "old-weekly-digest",
@@ -61,7 +63,8 @@
       "source": "rules/old-weekly-digest.yaml",
       "changes": [],
       "last_ran_at": "2026-10-26T15:00:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     }
   ],
   "warnings": [],

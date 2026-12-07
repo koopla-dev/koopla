@@ -27,6 +27,16 @@ type appBody struct {
 	Transport   transportBody   `json:"transport"`
 	Presence    presenceBody    `json:"presence"`
 	Current     manifestSummary `json:"current"`
+	// Contract is left out until the app has changed version once.
+	Contract *appContractBody `json:"contract,omitempty"`
+}
+
+// appContractBody is the check of an app's current version (ADR-0022 §9).
+type appContractBody struct {
+	Version  string   `json:"version"`
+	Against  string   `json:"against"`
+	Breaking int      `json:"breaking"`
+	Paused   []string `json:"paused"`
 }
 
 type transportBody struct {
@@ -115,6 +125,22 @@ type plannedRuleBody struct {
 	// rule that never ran.
 	LastRanAt json.RawMessage `json:"lastRanAt,omitempty"`
 	Queued    *int            `json:"queued,omitempty"`
+	Held      *int            `json:"held,omitempty"`
+	// Paused, Resumes and Pinned are sent only when set (ADR-0022 §8).
+	// Problems replace the check for an unchanged paused rule that fails it.
+	Paused   bool           `json:"paused,omitempty"`
+	PausedBy []pausedByBody `json:"pausedBy,omitempty"`
+	Resumes  bool           `json:"resumes,omitempty"`
+	Pinned   []string       `json:"pinned,omitempty"`
+	Problems []problemItem  `json:"problems,omitempty"`
+}
+
+// pausedByBody is one pause that keeps a planned rule paused: a contract
+// one names the app and the version that broke the rule.
+type pausedByBody struct {
+	Cause   string `json:"cause"`
+	App     string `json:"app,omitempty"`
+	Version string `json:"version,omitempty"`
 }
 
 type ruleSetBody struct {
@@ -141,16 +167,29 @@ func rulePlan(p domain.RulePlan, applied bool) rulePlanBody {
 		out.AppliedAt = optionalTimestamp(p.AppliedAt)
 	}
 	for _, r := range p.Rules {
-		body := plannedRuleBody{Rule: string(r.ID), Change: string(r.Change)}
-		if r.Change != domain.RuleRemoved {
+		body := plannedRuleBody{Rule: string(r.ID), Change: string(r.Change), Paused: r.Paused, Resumes: r.Resumes}
+		for _, p := range r.PausedBy {
+			by := pausedByBody{Cause: string(p.Cause)}
+			if p.Cause == domain.PauseContract {
+				by.App, by.Version = string(p.App), p.Broken.String()
+			}
+			body.PausedBy = append(body.PausedBy, by)
+		}
+		switch {
+		case len(r.Problems) > 0:
+			body.Problems = problemItems(r.Problems)
+		case r.Change != domain.RuleRemoved:
 			body.From = r.Check.From.String()
 			body.To = r.Check.To.String()
 			// Empty lists are sent, so only a removed rule lacks them.
 			body.Fields = append([]string{}, r.Check.Fields...)
 			body.Unchecked = append([]string{}, r.Check.Unchecked...)
+			for _, app := range r.Pinned {
+				body.Pinned = append(body.Pinned, string(app))
+			}
 		}
 		if a := r.Activity; a != nil {
-			body.LastRanAt, body.Queued = json.RawMessage("null"), &a.Queued
+			body.LastRanAt, body.Queued, body.Held = json.RawMessage("null"), &a.Queued, &a.Held
 			if !a.LastRanAt.IsZero() {
 				body.LastRanAt = json.RawMessage(`"` + timestamp(a.LastRanAt) + `"`)
 			}
@@ -271,7 +310,7 @@ func app(s core.AppStatus) appBody {
 	if s.Online {
 		presence = "online"
 	}
-	return appBody{
+	out := appBody{
 		App:         string(s.App.ID),
 		Group:       s.Current.Group,
 		FirstSeenAt: timestamp(s.App.FirstSeen),
@@ -279,6 +318,13 @@ func app(s core.AppStatus) appBody {
 		Presence:    presenceBody{Status: presence, LastSeenAt: timestamp(s.App.LastSeen)},
 		Current:     summary(s.Current),
 	}
+	if c := s.Contract; c != nil {
+		out.Contract = &appContractBody{
+			Version: s.Current.Version.String(), Against: c.Against.String(), Breaking: c.Breaking,
+			Paused: ruleIDs(c.Paused),
+		}
+	}
+	return out
 }
 
 func traffic(t domain.Traffic) trafficBody {
@@ -409,21 +455,21 @@ type pairedHub struct {
 
 type appRules struct {
 	Using  int          `json:"using"`
-	Broken []brokenRule `json:"broken"`
+	Paused []pausedRule `json:"paused"`
 }
 
-type brokenRule struct {
+type pausedRule struct {
 	Rule     string        `json:"rule"`
 	On       string        `json:"on"`
 	Call     string        `json:"call"`
-	Problems []problemItem `json:"problems"`
+	Findings []findingBody `json:"findings"`
 }
 
 func pairedResponse(p core.Paired, hubName string) pairedBody {
-	rules := appRules{Using: p.Rules.Using, Broken: make([]brokenRule, len(p.Rules.Broken))}
-	for i, b := range p.Rules.Broken {
-		rules.Broken[i] = brokenRule{
-			Rule: string(b.Rule), On: b.On.String(), Call: b.Call.String(), Problems: problemItems(b.Problems),
+	rules := appRules{Using: p.Rules.Using, Paused: make([]pausedRule, len(p.Rules.Paused))}
+	for i, b := range p.Rules.Paused {
+		rules.Paused[i] = pausedRule{
+			Rule: string(b.Rule), On: b.On.String(), Call: b.Call.String(), Findings: findings(b.Findings),
 		}
 	}
 	return pairedBody{
@@ -455,26 +501,6 @@ type contractCheckBody struct {
 	Rules       []contractCheckRule `json:"rules"`
 }
 
-type compatReportBody struct {
-	Breaking bool                `json:"breaking"`
-	Affected []string            `json:"affected"`
-	Findings []compatFindingBody `json:"findings"`
-}
-
-type compatFindingBody struct {
-	Code   string          `json:"code"`
-	Effect string          `json:"effect"`
-	At     string          `json:"at"`
-	Path   []string        `json:"path"`
-	Reason string          `json:"reason"`
-	Rules  []compatUseBody `json:"rules"`
-}
-
-type compatUseBody struct {
-	Rule   string   `json:"rule"`
-	Fields []string `json:"fields"`
-}
-
 type contractCheckRule struct {
 	Rule string            `json:"rule"`
 	On   string            `json:"on"`
@@ -489,12 +515,8 @@ func contractCheck(c domain.ContractCheck, hubName string) contractCheckBody {
 		Hub:     pairedHub{Name: hubName},
 		Publish: string(c.Publish),
 		Using:   c.Using,
-		Report: compatReportBody{
-			Breaking: c.Report.Breaking(),
-			Affected: c.Report.Affected(),
-			Findings: make([]compatFindingBody, len(c.Report.Findings)),
-		},
-		Rules: make([]contractCheckRule, len(c.Rules)),
+		Report:  compatReport(c.Report),
+		Rules:   make([]contractCheckRule, len(c.Rules)),
 	}
 	if c.Live != nil {
 		live := summary(*c.Live)
@@ -502,16 +524,6 @@ func contractCheck(c domain.ContractCheck, hubName string) contractCheckBody {
 	}
 	if next := c.NextVersion.String(); next != "" {
 		body.NextVersion = &next
-	}
-	for i, f := range c.Report.Findings {
-		uses := make([]compatUseBody, len(f.Rules))
-		for j, u := range f.Rules {
-			uses[j] = compatUseBody{Rule: u.Rule, Fields: append([]string{}, u.Fields...)}
-		}
-		body.Report.Findings[i] = compatFindingBody{
-			Code: string(f.Code), Effect: string(f.Effect), At: f.At,
-			Path: append([]string{}, f.Path...), Reason: f.Reason, Rules: uses,
-		}
 	}
 	for i, r := range c.Rules {
 		body.Rules[i] = contractCheckRule{Rule: string(r.ID), On: r.On.String(), Call: r.Call.String(), Map: r.Entries}

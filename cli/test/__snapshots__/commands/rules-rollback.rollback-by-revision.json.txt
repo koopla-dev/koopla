@@ -35,7 +35,8 @@
         }
       ],
       "last_ran_at": "2026-12-06T14:58:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "notes-to-crm",
@@ -50,14 +51,16 @@
         }
       ],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "notify-on-refund",
       "change": "removed",
       "changes": [],
       "last_ran_at": "2026-12-06T14:57:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     }
   ],
   "warnings": [],

@@ -29,16 +29,24 @@ Content-Type: application/json
   },
   "rules": {
     "using": 1,
-    "broken": [
+    "paused": [
       {
         "rule": "invoice-on-order",
         "on": "shop.order.paid",
         "call": "invoicer.create_invoice",
-        "problems": [
+        "findings": [
           {
-            "code": "action_not_found",
-            "at": "/call",
-            "message": "the app declares no action \"create_invoice\""
+            "code": "action_removed",
+            "effect": "breaking",
+            "at": "/actions/create_invoice",
+            "path": [],
+            "reason": "removed",
+            "rules": [
+              {
+                "rule": "invoice-on-order",
+                "fields": []
+              }
+            ]
           }
         ]
       }

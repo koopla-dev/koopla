@@ -2,6 +2,8 @@ package domain_test
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,15 +96,79 @@ func TestNewContractPublishedAuditEntry(t *testing.T) {
 	t.Parallel()
 	v310, _ := domain.ParseVersion("3.1.0")
 	v302, _ := domain.ParseVersion("3.0.2")
-	e, err := domain.NewContractPublishedAuditEntry(auditID, auditAt, shopApp, "shop", v310, &v302)
+	report := domain.CompatReport{Findings: []domain.CompatFinding{
+		{Code: "field_added", Effect: "safe", At: "/actions/add_row/input", Path: []string{"note"}, Reason: "added"},
+		{Code: "field_removed", Effect: "breaking", At: "/actions/add_row/input", Path: []string{"amount"}, Reason: "removed"},
+	}}
+	e, err := domain.NewContractPublishedAuditEntry(auditID, auditAt, shopApp, "shop", v310, &v302, report)
 	checkEntry(t, "by the app", e, err, wantEntry{
 		Actor: domain.AuditByApp, Token: shopApp.Token, App: "shop", Apps: []domain.AppID{"shop"},
-		Action: domain.AuditContractPublished, Detail: `{"version":"3.1.0","previous":"3.0.2"}`,
+		Action: domain.AuditContractPublished,
+		Detail: `{"version":"3.1.0","previous":"3.0.2","breaking":1,"findings":[{"at":"/actions/add_row/input","path":["amount"],"code":"field_removed","reason":"removed"}]}`,
 	})
-	e, err = domain.NewContractPublishedAuditEntry(auditID, auditAt, operator, "budget", v310, nil)
+	e, err = domain.NewContractPublishedAuditEntry(auditID, auditAt, operator, "budget", v310, nil, domain.CompatReport{})
 	checkEntry(t, "the first, by the operator", e, err, wantEntry{
 		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"budget"},
-		Action: domain.AuditContractPublished, Detail: `{"version":"3.1.0","previous":null}`,
+		Action: domain.AuditContractPublished, Detail: `{"version":"3.1.0","previous":null,"breaking":0,"findings":[]}`,
+	})
+	var many domain.CompatReport
+	for i := range domain.AuditFindings + 5 {
+		many.Findings = append(many.Findings, domain.CompatFinding{
+			Code: "field_removed", Effect: "breaking",
+			At: "/actions/a/input", Path: []string{fmt.Sprint(i)}, Reason: "removed",
+		})
+	}
+	e, err = domain.NewContractPublishedAuditEntry(auditID, auditAt, operator, "budget", v310, &v302, many)
+	if err != nil || !strings.Contains(string(e.Detail), `"breaking":25,`) || strings.Count(string(e.Detail), `"code"`) != domain.AuditFindings {
+		t.Errorf("25 breaking findings: %s, %v; want the count and the first 20", e.Detail, err)
+	}
+}
+
+func TestRulePauseAuditEntries(t *testing.T) {
+	t.Parallel()
+	v2, _ := domain.ParseVersion("2.0.0")
+	v12, _ := domain.ParseVersion("1.2.0")
+	apps := domain.RuleApps{"invoice-on-order": {"shop", "invoicer"}, "receipt-on-paid": {"invoicer"}}
+
+	e, err := domain.NewContractPausedAuditEntry(auditID, auditAt, []domain.RuleID{"receipt-on-paid", "invoice-on-order"}, "invoicer", v2, v12, apps)
+	checkEntry(t, "contract pause", e, err, wantEntry{
+		Actor: domain.AuditByHub, Apps: []domain.AppID{"invoicer", "shop"}, Action: domain.AuditRulePaused,
+		Detail: `{"rules":["invoice-on-order","receipt-on-paid"],"cause":"contract","app":"invoicer","version":"2.0.0","against":"1.2.0"}`,
+	})
+	e, err = domain.NewManualPausedAuditEntry(auditID, auditAt, operator, "invoice-on-order", apps)
+	checkEntry(t, "manual pause", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"invoicer", "shop"}, Action: domain.AuditRulePaused,
+		Detail: `{"rules":["invoice-on-order"],"cause":"manual"}`,
+	})
+	e, err = domain.NewResumedAuditEntry(auditID, auditAt, nil, []domain.RuleID{"invoice-on-order"}, domain.ResumeRestored, 12, apps)
+	checkEntry(t, "restored", e, err, wantEntry{
+		Actor: domain.AuditByHub, Apps: []domain.AppID{"invoicer", "shop"}, Action: domain.AuditRuleResumed,
+		Detail: `{"rules":["invoice-on-order"],"cause":"restored","released":12}`,
+	})
+	e, err = domain.NewResumedAuditEntry(auditID, auditAt, &operator, []domain.RuleID{"receipt-on-paid"}, domain.ResumeManual, 0, apps)
+	checkEntry(t, "manual resume", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"invoicer"}, Action: domain.AuditRuleResumed,
+		Detail: `{"rules":["receipt-on-paid"],"cause":"manual","released":0}`,
+	})
+	pin := domain.RulePin{Rule: "invoice-on-order", App: "invoicer", Version: v12}
+	e, err = domain.NewPinnedAuditEntry(auditID, auditAt, operator, pin, nil, apps)
+	checkEntry(t, "pinned", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"invoicer", "shop"}, Action: domain.AuditRulePinned,
+		Detail: `{"rule":"invoice-on-order","app":"invoicer","version":"1.2.0","previous":null}`,
+	})
+	e, err = domain.NewPinnedAuditEntry(auditID, auditAt, operator, pin, &v2, apps)
+	if err != nil || !strings.HasSuffix(string(e.Detail), `"previous":"2.0.0"}`) {
+		t.Errorf("pinned over a pin: %s, %v", e.Detail, err)
+	}
+	e, err = domain.NewUnpinnedAuditEntry(auditID, auditAt, nil, pin, domain.UnpinCompatible, apps)
+	checkEntry(t, "unpinned by the hub", e, err, wantEntry{
+		Actor: domain.AuditByHub, Apps: []domain.AppID{"invoicer", "shop"}, Action: domain.AuditRuleUnpinned,
+		Detail: `{"rule":"invoice-on-order","app":"invoicer","version":"1.2.0","cause":"compatible"}`,
+	})
+	e, err = domain.NewUnpinnedAuditEntry(auditID, auditAt, &operator, pin, domain.UnpinDeleted, apps)
+	checkEntry(t, "unpinned by the operator", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"invoicer", "shop"}, Action: domain.AuditRuleUnpinned,
+		Detail: `{"rule":"invoice-on-order","app":"invoicer","version":"1.2.0","cause":"deleted"}`,
 	})
 }
 

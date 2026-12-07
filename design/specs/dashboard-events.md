@@ -4,9 +4,9 @@ The Events artboard (`source/Events.dc.html`, `artboards/dashboard/events.png`) 
 
 Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`. Sizes that aren't tokens go in `dashboard/src/styles/theme.css`, each naming this spec or its artboard. Everything else follows the BORG-403 shell spec and the BORG-404 Overview and Apps spec: the Retry style, the 300 ms loading delay, the focus ring, ids instead of display names, and tabular numerals.
 
-**Contract:** ADR-0015. One row is one event with its deliveries, and its `status` is one of `failed`, `retrying`, `pending`, `unmatched` or `delivered` (§2).
+**Contract:** ADR-0015. One row is one event with its deliveries, and its `status` is one of `failed`, `retrying`, `pending`, `paused`, `unmatched` or `delivered` (§2). `paused` and a delivery's `paused` state come from ADR-0022 (BORG-408): the hub holds a call while its rule is paused, unmapped, and runs it when the rule resumes.
 
-**Not in P1, so hidden:** "Replay now", the Overview's Replay button and "Replayed by you" (BORG-410); "View contract" (the Contracts page); "skipped · rule paused" (BORG-408).
+**Not in P1, so hidden:** "Replay now", the Overview's Replay button and "Replayed by you" (BORG-410); "View contract" (the Contracts page).
 
 ---
 
@@ -16,17 +16,19 @@ Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`.
 
 Mono 11.5px, padding `3 8`, radius `6`, 1px border, one line. The glyph is `aria-hidden`. The row's accessible name carries the spoken words.
 
-| Status      | Pill                                        | Spoken                     | Text             | Border                          |
-| ----------- | ------------------------------------------- | -------------------------- | ---------------- | ------------------------------- |
-| `delivered` | "✓ 38 ms"                                   | "delivered in 38 ms"       | `accent.fg`      | `accent.fg` at `opacity.40`     |
-| `retrying`  | "↻ retrying 2/5"                            | "retrying, attempt 2 of 5" | `text.secondary` | `border.hover`                  |
-| `pending`   | "◌ sending", or "◌ queued" (target offline) | "sending" / "queued"       | `text.muted`     | `border.control`                |
-| `unmatched` | "– no rule"                                 | "no rule matched"          | `text.subtle`    | `border.control`                |
-| `failed`    | "✕ failed"                                  | "failed"                   | `status.danger`  | `status.danger` at `opacity.66` |
+| Status      | Pill                                        | Spoken                                | Text             | Border                          |
+| ----------- | ------------------------------------------- | ------------------------------------- | ---------------- | ------------------------------- |
+| `delivered` | "✓ 38 ms"                                   | "delivered in 38 ms"                  | `accent.fg`      | `accent.fg` at `opacity.40`     |
+| `retrying`  | "↻ retrying 2/5"                            | "retrying, attempt 2 of 5"            | `text.secondary` | `border.hover`                  |
+| `pending`   | "◌ sending", or "◌ queued" (target offline) | "sending" / "queued"                  | `text.muted`     | `border.control`                |
+| `paused`    | "❚❚ paused"                                 | "paused, held until the rule resumes" | `text.muted`     | `border.hover`                  |
+| `unmatched` | "– no rule"                                 | "no rule matched"                     | `text.subtle`    | `border.control`                |
+| `failed`    | "✕ failed"                                  | "failed"                              | `status.danger`  | `status.danger` at `opacity.66` |
 
 - **Duration** is the slowest delivery's `last.durationMs`, which is how long the event took to land everywhere: "38 ms", "1.2 s" from 1,000 ms, "12 s" from 10 s.
 - **"2/5"** comes from the first retrying delivery in rule order. It's the attempt being made or waited for (`attempts + 1` while `pending`, `attempts` while `sending`), out of `maxAttempts`.
 - **"queued"** means every pending delivery calls an app that `["apps"]` reports offline (ADR-0015 §2).
+- **"paused"** is an event whose calls wait only on paused rules (ADR-0022). Nothing failed, so it isn't red, and it isn't the board's "skipped": the call runs when the rule resumes. The `border.hover` edge sets it apart from a pending pill.
 - The longest pill, "↻ retrying 2/5", fits the 120px STATUS column. "✕ failed" stays generic in the list, as on the board. The detail and the Overview lines say why.
 
 ### The Overview lines: one per delivery
@@ -38,6 +40,7 @@ Each line ends with the same pill, worded for its own delivery:
 | `delivered`                 | "✓ 64 ms"                                          |
 | retrying                    | "↻ retrying 2/5"                                   |
 | `sending`, or first attempt | "◌ sending", or "◌ queued" when its app is offline |
+| `paused`                    | "❚❚ paused"                                        |
 | `failed`                    | "✕ {why}", from the table below                    |
 
 | `reason` (ADR-0013 §2)                  | why                                                                                                                                                                                                                                                  |
@@ -46,6 +49,7 @@ Each line ends with the same pill, worded for its own delivery:
 | `mapping_error`                         | "map failed"                                                                                                                                                                                                                                         |
 | `expired`                               | "expired"                                                                                                                                                                                                                                            |
 | `outcome_unknown`                       | "outcome unknown"                                                                                                                                                                                                                                    |
+| `rule_removed` (ADR-0022)               | "rule removed"                                                                                                                                                                                                                                       |
 
 Events with no delivery still get one line:
 
@@ -171,11 +175,11 @@ As on the board: the search box, then the status chips. The app and rule filters
 
 **Status chips are toggles:**
 
-- All, Delivered, Retrying and Failed, styled as on the board. Each is a button with `aria-pressed`. Pressed is a `text.primary` fill with `bg.canvas` text. Failed pressed is `status.danger-fill` with `text.on-accent`, which passes in both themes.
+- All, Delivered, Retrying, Paused and Failed, styled as on the board. Each is a button with `aria-pressed`. Pressed is a `text.primary` fill with `bg.canvas` text. Failed pressed is `status.danger-fill` with `text.on-accent`, which passes in both themes. Paused (ADR-0022) sits before Failed, next to Retrying, the other state that is still waiting.
 - **All** is pressed when no other chip is. Pressing it clears the others. Pressing a chip adds it to the set or takes it out.
-- **When Delivered, Retrying and Failed are all pressed,** they reset to All, because pending and unmatched rows would otherwise vanish for no visible reason.
-- **`problems` is Retrying and Failed pressed together.** The deep link `/events?app={id}&status=problems` lands with both pressed. Pressing them both by hand writes `status=problems` too, so the URL matches the Apps page's link.
-- **The URL** holds `problems` or a comma list in this order: `delivered,retrying,failed`. That changes ADR-0015 §11's "one of four values", and this PR updates its line. The API already takes comma lists (§3).
+- **When Delivered, Retrying, Paused and Failed are all pressed,** they reset to All, because pending and unmatched rows would otherwise vanish for no visible reason.
+- **`problems` is Retrying and Failed pressed together.** The deep link `/events?app={id}&status=problems` lands with both pressed. Pressing them both by hand writes `status=problems` too, so the URL matches the Apps page's link. A paused call isn't a problem: nothing failed, and the Overview's Needs attention already names the contract that paused it.
+- **The URL** holds `problems` or a comma list in this order: `delivered,retrying,paused,failed`. That changes ADR-0015 §11's "one of four values", and this PR updates its line. The API already takes comma lists (§3).
 
 ### App and rule filters
 
@@ -209,14 +213,14 @@ Its order follows the board, with the parts it doesn't draw added below the payl
    - for an earlier day, "received Dec 5, 19:03:11"
 2. **Delivery timeline,** with the board's dots and lines. Sub lines are mono 11.5px.
 
-   | Step                         | Title                | Sub line                                                                                                                                              | Dot                                                            |
-   | ---------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-   | Received, valid              | "Received from shop" | "19:03:11.214 · schema ✓"                                                                                                                             | `accent.fg`, filled                                            |
-   | Received, broke its contract | "Received from shop" | "19:03:11.214 · schema ✗ v1.2.0", in `status.danger`                                                                                                  | `status.danger`, filled                                        |
-   | Matched                      | "Matched 2 rules"    | the rule ids, each a filter button                                                                                                                    | `accent.fg`, filled                                            |
-   | Matched none                 | "Matched no rule"    | "No active rule listens for shop.order.paid"                                                                                                          | `text.subtle`, hollow                                          |
-   | Not routed (invalid)         | "Not routed"         | "The payload breaks shop's contract v1.2.0", in `status.danger`, then the event's `problems` as the danger list "Map problems" uses (`path: message`) | `status.danger`, filled                                        |
-   | A call, one per delivery     | `{app}.{action}`     | from the table below                                                                                                                                  | as its pill's colour; hollow while sending, queued or retrying |
+   | Step                         | Title                | Sub line                                                                                                                                              | Dot                                                                    |
+   | ---------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+   | Received, valid              | "Received from shop" | "19:03:11.214 · schema ✓"                                                                                                                             | `accent.fg`, filled                                                    |
+   | Received, broke its contract | "Received from shop" | "19:03:11.214 · schema ✗ v1.2.0", in `status.danger`                                                                                                  | `status.danger`, filled                                                |
+   | Matched                      | "Matched 2 rules"    | the rule ids, each a filter button                                                                                                                    | `accent.fg`, filled                                                    |
+   | Matched none                 | "Matched no rule"    | "No active rule listens for shop.order.paid"                                                                                                          | `text.subtle`, hollow                                                  |
+   | Not routed (invalid)         | "Not routed"         | "The payload breaks shop's contract v1.2.0", in `status.danger`, then the event's `problems` as the danger list "Map problems" uses (`path: message`) | `status.danger`, filled                                                |
+   | A call, one per delivery     | `{app}.{action}`     | from the table below                                                                                                                                  | as its pill's colour; hollow while sending, queued, paused or retrying |
 
    The call step's sub line:
 
@@ -226,18 +230,20 @@ Its order follows the board, with the parts it doesn't draw added below the payl
    | delivered on a later try     | "200 OK in 38 ms · attempt 3 of 5"                                                                               |
    | sending                      | "sending · attempt 1 of 5"                                                                                       |
    | queued                       | "target offline · queued"                                                                                        |
+   | paused (ADR-0022)            | "rule paused · held"                                                                                             |
    | retrying                     | "{last attempt} · retry 2 of 5 at 19:04:02". When the app is offline, "target offline" replaces "{last attempt}" |
    | failed: `not_retryable`      | "{last attempt} · attempt 1 of 5"                                                                                |
    | failed: `attempts_exhausted` | "{last attempt} · gave up after 5 of 5"                                                                          |
    | failed: `mapping_error`      | "the rule's map failed · nothing was sent"                                                                       |
    | failed: `expired`            | "expired after 72 h · 3 of 5 attempts made"                                                                      |
    | failed: `outcome_unknown`    | "no record of attempt 2 · not retried, the action isn't idempotent"                                              |
+   | failed: `rule_removed`       | "rule removed while paused · nothing was sent", or "· 2 of 5 attempts made" when it was tried before the pause   |
 
    "{last attempt}" is one of:
 
    - `ok`: "200 OK in 38 ms"
    - `output_invalid`: "output breaks contract v3.1.0"
-   - `input_invalid`: "input breaks contract v3.1.0 · not sent"
+   - `input_invalid`: "input breaks contract v3.1.0 · not sent", or "input breaks pinned contract v3.0.2 · not sent" when the rule is pinned (ADR-0022 §5)
    - `app_error`: "app error -32001 in 38 ms"
    - `bad_response`: "bad response (HTTP 502) in 38 ms"
    - `timeout`: "timed out after 10 s"
@@ -258,7 +264,11 @@ Its order follows the board, with the parts it doesn't draw added below the payl
    - Long lines scroll sideways inside the box. The box has `tabindex="0"` and is named "Payload, JSON", so a keyboard can scroll it.
 4. **One section per call** (new, because the board stops at the payload). Each is headed by an h3 `{app}.{action}`, 13px, with "rule {rule}" in `text.subtle` beside it.
    - **"Input sent"** is the mapped input as a JSON box with Copy. After a `mapping_error`, it is replaced by "Map problems": a list of `path: message` lines in mono 12px `status.danger`.
-   - **"Attempts"** lists one line per call record, oldest first. For example: "1 · 19:03:11.240 · ✕ output breaks contract v3.1.0", using the "{last attempt}" words above.
+   - **A delivery with no input** (ADR-0022: a paused rule's map hasn't run) shows "Input" over one 12px `text.subtle` line:
+     - paused: "Not mapped yet. The rule's map runs when the rule resumes."
+     - failed (`rule_removed`): "Never mapped. Nothing was sent."
+     - otherwise, a held call just released: "Not mapped yet. The rule's map runs just before the call."
+   - **"Attempts"** lists one line per call record, oldest first. For example: "1 · 19:03:11.240 · ✕ output breaks contract v3.1.0", using the "{last attempt}" words above. An attempt checked against a pinned version adds " · pinned to v3.0.2" (ADR-0022 §5). After `input_invalid` the line already says "pinned contract", so it isn't added twice.
      - Each line is a disclosure button with `aria-expanded`. The newest attempt starts open.
      - Open, it shows "Response" as a JSON box with Copy, or "No response body" in `text.subtle` for `timeout`, `unreachable`, `refused`, `input_invalid` and `interrupted`. Its `problems` follow as a danger list.
    - **When `calls` is empty** but `attempts` is above 0: "Attempt details were deleted after 7 days."
@@ -346,7 +356,7 @@ Its order follows the board, with the parts it doesn't draw added below the payl
 
 ## 10. Deviations from the artboards (the PR names these)
 
-1. Hidden in P1: "Replay now", Replay, "View contract" and "skipped · rule paused".
+1. Hidden in P1: "Replay now", Replay and "View contract". The board's "skipped · rule paused" reads "rule paused · held", with a "❚❚ paused" pill and a Paused chip, because the hub holds the call and runs it when the rule resumes (ADR-0022).
 2. The status chips are toggles, and `problems` is Retrying and Failed pressed together.
 3. A filter row for app and rule, set from the detail, the deep link and the Apps page. The Apps page's app panel gains "See its events →".
 4. A new-events button, for paused and scrolled-down lists.

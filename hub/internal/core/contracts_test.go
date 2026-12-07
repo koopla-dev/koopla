@@ -174,6 +174,44 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+// TestCheckPredictsThePublish: a check's report is the one the publish step
+// stores and pauses by (ADR-0021 §1, ADR-0022 §3), so koopla test names
+// exactly the rules a deploy pauses.
+func TestCheckPredictsThePublish(t *testing.T) {
+	t.Parallel()
+	h, contracts := newContractsHub(t)
+	ctx := t.Context()
+	doc := invoicerWithoutCurrency("2.0.0")
+
+	checked, err := contracts.Check(ctx, h.invoicer, doc)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if _, err := h.registry.Publish(ctx, h.invoicer, doc); err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+	stored, err := h.registry.Check(ctx, h.operator, "invoicer")
+	if err != nil {
+		t.Fatalf("Registry.Check: %v", err)
+	}
+	if diff := cmp.Diff(stored.Report, checked.Report); diff != "" {
+		t.Errorf("the check's report differs from the publish's (-publish +check):\n%s", diff)
+	}
+	states, err := h.rules.States(ctx, h.operator)
+	if err != nil {
+		t.Fatalf("States: %v", err)
+	}
+	var paused []string
+	for _, s := range states {
+		if s.Paused() {
+			paused = append(paused, string(s.Rule))
+		}
+	}
+	if diff := cmp.Diff(checked.Report.Affected(), paused); diff != "" {
+		t.Errorf("paused rules differ from the check's affected (-check +paused):\n%s", diff)
+	}
+}
+
 // TestCITokenOnlyChecks: a CI token doesn't act for its app, so it can't
 // publish, send heartbeats or events, or read anything else (ADR-0021 §3).
 func TestCITokenOnlyChecks(t *testing.T) {

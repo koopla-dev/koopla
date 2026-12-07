@@ -145,8 +145,9 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	defer func() { err = errors.Join(err, store.Close()) }()
 
 	feed := core.NewFeed()
-	access := core.NewAccess(store, feed, now, rand.Reader)
-	secret, created, err := access.EnsureOperator(ctx)
+	// The setup steps release no deliveries, so this Access needs no hooks.
+	setup := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{})
+	secret, created, err := setup.EnsureOperator(ctx)
 	if err != nil {
 		return err
 	}
@@ -155,7 +156,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 			return err
 		}
 	}
-	callKey, err := access.EnsureCallKey(ctx)
+	callKey, err := setup.EnsureCallKey(ctx)
 	if err != nil {
 		return err
 	}
@@ -208,13 +209,17 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		streaming.Wait()
 	}()
 
+	// Publishing, pairing and changing rules can pause or release
+	// deliveries (ADR-0022): the dispatcher wakes for released ones, and
+	// the activity sends the rows of every moved event.
+	hooks := core.Hooks{Wake: dispatcher.Notify, Changed: activity.Changed}
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
-		Registry:  core.NewRegistry(store, feed, now, rand.Reader, dispatcher.Notify),
-		Access:    access,
+		Registry:  core.NewRegistry(store, feed, now, rand.Reader, hooks),
+		Access:    core.NewAccess(store, feed, now, rand.Reader, hooks),
 		Contracts: core.NewContracts(store),
 		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
-		Rules:     core.NewRules(store, feed, now, rand.Reader),
+		Rules:     core.NewRules(store, feed, now, rand.Reader, hooks),
 		Traffic:   core.NewTraffic(store, now),
 		EventLog:  core.NewEventLog(store, now),
 		Audit:     core.NewAudit(store, feed, now, rand.Reader),
@@ -271,7 +276,7 @@ func reset(ctx context.Context, stderr io.Writer, dbPath string) (err error) {
 	}
 	defer func() { err = errors.Join(err, store.Close()) }()
 
-	secret, err := core.NewAccess(store, core.NewFeed(), now, rand.Reader).ResetOperator(ctx)
+	secret, err := core.NewAccess(store, core.NewFeed(), now, rand.Reader, core.Hooks{}).ResetOperator(ctx)
 	if err != nil {
 		return err
 	}

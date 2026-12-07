@@ -59,6 +59,9 @@ type intake struct {
 	// hold the active revision, set is read instead.
 	compiled *compiledSet
 	set      domain.RuleSetRecord
+	// paused are the rules with a pause, whose matches wait unmapped
+	// (ADR-0022 §6).
+	paused map[domain.RuleID]bool
 }
 
 // Publish takes in one event from app.
@@ -72,6 +75,10 @@ type intake struct {
 // An event that breaks the app's contract is recorded with its problems and
 // matches no rule. Publish then fails with a *domain.InvalidEventError that
 // carries the event's ID.
+//
+// A match of a paused rule is recorded as a paused delivery, without
+// running its map: it is mapped when the rule resumes (ADR-0022 §6). The
+// store keeps it paused even when the pause came after this read.
 func (e *Events) Publish(ctx context.Context, who domain.Principal, app domain.AppID, doc []byte) (EventReceipt, error) {
 	if err := who.Require(domain.ScopeEventsPublish); err != nil {
 		return EventReceipt{}, err
@@ -117,6 +124,10 @@ func (e *Events) Publish(ctx context.Context, who domain.Principal, app domain.A
 	}
 	deliveries := make([]domain.Delivery, len(matched))
 	for i, r := range matched {
+		if in.paused[r.ID] {
+			deliveries[i] = domain.MatchPaused(r, rec, calls[i])
+			continue
+		}
 		if deliveries[i], err = domain.Match(ctx, r, rec, calls[i]); err != nil {
 			return EventReceipt{}, err
 		}
@@ -153,6 +164,14 @@ func (e *Events) read(ctx context.Context, app domain.AppID) (intake, error) {
 		}
 		if in.revision == 0 {
 			return nil
+		}
+		pauses, err := tx.RulePauses(ctx)
+		if err != nil {
+			return err
+		}
+		in.paused = map[domain.RuleID]bool{}
+		for _, p := range pauses {
+			in.paused[p.Rule] = true
 		}
 		if in.compiled = e.ruleSets.lookup(in.revision); in.compiled != nil {
 			return nil

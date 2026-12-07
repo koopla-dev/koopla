@@ -1,0 +1,12 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/manifest-not-found",
+  "title": "Manifest not found",
+  "status": 404,
+  "detail": "invoicer has not published version \"0.9.0\" to this hub.",
+  "code": "manifest_not_found",
+  "app": "invoicer",
+  "version": "0.9.0"
+}

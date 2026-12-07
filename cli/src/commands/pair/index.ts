@@ -2,7 +2,7 @@
 // spec cli-pair). Every check and question comes before the exchange, so a
 // failure or Ctrl-C until then changes no file and leaves the code unspent.
 import { join } from "node:path";
-import type { BrokenRule, Pairing } from "@koopla/spec/types";
+import type { Pairing } from "@koopla/spec/types";
 import {
   t,
   type JsonObject,
@@ -54,6 +54,7 @@ import {
   FileUnwritableError,
   ManifestMissingError,
   refusedManifest,
+  pausedJson,
   RulesIncompatibleError,
   unreadableManifest,
   yamlManifest,
@@ -90,7 +91,8 @@ export type PairResult = Result & {
   readonly rules: {
     readonly using: number;
     readonly compatible: number;
-    readonly broken: readonly JsonObject[];
+    /** The rules the new version paused, as the hub reports them. */
+    readonly paused: readonly JsonObject[];
   };
   readonly token: {
     readonly id: string;
@@ -213,7 +215,7 @@ async function session(ctx: Context<Flags>) {
     app: manifest.app,
     version: manifest.version,
   });
-  const { using, broken } = pairing.rules;
+  const { using, paused } = pairing.rules;
   ui.line("done", "Code accepted", ["single use, now spent"]);
   ui.line(
     "done",
@@ -224,7 +226,7 @@ async function session(ctx: Context<Flags>) {
     manifest.app,
     pairing.manifest.version,
     using,
-    broken.length,
+    paused.length,
   );
   ui.line(rules.ok ? "done" : "failed", rules.text, rules.details);
   ui.blank();
@@ -269,8 +271,8 @@ async function session(ctx: Context<Flags>) {
     },
     rules: {
       using,
-      compatible: using - broken.length,
-      broken: broken.map(brokenJson),
+      compatible: using - paused.length,
+      paused: paused.map(pausedJson),
     },
     token: {
       id: pairing.token.id,
@@ -288,18 +290,19 @@ async function session(ctx: Context<Flags>) {
     dashboard,
   };
 
-  // 9. A broken rule fails the run, after everything above has printed.
+  // 9. A paused rule fails the run, after everything above has printed:
+  // its events are held until someone fixes it (ADR-0022 §9).
   const { commands } = await import("../index.js");
   const registered = (name: string): boolean =>
     commands.some((c) => c.path.join(" ") === name);
-  if (broken.length > 0)
+  if (paused.length > 0)
     return failed(
       result,
       new RulesIncompatibleError(
         manifest.app,
         pairing.manifest.version,
         using,
-        broken,
+        paused,
         registered("rules apply"),
       ),
     );
@@ -396,19 +399,6 @@ async function save(
   if (gitignore.change !== "unchanged")
     await write(GITIGNORE, gitignore.text, 0o644);
   await write(ENV_FILE, env.text, ENV_FILE_MODE);
-}
-
-function brokenJson(rule: BrokenRule): JsonObject {
-  return {
-    rule: rule.rule,
-    on: rule.on,
-    call: rule.call,
-    problems: rule.problems.map((p): JsonValue => ({
-      code: p.code,
-      at: p.at,
-      message: p.message,
-    })),
-  };
 }
 
 function present(value: string | undefined): string | undefined {

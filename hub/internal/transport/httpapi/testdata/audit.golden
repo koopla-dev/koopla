@@ -24,8 +24,8 @@ Content-Type: application/json
           "url": "https://logs.acme.io/…"
         }
       },
-      "prev": "78cdd70357b4b34c4b0f1b93f532a901f59665b8bb7fd7dc60997afa777ce7de",
-      "hash": "3e1499deae8a121521f05f1399bd9ab98a36f43717f12b877360be8f6d5d6162"
+      "prev": "e6206214cb9a7ce035847b928538c2844321e098c4fd881d462a3d6f344120f9",
+      "hash": "539eab054f5e028dce668bceea827a9d9cf67c74d255b93cd3d355b86715242a"
     },
     {
       "seq": 9,
@@ -48,12 +48,12 @@ Content-Type: application/json
           "url": "https://logs.acme.io/…"
         }
       },
-      "prev": "87062bde1c6eb76e78d82650e1e466f2a03bf3265f9336cfdd4b55133b0ea488",
-      "hash": "78cdd70357b4b34c4b0f1b93f532a901f59665b8bb7fd7dc60997afa777ce7de"
+      "prev": "a3e4162dedd3696074cd1e12a1b2b6a015224cf7df74a59dc8ef27bab1b0f082",
+      "hash": "e6206214cb9a7ce035847b928538c2844321e098c4fd881d462a3d6f344120f9"
     },
     {
       "seq": 8,
-      "id": "aud_01M95ZB4YKBZ8VF7NXXYB1K9BS",
+      "id": "aud_01M95ZB4YKM48Z4XEC5STRG000",
       "at": "2026-12-06T15:25:15.091Z",
       "actor": "operator",
       "token": "tok_7c9fa136d4413fa6",
@@ -67,12 +67,12 @@ Content-Type: application/json
         "token": "tok_aae89fc0f03e2959",
         "prefix": "kpl_live_6cc1"
       },
-      "prev": "19a5c48e7d78e257cf13faeccc063bd9c1e05e2f52e48afc07fe5f028bc89a64",
-      "hash": "87062bde1c6eb76e78d82650e1e466f2a03bf3265f9336cfdd4b55133b0ea488"
+      "prev": "5633deb63a0ce8d4fb7914d6950f918271a201ea59a90dd6ffefaa0dc79d0cac",
+      "hash": "a3e4162dedd3696074cd1e12a1b2b6a015224cf7df74a59dc8ef27bab1b0f082"
     },
     {
       "seq": 7,
-      "id": "aud_01M95Z9ABKM48Z4XEC5STRG000",
+      "id": "aud_01M95Z9ABKG0GT38MEWHN3J2Q8",
       "at": "2026-12-06T15:24:15.091Z",
       "actor": "app",
       "token": "tok_aae89fc0f03e2959",
@@ -91,12 +91,12 @@ Content-Type: application/json
           "events:publish"
         ]
       },
-      "prev": "b54fc50e897103af9c5f76b2dcc1a35e9cf9babaff97dcde406b7dcb6b9b4350",
-      "hash": "19a5c48e7d78e257cf13faeccc063bd9c1e05e2f52e48afc07fe5f028bc89a64"
+      "prev": "5e75e9c9245cb8e7d3361394accce2b1bb7ca33f9789ae35954b55cccd4a3c9f",
+      "hash": "5633deb63a0ce8d4fb7914d6950f918271a201ea59a90dd6ffefaa0dc79d0cac"
     },
     {
       "seq": 6,
-      "id": "aud_01M95Z9ABKSEYNZ68CADM4TYQ6",
+      "id": "aud_01M95Z9ABKEQXG0R5G4FDWBRH2",
       "at": "2026-12-06T15:24:15.091Z",
       "actor": "app",
       "token": "tok_aae89fc0f03e2959",
@@ -108,10 +108,12 @@ Content-Type: application/json
       "kind": "contract",
       "detail": {
         "version": "0.1.0",
-        "previous": null
+        "previous": null,
+        "breaking": 0,
+        "findings": []
       },
-      "prev": "dd665ea1859fa7f661a599596da2bbdd5038e49c9795f698df2c26f51c6e11fd",
-      "hash": "b54fc50e897103af9c5f76b2dcc1a35e9cf9babaff97dcde406b7dcb6b9b4350"
+      "prev": "837d3a9791c8d1471ffbdc8631cd4ba343f4cfd92cf68a0ffc9fdd4c4f6e2fde",
+      "hash": "5e75e9c9245cb8e7d3361394accce2b1bb7ca33f9789ae35954b55cccd4a3c9f"
     },
     {
       "seq": 5,
@@ -132,8 +134,8 @@ Content-Type: application/json
         ],
         "expiresAt": "2026-12-06T15:33:15.091Z"
       },
-      "prev": "43248d0c46cb1f4b4ef7778b5e29bac866c1d45f82f5f9ee4044b0807ed8b3c6",
-      "hash": "dd665ea1859fa7f661a599596da2bbdd5038e49c9795f698df2c26f51c6e11fd"
+      "prev": "29b767c1e6f8b066bb7c6887807a05e212f1cd08a6131fc1bb35db047c7c346d",
+      "hash": "837d3a9791c8d1471ffbdc8631cd4ba343f4cfd92cf68a0ffc9fdd4c4f6e2fde"
     },
     {
       "seq": 4,
@@ -159,12 +161,12 @@ Content-Type: application/json
         "removed": [],
         "unchanged": 0
       },
-      "prev": "01d224980fe526444a22592905feab92c29ef1855363af494eed55a7e48cbfad",
-      "hash": "43248d0c46cb1f4b4ef7778b5e29bac866c1d45f82f5f9ee4044b0807ed8b3c6"
+      "prev": "f09f35fff15ee964352eb81f18f80be33d37d793958b7264053d8b562050172b",
+      "hash": "29b767c1e6f8b066bb7c6887807a05e212f1cd08a6131fc1bb35db047c7c346d"
     },
     {
       "seq": 3,
-      "id": "aud_01M95Z3TJKFCQDCXC7ZJY427YB",
+      "id": "aud_01M95Z3TJKVQPR7ZACEP8TF7B3",
       "at": "2026-12-06T15:21:15.091Z",
       "actor": "operator",
       "token": "tok_7c9fa136d4413fa6",
@@ -176,14 +178,16 @@ Content-Type: application/json
       "kind": "contract",
       "detail": {
         "version": "1.2.0",
-        "previous": null
+        "previous": null,
+        "breaking": 0,
+        "findings": []
       },
-      "prev": "5d47a8b26387a51759c58d5c2467f3106ed36f7847f00531e7d6b1fc05aef1c9",
-      "hash": "01d224980fe526444a22592905feab92c29ef1855363af494eed55a7e48cbfad"
+      "prev": "48ca89b491c6a454d625d277757cc161fa705146305a4bf821950e91a8df1756",
+      "hash": "f09f35fff15ee964352eb81f18f80be33d37d793958b7264053d8b562050172b"
     },
     {
       "seq": 2,
-      "id": "aud_01M95Z1ZZKCKPRDE89TV850AV4",
+      "id": "aud_01M95Z1ZZKZ1YCE18NYSZ31RBB",
       "at": "2026-12-06T15:20:15.091Z",
       "actor": "operator",
       "token": "tok_7c9fa136d4413fa6",
@@ -195,10 +199,12 @@ Content-Type: application/json
       "kind": "contract",
       "detail": {
         "version": "4.0.1",
-        "previous": null
+        "previous": null,
+        "breaking": 0,
+        "findings": []
       },
       "prev": "51101478aeac293e823091b64f4341a7e2d25cea2c94ff57a590cc2db8661f3f",
-      "hash": "5d47a8b26387a51759c58d5c2467f3106ed36f7847f00531e7d6b1fc05aef1c9"
+      "hash": "48ca89b491c6a454d625d277757cc161fa705146305a4bf821950e91a8df1756"
     },
     {
       "seq": 1,

@@ -1,7 +1,7 @@
 // A scripted hub for the hub commands' tests (ADR-0016 §9): a fetch that answers by
 // URL, or fails as fetch fails. Every body it answers with is checked against
 // hub-api.schema.json, so the script can't drift from the spec.
-import type { BrokenRule, Pairing, Problem } from "@koopla/spec/types";
+import type { Pairing, PausedRule, Problem } from "@koopla/spec/types";
 import { checkHubAPI } from "@koopla/spec/validate";
 import type { Unreachable } from "../../src/kit/index.js";
 import type { Fetch } from "../../src/router/index.js";
@@ -56,7 +56,7 @@ export function problem(
 export function paired(
   options: {
     readonly using?: number;
-    readonly broken?: readonly BrokenRule[];
+    readonly paused?: readonly PausedRule[];
     readonly name?: string;
     readonly scopes?: readonly string[];
   } = {},
@@ -88,7 +88,7 @@ export function paired(
       hub: { name: options.name ?? "hub.local" },
       rules: {
         using: options.using ?? 0,
-        broken: [...(options.broken ?? [])],
+        paused: [...(options.paused ?? [])],
       },
     };
     return { status: 201, body };

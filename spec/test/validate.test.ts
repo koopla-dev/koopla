@@ -158,13 +158,20 @@ describe("checkHubAPI", () => {
       hub: { name: "hub.local" },
       rules: {
         using: 1,
-        broken: [
+        paused: [
           {
             rule: "invoice-on-order",
             on: "shop.order.paid",
             call: "budget.add_row",
-            problems: [
-              { code: "action_not_found", at: "/call", message: "no" },
+            findings: [
+              {
+                code: "action_removed",
+                effect: "breaking",
+                at: "/actions/add_row",
+                path: [],
+                reason: "removed",
+                rules: [{ rule: "invoice-on-order", fields: [] }],
+              },
             ],
           },
         ],

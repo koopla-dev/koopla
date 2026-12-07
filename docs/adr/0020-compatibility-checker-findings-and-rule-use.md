@@ -315,16 +315,16 @@ Compare func(before, after []byte, rules [][]byte) (compat.Report, error)
 
 **Who runs it** (ADR-0004 §5):
 
-| Package | Compat subject                                                                                 |
-| ------- | ---------------------------------------------------------------------------------------------- |
-| spec    | `Checker().Compare`, which is `compat.Compare`                                                 |
-| hub     | the checker's stand-in, marked `TODO(BORG-408)`. BORG-408's publish step is the hub's own path |
-| SDK     | the form only, through `manifest`                                                              |
-| CLI     | the form only, through `manifest`. The CLI never compares: `koopla test` asks the hub          |
+| Package | Compat subject                                                                                             |
+| ------- | ---------------------------------------------------------------------------------------------------------- |
+| spec    | `Checker().Compare`, which is `compat.Compare`                                                             |
+| hub     | the hub's publish step: the report it stores, read back from `GET /api/v1/apps/{app}/check` (ADR-0022 §12) |
+| SDK     | the form only, through `manifest`                                                                          |
+| CLI     | the form only, through `manifest`. The CLI never compares: `koopla test` asks the hub                      |
 
 ### 8. What later issues do with it
 
-- **BORG-408** calls `Compare` in the shared publish step, inside the transaction, with the previous manifest and the active rules, and pauses `Affected()`. It stores the report beside the version, for the Contracts page. `Access.Pair`'s rules report then comes from the same step (ADR-0016 §4). It switches the hub's subject and decides how a paused rule resumes: re-applying a rule runs §9's check against the current manifest, which is how a person clears a rule that §4's caution paused for nothing.
+- **BORG-408** calls `Compare` in the shared publish step, inside the transaction, with the previous manifest and the active rules, and pauses `Affected()`. It stores the report beside the version, for the Contracts page. `Access.Pair`'s rules report then comes from the same step (ADR-0016 §4). It switches the hub's subject and decides how a paused rule resumes: re-applying a rule runs §9's check against the current manifest, which is how a person clears a rule that §4's caution paused for nothing. [ADR-0022 §4](0022-auto-pause-paused-queue-and-pinning.md#4-how-a-pause-ends) decided otherwise: an unchanged apply stores nothing, so a person resumes a rule with `POST /api/v1/rules/{rule}/resume`, which runs §9's check.
 - **BORG-409** adds `POST /api/v1/manifests/check`, which `koopla test` calls with a `kpl_ci_` token, as [ADR-0021](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md) decides. It exits 1 when `Affected()` isn't empty, and suggests the next major version when `Breaking()` is true. The artboard's "Rules this would break" line is a rule's `Use.Fields` with its map entries' expressions.
 - **BORG-413** reads stored reports. Findings group by `At` into the artboard's tabs, and "breaking only" filters on `Effect`.
 

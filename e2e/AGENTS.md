@@ -1,6 +1,6 @@
 # e2e/: guide for coding agents
 
-`@koopla/e2e`: the quickstart in [`examples/README.md`](../examples/README.md), end to end, on real processes. It starts the hub, pairs both example apps with the `koopla` CLI, applies the rule, starts the apps, pays an order in the shop, checks the invoice and the hub's record of the event, runs `koopla audit verify` on the audit log, which holds each step ([ADR-0019 §12](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#12-tests)), and runs `koopla test` on the invoicer's copy, unchanged and then with a field the rule maps removed ([ADR-0021 §10](../docs/adr/0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#10-build-order-and-tests)). AGPL like the rest of the root's tooling, private and never published. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides it; read §4 before you change a step.
+`@koopla/e2e`: the quickstart in [`examples/README.md`](../examples/README.md), end to end, on real processes. It starts the hub, pairs both example apps with the `koopla` CLI, applies the rule, starts the apps, pays an order in the shop, checks the invoice and the hub's record of the event, runs `koopla audit verify` on the audit log, which holds each step ([ADR-0019 §12](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#12-tests)), and runs `koopla test` on the invoicer's copy, unchanged and then with a field the rule maps removed ([ADR-0021 §10](../docs/adr/0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#10-build-order-and-tests)). AGPL like the rest of the root's tooling, private and never published. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides it; read §4 before you change a step. A second run is BORG-408's "done when": the invoicer ships 2.0.0 without `currency`, the hub pauses the rule and holds two orders' events, and `koopla rules apply` with the fixed rule sends each once ([ADR-0022 §12](../docs/adr/0022-auto-pause-paused-queue-and-pinning.md#12-tests-and-the-done-when)). AGPL like the rest of the root's tooling, private and never published. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides it; read §4 before you change a step.
 
 ## Commands
 
@@ -18,17 +18,19 @@ It has an `e2e` script and no `test` script, so `make test` (`pnpm -r test`) ski
 
 ## Layout
 
-| File                      | Job                                                                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `test/quickstart.test.ts` | The steps, numbered as in ADR-0018 §4, each named after its quickstart step                                                       |
-| `src/run.ts`              | One run: its temporary folder, its processes, the failure report and the clean-up                                                 |
-| `src/child.ts`            | A long-running process in its own group: its output, and SIGTERM then SIGKILL after 5 s                                           |
-| `src/hub.ts`              | Starts `bin/koopla-hub`, reads the operator token from stderr, and the API calls it needs: pairing codes, an event, the audit log |
-| `src/cli.ts`              | Runs the `koopla` bin with `--json`                                                                                               |
-| `src/wait.ts`             | Polls every 100 ms until done, a timeout or a watched process exits                                                               |
-| `src/env.ts`              | A child's environment: the test's own without `KOOPLA_*`, plus the variables given                                                |
-| `src/ports.ts`            | A free loopback port                                                                                                              |
-| `src/paths.ts`            | The repo, the hub binary and the `koopla` bin                                                                                     |
+| File                      | Job                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/quickstart.test.ts` | The steps, numbered as in ADR-0018 §4, each named after its quickstart step                                                                         |
+| `test/auto-pause.test.ts` | A breaking invoicer 2.0.0, run from a copy of `examples/invoicer` in the run's folder: the rule pauses, then resumes on the fix                     |
+| `src/apps.ts`             | The example apps: where each serves calls, pairing one on a copy of its `koopla.json`, starting one and waiting until it answers                    |
+| `src/run.ts`              | One run: its temporary folder, its processes, the failure report and the clean-up                                                                   |
+| `src/child.ts`            | A long-running process in its own group: its output, and SIGTERM then SIGKILL after 5 s                                                             |
+| `src/hub.ts`              | Starts `bin/koopla-hub`, reads the operator token from stderr, and the API calls it needs: pairing codes, an event, the rules' state, the audit log |
+| `src/cli.ts`              | Runs the `koopla` bin with `--json`                                                                                                                 |
+| `src/wait.ts`             | Polls every 100 ms until done, a timeout or a watched process exits                                                                                 |
+| `src/env.ts`              | A child's environment: the test's own without `KOOPLA_*`, plus the variables given                                                                  |
+| `src/ports.ts`            | A free loopback port                                                                                                                                |
+| `src/paths.ts`            | The repo, the hub binary and the `koopla` bin                                                                                                       |
 
 ## Boundaries
 

@@ -15,7 +15,7 @@ BORG-409 builds `koopla test`, which runs the contract check before a deploy, so
 - **[ADR-0006](0006-cli-structure-output-kit-and-errors.md)**: exit codes 0, 1, 2 and 3; `failed(result, …)` for a check that found problems; `--json` is one object on stdout; secrets are never printed. "`koopla test --format github` adds it to the kit as another renderer of the same blocks rather than printing on its own" (§9).
 - **[ADR-0011 §2](0011-js-sdk-public-api.md#2-schemas-types-at-build-time-the-contract-in-kooplajson-parsers-in-code)**: `koopla.json` is the contract. `koopla pair` publishes it and the SDK publishes the same document on every connect.
 - **[ADR-0016](0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md) and [ADR-0017 §2](0017-koopla-rules-apply-rollback-audit-and-last-ran.md#2-the-hub-and-the-operator-token)**: `HubClient`, `candidateOf` for `--hub`, `KOOPLA_HUB` and `.env.local`, `W-PLAIN-HTTP`, and "nothing is asked, no probe" for commands that run in CI.
-- **BORG-408** (in progress, with its own ADR) calls `compat.Compare` in the shared publish step and pauses the affected rules.
+- **[ADR-0022](0022-auto-pause-paused-queue-and-pinning.md) §3** (BORG-408): the shared publish step compares the previous and the new version with `domain.CompareContracts` and every active rule that uses the app, stores that report as the app's check, and pauses the affected rules, each from its own baseline (`domain.HoldChanges`).
 
 **The artboard** shows the session in five parts: a header (`budget@3.1.0  against hub.local · 2 rules use this app`), one step ("Fetching the live contract", then `✓ Comparing with v3.0.2, live on hub.local`), one line per action input, action output and event payload, "Rules this would break" with each rule's map entry, "Two ways to fix it", and a summary (`✕ 4 breaking changes · 2 passed · 0.6s`, `exit code 1`).
 
@@ -36,13 +36,13 @@ sequenceDiagram
   Note over Core: authorise, ParseManifest, authorise the app
   Note over Core: one View: the current manifest, the stored one with doc's version, the active rule set
   Core->>Dom: CheckContract(m, live, same, rules)
-  Dom-->>Core: ContractCheck (compat.Compare inside)
+  Dom-->>Core: ContractCheck (CompareContracts inside)
   Core-->>CLI: 200 ContractCheck
 ```
 
 - **It is the dry run of `POST /api/v1/manifests`,** as `POST /api/v1/rules/plan` is of `PUT /api/v1/rules`. The body is the manifest document, exactly as `POST /api/v1/manifests` takes it. Nothing is stored, no audit entry is written and nothing is published on the `Feed`: a check changes nothing.
 - **A new use case, `core.Contracts`,** holds `Check` and its own compiled rule-set cache, as `Access` and `Rules` have. BORG-413's Contracts page reads stored reports and is the natural next method on it.
-- **The decision is one pure function in `domain`,** so the publish step (BORG-408) and the check reach the same verdict:
+- **The decision is one pure function in `domain`,** whose report is the publish step's own `CompareContracts` (ADR-0022 §3), so the check and a publish reach the same verdict:
 
 ```go
 // CheckContract decides what publishing m would do. live is the app's
@@ -58,7 +58,7 @@ type ContractCheck struct {
 	Publish     PublishOutcome
 	NextVersion string        // "" unless a breaking change needs a major version (§2)
 	Using       int           // active rules whose on or call names the app
-	Report      compat.Report // empty when Live is nil
+	Report      CompatReport  // CompareContracts(live, m, rules); empty when Live is nil
 	Rules       []RuleUse     // every rule a finding lists, sorted by id
 }
 
@@ -80,7 +80,7 @@ type RuleUse struct {
 }
 ```
 
-- **BORG-408 calls `CheckContract`** inside its publish step and pauses `Report.Affected()`. If its version pinning changes which rules a version affects, it changes `CheckContract`, and `koopla test` follows with no CLI change. Whichever of the two PRs merges second rebases onto the other's `CompatReport`, `CompatFinding` and migration number (a mechanical conflict).
+- **The publish step and the check share `CompareContracts`.** `CheckContract` builds both versions' contracts with `NewContract` and calls it with the rules that use the app, exactly as the publish step does with its previous and new version, and `TestCheckPredictsThePublish` holds the check's report and `Affected()` equal to the stored app check and the rules the publish pauses. The publish's decisions use `HoldChanges`' per-baseline compares, so a rule pinned at this app, or already paused by it, is compared from its pin or its last good version there; `koopla test` compares from the live version and still lists such a rule when it uses a changed field, as ADR-0022 §3 says. The publish step's app check is `domain.AppCheck` (the API's `AppCheck`), so `domain.ContractCheck` stays this check's name.
 
 ### 2. What the check answers
 
@@ -126,7 +126,7 @@ type RuleUse struct {
 ```
 
 - **`live`** is ADR-0005's `ManifestSummary` of the app's current manifest, or `null`. With no live manifest there is nothing to compare and no rule can use the app (applying a rule needs both apps' manifests), so `report` is empty and `using` is 0.
-- **`report`** is ADR-0020 §6's JSON form, `compat.Compare(live, m, rules)`, in its order.
+- **`report`** is ADR-0020 §6's JSON form, `CompareContracts(live, m, rules)`, in its order: the same `CompatReport` and `CompatFinding` as the app check of ADR-0022 §9.
 - **`publish`** says what deploying this document would do. The stored manifest with `m`'s version is compared with `m` without `transport`, as canonical JSON: equal is `unchanged`, different is `conflict`, none is `new`. `transport` is left out because its URL comes from the deploy's `KOOPLA_APP_URL` (ADR-0011 §3), which CI can't know. So `conflict` means "the contract changed and the version didn't", which is the mistake this catches.
 - **`nextVersion`** is set when `report.breaking` is true and `m`'s major version isn't above the live one's: the live major plus one, `.0.0`. README §6 requires it. Whether a hub refuses a version that doesn't bump stays BORG-408's policy (ADR-0020 §2).
 - **`rules`** lists every rule that some finding's `rules` names, with `on` and `call` as in rule documents, and `map` holding only the entries that those findings' `fields` name. A rule used as a whole has an empty `map`. That is all the CLI needs for "Rules this would break", and all a CI token learns about rules: the ids, ends and expressions of the rules that use its own app.
@@ -156,7 +156,7 @@ type RuleUse struct {
 - **Making one:** `POST /api/v1/tokens` (operator) with `TokenRequest` `{ "kind": "ci", "app": "budget" }`. `kind` is required and `ci` is its only value today, so another kind of token can come through the same route. An app the hub doesn't have is `404 app_not_found`. The answer is `201` with `CreatedToken`, `{ secret, token }`, like the pairing response. The secret appears only there.
 - **Listing and revoking** are ADR-0007's: `GET /api/v1/tokens` lists app and CI tokens, and the `Token` resource gains `kind` (`app` or `ci`), which is additive. `DELETE /api/v1/tokens/{id}` revokes either. The Settings page lists CI tokens with no change, under their app, with their `kpl_ci_` prefix.
 - **Audit:** creating one appends `token.ci_created` (`{ app, token, prefix }`) in the same `Update`, beside `token.code_created` and `token.operator_created` (ADR-0019).
-- **Storage:** the next migration rebuilds `tokens` (SQLite can't alter a `CHECK`) so `kind` accepts `ci` and `app` is required exactly when `kind` is `app` or `ci`, following SQLite's documented table-rebuild steps.
+- **Storage:** migration `0013_ci_tokens.sql` rebuilds `tokens` (SQLite can't alter a `CHECK`) so `kind` accepts `ci` and `app` is required exactly when `kind` is `app` or `ci`, following SQLite's documented table-rebuild steps.
 - **The dashboard button** to create one is BORG-482 (§9). Until it lands, the docs give the one `curl` with the operator token.
 
 ### 4. The CLI
@@ -354,13 +354,13 @@ jobs:
 
 - **Drift between the code and `koopla.json`.** ADR-0011 §2 and ADR-0014 said `koopla test` would also report when `koopla.json` is behind the code, through `koopla init`'s scan. It is a second signal with its own cost: loading the TypeScript compiler and the app's dependencies in CI. It is BORG-481, blocked by this one, and both ADRs point to it.
 - **A "Create CI token" button** on Settings › Pairing and tokens. It needs a Designer spec, since no artboard has one, and it uses §3's endpoint. It is BORG-482, blocked by this one.
-- **The hub's compat conformance subject** stays the checker's stand-in until BORG-408's publish step switches it (ADR-0020 §7).
+- **The hub's compat conformance subject** is BORG-408's publish step (ADR-0022 §12), which `CheckContract` shares its comparison with.
 
 ### 10. Build order and tests
 
 One PR, this ADR first. Tests first at every step.
 
-1. **`spec/`:** `ContractCheck`, `ContractCheckRule`, `CompatReport` and `CompatFinding` (unless BORG-408 added them), `TokenRequest`, `CreatedToken` and `Token.kind` in `hub-api.schema.json`; README §8's table; the regenerated types.
+1. **`spec/`:** `ContractCheck`, `ContractCheckRule`, `CompatReport` and `CompatFinding` (BORG-408 added them first, and the check reuses them), `TokenRequest`, `CreatedToken` and `Token.kind` in `hub-api.schema.json`; README §8's table; the regenerated types.
 2. **`hub/internal/domain`:** `ScopeContractsCheck`, `TokenCI` and its prefix, `PrincipalCI`, the check's authorisation, and `CheckContract`. Its table tests cover no live manifest, unchanged, a conflict and a transport-only difference (`unchanged`), `nextVersion` with and without a major bump, and `rules` with only the named entries. They also run every `spec/fixtures/compat` case through it, `before` as live and `after` as `m`, and expect the fixture's findings.
 3. **Store and `core`:** the migration, `Contracts.Check` on SQLite (each principal row of §3, a token for another app, a scope-less token before parsing), `Access.CreateToken` with its audit entry, and a CI token refused by `Publish`, `Heartbeat` and event intake.
 4. **`httpapi`:** both routes, golden files, every body checked against the schema.

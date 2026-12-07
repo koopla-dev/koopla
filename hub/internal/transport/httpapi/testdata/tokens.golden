@@ -4,10 +4,10 @@ Content-Type: application/json
 {
   "tokens": [
     {
-      "id": "tok_e48d939f60d90eb5",
+      "id": "tok_5eb6da0e0e522104",
       "kind": "ci",
       "app": "invoicer",
-      "prefix": "kpl_ci_1023",
+      "prefix": "kpl_ci_35e3",
       "scopes": [
         "contracts:check"
       ],
@@ -15,10 +15,10 @@ Content-Type: application/json
       "lastUsedAt": null
     },
     {
-      "id": "tok_18d8d609947c6b82",
+      "id": "tok_b0bd73e6922c0d24",
       "kind": "app",
       "app": "invoicer",
-      "prefix": "kpl_live_a4bd",
+      "prefix": "kpl_live_18d8",
       "scopes": [
         "actions:serve",
         "contracts:publish",

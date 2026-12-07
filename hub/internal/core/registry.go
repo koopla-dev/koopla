@@ -22,17 +22,22 @@ type Registry struct {
 	feed   *Feed
 	now    func() time.Time
 	random randomSource
-	wake   func()
+	hooks  Hooks
+	holds  publishHolds
 }
 
 // NewRegistry returns a registry on store that publishes changes to the app
 // list on feed. now is the hub's clock; it returns UTC truncated to
-// milliseconds. random draws audit entries' ids, as for NewAccess. wake is
-// called after a publish or a heartbeat makes an unreachable app reachable
-// again, so its held deliveries go out (ADR-0013 §5); cmd passes
-// Dispatcher.Notify. It must not block.
-func NewRegistry(store Store, feed *Feed, now func() time.Time, random io.Reader, wake func()) *Registry {
-	return &Registry{store: store, feed: feed, now: now, random: randomSource{random: random}, wake: wake}
+// milliseconds. random draws audit entries' ids, as for NewAccess. hooks'
+// Wake is called after a publish or a heartbeat makes an unreachable app
+// reachable again, so its held deliveries go out (ADR-0013 §5), or a
+// publish resumes a rule (ADR-0022 §4); Changed reports each event whose
+// delivery a publish held or released.
+func NewRegistry(store Store, feed *Feed, now func() time.Time, random io.Reader, hooks Hooks) *Registry {
+	return &Registry{
+		store: store, feed: feed, now: now, random: randomSource{random: random}, hooks: hooks,
+		holds: publishHolds{contracts: newContracts(), ruleSets: &ruleSets{}},
+	}
 }
 
 // Published is the outcome of a publish.
@@ -47,6 +52,18 @@ type AppStatus struct {
 	App     domain.App
 	Current domain.ManifestRecord
 	Online  bool
+	// Contract is set once the app has changed version: the check of its
+	// current version (ADR-0022 §10).
+	Contract *AppContract
+}
+
+// AppContract sums up an app's check: the version its current one was
+// compared with, how many findings are breaking, and the rules its
+// contract pauses now, sorted.
+type AppContract struct {
+	Against  domain.Version
+	Breaking int
+	Paused   []domain.RuleID
 }
 
 // Publish checks a manifest and stores it as a new version of its app. The
@@ -55,6 +72,12 @@ type AppStatus struct {
 // TopicApps after the commit, and when the app was unreachable, it wakes
 // the dispatcher (ADR-0013 §5). A new version is recorded in the audit log
 // as contract.published, and TopicAudit follows (ADR-0019 §2).
+//
+// A publish that changes the app's current version compares it with the
+// previous one, in the same transaction, and pauses the active rules a
+// breaking change affects, resumes those it fixes and ends the pins it
+// makes needless (ADR-0022 §3). TopicRules follows when a pause or a pin
+// changed.
 //
 // who needs contracts:publish, checked before the manifest is parsed. Then
 // it must act for the manifest's app, with actions:serve if it declares
@@ -78,89 +101,123 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 		return Published{}, err
 	}
 	now := r.now()
-	// Update may run its function again, so the id is drawn first.
-	auditID, err := r.random.auditID(now)
+	// Update may run its function again, so the ids' seed is drawn first.
+	ids, err := newAuditIDs(now, r.random.read)
 	if err != nil {
 		return Published{}, err
 	}
 
-	var (
-		out               Published
-		changed, released bool
-	)
+	var step publishStep
 	err = r.store.Update(ctx, func(tx Tx) error {
+		ids.reset()
 		var err error
-		out, changed, released, err = publish(ctx, tx, m, now, who, auditID)
+		step, err = publish(ctx, tx, r.holds, m, now, who, ids)
 		return err
 	})
 	if err != nil {
 		return Published{}, err
 	}
-	if changed {
-		r.feed.Publish(TopicApps)
+	step.notify(r.feed, r.hooks)
+	if step.reachable {
+		r.hooks.wake()
 	}
-	if out.Created {
-		r.feed.Publish(TopicAudit)
+	return step.out, nil
+}
+
+// publishStep is what publish did, for its caller to publish after the
+// commit.
+type publishStep struct {
+	out Published
+	// changed reports whether the app list changed: a new app, a new
+	// record or another current version.
+	changed bool
+	// reachable reports whether the publish made an unreachable app
+	// reachable again.
+	reachable bool
+	// audited reports whether it appended to the audit log.
+	audited bool
+	publishResult
+}
+
+// notify publishes TopicApps, TopicAudit and what the holds changed.
+func (s publishStep) notify(feed *Feed, hooks Hooks) {
+	if s.changed {
+		feed.Publish(TopicApps)
 	}
-	if released {
-		r.wake()
+	if s.audited {
+		feed.Publish(TopicAudit)
 	}
-	return out, nil
+	s.held.notify(feed, hooks)
 }
 
 // publish is the step Publish and Access.Pair share: it stores a parsed
 // manifest as a new version of its app, makes it current and marks the app
-// as seen. changed reports whether the app list changed: a new app, a new
-// record or another current version. The caller publishes TopicApps for it
-// after the commit. released reports whether the app was unreachable, so
-// the caller can wake the dispatcher. A new record is appended to the audit
-// log as who's contract.published, with the id auditID; the caller
-// publishes TopicAudit for it.
-func publish(ctx context.Context, tx Tx, m domain.Manifest, now time.Time, who domain.Principal, auditID domain.AuditID,
-) (out Published, changed, released bool, err error) {
-	var notFound *domain.NotFoundError
+// as seen. Then holds compare it with the previous version and pause,
+// resume and unpin the rules that use the app (ADR-0022 §3). A new record
+// is appended to the audit log as who's contract.published, then the
+// holds' entries, with ids from ids. The caller publishes what the step
+// reports after the commit.
+func publish(ctx context.Context, tx Tx, holds publishHolds, m domain.Manifest, now time.Time, who domain.Principal,
+	ids *auditIDs,
+) (publishStep, error) {
+	var (
+		notFound *domain.NotFoundError
+		step     publishStep
+		prev     *domain.ManifestRecord
+	)
 	app, err := tx.App(ctx, m.App)
 	switch {
 	case err == nil:
-		changed = app.Current.String() != m.Version.String()
+		step.changed = app.Current.String() != m.Version.String()
+		rec, err := tx.Manifest(ctx, m.App, app.Current.String())
+		if err != nil {
+			return publishStep{}, err
+		}
+		prev = &rec
 	case errors.As(err, &notFound):
-		changed = true
+		step.changed = true
 	default:
-		return Published{}, false, false, err
+		return publishStep{}, err
 	}
 
 	stored, err := tx.Manifest(ctx, m.App, m.Version.String())
 	switch {
 	case err == nil:
 		if stored.Digest != m.Digest {
-			return Published{}, false, false, &domain.VersionConflictError{App: m.App, Version: m.Version.String()}
+			return publishStep{}, &domain.VersionConflictError{App: m.App, Version: m.Version.String()}
 		}
-		out = Published{Record: stored}
+		step.out = Published{Record: stored}
 	case errors.As(err, &notFound):
-		out = Published{Record: domain.ManifestRecord{Manifest: m, PublishedAt: now}, Created: true}
-		if err := tx.AddManifest(ctx, out.Record); err != nil {
-			return Published{}, false, false, err
-		}
-		var previous *domain.Version
-		if app.ID != "" {
-			previous = &app.Current
-		}
-		entry, err := domain.NewContractPublishedAuditEntry(auditID, now, who, m.App, m.Version, previous)
-		if err != nil {
-			return Published{}, false, false, err
-		}
-		if err := appendAudit(ctx, tx, entry); err != nil {
-			return Published{}, false, false, err
+		step.out = Published{Record: domain.ManifestRecord{Manifest: m, PublishedAt: now}, Created: true}
+		if err := tx.AddManifest(ctx, step.out.Record); err != nil {
+			return publishStep{}, err
 		}
 	default:
-		return Published{}, false, false, err
+		return publishStep{}, err
 	}
 	// UnreachedAt stays: the new LastSeen makes the app reachable.
 	updated := domain.App{ID: m.App, Current: m.Version, LastSeen: now, UnreachedAt: app.UnreachedAt}
 	if err := tx.PutApp(ctx, updated); err != nil {
-		return Published{}, false, false, err
+		return publishStep{}, err
 	}
-	return out, changed || out.Created, app.Unreachable() && !updated.Unreachable(), nil
+	head, err := tx.AuditHead(ctx)
+	if err != nil {
+		return publishStep{}, err
+	}
+	step.publishResult, err = holds.run(ctx, tx, published{
+		prev: prev, next: step.out.Record, created: step.out.Created, who: who, now: now,
+	}, ids)
+	if err != nil {
+		return publishStep{}, err
+	}
+	after, err := tx.AuditHead(ctx)
+	if err != nil {
+		return publishStep{}, err
+	}
+	step.audited = after.Seq != head.Seq
+	step.changed = step.changed || step.out.Created || step.held.changed
+	step.reachable = app.Unreachable() && !updated.Unreachable()
+	return step, nil
 }
 
 // Heartbeat marks an app as seen. who must act for the app; no scope is
@@ -188,7 +245,7 @@ func (r *Registry) Heartbeat(ctx context.Context, who domain.Principal, id domai
 		return err
 	}
 	if released {
-		r.wake()
+		r.hooks.wake()
 	}
 	return nil
 }
@@ -206,9 +263,13 @@ func (r *Registry) Apps(ctx context.Context, who domain.Principal) ([]AppStatus,
 		if err != nil {
 			return err
 		}
+		pauses, err := tx.RulePauses(ctx)
+		if err != nil {
+			return err
+		}
 		out = make([]AppStatus, 0, len(apps))
 		for _, app := range apps {
-			status, err := appStatus(ctx, tx, app, now)
+			status, err := appStatus(ctx, tx, app, pauses, now)
 			if err != nil {
 				return err
 			}
@@ -235,7 +296,11 @@ func (r *Registry) App(ctx context.Context, who domain.Principal, id domain.AppI
 		if err != nil {
 			return err
 		}
-		out, err = appStatus(ctx, tx, app, now)
+		pauses, err := tx.RulePauses(ctx)
+		if err != nil {
+			return err
+		}
+		out, err = appStatus(ctx, tx, app, pauses, now)
 		return err
 	})
 	if err != nil {
@@ -296,10 +361,40 @@ func (r *Registry) Manifest(ctx context.Context, who domain.Principal, id domain
 	return out, nil
 }
 
-func appStatus(ctx context.Context, tx ReadTx, app domain.App, now time.Time) (AppStatus, error) {
+func appStatus(ctx context.Context, tx ReadTx, app domain.App, pauses []domain.RulePause, now time.Time) (AppStatus, error) {
 	current, err := tx.Manifest(ctx, app.ID, app.Current.String())
 	if err != nil {
 		return AppStatus{}, err
 	}
-	return AppStatus{App: app, Current: current, Online: app.Online(now)}, nil
+	out := AppStatus{App: app, Current: current, Online: app.Online(now)}
+	check, err := tx.AppCheck(ctx, app.ID)
+	if err != nil || !check.Checked() {
+		return out, err
+	}
+	out.Contract = &AppContract{Against: check.Against, Breaking: domain.BreakingCount(check.Report), Paused: []domain.RuleID{}}
+	for _, p := range pauses {
+		if p.Cause == domain.PauseContract && p.App == app.ID {
+			out.Contract.Paused = append(out.Contract.Paused, p.Rule)
+		}
+	}
+	slices.Sort(out.Contract.Paused)
+	return out, nil
+}
+
+// Check returns the check of an app's current version: the version it was
+// compared with and the report, with the rules that used each change when
+// it was published (ADR-0022 §3). An app that never changed version has no
+// Against and an empty report. It fails with a *domain.NotFoundError for
+// an app that never published. Only the operator reads it.
+func (r *Registry) Check(ctx context.Context, who domain.Principal, id domain.AppID) (domain.AppCheck, error) {
+	if err := who.RequireOperator(); err != nil {
+		return domain.AppCheck{}, err
+	}
+	var out domain.AppCheck
+	err := r.store.View(ctx, func(tx ReadTx) error {
+		var err error
+		out, err = tx.AppCheck(ctx, id)
+		return err
+	})
+	return out, err
 }

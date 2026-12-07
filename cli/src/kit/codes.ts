@@ -102,7 +102,8 @@ export const errorCodes = {
   },
   "E-RULES-INCOMPATIBLE": {
     exit: ExitCode.Failed,
-    summary: "A rule that uses the app breaks with its new manifest.",
+    summary:
+      "A rule that uses the app breaks with its new manifest, so the hub paused it.",
   },
   "E-OPERATOR-TOKEN-MISSING": {
     exit: ExitCode.Failed,

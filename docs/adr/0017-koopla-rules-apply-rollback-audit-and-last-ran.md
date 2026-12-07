@@ -161,6 +161,8 @@ The removed-rule line needs "last ran 41 days ago", and the result line needs "n
 
 Queued deliveries of a removed or changed rule still go out, with the revision they name (ADR-0010 §7). The copy says so when `queued` isn't 0.
 
+[ADR-0022 §8](0022-auto-pause-paused-queue-and-pinning.md#8-plans-and-applies-with-paused-and-pinned-rules) adds `held`, a rule's `paused` deliveries, beside `queued`: a change that resumes the rule releases them under the new revision, and a removal fails them as `rule_removed`.
+
 Both come from one store read in the plan's `View`, `RuleActivity(ctx) (map[domain.RuleID]domain.RuleActivity, error)`. `Apply` returns the numbers its plan read.
 
 ### 7. The audit record
