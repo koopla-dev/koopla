@@ -1,7 +1,7 @@
 
   {r}✕{/} {w}No operator token{/}
-    {d}Only{/} {d}the{/} {d}operator{/} {d}can{/} {d}change{/} {d}a{/} {d}hub's{/} {d}rules.{/} {d}Set{/} {d}KOOPLA_OPERATOR_TOKEN{/} {d}in{/} {d}the{/}
-    {d}environment{/} {d}or{/} {d}in{/} {d}.env.local.{/}
+    {d}Only the operator can change a hub's rules. Set KOOPLA_OPERATOR_TOKEN in the{/}
+    {d}environment or in .env.local.{/}
 
     {w}Try{/}
     {d}·{/} find it where the hub first started: it prints it once

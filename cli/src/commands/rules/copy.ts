@@ -110,10 +110,11 @@ export function removedDetail(
   gone: string,
 ): Detail {
   const queued = rule.queued ?? 0;
+  // Queued calls before "last ran", so a narrow line drops "last ran" first.
   return [
     t.detail(gone),
-    t.detail(lastRan(rule.lastRanAt ?? null, now)),
     ...(queued > 0 ? [t.detail(`${count(queued, "call")} queued`)] : []),
+    t.detail(lastRan(rule.lastRanAt ?? null, now)),
   ];
 }
 
@@ -199,11 +200,16 @@ export function plainHttpWarning(hub: string): Warning {
   };
 }
 
-/** The closing hint after no changes or a "no" (§4.1, §4.2). */
-export const DOCS_HINT: Text = [
-  t.detail("Docs koopla.dev/docs/cli/rules"),
-  t.detail("add --json for machine-readable output"),
-];
+/** A command's docs page, as its help links it (§10). */
+export type DocsPage = "rules-apply" | "rules-rollback";
+
+/** The closing hint after no changes or a "no" (§4.1, §4.2, §8.1). */
+export function docsHint(page: DocsPage): Text {
+  return [
+    t.detail(`Docs koopla.dev/docs/cli/${page}`),
+    t.detail("add --json for machine-readable output"),
+  ];
+}
 
 /** The audit line (§1): who it was logged as, and how to undo it. */
 export function auditLine(): Text {

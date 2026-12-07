@@ -1,7 +1,7 @@
 
   {r}✕{/} {w}KOOPLA_OPERATOR_TOKEN isn't an operator token{/}
-    {d}The{/} {d}one{/} {d}in{/} {d}.env.local{/} {d}looks{/} {d}like{/} {d}an{/} {d}app's{/} {d}token{/} {d}(kpl_live_).{/} {d}Operator{/} {d}tokens{/}
-    {d}start{/} {d}with{/} {d}kpl_op_.{/}
+    {d}The one in .env.local looks like an app's token (kpl_live_). Operator tokens{/}
+    {d}start with kpl_op_.{/}
 
     {w}Try{/}
     {d}·{/} set it to the token the hub printed when it first started

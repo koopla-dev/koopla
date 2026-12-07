@@ -8,7 +8,7 @@
 {g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
 {g}✓{/} {w}2{/} rules use shop{d} · all compatible{/}
 
-{g}✓{/} token saved to {w}.env.local{/} {d}as{/} {d}KOOPLA_TOKEN{/} {d}and{/} {d}KOOPLA_HUB · already{/} {d}in{/}
+{g}✓{/} token saved to {w}.env.local{/} {d}as KOOPLA_TOKEN and KOOPLA_HUB · already in{/}
   {d}.gitignore{/}
 
   {g}✓{/} {w}shop{/} is paired with {w}hub.local{/}

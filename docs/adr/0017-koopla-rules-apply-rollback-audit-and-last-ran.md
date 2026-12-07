@@ -330,6 +330,7 @@ Tests come first.
   - the line option `separated`: "Applied in 0.3s · no events dropped"
   - `→` never inherits dim (OUTPUT.md §1)
   - an `UnreachableContext` `title`, for "hub.local didn't answer in time"
+  - a wrapped line paints each run of one colour as one span, not a span per word
 - **Every hub command's unreachable tries name that command:** `koopla rules apply rules/ --hub …`, where pair's said `koopla pair --hub …`.
 - **Accepted risks:**
   - Two `--yes` runs that race make one of them stop; CI should run applies one at a time, with a concurrency group.

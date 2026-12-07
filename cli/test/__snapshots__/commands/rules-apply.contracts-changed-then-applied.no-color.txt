@@ -21,6 +21,6 @@ ok    Applied in 0.8s, no events dropped
 Logged in the audit log as the operator, undo with npx koopla rules rollback
 --- stderr
 ask   Apply to hub.local? (y/N) yes
-retry An app published a new contract during the check, checking again , (2 of 3)
+retry An app published a new contract during the check, checking again (2 of 3)
 
 [exit 0]

@@ -15,6 +15,6 @@
 
   {d}Nothing rolled back{/}
 
-{d}Docs koopla.dev/docs/cli/rules · add --json for machine-readable output{/}
+{d}Docs koopla.dev/docs/cli/rules-rollback · add --json for machine-readable output{/}
 
 [exit 0]

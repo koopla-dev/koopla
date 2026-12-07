@@ -7,7 +7,7 @@
   {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created{/} → {d}mailer.send_email{/}
   {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines{/}
   {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3{/} → {d}5{/}
-  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran just now …{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · 3 calls queued …{/}
 
   {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
 

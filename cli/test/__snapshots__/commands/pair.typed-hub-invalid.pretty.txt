@@ -2,7 +2,7 @@
   {w}Pair shop with a hub{/}
 
 {g}›{/} Hub address {d}(found one running on localhost:7400){/} {r}hub.acme.internal?x=1{/}
-  {r}✕{/} {w}hub.acme.internal?x=1{/} isn't a hub address{d} · use{/} {d}http://{/} {d}or{/} {d}https://,{/} {d}with{/} {d}no{/}
+  {r}✕{/} {w}hub.acme.internal?x=1{/} isn't a hub address{d} · use http:// or https://, with no{/}
     {d}query{/}
 {g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
 {g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}

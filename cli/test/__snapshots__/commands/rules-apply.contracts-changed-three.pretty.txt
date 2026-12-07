@@ -13,11 +13,11 @@
 
 {g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
 
-↻ An app published a new contract during the check, checking again {d} · (2 of 3){/}
-↻ An app published a new contract during the check, checking again {d} · (3 of 3){/}
+↻ An app published a new contract during the check, checking again (2 of 3)
+↻ An app published a new contract during the check, checking again (3 of 3)
 
   {r}✕{/} {w}Apps kept publishing while hub.local checked the rules{/}
-    {d}It{/} {d}checked{/} {d}3{/} {d}times{/} {d}and{/} {d}an{/} {d}app{/} {d}changed{/} {d}its{/} {d}contract{/} {d}each{/} {d}time.{/} {d}Nothing{/} {d}was{/}
+    {d}It checked 3 times and an app changed its contract each time. Nothing was{/}
     {d}applied.{/}
 
     {w}Try{/}

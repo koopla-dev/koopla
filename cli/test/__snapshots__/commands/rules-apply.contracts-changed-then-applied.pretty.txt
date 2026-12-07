@@ -13,7 +13,7 @@
 
 {g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
 
-↻ An app published a new contract during the check, checking again {d} · (2 of 3){/}
+↻ An app published a new contract during the check, checking again (2 of 3)
 {g}✓{/} Applied in {w}0.8s{/}{d} · no events dropped{/}
   {g}✓{/} notify-on-refund     {d}live{/}
   {g}✓{/} invoice-on-order     {d}updated · the next event uses the new mapping{/}

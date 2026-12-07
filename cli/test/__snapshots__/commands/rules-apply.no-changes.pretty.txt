@@ -4,6 +4,6 @@
 
 {g}✓{/} No changes{d} · hub.local already runs these 13 rules{/}
 
-{d}Docs koopla.dev/docs/cli/rules · add --json for machine-readable output{/}
+{d}Docs koopla.dev/docs/cli/rules-apply · add --json for machine-readable output{/}
 
 [exit 0]

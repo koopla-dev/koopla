@@ -1,6 +1,6 @@
 
   {r}✕{/} {w}http://localhost:7400 isn't a Koopla hub{/}
-    {d}It{/} {d}redirects{/} {d}to{/} {d}http://localhost:7400/login,{/} {d}and{/} {d}pair{/} {d}doesn't{/} {d}follow{/}
+    {d}It redirects to http://localhost:7400/login, and pair doesn't follow{/}
     {d}redirects.{/}
 
     {w}Try{/}

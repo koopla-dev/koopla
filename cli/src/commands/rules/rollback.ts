@@ -131,7 +131,7 @@ async function session(ctx: Context<Flags>) {
     default: false,
   });
   if (!yes) {
-    declined(ui, "Nothing rolled back");
+    declined(ui, "Nothing rolled back", "rules-rollback");
     return done(result(false, plan.basedOn));
   }
   ui.blank();

@@ -7,7 +7,7 @@ ok    Every mapping matches, 8 apps checked
   add   notify-on-refund     shop.refund.created -> mailer.send_email
   edit  invoice-on-order     adds map.lines
   edit  notes-to-crm         retry.attempts 3 -> 5
-  del   old-weekly-digest    no longer in rules/, last ran just now, 3 calls queued
+  del   old-weekly-digest    no longer in rules/, 3 calls queued, last ran just now
 
   1 to add, 2 to change, 1 to remove, 10 unchanged
 

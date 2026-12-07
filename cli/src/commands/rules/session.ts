@@ -35,8 +35,9 @@ import { diffRules, type Change } from "../../rules/index.js";
 import {
   auditLine,
   changedDetail,
-  DOCS_HINT,
+  docsHint,
   type Detail,
+  type DocsPage,
   flowOf,
   plainHttpWarning,
   planTitle,
@@ -318,13 +319,15 @@ export async function applyPlan<F extends FlagSpecs>(
       reason === "timeout"
         ? {
             title: `${checked.name} didn't answer in time`,
+            // Run the same command again: after a rollback that landed,
+            // rules apply would plan git's set back, undoing it (§9).
             why: copy.rollback
-              ? "The rules may have been rolled back."
+              ? `The rules may have been rolled back. If they were, running it again plans a return to ${setName(checked.active)}: answer no.`
               : "The rules may have been applied.",
             tries: [
               {
                 label: "see where it stands",
-                command: t.koopla("rules", "apply", ...applyFolder(connection)),
+                command: t.koopla(...connection.again),
               },
             ],
             details: { source: "apply" },
@@ -351,10 +354,9 @@ export async function applyPlan<F extends FlagSpecs>(
               ATTEMPTS,
               connection.again,
             );
-          step.retrying([
-            "An app published a new contract during the check, checking again ",
-            t.detail(`(${String(attempt + 1)} of ${String(ATTEMPTS)})`),
-          ]);
+          step.retrying(
+            `An app published a new contract during the check, checking again (${String(attempt + 1)} of ${String(ATTEMPTS)})`,
+          );
           let again: RulePlan;
           try {
             again = await client.rules(sent, false, timeout);
@@ -387,10 +389,9 @@ function changed(
   );
 }
 
-/** The folder part of "koopla rules apply rules/" for a rollback's tries. */
-function applyFolder(connection: Connection): readonly string[] {
-  const [, verb, ...rest] = connection.again;
-  return verb === "apply" ? rest : ["rules/"];
+/** A set by its commit, or its revision when it has none. */
+function setName(set: RuleSet): string {
+  return set.commit === "" ? `revision ${String(set.revision)}` : set.commit;
 }
 
 function sameChanges(a: RulePlan, b: RulePlan): boolean {
@@ -451,10 +452,10 @@ export function showApplied(
 }
 
 /** "Nothing applied", or "Nothing rolled back", and the docs hint (§4.2). */
-export function declined(ui: Ui, what: string): void {
+export function declined(ui: Ui, what: string, page: DocsPage): void {
   ui.blank();
   ui.aside(what, { quiet: true });
-  ui.note(DOCS_HINT);
+  ui.note(docsHint(page));
 }
 
 /** The --json rules of a result (ADR-0017 §9). */

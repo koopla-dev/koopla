@@ -15,6 +15,6 @@
 
   {d}Nothing applied{/}
 
-{d}Docs koopla.dev/docs/cli/rules · add --json for machine-readable output{/}
+{d}Docs koopla.dev/docs/cli/rules-apply · add --json for machine-readable output{/}
 
 [exit 0]

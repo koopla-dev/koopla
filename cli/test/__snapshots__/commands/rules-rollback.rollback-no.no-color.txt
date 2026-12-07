@@ -14,7 +14,7 @@ ok    Every mapping matches, 8 apps checked
 
   Nothing rolled back
 
-Docs koopla.dev/docs/cli/rules, add --json for machine-readable output
+Docs koopla.dev/docs/cli/rules-rollback, add --json for machine-readable output
 --- stderr
 ask   Roll back hub.local? (y/N) no
 

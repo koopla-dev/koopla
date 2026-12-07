@@ -14,7 +14,7 @@ ok    Every mapping matches, 8 apps checked
 
   Nothing applied
 
-Docs koopla.dev/docs/cli/rules, add --json for machine-readable output
+Docs koopla.dev/docs/cli/rules-apply, add --json for machine-readable output
 --- stderr
 ask   Apply to hub.local? (y/N) no
 

@@ -1,6 +1,6 @@
 
   {r}✕{/} {w}rules/notes-to-crm.yaml is a file, and rules apply takes a folder{/}
-    {d}The{/} {d}folder{/} {d}is{/} {d}the{/} {d}whole{/} {d}set:{/} {d}a{/} {d}rule{/} {d}that{/} {d}isn't{/} {d}in{/} {d}it{/} {d}is{/} {d}removed{/} {d}from{/} {d}the{/}
+    {d}The folder is the whole set: a rule that isn't in it is removed from the{/}
     {d}hub.{/}
 
     {w}Try{/}

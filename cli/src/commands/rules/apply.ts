@@ -19,7 +19,7 @@ import {
   type GitState,
   type Unreadable,
 } from "../../rules/index.js";
-import { DOCS_HINT, planTitle, uncommittedWarning } from "./copy.js";
+import { docsHint, planTitle, uncommittedWarning } from "./copy.js";
 import {
   RuleDocumentsError,
   RulesFolderError,
@@ -157,7 +157,7 @@ async function session(ctx: Context<Flags>) {
     ui.line("done", "No changes", [
       `${name} already runs these ${count(files.length, "rule")}`,
     ]);
-    ui.note(DOCS_HINT);
+    ui.note(docsHint("rules-apply"));
     return done(result(false, plan.basedOn));
   }
   showPlan(ui, planTitle(name, whereOf(git)), plan, worded);
@@ -166,7 +166,7 @@ async function session(ctx: Context<Flags>) {
     default: false,
   });
   if (!yes) {
-    declined(ui, "Nothing applied");
+    declined(ui, "Nothing applied", "rules-apply");
     return done(result(false, plan.basedOn));
   }
 

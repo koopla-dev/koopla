@@ -13,7 +13,7 @@
 
 {g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
 
-↻ An app published a new contract during the check, checking again {d} · (2 of 3){/}
+↻ An app published a new contract during the check, checking again (2 of 3)
 
   {r}✕{/} {w}A contract published during the apply breaks 1 rule{/}
     {d}Nothing was applied.{/}
