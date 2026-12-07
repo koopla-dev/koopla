@@ -63,5 +63,13 @@ export function download(text: string, name: string): void {
 export function pullCommand(source: string): string {
   const folder = source.split("/").slice(0, -1).join("/");
   if (source.startsWith("rules/")) return "npx koopla rules pull";
-  return `npx koopla rules pull ${folder === "" ? "." : folder}`;
+  return `npx koopla rules pull ${shellQuote(folder === "" ? "." : folder)}`;
+}
+
+const SHELL_SAFE = /^[\w@%+=:,./-]+$/u;
+
+/** One argument quoted for a POSIX shell when it needs it, as the CLI does. */
+function shellQuote(arg: string): string {
+  if (SHELL_SAFE.test(arg)) return arg;
+  return `"${arg.replace(/["\\$`]/gu, (c) => `\\${c}`)}"`;
 }
