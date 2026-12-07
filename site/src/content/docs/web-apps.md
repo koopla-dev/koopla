@@ -3,7 +3,7 @@ title: Web apps
 description: Add Koopla to a JavaScript or TypeScript web app with `@koopla/sdk`. Describe the app, declare its actions and events, serve the hub's calls and publish events.
 ---
 
-`@koopla/sdk` runs on Node 22 or later. It serves calls with the Fetch API only, so it also runs on Bun, Deno and edge runtimes. The examples on this page come from the shop (Next.js) and the invoicer (Express) in the repo's `examples/` folder.
+`@koopla/sdk` runs on Node 22 or later, and the `koopla` CLI that this page runs needs Node 24 or later. The SDK serves calls with the Fetch API only, so it also runs on Bun, Deno and edge runtimes. The examples on this page come from the shop (Next.js) and the invoicer (Express) in the repo's `examples/` folder.
 
 ## Describe the app
 

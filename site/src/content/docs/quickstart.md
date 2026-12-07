@@ -4,7 +4,7 @@ description: "Wire two apps together: run a hub, add the SDK to both apps, pair 
 ---
 
 :::note[Before you start]
-Docker or the `koopla-hub` binary for the hub, and Node 22 or later for your apps.
+Docker or the `koopla-hub` binary for the hub. Node 24 or later to run the `koopla` CLI, and Node 22 or later for `@koopla/sdk` in your apps.
 :::
 
 :::note[Until the first release]

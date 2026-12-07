@@ -10,7 +10,7 @@ Run from the repo root.
 pnpm --filter @koopla/site dev                          # Astro dev server (search needs a build: Pagefind indexes dist/)
 pnpm --filter @koopla/site build                        # astro build, then Pagefind, into site/dist
 pnpm --filter @koopla/site test                         # Vitest: Markdown plugins, scripts in jsdom, snippets, content against its sources; needs make build-cli
-pnpm --filter @koopla/site test:dist                    # checks dist/: origins, storage, links, h1, final state, printed URLs, schemas, llms.txt, search
+pnpm --filter @koopla/site test:dist                    # checks dist/: origins, storage, links, h1, final state, printed URLs, koopla commands, schemas, llms.txt, search
 pnpm --filter @koopla/site check                        # astro check: types in .astro files
 pnpm --filter @koopla/site e2e                          # after build: landing spec §16's screenshots beside landing.png, axe and the Tab order in site/e2e-output/
 pnpm --filter @koopla/site release-notes 0.1.0 [--json] # the GitHub Release body for one release file

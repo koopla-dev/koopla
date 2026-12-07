@@ -762,14 +762,6 @@ A required field fed by an optional one is `value_missing`. A JSONata default fi
 
 ## A. JSON Schema for manifests
 
-Validate a manifest locally before you publish it:
-
-```console
-$ npx koopla validate koopla.json
-✓ koopla.json is a valid manifest for spec 0.1
-✓ 2 actions, 1 event, 2 schemas
-```
-
 The schemas are in this folder:
 
 - [`manifest.schema.json`](manifest.schema.json), `$id` `https://koopla.dev/spec/0.1/manifest.schema.json`
@@ -778,6 +770,8 @@ The schemas are in this folder:
 - [`rule.schema.json`](rule.schema.json), `$id` `https://koopla.dev/spec/0.1/rule.schema.json`, for rules ([§9](#9-rules))
 - [`hub-api.schema.json`](hub-api.schema.json), `$id` `https://koopla.dev/spec/0.1/hub-api.schema.json`, for the hub's API in [§8](#8-the-hubs-api)
 
-Add `"$schema": "https://koopla.dev/spec/0.1/manifest.schema.json"` to the top of `koopla.json` for completion and checks in your editor; the hub ignores it like any other unknown top-level field. Any JSON Schema 2020-12 validator that supports `$dynamicRef` can use the schemas. They cover everything in this document except the three checks in [§5](#5-schemas), what the hub checks when an event arrives ([§4](#publishing-an-event)), and how a rule is checked against its apps ([§9](#checking-a-rule)). Rules take `"$schema": "https://koopla.dev/spec/0.1/rule.schema.json"` in the same way.
+Add `"$schema": "https://koopla.dev/spec/0.1/manifest.schema.json"` to the top of `koopla.json` for completion and checks in your editor; the hub ignores it like any other unknown top-level field. Any JSON Schema 2020-12 validator that supports `$dynamicRef` can use the schemas, so you can check a manifest against `manifest.schema.json` before you publish it. They cover everything in this document except the three checks in [§5](#5-schemas), what the hub checks when an event arrives ([§4](#publishing-an-event)), and how a rule is checked against its apps ([§9](#checking-a-rule)). Rules take `"$schema": "https://koopla.dev/spec/0.1/rule.schema.json"` in the same way.
+
+The `koopla` CLI checks a manifest in full. `koopla init` and `koopla pair` check `koopla.json` against the spec, the three checks in [§5](#5-schemas) included, before they use it, and `koopla pair` then publishes it to the hub. `koopla test` asks the hub what publishing it would do: which changes are breaking ([§6](#6-versioning-and-compatibility)) and which rules they would break.
 
 The examples in this document are the first [conformance fixtures](fixtures/), and a test fails if they stop matching.
