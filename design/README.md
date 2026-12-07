@@ -71,6 +71,7 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | `koopla replay`: the plan, skips, the confirmation, the wait, the result, errors, help             | `specs/cli-replay.md`        | BORG-410           |
 | `koopla rules pull`: written, conflicts, outside the folder, out of date, nothing to pull, errors  | `specs/cli-rules-pull.md`    | BORG-484           |
 | `koopla test`: the failing case, every outcome, a large manifest, errors, `--format github`, drift | `specs/cli-test.md`          | BORG-409, BORG-481 |
+| `install.sh`: the first install, the signature, replacing a version, the PATH, errors, plain       | `specs/install-sh.md`        | BORG-418           |
 
 ### Specs that extend a board
 

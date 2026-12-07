@@ -185,24 +185,21 @@ cosign verify ghcr.io/koopla-dev/hub:0.1.0 \
 7. It puts `koopla-hub` in `KOOPLA_INSTALL_DIR`, which defaults to `$HOME/.local/bin`. It never runs `sudo`. When that folder isn't on the PATH, it prints the line that adds it.
 8. It ends with the next step: run `koopla-hub`, then open `http://localhost:7400`.
 
-**Output** follows [`cli/OUTPUT.md`](../../cli/OUTPUT.md): `✓` and `✕`, dim details, no colour under `NO_COLOR` or when stdout isn't a terminal, errors on stderr, and exit codes 0 and 1. The Designer writes the exact copy in `design/specs/install-sh.md`, and reviews it on this PR. This sketch is where it starts:
+**Output** follows [`cli/OUTPUT.md`](../../cli/OUTPUT.md): the CLI's symbols, plain words, indents, Next block and error block, no colour under `NO_COLOR` or when stdout isn't a terminal, errors on stderr, and exit codes 0 and 1 (130 on Ctrl-C). [`design/specs/install-sh.md`](../../design/specs/install-sh.md) has the exact copy and every state: replacing a version, the PATH warnings and each error. The first install:
 
 ```text
 $ curl -fsSL https://koopla.dev/install.sh | sh
 
-  koopla-hub 0.1.0 · macOS arm64
+  koopla-hub · latest release · macOS arm64
 
-  ✓ Downloaded koopla-hub_darwin_arm64.tar.gz  7.1 MB
-  ✓ Checksum matches  sha256 3f9a…c21e
-  ✓ Installed koopla-hub  ~/.local/bin/koopla-hub
+✓ Downloaded koopla-hub_darwin_arm64.tar.gz  7.8 MB
+✓ Checksum matches  sha256 3f9a…c21e
+  Signature not checked: install cosign, then run this again to check it
+✓ Installed koopla-hub 0.1.0  ~/.local/bin/koopla-hub
 
-  Next  koopla-hub
-        then open http://localhost:7400
-```
-
-```text
-  ✕ Checksum doesn't match for koopla-hub_darwin_arm64.tar.gz
-    Expected 3f9a…c21e, got 77b0…9d14. Nothing was installed.
+┃ Next
+┃ 1  Start the hub          koopla-hub
+┃ 2  Open the dashboard     http://localhost:7400
 ```
 
 **Windows** users download the zip from the release page. v0.1 has no PowerShell installer.
