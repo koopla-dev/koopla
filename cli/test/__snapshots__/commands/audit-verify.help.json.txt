@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "command": "audit verify",
+  "summary": "Check that no audit entry was changed or removed",
+  "usage": "koopla audit verify [flags]",
+  "args": [],
+  "flags": [
+    {
+      "flag": "--hub",
+      "type": "string",
+      "help": "The hub to check (default: KOOPLA_HUB, .env.local, then localhost:7400)"
+    }
+  ],
+  "docs": "https://koopla.dev/docs/cli/audit-verify",
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

@@ -35,12 +35,15 @@ import {
 import {
   ContractsChangedError,
   NothingToRollBackError,
-  OperatorTokenInvalidError,
-  OperatorTokenMissingError,
   RuleSyntaxError,
   RulesChangedError,
   RulesInvalidError,
 } from "../../src/commands/rules/errors.js";
+import {
+  OperatorTokenInvalidError,
+  OperatorTokenMissingError,
+} from "../../src/operator.js";
+import { AuditChainBrokenError } from "../../src/commands/audit/errors.js";
 import {
   HubError,
   NotAHubError,
@@ -388,6 +391,12 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new RulesChangedError("hub.local", 9, ["rules", "apply"], false),
     new ContractsChangedError("hub.local", 3, ["rules", "apply"]),
     new NothingToRollBackError("hub.local", "rules/"),
+    new AuditChainBrokenError(
+      { intact: false, entries: 0, head: null, breaks: [], more: 0 },
+      "http://localhost:7400",
+      "hub.local",
+      "UTC",
+    ),
   ];
 
   it("has one error class per catalogued code", () => {

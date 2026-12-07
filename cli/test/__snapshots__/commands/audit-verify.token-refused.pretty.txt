@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}The hub at http://localhost:7400 doesn't accept this operator token{/}
+    {d}It may have been reset. KOOPLA_OPERATOR_TOKEN comes from the environment.{/}
+
+    {w}Try{/}
+    {d}·{/} set it to the hub's current operator token
+    {d}·{/} lost it? reset it: {g}koopla-hub --reset-operator-token{/}
+
+  {d}E-OPERATOR-TOKEN-INVALID · koopla.dev/docs/errors/operator-token-invalid{/}
+
+[exit 1]

@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}hub.local couldn't check its audit log{/}
+    {d}The database is locked. (internal){/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}npx koopla audit verify{/}
+
+  {d}E-HUB-ERROR · koopla.dev/docs/errors/hub-error{/}
+
+[exit 1]

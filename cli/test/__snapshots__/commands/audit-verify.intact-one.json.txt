@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "hub": "http://localhost:7400",
+  "intact": true,
+  "entries": 1,
+  "head": {
+    "seq": 1,
+    "id": "aud_01KBY4M8N9P0Q1R2S3T4V5W6X7",
+    "at": "2026-12-07T11:21:40.002Z",
+    "hash": "5e8848a1c0d2f3b4a5968778695a4b3c2d1e0f9e8d7c6b5a49382716f5e4d3c2"
+  },
+  "breaks": [],
+  "more": 0,
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

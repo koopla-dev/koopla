@@ -1,0 +1,9 @@
+
+{g}✓{/} Verified {w}1 entry{/} on hub.local  {d}the chain is intact{/}
+
+    {d}head{/}   #1 · 2026-12-07 11:21:40
+    {d}hash{/}   {w}5e8848a1c0d2{/}
+
+{d}Note the head somewhere else: a later check can show a rewrite against it{/}
+
+[exit 0]

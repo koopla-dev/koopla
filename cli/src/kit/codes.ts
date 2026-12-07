@@ -138,6 +138,11 @@ export const errorCodes = {
     summary:
       "No rules have been applied to the hub, so there's no earlier set.",
   },
+  "E-AUDIT-CHAIN-BROKEN": {
+    exit: ExitCode.Failed,
+    summary:
+      "The hub's audit log has entries that were changed, rewritten or removed.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
