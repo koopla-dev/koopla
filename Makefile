@@ -10,7 +10,7 @@ GO_TEST_FLAGS := -race -shuffle=on
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install pnpm-version build build-spec build-sdk test conformance e2e lint lint-go lint-ts fmt check clean
+.PHONY: all install pnpm-version build build-spec build-sdk test conformance e2e readme-demo lint lint-go lint-ts fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
@@ -68,6 +68,14 @@ e2e: build-sdk
 	pnpm --filter @koopla-examples/shop build
 	pnpm --filter @koopla-examples/mailer build
 	pnpm --filter @koopla/e2e e2e
+
+## readme-demo: capture the README's demo from a real run, then redraw its SVGs (design/specs/readme.md §4.3).
+# Not part of CI: it writes .github/readme/. design's tests check the result.
+readme-demo: build-sdk
+	pnpm exec tsc -b cli
+	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
+	node --experimental-transform-types --no-warnings e2e/readme/capture.ts
+	pnpm --filter @koopla/design readme
 
 ## lint: golangci-lint, tsc, ESLint, Prettier and check-todos.sh, with zero warnings.
 lint: lint-go lint-ts

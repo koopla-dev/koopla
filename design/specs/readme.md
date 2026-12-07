@@ -58,7 +58,7 @@ This is the whole file. Copy it as written. The three blocks marked **captured**
 
 Koopla is an open-source hub that lets your apps use each other's capabilities. Each app publishes a manifest of the actions it offers and the events it emits. You connect them with rules kept in git. **No AI decides what runs**: the same event always leads to the same call.
 
-- Works with web apps today, and with MCP servers as apps <!-- BORG-414: placeholder, design/specs/readme.md §2.2 -->. Desktop apps come in v0.2.
+- Works with web apps today, and with MCP servers as apps: their tools become actions. Desktop apps come in v0.2.
 - Contract tests catch an app that changed shape before it breaks anything
 - Self-hosted: one binary, your data stays on your machines
 
@@ -85,7 +85,7 @@ CAPTURED: examples/rules/invoice-on-order.yaml from its `rule:` line to the end
 CAPTURED: npx koopla test in the invoicer without currency, the demo's last scene
 ```
 
-If it ships anyway, the hub pauses the rule and holds the shop's events. Once the rule is fixed and applied, each event runs once. Both apps are in [`examples/`](examples/), and the [quickstart](examples/README.md#quickstart) runs this yourself in about five minutes.
+If it ships anyway, the hub pauses the rule and holds the shop's events. Once the rule is fixed and applied, each event runs once. Both apps are in [`examples/`](examples/), and with the [quickstart](examples/README.md#quickstart) you can run this yourself in about five minutes.
 
 ## Quickstart
 
@@ -152,12 +152,12 @@ The hub and its dashboard are AGPL-3.0. The SDK, the CLI and the examples are MI
 ### 2.1 The captured blocks
 
 - **The rule** is `examples/rules/invoice-on-order.yaml` from `rule:` to the end, unchanged (its first line is a comment for repo readers). A test fails when the README's block and the file differ, so the README can't drift from the example.
-- **The `koopla test` output** is the demo's last scene (§4.2), as the CLI prints it with `NO_COLOR=1`: real output, never retyped. Only run-specific values are normalised, the same way in both: the duration becomes `0.4s` and the hub address `localhost:7400`. It shows `create_invoice input.currency removed breaking` and `invoice-on-order` under "Rules this would break" ([`cli-test.md`](cli-test.md) §1). If the real output says something else, the README says what the CLI says, and the alt text and §4.2 follow it.
+- **The `koopla test` output** is the demo's last scene (§4.2), as the CLI prints it in a colour terminal, with the colour taken off: real output, never retyped. Not `NO_COLOR=1`: that switches the CLI to plain mode, which spells the symbols as `ok` and `fail` and `→` as `->`, so the block would no longer match the demo above it. Only run-specific values are normalised, the same way in both: the duration becomes `0.4s` and the hub address `localhost:7400`. It shows `create_invoice input.currency removed breaking` and `invoice-on-order` under "Rules this would break" ([`cli-test.md`](cli-test.md) §1). If the real output says something else, the README says what the CLI says, and the alt text and §4.2 follow it.
 - **The demo** and the `koopla test` block come from the same transcript, so they always agree (§4.3).
 
-### 2.2 The MCP placeholder
+### 2.2 MCP apps
 
-The first bullet's `MCP servers as apps` and its comment are a placeholder, as the PM decided: the Engineer writes them last, from what PR #51 (BORG-414) merges. If #51 has merged by then, the bullet says what it supports in the same words as its ADR (for example "MCP servers as read-only apps") and the comment goes. If it hasn't, the bullet drops MCP (`Works with web apps today. Desktop apps come in v0.2.`) and BORG-414 adds it back, so the README never claims what `main` can't do. Add `mcp` to the topics (§6) at the same moment.
+PR #51 (BORG-414, [ADR-0025](../../docs/adr/0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md)) merged before the build, so the first bullet says what it supports in its words: an MCP server joins as an app, and its tools become actions. It has no events in 0.1, so the bullet promises only actions. `mcp` is in the topics (§6).
 
 ### 2.3 Copy rules behind the changes
 
@@ -174,17 +174,17 @@ The first bullet's `MCP servers as apps` and its comment are a placeholder, as t
 
 The board's hero card (logo, wordmark, tagline, the four wires with moving dots, the grid) becomes one SVG per theme: `.github/readme/hero-dark.svg` and `hero-light.svg`.
 
-| Part        | Board                                                           | Dark                         | Light                        |
-| ----------- | --------------------------------------------------------------- | ---------------------------- | ---------------------------- |
-| Size        | 860 × 258, radius 14, padding 44 × 32                           | same                         | same                         |
-| Card        | `bg.canvas`, 1 px `border.default`                              | `#0A0B0D`, `#1F2229`         | `#F6F7F9`, `#E2E5EA`         |
-| Grid        | 32 px squares, `#ffffff08` lines                                | `text.primary` at 3 %        | `text.primary` at 4 %        |
-| Wires       | four curves on a 600 × 120 viewBox, stretched to the card width | `border.wire` `#22262E`      | `border.wire` `#D9DDE3`      |
-| Dots        | `stroke-dasharray: 6 220`, 2 px, round caps                     | `accent.default` `#C5F26B`   | `accent.fg` `#3E6A08`        |
-| Inner panel | `bg.canvas` at 80 %, radius 18, padding 18 × 28                 | `#0A0B0Dcc`                  | `#F6F7F9cc`                  |
-| Logo        | two 7 px rings, 2 px stroke, 64 × 46                            | `#ECEDEF` and `#C5F26B`      | `#0E1014` and `#3E6A08`      |
-| Wordmark    | `koopla`, Geist 600, 34 px, −0.03 em                            | `text.primary` `#ECEDEF`     | `text.primary` `#0E1014`     |
-| Tagline     | Geist 400, 15 px                                                | `text.muted` `#9BA1AC` 7.6:1 | `text.muted` `#4A4F5A` 7.7:1 |
+| Part        | Board                                                                              | Dark                         | Light                        |
+| ----------- | ---------------------------------------------------------------------------------- | ---------------------------- | ---------------------------- |
+| Size        | 860 × 258, radius 14, padding 44 × 32                                              | same                         | same                         |
+| Card        | `bg.canvas`, 1 px `border.default`                                                 | `#0A0B0D`, `#1F2229`         | `#F6F7F9`, `#E2E5EA`         |
+| Grid        | 32 px squares, `#ffffff08` lines                                                   | `text.primary` at 3 %        | `text.primary` at 4 %        |
+| Wires       | four curves on a 600 × 120 viewBox, centred at 600 × 120 as the board renders them | `border.wire` `#22262E`      | `border.wire` `#D9DDE3`      |
+| Dots        | `stroke-dasharray: 6 220`, 2 px, round caps                                        | `accent.default` `#C5F26B`   | `accent.fg` `#3E6A08`        |
+| Inner panel | `bg.canvas` at 80 %, radius 18, padding 18 × 28                                    | `#0A0B0Dcc`                  | `#F6F7F9cc`                  |
+| Logo        | two 7 px rings, 2 px stroke, 64 × 46                                               | `#ECEDEF` and `#C5F26B`      | `#0E1014` and `#3E6A08`      |
+| Wordmark    | `koopla`, Geist 600, 34 px, −0.03 em                                               | `text.primary` `#ECEDEF`     | `text.primary` `#0E1014`     |
+| Tagline     | Geist 400, 15 px                                                                   | `text.muted` `#9BA1AC` 7.6:1 | `text.muted` `#4A4F5A` 7.7:1 |
 
 Every colour is read from `design/tokens.json` and `design/tokens.light.json` by the script that writes the SVGs, never typed in. The light values are the dashboard's light theme, so Koopla looks the same in both places.
 
@@ -208,12 +208,15 @@ The image is wrapped in a link to `demo-dark.svg`: clicking it opens the SVG on 
 
 A terminal window drawn like the board's code blocks: radius 12, 1 px `border.default`, `bg.inset` body, a `bg.surface` header 36 px high with `terminal` in mono 12 px `text.muted` at left. Body padding 14 × 16, Geist Mono 13 px, line height 1.75, at most 80 columns and 22 rows. Each scene clears the screen before it starts.
 
-| Scene | On screen                                                                                                          | Ends with                                            |
-| ----- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| 1     | `$ cat rules/invoice-on-order.yaml`, then the file as in §2's block                                                | the `map:` lines on screen, held 2 s                 |
-| 2     | `$ npx koopla rules apply rules`, run in `examples/shop` against a hub with both apps paired                       | its applied line, held 2 s                           |
-| 3     | `$ git diff src/invoices.ts` with its one removed `currency` line in red, then `$ npx koopla test` in the invoicer | the failing summary and `exit code 1`, held for good |
+| Scene | On screen                                                                                                                  | Ends with                                            |
+| ----- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 1     | `$ cat rules/invoice-on-order.yaml`, then the file as in §2's block                                                        | the `map:` lines on screen, held 2 s                 |
+| 2     | `$ npx koopla rules apply rules`, run in the shop's repo against a hub with both apps paired                               | its applied line, held 2 s                           |
+| 3     | `$ git diff src/invoices.ts` in the invoicer's repo, with its one removed `currency` line in red                           | the diff, held 2 s                                   |
+| 4     | `$ npx koopla test` in the invoicer, after `koopla init` has brought `koopla.json` up to the code and its version to 2.0.0 | the failing summary and `exit code 1`, held for good |
 
+- **Four scenes, not three.** The diff and `koopla test`'s output together need 30 rows, over the window's 22, so the diff has a scene of its own. The diff shows one line of context (git's `diff.context=1`) and `koopla init` runs off screen: `koopla test`'s `Compared with the code  koopla.json is up to date` line says it ran.
+- **`rules apply` runs with `--yes`** in the capture, because no one is there to answer. It prints the answered prompt, `› Apply to hub.local? (y/N) yes`, exactly as answering `y` does, so the demo shows the command a reader types.
 - **Real output only.** Scenes 2 and 3 are the CLI's output from a real run (§4.3), with colour, in the CLI's own palette ([`cli/OUTPUT.md`](../../cli/OUTPUT.md)). Nothing is retyped or tidied by hand.
 - **Timing.** Commands type at 40 characters a second after a 400 ms pause. Output lines appear 40 ms apart. The whole demo runs once in 20 s or less and never loops: its last frame (scene 3, complete) stays.
 - **Reduced motion.** `@media (prefers-reduced-motion: reduce)` shows the last frame at once, with no typing and no scene changes.
@@ -223,8 +226,8 @@ A terminal window drawn like the board's code blocks: radius 12, 1 px `border.de
 
 The demo is generated, not drawn. Where the script lives and what it's written in is the Engineer's call; it must meet these:
 
-1. **A transcript from a real run.** The scenes' commands run against real processes: the hub, both example apps, and the invoicer without `currency`, as `e2e/test/auto-pause.test.ts` already builds it. The captured output, with its ANSI colour, is committed as the transcript (for example `.github/readme/demo.transcript`). The run normalises only what changes per run (§2.1).
-2. **A renderer** turns the transcript into both SVGs, mapping the CLI's ANSI colours to `color.terminal.*` and reading every value from the tokens files. Dim text uses `text.subtle`, not `terminal.bright-black`: `#6E7480` on `bg.inset` is 4.1:1 in dark, under 4.5:1.
+1. **A transcript from a real run.** `e2e/readme/capture.ts` runs the scenes' commands against real processes: the hub (named `hub.local`, as in the CLI's own samples), both example apps paired, the shop's and the invoicer's copies each in a git repo with a fixed date, and the invoicer without `currency`, as `e2e/test/auto-pause.test.ts` builds it. The captured output, with its ANSI colour, is committed as `.github/readme/demo.transcript.json`. The run normalises only what changes per run (§2.1), and two runs write the same file. `make readme-demo` runs it, then the renderer.
+2. **A renderer**, `design/scripts/readme.ts`, turns the transcript into both SVGs, mapping the CLI's ANSI colours to `color.terminal.*` and reading every value from the tokens files. git's cyan hunk header has no terminal token and takes `status.info`, the nearest. Each run of text is placed at its column, so a glyph the Geist Mono subset lacks (`✓`, `✕` and `→` aren't in it) falls back without pushing the rest of the line out of line. Dim text uses `text.subtle`, not `terminal.bright-black`: `#6E7480` on `bg.inset` is 4.1:1 in dark, under 4.5:1.
 3. **Checks in `make check`:** the SVGs are current with the transcript and tokens (like `design/tailwind.css`), the README's captured blocks equal the rule file and the transcript's last scene, and each SVG is within its size budget. Re-running the capture is a `make` target, not part of CI.
 
 | Role       | Dark                       | Light                      | Contrast on `bg.inset` (dark, light) |
@@ -268,7 +271,7 @@ Four shields.io badges, `flat-square`, in the board's order, each a link:
 Set with `gh repo edit` once the README merges (the repo's admins can; the squad has admin on it).
 
 - **Description:** `A self-hosted hub that lets your apps use each other's actions and events. Manifests with JSON Schemas, rules in git, checked contracts. No AI at runtime.`
-- **Topics:** `integration`, `interoperability`, `json-schema`, `json-rpc`, `contract-testing`, `event-driven`, `rules-engine`, `self-hosted`, `developer-tools`, `typescript`, `go`, and `mcp` once BORG-414 merges (§2.2).
+- **Topics:** `integration`, `interoperability`, `json-schema`, `json-rpc`, `contract-testing`, `event-driven`, `rules-engine`, `self-hosted`, `developer-tools`, `typescript`, `go` and `mcp` (§2.2).
 - **Discussions:** turn them on (`--enable-discussions`). The links row and Contributing link there, and they're off today.
 - **Website:** left empty until koopla.dev is live. BORG-419 sets it to `https://koopla.dev`.
 
@@ -285,6 +288,7 @@ GitHub themes all Markdown, tables, code blocks and the `> [!NOTE]` alert by its
 "Every command runs as written" is checked in two places, as the PM decided:
 
 - **On this PR**, each command against local builds and BORG-418's dry run: the image built by the pipeline's dry run tagged as `ghcr.io/koopla-dev/hub:0.1`, `install.sh` from the dry run's artefacts, and `npm pack` tarballs of `@koopla/cli` and `@koopla/sdk` installed into an empty app. Each command in §2 is run exactly, with only the registry swapped, and the PR lists which source each came from.
+- **What the build found:** BORG-418 hadn't produced its dry run yet (its ADR wasn't written), so there was no image, no `install.sh` and no publishable tarball: `@koopla/cli` and `@koopla/sdk` are still private and depend on `@koopla/spec` through `workspace:*`. The PR checked what exists today against local builds and lists the rest for BORG-418's dry run.
 - **At launch (BORG-419)**, the same commands on a clean machine from the real registries, and the koopla.dev links resolve.
 
 The commands, in order: `docker run …`, `docker logs koopla-hub`, `curl … | sh`, `koopla-hub`, `npm install --save-dev @koopla/cli`, `npx koopla init`, `npx koopla pair --hub http://localhost:7400`, and the demo's `npx koopla rules apply rules` and `npx koopla test`, which §4.3's capture runs.
