@@ -42,7 +42,7 @@ This is the whole file. Copy it as written. The three blocks marked **captured**
 <p align="center">
   <a href="LICENSING.md"><img src="https://img.shields.io/badge/license-AGPL--3.0%20%C2%B7%20MIT-3A4A2A?style=flat-square&labelColor=262A33" alt="License: AGPL-3.0 and MIT"></a>
   <a href="spec/README.md"><img src="https://img.shields.io/badge/spec-0.1%20draft-4A3F22?style=flat-square&labelColor=262A33" alt="Spec: 0.1 draft"></a>
-  <a href="https://github.com/koopla-dev/koopla/releases"><img src="https://img.shields.io/github/v/release/koopla-dev/koopla?include_prereleases&style=flat-square&label=release&labelColor=262A33&color=262A33" alt="Latest release"></a>
+  <a href="https://github.com/koopla-dev/koopla/releases"><img src="https://img.shields.io/badge/release-unreleased-262A33?style=flat-square&labelColor=262A33" alt="Release: not released yet"></a>
   <a href="https://github.com/koopla-dev/koopla/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/koopla-dev/koopla/ci.yml?branch=main&style=flat-square&label=ci&labelColor=262A33" alt="CI status on main"></a>
 </p>
 
@@ -162,7 +162,7 @@ PR #51 (BORG-414, [ADR-0025](../../docs/adr/0025-mcp-servers-as-apps-lifecycles-
 ### 2.3 Copy rules behind the changes
 
 - **Say only what works.** The board's first bullet names desktop apps and "apps you can't change": those are v0.2 and later. Contributing's "adapters are the easiest place to start … under `adapters/`" names a folder that doesn't exist yet, and License's "SDKs … and adapters" too. Each now names what exists, and the Roadmap says what's coming.
-- **The pre-release note** stays until BORG-419 publishes v0.1. BORG-419 then deletes it and ticks v0.1 in the Roadmap, in one commit, and checks the koopla.dev links (§7). It's a GitHub alert (`> [!NOTE]`), which GitHub themes in light and dark.
+- **The pre-release note** stays until BORG-419 publishes v0.1. BORG-419 then deletes it, ticks v0.1 in the Roadmap and swaps in the live release badge (§5), in one commit, and checks the koopla.dev links (§7). It's a GitHub alert (`> [!NOTE]`), which GitHub themes in light and dark.
 - **The hub binds to localhost.** The board's `-p 7400:7400` publishes the hub on every network the machine is on, before anyone has signed in. `-p 127.0.0.1:7400:7400` keeps the binary's own default (`--listen 127.0.0.1:7400`). The board's `-d` stays, so `docker logs` follows it: the operator token is printed once, and without that line a reader who ran `-d` never sees it.
 - **The CLI is installed, not fetched.** The board's `npm install @koopla/sdk` then `npx koopla init` makes npx look for an npm package called `koopla`, which isn't ours. `npm install --save-dev @koopla/cli` puts the `koopla` command in the app, and `koopla init` adds `@koopla/sdk` itself ([`cli-init.md`](cli-init.md)).
 - **`koopla pair`** needs a pairing code, which the board leaves out. The sentence after the block says where to make one, in the dashboard's words.
@@ -217,8 +217,8 @@ A terminal window drawn like the board's code blocks: radius 12, 1 px `border.de
 
 - **Four scenes, not three.** The diff and `koopla test`'s output together need 30 rows, over the window's 22, so the diff has a scene of its own. The diff shows one line of context (git's `diff.context=1`) and `koopla init` runs off screen: `koopla test`'s `Compared with the code  koopla.json is up to date` line says it ran.
 - **`rules apply` runs with `--yes`** in the capture, because no one is there to answer. It prints the answered prompt, `› Apply to hub.local? (y/N) yes`, exactly as answering `y` does, so the demo shows the command a reader types.
-- **Real output only.** Scenes 2 and 3 are the CLI's output from a real run (§4.3), with colour, in the CLI's own palette ([`cli/OUTPUT.md`](../../cli/OUTPUT.md)). Nothing is retyped or tidied by hand.
-- **Timing.** Commands type at 40 characters a second after a 400 ms pause. Output lines appear 40 ms apart. The whole demo runs once in 20 s or less and never loops: its last frame (scene 3, complete) stays.
+- **Real output only.** Scenes 2 and 4 are the CLI's output from a real run (§4.3), with colour, in the CLI's own palette ([`cli/OUTPUT.md`](../../cli/OUTPUT.md)). Nothing is retyped or tidied by hand.
+- **Timing.** Commands type at 40 characters a second after a 400 ms pause. Output lines appear 40 ms apart. The whole demo runs once in 20 s or less and never loops: its last frame (scene 4, complete) stays.
 - **Reduced motion.** `@media (prefers-reduced-motion: reduce)` shows the last frame at once, with no typing and no scene changes.
 - **The prompt** is `$` in `text.subtle` followed by the command in `text.primary`. No user name, host or path.
 
@@ -252,17 +252,17 @@ The demo's alt text (§2) tells the story in the order it plays and ends by poin
 
 Four shields.io badges, `flat-square`, in the board's order, each a link:
 
-| Badge   | Shows                                | Value colour               | Links to            |
-| ------- | ------------------------------------ | -------------------------- | ------------------- |
-| license | `AGPL-3.0 · MIT` (static)            | `badge.license` `#3A4A2A`  | LICENSING.md        |
-| spec    | `0.1 draft` (static)                 | `badge.spec` `#4A3F22`     | `spec/README.md`    |
-| release | the latest release, pre-releases too | `border.control` `#262A33` | the Releases page   |
-| ci      | the `CI` workflow on `main`          | shields' own: green or red | the workflow's runs |
+| Badge   | Shows                                                         | Value colour               | Links to            |
+| ------- | ------------------------------------------------------------- | -------------------------- | ------------------- |
+| license | `AGPL-3.0 · MIT` (static)                                     | `badge.license` `#3A4A2A`  | LICENSING.md        |
+| spec    | `0.1 draft` (static)                                          | `badge.spec` `#4A3F22`     | `spec/README.md`    |
+| release | `unreleased` (static) until BORG-419, then the latest release | `border.control` `#262A33` | the Releases page   |
+| ci      | the `CI` workflow on `main`                                   | shields' own: green or red | the workflow's runs |
 
 - Labels use `labelColor=262A33` (`border.control`), as the board's key half.
 - shields.io draws white text, so the board's accent and yellow value text can't be matched. White on each value colour is 9.6:1 or more.
 - **ci keeps shields' status colour.** A fixed green would read "passing" while it fails.
-- **release** reads "no releases or repo not found" until BORG-419 tags v0.1.0. That is true until then, and the pre-release note says the same.
+- **release** is a static `release · unreleased` badge until v0.1 ships. shields.io's release badge for a repo with no release reads "no releases found" on red, which on the front page looks like a failure (seen on the PR's github.com screenshots). BORG-419 swaps it for the live one in the commit that removes the pre-release note: `https://img.shields.io/github/v/release/koopla-dev/koopla?include_prereleases&style=flat-square&label=release&labelColor=262A33&color=262A33`, alt `Latest release`.
 - The badges sit on their own colours, so they look the same in both themes. Each `<img>` has alt text that says what it shows.
 - When the spec leaves draft, the spec badge changes with it.
 

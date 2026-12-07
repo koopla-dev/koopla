@@ -8,7 +8,7 @@
 <p align="center">
   <a href="LICENSING.md"><img src="https://img.shields.io/badge/license-AGPL--3.0%20%C2%B7%20MIT-3A4A2A?style=flat-square&labelColor=262A33" alt="License: AGPL-3.0 and MIT"></a>
   <a href="spec/README.md"><img src="https://img.shields.io/badge/spec-0.1%20draft-4A3F22?style=flat-square&labelColor=262A33" alt="Spec: 0.1 draft"></a>
-  <a href="https://github.com/koopla-dev/koopla/releases"><img src="https://img.shields.io/github/v/release/koopla-dev/koopla?include_prereleases&style=flat-square&label=release&labelColor=262A33&color=262A33" alt="Latest release"></a>
+  <a href="https://github.com/koopla-dev/koopla/releases"><img src="https://img.shields.io/badge/release-unreleased-262A33?style=flat-square&labelColor=262A33" alt="Release: not released yet"></a>
   <a href="https://github.com/koopla-dev/koopla/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/koopla-dev/koopla/ci.yml?branch=main&style=flat-square&label=ci&labelColor=262A33" alt="CI status on main"></a>
 </p>
 
