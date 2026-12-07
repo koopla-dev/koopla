@@ -462,7 +462,8 @@ function GroupTabs({
                 id={`${id}-${k}`}
                 aria-selected={on}
                 aria-controls={`${id}-panel`}
-                aria-label={`${g.name}, ${g.kind}${counts ? `, ${words}` : ""}`}
+                // The visible words first (WCAG 2.5.3): name, "event", count.
+                aria-label={`${g.name}${g.kind === "event" ? ", event" : ""}${counts && changed(g) ? `, ${words}` : ""}${g.kind === "action" ? ", action" : ""}`}
                 tabIndex={on ? 0 : -1}
                 onKeyDown={onKeyDown}
                 onClick={() => {
@@ -470,7 +471,7 @@ function GroupTabs({
                 }}
                 className={`focus-inset flex min-h-24 items-center gap-6 border-b-2 px-12 py-9 font-mono text-13 ${on ? "border-accent-default text-text-primary" : "border-transparent text-text-subtle hover:text-text-primary"}`}
               >
-                <span className="max-w-group-tab truncate">{g.name}</span>
+                <span className="max-w-group-tab truncate">{g.name}</span>{" "}
                 {g.kind === "event" && (
                   <span className="font-sans text-11 text-text-subtle">
                     event

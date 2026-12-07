@@ -1,6 +1,7 @@
 import type { App } from "@koopla/spec/types";
 import { ago, count, plural } from "../../features/apps/format.js";
 import { pausesRules } from "../../features/apps/health.js";
+import { versionText } from "../../ui/version.js";
 
 /**
  * An app's contract status, from App.contract alone (ADR-0023 §4):
@@ -91,21 +92,13 @@ export function pillText(app: App): string {
 }
 
 /**
- * A list option's accessible name (spec §10): "budget, v3.1.0, 4 breaking
- * changes, 2 rules paused, published 18 min ago".
+ * An option's name (spec §2): its visible words first, in order, so the
+ * name contains the label (WCAG 2.5.3), then what the badge shows.
+ * "budget, 4 breaking changes · 18 min ago, v3.1.0, 2 rules paused".
  */
 export function optionName(app: App, now: number): string {
-  const when = `published ${ago(now - Date.parse(app.current.publishedAt))}`;
-  const head = `${app.app}, v${app.current.version}`;
-  const status = contractStatus(app);
-  switch (status) {
-    case "paused":
-      return `${head}, ${plural(breakingCount(app), "breaking change")}, ${plural(app.contract?.paused.length ?? 0, "rule")} paused, ${when}`;
-    case "breaking":
-      return `${head}, ${plural(breakingCount(app), "breaking change")}, nothing paused, ${when}`;
-    case "passing":
-      return `${head}, passing, ${when}`;
-    case "first":
-      return `${head}, first version, ${when}`;
-  }
+  const head = `${app.app}, ${rowLine(app, now)}, ${versionText(app.current.version)}`;
+  return contractStatus(app) === "paused"
+    ? `${head}, ${plural(app.contract?.paused.length ?? 0, "rule")} paused`
+    : head;
 }

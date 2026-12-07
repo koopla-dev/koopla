@@ -69,10 +69,10 @@ describe("status: one per app, from App.contract (ADR-0023 §4, spec §1)", () =
     expect(pillText(passing)).toBe("Passing");
     expect(pillText(first)).toBe("First version");
     expect(optionName(at(paused), NOW)).toBe(
-      "budget, v1.0.0, 4 breaking changes, 2 rules paused, published 18 min ago",
+      "budget, 4 breaking changes · 18 min ago, v1.0.0, 2 rules paused",
     );
     expect(optionName(at(breaking), NOW)).toBe(
-      "ledger, v1.0.0, 2 breaking changes, nothing paused, published 18 min ago",
+      "ledger, 2 breaking · nothing paused, v1.0.0",
     );
   });
 

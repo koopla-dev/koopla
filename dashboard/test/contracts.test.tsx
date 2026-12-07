@@ -131,7 +131,9 @@ describe("the Contracts page", () => {
     const tabs = await screen.findAllByRole("tab");
     expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/^add_row, action, 3 breaking/),
+        expect.stringMatching(
+          /^add_row, 3 breaking and 1 safe change, action$/,
+        ),
       ]),
     );
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");

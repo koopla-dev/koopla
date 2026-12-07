@@ -114,11 +114,11 @@ export function AppList({
                   className="block truncate text-13-5 text-text-primary"
                 >
                   {a.app}
-                </span>
+                </span>{" "}
                 <span className="mt-2 block truncate text-12 text-text-subtle">
                   {rowLine(a, now)}
                 </span>
-              </span>
+              </span>{" "}
               <span
                 title={versionText(a.current.version)}
                 className="max-w-row-version shrink-0 truncate font-mono text-12 text-text-muted"

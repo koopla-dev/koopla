@@ -298,17 +298,24 @@ function Cell({
           (line.change === "changed" && side === "left")
         ? "−"
         : "+";
+  const indent = /^ */.exec(line.text)?.[0] ?? "";
   return (
     <td
       className={`p-0 align-top ${border ? "border-r border-border-row" : ""} ${t.row}`}
     >
-      <div className="flex gap-12 overflow-x-auto px-16 leading-185 whitespace-pre">
-        <span aria-hidden="true" className={`w-diff-mark shrink-0 ${t.mark}`}>
+      {/* A long line wraps under its own indent rather than scrolling:
+          a scrolling cell can't be reached by keyboard (named in the PR). */}
+      <div className="flex px-16 leading-185">
+        <span
+          aria-hidden="true"
+          className={`mr-12 w-diff-mark shrink-0 ${t.mark}`}
+        >
           {mark}
         </span>
-        <span>
+        <span className="shrink-0 whitespace-pre">{indent}</span>
+        <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">
           {t.said !== "" && <span className="sr-only">{t.said}</span>}
-          {line.text}
+          {line.text.slice(indent.length)}
         </span>
       </div>
     </td>

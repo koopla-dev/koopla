@@ -206,8 +206,10 @@ export function RulesSection({
       );
     });
     setFailed(failed);
-    setRun({ ...run, pinned: still, phase: "done" });
+    // Done only once the states say the rules are paused again, so the
+    // button never leaves in between and focus stays on it.
     await refresh();
+    setRun({ ...run, pinned: still, phase: "done" });
     const removed = run.pinned.length - still.length;
     if (removed > 0)
       announce(
@@ -233,6 +235,12 @@ export function RulesSection({
         return next;
       });
       await refresh();
+      // The row loses its Unpin button: focus goes to the rules h3, as
+      // when the pin buttons leave (spec §7.1).
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body)
+          document.getElementById(heading)?.focus();
+      });
     }
   };
 
@@ -381,13 +389,19 @@ function PinButton({
   return (
     <button
       type="button"
-      disabled={busy}
+      // aria-disabled, not disabled: a disabled button drops focus, and
+      // focus stays on this one through every state (spec §7.1).
+      aria-disabled={busy}
       aria-busy={busy}
-      onClick={pinned ? onUndo : onPin}
+      onClick={() => {
+        if (busy) return;
+        if (pinned) onUndo();
+        else onPin();
+      }}
       // Pinned inverts the theme's text and surface: text.on-accent on
       // text.primary is 1:1 in light (dashboard-contracts.md §7.1, named
       // in the PR).
-      className={`focus-ring btn-lift h-pin rounded-9 px-14 text-13 font-semibold disabled:cursor-default ${pinned || run?.phase === "undoing" ? "bg-text-primary text-bg-surface" : "bg-status-danger-fill text-text-on-accent"}`}
+      className={`focus-ring btn-lift h-pin rounded-9 px-14 text-13 font-semibold aria-disabled:cursor-default ${pinned || run?.phase === "undoing" ? "bg-text-primary text-bg-surface" : "bg-status-danger-fill text-text-on-accent"}`}
     >
       {label}
     </button>
@@ -576,9 +590,11 @@ function RuleRow({
           {use.line.kind === "pinnedHere" && (
             <button
               type="button"
-              disabled={unpinning}
-              onClick={onUnpin}
-              className="focus-ring h-unpin rounded-4 px-4 text-12 text-text-muted hover:text-text-primary disabled:cursor-default"
+              aria-disabled={unpinning}
+              onClick={() => {
+                if (!unpinning) onUnpin();
+              }}
+              className="focus-ring h-unpin rounded-4 px-4 text-12 text-text-muted hover:text-text-primary aria-disabled:cursor-default"
             >
               {unpinning ? "Unpinning…" : "Unpin"}
             </button>
