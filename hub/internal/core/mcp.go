@@ -88,6 +88,7 @@ func (m *MCP) sync(ctx context.Context, app domain.AppID) (domain.MCPSync, error
 	}
 
 	var step mcpStep
+	var used bool
 	err = a.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
 		moved, err := m.target(ctx, tx, app, now)
@@ -97,13 +98,19 @@ func (m *MCP) sync(ctx context.Context, app domain.AppID) (domain.MCPSync, error
 		case moved != url:
 			return errTargetMoved
 		}
-		step, err = publishMCP(ctx, tx, a.holds, draft, now, nil, ids)
+		if step, err = publishMCP(ctx, tx, a.holds, draft, now, nil, ids); err != nil {
+			return err
+		}
+		used, err = useServeTokens(ctx, tx, app, draft.Manifest.Transport, now)
 		return err
 	})
 	if err != nil {
 		return domain.MCPSync{}, err
 	}
 	step.notify(a.feed, a.hooks)
+	if used {
+		a.feed.Publish(TopicTokens)
+	}
 	if step.reachable {
 		a.hooks.wake()
 	}

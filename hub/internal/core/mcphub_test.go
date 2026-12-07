@@ -57,7 +57,7 @@ func newMCPHub(t *testing.T, configured ...domain.AppID) *mcpHub {
 	h.mcpAccess = core.NewAccess(h.store, h.feed, h.clock.Now, streamRandom(5), core.Hooks{Wake: func() { h.woke.Add(1) }})
 	h.mcp = core.NewMCP(h.mcpAccess, h.servers)
 	h.mcpCaller = &fakeCaller{clock: h.clock}
-	h.mcpCalls = core.NewCalls(h.store, map[domain.TransportKind]core.Caller{domain.TransportMCP: h.mcpCaller},
+	h.mcpCalls = core.NewCalls(h.store, h.feed, map[domain.TransportKind]core.Caller{domain.TransportMCP: h.mcpCaller},
 		h.clock.Now, &counterRandom{}, h.logger())
 	return h
 }

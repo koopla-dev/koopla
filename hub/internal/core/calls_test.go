@@ -680,7 +680,7 @@ func TestCallErrNotSent(t *testing.T) {
 
 	failing := &faultyStore{Store: h.store}
 	failing.failView.Store(true)
-	calls := core.NewCalls(failing, map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger())
+	calls := core.NewCalls(failing, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger())
 	if _, err := calls.Call(t.Context(), h.operator, createInvoice(domain.CallMeta{})); !errors.Is(err, errStoreDown) || !errors.Is(err, domain.ErrNotSent) {
 		t.Errorf("a store that fails before sending: %v, want its error and ErrNotSent", err)
 	}
@@ -823,7 +823,7 @@ func newCallsHub(t *testing.T) *callsHub {
 	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{}, core.Hooks{})
 	h.caller = &fakeCaller{clock: h.clock}
 	logger := slog.New(slog.NewTextHandler(h.log, nil))
-	h.calls = core.NewCalls(store, map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, logger)
+	h.calls = core.NewCalls(store, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, logger)
 
 	if h.secret, _, err = h.access.EnsureOperator(t.Context()); err != nil {
 		t.Fatal(err)

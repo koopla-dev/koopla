@@ -249,7 +249,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		err = errors.Join(err, reach.mcp.Close())
 	}()
 
-	calls := core.NewCalls(store, reach.callers, now, rand.Reader, log)
+	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log)
 	dispatcher := core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup

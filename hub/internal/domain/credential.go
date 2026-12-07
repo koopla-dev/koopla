@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -66,6 +67,12 @@ type Token struct {
 // Active reports whether the token still authenticates at now.
 func (t Token) Active(now time.Time) bool {
 	return t.RevokedAt.IsZero() && (t.ExpiresAt.IsZero() || now.Before(t.ExpiresAt))
+}
+
+// Serves reports whether the token lets the hub call its app at now: an
+// active app token with actions:serve (ADR-0007 §7).
+func (t Token) Serves(now time.Time) bool {
+	return t.Kind == TokenApp && t.Active(now) && slices.Contains(t.Scopes, ScopeActionsServe)
 }
 
 // Listed reports whether the token is one GET /api/v1/tokens lists and

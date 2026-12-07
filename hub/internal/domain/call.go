@@ -221,9 +221,7 @@ func CanReceiveCalls(to Transport, tokens []Token, now time.Time) bool {
 	if to.Stdio() {
 		return true
 	}
-	return slices.ContainsFunc(tokens, func(t Token) bool {
-		return t.Kind == TokenApp && t.Active(now) && slices.Contains(t.Scopes, ScopeActionsServe)
-	})
+	return slices.ContainsFunc(tokens, func(t Token) bool { return t.Serves(now) })
 }
 
 // UnreachableError is a Caller's report that the app did not take the call:

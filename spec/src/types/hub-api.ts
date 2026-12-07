@@ -1272,7 +1272,7 @@ export interface Token {
   scopes: Scopes;
   createdAt: Timestamp;
   /**
-   * When the token last authenticated a request, to the minute; null until it has.
+   * When the token last authenticated a request or, for an MCP app, when the hub last listed or called its tools under it, to the minute; null until it has.
    */
   lastUsedAt: Timestamp | null;
 }
