@@ -71,10 +71,11 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 
 ### Specs that extend a board
 
-| Screen                                                     | Spec                        | Built in |
-| ---------------------------------------------------------- | --------------------------- | -------- |
-| Events, and Overview's Event stream and Live events panels | `specs/dashboard-events.md` | BORG-405 |
-| Audit log, and `koopla audit verify`                       | `specs/dashboard-audit.md`  | BORG-411 |
+| Screen                                                          | Spec                        | Built in |
+| --------------------------------------------------------------- | --------------------------- | -------- |
+| Events, and Overview's Event stream and Live events panels      | `specs/dashboard-events.md` | BORG-405 |
+| Audit log, and `koopla audit verify`                            | `specs/dashboard-audit.md`  | BORG-411 |
+| Rules: editing, drafts and export, the preview, pauses and pins | `specs/dashboard-rules.md`  | BORG-412 |
 
 ### Reading an artboard
 
