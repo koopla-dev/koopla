@@ -68,13 +68,14 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | `koopla init`: later runs, the plan, `--dry-run`, errors, warnings, AGENTS.md                      | `specs/cli-init.md`          | BORG-400 |
 | `koopla pair`: where the hub was found, a broken rule, re-pairing, warnings, errors                | `specs/cli-pair.md`          | BORG-401 |
 | `koopla rules apply` and `rollback`: wording the plan, check failures, conflicts, rollback, errors | `specs/cli-rules.md`         | BORG-402 |
+| `koopla replay`: the plan, skips, the confirmation, the wait, the result, errors, help             | `specs/cli-replay.md`        | BORG-410 |
 
 ### Specs that extend a board
 
-| Screen                                                     | Spec                        | Built in |
-| ---------------------------------------------------------- | --------------------------- | -------- |
-| Events, and Overview's Event stream and Live events panels | `specs/dashboard-events.md` | BORG-405 |
-| Audit log, and `koopla audit verify`                       | `specs/dashboard-audit.md`  | BORG-411 |
+| Screen                                                     | Spec                        | Built in                                    |
+| ---------------------------------------------------------- | --------------------------- | ------------------------------------------- |
+| Events, and Overview's Event stream and Live events panels | `specs/dashboard-events.md` | BORG-405; replay (§12) BORG-410             |
+| Audit log, and `koopla audit verify`                       | `specs/dashboard-audit.md`  | BORG-411; `replay.started` (§3.11) BORG-410 |
 
 ### Reading an artboard
 
@@ -139,6 +140,8 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - `koopla pair`: the paired block starts with a green `●`, which means live or online ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §1). The app isn't online until it next starts, so BORG-401 uses `✓`. The board's two scopes are sample data: a default code grants three, and the CLI prints the token's. `Published shop@2.4.1 · 3 actions` uses the style guide's two-space gap instead (`Published shop@2.4.1  3 actions`). Fix the board, and add the states in `specs/cli-pair.md`: a broken rule, re-pairing, the warnings and the errors.
 - `koopla rules apply`: the closing line logs the apply `as Alex N.`, but v0.1 has no members: the actor is the operator token, which has no name ([ADR-0017 §7](../docs/adr/0017-koopla-rules-apply-rollback-audit-and-last-ran.md#7-the-audit-record)). BORG-402 prints `as the operator` until members exist (BORG-427), then the member's name. `adds map.lines (sku, qty, price)` names the fields the expression builds, which needs a JSONata parser the CLI doesn't have, so the line is `adds map.lines` ([`specs/cli-rules.md`](specs/cli-rules.md) §2.2). The board draws `→` dim, in the added rule's flow and in `retry.attempts 3 → 5`; it's default fg, as the style guide sets for the glyph. Fix the board, and add the states in `specs/cli-rules.md`: several changes in one rule (`+2 more`), a moved file, check failures with file and line, the two conflicts and the rollback session.
 - `koopla --help and errors`: the Rules group has no `rules rollback` row. BORG-402 adds `rules rollback   Restore the rules from before the last apply`. Add it to the board.
+- `koopla --help and errors`: the Hub group has no `audit verify` row (BORG-411) and no `replay` row. BORG-410 lists `replay           Run failed calls again` first in Hub, then `audit verify` ([`specs/cli-replay.md`](specs/cli-replay.md) §7). Add both to the board.
+- Dashboard: Events and Overview: replay. The boards replay without asking which rule version runs, have one "Replay now" for any number of failed calls, drop a replayed line from Overview's Problems at once, and put Replay inside a line that is a link. BORG-410 offers "Run with" when a rule changed since the call ran, says "Replay 2 failed calls", keeps the line until newer ones push it out, and adds skips, a batch replay with its dialog and progress, and the timeline's run before the replay ([`specs/dashboard-events.md`](specs/dashboard-events.md) §12). Add them to the boards.
 - CLI boards: commands to copy show `npx koopla` on some boards and `koopla` on others. The CLI picks the prefix from how it was launched ([`cli/OUTPUT.md`](../cli/OUTPUT.md) §8), so either is right on a board.
 - Dashboard: no light theme. The dashboard has one, designed in the BORG-403 shell spec and kept in `tokens.light.json`. Add it to the canvas, then give `tokens.light.json` a canvas test like `tokens.json`'s.
 - Dashboard: no command palette (⌘K). BORG-403 builds it from the shell spec §4. Add a board for its empty, typing, no-results and long-name states.

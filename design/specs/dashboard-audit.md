@@ -6,7 +6,7 @@ Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`.
 
 **Contract:** ADR-0019. An entry has `seq`, `id`, `at`, `actor` (`operator`, `app` or `hub`), `token`, `app`, `apps`, `action` (`<kind>.<verb>`), `kind`, `detail`, `prev` and `hash` (§2, §6).
 
-**Sample data on the board:** the paused rules, the replay, the invite, the retention change, the lost contact and the upgrade are actions later issues write (BORG-408, BORG-410, BORG-427). BORG-411 writes the eight actions in §3. The others show through the fallback sentence (§3.9) until their issue adds wording here.
+**Sample data on the board:** the paused rules, the invite, the retention change, the lost contact and the upgrade are actions later issues write (BORG-408, BORG-427). BORG-411 writes the eight actions in §3.1 to §3.8, and BORG-410 adds `replay.started` (§3.11). The others show through the fallback sentence (§3.9) until their issue adds wording here.
 
 ---
 
@@ -163,7 +163,7 @@ For `setting` `audit.webhook`, with `before` and `after` holding `enabled` and t
 
 ### 3.9 Actions this page doesn't know
 
-`replay.*`, `member.*`, `hub.*`, `rule.paused` and anything else until its issue adds its wording here:
+`member.*`, `hub.*`, `rule.paused` and anything else until its issue adds its wording here:
 
 - **Sentence:** "**{actor}** made a {kind} change". The kind is the tag's word.
 - **Details:** `action` the full action, such as "replay.started"; then one line per top-level field of `detail`, the key as stored and the value as compact JSON.
@@ -176,6 +176,53 @@ For `setting` `audit.webhook`, with `before` and `after` holding `enabled` and t
 | a field the sentence needs is missing or the wrong type    | the sentence without that part: "deployed rule changes", "published a contract", "revoked a token". Details leave that line out                |
 | a list longer than 10                                      | 10 lines, then "Show all 212" (§3)                                                                                                             |
 | a 63-character app id, a long commit, an emoji or RTL text | the text as stored, wrapping anywhere, in `<bdi>`. React escapes it: nothing in an entry is ever read as HTML                                  |
+
+### 3.11 `replay.started` (BORG-410)
+
+Written when a replay starts ([ADR-0021 §6](../../docs/adr/0021-replay-runs-selection-rule-versions-and-audit.md#6-the-audit-entry)). How it turned out isn't a change, so it has no entry of its own: the `result` line reads it from `GET /api/v1/replays/{id}` when Details opens.
+
+**Sentence,** from `count` and `actions`:
+
+| Case                   | Sentence                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| one action             | "**Operator** replayed 3 failed calls to budget.add_row", as on the board                  |
+| one call               | "**Operator** replayed a failed call to budget.add_row"                                    |
+| two actions            | "**Operator** replayed 5 failed calls to budget.add_row and mailer.send_receipt"           |
+| three or more          | "**Operator** replayed 12 failed calls to 3 actions"                                       |
+| with the current rules | the sentence, then " with the current rules": "… to budget.add_row with the current rules" |
+
+- "Operator", not the board's "Alex N." (§12). `tone` is `default`: replaying is routine, and a failure shows in `result`.
+- The actions are written `{app}.{action}` as stored, in `<bdi>`, ordered by count, most first.
+
+**Details,** in this order:
+
+| Key        | Value                                                                                                                                                                                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `result`   | first, as on the board. Below                                                                                                                                                                                                                            |
+| `failed`   | one line per call in the replay's `failures` (up to 10): "budget.add_row · evt_01KC2D… · schema mismatch", with `dashboard-events.md` §1's why. The event id is a link to `/events?event={id}`. Left out when none failed                                |
+| `actions`  | one line per action: "budget.add_row · 3 calls"                                                                                                                                                                                                          |
+| `with`     | "the rules as they ran", or "the current rules"                                                                                                                                                                                                          |
+| `selected` | what the person asked for, one line per part of `select`: "app budget", "rule invoice-to-budget", "search inv", "since Dec 7, 10:00", "until Dec 7, 11:00", and one "id evt_…" line per id (10, then "Show all"). An empty `select`: "every failed call" |
+| `skipped`  | "1 call", when `skipped` is above 0                                                                                                                                                                                                                      |
+| `replay`   | the replay id, whole                                                                                                                                                                                                                                     |
+
+Then the lines every entry ends with (§3).
+
+**`result`** is read once when Details opens, and again on each `activity` message, at most every 2 s, while Details stays open and calls are still running. Parts at 0 are left out, joined by " · ":
+
+| Replay                 | `result`                                                                                                                                             | Colour           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| loading                | "checking…"                                                                                                                                          | `text.subtle`    |
+| all delivered          | "3 delivered"                                                                                                                                        | `accent.fg`      |
+| some failed again      | "3 failed again: schema mismatch", as the board's "3 failed again: contract still breaking", with the distinct whys of `failures`, up to 2, then "…" | `status.danger`  |
+| mixed                  | "1 delivered · 2 failed again: schema mismatch, timeout"                                                                                             | `status.danger`  |
+| still running          | "2 delivered · 1 running"                                                                                                                            | `text.secondary` |
+| `untracked`            | "· 1 replayed again or deleted since"                                                                                                                | as the rest      |
+| the read failed        | "couldn't load", then a Retry text button                                                                                                            | `text.muted`     |
+| `404 replay_not_found` | "not on this hub"                                                                                                                                    | `text.muted`     |
+
+- The board's "contract still breaking" is sample data. The why comes from the shared words, so the Audit and Events pages say the same thing.
+- `result` describes the calls **now**, not as they were when the replay ended: a call replayed again since counts as `untracked`. The line says "since" for that reason.
 
 ## 4. Filters
 
@@ -531,6 +578,7 @@ The `hash` values are full in real output and shortened here, and the sample lea
   - the webhook: off, the first-time field, live, sending, and failing with each `lastError.code`
   - a 63-character app id, and a `rule.applied` with 40 removed rules
   - a `detail` that can't be read
+  - `replay.started`: one action, three actions, with the current rules, and `result` loading, delivered, failed again, mixed, running and couldn't load
 - **At 760px:** the side cards above the log.
 - **A keyboard log:** search → the switch → the field → a chip → a tag → Details → an app button → remove the filter chip, with focus noted at each step.
 - **axe:** 0 violations on each screenshot.

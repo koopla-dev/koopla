@@ -6,7 +6,7 @@ Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`.
 
 **Contract:** ADR-0015. One row is one event with its deliveries, and its `status` is one of `failed`, `retrying`, `pending`, `unmatched` or `delivered` (§2).
 
-**Not in P1, so hidden:** "Replay now", the Overview's Replay button and "Replayed by you" (BORG-410); "View contract" (the Contracts page); "skipped · rule paused" (BORG-408).
+**Replay** ("Replay now", the Overview's Replay button, "Replayed by you" and the batch) is §12, from BORG-410. **Still hidden:** "View contract" (the Contracts page) and "skipped · rule paused" (BORG-408).
 
 ---
 
@@ -316,7 +316,7 @@ Its order follows the board, with the parts it doesn't draw added below the payl
   - the dot (`beat` while Live and connected, still `text.disabled` when paused or disconnected) and the h2 "Event stream"
   - the All / Problems segmented control, with `aria-pressed`. Problems is `status=problems`.
   - the board's 30px Pause button: "❚❚ Pause" / "▶ Resume", glyphs `aria-hidden`
-- **Lines:** the newest 8, one per delivery (§1), with no scrolling. Each line is a link to `/events?event={id}`, plus `&status=problems` under Problems. Its name reads "19:03:20, invoicer.invoice.paid to mailer.send_receipt, delivered in 64 ms". The board's Replay button is hidden.
+- **Lines:** the newest 8, one per delivery (§1), with no scrolling. Each line is a link to `/events?event={id}`, plus `&status=problems` under Problems. Its name reads "19:03:20, invoicer.invoice.paid to mailer.send_receipt, delivered in 64 ms". Failed lines carry the board's Replay button (§12.7).
   - The time column shows "19:03:20" for today and "Dec 5" for earlier days, with the full time in `title`.
 - **An event that matched two rules** gets two lines, one per delivery, in rule order. Both show the event's time, so each line stands alone when read out, and they stay together because they are written together. Each takes one of the 8 lines.
 - **Under Problems,** only the failed or retrying deliveries show, and invalid events. An event's delivered sibling is left out.
@@ -346,7 +346,7 @@ Its order follows the board, with the parts it doesn't draw added below the payl
 
 ## 10. Deviations from the artboards (the PR names these)
 
-1. Hidden in P1: "Replay now", Replay, "View contract" and "skipped · rule paused".
+1. Hidden: "View contract" and "skipped · rule paused". Replay's own deviations are in §12.10.
 2. The status chips are toggles, and `problems` is Retrying and Failed pressed together.
 3. A filter row for app and rule, set from the detail, the deep link and the Apps page. The Apps page's app panel gains "See its events →".
 4. A new-events button, for paused and scrolled-down lists.
@@ -377,3 +377,231 @@ Its order follows the board, with the parts it doesn't draw added below the payl
 - **A keyboard log:** chips → list ↑/↓ → detail → a filter button → remove the chip, with focus noted at each step.
 - **axe:** 0 violations on each screenshot.
 - **The smoothness numbers** from ADR-0015 §13: long tasks, row elements and heap over 60 s at 50 events a second.
+
+## 12. Replay (BORG-410)
+
+[ADR-0021](../../docs/adr/0021-replay-runs-selection-rule-versions-and-audit.md) decides what a replay does: a failed delivery runs again under the same call id, as a new run with a fresh budget, against the rules as they ran (`original`) or the active ones (`current`). Its §11 lists what this section settles. The board draws three things: "↻ Replay now" in the detail, the "Replaying…" and "Replayed by you" steps with the row's "✓ replayed", and a Replay button on the Overview's failed lines. Everything else here is new.
+
+`features/events/replay.ts` holds the decisions below that both pages share (what can be replayed, whether a rule changed, the skip words). `features/events/wording.ts` gains the strings.
+
+### 12.1 Counts read the run
+
+After a replay, every attempt count in §1 and §5 counts the current run, `attempts − replay.base` (ADR-0021 §9): "↻ retrying 2/5" and "attempt 2 of 5" mean the second attempt of this replay. A delivery with `replay: null` has `base` 0, so nothing changes for it.
+
+### 12.2 Words
+
+| Where                   | Before                          | After a replay that delivered                                                                                                             |
+| ----------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Events list pill (§1)   | "✓ 38 ms", "delivered in 38 ms" | "✓ replayed", spoken "delivered on replay", as on the board. Shown when the event is `delivered` and any of its deliveries has a `replay` |
+| Overview line pill (§1) | "✓ 64 ms"                       | "✓ replayed", spoken "delivered on replay", as on the board                                                                               |
+| Failed again            | —                               | the usual "✕ failed" and "✕ {why}". The detail says it was a replay (§12.4)                                                               |
+| In progress             | —                               | the usual "◌ sending", "◌ queued" and "↻ retrying 2/5", counted in the run                                                                |
+
+"✓ replayed" uses the delivered pill's colours. It fits the 120px column.
+
+**"By you."** While the operator is the only person (until BORG-427), whoever is signed in to the dashboard holds the operator's session, so a replay whose `actor` is `operator` reads "by you", as on the board. The Audit page says "Operator" instead, because a log is read later by anyone (`dashboard-audit.md` §3.11). When members exist, "by you" is kept for the viewer's own replays and the others name the member.
+
+### 12.3 Which rules a replay runs with
+
+The page offers `against` only when it matters: **when a failed delivery's rule has changed since the call ran.** Otherwise it sends `original` without asking, the same input under the same id, which is what fits the common fix (the app was down, or its code was fixed).
+
+**"Changed"** means the rule's document in the event's `ruleSet` revision differs from the same rule in the active revision. The page reads the active set from `["rules"]` and the old revision from `GET /api/v1/rules/revisions/{n}`, cached for good because revisions never change, and compares the two rule objects. A new revision that only touched other rules is not a change. Comparing revision numbers alone would ask about nearly every call after any apply.
+
+| A failed delivery                        | What the page does                                                                                                      |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| its rule hasn't changed                  | replays with `original`, no choice shown                                                                                |
+| its rule has changed                     | shows the choice, **"As it ran" selected**                                                                              |
+| `mapping_error`, its rule has changed    | no choice: `original` has no input to send (ADR-0021 §3, `no_input`). The button reads "↻ Replay with the current rule" |
+| `mapping_error`, its rule hasn't changed | **no button.** The map would fail the same way. The note says what to do (below)                                        |
+| its rule is no longer active             | replays with `original`, no choice shown: `current` would skip it                                                       |
+
+An event with several failed deliveries sends one request, so it gets one choice. The choice shows when any of them changed. A `mapping_error` delivery in an event replayed with `original` is skipped, and §12.5 says so.
+
+**While the rules are loading,** the button shows at once, with `original`. The choice appears when the reads arrive, usually within one frame of the detail. An event whose failed deliveries are all `mapping_error` waits: its button area is a 36px skeleton bar after 300 ms. **If a read fails,** the page behaves as if the rule changed: it shows the choice, or for `mapping_error`, replays with the current rule. The hub's skips explain anything that can't run.
+
+**The choice,** above the button:
+
+- A `fieldset` with the legend "Run with", 12px `text.muted`, then two native radio inputs drawn as the range buttons' segmented control (§2): "As it ran" and "Current rule". Arrow keys move between them, as native radios do.
+- Above it, one line in 12.5px `text.secondary`: "**invoice-to-budget** changed since this event arrived." With two: "**2 rules** changed since this event arrived: a, b."
+- Under it, a line in 12px `text.subtle` that describes the selected option, tied to the fieldset with `aria-describedby`:
+  - As it ran: "Sends the same input again, with revision 8."
+  - Current rule: "Maps the payload again with revision 9. The call keeps its id, so an app that already ran it returns its first result."
+- The page never remembers the choice. Each event starts on "As it ran".
+
+**The `mapping_error` notes,** in 12.5px `text.muted`, where the button would be:
+
+- Rule unchanged: "Its map failed, and **invoice-to-budget** hasn't changed since, so a replay would fail the same way. Fix the map, apply the rules, then replay."
+- Rule no longer active: "Its map failed, and **invoice-to-budget** isn't active any more, so there's nothing to replay it with."
+
+### 12.4 The detail panel
+
+**The button,** where the board puts it, between the timeline and the payload: full width, 36px tall, radius `9`, `status.danger-fill` with `text.on-accent`, 13px weight 600, as on the board.
+
+- **It shows** when any delivery is `failed`, whatever the event's status. A row that is still retrying another call can have one failed call.
+- **Its words:** "↻ Replay now" for one failed call, as on the board. "↻ Replay 2 failed calls" for more, so the person knows a click replays all of them. The glyph is `aria-hidden`.
+- **It sends** `{ "select": { "ids": [<event id>] }, "against": <choice> }` (ADR-0021 §11).
+- **"View contract"** stays hidden until the Contracts page is built (§10).
+
+| State                                           | The replay area                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sending the request**                         | the button reads "Replaying…", `aria-disabled="true"`, and keeps focus. A second click does nothing                                                                                                                                                                                    |
+| **Started** (`201`)                             | the button is replaced by a line in 12.5px `text.muted`: "Replay started by you at 10:58:00 · 1 call". It has `tabindex="-1"` and takes focus, so focus isn't lost with the button. The polite announcer says "Replaying budget.add_row". The detail refetches as `changes` grows (§5) |
+| **Some calls skipped**                          | the started line, then §12.5's notes                                                                                                                                                                                                                                                   |
+| **Nothing to replay** (`409 nothing_to_replay`) | the page plans the same request (`POST /api/v1/replays/plan`) to say why. Skips show as §12.5's notes. With no call left in the plan: "Nothing to replay: its calls were replayed from somewhere else." The detail refetches                                                           |
+| **Rules changed** (`409 rules_changed`)         | "The rules changed while this started, so nothing was replayed. Check the choice and replay again." in `status.danger`. The page refetches the rules, so the choice is current. The button stays                                                                                       |
+| **Any other error**                             | "Couldn't start the replay." and the problem's `title` in `text.muted`, under the button. The button stays and is the retry                                                                                                                                                            |
+| **Failed again**                                | the delivery is `failed` again, so the button is back. The started line stays above it until another event is selected                                                                                                                                                                 |
+
+**Announcing the outcome.** For a replay started from this panel, the polite announcer speaks once when each replayed call settles: "budget.add_row delivered on replay" or "budget.add_row failed again: schema mismatch", with §1's why. Only while its event stays selected.
+
+**The timeline.** A delivery with a `replay` gets two steps: its call step, which now tells how the run _before_ the replay ended, and a replay step right after it.
+
+The call step's sub line, for a replayed delivery, reads the attempts up to `base`:
+
+| Before the replay                                 | Sub line                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------- |
+| at least one attempt                              | "{last attempt before the replay} · 3 attempts", in `status.danger` |
+| no attempts (its map failed, or it expired first) | "nothing was sent", in `status.danger`                              |
+
+The reason of a run before the replay isn't kept (the delivery has one `reason`), so this line says what happened, not why the hub stopped. Its dot is `status.danger`, filled.
+
+The replay step:
+
+| The run                   | Title             | Sub line                                                                                   | Dot                     |
+| ------------------------- | ----------------- | ------------------------------------------------------------------------------------------ | ----------------------- |
+| `pending`, no attempt yet | "Replaying…"      | "sent by you at 10:58:00", as the board's "sent by you just now"                           | `text.muted`, hollow    |
+| queued, its app offline   | "Replaying…"      | "target offline · queued · started by you at 10:58:00"                                     | `text.muted`, hollow    |
+| `sending`                 | "Replaying…"      | "sending · attempt 1 of 5"                                                                 | `text.muted`, hollow    |
+| retrying                  | "Replaying…"      | §5's retrying line, in the run: "{last attempt} · retry 2 of 5 at 10:58:32"                | `text.muted`, hollow    |
+| delivered                 | "Replayed by you" | "✓ 200 OK in 44 ms", as on the board. On a later try: "✓ 200 OK in 44 ms · attempt 3 of 5" | `accent.fg`, filled     |
+| failed again              | "Replay failed"   | §5's failed line for its `reason`, in the run: "{last attempt} · gave up after 5 of 5"     | `status.danger`, filled |
+
+- **With the current rule,** the sub line ends "· current rule, revision 9".
+- **"10:58:00"** is the replay's `at`, a clock time, for §5's reason: no timers.
+- **Only the latest replay** is a step (ADR-0021 §2 keeps one per delivery). Earlier replays show in the attempts (below) and in the audit log.
+- The ✓ is `aria-hidden`. The step reads "Replayed by you, 200 OK in 44 ms".
+
+**Input sent,** for a delivery replayed with the current rule: under the heading, in 12px `text.subtle`, "Mapped again by revision 9 when replayed at 10:58:00." The box shows the new input, the one now sent. The input from before isn't kept.
+
+**Attempts:** before the first attempt of the latest replay, a divider line, not a button, mono 11.5px `text.subtle`: "Replayed by you at 10:58:00 · as it ran", or "· with the current rule". Attempt numbers keep counting up across it, as the hub sends them.
+
+### 12.5 Skips on the page
+
+When the hub skips a call (ADR-0021 §3), the replay area lists it under the started line, one note per call, 12.5px `text.secondary`, the action in mono:
+
+| Code                | Note                                                                                                                                                | Action, a text button                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `no_input`          | "**budget.add_row** wasn't replayed: its map failed when it ran, so there's no input to send."                                                      | "Replay with the current rule", when its rule is active |
+| `rule_not_active`   | "**budget.add_row** wasn't replayed: **invoice-to-budget** isn't active any more."                                                                  | "Replay as it ran"                                      |
+| `rule_not_matching` | "**budget.add_row** wasn't replayed: **invoice-to-budget** no longer listens for shop.order.paid."                                                  | "Replay as it ran"                                      |
+| `map_failed`        | "**budget.add_row** wasn't replayed: the current map of **invoice-to-budget** fails on this payload." Then its problems as §5's "Map problems" list | "Replay as it ran", unless its own map failed too       |
+| `changed`           | "**budget.add_row** wasn't replayed: it changed just before, perhaps replayed from somewhere else."                                                 | none: the detail refetches                              |
+
+- **The action** replays that one call, `{ "ids": [<call id>] }`, with the other `against`. It follows the button's states above.
+- The notes stay until another event is selected.
+
+### 12.6 Replaying a batch from the Events page
+
+**The bar.** When the Failed chip is pressed (alone, or with Retrying as `problems`) and the list has at least one row, a bar shows between the toolbar (or the filter row) and the column header:
+
+- 44px tall, padding `8 12`, a `border.divider` bottom edge, as the filter row.
+- On the left, 12.5px `text.muted`: "Fixed the cause? Replay the failed calls in this list."
+- On the right, a button in the Retry style (BORG-404), 28px tall: "↻ Replay failed calls…". The ellipsis says a dialog follows.
+- It sends the list's own filter: `{ "select": { "app", "rule", "q" } }`, each only when set (ADR-0021 §4). The list has no time window, so neither does the batch. The CLI's `--since` covers that.
+- **Not on the Overview,** and not while Retrying alone is pressed: it would replay nothing the list shows.
+
+**Clicking it** plans first (`POST /api/v1/replays/plan`, `against: original`). The button reads "Checking…", `aria-disabled`, while it waits.
+
+| Plan answer            | What shows                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| calls to replay        | the dialog                                                                                                                                                                                        |
+| no calls               | in the bar, in place of the left text: "Nothing to replay: no failed calls match now." Its row list refetches                                                                                     |
+| `422 replay_too_large` | in the bar, in `status.danger`: "More than 1,000 failed calls match. Narrow the list by app, rule or search, then replay." and in `text.muted`: "For a time window, use `koopla replay --since`." |
+| any other error        | "Couldn't check what to replay." and the problem's `title`. The button is the retry                                                                                                               |
+
+**The dialog** is the command palette's dialog (BORG-403): the backdrop, `bg.surface`, 1px `border.default`, radius `16`, `shadow.popover`, at the palette's top offset. 560px wide at most and `100vw − 32px` below that, padding `20`, its body scrolling inside `80vh`. `role="dialog"`, `aria-modal="true"`, named by its h2.
+
+Top to bottom:
+
+1. **h2,** 17px weight 600: "Replay 12 failed calls?" One: "Replay 1 failed call?"
+2. **What it takes,** 13px `text.muted`: "Every failed call from the last 7 days that involves **budget**, for rule **invoice-to-budget**, matching "inv"." With no filter: "Every failed call on this hub, from the last 7 days." It names the same filters as the filter row and search box.
+3. **Run with,** only when any planned call's rule changed (§12.3, compared per `ruleSet.from`). The fieldset of §12.3, its options worded for many calls, "As they ran" and "Current rules", and their counts in its description: "As they ran · 12 calls", "Current rules · 11 calls, 1 skipped". Picking "Current rules" plans again with `current`. While that plan loads, the list below shows skeleton rows and the confirm button is `aria-disabled`.
+4. **The calls,** grouped by target action, as the CLI's plan: one row per action, mono 12.5px `{app}.{action}` in `text.primary`, then "9 calls" in tabular `text.secondary`, then the rule ids in 12px `text.subtle`. Sorted by count, most first. Every action is listed. Calls are counted, not listed one by one: up to 1,000 rows would bury the question.
+5. **Won't be replayed,** when the plan has skips: an h3 "Won't be replayed (2)", 13px, then one line per skip code and rule, in 12.5px `text.secondary`, using §12.5's words in the plural: "1 call: its map failed when it ran, so there's no input. The current rules can replay it." For `map_failed`, the first problem follows in mono `status.danger`. No per-call actions inside the dialog.
+6. **The guarantee,** 12.5px `text.subtle`: "Each call keeps its id, so an app that already ran it returns its first result instead of running it again."
+7. **Buttons,** right-aligned, gap `8`: "Cancel" in the Retry style, then "Replay 12 calls" in the Replay button's style, 36px tall. **Focus starts on Cancel,** as the CLI's `(y/N)` defaults to No. When every call is skipped, the confirm button is `aria-disabled` and reads "Nothing to replay".
+
+**Confirming** sends `POST /api/v1/replays` with the same `select` and the chosen `against`. The button reads "Replaying…".
+
+| Answer                  | What happens                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `201`                   | the dialog closes. The bar shows the progress line (below), which takes focus (`tabindex="-1"`)                                            |
+| `409 nothing_to_replay` | in the dialog, above the buttons: "Nothing to replay any more: these calls stopped failing." The confirm button goes; Cancel reads "Close" |
+| `422 replay_too_large`  | above the buttons, `status.danger`: "More than 1,000 match now. Close this and narrow the list first."                                     |
+| `409 rules_changed`     | above the buttons: "The rules changed. Here is the plan again." and the dialog plans again with the same choice                            |
+| any other error         | above the buttons, `status.danger`: "Couldn't start the replay." and the problem's `title`. The confirm button is the retry                |
+
+**Escape, Cancel and the backdrop** close the dialog with nothing sent, and focus returns to the bar's button.
+
+**The progress line** replaces the bar's text while the replay runs, read from `GET /api/v1/replays/{id}`. The page reads it again on each `activity` message, at most every 2 s, until nothing is pending or sending:
+
+- Running: "Replaying 12 calls · 4 delivered · 1 failed again · 7 running". Parts at 0 are left out. "Failed again" is `status.danger`.
+- When the hub took a different number than the plan: "Replaying 13 calls (1 failed after the check) · …".
+- Settled: "Replayed 12 calls · 11 delivered · 1 failed again", then a "Dismiss" text button that brings the bar back. The polite announcer says it once.
+- `untracked`: "· 1 replayed again elsewhere".
+- **A read that fails** keeps the last line and adds "· couldn't refresh". The list still updates through `activity`.
+- Replayed rows leave the Failed list as they become pending (§3, "Merging, holding and leaving"). Calls that fail again come back.
+
+### 12.7 The Overview's Event stream
+
+The board's Replay button, on each failed line: 26px tall, padding `0 10`, radius `7`, `status.danger-fill` with `text.on-accent`, 12px weight 600, after the pill.
+
+- **The line is no longer one link.** A button can't sit inside a link. The time, the event and the pill stay the link to `/events?event={id}`, and Replay sits after it, outside. The line's layout doesn't change.
+- **Its name:** "Replay invoicer.invoice.created to budget.add_row".
+- **It sends** `{ "select": { "ids": [<call id>] }, "against": "original" }`. The Overview never offers the choice. The line links to the Events page, which does.
+- **Not on `mapping_error` lines** ("✕ map failed"): `original` would skip them. Their link leads to the Events page, which explains (§12.3).
+
+| State                   | The line                                                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sending                 | the button reads "Replaying…", `aria-disabled`                                                                                                                                                     |
+| `201`                   | the button goes. Focus moves to the same line's link. The announcer says "Replaying budget.add_row". The pill follows the delivery through `activity`: "◌ sending", then "✓ replayed" or "✕ {why}" |
+| `409 nothing_to_replay` | the button goes. The announcer says "Nothing to replay: it was replayed from somewhere else"                                                                                                       |
+| any other error         | the button reads "Retry", in the Retry style, described by the problem's `title`. The announcer says "Couldn't replay budget.add_row"                                                              |
+
+- **Under Problems,** a line replayed from the panel stays, showing its progress and then "✓ replayed", until 8 newer problem lines push it out or the filter changes. The board drops it at once, but a line that vanishes takes the person's focus and their only sign that it worked.
+- **Pause** doesn't stop a replay. The paused line's pill still changes in place (§3).
+- **Live events** (9 or more apps) has no Replay, as on its board. Its lines link to the Events page.
+
+### 12.8 Keyboard and screen readers
+
+- **Tab order in the detail:** the timeline's filter buttons → "Run with" (one stop, arrows inside) → Replay → the skip notes' buttons → the payload.
+- **The dialog** traps Tab, as the command palette does: Run with → Cancel → Replay. Escape closes it. Nothing behind it is reachable.
+- **Focus never moves on its own,** except as above: to the started line or the progress line when a button goes away, to the line's link on the Overview, and back to the bar's button when the dialog closes.
+- **No single-key shortcuts.** The CLI's `koopla dev` has `r` (P4); the dashboard doesn't.
+- **Every glyph** ("↻", "✓") is `aria-hidden`. Names and announcements say the words.
+
+### 12.9 States, odd data, light and dark
+
+- **The event is deleted** while a replay runs: §6's "This event is gone". The progress line counts it as `untracked`.
+- **A 63-character app or rule id** wraps anywhere in the notes and the dialog (`overflow-wrap: anywhere`), in `<bdi>`.
+- **A batch of 1,000 calls to 40 actions** lists 40 rows in the dialog's scrolling body.
+- **No new colours.** `text.on-accent` on `status.danger-fill`, `text.muted` and `text.subtle` on `bg.surface`, and `status.danger` on `bg.surface` were measured in BORG-404 and BORG-405, in both themes. The dialog's backdrop is the palette's.
+- **Targets:** Replay buttons, radios and text buttons are at least 24px tall.
+- **Motion:** the dialog uses the palette's in and out animation, off under reduced motion. Steps that appear on refetch don't animate (§5).
+- **axe** passes in both themes for every state in §12.4 to §12.7.
+
+### 12.10 Deviations from the boards (the PR names these)
+
+1. "Run with" appears when a rule changed since the call ran. The boards have no rule-version choice.
+2. "↻ Replay 2 failed calls" for an event with more than one.
+3. The call step tells the run before the replay. "Replaying…" says "sent by you at 10:58:00", a clock time, not "just now".
+4. Skips, the batch bar, its dialog and its progress line are new.
+5. On the Overview, a replayed line stays under Problems, and the line's link stops before Replay.
+6. No Replay on `mapping_error` lines, nor on Live events (9 or more apps), as on its board.
+
+### 12.11 What the PR needs for my review and QA
+
+- **Screenshots beside `events.png`,** both themes at 1440px: the board's state; "Run with" on both options; the two `mapping_error` notes; sending, started, each skip note, nothing to replay, rules changed and an error; the timeline replaying, queued, retrying, delivered and failed again; Input sent after a current replay; the Attempts divider; the batch bar; the dialog with a choice and skips; replay too large; the progress line running and settled; a 63-character rule id.
+- **Beside `overview.png`:** a failed line with Replay, replaying, "✓ replayed" under Problems, and the Retry state.
+- **A keyboard log:** select a failed event → Run with → Replay → the started line; then Failed chip → the bar → the dialog → Cancel → the bar again. Focus noted at each step, and what the announcer said.
+- **axe:** 0 violations on each screenshot.
