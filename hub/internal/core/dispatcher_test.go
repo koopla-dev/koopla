@@ -402,7 +402,8 @@ func TestDispatcherHoldsAnUnreachableAppsCalls(t *testing.T) {
 
 // TestDispatcherProbesDontHoldUpOtherApps: 100 first attempts to an
 // unreachable app don't keep a reachable app's delivery from going out,
-// with two workers.
+// with two workers: crm's delivery goes out while the invoicer's probe
+// hangs, and no second probe starts beside it.
 func TestDispatcherProbesDontHoldUpOtherApps(t *testing.T) {
 	t.Parallel()
 	h := newRuleHub(t)
@@ -414,16 +415,17 @@ func TestDispatcherProbesDontHoldUpOtherApps(t *testing.T) {
 
 	release := make(chan struct{})
 	var probes atomic.Int64
-	h.caller.serveWith(func(ctx context.Context, req domain.CallRequest) (domain.Answer, error) {
+	h.caller.serveWith(func(_ context.Context, req domain.CallRequest) (domain.Answer, error) {
 		if req.App == "crm" {
 			return answer(req.ID, `"result":{}`), nil
 		}
 		if probes.Add(1) > 1 {
-			// The invoicer is down: every probe after the first hangs.
-			select {
-			case <-release:
-			case <-ctx.Done():
-			}
+			// The invoicer is down: every probe after the first hangs
+			// until the test ends. It ignores its context, whose action
+			// timeout runs on the wall clock: on a slow runner it would
+			// end the probe before crm's delivery is checked, and the
+			// next probe would start (BORG-488).
+			<-release
 		}
 		return domain.Answer{}, &domain.UnreachableError{HTTPStatus: 503}
 	})
