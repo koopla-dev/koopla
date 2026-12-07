@@ -386,6 +386,10 @@ describe("koopla pair --mcp: errors", () => {
     });
   });
 
+  it("mcp-exchange-timeout: the code may be spent; run it again with --app", async () => {
+    await state("mcp-exchange-timeout", { pairing: { fail: "timeout" } });
+  });
+
   it("mcp-wrong-form: a 201 without the sync is E-HUB-ERROR", async () => {
     await state("mcp-wrong-form", {
       hub: routes((request) => {

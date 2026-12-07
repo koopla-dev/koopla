@@ -2,6 +2,7 @@
 // (ADR-0025 §7, spec cli-pair §9). The hub lists its tools and publishes
 // them as the app's actions, so this sends only an app id and the address.
 // It reads no koopla.json and writes no file: no secret comes back.
+import { mcpArgv } from "../../hub/index.js";
 import { t } from "../../kit/index.js";
 import { isAppId } from "../../manifest/index.js";
 import { readEnvFile } from "../../env-file.js";
@@ -77,7 +78,7 @@ export async function mcpSession(
   const pairing = await ui.step("Checking the code", () =>
     client.pair(
       { request: { code, mcp: { app, url: server } }, code, app },
-      exchangeOptions(again),
+      exchangeOptions(mcpArgv({ server, app })),
     ),
   );
   const { manifest, mcp: sync, rules } = pairing;

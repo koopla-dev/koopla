@@ -25,6 +25,7 @@ export {
   ForbiddenError,
   HubError,
   ManifestRefusedError,
+  mcpArgv,
   McpUnreachableError,
   NotAHubError,
   PairingCodeExpiredError,

@@ -215,7 +215,10 @@ export interface McpFacts {
 }
 
 /** pair --mcp with the same answers, before --code. */
-const mcpArgv = ({ server, app }: McpFacts): readonly string[] => [
+export const mcpArgv = ({
+  server,
+  app,
+}: Pick<McpFacts, "server" | "app">): readonly string[] => [
   "pair",
   "--mcp",
   server,

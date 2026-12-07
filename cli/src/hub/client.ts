@@ -33,9 +33,11 @@ import {
 import type { Fetch } from "../router/index.js";
 import {
   type CommandLine,
+  commandName,
   ForbiddenError,
   HubError,
   ManifestRefusedError,
+  mcpArgv,
   NotAHubError,
   pairingError,
   replayError,
@@ -152,22 +154,30 @@ export class HubClient {
       { method: "POST", body: JSON.stringify(exchange.request) },
       options,
     );
+    const server =
+      "mcp" in exchange.request ? exchange.request.mcp.url : undefined;
+    // An MCP pairing runs again with its address and app id (spec cli-pair §9.4).
+    const again: CommandLine =
+      server === undefined
+        ? this.options.command
+        : {
+            name: commandName(this.options.command),
+            argv: mcpArgv({ server, app: exchange.app }),
+          };
     const failed = (code: string, detail: string): HubError =>
       new HubError(
         `The hub couldn't pair ${exchange.app}`,
         { code, detail },
-        this.options.command,
+        again,
       );
     const redirect = redirectOf(response, this.hub);
     if (redirect !== undefined)
       throw new NotAHubError(
         this.hub,
         { kind: "redirect", to: redirect },
-        this.options.command,
+        again,
       );
     const body = await this.read(response, options);
-    const server =
-      "mcp" in exchange.request ? exchange.request.mcp.url : undefined;
     if (response.status === 201) {
       const pairing = body as Pairing;
       // The schema allows either form: the answer must be the one asked for.

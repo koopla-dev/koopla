@@ -7,7 +7,7 @@
     "try": [
       {
         "label": "run it again",
-        "command": "koopla pair --mcp https://mailer.acme.internal/mcp"
+        "command": "koopla pair --mcp https://mailer.acme.internal/mcp --app mailer"
       }
     ],
     "docs": "https://koopla.dev/docs/errors/hub-error",
