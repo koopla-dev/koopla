@@ -74,15 +74,16 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 
 ### Specs that extend a board
 
-| Screen                                                                                         | Spec                                   | Built in                                    |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------- |
-| Events, and Overview's Event stream and Live events panels                                     | `specs/dashboard-events.md`            | BORG-405; replay (§12) BORG-410             |
-| Audit log, and `koopla audit verify`                                                           | `specs/dashboard-audit.md`             | BORG-411; `replay.started` (§3.14) BORG-410 |
-| Settings › Pairing and tokens: Create CI token                                                 | `specs/dashboard-settings-ci-token.md` | BORG-482                                    |
-| Contracts                                                                                      | `specs/dashboard-contracts.md`         | BORG-413                                    |
-| Rules: editing, drafts and export, the preview, pauses and pins                                | `specs/dashboard-rules.md`             | BORG-412                                    |
-| GitHub README: copy, the demo, light and dark, badges, topics                                  | `specs/readme.md`                      | BORG-417                                    |
-| koopla.dev landing page: the caught breaking change, motion and pausing, small screens, states | `specs/site-landing.md`                | BORG-415                                    |
+| Screen                                                                                                                       | Spec                                   | Built in                                    |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------- |
+| Events, and Overview's Event stream and Live events panels                                                                   | `specs/dashboard-events.md`            | BORG-405; replay (§12) BORG-410             |
+| Audit log, and `koopla audit verify`                                                                                         | `specs/dashboard-audit.md`             | BORG-411; `replay.started` (§3.14) BORG-410 |
+| Settings › Pairing and tokens: Create CI token                                                                               | `specs/dashboard-settings-ci-token.md` | BORG-482                                    |
+| Contracts                                                                                                                    | `specs/dashboard-contracts.md`         | BORG-413                                    |
+| Rules: editing, drafts and export, the preview, pauses and pins                                                              | `specs/dashboard-rules.md`             | BORG-412                                    |
+| GitHub README: copy, the demo, light and dark, badges, topics                                                                | `specs/readme.md`                      | BORG-417                                    |
+| koopla.dev landing page: the caught breaking change, motion and pausing, small screens, states                               | `specs/site-landing.md`                | BORG-415                                    |
+| Site: Docs, Spec and Changelog, and the pages without a board: schema reference, CLI command, error page, search dialog, 404 | `specs/site-docs.md`                   | BORG-416                                    |
 
 ### Reading an artboard
 
