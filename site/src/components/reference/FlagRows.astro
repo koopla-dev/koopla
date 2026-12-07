@@ -1,0 +1,24 @@
+---
+// A flags table's rows (spec §8.1): the flag as help prints it, and its help
+// line.
+import type { ReferenceFlag } from "koopla/reference";
+import { renderInline } from "../../markdown/pipeline.ts";
+
+interface Props {
+  flags: readonly ReferenceFlag[];
+}
+
+const { flags } = Astro.props;
+---
+
+{flags.map((flag) => (
+  <tr class="align-baseline">
+    <td class="px-16 py-11 font-mono text-13 whitespace-nowrap text-text-primary">
+      {flag.label}
+    </td>
+    <td
+      class="px-16 py-11 leading-150 text-text-muted wrap-anywhere"
+      set:html={renderInline(flag.help)}
+    />
+  </tr>
+))}

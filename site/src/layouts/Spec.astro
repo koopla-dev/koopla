@@ -1,0 +1,67 @@
+---
+// The spec page and the schema reference: contents beside the article
+// (Spec.dc.html; spec §4.1, §5).
+import type { Section } from "../links.ts";
+import Base from "./Base.astro";
+
+interface Props {
+  docTitle: string;
+  description?: string | undefined;
+  twin?: string | undefined;
+  canonical?: string | undefined;
+  exact?: boolean | undefined;
+  /** The small-screen <details> summary: "Contents" or "Definitions". */
+  menu: string;
+  /** Only the newest version is indexed for search (ADR-0028 §7). */
+  indexed: boolean;
+}
+
+const p = Astro.props;
+const section: Section = "spec";
+---
+
+<Base
+  header="docs"
+  title={p.docTitle}
+  description={p.description}
+  section={section}
+  exact={p.exact}
+  twin={p.twin}
+  canonical={p.canonical}
+>
+  <div class="mx-auto grid max-w-spec grid-cols-1 items-start gap-x-64 px-28 md:grid-cols-spec">
+    <div class="max-md:hidden md:sticky md:top-sticky">
+      <slot name="nav" />
+    </div>
+    <main id="content" class="max-w-spec-article min-w-0 pt-40 pb-100">
+      <details class="group mb-24 md:hidden">
+        <summary class="flex h-menu cursor-pointer list-none items-center gap-8 rounded-9 border border-border-control bg-bg-surface px-12 text-14">
+          <span class="flex-1 text-text-primary">{p.menu}</span>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            class="fill-none stroke-text-subtle transition-transform group-open:rotate-180"
+            stroke-width="2"
+          >
+            <path d="M6 9l6 6l6-6"></path>
+          </svg>
+        </summary>
+        <div class="mt-8 rounded-9 border border-border-control bg-bg-surface p-12">
+          <slot name="nav-small" />
+        </div>
+      </details>
+      <slot name="banner" />
+      {p.indexed ? (
+        <article data-pagefind-body data-pagefind-filter="section:Spec">
+          <slot />
+        </article>
+      ) : (
+        <article>
+          <slot />
+        </article>
+      )}
+    </main>
+  </div>
+</Base>

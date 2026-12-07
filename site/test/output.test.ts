@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
-// Checks the built site in dist/ (ADR-0027 §6, §8). Run after a build:
+// Checks the built site in dist/ (ADR-0027 §6, §8; ADR-0028 §12). Run after a
+// build, which runs Pagefind too:
 // pnpm --filter @koopla/site build && pnpm --filter @koopla/site test:dist
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SESSION } from "../src/snippets/session.ts";
 import { plainText } from "../src/snippets/transcript.ts";
 import { APPS } from "../src/components/landing/graph.ts";
+import { specSources } from "../src/sources/spec.ts";
 
 const dist = join(import.meta.dirname, "..", "dist");
+const REPO = join(import.meta.dirname, "..", "..");
 const SITE = "https://koopla.dev";
 
 function parse(html: string): Document {
@@ -22,14 +26,44 @@ function walk(dir: string): string[] {
   });
 }
 
+const parsed = new Map<string, Document>();
+/** A built page, parsed once. */
+function doc(file: string): Document {
+  let d = parsed.get(file);
+  if (d === undefined) {
+    d = parse(readFileSync(file, "utf8"));
+    parsed.set(file, d);
+  }
+  return d;
+}
+
+/** The file a site path is served from, or undefined. */
+function served(pathname: string): string | undefined {
+  const path = decodeURIComponent(pathname);
+  const candidates = path.endsWith("/")
+    ? [join(dist, path, "index.html")]
+    : [join(dist, path), join(dist, path, "index.html")];
+  return candidates.find((c) => existsSync(c) && statSync(c).isFile());
+}
+
+/** Why an internal URL doesn't resolve, or undefined when it does. */
+function broken(url: URL): string | undefined {
+  const file = served(url.pathname);
+  if (file === undefined) return "no such page";
+  if (url.hash === "" || !file.endsWith(".html")) return undefined;
+  const id = decodeURIComponent(url.hash.slice(1));
+  return doc(file).getElementById(id) === null ? `no id ${id}` : undefined;
+}
+
 const files = existsSync(dist) ? walk(dist) : [];
 const pages = files
-  .filter((f) => f.endsWith(".html"))
+  .filter((f) => f.endsWith(".html") && !f.includes(`${dist}/pagefind/`))
   .map((path) => ({
     path,
     name: "/" + relative(dist, path).replace(/index\.html$/, ""),
-    doc: parse(readFileSync(path, "utf8")),
+    doc: doc(path),
   }));
+
 const css = [
   ...files
     .filter((f) => f.endsWith(".css"))
@@ -50,7 +84,17 @@ function isOtherOrigin(url: string): boolean {
 
 describe("dist/", () => {
   it("is built", () => {
-    expect(pages.map((p) => p.name).sort()).toEqual(["/", "/404.html"]);
+    expect(pages.map((p) => p.name)).toEqual(
+      expect.arrayContaining([
+        "/",
+        "/404.html",
+        "/docs/",
+        "/docs/quickstart/",
+        "/spec/",
+        "/spec/0.1/",
+        "/changelog/",
+      ]),
+    );
   });
 
   describe("loads nothing from another origin (ADR-0027 §6)", () => {
@@ -95,25 +139,31 @@ describe("dist/", () => {
     }
   });
 
-  describe("every internal link resolves", () => {
-    it.each(pages)("$name", ({ doc, path }) => {
+  describe("every internal link resolves to a page or an id on it", () => {
+    it.each(pages)("$name", ({ doc, name }) => {
+      const page = new URL(name, SITE);
+      const found: string[] = [];
       for (const a of doc.querySelectorAll("a[href]")) {
         const href = a.getAttribute("href") ?? "";
-        const url = new URL(href, SITE + "/" + relative(dist, path));
+        const url = new URL(href, page);
         if (url.origin !== SITE) continue;
-        const file = join(
-          dist,
-          url.pathname.endsWith("/")
-            ? url.pathname + "index.html"
-            : url.pathname,
-        );
-        expect(existsSync(file), href).toBe(true);
-        if (url.hash) {
-          const target = parse(readFileSync(file, "utf8"));
-          expect(target.getElementById(url.hash.slice(1)), href).not.toBeNull();
-        }
+        const problem = broken(url);
+        if (problem !== undefined) found.push(`${href} (${problem})`);
       }
+      expect(found).toEqual([]);
     });
+  });
+
+  it("keeps the space between a sentence and the link after it", () => {
+    // Astro drops a line break between text and a tag: the article footer
+    // once read "unclear?Report a problem".
+    const glued = pages.flatMap(({ doc, name }) =>
+      [...doc.querySelectorAll("footer p")]
+        .map((p) => p.textContent.replace(/\s+/gu, " "))
+        .filter((text) => /[?.:][A-Z]/u.test(text))
+        .map((text) => `${name}: ${text.trim()}`),
+    );
+    expect(glued).toEqual([]);
   });
 
   describe("every page has one h1, a language and a title", () => {
@@ -210,5 +260,121 @@ describe("dist/", () => {
         "docker run \\\n  -p 127.0.0.1:7400:7400 \\\n  ghcr.io/koopla-dev/hub:0.1",
       );
     });
+  });
+});
+
+describe("the URLs the repo prints (ADR-0028 §12)", () => {
+  const sources = execFileSync(
+    "git",
+    [
+      "ls-files",
+      "cli/src",
+      "hub",
+      "sdk-js/src",
+      "dashboard/src",
+      "spec/README.md",
+    ],
+    { cwd: REPO, encoding: "utf8" },
+  )
+    .split("\n")
+    .filter((f) => f !== "" && !/_test\.go$|\.test\.tsx?$/u.test(f));
+
+  it("every literal koopla.dev URL resolves", () => {
+    const found = new Set<string>();
+    for (const file of sources) {
+      const text = readFileSync(join(REPO, file), "utf8");
+      for (const match of text.matchAll(/koopla\.dev(\/[\w\-./#$]*)?/gu)) {
+        const raw = match[1] ?? "/";
+        const next = text.charAt(match.index + match[0].length);
+        // A template that code completes is checked through the catalogues.
+        if (raw.endsWith("$") && next === "{") continue;
+        const path = raw.replace(/[.]+$/u, "");
+        if (/\/(?:errors|cli)\/?$/u.test(path)) continue;
+        const problem = broken(new URL(path, SITE));
+        if (problem !== undefined)
+          found.add(`${file}: koopla.dev${path} (${problem})`);
+      }
+    }
+    expect([...found]).toEqual([]);
+  });
+
+  it("every code's page exists", async () => {
+    const { codes } = (await import("koopla/reference")).reference();
+    const problems = JSON.parse(
+      readFileSync(join(REPO, "spec", "problem-codes.json"), "utf8"),
+    ) as { codes: Record<string, unknown> };
+    const urls = [
+      ...codes.map((c: { docsUrl: string }) => c.docsUrl),
+      ...Object.keys(problems.codes).map(
+        (code) => `${SITE}/docs/errors/${code.replaceAll("_", "-")}`,
+      ),
+    ];
+    const missing = urls.filter(
+      (u: string) => broken(new URL(u)) !== undefined,
+    );
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("the published schemas (ADR-0028 §4)", () => {
+  it("are byte for byte the package's, at their $id", () => {
+    for (const source of specSources()) {
+      for (const schema of source.schemas) {
+        const id = schema.json["$id"];
+        expect(typeof id).toBe("string");
+        const file = served(new URL(id as string).pathname);
+        expect(file, String(id)).toBeDefined();
+        expect(readFileSync(file ?? "", "utf8")).toBe(schema.text);
+      }
+    }
+  });
+});
+
+describe("for coding agents (ADR-0028 §9)", () => {
+  it("every link in llms.txt resolves", () => {
+    const text = readFileSync(join(dist, "llms.txt"), "utf8");
+    const links = [
+      ...text.matchAll(/\]\((https:\/\/koopla\.dev[^)\s]*)\)/gu),
+    ].map((m) => m[1] ?? "");
+    expect(links.length).toBeGreaterThan(10);
+    expect(links.filter((l) => broken(new URL(l)) !== undefined)).toEqual([]);
+  });
+
+  it("llms-full.txt exists", () => {
+    expect(existsSync(join(dist, "llms-full.txt"))).toBe(true);
+  });
+});
+
+describe("search (ADR-0028 §7)", () => {
+  it("has a Pagefind index", () => {
+    expect(existsSync(join(dist, "pagefind", "pagefind.js"))).toBe(true);
+  });
+
+  it("names the close button by its shown text at each width (spec §7.3)", () => {
+    const close = doc(join(dist, "docs", "index.html")).querySelector(
+      "[data-search-close]",
+    );
+    expect(close?.hasAttribute("aria-label")).toBe(false);
+    const [wide, narrow] = [...(close?.children ?? [])];
+    expect(wide?.classList.contains("max-md:hidden")).toBe(true);
+    expect(wide?.textContent).toBe("Close search (Esc)");
+    expect(narrow?.classList.contains("md:hidden")).toBe(true);
+    expect(narrow?.textContent).toBe("Cancel");
+  });
+
+  it("keeps labels out of search excerpts: code bars, pills, table heads", () => {
+    const ignored = (file: string, selector: string) => {
+      const found = [...doc(join(dist, file)).querySelectorAll(selector)];
+      return (
+        found.length > 0 &&
+        found.every((element) => element.closest("[data-pagefind-ignore]"))
+      );
+    };
+    expect(ignored("docs/quickstart/index.html", "[data-code-label]")).toBe(
+      true,
+    );
+    const error = "docs/errors/manifest-invalid/index.html";
+    expect(ignored(error, "thead")).toBe(true);
+    expect(ignored(error, "article .rounded-pill")).toBe(true);
   });
 });

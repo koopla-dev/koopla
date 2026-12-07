@@ -45,6 +45,7 @@ make check                               # before you push
 - Only `app.ts` imports `hub.ts`, `serve.ts` and `manifest.ts`; `serve.ts` uses only the `Contract` type from `manifest.ts`. `express.ts` imports the `App` type, the body limit and `BodyConsumedError`.
 - Runtime dependencies are `@koopla/spec` and `@standard-schema/spec` (types only). Don't add another without updating ADR-0011 §8.
 - Contracts come from `@koopla/spec`: documents are checked with `@koopla/spec/validate`, calls verified with `@koopla/spec/callsig`, and hub bodies typed with `@koopla/spec/types`. Problems are wrapped in the SDK's own typed errors.
+- `serve.ts`'s problems use only codes `@koopla/spec/problem-codes.json` lists for apps: `problem()` takes a `ProblemCode` from the file's type, and `test/problem-codes.test.ts` checks each status and that every code listed for apps is sent ([ADR-0028 §6](../docs/adr/0028-docs-spec-and-changelog-pages.md#6-the-cli-reference-and-the-error-pages)). The import is type-only, so nothing reads the file at run time.
 - Logs never carry an input, a result or a payload: only call ids, action names and problems' `at` and `code` (ADR-0011 §5).
 
 ## Tests

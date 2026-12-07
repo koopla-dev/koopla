@@ -254,7 +254,12 @@ export type WarningCode = keyof typeof warningCodes;
 
 export const CODE_FORMAT = /^[EW](?:-[A-Z0-9]+)+$/u;
 
+/** A code's docs page name: E-HUB-UNREACHABLE → hub-unreachable. */
+export function codeSlug(code: ErrorCode | WarningCode): string {
+  return code.slice(2).toLowerCase();
+}
+
 /** The docs page for a code: E-HUB-UNREACHABLE → …/errors/hub-unreachable. */
 export function docsUrl(code: ErrorCode | WarningCode): string {
-  return `https://koopla.dev/docs/errors/${code.slice(2).toLowerCase()}`;
+  return `https://koopla.dev/docs/errors/${codeSlug(code)}`;
 }

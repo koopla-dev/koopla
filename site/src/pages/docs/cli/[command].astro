@@ -1,0 +1,142 @@
+---
+// /docs/cli/<command>/: the generated usage, arguments and flags, then the
+// command's prose (ADR-0028 §6, spec §8.1).
+import type { ReferenceCommand } from "koopla/reference";
+import type { GetStaticPaths } from "astro";
+import AreaTag from "../../../components/changelog/AreaTag.astro";
+import FlagRows from "../../../components/reference/FlagRows.astro";
+import Table from "../../../components/reference/Table.astro";
+import { docsTitle, navLabels } from "../../../docs.ts";
+import Docs from "../../../layouts/Docs.astro";
+import { renderCodeBlock } from "../../../markdown/code.ts";
+import { renderHtml, renderInline } from "../../../markdown/pipeline.ts";
+import { cli } from "../../../reference.ts";
+import { cliProse } from "../../../sources/load.ts";
+import type { CliProse } from "../../../sources/schema.ts";
+
+export const getStaticPaths = (() => {
+  const prose = new Map(cliProse().map((p) => [p.id, p]));
+  return cli.commands.map((command) => {
+    const page = prose.get(command.slug);
+    if (page === undefined)
+      throw new Error(
+        `site/src/content/docs/cli/${command.slug}.md: missing; every command needs its prose (ADR-0028 §6)`,
+      );
+    return { params: { command: command.slug }, props: { command, page } };
+  });
+}) satisfies GetStaticPaths;
+
+interface Props {
+  command: ReferenceCommand;
+  page: CliProse;
+}
+
+const { command, page } = Astro.props;
+const prose = await renderHtml(page.body, { kind: "docs", path: page.path });
+const extra = command.formats.filter((f) => f !== "text");
+const headings = [
+  { depth: 2 as const, id: "usage", text: "Usage" },
+  ...(command.args.length > 0
+    ? [{ depth: 2 as const, id: "arguments", text: "Arguments" }]
+    : []),
+  ...(command.flags.length > 0
+    ? [{ depth: 2 as const, id: "flags", text: "Flags" }]
+    : []),
+  ...prose.headings,
+];
+const h2 = "mt-48 text-24 font-semibold tracking--20";
+---
+
+<Docs
+  title={`koopla ${command.name}`}
+  docTitle={docsTitle(`koopla ${command.name}`, "CLI")}
+  leadHtml={renderInline(command.summary)}
+  current="cli"
+  under
+  crumbs={[
+    { label: "Reference" },
+    { label: "CLI", href: "/docs/cli/" },
+    { label: command.name },
+  ]}
+  headings={headings}
+  source={page.path}
+  twin={`/docs/cli/${command.slug}.md`}
+  labels={navLabels()}
+  mono
+>
+  <Fragment
+    set:html={await renderCodeBlock({
+      code: command.usage,
+      lang: "usage",
+      id: "usage",
+    })}
+  />
+  {extra.length > 0 && (
+    <p class="mt-12 flex items-center gap-8 text-13 text-text-subtle">
+      Output
+      {command.formats.map((format) => (
+        <AreaTag label={format} />
+      ))}
+    </p>
+  )}
+  {command.args.length > 0 && (
+    <>
+      <h2 id="arguments" class={h2}>
+        Arguments
+      </h2>
+      <Table
+        label="Arguments, table"
+        headers={["Argument", "Required", "Description"]}
+      >
+        {command.args.map((arg) => (
+          <tr class="align-baseline">
+            <td class="px-16 py-11 font-mono text-13 text-text-primary">
+              {arg.repeats ? `${arg.name}...` : arg.name}
+            </td>
+            <td
+              class:list={[
+                "px-16 py-11 text-12-5",
+                arg.required ? "text-text-primary" : "text-text-subtle",
+              ]}
+            >
+              {arg.required ? "yes" : "no"}
+            </td>
+            <td
+              class="px-16 py-11 leading-150 text-text-muted"
+              set:html={renderInline(arg.help)}
+            />
+          </tr>
+        ))}
+      </Table>
+    </>
+  )}
+  {command.flags.length > 0 && (
+    <>
+      <h2 id="flags" class={h2}>
+        Flags
+      </h2>
+      <Table label="Flags, table" headers={["Flag", "Description"]}>
+        <FlagRows flags={command.flags} />
+      </Table>
+    </>
+  )}
+  <details class="group mt-16">
+    <summary class="flex cursor-pointer list-none items-center gap-6 text-14 text-text-muted hover:text-text-primary">
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        class="fill-none stroke-current transition-transform group-open:rotate-90"
+        stroke-width="2"
+      >
+        <path d="M9 6l6 6l-6 6"></path>
+      </svg>
+      Global flags ({cli.globalFlags.length})
+    </summary>
+    <Table label="Global flags, table" headers={["Flag", "Description"]}>
+      <FlagRows flags={cli.globalFlags} />
+    </Table>
+  </details>
+  <div class="prose mt-24" set:html={prose.html} />
+</Docs>

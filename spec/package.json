@@ -24,6 +24,7 @@
     "./event.schema.json": "./event.schema.json",
     "./rule.schema.json": "./rule.schema.json",
     "./hub-api.schema.json": "./hub-api.schema.json",
+    "./problem-codes.json": "./problem-codes.json",
     "./fixtures/*": "./fixtures/*",
     "./validate": {
       "types": "./dist/src/validate.d.ts",
@@ -48,6 +49,7 @@
     "event.schema.json",
     "rule.schema.json",
     "hub-api.schema.json",
+    "problem-codes.json",
     "fixtures",
     "dist"
   ],

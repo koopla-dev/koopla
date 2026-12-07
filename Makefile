@@ -14,7 +14,7 @@ GO_TEST_FLAGS := -race -shuffle=on
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install pnpm-version build build-spec build-sdk test conformance e2e readme-demo site lighthouse dist smoke draft-notes lint lint-go lint-ts lint-sh fmt check clean
+.PHONY: all install pnpm-version build build-spec build-sdk build-cli test conformance e2e readme-demo site lighthouse dist smoke draft-notes lint lint-go lint-ts lint-sh fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
@@ -46,6 +46,7 @@ build:
 	touch $(DASHBOARD_EMBED)/.gitkeep
 	go build ./...
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
+	pnpm --filter @koopla/site build
 
 ## build-spec: build @koopla/spec, whose checker and runner the TS tests import.
 build-spec:
@@ -55,8 +56,12 @@ build-spec:
 build-sdk: build-spec
 	pnpm exec tsc -b sdk-js/tsconfig.lib.json
 
+## build-cli: build the CLI (koopla), whose reference export the site's content tests and build import (ADR-0028 §6).
+build-cli: build-sdk
+	pnpm exec tsc -b cli
+
 ## test: unit tests for every package, without conformance.
-test: build-spec build-sdk
+test: build-spec build-sdk build-cli
 	go test $(GO_TEST_FLAGS) $$(go list ./... | grep -v -e '/spec/conformance$$' -e '/hub/internal/conformance$$')
 	pnpm -r test
 
@@ -67,8 +72,7 @@ conformance: build-spec
 
 ## e2e: the quickstart and MCP apps end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025).
 # The hub is built without the dashboard: the test uses only /api/.
-e2e: build-sdk
-	pnpm exec tsc -b cli
+e2e: build-cli
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
 	pnpm --filter @koopla-examples/shop build
 	pnpm --filter @koopla-examples/mailer build
@@ -76,14 +80,14 @@ e2e: build-sdk
 
 ## readme-demo: capture the README's demo from a real run, then redraw its SVGs (design/specs/readme.md §4.3).
 # Not part of CI: it writes .github/readme/. design's tests check the result.
-readme-demo: build-sdk
-	pnpm exec tsc -b cli
+readme-demo: build-cli
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
 	node --experimental-transform-types --no-warnings e2e/readme/capture.ts
 	pnpm --filter @koopla/design readme
 
 ## site: build koopla.dev into site/dist/, then check the built pages (ADR-0027 §10).
-site:
+## The docs import koopla/reference and @koopla/spec/validate from their dist/ (ADR-0028 §6).
+site: build-cli
 	pnpm --filter @koopla/site build
 	pnpm --filter @koopla/site test:dist
 
@@ -152,6 +156,6 @@ check: lint all e2e lighthouse
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin dist spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.lighthouseci examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
+	rm -rf bin dist spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.astro site/.lighthouseci examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
 	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

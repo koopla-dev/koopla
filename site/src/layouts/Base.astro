@@ -1,34 +1,80 @@
 ---
 // Every page's frame: <head>, the skip link, the header and the footer
-// (ADR-0027 §3; spec §2).
+// (ADR-0027 §3, ADR-0028 §1; landing spec §2, docs spec §1.1).
+// The landing page's <main> is this frame's. The docs, the spec page, the
+// changelog and the 404 draw their own <main id="content">, beside their
+// sidebars, under the docs header, with the search dialog.
 import tokens from "@koopla/design/tokens.json" with { type: "json" };
 import geist400 from "@fontsource/geist/files/geist-latin-400-normal.woff2?url";
 import geist600 from "@fontsource/geist/files/geist-latin-600-normal.woff2?url";
 import mono400 from "@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2?url";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
+import SearchDialog from "../components/SearchDialog.astro";
+import type { Section } from "../links.ts";
 import "../styles/index.css";
 
 interface Props {
+  /** The full <title>, page first (docs spec §1.4). */
   title: string;
-  description: string;
+  description?: string | undefined;
+  /** "docs" for every page but the landing page. */
+  header?: "landing" | "docs" | undefined;
+  section?: Section | undefined;
+  exact?: boolean | undefined;
+  /** The page's Markdown twin, such as "/docs/quickstart.md" (ADR-0028 §9). */
+  twin?: string | undefined;
+  /** A canonical URL other than this page's own, as /spec/ has. */
+  canonical?: string | undefined;
+  /** The 404: kept out of search engines. */
+  noindex?: boolean | undefined;
+  /** The changelog's feed. */
+  feed?: string | undefined;
 }
-const { title, description } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const {
+  title,
+  description,
+  header = "landing",
+  section,
+  exact,
+  twin,
+  canonical,
+  noindex,
+  feed,
+} = Astro.props;
+const docs = header === "docs";
+const canonicalUrl = new URL(canonical ?? Astro.url.pathname, Astro.site);
 // The Latin files the first screen uses: the h1, the paragraph and the
 // install command (ADR-0027 §4).
 const preload = [geist600, geist400, mono400];
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class:list={[docs && "scroll-pt-anchor"]}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
-    <meta name="description" content={description} />
+    {description !== undefined && (
+      <meta name="description" content={description} />
+    )}
     <meta name="theme-color" content={tokens.color.bg.canvas.$value} />
-    <link rel="canonical" href={canonical} />
+    {noindex === true ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <link rel="canonical" href={canonicalUrl} />
+    )}
+    {twin !== undefined && (
+      <link rel="alternate" type="text/markdown" href={twin} />
+    )}
+    {feed !== undefined && (
+      <link
+        rel="alternate"
+        type="application/rss+xml"
+        title="Koopla changelog"
+        href={feed}
+      />
+    )}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {preload.map((href) => (
       <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />
@@ -36,18 +82,23 @@ const preload = [geist600, geist400, mono400];
   </head>
   <body class="bg-bg-canvas font-sans text-text-primary antialiased">
     <a
-      href="#main"
-      class="focus-ring sr-only rounded-8 bg-bg-raised px-14 py-9 text-14 text-text-primary focus:not-sr-only focus:fixed focus:top-16 focus:left-16 focus:z-10"
+      href={docs ? "#content" : "#main"}
+      class="focus-ring sr-only rounded-8 bg-bg-raised px-14 py-9 text-14 text-text-primary focus:not-sr-only focus:fixed focus:top-16 focus:left-16 focus:z-20"
     >
       Skip to content
     </a>
     <div class="overflow-x-clip">
-      <Header />
-      <main id="main" tabindex="-1" class="focus:outline-none">
+      <Header variant={header} section={section} exact={exact} />
+      {docs ? (
         <slot />
-      </main>
+      ) : (
+        <main id="main" tabindex="-1" class="focus:outline-none">
+          <slot />
+        </main>
+      )}
       <Footer />
     </div>
+    {docs && <SearchDialog />}
     <script>
       import "../scripts/site.ts";
     </script>

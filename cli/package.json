@@ -20,6 +20,13 @@
   "bin": {
     "koopla": "./dist/main.js"
   },
+  "exports": {
+    "./package.json": "./package.json",
+    "./reference": {
+      "types": "./dist/reference.d.ts",
+      "default": "./dist/reference.js"
+    }
+  },
   "files": [
     "dist"
   ],

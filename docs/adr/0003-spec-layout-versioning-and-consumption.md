@@ -24,6 +24,7 @@ spec/
 ├── manifest.schema.json   JSON Schema for a manifest
 ├── call.schema.json       JSON Schema for the JSON-RPC messages of one action call
 ├── manifest.messages.json plain messages for manifest.schema.json's patterns and length limits (§4)
+├── problem-codes.json     every problem code a hub or an app sends, for the hub, the SDK and the error pages (ADR-0028 §6)
 ├── spec.go                Go package spec: embeds the schemas and the fixtures
 ├── spec_test.go           checks that schemas, fixtures and README agree (§5)
 ├── validate/              Go checker (ADR-0004)
@@ -39,14 +40,14 @@ spec/
 ```
 
 - `README.md` is the specification. The schemas check every rule JSON Schema can express. README §5 lists the few rules it can't, and implementations check those in code. When the prose and a schema disagree, one of them has a bug, and the fix goes into `spec/` in one PR.
-- The website's spec page (BORG-416) is rendered from `README.md`, not written a second time.
+- The website's spec page (BORG-416) is rendered from `README.md`, not written a second time ([ADR-0028 §4](0028-docs-spec-and-changelog-pages.md#4-the-spec-page-rendered-from-kooplaspec-versioned-every-schema-linkable)).
 - There is one schema per kind of document. Apps publish manifests, and the hub and apps exchange calls at runtime. `call.schema.json` takes the action-name rule from `manifest.schema.json` through `$ref` instead of repeating it.
 - Fixture folders are named `<kind>/valid/` and `<kind>/invalid/`, where the kind matches a schema. [ADR-0004](0004-conformance-fixtures-checker-and-runner.md) adds `invalid/` folders, payloads and compatibility pairs, says how an invalid fixture names the error it expects, and adds the checker and runner packages to `spec/`.
 
 ### 2. Versioning
 
 - **The spec version** is `MAJOR.MINOR`. A manifest names it in its `koopla` field, and the schema's `$id` carries it: `https://koopla.dev/spec/0.1/manifest.schema.json`. `koopla` is a `const`, so each schema accepts exactly one spec version.
-- **`spec/` holds the current version.** When a later version is released, the previous version's schemas move to `spec/<version>/` unchanged, and a hub that still accepts that version embeds them.
+- **`spec/` holds the current version.** When a later version is released, the previous version's `README.md` and schemas move to `spec/<version>/` unchanged, so the site keeps a page for every version (ADR-0028 §4), and a hub that still accepts that version embeds them.
 - **0.1 is a draft until the first public release (P3).** Until then it changes in place, without a version bump, because no manifest outside this repo depends on it. The release freezes it. After that, any change to a schema is a new spec version. A minor version only adds: every manifest that was valid stays valid and means the same. Anything else is a new major version.
 - **Hubs refuse spec versions they don't know.** A hub MUST refuse a manifest whose `koopla` version it doesn't support, with an error that lists the versions it does.
 - **Strict by default.** Anything 0.1 forbids can be allowed later in a minor version. Anything it allows can only be forbidden in a major version. So:
@@ -94,7 +95,7 @@ spec/
 | ---------------- | ------------------------ | --------------------------------------------------------------------------- | ------------------------------------------ |
 | hub (Go)         | schemas, fixtures        | `spec.ManifestSchema`, `spec.CallSchema`, `spec.Fixtures` (`go:embed`)      | `github.com/santhosh-tekuri/jsonschema/v6` |
 | SDK and CLI (TS) | schemas, types, fixtures | `@koopla/spec/manifest.schema.json`, `@koopla/spec/call.schema.json`, types | Ajv 8, `ajv/dist/2020`                     |
-| website (P3)     | `README.md`              | rendered at build time                                                      | n/a                                        |
+| website (P3)     | `README.md`, schemas     | rendered and published at build time (ADR-0028 §4)                          | n/a                                        |
 | editors          | `manifest.schema.json`   | the manifest's `$schema` field                                              | the editor's own                           |
 
 **Data both checkers read.** A table the checkers share, such as `manifest.messages.json` (the plain message for each `pattern` in the manifest schema, keyed by the JSON Pointer of its subschema, and for each length keyword, with `{limit}` where the limit goes), is a JSON file in `spec/` read the same way as the schemas: Go through a `go:embed` variable in package `spec` (`spec.ManifestMessages`), TypeScript through a JSON import that the build copies into `dist/`. Neither language copies its entries or generates code from it, and each checker fails on a key that names no pattern in the schema (BORG-453, BORG-455).
@@ -145,4 +146,4 @@ The conformance runners ([ADR-0004](0004-conformance-fixtures-checker-and-runner
 - A pattern can't use lookaround, backreferences, named groups, flags or `\b`. The checker names the construct and its position, so the CLI and SDK can report it before the hub does. Schemas from generators or MCP servers that use them are refused with `pattern_not_portable`, and the MCP adapter (P2) decides whether to drop or rewrite those patterns. It drops a `pattern` and skips a tool with such a `patternProperties` key ([ADR-0025 §3.3](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#3-tools-become-actions-specmcptools-spec-7)).
 - `\p{…}` follows each platform's Unicode tables. Go 1.27 and Node 24 both have Unicode 17, but an older runtime may not know a newly assigned character, and then `\p{L}` doesn't match it there. The same holds for any validator that supports `\p{…}`.
 - 0.1 can change in place until P3. After the release, a fix to the schema means a new spec version.
-- The `$id` URLs should resolve once the website exists (BORG-416), so that editors can load the schema from `$schema`. Until then they are names only.
+- The `$id` URLs should resolve once the website exists (BORG-416), so that editors can load the schema from `$schema`. Until then they are names only. ADR-0028 §4 publishes each schema at its `$id`.

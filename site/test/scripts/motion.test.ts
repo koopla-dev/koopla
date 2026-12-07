@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { enhanceMotion } from "../../src/scripts/motion.ts";
-import { get } from "./dom.ts";
+import { get } from "../support/dom.ts";
 
 let onScreen: (visible: boolean) => void;
 const finish = vi.fn();

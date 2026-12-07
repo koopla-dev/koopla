@@ -1,5 +1,7 @@
 // koopla.dev: a static Astro build with Tailwind on the design tokens
-// (ADR-0027 §2).
+// (ADR-0027 §2). Markdown goes through src/markdown/pipeline.ts, not Astro's
+// processor, so pages, Markdown twins and release notes share one renderer
+// (ADR-0028 §1).
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { readFileSync } from "node:fs";

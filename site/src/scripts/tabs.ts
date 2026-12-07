@@ -8,9 +8,24 @@
  *       [role=tab][aria-controls=<panel id>]  the first is selected
  *     [data-tabpanel]#<panel id>
  *       [data-tab-heading]                    visually hidden once enhanced
+ *
+ * Groups with the same non-empty data-tabs value, such as the docs' code
+ * tabs labelled "TypeScript" and "YAML", switch together (docs spec §1.2).
+ * The choice lasts for the page view.
  */
 
+type Select = (index: number, focus: boolean) => void;
+
 export function enhanceTabs(root: ParentNode = document): void {
+  const groups = new Map<string, Select[]>();
+  /** Selects index here and, without focus, in every group with this key. */
+  const selectAll = (key: string, own: Select, index: number): void => {
+    for (const other of key === "" ? [] : (groups.get(key) ?? [])) {
+      if (other !== own) other(index, false);
+    }
+    own(index, true);
+  };
+
   for (const container of root.querySelectorAll<HTMLElement>("[data-tabs]")) {
     const list = container.querySelector<HTMLElement>("[role=tablist]");
     const tabs = [...container.querySelectorAll<HTMLElement>("[role=tab]")];
@@ -21,7 +36,8 @@ export function enhanceTabs(root: ParentNode = document): void {
     );
     if (!list || tabs.length === 0 || panels.some((p) => p === null)) continue;
 
-    const select = (index: number, focus: boolean): void => {
+    const key = container.dataset["tabs"] ?? "";
+    const select: Select = (index, focus) => {
       tabs.forEach((tab, i) => {
         const selected = i === index;
         tab.setAttribute("aria-selected", String(selected));
@@ -43,14 +59,14 @@ export function enhanceTabs(root: ParentNode = document): void {
 
       tab.addEventListener("click", () => {
         markRise(panels);
-        select(i, false);
+        selectAll(key, select, i);
       });
       tab.addEventListener("keydown", (event) => {
         const next = target(event.key, i, tabs.length);
         if (next === undefined) return;
         event.preventDefault();
         markRise(panels);
-        select(next, true);
+        selectAll(key, select, next);
       });
     });
 
@@ -60,6 +76,7 @@ export function enhanceTabs(root: ParentNode = document): void {
     );
     select(initial, false);
     list.hidden = false;
+    if (key !== "") groups.set(key, [...(groups.get(key) ?? []), select]);
   }
 }
 

@@ -24,7 +24,7 @@ The key words **MUST**, **MUST NOT**, **SHOULD** and **MAY** in this document ar
 
 ```mermaid
 flowchart LR
-  app["App<br/>serves koopla.json"] --> hub["Hub registry<br/>validates, versions"] --> rules["Rules<br/>wire events to actions"]
+  app["App<br/>serves koopla.json"] --> hub["Hub registry<br/>validates, versions"]:::accent --> rules["Rules<br/>wire events to actions"]
 ```
 
 An app publishes its manifest when it connects. The hub records each version, checks it against every rule that uses the app, and refuses or pauses rules that the new version would break ([§6](#6-versioning-and-compatibility)).
@@ -302,11 +302,11 @@ No rule reads an action's output in this version. A rule is **affected** by a ch
 
 Calls are JSON-RPC 2.0 messages. Web apps receive them over HTTPS; desktop apps open a WebSocket to the hub and receive them on that connection. The method is the action name.
 
-The hub sends a request:
+The hub sends a request, and the app answers with a response or an error:
 
 <!-- fixture: calls/valid/request.json -->
 
-```json
+```json title="Request"
 {
   "jsonrpc": "2.0",
   "id": "call_8f2k1",
@@ -320,11 +320,9 @@ The hub sends a request:
 }
 ```
 
-The app answers with a response:
-
 <!-- fixture: calls/valid/result.json -->
 
-```json
+```json title="Response"
 {
   "jsonrpc": "2.0",
   "id": "call_8f2k1",
@@ -332,11 +330,9 @@ The app answers with a response:
 }
 ```
 
-Or with an error:
-
 <!-- fixture: calls/valid/error.json -->
 
-```json
+```json title="Error"
 {
   "jsonrpc": "2.0",
   "id": "call_8f2k1",
@@ -525,7 +521,7 @@ The manifest has no `events` and no `group`. A stdio server with one tool, `send
 
 ## 8. The hub's API
 
-A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, such as its dashboard and the `koopla` CLI. It is JSON, and every error is an RFC 9457 problem with a stable `code`. [`hub-api.schema.json`](hub-api.schema.json) defines each body under `$defs`:
+A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, such as its dashboard and the `koopla` CLI. It is JSON, and every error is an RFC 9457 problem with a stable `code`. `problem-codes.json` lists every code a hub or an app sends, with its HTTP status. [`hub-api.schema.json`](hub-api.schema.json) defines each body under `$defs`:
 
 | Definition                                                                   | Body of                                                                                                                                                  |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

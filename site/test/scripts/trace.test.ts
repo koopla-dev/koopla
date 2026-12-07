@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { APPS, hint, wires } from "../../src/components/landing/graph.ts";
 import { enhanceTrace } from "../../src/scripts/trace.ts";
-import { get } from "./dom.ts";
+import { get } from "../support/dom.ts";
 
 beforeEach(() => {
   document.body.innerHTML = `

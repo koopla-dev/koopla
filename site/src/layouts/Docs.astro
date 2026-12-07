@@ -1,0 +1,105 @@
+---
+// A docs page: sidebar, article and "On this page" (Docs.dc.html; spec §2).
+// The CLI and error pages use it too, with their generated parts in the slot.
+import ArticleFoot from "../components/ArticleFoot.astro";
+import Breadcrumb, { type Crumb } from "../components/Breadcrumb.astro";
+import DocsNavList from "../components/DocsNavList.astro";
+import Toc from "../components/Toc.astro";
+import type { Heading } from "../markdown/types.ts";
+import Base from "./Base.astro";
+
+interface Props {
+  /** The h1. */
+  title: string;
+  /** The <title>, page first (spec §1.4). */
+  docTitle: string;
+  /** The lead under the h1, as HTML (it may hold inline code). */
+  leadHtml: string;
+  /** The page's id in the nav, or the CLI or Errors index. */
+  current: string;
+  /** The page sits under the CLI or Errors index. */
+  under?: boolean | undefined;
+  crumbs: readonly Crumb[];
+  headings: readonly Heading[];
+  /** The file "Edit this page" opens, from the repo root. */
+  source: string;
+  twin: string;
+  /** Every docs page's title by id, for the sidebar. */
+  labels: Readonly<Record<string, string>>;
+  /** The h1 in Geist Mono at 34px, as CLI pages have it (spec §8.1). */
+  mono?: boolean | undefined;
+  /** The page is /docs/ itself. */
+  exact?: boolean | undefined;
+}
+
+const p = Astro.props;
+const currentLabel =
+  p.under === true ? p.title : (p.labels[p.current] ?? p.title);
+---
+
+<Base
+  header="docs"
+  title={p.docTitle}
+  description={p.leadHtml.replaceAll(/<[^>]+>/gu, "")}
+  section="docs"
+  exact={p.exact}
+  twin={p.twin}
+>
+  <div class="mx-auto grid max-w-site grid-cols-1 items-start gap-48 px-28 md:grid-cols-docs-narrow xl:grid-cols-docs">
+    <nav aria-label="Docs" class="pt-32 pb-60 max-md:hidden">
+      <DocsNavList current={p.current} under={p.under} labels={p.labels} />
+    </nav>
+    <main id="content" class="max-w-article min-w-0 pt-32 pb-100 max-md:pt-20">
+      <details class="group mb-20 md:hidden">
+        <summary
+          aria-label={`Docs menu, current page: ${currentLabel}`}
+          class="flex h-menu cursor-pointer list-none items-center gap-8 rounded-9 border border-border-control bg-bg-surface px-12 text-14"
+        >
+          <span class="text-text-subtle">Menu</span>
+          <span class="min-w-0 flex-1 text-text-primary">{currentLabel}</span>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            class="fill-none stroke-text-subtle transition-transform group-open:rotate-180"
+            stroke-width="2"
+          >
+            <path d="M6 9l6 6l6-6"></path>
+          </svg>
+        </summary>
+        <nav
+          aria-label="Docs"
+          class="mt-8 rounded-9 border border-border-control bg-bg-surface p-12"
+        >
+          <DocsNavList current={p.current} under={p.under} labels={p.labels} />
+        </nav>
+      </details>
+      <article
+        data-pagefind-body
+        data-pagefind-filter="section:Docs"
+        data-pagefind-meta={`group:${p.crumbs.length > 1 ? (p.crumbs[p.crumbs.length - 2]?.label ?? "Docs") : "Docs"}`}
+      >
+        <Breadcrumb crumbs={p.crumbs} />
+        <slot name="eyebrow" />
+        <h1
+          class:list={[
+            "mt-12 font-semibold",
+            p.mono === true
+              ? "font-mono text-34 tracking--20 wrap-anywhere"
+              : "text-44 leading-105 tracking--35",
+          ]}
+        >
+          {p.title}
+        </h1>
+        <p
+          class="mt-16 text-18 leading-160 text-text-muted"
+          set:html={p.leadHtml}
+        />
+        <slot />
+      </article>
+      <ArticleFoot title={p.title} source={p.source} />
+    </main>
+    <Toc headings={p.headings} />
+  </div>
+</Base>

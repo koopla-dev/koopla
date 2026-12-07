@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { enhanceReplay, finishSession } from "../../src/scripts/replay.ts";
-import { get } from "./dom.ts";
+import { get } from "../support/dom.ts";
 
 /** A stand-in for a CSS animation, as getAnimations returns it. */
 function fakeAnimation(iterations: number) {

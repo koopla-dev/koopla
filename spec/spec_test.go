@@ -241,7 +241,10 @@ func jsonExamples(markdown string) ([]example, error) {
 			continue
 		}
 
-		if lang, ok := strings.CutPrefix(line, "```"); ok {
+		if info, ok := strings.CutPrefix(line, "```"); ok {
+			// The language is the info string's first word; the rest is meta
+			// such as title="Request", which the site reads (ADR-0028 §3).
+			lang, _, _ := strings.Cut(info, " ")
 			if lang == "json" {
 				if fixture == "" {
 					return nil, fmt.Errorf("line %d: a json example needs a <!-- fixture: <path> --> comment before it", n)

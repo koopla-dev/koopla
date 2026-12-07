@@ -1,0 +1,83 @@
+---
+// /docs/cli/: every command under its help group, in koopla --help order
+// (spec §8.2).
+import FlagRows from "../../../components/reference/FlagRows.astro";
+import Table from "../../../components/reference/Table.astro";
+import { docsById, docsTitle, navLabels } from "../../../docs.ts";
+import Docs from "../../../layouts/Docs.astro";
+import { renderCodeBlock } from "../../../markdown/code.ts";
+import { renderInline } from "../../../markdown/pipeline.ts";
+import { cli } from "../../../reference.ts";
+
+const groups = cli.groups
+  .map((group) => ({
+    ...group,
+    id: group.title.toLowerCase(),
+    commands: cli.commands.filter((c) => c.group === group.group),
+  }))
+  .filter((group) => group.commands.length > 0);
+const install = installCommand();
+const headings = [
+  ...groups.map((g) => ({ depth: 2 as const, id: g.id, text: g.title })),
+  { depth: 2 as const, id: "global-flags", text: "Global flags" },
+];
+
+/** The quickstart's npm block, so the two can't differ (spec §8.2). */
+function installCommand(): string {
+  const quickstart = docsById().get("quickstart")?.body ?? "";
+  const block = /```console title="npm"\n([\s\S]*?)\n```/u.exec(quickstart);
+  if (block?.[1] === undefined)
+    throw new Error(
+      'site/src/content/docs/quickstart.md: no ```console title="npm" block, which the CLI index shows',
+    );
+  return block[1].trimEnd();
+}
+---
+
+<Docs
+  title="CLI reference"
+  docTitle={docsTitle("CLI reference")}
+  leadHtml={renderInline(
+    "Every `koopla` command. Run `koopla <command> --help` for the same in your terminal.",
+  )}
+  current="cli"
+  crumbs={[{ label: "Reference" }, { label: "CLI" }]}
+  headings={headings}
+  source="cli/src/commands/index.ts"
+  twin="/docs/cli.md"
+  labels={navLabels()}
+>
+  <Fragment
+    set:html={await renderCodeBlock({ code: install, lang: "console" })}
+  />
+  {groups.map((group) => (
+    <section>
+      <h2 id={group.id} class="mt-48 text-24 font-semibold tracking--20">
+        {group.title}
+      </h2>
+      <dl class="mt-16 grid grid-cols-1 gap-x-24 gap-y-8 md:grid-cols-cli-index">
+        {group.commands.map((command) => (
+          <>
+            <dt>
+              <a
+                href={`/docs/cli/${command.slug}/`}
+                class="font-mono text-14 text-text-primary underline hover:text-accent-hover"
+              >
+                {command.name}
+              </a>
+            </dt>
+            <dd class="text-14 text-text-muted max-md:mb-8">
+              {command.summary}
+            </dd>
+          </>
+        ))}
+      </dl>
+    </section>
+  ))}
+  <h2 id="global-flags" class="mt-48 text-24 font-semibold tracking--20">
+    Global flags
+  </h2>
+  <Table label="Global flags, table" headers={["Flag", "Description"]}>
+    <FlagRows flags={cli.globalFlags} />
+  </Table>
+</Docs>
