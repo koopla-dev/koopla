@@ -12,6 +12,7 @@ npx @koopla/cli --help
 | `koopla pair`           | Connect this app to a hub                        |
 | `koopla rules apply`    | Apply rule files to the hub                      |
 | `koopla rules rollback` | Restore the rules from before the last apply     |
+| `koopla rules pull`     | Write dashboard drafts into rule files           |
 | `koopla test`           | Check this app against its live contract         |
 | `koopla audit verify`   | Check that no audit entry was changed or removed |
 

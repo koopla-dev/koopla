@@ -1,0 +1,27 @@
+
+{g}✓{/} Found {w}5 drafts{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{g}✓{/} Wrote {w}2 drafts{/} {d}into rules/ · comments and key order kept{/}
+  {g}✓{/} invoice-on-order   {d}rules/invoice-on-order.yaml · adds map.lines · +1 more{/}
+  {g}✓{/} notify-on-refund   {d}rules/notify-on-refund.yaml · new rule{/}
+
+{r}✕{/} {w}2 drafts{/} not written
+  {r}✕{/} notes-to-crm       rules/notes-to-crm.yaml
+    {d}·{/} the file isn't what hub.local runs: retry.attempts 3 → 5
+    {d}·{/} merge the draft in by hand from the dashboard:
+      {b}http://localhost:7400/rules?rule=notes-to-crm&version=draft&tab=yaml{/}
+  {r}✕{/} sync-contacts      config/rules/sync-contacts.yaml
+    {d}·{/} it's outside rules/, so rules apply rules/ wouldn't read it
+    {d}·{/} pull the folder you apply: {g}npx koopla rules pull config/rules/{/}
+
+{y}!{/} 1 draft is out of date, so it wasn't written
+  {y}!{/} old-digest         {d}removed in git after it was saved{/}
+    Keep or discard it: {b}http://localhost:7400/rules?filter=drafts{/}
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Review the changes     {g}git diff rules/{/}
+{g}┃{/} {d}2{/}  Commit, then apply     {g}npx koopla rules apply rules/{/}
+
+{d}exit code 1 · koopla.dev/docs/errors/drafts-not-written{/}
+
+[exit 1]

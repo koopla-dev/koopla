@@ -1,0 +1,12 @@
+--- stdout
+ok    Found 1 draft on hub.local  newest saved 10 minutes ago
+
+ok    Wrote 1 draft into rules/
+ok    notify-on-refund   rules/notify-on-refund.yaml, new rule
+
+next  1  Review the changes     git diff rules/
+next  2  Commit, then apply     npx koopla rules apply rules/
+--- stderr
+(nothing)
+
+[exit 0]

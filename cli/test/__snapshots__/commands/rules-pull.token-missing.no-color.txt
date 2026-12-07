@@ -1,0 +1,11 @@
+--- stdout
+(nothing)
+--- stderr
+error No operator token
+      why: Only the operator can read a hub's drafts. Set KOOPLA_OPERATOR_TOKEN in the environment or in .env.local.
+      try: find it where the hub first started: it prints it once
+      try: lost it? reset it: koopla-hub --reset-operator-token
+      try: in CI, store it as a secret named KOOPLA_OPERATOR_TOKEN
+      code: E-OPERATOR-TOKEN-MISSING  docs: https://koopla.dev/docs/errors/operator-token-missing
+
+[exit 1]

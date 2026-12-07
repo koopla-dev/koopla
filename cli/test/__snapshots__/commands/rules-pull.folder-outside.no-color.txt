@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error ../ is outside this repository
+      why: rules pull writes only inside the repository it runs in.
+      try: run it in that repository's folder
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

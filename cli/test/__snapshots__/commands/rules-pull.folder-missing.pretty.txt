@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}rule/ isn't a folder{/}
+    {d}Nothing is there. rules pull writes into the folder you apply.{/}
+
+    {w}Try{/}
+    {d}·{/} pull into your rules folder: {g}npx koopla rules pull rules/{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

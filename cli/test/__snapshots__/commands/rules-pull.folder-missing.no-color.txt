@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error rule/ isn't a folder
+      why: Nothing is there. rules pull writes into the folder you apply.
+      try: pull into your rules folder: npx koopla rules pull rules/
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

@@ -31,9 +31,10 @@ export function warningJson(warning: Warning): JsonObject {
     code: warning.code,
     ...(warning.at === undefined ? {} : { at: warning.at }),
     message:
-      warning.fix === undefined
+      warning.json ??
+      (warning.fix === undefined
         ? jsonText(warning.message)
-        : `${jsonText(warning.message)}. ${jsonText(warning.fix)}`,
+        : `${jsonText(warning.message)}. ${jsonText(warning.fix)}`),
     ...warning.details,
   };
 }
@@ -69,14 +70,23 @@ export function errorJson(error: CliError): JsonObject {
   };
 }
 
-/** The error object of a failed check: code, message and docs. */
-export function failureJson(failure: {
+/** A failed check: what its output already said, and only JSON repeats. */
+export interface CheckFailure {
   readonly code: ErrorCode;
+  /** "4 breaking changes" */
   readonly message: Text;
-}): JsonObject {
+  readonly why?: Text;
+  /** What to do, as JSON's try: { label, command, … }. */
+  readonly tries?: readonly JsonObject[];
+}
+
+/** The error object of a failed check: code, message, why, try and docs. */
+export function failureJson(failure: CheckFailure): JsonObject {
   return {
     code: failure.code,
     message: jsonText(failure.message),
+    ...(failure.why === undefined ? {} : { why: jsonText(failure.why) }),
+    ...(failure.tries === undefined ? {} : { try: [...failure.tries] }),
     docs: docsUrl(failure.code),
   };
 }

@@ -1,0 +1,12 @@
+
+{g}✓{/} Found {w}1 draft{/} on evilhub  {d}newest saved 10 minutes ago{/}
+
+{r}✕{/} {w}1 draft{/} not written
+  {r}✕{/} notes-to-crm   rules/notes-to-crm.yaml
+    {d}·{/} the file isn't what evilhub runs: retry.attempts 3 → 5
+    {d}·{/} merge the draft in by hand from the dashboard:
+      {b}http://localhost:7400/rules?rule=notes-to-crm&version=draft&tab=yaml{/}
+
+{d}exit code 1 · koopla.dev/docs/errors/drafts-not-written{/}
+
+[exit 1]

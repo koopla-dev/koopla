@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error rules/notes-to-crm.yaml is a file, and rules pull takes a folder
+      why: Drafts go into the folder you apply, each to its own file.
+      try: pull into its folder: npx koopla rules pull rules/
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

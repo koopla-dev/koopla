@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "counts": {
+    "written": 0,
+    "already": 0,
+    "not_written": 0,
+    "stale": 0
+  },
+  "drafts": [],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

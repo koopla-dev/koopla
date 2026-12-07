@@ -140,6 +140,11 @@ export const errorCodes = {
     summary:
       "No rules have been applied to the hub, so there's no earlier set.",
   },
+  "E-DRAFTS-NOT-WRITTEN": {
+    exit: ExitCode.Failed,
+    summary:
+      "A draft couldn't be written into its rule file: the file changed, or it's outside the folder.",
+  },
   "E-AUDIT-CHAIN-BROKEN": {
     exit: ExitCode.Failed,
     summary:
@@ -204,6 +209,10 @@ export const warningCodes = {
   "W-RULES-UNCOMMITTED": {
     summary:
       "The rules folder has uncommitted changes, so the hub would run rules that aren't in git.",
+  },
+  "W-DRAFT-STALE": {
+    summary:
+      "A draft was saved from a rule that has changed since, so rules pull left it in the dashboard.",
   },
   "W-REPLAY-SKIPPED": {
     summary:

@@ -1,0 +1,13 @@
+--- stdout
+ok    Found 1 draft on hub.local  newest saved 10 minutes ago
+
+fail  1 draft not written
+fail  notify-on-refund   rules/locked/notify-on-refund.yaml
+      - the file can't be written: permission denied
+      - merge the draft in by hand from the dashboard: http://localhost:7400/rules?rule=notify-on-refund&version=draft&tab=yaml
+
+exit code 1, koopla.dev/docs/errors/drafts-not-written
+--- stderr
+(nothing)
+
+[exit 1]

@@ -1,0 +1,27 @@
+--- stdout
+ok    Found 5 drafts on hub.local  newest saved 10 minutes ago
+
+ok    Wrote 2 drafts into rules/, comments and key order kept
+ok    invoice-on-order   rules/invoice-on-order.yaml, adds map.lines, +1 more
+ok    notify-on-refund   rules/notify-on-refund.yaml, new rule
+
+fail  2 drafts not written
+fail  notes-to-crm       rules/notes-to-crm.yaml
+      - the file isn't what hub.local runs: retry.attempts 3 -> 5
+      - merge the draft in by hand from the dashboard: http://localhost:7400/rules?rule=notes-to-crm&version=draft&tab=yaml
+fail  sync-contacts      config/rules/sync-contacts.yaml
+      - it's outside rules/, so rules apply rules/ wouldn't read it
+      - pull the folder you apply: npx koopla rules pull config/rules/
+
+warn  1 draft is out of date, so it wasn't written
+warn  old-digest         removed in git after it was saved
+      Keep or discard it: http://localhost:7400/rules?filter=drafts
+
+next  1  Review the changes     git diff rules/
+next  2  Commit, then apply     npx koopla rules apply rules/
+
+exit code 1, koopla.dev/docs/errors/drafts-not-written
+--- stderr
+(nothing)
+
+[exit 1]

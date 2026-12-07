@@ -1,0 +1,12 @@
+
+{g}✓{/} Found {w}1 draft{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{r}✕{/} {w}1 draft{/} not written
+  {r}✕{/} invoice-on-order   rules/invoice-on-order.yaml
+    {d}·{/} the file holds 2 rules
+    {d}·{/} merge the draft in by hand from the dashboard:
+      {b}http://localhost:7400/rules?rule=invoice-on-order&version=draft&tab=yaml{/}
+
+{d}exit code 1 · koopla.dev/docs/errors/drafts-not-written{/}
+
+[exit 1]

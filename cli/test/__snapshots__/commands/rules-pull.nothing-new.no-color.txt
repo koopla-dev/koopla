@@ -1,0 +1,13 @@
+--- stdout
+ok    Found 2 drafts on hub.local  newest saved 10 minutes ago
+
+ok    Nothing new to write, rules/ already has these 2 drafts
+ok    invoice-on-order   rules/invoice-on-order.yaml, already in the file
+ok    notify-on-refund   rules/notify-on-refund.yaml, already in the file
+
+next  1  Review the changes     git diff rules/
+next  2  Commit, then apply     npx koopla rules apply rules/
+--- stderr
+(nothing)
+
+[exit 0]

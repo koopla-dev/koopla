@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "rule/ isn't a folder",
+    "why": "Nothing is there. rules pull writes into the folder you apply.",
+    "try": [
+      {
+        "label": "pull into your rules folder",
+        "command": "koopla rules pull rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "folder",
+    "folder": "rule/",
+    "kind": "missing"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

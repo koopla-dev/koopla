@@ -1,0 +1,12 @@
+
+{g}✓{/} Found {w}1 draft{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{r}✕{/} {w}1 draft{/} not written
+  {r}✕{/} notify-on-refund   rules/locked/notify-on-refund.yaml
+    {d}·{/} the file can't be written: permission denied
+    {d}·{/} merge the draft in by hand from the dashboard:
+      {b}http://localhost:7400/rules?rule=notify-on-refund&version=draft&tab=yaml{/}
+
+{d}exit code 1 · koopla.dev/docs/errors/drafts-not-written{/}
+
+[exit 1]

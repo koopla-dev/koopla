@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}hub.local couldn't list its drafts{/}
+    {d}The database is locked. (internal){/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}npx koopla rules pull rules/{/}
+
+  {d}E-HUB-ERROR · koopla.dev/docs/errors/hub-error{/}
+
+[exit 1]

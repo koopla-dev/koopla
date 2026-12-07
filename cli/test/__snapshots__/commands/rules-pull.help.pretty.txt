@@ -1,0 +1,21 @@
+
+  {w}koopla rules pull{/}{d} · Write dashboard drafts into rule files{/}
+
+  {w}Usage{/}
+    koopla rules pull [folder] [flags]
+
+  {w}Arguments{/}
+    <folder>    {d}The folder drafts go into, rules by default: the one you apply{/}
+
+  {w}Options{/}
+        --hub <url>    {d}The hub to pull from, instead of KOOPLA_HUB or localhost{/}
+
+  {w}Global options{/}
+        --json         {d}Print one JSON object on stdout{/}
+        --no-color     {d}Print words instead of symbols and colour{/}
+    -y, --yes          {d}Answer yes, or the default, to every question{/}
+    -h, --help         {d}Show this help{/}
+
+  Docs {b}koopla.dev/docs/cli/rules-pull{/}
+
+[exit 0]
