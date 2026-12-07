@@ -1,0 +1,110 @@
+---
+// /docs/errors/<slug>/: a generated header for every code with this slug,
+// then the page's body (ADR-0028 §6, spec §9.1).
+import type { GetStaticPaths } from "astro";
+import KindPill from "../../../components/reference/KindPill.astro";
+import Table from "../../../components/reference/Table.astro";
+import { docsTitle, navLabels } from "../../../docs.ts";
+import Docs from "../../../layouts/Docs.astro";
+import { renderHtml, renderInline } from "../../../markdown/pipeline.ts";
+import {
+  errorSlugs,
+  httpStatus,
+  senders,
+  type ErrorSlug,
+} from "../../../reference.ts";
+import { errorPages } from "../../../sources/load.ts";
+import type { ErrorPage } from "../../../sources/schema.ts";
+
+export const getStaticPaths = (() => {
+  const bodies = new Map(errorPages().map((p) => [p.id, p]));
+  return errorSlugs().map((codes) => {
+    const page = bodies.get(codes.slug);
+    if (page === undefined)
+      throw new Error(
+        `site/src/content/errors/${codes.slug}.md: missing; every code needs its page (ADR-0028 §6)`,
+      );
+    return { params: { slug: codes.slug }, props: { codes, page } };
+  });
+}) satisfies GetStaticPaths;
+
+interface Props {
+  codes: ErrorSlug;
+  page: ErrorPage;
+}
+
+const { codes, page } = Astro.props;
+const body = await renderHtml(page.body, { kind: "docs", path: page.path });
+const kinds = [
+  ...new Set([
+    ...codes.cli.map((c) => c.kind),
+    ...(codes.problems.length > 0 ? ["error" as const] : []),
+  ]),
+];
+const rows = [
+  ...codes.cli.map((c) => ({
+    code: c.code,
+    kind: c.kind,
+    sentBy: "CLI",
+    result: c.exit === undefined ? "None" : `exit ${String(c.exit)}`,
+  })),
+  ...codes.problems.map((p) => ({
+    code: p.code,
+    kind: "error" as const,
+    sentBy: senders(p),
+    result: httpStatus(p),
+  })),
+];
+const lead = codes.cli[0]?.summary ?? codes.problems[0]?.summary ?? "";
+---
+
+<Docs
+  title={page.front.title}
+  docTitle={docsTitle(codes.slug, "Errors")}
+  leadHtml={renderInline(lead)}
+  current="errors"
+  under
+  crumbs={[
+    { label: "Reference" },
+    { label: "Errors", href: "/docs/errors/" },
+    { label: codes.slug },
+  ]}
+  headings={body.headings}
+  source={page.path}
+  twin={`/docs/errors/${codes.slug}.md`}
+  labels={navLabels()}
+>
+  <Fragment slot="eyebrow">
+    <p
+      class="mt-12 mb-12 flex flex-wrap items-center gap-12"
+      data-pagefind-ignore
+    >
+      {kinds.map((kind) => (
+        <KindPill kind={kind} />
+      ))}
+      {rows.map((row) => (
+        <span class="font-mono text-13 text-text-secondary">{row.code}</span>
+      ))}
+    </p>
+  </Fragment>
+  <Table
+    label="Codes, table"
+    headers={["Code", "Kind", "Sent by", "Exit / HTTP"]}
+  >
+    {rows.map((row) => (
+      <tr id={row.code} class="align-baseline">
+        <td class="px-16 py-11 font-mono text-13 text-text-primary">
+          {row.code}
+        </td>
+        <td class="px-16 py-11 text-text-muted">
+          {row.kind === "error" ? "Error" : "Warning"}
+        </td>
+        <td class="px-16 py-11 text-text-muted">{row.sentBy}</td>
+        <td class="px-16 py-11 font-mono text-13 text-text-muted">
+          {row.result}
+        </td>
+      </tr>
+    ))}
+  </Table>
+  <div class="prose" set:html={body.html} />
+</Docs>

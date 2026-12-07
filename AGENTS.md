@@ -16,17 +16,17 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 ### Packages
 
-| Folder                              | Job                                                                                                                                                                | Depends on                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| [`spec/`](spec/AGENTS.md)           | The contract: schemas, the specification, shared fixtures, the checker, call signatures, rule maps, the compatibility checker, MCP tool translation and the runner | nothing                               |
-| [`design/`](design/AGENTS.md)       | Every canvas artboard (PNG and source) and `tokens.json`                                                                                                           | nothing                               |
-| [`hub/`](hub/AGENTS.md)             | `koopla-hub`, one Go binary: registry, routing, rules and contract checks; serves the dashboard                                                                    | `spec`                                |
-| [`sdk-js/`](sdk-js/AGENTS.md)       | `@koopla/sdk`: what a JS or TS app uses to join a hub                                                                                                              | `spec`                                |
-| [`cli/`](cli/AGENTS.md)             | `@koopla/cli`, the `koopla` command                                                                                                                                | `spec`                                |
-| [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                                                                                      | `design` (tokens, BORG-403)           |
-| [`examples/`](examples/AGENTS.md)   | The example apps that talk through Koopla, the MCP mailer, and the quickstart                                                                                      | `sdk-js`, `cli` (dev)                 |
-| [`site/`](site/AGENTS.md)           | `@koopla/site`: koopla.dev, a static Astro site. Today the landing page                                                                                            | `design`, `spec`                      |
-| [`e2e/`](e2e/AGENTS.md)             | `@koopla/e2e`: the quickstart and MCP apps end to end, on the hub, the CLI and the examples (the MCP mailer too) as processes                                      | `spec` (types); the rest as processes |
+| Folder                              | Job                                                                                                                                                                | Depends on                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| [`spec/`](spec/AGENTS.md)           | The contract: schemas, the specification, shared fixtures, the checker, call signatures, rule maps, the compatibility checker, MCP tool translation and the runner | nothing                                 |
+| [`design/`](design/AGENTS.md)       | Every canvas artboard (PNG and source) and `tokens.json`                                                                                                           | nothing                                 |
+| [`hub/`](hub/AGENTS.md)             | `koopla-hub`, one Go binary: registry, routing, rules and contract checks; serves the dashboard                                                                    | `spec`                                  |
+| [`sdk-js/`](sdk-js/AGENTS.md)       | `@koopla/sdk`: what a JS or TS app uses to join a hub                                                                                                              | `spec`                                  |
+| [`cli/`](cli/AGENTS.md)             | `@koopla/cli`, the `koopla` command                                                                                                                                | `spec`                                  |
+| [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                                                                                      | `design` (tokens, BORG-403)             |
+| [`examples/`](examples/AGENTS.md)   | The example apps that talk through Koopla, the MCP mailer, and the quickstart                                                                                      | `sdk-js`, `cli` (dev)                   |
+| [`site/`](site/AGENTS.md)           | `@koopla/site`: koopla.dev, one static Astro build: the landing page, the docs, the spec page and the changelog                                                    | `design`, `spec`, `cli` (its reference) |
+| [`e2e/`](e2e/AGENTS.md)             | `@koopla/e2e`: the quickstart and MCP apps end to end, on the hub, the CLI and the examples (the MCP mailer too) as processes                                      | `spec` (types); the rest as processes   |
 
 - **Dependencies point inward**, towards `spec` and `design`. Imports also follow the licences in [LICENSING.md](LICENSING.md): AGPL code (`hub`, `dashboard`) may use anything, and nothing imports AGPL code.
 - **Contracts come from `spec/` only.** Go reads it through the `spec` package and TypeScript through `@koopla/spec`, never through a relative path or a copy. Documents are checked with the spec's checker (`spec/validate`, `@koopla/spec/validate`), and each package wraps its problems in its own typed errors ([ADR-0004 §4](docs/adr/0004-conformance-fixtures-checker-and-runner.md#4-one-checker-per-language-in-spec)).
@@ -39,10 +39,6 @@ These are named here only. Each arrives with its ADR or issue:
 
 - the WebSocket transport, the local daemon and a Python SDK (P4)
 - `adapters/`, MIT (Later)
-- the docs, spec page and changelog on koopla.dev (P3, BORG-416), in `site/`. They implement:
-  - `design/artboards/site/docs.png` (`design/source/Docs.dc.html`)
-  - `design/artboards/site/spec.png` (`design/source/Spec.dc.html`), rendered from `spec/README.md`
-  - `design/artboards/site/changelog.png` (`design/source/Changelog.dc.html`)
 
 The root `README.md` is not a package. It implements `design/artboards/site/github-readme.png` (`design/source/Repo.dc.html`) to [`design/specs/readme.md`](design/specs/readme.md). Its images in `.github/readme/` are generated: `design/` draws them from the tokens and the demo's transcript, which `e2e/readme/capture.ts` records from a real run (`make readme-demo`). `design`'s tests fail when they or the README's captured blocks are stale.
 
@@ -75,7 +71,7 @@ make fmt          # rewrite Go, TS, JSON and Markdown in their canonical format
 
 - `make install` stops unless pnpm is 10 or later, and prints how to upgrade. Older pnpm can't switch to the version that `package.json` pins, and fails on the lockfile with `ERR_PNPM_BROKEN_LOCKFILE`.
 - `make lint` stops unless `golangci-lint version --short` is exactly the version pinned in the `Makefile`, and prints the install command.
-- The SDK and CLI conformance tests import `@koopla/spec` from its `dist/`. Run `make build-spec` before running them on their own, and again after changing `spec/src/`. Otherwise they fail with `Cannot find package '@koopla/spec/conformance'` or test the old checker. The CLI's `koopla init` tests also read `@koopla/sdk`'s types from `sdk-js/dist/`: `make build-sdk` builds it, and `make test` runs both.
+- The SDK and CLI conformance tests import `@koopla/spec` from its `dist/`. Run `make build-spec` before running them on their own, and again after changing `spec/src/`. Otherwise they fail with `Cannot find package '@koopla/spec/conformance'` or test the old checker. The CLI's `koopla init` tests also read `@koopla/sdk`'s types from `sdk-js/dist/`: `make build-sdk` builds it. The site's content tests read `@koopla/cli/reference` from `cli/dist/`: `make build-cli` builds it, and `make test` runs all three.
 
 ## Conventions
 

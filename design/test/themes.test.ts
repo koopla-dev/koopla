@@ -111,7 +111,7 @@ const PAIRS: {
     fg: "text.on-accent",
     on: ["status.danger-fill"],
     min: TEXT,
-    use: "text on a destructive button (BORG-438 §3)",
+    use: "text on a destructive button (BORG-438 §3), and the site's pressed Breaking chip (site-docs.md §14)",
   },
   {
     fg: "accent.fg",
@@ -142,6 +142,24 @@ const PAIRS: {
     on: ["text.primary"],
     min: TEXT,
     use: "Contracts' pinned button: text.on-accent there is 1:1 in light (dashboard-contracts.md §7.1)",
+  },
+  {
+    fg: "text.primary",
+    on: ["bg.control"],
+    min: TEXT,
+    use: "the site's RFC 2119 keyword badge and selected code tab (site-docs.md §14)",
+  },
+  {
+    fg: "text.secondary",
+    on: ["bg.accent-subtle"],
+    min: TEXT,
+    use: "the site's tip callout (site-docs.md §14)",
+  },
+  {
+    fg: "text.subtle",
+    on: ["bg.raised"],
+    min: TEXT,
+    use: "the site's search placeholder, group labels and footer (site-docs.md §14)",
   },
 ];
 
@@ -182,6 +200,31 @@ const TINTED: {
     min: TEXT,
     use: "a safe diff line",
   })),
+  // The site's pills and badges (site-docs.md §14).
+  ...["bg.canvas", "bg.danger-subtle"].map((over) => ({
+    fg: "status.danger",
+    tint: "status.danger",
+    opacity: "22",
+    over,
+    min: TEXT,
+    use: "the site's breaking badge and pill",
+  })),
+  {
+    fg: "accent.fg",
+    tint: "accent.default",
+    opacity: "1F",
+    over: "bg.canvas",
+    min: TEXT,
+    use: "the site's safe · minor badge",
+  },
+  {
+    fg: "status.warning",
+    tint: "status.warning",
+    opacity: "22",
+    over: "bg.canvas",
+    min: TEXT,
+    use: "the site's Draft and Warning pills",
+  },
 ];
 
 /** A colour at alpha over an opaque background, as #RRGGBB. */

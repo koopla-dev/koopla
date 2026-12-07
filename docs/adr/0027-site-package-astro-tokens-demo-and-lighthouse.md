@@ -26,7 +26,7 @@ The issue and the owner's quality bar ask for:
 
 ### 1. One package for koopla.dev: `site/`, `@koopla/site`, MIT
 
-- The landing page, the docs, the spec page and the changelog are one Astro project in `site/`, the workspace package `@koopla/site`. They share the header, the footer, the fonts, the tokens and the code highlighting, and they deploy as one origin.
+- The landing page, the docs, the spec page and the changelog are one Astro project in `site/`, the workspace package `@koopla/site`. They share the header (one component, with the landing variant and the docs variant ADR-0028 §1 adds), the footer, the fonts, the tokens and the code highlighting, and they deploy as one origin.
 - It is `"private": true` and never published. It builds to `site/dist/`.
 - **Licence: MIT**, like `examples/`. The docs are full of code that people copy into their apps, and the site imports only MIT and Apache-2.0 packages (`@koopla/design`, `@koopla/spec`). ADR-0001 §1, §3 and §7 are updated in this PR, and `LICENSING.md` and the root `AGENTS.md` change in the build commit.
 - It depends inward only: `@koopla/design` for tokens and `@koopla/spec` for checks and the spec page. Nothing imports `@koopla/site`.

@@ -1,0 +1,42 @@
+---
+// "Reference / CLI / rules apply" (spec §2.4).
+export interface Crumb {
+  label: string;
+  href?: string | undefined;
+}
+
+interface Props {
+  crumbs: readonly Crumb[];
+}
+
+const { crumbs } = Astro.props;
+const last = crumbs.length - 1;
+---
+
+<nav aria-label="Breadcrumb" class="text-13">
+  <ol class="flex flex-wrap gap-4">
+    {crumbs.map((crumb, i) => (
+      <li class="flex gap-4">
+        {i === last ? (
+          <span aria-current="page" class="text-text-secondary">
+            {crumb.label}
+          </span>
+        ) : crumb.href === undefined ? (
+          <span class="text-text-subtle">{crumb.label}</span>
+        ) : (
+          <a
+            href={crumb.href}
+            class="text-text-subtle underline hover:text-text-primary"
+          >
+            {crumb.label}
+          </a>
+        )}
+        {i < last && (
+          <span aria-hidden="true" class="text-text-subtle">
+            /
+          </span>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>

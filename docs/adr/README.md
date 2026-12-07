@@ -36,3 +36,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0025](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md) | MCP servers as apps: stdio and HTTP lifecycles, tools as actions, versions from the tool list, pairing | Accepted |
 | [0026](0026-rules-page-drafts-preview-and-read-model.md)                  | The Rules page: drafts back to git, the preview on the hub, and the read model                         | Accepted |
 | [0027](0027-site-package-astro-tokens-demo-and-lighthouse.md)             | The site package: Astro, tokens, the demo without third-party JS, Lighthouse in CI and the artefact    | Accepted |
+| [0028](0028-docs-spec-and-changelog-pages.md)                             | The docs, the spec page and the changelog: content, generation, search and llms.txt                    | Accepted |

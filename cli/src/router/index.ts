@@ -17,7 +17,17 @@ export type {
   Outcome,
   Result,
 } from "./command.js";
-export { commandHelp, rootHelp, TAGLINE } from "./help.js";
+export {
+  commandDocsUrl,
+  commandHelp,
+  commandSlug,
+  flagLabel,
+  flagValue,
+  groupTitles,
+  rootHelp,
+  TAGLINE,
+  usageOf,
+} from "./help.js";
 export {
   commandFlags,
   globalFlags,

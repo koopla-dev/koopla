@@ -1,0 +1,126 @@
+---
+title: Self-hosting
+description: Run the hub with Docker or as a single binary, keep its data safe, and put it behind TLS when other machines reach it.
+---
+
+:::note[Until the first release]
+The image and `install.sh` are published with Koopla 0.1. Until then, build the hub from the repo with `make build`, which writes `bin/koopla-hub` with the dashboard inside.
+:::
+
+## Install
+
+```console title="Docker"
+$ docker run -d --name koopla-hub \
+    -p 127.0.0.1:7400:7400 \
+    -v koopla-data:/data \
+    ghcr.io/koopla-dev/hub:0.1
+$ docker logs koopla-hub
+```
+
+```console title="Binary"
+$ curl -fsSL https://koopla.dev/install.sh | sh
+$ koopla-hub
+```
+
+At its first start the hub prints the operator token, once. Then it serves the dashboard and its API on port 7400.
+
+**The image** is `ghcr.io/koopla-dev/hub`, for `linux/amd64` and `linux/arm64`. Each release is tagged with its version, such as `0.1.0`, and stable releases also as `0.1` and `latest`. It is a distroless image with no shell. The hub runs as a non-root user (65532) and keeps its database at `/data/koopla-hub.db`, so mount a volume on `/data`.
+
+**`install.sh`** installs `koopla-hub` for Linux or macOS, on amd64 or arm64. It checks the download's SHA-256 against the release's checksums, and stops without installing anything if they differ. It puts the binary in `~/.local/bin` and never runs `sudo`. These variables change what it does:
+
+| Variable             | Effect                                                                  |
+| -------------------- | ----------------------------------------------------------------------- |
+| `KOOPLA_VERSION`     | Install this version, such as `0.1.0`, instead of the latest stable one |
+| `KOOPLA_INSTALL_DIR` | Install into this folder instead of `~/.local/bin`                      |
+
+On Windows, download the zip for your architecture from the [releases page](https://github.com/koopla-dev/koopla/releases).
+
+## Flags
+
+| Flag                     | Default            | What it does                                                                                                     |
+| ------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `--listen`               | `127.0.0.1:7400`   | The address the hub serves the dashboard and its API on                                                          |
+| `--db`                   | `koopla-hub.db`    | The SQLite database file. It is created when missing                                                             |
+| `--name`                 | the machine's name | The hub's name, as the dashboard and the CLI show it                                                             |
+| `--allow-http-apps`      | off                | Call apps and the audit webhook at `http://` addresses on any host. Without it, `http://` works only on loopback |
+| `--mcp-config`           | none               | A JSON file of the stdio MCP servers the hub runs as apps ([MCP servers](/docs/mcp-servers/#stdio-servers))      |
+| `--reset-operator-token` |                    | Revoke the operator token and every dashboard session, print a new token and exit. Works while the hub runs      |
+| `--version`              |                    | Print `koopla-hub <version>` and exit                                                                            |
+
+The binary listens on loopback by default, because the hub serves plain HTTP. Change `--listen` only behind a reverse proxy or on a network you trust ([TLS](#tls-and-a-reverse-proxy)).
+
+In the image, the hub listens on `0.0.0.0:7400` inside the container, and the host side of `-p` decides who can reach it. `-p 127.0.0.1:7400:7400` keeps it on your machine. Arguments after the image name replace the image's own, `--listen=0.0.0.0:7400 --db=/data/koopla-hub.db`, so repeat them when you add a flag. `--version` alone needs neither.
+
+To reset the operator token of a hub in Docker:
+
+```console
+$ docker exec koopla-hub /koopla-hub --db /data/koopla-hub.db --reset-operator-token
+```
+
+## Calling apps on the Docker host
+
+The hub calls each app at its manifest's `transport.url`. Inside a container, `localhost` is the container itself, so a hub in Docker can't call apps that run on your machine at `http://localhost:3000`. On your machine, either run the binary, or give the container a way to the host and tell your apps to publish that address:
+
+1. Start the hub with `--add-host=host.docker.internal:host-gateway`, which Docker Desktop already provides and Linux needs, and with `--allow-http-apps`, because `host.docker.internal` isn't loopback:
+
+   ```console
+   $ docker run -d --name koopla-hub \
+       -p 127.0.0.1:7400:7400 \
+       -v koopla-data:/data \
+       --add-host=host.docker.internal:host-gateway \
+       ghcr.io/koopla-dev/hub:0.1 \
+       --listen=0.0.0.0:7400 --db=/data/koopla-hub.db --allow-http-apps
+   ```
+
+2. In each app's `.env.local`, set `KOOPLA_APP_URL` to the app's address as the container sees it, such as `KOOPLA_APP_URL=http://host.docker.internal:3001/koopla`, before you run `koopla pair`. Pairing and the SDK both publish that address ([Web apps](/docs/web-apps/#configuration)).
+
+Apps still reach the hub at `http://localhost:7400`, through the published port. In production, give each app an `https://` address and leave `--allow-http-apps` off.
+
+## Data
+
+Everything the hub keeps is in its database file: apps and every version of their manifests, the rule revisions, events and calls, tokens, the key it signs calls with, and the audit log. SQLite runs in WAL mode, so `koopla-hub.db-wal` and `koopla-hub.db-shm` sit beside the file while the hub runs.
+
+| Data                                        | Kept                                                    |
+| ------------------------------------------- | ------------------------------------------------------- |
+| Events and their calls                      | 7 days, longer while a call is still waiting to be sent |
+| Manifests, rule revisions and the audit log | for good                                                |
+| Pairing codes                               | 24 hours after they expire                              |
+
+## Backups
+
+Back up the database file. It holds the hub's secrets in hashed form and its signing key, so a hub restored from a backup keeps every app's pairing. A hub that loses it starts empty, and every app has to pair again.
+
+- **While the hub runs,** copy it with SQLite's online backup, which is safe alongside the hub's writes: `sqlite3 koopla-hub.db ".backup koopla-hub-backup.db"`.
+- **Or stop the hub** and copy the database file, with its `-wal` and `-shm` files if they are there. For Docker, stop the container and copy the volume.
+
+To restore, stop the hub, put the backup in place of `koopla-hub.db`, and start it.
+
+## TLS and a reverse proxy
+
+The hub doesn't terminate TLS. A hub that other machines reach, such as one your production apps or CI use, sits behind a reverse proxy that does. [Caddy](https://caddyserver.com) gets and renews certificates by itself, so a `Caddyfile` of three lines is enough:
+
+```text title="Caddyfile"
+hub.example.com {
+	reverse_proxy 127.0.0.1:7400
+}
+```
+
+- Keep the hub on loopback, or on a private network only the proxy reaches. With Docker, publish it on `127.0.0.1` as above.
+- Apps then use `KOOPLA_HUB=https://hub.example.com`, and `koopla pair --hub https://hub.example.com` writes it to `.env.local`.
+- The dashboard's live updates are a Server-Sent Events stream. Caddy passes it through unbuffered. With another proxy, turn off response buffering for `/api/v1/stream`.
+- The hub sets its session cookie's `Secure` flag only when it serves TLS itself, so behind a proxy the cookie lacks it. Serve the hub only through the proxy's `https://` address, so the cookie never travels in clear.
+
+## Verifying a release
+
+Each release's `checksums.txt` is signed with [Sigstore](https://www.sigstore.dev) through GitHub's OIDC, with no long-lived key, and so is each image. `install.sh` verifies the signature itself when `cosign` is installed. To check by hand:
+
+```console
+$ cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json --certificate-identity-regexp '^https://github\.com/koopla-dev/koopla/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com
+$ cosign verify ghcr.io/koopla-dev/hub:0.1.0 --certificate-identity-regexp '^https://github\.com/koopla-dev/koopla/\.github/workflows/release\.yml@refs/tags/v' --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+## Health
+
+`GET /api/v1/hub` answers the hub's name, version and health to the operator. Without one, the hub answers `401`, which is how a probe tells that a Koopla hub is up. The CLI finds a hub this way.
+
+Upgrading a hub is covered in [Upgrading](/docs/upgrading/).

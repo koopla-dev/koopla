@@ -1,0 +1,186 @@
+---
+// The search dialog (spec §7.3), rendered once per page by the layout and
+// driven by search.ts. The templates are the result rows search.ts fills in,
+// so every class lives here. Its contract is at the top of search.ts.
+
+/** "START HERE": the empty query's fixed options (spec §7.5). */
+const start = [
+  { id: "quickstart", label: "Quickstart", href: "/docs/quickstart/" },
+  { id: "spec", label: "Manifest spec", href: "/spec/" },
+  { id: "cli", label: "CLI reference", href: "/docs/cli/" },
+  { id: "errors", label: "Error codes", href: "/docs/errors/" },
+];
+
+const groupLabel =
+  "px-12 pt-10 pb-6 font-mono text-11 tracking-60 text-text-subtle uppercase";
+const option =
+  "cursor-pointer rounded-8 border-l-2 border-transparent px-12 py-10 aria-selected:border-accent-default aria-selected:bg-bg-hover";
+const title = "text-14 font-medium text-text-primary";
+const kbd = "rounded-5 border border-border-control px-4 font-mono text-11";
+const link =
+  "text-text-primary underline decoration-accent-default underline-offset-3";
+---
+
+<dialog
+  data-search-dialog
+  aria-label="Search docs"
+  class="mx-auto mt-search-top max-h-search w-search max-w-none flex-col overflow-hidden rounded-14 border border-border-control bg-bg-raised p-0 text-text-primary shadow-popover backdrop:bg-base-black/66 open:flex max-md:m-0 max-md:size-full max-md:max-h-dvh max-md:rounded-none max-md:border-0"
+>
+  <div class="flex h-search-input shrink-0 items-center gap-10 border-b border-border-divider px-16">
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      class="size-icon-md shrink-0 text-text-subtle"
+    >
+      <path
+        d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      ></path>
+    </svg>
+    <input
+      id="search-input"
+      data-search-input
+      type="text"
+      role="combobox"
+      aria-label="Search docs"
+      aria-autocomplete="list"
+      aria-controls="search-listbox"
+      aria-expanded="false"
+      aria-describedby="search-help"
+      maxlength="200"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="go"
+      placeholder="Search docs, spec and changelog"
+      class="h-full min-w-0 flex-1 border-0 bg-transparent text-16 text-text-primary px-8 placeholder:text-text-subtle focus-visible:-outline-offset-2"
+    />
+    <button
+      type="button"
+      data-search-close
+      class="shrink-0 rounded-5 border border-border-control px-6 py-2 font-mono text-11 text-text-subtle transition-colors duration-200 hover:border-border-hover max-md:border-0 max-md:px-0 max-md:font-sans max-md:text-14 max-md:text-text-muted"
+    >
+      {/* No aria-label: the name is the shown text (WCAG 2.5.3, spec §7.3),
+           "Close search (Esc)" wide and "Cancel" at 760px and below. */}
+      <span class="max-md:hidden">
+        <span class="sr-only">Close search (</span>Esc
+        <span class="sr-only">)</span>
+      </span>
+      <span class="md:hidden">Cancel</span>
+    </button>
+  </div>
+  <p id="search-help" class="sr-only">
+    Use up and down to move through results, Enter to open.
+  </p>
+
+  <div
+    id="search-listbox"
+    role="listbox"
+    aria-label="Search results"
+    data-search-listbox
+    class="min-h-0 flex-1 overflow-y-auto p-8"
+  >
+    <div role="group" aria-labelledby="search-start-label" data-search-start>
+      <div id="search-start-label" class={groupLabel}>
+        Start here
+      </div>
+      {start.map((item) => (
+        <div
+          role="option"
+          id={`search-start-${item.id}`}
+          aria-selected="false"
+          data-href={item.href}
+          class={option}
+        >
+          <div class={title}>{item.label}</div>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <div
+    data-search-state="loading"
+    hidden
+    class="flex items-center gap-10 px-20 py-18 text-13 text-text-muted"
+  >
+    <span
+      aria-hidden="true"
+      class="size-icon-sm shrink-0 rounded-circle border-2 border-border-control border-t-accent-fg motion-safe:animate-spin"
+    ></span>
+    Loading search…
+  </div>
+  <div data-search-state="none" hidden class="px-16 py-24">
+    <p class="text-14 text-text-primary">
+      No results for “<span data-search-query></span>”.
+    </p>
+    <p class="mt-6 text-13 text-text-muted">
+      Try a command (rules apply), an error code (manifest-invalid) or a schema
+      name (ManifestSummary).
+    </p>
+    <p class="mt-10 flex flex-wrap gap-16 text-13">
+      <a href="/docs/cli/" class={link}>
+        CLI reference
+      </a>
+      <a href="/docs/errors/" class={link}>
+        Error codes
+      </a>
+    </p>
+  </div>
+  <div data-search-state="error" hidden class="px-16 py-24">
+    <p class="text-14 text-text-primary">Search couldn't load.</p>
+    <p class="mt-6 text-13 text-text-muted">
+      Check your connection, then try again.
+    </p>
+    <button
+      type="button"
+      data-search-retry
+      class="mt-12 h-retry rounded-8 border border-border-control px-12 text-13 text-text-primary transition-colors duration-200 hover:border-border-hover"
+    >
+      Retry
+    </button>
+  </div>
+
+  <div class="flex shrink-0 items-center gap-12 border-t border-border-divider px-12 py-8 text-12 text-text-subtle">
+    <p aria-hidden="true" class="flex gap-12 max-md:hidden">
+      <span>
+        <kbd class={kbd}>↑↓</kbd> move
+      </span>
+      <span>
+        <kbd class={kbd}>↵</kbd> open
+      </span>
+      <span>
+        <kbd class={kbd}>esc</kbd> close
+      </span>
+    </p>
+    <p data-search-count class="ml-auto text-right"></p>
+  </div>
+  <p role="status" data-search-status class="sr-only"></p>
+
+  <template data-search-template="group">
+    <div role="group">
+      <div data-slot="label" class={groupLabel}></div>
+    </div>
+  </template>
+  <template data-search-template="option">
+    <div role="option" aria-selected="false" class={option}>
+      <div data-slot="title" class={title}></div>
+      <div data-slot="where" class="mt-2 text-12-5 text-text-muted"></div>
+      <div
+        data-slot="excerpt"
+        class="mt-4 line-clamp-2 text-13 leading-150 text-text-muted *:bg-transparent *:text-accent-fg"
+      ></div>
+    </div>
+  </template>
+  <template data-search-template="sub-option">
+    <div
+      role="option"
+      aria-selected="false"
+      class="ml-12 cursor-pointer rounded-8 border-l-2 border-transparent px-12 py-6 aria-selected:border-accent-default aria-selected:bg-bg-hover"
+    >
+      <div data-slot="title" class="text-13 text-text-secondary"></div>
+    </div>
+  </template>
+</dialog>

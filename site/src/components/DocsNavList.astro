@@ -1,0 +1,51 @@
+---
+// The docs sidebar's groups and links (spec §2.2), used by the wide sidebar
+// and the small-screen menu.
+import { docsHref, indexHref, nav } from "../nav.ts";
+
+interface Props {
+  /** The current page id, or the CLI or Errors index. */
+  current: string;
+  /** The current page is under the index rather than the index itself. */
+  under?: boolean | undefined;
+  /** Each page id's label: its title. */
+  labels: Readonly<Record<string, string>>;
+}
+
+const { current, under = false, labels } = Astro.props;
+const items = (group: (typeof nav)[number]) =>
+  group.entries.map((entry) =>
+    "page" in entry
+      ? {
+          key: entry.page,
+          href: docsHref(entry.page),
+          label: entry.label ?? labels[entry.page] ?? entry.page,
+        }
+      : { key: entry.index, href: indexHref(entry.index), label: entry.label },
+  );
+---
+
+<div class="flex flex-col gap-22">
+  {nav.map((group) => (
+    <div>
+      <p class="mb-8 font-mono text-11 tracking-60 text-text-subtle">
+        {group.title}
+      </p>
+      <ul class="border-l border-border-default">
+        {items(group).map((item) => (
+          <li>
+            <a
+              href={item.href}
+              aria-current={
+                item.key === current ? (under ? "true" : "page") : undefined
+              }
+              class="-ml-1 block border-l-2 border-transparent px-12 py-6 text-14 text-text-muted hover:bg-bg-hover hover:text-text-primary current:border-accent-default current:font-medium current:text-text-primary"
+            >
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</div>

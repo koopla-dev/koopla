@@ -1,55 +1,114 @@
 ---
-// The board's centred header (Main.dc.html; spec §3.1): logo, nav and
-// buttons in three columns; below 760 px the nav takes a second row and
-// "Star on GitHub" hides.
-import { headerNav, links } from "../links.ts";
+// The site's header, in two variants.
+// - "landing": the board's centred header (Main.dc.html; landing spec
+//   §3.1): logo, nav and buttons in three columns; below 760 px the nav
+//   takes a second row and "Star on GitHub" hides.
+// - "docs": the sticky header the docs, spec, changelog and 404 share
+//   (Docs.dc.html; docs spec §1.1), with the current section marked and the
+//   search trigger.
+import { docsNav, headerNav, links, type Section } from "../links.ts";
 import Button from "./Button.astro";
 import Logo from "./Logo.astro";
+import SearchTrigger from "./SearchTrigger.astro";
+
+interface Props {
+  variant: "landing" | "docs";
+  /** The docs section this page is in, if any. */
+  section?: Section | undefined;
+  /** The page is the section's own index (/docs/, /spec/, /changelog/). */
+  exact?: boolean | undefined;
+}
+
+const { variant, section, exact = false } = Astro.props;
+const current = (item: (typeof docsNav)[number]) =>
+  item.section !== undefined && item.section === section
+    ? exact
+      ? "page"
+      : "true"
+    : undefined;
 ---
 
-<header class="mx-auto box-content grid max-w-page grid-cols-2 items-center gap-x-16 gap-y-14 px-20 py-20 md:grid-cols-header md:px-32">
-  <a
-    href={links.home}
-    class="focus-ring col-start-1 row-start-1 flex items-center gap-10 justify-self-start rounded-6 text-19 font-semibold tracking--20 text-text-primary"
-  >
-    <Logo class="w-28" />
-    koopla
-  </a>
-  <nav
-    aria-label="Main"
-    class="col-span-2 row-start-2 flex flex-wrap justify-center justify-self-center gap-x-20 gap-y-8 text-14 md:col-span-1 md:col-start-2 md:row-start-1 md:gap-x-28"
-  >
-    {headerNav.map((item) => (
-      <a
-        href={item.href}
-        class="focus-ring fade-colour rounded-4 text-text-muted hover:text-text-primary"
-      >
-        {item.label}
-      </a>
-    ))}
-  </nav>
-  <div class="col-start-2 row-start-1 flex items-center gap-10 justify-self-end md:col-start-3">
-    <Button
-      href={links.github}
-      variant="outline"
-      size="s"
-      class="max-md:hidden"
+{variant === "landing" ? (
+  <header class="mx-auto box-content grid max-w-page grid-cols-2 items-center gap-x-16 gap-y-14 px-20 py-20 md:grid-cols-header md:px-32">
+    <a
+      href={links.home}
+      class="focus-ring col-start-1 row-start-1 flex items-center gap-10 justify-self-start rounded-6 text-19 font-semibold tracking--20 text-text-primary"
     >
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        class="w-16 fill-none stroke-current"
+      <Logo class="w-28" />
+      koopla
+    </a>
+    <nav
+      aria-label="Main"
+      class="col-span-2 row-start-2 flex flex-wrap justify-center justify-self-center gap-x-20 gap-y-8 text-14 md:col-span-1 md:col-start-2 md:row-start-1 md:gap-x-28"
+    >
+      {headerNav.map((item) => (
+        <a
+          href={item.href}
+          class="focus-ring fade-colour rounded-4 text-text-muted hover:text-text-primary"
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+    <div class="col-start-2 row-start-1 flex items-center gap-10 justify-self-end md:col-start-3">
+      <Button
+        href={links.github}
+        variant="outline"
+        size="s"
+        class="max-md:hidden"
       >
-        <path
-          d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"
-          stroke-width="1.6"
-          stroke-linejoin="round"
-        ></path>
-      </svg>
-      Star on GitHub
-    </Button>
-    <Button href={links.quickstart} variant="primary" size="s">
-      Get started
-    </Button>
-  </div>
-</header>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          class="w-16 fill-none stroke-current"
+        >
+          <path
+            d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          ></path>
+        </svg>
+        Star on GitHub
+      </Button>
+      <Button href={links.start} variant="primary" size="s">
+        Get started
+      </Button>
+    </div>
+  </header>
+) : (
+  <header class="sticky top-0 z-10 border-b border-border-pane bg-bg-canvas/EE backdrop-blur-header">
+    <div class="mx-auto flex max-w-site flex-wrap items-center gap-x-28 gap-y-12 px-28 py-14">
+      <a
+        href={links.home}
+        aria-label="Koopla home"
+        class="focus-ring flex items-center gap-10 rounded-6 text-18 font-semibold tracking--20 text-text-primary"
+      >
+        <Logo class="w-26" />
+        koopla
+      </a>
+      <nav
+        aria-label="Site"
+        class="flex flex-wrap gap-24 text-14 max-md:order-last max-md:w-full"
+      >
+        {docsNav.map((item) => (
+          <a
+            href={item.href}
+            aria-current={current(item)}
+            class="focus-ring fade-colour rounded-4 text-text-muted hover:text-text-primary current:text-text-primary"
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+      <div class="ml-auto flex items-center gap-28">
+        <SearchTrigger />
+        <a
+          href={links.quickstart}
+          class="btn-lift focus-ring rounded-9 bg-accent-default px-14 py-8 text-13 font-semibold text-text-on-accent"
+        >
+          Get started
+        </a>
+      </div>
+    </div>
+  </header>
+)}

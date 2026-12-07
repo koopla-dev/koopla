@@ -1,0 +1,74 @@
+---
+// A button that opens the search dialog (spec §7.1, §10). Hidden in the HTML:
+// search.ts shows it, so without JS there is no dead control.
+// - "header": the header's field (spec §1.1, §7.1); an icon button at 760px
+//   and below. search.ts sets its shortcut to "⌘K" or "Ctrl K".
+// - "page": the 404's secondary button "Search the docs" (spec §10).
+interface Props {
+  variant?: "header" | "page";
+  /** Placement from the page, such as a margin. */
+  class?: string;
+}
+
+const { variant = "header", class: className } = Astro.props;
+---
+
+{variant === "header" ? (
+  <button
+    type="button"
+    data-search-trigger
+    aria-label="Search docs"
+    aria-keyshortcuts="Meta+K Control+K /"
+    aria-haspopup="dialog"
+    hidden
+    class:list={[
+      "flex h-field items-center gap-8 rounded-9 border border-border-field bg-bg-surface px-10 text-text-subtle transition-colors duration-200 hover:border-border-hover max-md:aspect-square max-md:justify-center max-md:px-0",
+      className,
+    ]}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-icon-sm shrink-0">
+      <path
+        d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      />
+    </svg>
+    <span class="w-search-label text-left text-13 max-md:hidden">
+      Search docs
+    </span>
+    <kbd
+      data-search-shortcut
+      class="rounded-5 border border-border-control px-6 py-2 font-mono text-11 max-md:hidden"
+    >
+      ⌘K
+    </kbd>
+  </button>
+) : (
+  <button
+    type="button"
+    data-search-trigger
+    aria-haspopup="dialog"
+    hidden
+    class:list={[
+      "flex h-button items-center gap-8 rounded-8 border border-border-control px-16 text-14 text-text-primary transition-colors duration-200 hover:border-border-hover",
+      className,
+    ]}
+  >
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      class="size-icon-sm shrink-0 text-text-subtle"
+    >
+      <path
+        d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      />
+    </svg>
+    Search the docs
+  </button>
+)}

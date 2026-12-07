@@ -1,0 +1,13 @@
+---
+// A small mono tag: a change's area ("hub", "cli") on the changelog, or an
+// output format on a CLI page (Changelog.dc.html; spec §6.2, §8.1).
+interface Props {
+  label: string;
+}
+
+const { label } = Astro.props;
+---
+
+<span class="w-area-tag flex-none rounded-5 border border-border-tag py-1 text-center font-mono text-11-5 text-text-muted">
+  {label}
+</span>

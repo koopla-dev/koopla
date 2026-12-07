@@ -1,0 +1,24 @@
+---
+// /spec/<version>/: one version of the spec (ADR-0028 §2, §4).
+import type { GetStaticPaths } from "astro";
+import SpecPage from "../../../components/spec/SpecPage.astro";
+import { currentSpec, specVersions, type SpecVersion } from "../../../spec.ts";
+
+export const getStaticPaths = (() => {
+  const versions = specVersions();
+  const current = currentSpec(versions);
+  return versions.map((spec) => ({
+    params: { version: spec.version },
+    props: { spec, current },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  spec: SpecVersion;
+  current: SpecVersion;
+}
+
+const { spec, current } = Astro.props;
+---
+
+<SpecPage spec={spec} current={current} />

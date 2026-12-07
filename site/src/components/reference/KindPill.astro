@@ -1,0 +1,21 @@
+---
+// "Error" or "Warning", in the spec's status pill shape (spec §9.1, §9.2).
+interface Props {
+  kind: "error" | "warning";
+  small?: boolean | undefined;
+}
+
+const { kind, small = false } = Astro.props;
+---
+
+<span
+  class:list={[
+    "rounded-pill font-medium whitespace-nowrap",
+    small ? "px-6 py-1 text-11-5" : "px-10 py-4 text-12-5",
+    kind === "error"
+      ? "bg-status-danger/22 text-status-danger"
+      : "bg-status-warning/22 text-status-warning",
+  ]}
+>
+  {kind === "error" ? "Error" : "Warning"}
+</span>

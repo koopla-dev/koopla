@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COPY_RESET, COPY_TEXT, enhanceCopy } from "../../src/scripts/copy.ts";
-import { get } from "./dom.ts";
+import { get } from "../support/dom.ts";
 
 function render(): HTMLElement {
   document.body.innerHTML = `
@@ -56,7 +56,9 @@ describe("enhanceCopy", () => {
     await vi.waitFor(() => {
       expect(label()).toBe("Select it");
     });
-    expect(status()).toBe(COPY_TEXT.failedStatus);
+    expect(status()).toBe(
+      "Couldn't copy. The command is selected: press Ctrl+C, or ⌘C on a Mac.",
+    );
     expect(document.getSelection()?.toString()).toContain("docker run");
     expect(button().hasAttribute("data-failed")).toBe(true);
     vi.advanceTimersByTime(COPY_RESET.failed);
@@ -69,6 +71,38 @@ describe("enhanceCopy", () => {
     await vi.waitFor(() => {
       expect(label()).toBe("Select it");
     });
+  });
+
+  it("names what it selected, and returns to the box's own idle word", async () => {
+    document.body.innerHTML = `
+      <div data-copy-box="code">
+        <button data-copy="{}" hidden><span data-copy-label>Copy link</span></button>
+        <pre><code data-copy-source>{}</code></pre>
+        <span data-copy-status role="status"></span>
+      </div>`;
+    enhanceCopy(document.body, { clipboard: undefined });
+    button().click();
+    await vi.waitFor(() => {
+      expect(status()).toBe(COPY_TEXT.failedStatus("code"));
+    });
+    expect(status()).toContain("The code is selected");
+    vi.advanceTimersByTime(COPY_RESET.failed);
+    expect(label()).toBe("Copy link");
+  });
+
+  it("says it can't copy when there is no source to select", async () => {
+    document.body.innerHTML = `
+      <div data-copy-box="link">
+        <button data-copy="https://koopla.dev/x" hidden><span data-copy-label>Copy link</span></button>
+        <span data-copy-status role="status"></span>
+      </div>`;
+    enhanceCopy(document.body, { clipboard: undefined });
+    button().click();
+    await vi.waitFor(() => {
+      expect(label()).toBe(COPY_TEXT.refused);
+    });
+    expect(status()).toBe("Couldn't copy the link.");
+    expect(button().hasAttribute("data-failed")).toBe(true);
   });
 
   it("does nothing where there is no copy box", () => {

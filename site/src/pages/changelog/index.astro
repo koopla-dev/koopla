@@ -1,0 +1,104 @@
+---
+// /changelog/: every release, newest first (Changelog.dc.html; spec §6).
+import ComingNext from "../../components/changelog/ComingNext.astro";
+import Release from "../../components/changelog/Release.astro";
+import Base from "../../layouts/Base.astro";
+import { areas } from "../../releases/format.ts";
+import { next, releases } from "../../releases/load.ts";
+import { REPO } from "../../links.ts";
+
+const all = releases();
+const card = next();
+const chips: { value: string; label: string }[] = [
+  { value: "all", label: "All" },
+  ...areas.map((area) => ({
+    value: area,
+    label: { hub: "Hub", cli: "CLI", sdk: "SDKs", spec: "Spec" }[area],
+  })),
+];
+const follow =
+  "flex h-follow items-center rounded-9 border border-border-control px-12 text-13 text-text-muted hover:text-text-primary";
+---
+
+<Base
+  header="docs"
+  title="Changelog · Koopla"
+  description="New in the hub, CLI, SDKs and spec."
+  section="changelog"
+  exact
+  twin="/changelog.md"
+  feed="/changelog/rss.xml"
+>
+  <main
+    id="content"
+    class="mx-auto max-w-changelog px-28 pt-64 pb-100"
+    data-pagefind-body
+    data-pagefind-filter="section:Changelog"
+    data-filter
+  >
+    <div class="flex flex-wrap items-end justify-between gap-24">
+      <div>
+        <h1 class="text-56 leading-100 font-semibold tracking--45">
+          Changelog
+        </h1>
+        <p class="mt-14 text-18 text-text-muted">
+          New in the hub, CLI, SDKs and spec.
+        </p>
+      </div>
+      <div class="flex flex-col items-end gap-8 max-md:items-start">
+        <p class="flex flex-wrap gap-8">
+          <a href="/changelog/rss.xml" class={follow}>
+            RSS feed
+          </a>
+          <a
+            href={`${REPO}/releases`}
+            aria-label="Releases on GitHub"
+            class={follow}
+          >
+            Releases on GitHub<span aria-hidden="true">&nbsp;↗</span>
+          </a>
+        </p>
+        <p class="text-13 text-text-subtle">
+          For email, watch the repo on GitHub and choose Releases.
+        </p>
+      </div>
+    </div>
+    {all.length > 0 && (
+      <div
+        role="group"
+        aria-label="Filter changes by area"
+        data-filter-group
+        hidden
+        class="mt-36 flex flex-wrap gap-6"
+      >
+        {chips.map((chip) => (
+          <button
+            type="button"
+            aria-pressed={chip.value === "all" ? "true" : "false"}
+            data-filter-value={chip.value}
+            class="rounded-pill border border-border-tag px-14 py-6 text-13 text-text-muted aria-pressed:border-transparent aria-pressed:bg-text-primary aria-pressed:text-text-on-accent"
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+    )}
+    {card !== undefined && <ComingNext next={card} />}
+    {all.length > 0 ? (
+      <div class="mt-24">
+        {all.map((release, i) => (
+          <Release release={release} latest={i === 0} />
+        ))}
+      </div>
+    ) : (
+      <div class="mt-36 border-t border-border-pane py-36">
+        <p class="text-18 text-text-primary">No releases yet.</p>
+        <p class="mt-8 text-15 text-text-muted">
+          The first, v0.1.0, is on its way. Follow it with the RSS feed or on
+          GitHub.
+        </p>
+      </div>
+    )}
+    <p data-filter-status role="status" class="sr-only"></p>
+  </main>
+</Base>

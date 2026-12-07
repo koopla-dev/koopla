@@ -209,6 +209,7 @@ Callers branch on these with `errors.As` or `errors.Is`. Messages are for people
 - `*InvalidManifestError` unwraps to the checker's error, so the conformance runner sees the problems (ADR-0004 §4).
 - A 500 response says only that something went wrong. The details go to the log (`log/slog`), never to the client.
 - An unsupported `koopla` version needs no special case. The checker reports a `schema` problem at `/koopla` whose message names the accepted value (`value must be '0.1'`). That meets README §2: the hub says which versions it supports.
+- Every API `code`, with its status and a summary, is listed in `spec/problem-codes.json`, and a hub test fails on a code the hub can send that isn't there ([ADR-0028 §6](0028-docs-spec-and-changelog-pages.md#6-the-cli-reference-and-the-error-pages)). Each code's docs page is the problem's `type` URL.
 - BORG-394 adds `unauthenticated` (401) and `forbidden` (403). It also adds the check that a token may publish only its own app's manifest. That check belongs in `core`, because it is a rule about apps. The transport only authenticates. [ADR-0007 §6 and §8](0007-hub-authentication-pairing-tokens-and-scopes.md#6-layering-transport-authenticates-core-authorises) decide them, and give every `Registry` method a `who domain.Principal` argument.
 
 ### 7. The HTTP API

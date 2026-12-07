@@ -7,6 +7,7 @@
  */
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { verify, VerifyCode, type VerifyResult } from "@koopla/spec/callsig";
+import type problemCodes from "@koopla/spec/problem-codes.json";
 import { actionInput, actionOutput, checkCall } from "@koopla/spec/validate";
 import type { Logger } from "./config.js";
 import { ActionError, type Problem } from "./errors.js";
@@ -358,10 +359,19 @@ function replayed(id: string, attempt: number): Response {
   );
 }
 
+/**
+ * A problem code spec/problem-codes.json lists for apps. The import is for its
+ * type only, so nothing reads the file at run time.
+ */
+type ProblemCode = {
+  [C in keyof Codes]: Codes[C]["status"] extends { app: number } ? C : never;
+}[keyof Codes];
+type Codes = (typeof problemCodes)["codes"];
+
 /** An RFC 9457 problem, like the hub's own. It carries nothing secret. */
 function problem(
   status: number,
-  code: string,
+  code: ProblemCode,
   detail: string,
   headers: Record<string, string> = {},
   extra: Record<string, unknown> = {},

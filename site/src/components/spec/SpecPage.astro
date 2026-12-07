@@ -1,0 +1,51 @@
+---
+// One spec version, rendered from its README (ADR-0028 §4, spec §4).
+import Layout from "../../layouts/Spec.astro";
+import { renderSpec } from "../../markdown/spec.ts";
+import { specTitle, type SpecVersion } from "../../spec.ts";
+import Contents from "./Contents.astro";
+import SpecHead from "./SpecHead.astro";
+import VersionBanner from "./VersionBanner.astro";
+
+interface Props {
+  spec: SpecVersion;
+  current: SpecVersion;
+  /** /spec/ itself, which renders the current version. */
+  root?: boolean | undefined;
+}
+
+const { spec, current, root = false } = Astro.props;
+const { body } = await renderSpec(spec.source.readme, {
+  path: spec.source.readmePath,
+  specVersion: spec.version,
+  gitRef: spec.gitRef,
+});
+const banner =
+  spec === current
+    ? undefined
+    : spec.header.status === "Draft"
+      ? {
+          label: "Draft",
+          text: `This draft can still change. The current version is ${current.version}.`,
+        }
+      : {
+          label: "Older version",
+          text: `This is spec ${spec.version}. The current version is ${current.version}.`,
+        };
+---
+
+<Layout
+  docTitle={specTitle(spec)}
+  description={spec.header.leadHtml.replaceAll(/<[^>]+>/gu, "")}
+  twin={`/spec/${spec.version}.md`}
+  canonical={root ? `/spec/${spec.version}/` : undefined}
+  exact={root}
+  menu="Contents"
+  indexed={spec === current && !root}
+>
+  <Contents slot="nav" headings={body.headings} />
+  <Contents slot="nav-small" headings={body.headings} live={false} />
+  {banner && <VersionBanner slot="banner" {...banner} />}
+  <SpecHead spec={spec} />
+  <div class="prose prose-spec" set:html={body.html} />
+</Layout>

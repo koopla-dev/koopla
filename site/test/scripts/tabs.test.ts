@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { enhanceTabs } from "../../src/scripts/tabs.ts";
-import { get } from "./dom.ts";
+import { get } from "../support/dom.ts";
 
 const ids = ["manifest", "rule", "test"];
 
@@ -90,5 +90,29 @@ describe("enhanceTabs", () => {
     expect(() => {
       enhanceTabs();
     }).not.toThrow();
+  });
+
+  it("switches groups with the same key together, and only those", () => {
+    const group = (n: number, key: string) => `
+      <div data-tabs="${key}">
+        <div role="tablist" hidden>
+          <button role="tab" id="g${String(n)}-ts" aria-controls="g${String(n)}-ts-panel">TypeScript</button>
+          <button role="tab" id="g${String(n)}-yaml" aria-controls="g${String(n)}-yaml-panel">YAML</button>
+        </div>
+        <div id="g${String(n)}-ts-panel"><span data-tab-heading>TypeScript</span></div>
+        <div id="g${String(n)}-yaml-panel"><span data-tab-heading>YAML</span></div>
+      </div>`;
+    document.body.innerHTML =
+      group(1, "TypeScript|YAML") + group(2, "TypeScript|YAML") + group(3, "");
+    enhanceTabs();
+    get("#g1-yaml", HTMLElement).click();
+    const shown = (n: number) =>
+      ["ts", "yaml"].filter(
+        (t) => !get(`#g${String(n)}-${t}-panel`, HTMLElement).hidden,
+      );
+    expect(shown(1)).toEqual(["yaml"]);
+    expect(shown(2)).toEqual(["yaml"]);
+    expect(shown(3)).toEqual(["ts"]);
+    expect(document.activeElement?.id).toBe("g1-yaml");
   });
 });
