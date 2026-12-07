@@ -48,14 +48,19 @@ export function fullTime(ms: number): string {
   return full.format(ms);
 }
 
-const monthDay = new Intl.DateTimeFormat("en-US", {
+const monthDayFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
 });
 
+/** "Dec 6". */
+export function monthDay(ms: number): string {
+  return monthDayFormat.format(ms);
+}
+
 /** "11:04" today, "Dec 6, 11:04" on an earlier day (spec §6). */
 export function shortTime(ms: number, now: number, hm: string): string {
-  return dayKey(ms) === dayKey(now) ? hm : `${monthDay.format(ms)}, ${hm}`;
+  return dayKey(ms) === dayKey(now) ? hm : `${monthDay(ms)}, ${hm}`;
 }
 
 interface WeekInfo {

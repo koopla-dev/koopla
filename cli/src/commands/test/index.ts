@@ -233,7 +233,7 @@ async function session(ctx: Context<Flags>) {
     ui.blank();
     ui.warn(driftWarning(drift.changes.length));
     ui.blank();
-    ui.next([{ command: t.koopla("init") }], { printed: false });
+    ui.next([{ command: t.koopla("init") }], { said: true });
   }
 
   // 5. The summary, and what it all comes to.

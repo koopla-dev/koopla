@@ -1,0 +1,15 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--since is later than --until",
+    "why": "Nothing can arrive after 10:00 and before 08:00.",
+    "try": [],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--since"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error Too many ids: 140
+      why: koopla replay takes up to 100 at a time.
+      try: filter by app, rule or time instead: --app, --rule, --since
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

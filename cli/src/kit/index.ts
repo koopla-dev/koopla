@@ -49,7 +49,6 @@ export type {
   ConfirmPrompt,
   InputPrompt,
   LineOptions,
-  NextOptions,
   Step,
   Ui,
   UiOptions,

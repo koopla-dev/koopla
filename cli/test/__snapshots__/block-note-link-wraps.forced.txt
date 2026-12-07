@@ -1,0 +1,8 @@
+--- stdout
+
+{d}Logged in the audit log as{/} {w}the operator{/}
+  {b}http://hub.acme.internal:7400/audit?kind=replay{/}
+--- stderr
+(nothing)
+
+[exit 0]

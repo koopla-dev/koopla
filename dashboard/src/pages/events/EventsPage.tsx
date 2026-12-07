@@ -22,7 +22,15 @@ import { useClock } from "../../ui/clock.js";
 import { Chart, RANGE } from "./Chart.js";
 import { Detail } from "./Detail.js";
 import { EventList, MAX_FRUITLESS, RetryButton } from "./EventList.js";
-import { filtered, queryOf, toggleChip, type EventsSearch } from "./search.js";
+import { listSelection } from "../../features/events/replay.js";
+import { ReplayBar } from "./ReplayBar.js";
+import {
+  chipsOf,
+  filtered,
+  queryOf,
+  toggleChip,
+  type EventsSearch,
+} from "./search.js";
 import { FilterRow, Toolbar } from "./Toolbar.js";
 
 /** The detail waits this long after a key moves the selection (spec §7). */
@@ -109,6 +117,12 @@ export function EventsPage() {
           : `${count(feed.rows.length)} ${feed.rows.length === 1 ? "event" : "events"}`,
     });
   }
+
+  // The batch bar replays the list's own filter (spec §12.6). It stays while
+  // it has something to say, even once its rows have left the list.
+  const batch = listSelection(query);
+  const batchKey = JSON.stringify(batch);
+  const [barBusy, setBarBusy] = useState(false);
 
   const { ref: paneRef, style: paneStyle } = useFillHeight();
   const isFiltered = filtered(search);
@@ -204,6 +218,16 @@ export function EventsPage() {
             }}
             onClear={clearFilters}
           />
+          {chipsOf(search.status).has("failed") &&
+            (feed.rows.length > 0 || barBusy) && (
+              <ReplayBar
+                key={batchKey}
+                select={batch}
+                onRefetch={feed.retry}
+                onBusy={setBarBusy}
+                announce={announce}
+              />
+            )}
           <div
             aria-hidden="true"
             className="hidden grid-cols-event-row gap-12 px-16 py-10 font-mono text-11 tracking-40 text-text-subtle wide:grid"

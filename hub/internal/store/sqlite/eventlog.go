@@ -24,7 +24,7 @@ const statusExpr = `(SELECT CASE
     WHEN count(*) = 0 THEN 'unmatched'
     WHEN max(s.state = 'failed') THEN 'failed'
     WHEN max(s.state = 'paused') THEN 'paused'
-    WHEN max((s.state = 'pending' AND s.attempts >= 1) OR (s.state = 'sending' AND s.attempts >= 2)) THEN 'retrying'
+    WHEN max((s.state = 'pending' AND s.attempts > s.base) OR (s.state = 'sending' AND s.attempts > s.base + 1)) THEN 'retrying'
     WHEN max(s.state IN ('pending', 'sending')) THEN 'pending'
     ELSE 'delivered'
   END FROM deliveries s WHERE s.event = e.id)`
@@ -49,7 +49,7 @@ const (
 	sourceInvalid = `SELECT * FROM (SELECT id FROM events WHERE problems IS NOT NULL AND id < :before ORDER BY id DESC LIMIT :cap)`
 	// The condition repeats deliveries_retrying's, so SQLite can use it.
 	sourceRetrying = `SELECT * FROM (SELECT event AS id FROM deliveries
-	  WHERE ((state = 'pending' AND attempts >= 1) OR (state = 'sending' AND attempts >= 2)) AND event < :before
+	  WHERE ((state = 'pending' AND attempts > base) OR (state = 'sending' AND attempts > base + 1)) AND event < :before
 	  ORDER BY event DESC LIMIT :cap)`
 	// Paused deliveries are few and short-lived (72 hours at most), so this
 	// source reads them through deliveries_paused and sorts them.
@@ -184,15 +184,18 @@ func (r readTx) matches(ctx context.Context, q domain.EventQuery, args []any) (i
 }
 
 // summaryDeliveryQuery reads the deliveries of the events in a JSON array,
-// with the action and the attempts their rule allows, and their newest
-// attempt without bodies through the call log's primary key.
+// with the action and the attempts their rule allows, their newest attempt
+// without bodies through the call log's primary key, and their latest
+// replay through the replays table's.
 const summaryDeliveryQuery = `SELECT d.event, d.rule, d.rule_set, d.call, d.app, d.state, d.attempts, d.due_at, d.reason, d.changes,
+    d.base, d.replay, rp.at, rp.actor, rp.against,
     substr(json_extract(r.document, '$.call'), instr(json_extract(r.document, '$.call'), '.') + 1),
     coalesce(json_extract(r.document, '$.retry.attempts'), :defaultAttempts),
     c.attempt, c.outcome, c.started_at, c.duration_ms
   FROM deliveries d
   JOIN rules r ON r.revision = d.rule_set AND r.id = d.rule
   LEFT JOIN calls c ON c.id = d.call AND c.attempt = (SELECT max(attempt) FROM calls WHERE id = d.call)
+  LEFT JOIN replays rp ON rp.id = d.replay
   WHERE d.event IN (SELECT value FROM json_each(:ids))
   ORDER BY d.event, d.rule`
 
@@ -256,12 +259,15 @@ func scanDeliverySummaries(rows *sql.Rows, out []domain.EventSummary, index map[
 			dueAt                      sql.NullInt64
 			attempt, started, duration sql.NullInt64
 			outcome                    sql.NullString
+			replay                     replayRow
 		)
-		err := rows.Scan(&event, &rule, &d.RuleSet, &call, &app, &st, &d.Attempts, &dueAt, &reason, &d.Changes,
-			&d.Action, &d.MaxAttempts, &attempt, &outcome, &started, &duration)
+		dest := append([]any{&event, &rule, &d.RuleSet, &call, &app, &st, &d.Attempts, &dueAt, &reason, &d.Changes, &d.Base},
+			replay.dest()...)
+		err := rows.Scan(append(dest, &d.Action, &d.MaxAttempts, &attempt, &outcome, &started, &duration)...)
 		if err != nil {
 			return err
 		}
+		d.Replay = replay.delivery()
 		d.Event, d.Rule, d.Call, d.App = domain.EventID(event), domain.RuleID(rule), domain.CallID(call), domain.AppID(app)
 		d.State, d.DueAt, d.Reason = domain.DeliveryState(st), fromNullMillis(dueAt), domain.FailReason(reason.String)
 		if attempt.Valid {

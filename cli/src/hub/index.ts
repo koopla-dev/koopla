@@ -26,9 +26,11 @@ export {
   TooManyAttemptsError,
   VersionConflictError,
   pairingError,
+  replayError,
+  ReplayRefusedError,
   rulesError,
   RulesConflictError,
   RulesRefusedError,
   TokenRefusedError,
 } from "./errors.js";
-export type { CommandLine, PairingFacts } from "./errors.js";
+export type { CommandLine, PairingFacts, ReplayConflict } from "./errors.js";

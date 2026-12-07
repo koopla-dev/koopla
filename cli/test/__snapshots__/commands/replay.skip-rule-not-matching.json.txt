@@ -1,0 +1,100 @@
+{
+  "ok": true,
+  "hub": "http://localhost:7400",
+  "against": "current",
+  "select": {
+    "app": "budget"
+  },
+  "replay": "rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S",
+  "replayed": 3,
+  "calls": [
+    {
+      "call": "call_4f2a91c07d3e0001",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0001",
+      "received_at": "2026-12-07T09:10:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 9
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0002",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0002",
+      "received_at": "2026-12-07T09:20:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 9
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0003",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0003",
+      "received_at": "2026-12-07T09:30:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 9
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0004",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0004",
+      "received_at": "2026-12-07T09:40:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": {
+        "code": "rule_not_matching",
+        "problems": []
+      }
+    }
+  ],
+  "missing": [],
+  "progress": {
+    "pending": 0,
+    "sending": 0,
+    "delivered": 3,
+    "failed": 0,
+    "untracked": 0
+  },
+  "failures": [],
+  "warnings": [
+    {
+      "code": "W-REPLAY-SKIPPED",
+      "message": "1 call can't be replayed: rule invoice-to-budget no longer listens for invoicer.invoice.created. Replay it with the rules as they ran: koopla replay --app budget",
+      "skip": "rule_not_matching",
+      "rule": "invoice-to-budget",
+      "calls": [
+        "call_4f2a91c07d3e0004"
+      ]
+    }
+  ],
+  "next": [
+    "koopla replay --app budget"
+  ]
+}
+
+[exit 0]

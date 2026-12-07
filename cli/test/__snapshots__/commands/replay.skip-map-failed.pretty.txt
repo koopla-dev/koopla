@@ -1,0 +1,22 @@
+
+{g}✓{/} Found {w}4{/} failed calls on hub.local  {d}from 4 events · oldest 1 hour ago{/}
+{y}!{/} 1 call can't be replayed: the current map of {w}invoice-to-budget{/} fails on its
+  event
+    {d}evt_01KC2D4F6H8J0K2M4N6P8Q0004  budget.add_row{/}
+    $.total: must be a number. Fix the map and apply it, then replay again.
+
+  {w}Replay on hub.local{/}{d} · with the current rules, revision 9{/}
+
+  budget.add_row    {d}3 calls · rule invoice-to-budget · revision 8{/} → {d}9 …{/}
+
+  {d}3 to replay · 1 skipped{/}
+
+{g}›{/} Replay 3 calls on hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Started replay {w}rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S{/}  {d}3 calls{/}
+{g}✓{/} Delivered {w}3{/} of 3 calls in {w}0.5s{/}
+
+{d}Logged in the audit log as{/} {w}the operator{/}
+  {b}http://localhost:7400/audit?kind=replay{/}
+
+[exit 0]

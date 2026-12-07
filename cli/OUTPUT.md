@@ -288,7 +288,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
    ┃ 1  Run a hub         docker run -p 7400:7400 koopla/hub
    ┃ 2  Pair this app     npx koopla pair
    ```
-   Green `┃`, bold `Next`, bright black numbers, default fg labels, green commands. A step that a warning's fix line already names can be listed in JSON's `next` only, with no block (`koopla test`'s `koopla init`). Every successful command ends with a Next block or a closing hint line (bright black, with green commands, such as `Docs koopla.dev/docs/quickstart · add --json for machine-readable output`).
+   Green `┃`, bold `Next`, bright black numbers, default fg labels, green commands. Steps the output already gave, such as an error's tries or a warning's fix line, are `said`: JSON's `next` lists them, with no block (`koopla test`'s `koopla init`). Every successful command ends with a Next block or a closing hint line (bright black, with green commands, such as `Docs koopla.dev/docs/quickstart · add --json for machine-readable output`).
 8. **Error block** (§5) and **prompts** (§7).
 9. **Help page**, on stdout, exit 0. `koopla` with no arguments prints it too:
    ```

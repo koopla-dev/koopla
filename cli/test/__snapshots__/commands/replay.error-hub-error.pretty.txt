@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}hub.local couldn't replay the calls{/}
+    {d}The database is locked. (internal){/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}npx koopla replay --app budget{/}
+
+  {d}E-HUB-ERROR · koopla.dev/docs/errors/hub-error{/}
+
+[exit 1]

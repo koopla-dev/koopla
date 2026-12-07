@@ -41,9 +41,17 @@ export type DeliveryPhase =
   "delivered" | "failed" | "paused" | "retrying" | "sending" | "queued";
 
 /**
- * A delivery's phase. Retrying is a second or later attempt, waited for or
- * in flight. A first attempt that waits for an offline app is queued.
- * Paused waits for its rule to resume (ADR-0022 §6).
+ * The attempts of a delivery's current run: all of them before a replay,
+ * and those since its latest replay after one (ADR-0024 §2, spec §12.1).
+ */
+export function runAttempts(d: DeliverySummary): number {
+  return d.attempts - (d.replay?.base ?? 0);
+}
+
+/**
+ * A delivery's phase. Retrying is a second or later attempt of its run,
+ * waited for or in flight. A first attempt that waits for an offline app is
+ * queued. Paused waits for its rule to resume (ADR-0022 §6).
  */
 export function phaseOf(
   d: DeliverySummary,
@@ -57,16 +65,16 @@ export function phaseOf(
     case "paused":
       return "paused";
     case "pending":
-      if (d.attempts >= 1) return "retrying";
+      if (runAttempts(d) >= 1) return "retrying";
       return offline.has(d.app) ? "queued" : "sending";
     case "sending":
-      return d.attempts >= 2 ? "retrying" : "sending";
+      return runAttempts(d) >= 2 ? "retrying" : "sending";
   }
 }
 
-/** The attempt being made or waited for: "2" of "2/5". */
+/** The attempt of the run being made or waited for: "2" of "2/5". */
 function attemptNumber(d: DeliverySummary): number {
-  return d.state === "pending" ? d.attempts + 1 : d.attempts;
+  return d.state === "pending" ? runAttempts(d) + 1 : runAttempts(d);
 }
 
 const retrying = (d: DeliverySummary): Pill => {
@@ -95,6 +103,14 @@ const delivered = (ms: number | undefined): Pill => {
     spoken: took === undefined ? "delivered" : `delivered in ${took}`,
     tone: "delivered",
   };
+};
+
+/** A call delivered on replay (spec §12.2), in the delivered pill's colours. */
+export const REPLAYED: Pill = {
+  glyph: "✓",
+  text: "replayed",
+  spoken: "delivered on replay",
+  tone: "delivered",
 };
 
 const failed = (why?: string): Pill => ({
@@ -127,7 +143,9 @@ const PAUSED: Pill = {
 export function rowPill(row: EventSummary, offline: OfflineApps): Pill {
   switch (row.status) {
     case "delivered":
-      return delivered(slowest(row.deliveries));
+      return row.deliveries.some((d) => d.replay !== null)
+        ? REPLAYED
+        : delivered(slowest(row.deliveries));
     case "retrying": {
       const d = row.deliveries.find((x) => phaseOf(x, offline) === "retrying");
       return d ? retrying(d) : { ...retryingPill };
@@ -175,9 +193,15 @@ const OUTCOME_WHY: Record<Exclude<CallOutcome, "ok">, string> = {
   interrupted: "interrupted",
 };
 
-/** Why a failed delivery failed, in the words of an Overview line. */
-export function failureWhy(d: DeliverySummary): string {
-  switch (d.reason) {
+/**
+ * Why a call failed, from its reason and its last attempt's outcome: the
+ * short words of spec §1, which the Audit page's replay result shares.
+ */
+export function whyOf(
+  reason: DeliverySummary["reason"],
+  outcome: CallOutcome | undefined,
+): string {
+  switch (reason) {
     case "mapping_error":
       return "map failed";
     case "expired":
@@ -186,20 +210,23 @@ export function failureWhy(d: DeliverySummary): string {
       return "outcome unknown";
     case "rule_removed":
       return "rule removed";
-    default: {
-      const outcome = d.last?.outcome;
+    default:
       return outcome === undefined || outcome === "ok"
         ? "failed"
         : OUTCOME_WHY[outcome];
-    }
   }
+}
+
+/** Why a failed delivery failed, in the words of an Overview line. */
+export function failureWhy(d: DeliverySummary): string {
+  return whyOf(d.reason, d.last?.outcome);
 }
 
 /** The pill at the end of an Overview line, worded for one delivery. */
 export function deliveryPill(d: DeliverySummary, offline: OfflineApps): Pill {
   switch (phaseOf(d, offline)) {
     case "delivered":
-      return delivered(d.last?.durationMs);
+      return d.replay === null ? delivered(d.last?.durationMs) : REPLAYED;
     case "retrying":
       return retrying(d);
     case "sending":
@@ -324,42 +351,44 @@ export function stepSub(
   const last = lastFacts(d);
   const lastWords = last ? attemptWords(last) : "no attempt recorded";
   const of = String(d.maxAttempts);
+  // Every count reads the run: "attempt 2 of 5" is a replay's second.
+  const run = runAttempts(d);
   switch (phaseOf(d, offline)) {
     case "delivered": {
-      const n = d.last?.attempt ?? d.attempts;
+      const n = (d.last?.attempt ?? d.attempts) - (d.replay?.base ?? 0);
       return n <= 1
         ? lastWords
         : `${lastWords} · attempt ${String(n)} of ${of}`;
     }
     case "sending":
-      return `sending · attempt ${String(Math.max(d.attempts, 1))} of ${of}`;
+      return `sending · attempt ${String(Math.max(run, 1))} of ${of}`;
     case "queued":
       return "target offline · queued";
     case "paused":
       return "rule paused · held";
     case "retrying": {
       if (d.state === "sending")
-        return `sending · attempt ${String(d.attempts)} of ${of}`;
+        return `sending · attempt ${String(run)} of ${of}`;
       const before = offline.has(d.app) ? "target offline" : lastWords;
       const at = d.dueAt === undefined ? "" : ` at ${clock(d.dueAt)}`;
-      return `${before} · retry ${String(d.attempts + 1)} of ${of}${at}`;
+      return `${before} · retry ${String(run + 1)} of ${of}${at}`;
     }
     case "failed":
       switch (d.reason) {
         case "mapping_error":
           return "the rule's map failed · nothing was sent";
         case "expired":
-          return `expired after 72 h · ${String(d.attempts)} of ${of} attempts made`;
+          return `expired after 72 h · ${String(run)} of ${of} attempts made`;
         case "outcome_unknown":
-          return `no record of attempt ${String(d.attempts)} · not retried, the action isn't idempotent`;
+          return `no record of attempt ${String(run)} · not retried, the action isn't idempotent`;
         case "rule_removed":
-          return d.attempts === 0
+          return run === 0
             ? "rule removed while paused · nothing was sent"
-            : `rule removed while paused · ${String(d.attempts)} of ${of} attempts made`;
+            : `rule removed while paused · ${String(run)} of ${of} attempts made`;
         case "attempts_exhausted":
-          return `${lastWords} · gave up after ${String(d.attempts)} of ${of}`;
+          return `${lastWords} · gave up after ${String(run)} of ${of}`;
         default:
-          return `${lastWords} · attempt ${String(d.attempts)} of ${of}`;
+          return `${lastWords} · attempt ${String(run)} of ${of}`;
       }
   }
 }

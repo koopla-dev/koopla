@@ -42,6 +42,7 @@ Content-Type: application/json
         "startedAt": "2026-12-06T15:23:16.091Z",
         "durationMs": 84
       },
+      "replay": null,
       "input": {
         "amount": 129.9,
         "billTo": "ana@example.com",

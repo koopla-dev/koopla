@@ -818,7 +818,7 @@ function eventOf(
     const id = callIdOf(n * 8 + i);
     const ms = took(rule);
     const startedAt = iso(at + 40);
-    const base = { rule, call: id, app, action, maxAttempts: 5 };
+    const base = { rule, call: id, app, action, maxAttempts: 5, replay: null };
     const ok: CallAttempt = {
       attempt: 1,
       startedAt,

@@ -1,0 +1,28 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-REPLAY-TOO-LARGE",
+    "message": "More than 1000 failed calls match",
+    "why": "A replay takes up to 1000 calls, so you can check what runs before it does.",
+    "try": [
+      {
+        "label": "narrow it by app",
+        "command": "--app budget"
+      },
+      {
+        "label": "by rule",
+        "command": "--rule invoice-to-budget"
+      },
+      {
+        "label": "by time",
+        "command": "--since 3h --until 2h"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/replay-too-large",
+    "limit": 1000
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

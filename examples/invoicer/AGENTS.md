@@ -31,7 +31,7 @@ Change one of these and update `e2e/test/quickstart.test.ts` in the same PR (ADR
 - `create_invoice` takes `{ billTo, amount, currency }` and returns `{ id, status, billTo, amount, currency }`. It is `idempotent`: a retried call id returns the first invoice.
 - `GET /invoices` answers `200` with `{ "invoices": [...] }`, newest first, once the server is ready.
 - `e2e/test/auto-pause.test.ts` builds the invoicer's 2.0.0 from a copy of this folder: it deletes the line `  currency: z.string().regex(/^[A-Z]{3}$/),` from `src/invoices.ts`, and `currency` from `koopla.json`'s `create_invoice` input and `Invoice` schema. It runs `src/server.ts` with Node on this folder's `node_modules`.
-- Step 10 of `e2e/test/quickstart.test.ts` copies `src/`, `package.json`, `tsconfig.json` and `koopla.json`, adds a field under the line `export interface Invoice {` in `src/invoices.ts`, and expects `koopla test` to report the schema `Invoice` as behind the code until `koopla init` runs ([ADR-0021 §11.8](../../docs/adr/0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#118-build-order-and-tests)). The committed `koopla.json` must stay what `koopla init` writes from the code.
+- Step 11 of `e2e/test/quickstart.test.ts` copies `src/`, `package.json`, `tsconfig.json` and `koopla.json`, adds a field under the line `export interface Invoice {` in `src/invoices.ts`, and expects `koopla test` to report the schema `Invoice` as behind the code until `koopla init` runs ([ADR-0021 §11.8](../../docs/adr/0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#118-build-order-and-tests)). The committed `koopla.json` must stay what `koopla init` writes from the code.
 
 ## Boundaries
 

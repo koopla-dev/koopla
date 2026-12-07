@@ -58,6 +58,7 @@ type Config struct {
 	Traffic   *core.Traffic
 	EventLog  *core.EventLog
 	Audit     *core.Audit
+	Replays   *core.Replays
 	// Now is the hub's clock, which names the audit export's file. Nil
 	// means time.Now.
 	Now func() time.Time
@@ -85,6 +86,7 @@ type api struct {
 	traffic       *core.Traffic
 	eventLog      *core.EventLog
 	audit         *core.Audit
+	replays       *core.Replays
 	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
@@ -111,6 +113,7 @@ func New(cfg Config) http.Handler {
 		traffic:   cfg.Traffic,
 		eventLog:  cfg.EventLog,
 		audit:     cfg.Audit,
+		replays:   cfg.Replays,
 		now:       cfg.Now,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
@@ -154,6 +157,9 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/events", a.authenticated(a.listEvents))
 	mux.Handle("GET /api/v1/events/{id}", a.authenticated(a.readEvent))
 	mux.Handle("GET /api/v1/event-stats", a.authenticated(a.eventStats))
+	mux.Handle("POST /api/v1/replays/plan", a.authenticated(a.planReplay))
+	mux.Handle("POST /api/v1/replays", a.authenticated(a.startReplay))
+	mux.Handle("GET /api/v1/replays/{id}", a.authenticated(a.readReplay))
 	mux.Handle("GET /api/v1/audit", a.authenticated(a.listAudit))
 	mux.Handle("GET /api/v1/audit/stats", a.authenticated(a.auditStats))
 	mux.Handle("GET /api/v1/audit/export", a.authenticated(a.exportAudit))

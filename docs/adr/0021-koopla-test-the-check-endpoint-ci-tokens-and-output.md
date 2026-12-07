@@ -531,11 +531,11 @@ This is one PR: this update first, then the Designer's drift states in `design/s
    - each `skipped` reason, with `not_installed` on a copy that has no `node_modules` link
    - **equivalence:** on every fixture state, `driftOf`'s changes, worded by `detailPlain`, equal the `koopla.json` changes in `koopla init --dry-run --yes --json`
 3. **`koopla test`:** `pretty`, `no-color` and `json` snapshots of each drift state in the Designer's spec, beside a passing and a failing contract, and a `github` snapshot with drift annotations. `W-MANIFEST-DRIFT` gets its catalogue row in `kit/codes.ts`.
-4. **e2e, the issue's "done when":** a new step 10, `(koopla test)`, works on a copy of `examples/invoicer` in the run's folder: its `src`, `package.json`, `tsconfig.json` and committed `koopla.json`, with `node_modules` linked as `auto-pause.test.ts` does, and the paired copy's `.env.local`.
+4. **e2e, the issue's "done when":** a new step 11, `(koopla test)`, after replay's steps, works on a copy of `examples/invoicer` in the run's folder: its `src`, `package.json`, `tsconfig.json` and committed `koopla.json`, with `node_modules` linked as `auto-pause.test.ts` does, and the paired copy's `.env.local`.
    - At first, `koopla test --json` gives `drift.status` `current`.
    - With a field added to the `Invoice` interface in `src/invoices.ts`, it exits 0 with `drift.status` `behind`, a `changed` change for the schema `Invoice`, and `W-MANIFEST-DRIFT`.
    - After `koopla init --yes --no-install`, and `version` set to `1.3.0`, it exits 0 with `drift.status` `current`, `publish` `new` and one safe finding.
-   - Step 9's copy holds only `koopla.json`, so its expectations gain `drift.status` `skipped` with `no_project`.
+   - Step 10's copy holds only `koopla.json`, so its expectations gain `drift.status` `skipped` with `no_project`.
 5. **Docs:** `cli/README.md`'s workflow (§11.7) and its test; `cli/AGENTS.md` (`manifest/drift.ts`, `manifest/offers.ts`, `commands/shared/`); `e2e/AGENTS.md` and `examples/invoicer/AGENTS.md` (step 10 relies on the `Invoice` interface); ADR-0018 §4's table gains step 10.
 
 ## Options considered
@@ -592,7 +592,7 @@ This is one PR: this update first, then the Designer's drift states in `design/s
   - ADR-0020 §8's BORG-409 bullet points here.
 - **Public API from P3:** `TestResult`, the four new codes, `--format github` and `TokenRequest`. BORG-481 adds `TestResult.drift` and `W-MANIFEST-DRIFT`.
 - **From BORG-481, `koopla test` loads the TypeScript compiler** when drift is checked. That can take seconds on a large app, behind the second step's spinner. The documented CI job installs the app's dependencies (§11.7).
-- **Updated in BORG-481's build:** ADR-0006 §3.2 gains `ui.changes`, `next`'s `printed` option and the `advice` role; ADR-0018 §4 gains step 10, and `cli/AGENTS.md`, `e2e/AGENTS.md` and `examples/invoicer/AGENTS.md` gain what §11.8 lists.
+- **Updated in BORG-481's build:** ADR-0006 §3.2 gains `ui.changes`, `next`'s `said` option and the `advice` role; ADR-0018 §4 gains step 11, and `cli/AGENTS.md`, `e2e/AGENTS.md` and `examples/invoicer/AGENTS.md` gain what §11.8 lists.
 - **Accepted risks:**
   - The check is advice. A rule applied, or a version published, between the test and the deploy isn't in it. BORG-408's publish step is the gate that holds.
   - A difference only in `transport` under the same version passes, and still conflicts at deploy if the deployed URL differs from the stored one.

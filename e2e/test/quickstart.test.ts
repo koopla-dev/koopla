@@ -24,6 +24,8 @@ import { until } from "../src/wait.ts";
 
 /** The shop's first test order (examples/shop/AGENTS.md). */
 const FIRST_ORDER = "ord_1001";
+/** The order step 8 pays while the invoicer is stopped. */
+const SECOND_ORDER = "ord_1002";
 const RULE = "invoice-on-order";
 /** The Invoice interface in examples/invoicer/src/invoices.ts. */
 const invoiceLine = "export interface Invoice {\n";
@@ -157,8 +159,9 @@ describe("the quickstart", () => {
     }
   });
 
-  it("6. pays a test order", async () => {
-    const res = await fetch(`${base.shop}/orders/${FIRST_ORDER}/pay`, {
+  /** Pays an order in the shop and returns the event it published. */
+  async function pay(order: string): Promise<string> {
+    const res = await fetch(`${base.shop}/orders/${order}/pay`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: "",
@@ -168,9 +171,14 @@ describe("the quickstart", () => {
     expect(res.status).toBe(303);
     const location = new URL(res.headers.get("Location") ?? "", base.shop);
     expect(location.pathname).toBe("/");
-    expect(location.searchParams.get("paid")).toBe(FIRST_ORDER);
-    event = location.searchParams.get("event") ?? "";
-    expect(event).toMatch(/^evt_/);
+    expect(location.searchParams.get("paid")).toBe(order);
+    const paid = location.searchParams.get("event") ?? "";
+    expect(paid).toMatch(/^evt_/);
+    return paid;
+  }
+
+  it("6. pays a test order", async () => {
+    event = await pay(FIRST_ORDER);
   });
 
   it("7. watches it run: the invoicer bills the customer", async () => {
@@ -238,7 +246,125 @@ describe("the quickstart", () => {
     expect(await invoices(base.invoicer)).toEqual([invoice]);
   });
 
-  it("8. (koopla audit verify) the audit log is intact and holds each step", async () => {
+  it("8. (koopla replay) a call failed by a stopped invoicer succeeds on replay", async () => {
+    // With the example's 5 attempts, a stopped app's call is held until it
+    // comes back and never fails (ADR-0024 §12). The rule with 1 goes in the
+    // run's folder, so examples/rules/ doesn't change.
+    const rules = join(run.dir, "rules");
+    await mkdir(rules);
+    const yaml = await readFile(
+      join(examples, "rules", `${RULE}.yaml`),
+      "utf8",
+    );
+    expect(yaml).toContain("attempts: 5");
+    await writeFile(
+      join(rules, `${RULE}.yaml`),
+      yaml.replace("attempts: 5", "attempts: 1"),
+    );
+    const apply = run.cli(
+      await koopla(["rules", "apply", rules, "--hub", hub.url, "--yes"], {
+        cwd: run.dir,
+        env: { KOOPLA_OPERATOR_TOKEN: hub.operatorToken },
+      }),
+    );
+    expect(apply.result).toMatchObject({
+      ok: true,
+      applied: true,
+      rules: [{ rule: RULE, change: "changed" }],
+    });
+
+    await running.invoicer.stop();
+    const failed = await pay(SECOND_ORDER);
+    const before = await until(
+      "the call to the stopped invoicer fails",
+      deliveryMs,
+      async () => {
+        const detail = await hub.event(failed);
+        const delivery = detail.deliveries.find((d) => d.rule === RULE);
+        return delivery?.state === "failed"
+          ? { done: true, value: delivery }
+          : { done: false, seen: `delivery ${String(delivery?.state)}` };
+      },
+      [hub.child, running.shop],
+    );
+    expect(before).toMatchObject({
+      reason: "attempts_exhausted",
+      attempts: 1,
+      replay: null,
+    });
+
+    running.invoicer = run.track(
+      startApp({
+        app: "invoicer",
+        cwd: join(examples, "invoicer"),
+        command: ["pnpm", "start"],
+        base: base.invoicer,
+        hub,
+        token: tokens.invoicer,
+      }),
+    );
+    expect(await untilReady("invoicer", base.invoicer, running.invoicer)).toBe(
+      200,
+    );
+    const replay = run.cli(
+      await koopla(["replay", failed, "--hub", hub.url, "--yes"], {
+        cwd: run.dir,
+        env: { KOOPLA_OPERATOR_TOKEN: hub.operatorToken },
+      }),
+    );
+    expect(replay.result).toMatchObject({
+      ok: true,
+      against: "original",
+      replay: expect.stringMatching(/^rpl_/) as string,
+      replayed: 1,
+      calls: [{ call: before.call, event: failed, skip: null }],
+      missing: [],
+      progress: { delivered: 1, failed: 0 },
+    });
+
+    // The same call id, its second attempt, and one invoice for the order.
+    const detail = await hub.event(failed);
+    expect(detail.status).toBe("delivered");
+    const [after] = detail.deliveries;
+    expect(after).toMatchObject({
+      call: before.call,
+      state: "delivered",
+      replay: { id: replay.result["replay"], against: "original" },
+    });
+    expect(after?.calls.map((c) => [c.attempt, c.outcome])).toEqual([
+      [1, "unreachable"],
+      [2, "ok"],
+    ]);
+    const payload = detail.payload as { customer: { email: string } };
+    const billed = (await invoices(base.invoicer)).filter(
+      (i) => i.billTo === payload.customer.email,
+    );
+    expect(billed).toHaveLength(1);
+    expect(after?.calls[1]).toMatchObject({
+      response: { id: before.call, result: billed[0] },
+    });
+
+    // Nothing is left to replay, and the invoicer still has one.
+    const again = run.cli(
+      await koopla(["replay", failed, "--hub", hub.url, "--yes"], {
+        cwd: run.dir,
+        env: { KOOPLA_OPERATOR_TOKEN: hub.operatorToken },
+      }),
+    );
+    expect(again.result).toMatchObject({
+      ok: true,
+      replay: null,
+      replayed: 0,
+      missing: [failed],
+    });
+    expect(
+      (await invoices(base.invoicer)).filter(
+        (i) => i.billTo === payload.customer.email,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("9. (koopla audit verify) the audit log is intact and holds each step", async () => {
     const verify = run.cli(
       await koopla(["audit", "verify", "--hub", hub.url], {
         cwd: run.dir,
@@ -248,7 +374,8 @@ describe("the quickstart", () => {
 
     expect(verify.result).toMatchObject({ ok: true, intact: true, breaks: [] });
     // Oldest first: the operator token, a code and a pairing (its contract
-    // and app.paired) per app, then the rule.
+    // and app.paired) per app, the rule, the rule with 1 attempt, and the
+    // replay.
     const oldest = (await hub.audit()).entries.toReversed();
     expect(oldest.map((e) => e.action)).toEqual([
       "token.operator_created",
@@ -259,13 +386,15 @@ describe("the quickstart", () => {
       "contract.published",
       "app.paired",
       "rule.applied",
+      "rule.applied",
+      "replay.started",
     ]);
     expect(
       oldest.filter((e) => e.action === "app.paired").map((e) => e.app),
     ).toEqual([...apps]);
   });
 
-  it("9. (koopla test) a change a rule uses fails the contract test", async () => {
+  it("10. (koopla test) a change a rule uses fails the contract test", async () => {
     // The invoicer's paired copy: its .env.local holds the app token, and its
     // koopla.json is the live contract apart from transport (ADR-0021 §2).
     const copy = join(run.dir, "invoicer");
@@ -324,7 +453,7 @@ describe("the quickstart", () => {
     });
   });
 
-  it("10. (koopla test) a type changed in the code is drift, and koopla init clears it", async () => {
+  it("11. (koopla test) a type changed in the code is drift, and koopla init clears it", async () => {
     // A copy of the invoicer with its code and the committed koopla.json, on
     // the example's node_modules, and the paired copy's app token.
     const from = join(examples, "invoicer");

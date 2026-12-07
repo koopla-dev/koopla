@@ -56,6 +56,9 @@ const (
 	AuditTokenRevoked         AuditAction = "token.revoked"
 	AuditTokenOperatorCreated AuditAction = "token.operator_created"
 	AuditSettingsChanged      AuditAction = "settings.changed"
+	// AuditReplayStarted is a replay that started. How it turns out is
+	// traffic, not a change, so it has no entry (ADR-0024 §6).
+	AuditReplayStarted AuditAction = "replay.started"
 )
 
 // Kind is the action's first segment: the Audit page's tag and its "kind
@@ -345,6 +348,34 @@ func NewWebhookChangedAuditEntry(id AuditID, at time.Time, who Principal, before
 		After   side   `json:"after"`
 	}{Setting: AuditWebhookSetting, Before: sideOf(before), After: sideOf(after)}
 	return newAuditEntry(id, at, who, AuditSettingsChanged, nil, detail)
+}
+
+// NewReplayAuditEntry is the entry of replay r, which took calls. apps are
+// the apps the replayed calls call; the detail counts the replayed calls by
+// action and the skipped ones, and holds the selection as it was sent.
+func NewReplayAuditEntry(id AuditID, who Principal, r ReplayRecord, calls []ReplayItem) (AuditEntry, error) {
+	sel, err := EncodeReplaySelection(r.Select)
+	if err != nil {
+		return AuditEntry{}, err
+	}
+	detail := struct {
+		Replay  ReplayID        `json:"replay"`
+		Against Against         `json:"against"`
+		Select  json.RawMessage `json:"select"`
+		Count   int             `json:"count"`
+		Skipped int             `json:"skipped"`
+		Actions map[string]int  `json:"actions"`
+	}{Replay: r.ID, Against: r.Against, Select: sel, Count: r.Count, Actions: map[string]int{}}
+	var apps []AppID
+	for _, c := range calls {
+		if c.Skip != nil {
+			detail.Skipped++
+			continue
+		}
+		apps = append(apps, c.App)
+		detail.Actions[ActionAddress{App: c.App, Action: c.Action}.String()]++
+	}
+	return newAuditEntry(id, r.At, who, AuditReplayStarted, apps, detail)
 }
 
 // FormatAuditTime formats t as the audit log does everywhere: RFC 3339 in

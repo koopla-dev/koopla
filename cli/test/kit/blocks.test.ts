@@ -396,7 +396,7 @@ describe("result blocks", () => {
     );
   });
 
-  it("next: printed false lists the step in --json only", async () => {
+  it("next: said lists the step in --json only", async () => {
     await show(
       "next-json-only",
       (ui) => {
@@ -405,7 +405,7 @@ describe("result blocks", () => {
           message: "This checked koopla.json, which is behind the code",
           fix: ["Update it with ", t.koopla("init"), "."],
         });
-        ui.next([{ command: t.koopla("init") }], { printed: false });
+        ui.next([{ command: t.koopla("init") }], { said: true });
       },
       { env: { npm_command: "exec" } },
     );
@@ -440,6 +440,32 @@ describe("result blocks", () => {
         t.koopla("dev"),
         " to watch traffic.",
       ]);
+    });
+  });
+
+  it("note with a link: one line when it fits", async () => {
+    await show("note-link", (ui) => {
+      ui.note(
+        [
+          t.detail("Logged in the audit log as"),
+          " ",
+          t.subject("the operator"),
+        ],
+        { link: "http://hub.local/audit?kind=replay" },
+      );
+    });
+  });
+
+  it("note with a link: the link on its own line when it doesn't", async () => {
+    await show("note-link-wraps", (ui) => {
+      ui.note(
+        [
+          t.detail("Logged in the audit log as"),
+          " ",
+          t.subject("the operator"),
+        ],
+        { link: "http://hub.acme.internal:7400/audit?kind=replay" },
+      );
     });
   });
 });

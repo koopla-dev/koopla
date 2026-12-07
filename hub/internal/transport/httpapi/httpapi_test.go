@@ -336,6 +336,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		Traffic:   core.NewTraffic(store, c.Now),
 		EventLog:  core.NewEventLog(store, c.Now),
 		Audit:     core.NewAudit(store, feed, c.Now, streamRandom(3)),
+		Replays:   core.NewReplays(store, c.Now, streamRandom(4), feed, func() {}, activity.Changed),
 		Now:       c.Now,
 		Feed:      feed,
 		Monitor:   monitor,

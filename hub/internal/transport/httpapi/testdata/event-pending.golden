@@ -38,6 +38,7 @@ Content-Type: application/json
       "maxAttempts": 5,
       "dueAt": "2026-12-06T15:23:21.091Z",
       "last": null,
+      "replay": null,
       "input": {
         "amount": 129.9,
         "billTo": "ana@example.com",

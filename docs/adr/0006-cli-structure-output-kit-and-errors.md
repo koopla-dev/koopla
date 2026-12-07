@@ -184,7 +184,7 @@ export interface Ui<FlagName extends string = string> {
 
   // Printed, and also collected into the JSON object.
   warn(warning: Warning): void; // ! refund_order.input.reason is any · set to string for now
-  next(steps: readonly NextStep[], options?: { printed?: boolean }): void; // the ┃ Next block; at most once per run; printed: false lists the steps in --json only, when a fix line already says them
+  next(steps: readonly NextStep[], options?: { said?: boolean }): void; // the ┃ Next block; at most once per run; said: the output already gave these commands (an error's tries, a warning's fix), so only --json's next gets them
   annotate(annotation: Annotation): void; // collected; written only in the github format (§4, ADR-0021 §7)
 
   // Progress, on stderr.

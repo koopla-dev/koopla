@@ -17,6 +17,7 @@ import { useTheme, type ThemeChoice } from "../theme/theme.js";
 import { Dot } from "../ui/Dot.js";
 import { Icon } from "../ui/Icon.js";
 import { Kbd } from "../ui/Kbd.js";
+import { DIALOG_CLOSE_MS, prefersReducedMotion } from "../ui/motion.js";
 import { isPaletteKey } from "../ui/palette.js";
 import type { ShellPage } from "./pages.js";
 
@@ -25,8 +26,7 @@ const MAX_MATCHES = 8;
 const MAX_BROWSE = 5;
 /** How long after typing stops the result count is announced. */
 const ANNOUNCE_MS = 300;
-/** The fade-out's length: duration.150, as --animate-palette-out uses. */
-const CLOSE_MS = 150;
+const CLOSE_MS = DIALOG_CLOSE_MS;
 
 interface Option {
   kind: "option";
@@ -498,12 +498,5 @@ export function CommandPalette({ pages, onClose }: CommandPaletteProps) {
       </div>
     </div>,
     document.body,
-  );
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }

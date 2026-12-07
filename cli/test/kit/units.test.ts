@@ -45,6 +45,10 @@ import {
 } from "../../src/operator.js";
 import { AuditChainBrokenError } from "../../src/commands/audit/errors.js";
 import {
+  ReplayFailedError,
+  ReplayTooLargeError,
+} from "../../src/commands/replay/errors.js";
+import {
   TokenInvalidError,
   TokenMissingError,
   TokenOtherAppError,
@@ -434,6 +438,13 @@ describe("the code catalogue (ADR-0006 §5)", () => {
       "hub.local",
       "UTC",
     ),
+    new ReplayTooLargeError({}),
+    new ReplayFailedError({
+      count: 0,
+      failures: [],
+      seeWhy: "http://localhost:7400/events?status=failed",
+      again: t.koopla("replay", "--all"),
+    }),
     new TokenMissingError("budget"),
     new TokenInvalidError("budget", {
       kind: "malformed",

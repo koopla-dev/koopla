@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "hub": "http://localhost:7400",
+  "against": "original",
+  "select": {
+    "app": "budget"
+  },
+  "replay": null,
+  "replayed": 0,
+  "calls": [],
+  "missing": [],
+  "progress": null,
+  "failures": null,
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

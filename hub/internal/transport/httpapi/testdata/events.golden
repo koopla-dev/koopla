@@ -21,7 +21,8 @@ Content-Type: application/json
           "attempts": 0,
           "maxAttempts": 5,
           "reason": "mapping_error",
-          "last": null
+          "last": null,
+          "replay": null
         }
       ]
     },
@@ -53,7 +54,8 @@ Content-Type: application/json
           "attempts": 0,
           "maxAttempts": 5,
           "dueAt": "2026-12-06T15:23:21.091Z",
-          "last": null
+          "last": null,
+          "replay": null
         }
       ]
     },
@@ -80,7 +82,8 @@ Content-Type: application/json
             "outcome": "timeout",
             "startedAt": "2026-12-06T15:23:20.091Z",
             "durationMs": 10000
-          }
+          },
+          "replay": null
         }
       ]
     },
@@ -107,7 +110,8 @@ Content-Type: application/json
             "outcome": "app_error",
             "startedAt": "2026-12-06T15:23:18.091Z",
             "durationMs": 120
-          }
+          },
+          "replay": null
         }
       ]
     },
@@ -133,7 +137,8 @@ Content-Type: application/json
             "outcome": "ok",
             "startedAt": "2026-12-06T15:23:16.091Z",
             "durationMs": 84
-          }
+          },
+          "replay": null
         }
       ]
     }
