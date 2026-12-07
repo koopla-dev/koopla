@@ -20,6 +20,18 @@ import (
 // It stops a recursive schema, such as a tree, from recursing forever.
 const maxDepth = 8
 
+// Samples' work follows the manifest's size, not the number of paths through
+// it (ADR-0010 §5):
+//   - maxExpansions is how often one $ref is expanded on a path: once, and
+//     once more inside itself, so a map that reads one level into a
+//     recursive schema, such as children.name, is still checked.
+//   - maxSampleNodes is how many schema objects each sample may read. Shared
+//     schemas fan out to millions of paths without any recursion.
+const (
+	maxExpansions  = 2
+	maxSampleNodes = 10_000
+)
+
 // Field is what a schema declares at a path.
 type Field struct {
 	// Typed reports whether the value there has a declared type: "type",
@@ -95,23 +107,30 @@ const (
 // first enum value, its first example and its default whose type fits, and
 // otherwise a placeholder: "text", 1 for an integer, 1.5 for a number, true,
 // or null. anyOf and oneOf take their first branch. A value whose schema has
-// no type is left out, and nesting stops at a depth of 8.
+// no type is left out, and so is a $ref already expanded twice further up
+// the same path. Nesting stops at a depth of 8.
 //
 // It fails with an error wrapping ErrUnknownSchema for a pointer that names
-// no schema of the manifest.
+// no schema of the manifest, and one wrapping ErrSampleTooLarge, with no
+// samples, when a sample would read more than 10,000 schema objects.
 func (m *CheckedManifest) Samples(schema string) ([]Sample, error) {
 	if _, ok := m.schemas[schema]; !ok {
 		return nil, fmt.Errorf("%w: %q", ErrUnknownSchema, schema)
 	}
 	node, _ := jsonpointer.Resolve(m.resource, schema)
 	var out []Sample
-	for _, s := range []sampler{{SampleOne, 1, false}, {SampleTwo, 2, false}, {SampleLeast, 0, true}} {
-		v, _ := s.sample(m, node, 0)
+	for _, kind := range []sampler{{SampleOne, 1, false}, {SampleTwo, 2, false}, {SampleLeast, 0, true}} {
+		s := sampling{sampler: kind, m: m, left: maxSampleNodes, open: map[string]int{}}
+		v, _ := s.sample(node, 0)
+		if s.over {
+			return nil, fmt.Errorf("%w: the %s sample of %s reads over %d schema objects",
+				ErrSampleTooLarge, kind.name, schema, maxSampleNodes)
+		}
 		raw, err := json.Marshal(v)
 		if err != nil {
-			return nil, fmt.Errorf("validate: encode the %s sample of %s: %w", s.name, schema, err)
+			return nil, fmt.Errorf("validate: encode the %s sample of %s: %w", kind.name, schema, err)
 		}
-		out = append(out, Sample{Name: s.name, Value: raw})
+		out = append(out, Sample{Name: kind.name, Value: raw})
 	}
 	return out, nil
 }
@@ -125,12 +144,40 @@ type sampler struct {
 	least bool
 }
 
-// sample returns a value for node, or false when it has no declared type.
-func (s sampler) sample(m *CheckedManifest, node any, depth int) (any, bool) {
-	if depth > maxDepth {
+// sampling builds one sample, within its budget.
+type sampling struct {
+	sampler
+	m *CheckedManifest
+	// left is how many schema objects the sample may still read.
+	left int
+	// over reports that the budget ran out: the sample is incomplete.
+	over bool
+	// open counts each $ref being expanded on the way down.
+	open map[string]int
+}
+
+// sample returns a value for node, or false when it has no declared type,
+// recurs through a $ref too often, or the budget has run out.
+func (s *sampling) sample(node any, depth int) (any, bool) {
+	if depth > maxDepth || s.over {
 		return nil, false
 	}
-	parts := m.view(node)
+	parts := s.m.view(node)
+	if s.left -= max(len(parts.schemas), 1); s.left < 0 {
+		s.over = true
+		return nil, false
+	}
+	if slices.ContainsFunc(parts.refs, func(ref string) bool { return s.open[ref] >= maxExpansions }) {
+		return nil, false
+	}
+	for _, ref := range parts.refs {
+		s.open[ref]++
+	}
+	defer func() {
+		for _, ref := range parts.refs {
+			s.open[ref]--
+		}
+	}()
 	types := parts.types()
 	if v, ok := parts.first("const"); ok {
 		return v, true
@@ -169,7 +216,7 @@ func (s sampler) sample(m *CheckedManifest, node any, depth int) (any, bool) {
 			if s.least && !slices.Contains(required, name) {
 				continue
 			}
-			if v, ok := s.sample(m, sub, depth+1); ok {
+			if v, ok := s.sample(sub, depth+1); ok {
 				obj[name] = v
 			}
 		}
@@ -187,17 +234,20 @@ func (s sampler) sample(m *CheckedManifest, node any, depth int) (any, bool) {
 			if len(arr) == n {
 				break
 			}
-			v, ok := s.sample(m, sub, depth+1)
+			v, ok := s.sample(sub, depth+1)
 			if !ok {
 				return arr, true
 			}
 			arr = append(arr, v)
 		}
-		if items := parts.items(); items != nil {
-			v, ok := s.sample(m, items, depth+1)
-			for ok && len(arr) < n {
-				arr = append(arr, v)
+		// Each item is sampled on its own, so the budget counts every value
+		// the sample holds.
+		for items := parts.items(); items != nil && len(arr) < n; {
+			v, ok := s.sample(items, depth+1)
+			if !ok {
+				break
 			}
+			arr = append(arr, v)
 		}
 		return arr, true
 	case "string":
@@ -389,6 +439,8 @@ func anyList(v any) []any {
 type parts struct {
 	m       *CheckedManifest
 	schemas []map[string]any
+	// refs are the $refs it followed, each once.
+	refs []string
 }
 
 // view collects the parts of a schema.
@@ -404,7 +456,10 @@ func (p *parts) add(node any, depth int) {
 		return
 	}
 	p.schemas = append(p.schemas, obj)
-	if ref, ok := obj["$ref"].(string); ok {
+	// A $ref read already adds nothing new, and reading it again could fan
+	// out: an allOf of a hundred $refs to itself is 10^8 reads at depth 8.
+	if ref, ok := obj["$ref"].(string); ok && !slices.Contains(p.refs, ref) {
+		p.refs = append(p.refs, ref)
 		if target, ok := resolveRef(p.m.resource, ref); ok {
 			p.add(target, depth+1)
 		}

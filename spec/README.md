@@ -577,11 +577,11 @@ A hub checks every rule against the apps' current manifests when the rule is app
    - **two:** every declared property, and every array with two items
    - **least:** only required properties, every array with its `minItems` or one item, and `null` wherever the type allows it
 
-A sample's value comes from the schema's `const`, its first `enum` value, its first `examples` value whose type fits, its `default` if its type fits, or a placeholder: `"text"`, `1` for an integer, `1.5` for a number, so that a number sent to an integer field is caught, `true` or `null`. `anyOf` and `oneOf` take their first branch, and nesting stops at a depth of 8.
+A sample's value comes from the schema's `const`, its first `enum` value, its first `examples` value whose type fits, its `default` if its type fits, or a placeholder: `"text"`, `1` for an integer, `1.5` for a number, so that a number sent to an integer field is caught, `true` or `null`. `anyOf` and `oneOf` take their first branch, and nesting stops at a depth of 8. A recursive `$ref` is expanded at most twice on one path, where it first appears and once inside itself; where it would recur again, the value is left out. A sample reads at most 10,000 schema objects.
 
 A shape keeps only what decides a value's structure: `type`, `properties`, `required`, `additionalProperties`, `patternProperties`, `items`, `prefixItems`, `$ref`, `allOf` and `anyOf`, with `oneOf` read as `anyOf`. What constrains values, such as `enum`, `pattern`, `format` or bounds, is checked when the call is made.
 
-Step 5 is skipped, and the field reported as unchecked, when the expression may read input it doesn't name, as `$keys($)` and `**` do, or reads a value whose schema has no `type`, `const` or `enum`.
+Step 5 is skipped, and the field reported as unchecked, when the expression may read input it doesn't name, as `$keys($)` and `**` do, or reads a value whose schema has no `type`, `const` or `enum`. Every field is unchecked when a sample of the payload would read more than 10,000 schema objects.
 
 | Code               | At             | The rule breaks                                                                        |
 | ------------------ | -------------- | -------------------------------------------------------------------------------------- |

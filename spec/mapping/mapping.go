@@ -175,7 +175,8 @@ type Report struct {
 	Fields []string
 	// Unchecked are the fields whose type couldn't be checked, sorted: the
 	// expression may read input it doesn't name, or reads a value whose
-	// schema has no type. The input check at runtime still applies.
+	// schema has no type, or the payload is too large to sample. The input
+	// check at runtime still applies.
 	Unchecked []string
 }
 
@@ -295,7 +296,14 @@ var sampleNames = map[string]string{
 // has the shape the action's input wants.
 func (c *checker) types(ctx context.Context) error {
 	samples, err := c.from.Samples(c.payload)
-	if err != nil {
+	switch {
+	case errors.Is(err, validate.ErrSampleTooLarge):
+		// No field's type can be known, and the runtime check still applies.
+		for _, f := range c.m.fields {
+			c.unchecked[f.name] = true
+		}
+		return nil
+	case err != nil:
 		return err
 	}
 	required, _ := c.to.Lookup(c.input, nil)
