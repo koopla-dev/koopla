@@ -407,13 +407,26 @@ describe("pause, resume and pin (spec §10)", () => {
     );
     expect(screen.queryByRole("radio", { name: /^v3\.1\.0/ })).toBeNull();
     expect(screen.getByText("Pin invoicer to")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Pin to v3.0.2" }));
+    // Cancel closes the picker and gives focus back to its button.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const toggle = screen.getByRole("button", { name: "Pin to v3.0.2…" });
+    expect(document.activeElement).toBe(toggle);
+    await user.click(toggle);
+    await user.click(
+      await screen.findByRole("button", { name: "Pin to v3.0.2" }),
+    );
     await waitFor(() => {
       expect(api.requests).toContain(
         "PUT /api/v1/rules/invoice-on-order/pins/invoicer",
       );
     });
     expect(await screen.findByText("Pinned to invoicer v3.0.2")).toBeTruthy();
+    // Focus lands on Pause or Resume, which says whether the pin resumed it.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toMatch(
+        /(Pause|Resume) rule$/,
+      );
+    });
   });
 
   it("puts rule_incompatible's problems on the Mapping rows", async () => {

@@ -48,6 +48,7 @@ export function PausePanel({
   now,
   announce,
   onOpenMapping,
+  onPinned,
 }: {
   rule: string;
   state: RuleState;
@@ -59,8 +60,14 @@ export function PausePanel({
   now: number;
   announce: Announce;
   onOpenMapping: () => void;
+  /**
+   * A pin landed: focus goes to the header's Pause or Resume, which says
+   * whether the pin resumed the rule (the panel may be gone).
+   */
+  onPinned: () => void;
 }) {
   const [picking, setPicking] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const contract = state.pauses.filter((p) => p.cause === "contract");
   const manual = state.pauses.find((p) => p.cause === "manual");
   const message = useRef<HTMLParagraphElement>(null);
@@ -102,6 +109,7 @@ export function PausePanel({
           <div className="mt-12 flex flex-wrap gap-8">
             {p.good !== undefined && (
               <button
+                ref={toggle}
                 type="button"
                 aria-expanded={picking}
                 onClick={() => {
@@ -131,8 +139,13 @@ export function PausePanel({
               good={p.good}
               current={current}
               announce={announce}
-              onDone={() => {
+              onCancel={() => {
                 setPicking(false);
+                toggle.current?.focus();
+              }}
+              onPinned={() => {
+                setPicking(false);
+                onPinned();
               }}
             />
           )}
@@ -251,7 +264,8 @@ function PinPicker({
   good,
   current,
   announce,
-  onDone,
+  onCancel,
+  onPinned,
 }: {
   rule: string;
   apps: readonly string[];
@@ -259,7 +273,8 @@ function PinPicker({
   good: string | undefined;
   current: ReadonlyMap<string, string>;
   announce: Announce;
-  onDone: () => void;
+  onCancel: () => void;
+  onPinned: () => void;
 }) {
   const [app, setApp] = useState(broke);
   // Each app's stored versions, in the hub's order (newest first), without
@@ -284,7 +299,7 @@ function PinPicker({
     onSuccess: (_, v) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.ruleStates });
       announce(`Pinned to ${app} v${v}`);
-      onDone();
+      onPinned();
     },
   });
   useEffect(() => {
@@ -427,7 +442,7 @@ function PinPicker({
         )}
         <button
           type="button"
-          onClick={onDone}
+          onClick={onCancel}
           className={`${SECONDARY} h-control px-12`}
         >
           Cancel

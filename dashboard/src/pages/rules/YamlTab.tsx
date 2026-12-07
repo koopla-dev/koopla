@@ -202,7 +202,7 @@ function ExportSteps({
                   announce("Copied");
                 });
               }}
-              className="focus-ring mx-4 inline-flex size-copy items-center justify-center rounded-6 align-middle text-text-muted hover:text-text-primary"
+              className="focus-ring ml-4 inline-flex size-copy items-center justify-center rounded-6 align-middle text-text-muted hover:text-text-primary"
             >
               <Icon name={copied ? "check" : "copy"} size={13} />
             </button>

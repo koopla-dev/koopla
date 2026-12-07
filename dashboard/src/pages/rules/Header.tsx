@@ -41,6 +41,7 @@ export function Header({
   pause,
   gone,
   editRef,
+  pauseRef,
   onEdit,
   now,
   announce,
@@ -63,6 +64,8 @@ export function Header({
   /** 404 rule_not_found from Pause or Resume. */
   gone: boolean;
   editRef: Ref<HTMLButtonElement>;
+  /** Pause or Resume, which takes focus after a pin (spec §10.3). */
+  pauseRef: Ref<HTMLButtonElement>;
   onEdit: () => void;
   now: number;
   announce: Announce;
@@ -141,6 +144,7 @@ export function Header({
       <div className="flex gap-8">
         {pause !== undefined && (
           <button
+            ref={pauseRef}
             type="button"
             aria-disabled={pause.pending || undefined}
             onClick={() => {

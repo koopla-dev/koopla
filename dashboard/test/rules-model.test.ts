@@ -406,6 +406,26 @@ describe("problems (spec §5.1)", () => {
     expect(placed.byField.get("billTo")).toHaveLength(1);
     expect(placed.general.map((p) => p.code)).toEqual(["event_not_found"]);
   });
+
+  it("shows a problem at /input only while no /map problem explains it", () => {
+    const required = { code: "schema", at: "/input", message: "missing" };
+    const row = { code: "source_not_found", at: "/map/billTo", message: "m" };
+    const explained = place(
+      aPreview({
+        check: { problems: [row] },
+        run: { input: {}, missing: ["billTo"], problems: [required] },
+      }),
+      [],
+    );
+    expect(explained.count).toBe(1);
+    expect(explained.general).toEqual([]);
+    const alone = place(
+      aPreview({ run: { input: {}, missing: [], problems: [required] } }),
+      [],
+    );
+    expect(alone.count).toBe(1);
+    expect(alone.general).toEqual([required]);
+  });
 });
 
 describe("the builders", () => {

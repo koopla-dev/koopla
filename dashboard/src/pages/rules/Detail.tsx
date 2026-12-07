@@ -236,6 +236,7 @@ function RuleDetail({
   const tabsId = useId();
   const region = useRef<HTMLElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const pauseButton = useRef<HTMLButtonElement>(null);
   const draftText = useRef<HTMLParagraphElement>(null);
   const idInput = useRef<HTMLInputElement>(null);
   const firstExpr = useRef<HTMLInputElement>(null);
@@ -608,21 +609,25 @@ function RuleDetail({
             />
           ),
           attempts: (
-            <label className="mt-6 flex items-center justify-center gap-6 text-12 text-text-muted">
-              Attempts
-              <input
-                type="number"
-                min={1}
-                max={10}
-                placeholder="5"
-                value={form.attempts}
-                onChange={(e) => {
-                  change({ attempts: e.target.value });
-                }}
-                className="focus-ring h-control w-attempts rounded-8 border border-border-field bg-bg-canvas px-8 font-mono text-12-5 text-text-primary outline-none"
-              />
-              <span>exponential backoff</span>
-            </label>
+            <>
+              <label className="mt-6 flex items-center justify-center gap-6 text-12 text-text-muted">
+                Attempts
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  placeholder="5"
+                  value={form.attempts}
+                  onChange={(e) => {
+                    change({ attempts: e.target.value });
+                  }}
+                  className="focus-ring h-control w-attempts rounded-8 border border-border-field bg-bg-canvas px-8 font-mono text-12-5 text-text-primary outline-none"
+                />
+              </label>
+              <p className="m-0 mt-4 text-12 text-text-muted">
+                exponential backoff
+              </p>
+            </>
           ),
         }
       : undefined;
@@ -725,6 +730,7 @@ function RuleDetail({
           }
           gone={gone}
           editRef={editButton}
+          pauseRef={pauseButton}
           onEdit={() => {
             if (item) onStartEdit(item, draft !== undefined, false);
           }}
@@ -772,6 +778,9 @@ function RuleDetail({
             announce={announce}
             onOpenMapping={() => {
               onTab(undefined);
+            }}
+            onPinned={() => {
+              pauseButton.current?.focus();
             }}
           />
         )}

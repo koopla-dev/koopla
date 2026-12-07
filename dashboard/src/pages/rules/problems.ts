@@ -25,7 +25,12 @@ export interface Placed {
   count: number;
 }
 
-/** Every problem of a preview and of the page's own, placed. */
+/**
+ * Every problem of a preview and of the page's own, placed. A problem at
+ * /input itself (the input check's required fields, ADR-0004) shows only
+ * while no /map problem does: a failed row leaves its field out of the
+ * input, so the input check would only repeat the row (spec §5.1).
+ */
 export function place(
   preview: RulePreview | undefined,
   extra: readonly CheckProblem[],
@@ -35,12 +40,15 @@ export function place(
     ...(preview?.run?.problems ?? []),
     ...extra,
   ];
+  const explained = all.some(
+    (p) => p.at === "/map" || p.at.startsWith("/map/"),
+  );
   const seen = new Set<string>();
   const byField = new Map<string, CheckProblem[]>();
   const general: CheckProblem[] = [];
   for (const p of all) {
     const key = `${p.code} ${p.at}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key) || (explained && p.at === "/input")) continue;
     seen.add(key);
     const field = fieldOf(p.at);
     if (field === undefined) general.push(p);
