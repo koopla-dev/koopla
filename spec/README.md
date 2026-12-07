@@ -214,17 +214,40 @@ These rules apply at every depth, and [`manifest.schema.json`](manifest.schema.j
 
 Every manifest change is classified against the previous version. A breaking change **MUST** bump the major version. A hub **SHOULD** pause rules that a breaking change affects until they are updated or pinned.
 
-A change is breaking when a call or an event that worked with the previous version can fail with the new one.
+A change is breaking when a call or an event that worked with the previous version can fail with the new one. An action's input is what the app accepts, so accepting less is breaking. An output or a payload is what the app gives, so giving more is breaking.
 
-| Change                                   | Kind             |
-| ---------------------------------------- | ---------------- |
-| Remove an action or event                | breaking · major |
-| Change the type of a field               | breaking · major |
-| Remove a field from an output or payload | breaking · major |
-| Make an input field required             | breaking · major |
-| Add an optional input field              | safe · minor     |
-| Add a field to an output or payload      | safe · minor     |
-| Add a new action or event                | safe · minor     |
+| Change                                       | Kind             |
+| -------------------------------------------- | ---------------- |
+| Remove an action or event                    | breaking · major |
+| Remove a field                               | breaking · major |
+| Change the type of a field                   | breaking · major |
+| Make an input field required                 | breaking · major |
+| Make an output or payload field optional     | breaking · major |
+| Narrow what an input field accepts           | breaking · major |
+| Widen what an output or payload field gives  | breaking · major |
+| Change a schema in a way not listed here     | breaking · major |
+| Add a new action or event                    | safe · minor     |
+| Add an optional input field                  | safe · minor     |
+| Add a field to an output or payload          | safe · minor     |
+| Make an input field optional                 | safe · minor     |
+| Make an output or payload field required     | safe · minor     |
+| Widen what an input field accepts            | safe · minor     |
+| Narrow what an output or payload field gives | safe · minor     |
+
+- **Only actions, events and the schemas they use are compared.** A change in a shared schema is a change at every action and event that references it. Renaming a field removes it and adds another. Annotations are not compared: `title`, `description`, `examples`, `default`, `deprecated`, `readOnly`, `writeOnly`, `$comment`, `format` ([§5](#5-schemas)) and the `content` keywords.
+- **Narrow and widen** compare the values a field allows: its `type` (an `integer` is a `number`), its `const` or `enum` values, and its bounds (`minimum` with `exclusiveMinimum`, `maximum` with `exclusiveMaximum`, `minLength`, `maxLength`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `uniqueItems` and `additionalProperties: false`). A change that is neither, such as `string` to `integer`, a mixed change of bounds, or a new `pattern` or `multipleOf`, is breaking.
+- **Other keywords are compared whole,** such as `anyOf`, `oneOf`, `not`, `if` and `patternProperties`: any change to them is breaking. So is any change deeper than 8 levels.
+
+### Which rules a change affects
+
+A rule uses an app when its `on` or its `call` names it. Of that app, it uses:
+
+- the event in its `on` and the action in its `call`
+- every field of the event's payload that its map reads, as [§9](#checking-a-rule) step 4 finds them, the fields that contain it and the fields inside it. A map that may read input it doesn't name, such as `$keys($)` or `$string($)`, reads the whole payload.
+- every input field its map sets, the fields inside it, and the input's root
+- whether the input's top-level fields are required: a newly required input field is used by every rule that calls the action
+
+No rule reads an action's output in this version. A rule is **affected** by a change when it uses a breaking part of it. A breaking change that no rule uses still needs a major version, but no rule needs pausing.
 
 ## 7. Transport
 

@@ -1,5 +1,51 @@
 {
   "description": "Add an optional input field (§6): create_invoice accepts an optional dueDate.",
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "on": "shop.order.paid",
+      "call": "invoicer.create_invoice",
+      "map": {
+        "billTo": "$.customer.email",
+        "amount": "$.total",
+        "currency": "$.currency"
+      }
+    },
+    {
+      "rule": "receipt-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "mailer.send_receipt",
+      "map": {
+        "invoice": "$.id",
+        "total": "$.amount"
+      }
+    },
+    {
+      "rule": "void-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.id"
+      }
+    },
+    {
+      "rule": "void-on-refund",
+      "on": "shop.order.refunded",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.invoiceId"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "field_added",
+      "effect": "safe",
+      "at": "/actions/create_invoice/input",
+      "path": ["dueDate"],
+      "rules": []
+    }
+  ],
   "before": {
     "koopla": "0.1",
     "app": "invoicer",

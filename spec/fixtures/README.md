@@ -9,7 +9,7 @@ Shared fixtures that every Koopla implementation tests against: the hub in Go, a
 | `manifests/valid`, `manifests/invalid`   | manifests                                                                                  | [`manifest.schema.json`](../manifest.schema.json) and §5                     |
 | `calls/valid`, `calls/invalid`           | JSON-RPC requests, results and errors                                                      | [`call.schema.json`](../call.schema.json)                                    |
 | `payloads/valid`, `payloads/invalid`     | values for one of a manifest's schemas: an action's input or output, or an event's payload | that manifest's schemas                                                      |
-| `compat/breaking`, `compat/safe`         | pairs of manifest versions, labelled by their folder                                       | the compatibility rules in [§6](../README.md#6-versioning-and-compatibility) |
+| `compat/breaking`, `compat/safe`         | pairs of manifest versions, the rules that use the app, and every change                   | the compatibility rules in [§6](../README.md#6-versioning-and-compatibility) |
 | `signatures/valid`, `signatures/invalid` | signed calls as an app receives them                                                       | the authentication rules in [§7](../README.md#authentication)                |
 | `events/valid`, `events/invalid`         | messages an app sends to publish an event                                                  | [`event.schema.json`](../event.schema.json)                                  |
 | `rules/valid`, `rules/invalid`           | rules, as JSON                                                                             | [`rule.schema.json`](../rule.schema.json)                                    |
@@ -114,19 +114,52 @@ Only the hub checks maps, in Go, so only Go has a subject for these cases. The T
 
 ## Compatibility pairs
 
-A file in `compat/breaking/` or `compat/safe/` is one change from one manifest version to the next:
+A file in `compat/breaking/` or `compat/safe/` is one change from one manifest version to the next, the rules that use the app, and every change the pair has ([ADR-0020 §6](../../docs/adr/0020-compatibility-checker-findings-and-rule-use.md#6-the-fixtures)):
 
 ```text
 {
-  "description": "Make an input field required (§6): dueDate becomes required.",
-  "before": <a whole manifest at version 1.0.0>,
-  "after": <the same manifest at 2.0.0, with dueDate in the input's required list>
+  "description": "Remove a field (§6): create_invoice's input loses currency, which invoice-on-order maps.",
+  "rules": [
+    { "rule": "invoice-on-order", "on": "shop.order.paid", "call": "invoicer.create_invoice", "map": { … } }
+  ],
+  "findings": [
+    {
+      "code": "field_removed",
+      "effect": "breaking",
+      "at": "/actions/create_invoice/input",
+      "path": ["currency"],
+      "rules": [{ "rule": "invoice-on-order", "fields": ["currency"] }]
+    }
+  ],
+  "before": <a whole manifest at version 1.2.0>,
+  "after": <the same manifest at 2.0.0, without currency in create_invoice's input>
 }
 ```
 
 - Both manifests are valid and written out in full.
 - `description` starts with the §6 row the pair covers. Every row has at least one pair.
 - `after.version` bumps the major version in `breaking/` and the minor version in `safe/`.
+- `rules`: valid rules that name `before.app` at `on`, `call` or both. The other app needs no manifest. Every case has the same four, and one adds a fifth.
+- `findings`: every change, in the checker's order: by `at`, then `path` name by name, a path before the longer paths it starts, then `code`. Each has:
+  - `code`: what changed
+
+    | Code                                 | The change                                                                                    |
+    | ------------------------------------ | --------------------------------------------------------------------------------------------- |
+    | `action_removed`, `action_added`     | an action is gone, or new                                                                     |
+    | `event_removed`, `event_added`       | an event is gone, or new                                                                      |
+    | `field_removed`, `field_added`       | a property is gone, or new                                                                    |
+    | `required_added`, `required_removed` | a property on both sides is now required, or no longer                                        |
+    | `type_changed`                       | the types differ                                                                              |
+    | `values_changed`                     | the `const` or `enum` values differ                                                           |
+    | `constraint_changed`                 | a bound, `pattern` or `multipleOf` differs                                                    |
+    | `schema_changed`                     | a keyword compared whole differs, such as `anyOf` or `not`, or something deeper than 8 levels |
+
+  - `effect`: `breaking` or `safe`, by §6. The folder is `breaking/` when any finding is.
+  - `at`: a JSON Pointer to the action or event, for `action_` and `event_` codes, and otherwise to its `input`, `output` or `payload`. It names something in `before` or `after`.
+  - `path`: the field, as member names from the root of that value. Steps into arrays are implicit, as in a map (§9). Empty for the root and for a whole action or event.
+  - `rules`: the rules that use the change (§6, "Which rules a change affects"), sorted by `rule`. Each lists in `fields` the map entries that read or set the field, sorted, or none when the rule uses it as a whole.
+
+  A checker also gives each finding a one-line `reason` for people. Fixtures leave it out.
 
 ## Signatures
 
@@ -163,7 +196,7 @@ The keys are made up for the fixtures, and the signatures were made with the off
 - **Valid document or payload:** no problems.
 - **Invalid document or payload:** it refuses the input, and one of the problems it reports has the expected `code` and `at`. Other problems may come with it, because a value that matches no branch of a `oneOf` fails in every branch.
 - **Mapping:** as for a document, with the problems pointing into the rule.
-- **Compatibility pair:** it classifies the change as the folder says.
+- **Compatibility pair:** it reports exactly the case's findings, in order, each with a one-line `reason`. Only Go has a subject for these; the TypeScript runner checks that each case is well formed, as for mappings.
 - **Valid signature:** it verifies the call, and signing the case's id, timestamp and body with `secretKey` gives one of the signatures in `webhook-signature`.
 - **Invalid signature:** it refuses the call with the expected `code`.
 

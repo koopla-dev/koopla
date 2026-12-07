@@ -1,5 +1,60 @@
 {
   "description": "Remove an action or event (§6): invoice.paid is removed, so rules triggered by it never run.",
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "on": "shop.order.paid",
+      "call": "invoicer.create_invoice",
+      "map": {
+        "billTo": "$.customer.email",
+        "amount": "$.total",
+        "currency": "$.currency"
+      }
+    },
+    {
+      "rule": "receipt-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "mailer.send_receipt",
+      "map": {
+        "invoice": "$.id",
+        "total": "$.amount"
+      }
+    },
+    {
+      "rule": "void-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.id"
+      }
+    },
+    {
+      "rule": "void-on-refund",
+      "on": "shop.order.refunded",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.invoiceId"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "event_removed",
+      "effect": "breaking",
+      "at": "/events/invoice.paid",
+      "path": [],
+      "rules": [
+        {
+          "rule": "receipt-on-paid",
+          "fields": []
+        },
+        {
+          "rule": "void-on-paid",
+          "fields": []
+        }
+      ]
+    }
+  ],
   "before": {
     "koopla": "0.1",
     "app": "invoicer",
