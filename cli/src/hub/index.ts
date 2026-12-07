@@ -13,6 +13,9 @@ export type { ClientOptions, Exchange, RequestOptions } from "./client.js";
 export { candidateOf, probe, unreachableContext } from "./discover.js";
 export type { Candidate, CandidateRead, Source } from "./discover.js";
 export {
+  addressAdvice,
+  badAddress,
+  ForbiddenError,
   HubError,
   ManifestRefusedError,
   NotAHubError,

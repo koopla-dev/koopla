@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error KOOPLA_TOKEN isn't an app or CI token
+      why: The one in .env.local looks like the operator token (kpl_op_). test takes the app's token (kpl_live_) or a CI token (kpl_ci_).
+      try: on your laptop, pair this app: npx koopla pair
+      try: in CI, set it to budget's CI token
+      code: E-TOKEN-INVALID  docs: https://koopla.dev/docs/errors/token-invalid
+
+[exit 1]

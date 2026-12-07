@@ -41,6 +41,9 @@ type Rule struct {
 	Call  ActionAddress
 	Retry Retry
 	Map   *mapping.Mapping
+	// Expressions are the map's entries as the rule writes them, by the
+	// input field each sets.
+	Expressions map[string]string
 }
 
 // EventAddress is a rule's "on": an app's event.
@@ -132,11 +135,12 @@ func decodeRule(rec RuleRecord) (Rule, error) {
 	}
 	rec.ID = RuleID(d.Rule)
 	return Rule{
-		RuleRecord: rec,
-		On:         EventAddress{App: AppID(onApp), Event: event},
-		Call:       ActionAddress{App: AppID(callApp), Action: action},
-		Retry:      retry,
-		Map:        m,
+		RuleRecord:  rec,
+		On:          EventAddress{App: AppID(onApp), Event: event},
+		Call:        ActionAddress{App: AppID(callApp), Action: action},
+		Retry:       retry,
+		Map:         m,
+		Expressions: d.Map,
 	}, nil
 }
 

@@ -27,6 +27,7 @@ export function token(
   const hex = n.toString(16).padStart(4, "0");
   return {
     id: `tok_${hex}${"0".repeat(12)}`,
+    kind: "app",
     app,
     prefix: `kpl_live_${hex}`,
     scopes: ["actions:serve", "contracts:publish", "events:publish"],

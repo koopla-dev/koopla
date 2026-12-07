@@ -10,7 +10,9 @@ export type Role =
   | "path" // a file or document path outside the subject: blue, never cut
   | "link" // a URL: blue, never cut
   | "type" // a schema type: blue
-  | "bad"; // failed, breaking: red
+  | "bad" // failed, breaking: red
+  | "good" // passed, compatible: green
+  | "attention"; // needs a look, such as a breaking change no rule uses: yellow
 
 /** The symbols of OUTPUT.md §1, by meaning. */
 export type SymbolName =
@@ -57,6 +59,8 @@ export const t = {
   link: span("link"),
   type: span("type"),
   bad: span("bad"),
+  good: span("good"),
+  attention: span("attention"),
   symbol: (name: SymbolName): Span => ({ role: "symbol", text: name }),
 } as const;
 

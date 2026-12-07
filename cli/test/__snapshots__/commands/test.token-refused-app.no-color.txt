@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error The hub at http://localhost:7400 doesn't accept this token
+      why: It may have been revoked. KOOPLA_TOKEN comes from .env.local.
+      try: pair again: npx koopla pair
+      code: E-TOKEN-INVALID  docs: https://koopla.dev/docs/errors/token-invalid
+
+[exit 1]

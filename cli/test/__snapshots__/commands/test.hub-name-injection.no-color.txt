@@ -1,0 +1,16 @@
+--- stdout
+budget@3.0.2 against hub.local, 2 rules use this app
+
+ok    Compared with v3.0.2, live on hub.local
+
+ok    add_row     input   matches
+ok    add_row     output  matches
+ok    sync_row    input   matches
+ok    sync_row    output  matches
+
+ok    No changes, 4 passed, 0.6s
+exit code 0, koopla.dev/docs/contracts
+--- stderr
+(nothing)
+
+[exit 0]

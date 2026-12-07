@@ -71,6 +71,30 @@ func (v Version) Compare(w Version) int {
 	return cmp.Compare(len(v.pre), len(w.pre))
 }
 
+// CompareMajor returns -1, 0 or +1 as v's major version is below, equal
+// to or above w's.
+func (v Version) CompareMajor(w Version) int { return compareNumeric(v.major, w.major) }
+
+// NextMajor returns the first release of the next major version:
+// 3.0.2 gives 4.0.0, and 0.4.1-rc.1 gives 1.0.0.
+func (v Version) NextMajor() Version {
+	major := increment(v.major)
+	return Version{text: major + ".0.0", major: major, minor: "0", patch: "0"}
+}
+
+// increment adds one to a digit string, of any length.
+func increment(digits string) string {
+	b := []byte(digits)
+	for i := len(b) - 1; i >= 0; i-- {
+		if b[i] < '9' {
+			b[i]++
+			return string(b)
+		}
+		b[i] = '0'
+	}
+	return "1" + string(b)
+}
+
 func compareIdentifier(a, b string) int {
 	an, bn := allDigits(a), allDigits(b)
 	switch {

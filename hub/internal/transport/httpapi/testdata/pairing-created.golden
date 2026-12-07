@@ -5,6 +5,7 @@ Content-Type: application/json
   "secret": "kpl_live_6cc16abd70eefb90dc0ba0d14fb088630873b2c6ad943f7442356735984c35a3",
   "token": {
     "id": "tok_aae89fc0f03e2959",
+    "kind": "app",
     "app": "invoicer",
     "prefix": "kpl_live_6cc1",
     "scopes": [

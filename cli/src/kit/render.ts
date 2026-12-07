@@ -342,6 +342,11 @@ function wordsOf(pieces: readonly Piece[]): Word[] {
   return words;
 }
 
+/** The width of the widest word in pieces, as fit wraps them. */
+export function widestWord(pieces: readonly Piece[]): number {
+  return Math.max(0, ...wordsOf(pieces).map((word) => widthOf(word.pieces)));
+}
+
 /** Pads pieces with spaces to a width in cells. */
 export function padTo(pieces: readonly Piece[], width: number): Piece[] {
   const missing = width - widthOf(pieces);

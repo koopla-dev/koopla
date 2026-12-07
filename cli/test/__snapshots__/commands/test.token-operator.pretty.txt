@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}KOOPLA_TOKEN isn't an app or CI token{/}
+    {d}The one in .env.local looks like the operator token (kpl_op_). test takes{/}
+    {d}the app's token (kpl_live_) or a CI token (kpl_ci_).{/}
+
+    {w}Try{/}
+    {d}·{/} on your laptop, pair this app: {g}npx koopla pair{/}
+    {d}·{/} in CI, set it to budget's CI token
+
+  {d}E-TOKEN-INVALID · koopla.dev/docs/errors/token-invalid{/}
+
+[exit 1]

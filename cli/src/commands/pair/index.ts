@@ -10,6 +10,7 @@ import {
   type Ui,
 } from "../../kit/index.js";
 import {
+  badAddress,
   candidateOf,
   hostOf,
   HubClient,
@@ -31,7 +32,6 @@ import {
 } from "../../router/index.js";
 import {
   addressReason,
-  badAddress,
   badCode,
   closing,
   codeReason,
@@ -132,7 +132,8 @@ async function session(ctx: Context<Flags>) {
   );
   if (given.hub !== undefined) {
     const parsed = parseHubAddress(given.hub);
-    if (!parsed.ok) throw badAddress("--hub", given.hub, parsed.problem);
+    if (!parsed.ok)
+      throw badAddress("--hub", given.hub, parsed.problem, "pair");
   }
   if (given.code !== undefined && !isPairingCode(given.code))
     throw badCode(given.code);
@@ -164,7 +165,7 @@ async function session(ctx: Context<Flags>) {
     env: env["KOOPLA_HUB"],
     envFile: envFile.values["KOOPLA_HUB"],
   });
-  if (!read.ok) throw badAddress(read.name, read.value, read.problem);
+  if (!read.ok) throw badAddress(read.name, read.value, read.problem, "pair");
   let client = await ui.step("Looking for a hub", () =>
     probe(read.candidate, options),
   );

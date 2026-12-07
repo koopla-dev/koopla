@@ -1,0 +1,82 @@
+{
+  "ok": false,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "new",
+  "next_version": "4.0.0",
+  "rules": {
+    "using": 2,
+    "affected": [
+      {
+        "rule": "budget-to-ledger",
+        "on": "budget.row.added",
+        "call": "ledger.add_entry",
+        "map": {
+          "amount": "$.total"
+        }
+      },
+      {
+        "rule": "purge-ledger",
+        "on": "budget.row.deleted",
+        "call": "ledger.clear_month",
+        "map": {}
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/events/row.added/payload",
+      "path": [
+        "total"
+      ],
+      "reason": "number → string | null",
+      "rules": [
+        {
+          "rule": "budget-to-ledger",
+          "fields": [
+            "amount"
+          ]
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 44,
+        "column": 11
+      }
+    },
+    {
+      "code": "event_removed",
+      "effect": "breaking",
+      "at": "/events/row.deleted",
+      "path": [],
+      "reason": "removed",
+      "rules": [
+        {
+          "rule": "purge-ledger",
+          "fields": []
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 39,
+        "column": 3
+      }
+    }
+  ],
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "2 breaking changes, 2 rules would break on hub.local",
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

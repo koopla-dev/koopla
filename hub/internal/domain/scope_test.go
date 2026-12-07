@@ -17,6 +17,7 @@ func TestParseScope(t *testing.T) {
 		app  domain.AppID
 	}{
 		{"contracts:publish", ""},
+		{"contracts:check", ""},
 		{"actions:serve", ""},
 		{"events:publish", ""},
 		{"actions:call:shop", "shop"},
@@ -34,7 +35,6 @@ func TestParseScope(t *testing.T) {
 	}
 
 	refused := []struct{ name, text string }{
-		{"reserved for CI tokens (BORG-409)", "contracts:check"},
 		{"reserved: events:subscribe", "events:subscribe:shop"},
 		{"unknown", "admin:everything"},
 		{"unknown verb", "actions:delete"},

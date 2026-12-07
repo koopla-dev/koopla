@@ -1,0 +1,8 @@
+
+{r}✕{/} {w}hub.local{/} already has {w}budget@3.1.0{/}, and it's different
+    Set version to 4.0.0 in koopla.json, or the deploy gets version_conflict.
+
+{g}✓{/} {g}No breaking changes{/}{d} · 4 passed · 0.5s{/}
+{d}exit code 0 · koopla.dev/docs/contracts{/}
+
+[exit 0]

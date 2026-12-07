@@ -225,7 +225,7 @@ func TestPausesPinsAndChecks(t *testing.T) {
 	pause := domain.RulePause{Rule: "a", Cause: domain.PauseContract, App: "up", Good: v1, Broken: v2, Findings: findings, At: t0}
 	manual := domain.RulePause{Rule: "a", Cause: domain.PauseManual, At: t0.Add(time.Second), By: "tok_operator"}
 	pin := domain.RulePin{Rule: "b", App: "up", Version: v1, At: t0, By: "tok_operator"}
-	check := domain.ContractCheck{App: "up", Version: v2, Against: v1, Report: domain.CompatReport{Findings: findings}}
+	check := domain.AppCheck{App: "up", Version: v2, Against: v1, Report: domain.CompatReport{Findings: findings}}
 	h.update(t, func(tx core.Tx) error {
 		for _, p := range []domain.RulePause{pause, manual} {
 			if err := tx.PutRulePause(ctx, p); err != nil {

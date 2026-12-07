@@ -80,7 +80,8 @@ export const errorCodes = {
   },
   "E-SCOPE-MISSING": {
     exit: ExitCode.Failed,
-    summary: "The pairing code doesn't grant a scope koopla.json needs.",
+    summary:
+      "The pairing code or token doesn't grant a scope the command needs.",
   },
   "E-VERSION-CONFLICT": {
     exit: ExitCode.Failed,
@@ -144,6 +145,20 @@ export const errorCodes = {
     summary:
       "The hub's audit log has entries that were changed, rewritten or removed.",
   },
+  "E-TOKEN-MISSING": {
+    exit: ExitCode.Failed,
+    summary:
+      "Neither KOOPLA_TOKEN nor .env.local holds a token, so the hub can't check this app.",
+  },
+  "E-TOKEN-INVALID": {
+    exit: ExitCode.Failed,
+    summary:
+      "KOOPLA_TOKEN isn't an app or CI token, or the hub doesn't accept it.",
+  },
+  "E-TOKEN-OTHER-APP": {
+    exit: ExitCode.Failed,
+    summary: "KOOPLA_TOKEN belongs to another app than koopla.json's.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -180,6 +195,10 @@ export const warningCodes = {
   "W-RULES-UNCOMMITTED": {
     summary:
       "The rules folder has uncommitted changes, so the hub would run rules that aren't in git.",
+  },
+  "W-MAJOR-VERSION-NEEDED": {
+    summary:
+      "A breaking change that no rule uses still needs a new major version, because other callers may rely on it.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

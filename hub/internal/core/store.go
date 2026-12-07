@@ -164,7 +164,7 @@ type ReadTx interface {
 	// was compared with and the report, or no Against when it never
 	// changed version. It returns a *domain.NotFoundError for an app the
 	// hub doesn't have.
-	AppCheck(ctx context.Context, app domain.AppID) (domain.ContractCheck, error)
+	AppCheck(ctx context.Context, app domain.AppID) (domain.AppCheck, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -254,7 +254,7 @@ type Tx interface {
 	//
 	// PutAppCheck stores the check of the app's current version, which
 	// must be check.Version.
-	PutAppCheck(ctx context.Context, check domain.ContractCheck) error
+	PutAppCheck(ctx context.Context, check domain.AppCheck) error
 	// PutRulePause inserts the pause or replaces the rule's one at its
 	// app. It doesn't move deliveries: HoldDeliveries does.
 	PutRulePause(ctx context.Context, p domain.RulePause) error

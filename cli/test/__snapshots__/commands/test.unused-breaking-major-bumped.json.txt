@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "app": "budget",
+  "version": "4.0.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "new",
+  "next_version": null,
+  "rules": {
+    "using": 2,
+    "affected": []
+  },
+  "findings": [
+    {
+      "code": "field_removed",
+      "effect": "breaking",
+      "at": "/actions/add_row/output",
+      "path": [
+        "currency"
+      ],
+      "reason": "removed",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 29,
+        "column": 7
+      }
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

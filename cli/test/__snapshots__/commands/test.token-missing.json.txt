@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-TOKEN-MISSING",
+    "message": "No token to check budget with",
+    "why": "test sends koopla.json to the hub with this app's token or its CI token. Set KOOPLA_TOKEN in the environment or in .env.local.",
+    "try": [
+      {
+        "label": "on your laptop, pair this app",
+        "command": "koopla pair"
+      },
+      {
+        "label": "in CI, store a CI token as the secret KOOPLA_TOKEN",
+        "command": "https://koopla.dev/docs/contracts"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/token-missing"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

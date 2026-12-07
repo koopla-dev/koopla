@@ -1,0 +1,20 @@
+200 OK
+Content-Type: application/json
+
+{
+  "app": "ledger",
+  "version": "3.0.2",
+  "hub": {
+    "name": "hub.local"
+  },
+  "live": null,
+  "publish": "new",
+  "nextVersion": null,
+  "using": 0,
+  "report": {
+    "breaking": false,
+    "affected": [],
+    "findings": []
+  },
+  "rules": []
+}

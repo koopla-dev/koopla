@@ -200,6 +200,19 @@ func TestNewCodeCreatedAuditEntry(t *testing.T) {
 	})
 }
 
+func TestNewCICreatedAuditEntry(t *testing.T) {
+	t.Parallel()
+	token := domain.Token{
+		ID: "tok_5be27a10c9d3e865", Kind: domain.TokenCI, App: "budget", Prefix: "kpl_ci_55f1", Hash: "secret",
+		Scopes: domain.CIScopes(), CreatedAt: auditAt,
+	}
+	e, err := domain.NewCICreatedAuditEntry(auditID, operator, token)
+	checkEntry(t, "ci", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"budget"},
+		Action: domain.AuditTokenCICreated, Detail: `{"app":"budget","token":"tok_5be27a10c9d3e865","prefix":"kpl_ci_55f1"}`,
+	})
+}
+
 func TestNewTokenRevokedAuditEntry(t *testing.T) {
 	t.Parallel()
 	token := domain.Token{ID: "tok_5be27a10c9d3e865", Kind: domain.TokenApp, App: "shop", Prefix: "kpl_live_3f9a", Hash: "secret"}

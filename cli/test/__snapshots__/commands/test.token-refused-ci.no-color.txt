@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error The hub at http://localhost:7400 doesn't accept this token
+      why: It may have been revoked. KOOPLA_TOKEN comes from the environment.
+      try: create a new CI token for budget and update the secret: https://koopla.dev/docs/contracts
+      code: E-TOKEN-INVALID  docs: https://koopla.dev/docs/errors/token-invalid
+
+[exit 1]

@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}No koopla.json in this folder{/}
+    {d}test checks this app's koopla.json, so it runs in the app's root.{/}
+
+    {w}Try{/}
+    {d}·{/} describe this app first: {g}npx koopla init{/}
+    {d}·{/} in CI, set the step's working-directory to the app's folder
+
+  {d}E-MANIFEST-MISSING · koopla.dev/docs/errors/manifest-missing{/}
+
+[exit 1]

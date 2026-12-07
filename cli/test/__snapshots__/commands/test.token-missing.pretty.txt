@@ -1,0 +1,13 @@
+
+  {r}✕{/} {w}No token to check budget with{/}
+    {d}test sends koopla.json to the hub with this app's token or its CI token. Set{/}
+    {d}KOOPLA_TOKEN in the environment or in .env.local.{/}
+
+    {w}Try{/}
+    {d}·{/} on your laptop, pair this app: {g}npx koopla pair{/}
+    {d}·{/} in CI, store a CI token as the secret KOOPLA_TOKEN:
+      {b}koopla.dev/docs/contracts{/}
+
+  {d}E-TOKEN-MISSING · koopla.dev/docs/errors/token-missing{/}
+
+[exit 1]

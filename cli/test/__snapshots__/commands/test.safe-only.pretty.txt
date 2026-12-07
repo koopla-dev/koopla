@@ -1,0 +1,15 @@
+
+  {w}budget@3.1.0{/} {d}against hub.local · 2 rules use this app{/}
+
+{g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+
+  {g}✓{/} add_row       input   {d}1 safe change{/}
+  {g}✓{/} add_row       output  {d}matches{/}
+  {g}✓{/} export_csv    action  {d}added{/}
+  {g}✓{/} sync_row      input   {d}matches{/}
+  {g}✓{/} sync_row      output  {d}2 safe additions{/}
+
+{g}✓{/} {g}No breaking changes{/}{d} · 5 passed · 0.6s{/}
+{d}exit code 0 · koopla.dev/docs/contracts{/}
+
+[exit 0]

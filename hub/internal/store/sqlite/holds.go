@@ -96,7 +96,7 @@ func (r readTx) RulePins(ctx context.Context) ([]domain.RulePin, error) {
 	return out, nil
 }
 
-func (r readTx) AppCheck(ctx context.Context, app domain.AppID) (domain.ContractCheck, error) {
+func (r readTx) AppCheck(ctx context.Context, app domain.AppID) (domain.AppCheck, error) {
 	var (
 		current         string
 		against, report sql.NullString
@@ -105,28 +105,28 @@ func (r readTx) AppCheck(ctx context.Context, app domain.AppID) (domain.Contract
 		`SELECT current_version, check_against, check_report FROM apps WHERE app = ?`, string(app),
 	).Scan(&current, &against, &report)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.ContractCheck{}, &domain.NotFoundError{App: app}
+		return domain.AppCheck{}, &domain.NotFoundError{App: app}
 	}
 	if err != nil {
-		return domain.ContractCheck{}, fmt.Errorf("sqlite: check of %s: %w", app, err)
+		return domain.AppCheck{}, fmt.Errorf("sqlite: check of %s: %w", app, err)
 	}
-	out := domain.ContractCheck{App: app}
+	out := domain.AppCheck{App: app}
 	if out.Version, err = domain.ParseVersion(current); err != nil {
-		return domain.ContractCheck{}, fmt.Errorf("sqlite: check of %s: %w", app, err)
+		return domain.AppCheck{}, fmt.Errorf("sqlite: check of %s: %w", app, err)
 	}
 	if !against.Valid {
 		return out, nil
 	}
 	if out.Against, err = domain.ParseVersion(against.String); err != nil {
-		return domain.ContractCheck{}, fmt.Errorf("sqlite: check of %s: %w", app, err)
+		return domain.AppCheck{}, fmt.Errorf("sqlite: check of %s: %w", app, err)
 	}
 	if out.Report.Findings, err = decodeFindings(report.String); err != nil {
-		return domain.ContractCheck{}, fmt.Errorf("sqlite: check of %s: %w", app, err)
+		return domain.AppCheck{}, fmt.Errorf("sqlite: check of %s: %w", app, err)
 	}
 	return out, nil
 }
 
-func (w writeTx) PutAppCheck(ctx context.Context, check domain.ContractCheck) error {
+func (w writeTx) PutAppCheck(ctx context.Context, check domain.AppCheck) error {
 	var against, report sql.NullString
 	if check.Checked() {
 		text, err := encodeFindings(check.Report.Findings)

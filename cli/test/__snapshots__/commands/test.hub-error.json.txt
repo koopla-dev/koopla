@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-ERROR",
+    "message": "The hub couldn't check koopla.json",
+    "why": "The store is read-only. (internal)",
+    "try": [
+      {
+        "label": "run it again",
+        "command": "koopla test"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-error",
+    "problem": {
+      "code": "internal",
+      "detail": "The store is read-only."
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]
