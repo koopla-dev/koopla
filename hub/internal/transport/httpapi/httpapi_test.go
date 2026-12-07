@@ -286,8 +286,10 @@ type env struct {
 	// rulesStore is the store Rules uses, so a test can change the store
 	// during an apply.
 	rulesStore *hookStore
-	// store is the hub's store, for tests that seed it directly.
+	// store is the hub's store, for tests that seed it directly, and path
+	// its SQLite file, for tests that change it as an outsider would.
 	store *sqlite.Store
+	path  string
 }
 
 func newEnv(t *testing.T) *env {
@@ -299,7 +301,8 @@ func newEnv(t *testing.T) *env {
 // reads.
 func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	t.Helper()
-	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	path := filepath.Join(t.TempDir(), "hub.db")
+	store, err := sqlite.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,6 +334,8 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		Rules:     core.NewRules(rulesStore, feed, c.Now, streamRandom(2)),
 		Traffic:   core.NewTraffic(store, c.Now),
 		EventLog:  core.NewEventLog(store, c.Now),
+		Audit:     core.NewAudit(store, feed, c.Now, streamRandom(3)),
+		Now:       c.Now,
 		Feed:      feed,
 		Monitor:   monitor,
 		Name:      "hub.local",
@@ -340,7 +345,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	})
 	return &env{
 		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor, activity: activity,
-		rulesStore: rulesStore, store: store,
+		rulesStore: rulesStore, store: store, path: path,
 	}
 }
 

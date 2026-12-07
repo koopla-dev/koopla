@@ -1,0 +1,35 @@
+200 OK
+Content-Type: application/json
+
+{
+  "entries": [
+    {
+      "seq": 4,
+      "id": "aud_01M95Z5N5K6KXNS0JXWZ54NTKE",
+      "at": "2026-12-06T15:22:15.091Z",
+      "actor": "operator",
+      "token": "tok_7c9fa136d4413fa6",
+      "app": null,
+      "apps": [
+        "invoicer",
+        "shop"
+      ],
+      "action": "rule.applied",
+      "kind": "rule",
+      "detail": {
+        "revision": 1,
+        "basedOn": 0,
+        "commit": "main@4f2a91c",
+        "added": [
+          "invoice-on-order"
+        ],
+        "changed": [],
+        "removed": [],
+        "unchanged": 0
+      },
+      "prev": "01d224980fe526444a22592905feab92c29ef1855363af494eed55a7e48cbfad",
+      "hash": "43248d0c46cb1f4b4ef7778b5e29bac866c1d45f82f5f9ee4044b0807ed8b3c6"
+    }
+  ],
+  "next": null
+}

@@ -1,0 +1,2 @@
+# The CSV export ends lines with CRLF (RFC 4180); keep its golden byte for byte.
+*.csv.golden -text

@@ -1,0 +1,24 @@
+200 OK
+Content-Type: application/json
+
+{
+  "entries": [
+    {
+      "seq": 2,
+      "id": "aud_01M95Z1ZZKCKPRDE89TV850AV4",
+      "at": "2026-12-06T15:20:15.091Z",
+      "actor": "operator",
+      "token": "tok_7c9fa136d4413fa6",
+      "app": null,
+      "apps": [
+        "shop"
+      ],
+      "action": "contract.published",
+      "kind": "contract",
+      "detail": null,
+      "prev": "51101478aeac293e823091b64f4341a7e2d25cea2c94ff57a590cc2db8661f3f",
+      "hash": "5d47a8b26387a51759c58d5c2467f3106ed36f7847f00531e7d6b1fc05aef1c9"
+    }
+  ],
+  "next": 2
+}

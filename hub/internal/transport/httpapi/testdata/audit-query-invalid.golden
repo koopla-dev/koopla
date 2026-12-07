@@ -1,0 +1,32 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/query-invalid",
+  "title": "The query is invalid",
+  "status": 400,
+  "detail": "The query has 4 problems. Each parameter is given once, with a value hub-api.schema.json allows.",
+  "code": "query_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/actor",
+      "message": "'member' does not match pattern '^(operator|app|hub)(,(operator|app|hub))*$'"
+    },
+    {
+      "code": "schema",
+      "at": "/before",
+      "message": "minimum: got 0, want 1"
+    },
+    {
+      "code": "schema",
+      "at": "/kind",
+      "message": "'Rule' does not match pattern '^[a-z][a-z_]*(,[a-z][a-z_]*)*$'"
+    },
+    {
+      "code": "schema",
+      "at": "/limit",
+      "message": "minimum: got 0, want 1"
+    }
+  ]
+}
