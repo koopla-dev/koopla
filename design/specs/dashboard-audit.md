@@ -54,7 +54,7 @@ As on the board, one row per entry: padding `12 0` inside the card's `0 16`, a 1
 | **The Details box** | `margin-top: 10`, padding `10 12`, radius `9`, `bg.canvas`, 1px `border.row`, mono 12px, line height 1.75. One line per fact: the key in `text.subtle` with `min-width: 110px`, the value in `text.secondary` unless §3 says otherwise, `white-space: pre-wrap` and `overflow-wrap: anywhere` |
 
 - **Who** (ADR-0019 §11): "Operator" for the operator, "Hub" for the hub, and the **app id** for an app. ADR §11 says "its manifest's name", but spec 0.1's manifest has no display name, so the page shows ids as Events and Settings do. An app that has since gone still shows its id.
-- **Opening** Details doesn't move focus. Open entries stay open across refetches and live updates, keyed by `id`, and close when the filters change.
+- **Opening** Details doesn't move focus. Open entries stay open across refetches and live updates, keyed by `id`. When the entry's own tag or app button sets a filter, its Details stay open and the old list stays on screen, marked `aria-busy`, until the new page arrives, so focus stays on the button. Other filter changes close them.
 - **Exact id search:** when `q` is exactly an entry's `id` and the page has that one entry, its Details start open. That is where `koopla audit verify`'s link lands (§9).
 - No hover background. The board has none, and a row isn't a control.
 
@@ -239,7 +239,7 @@ The board's card: padding `18`, gap `14`. The `h2` "Stream to a webhook" at 14px
 ### The switch
 
 - **`role="switch"` with `aria-checked`,** named "Stream audit entries to a webhook", as the board names it. The board's `aria-pressed` reads as a toggle button, and a switch says on or off.
-- **Style,** as on the board: 38×22, radius `pill`. Off: `bg.toggle-off` track, `text.subtle` knob. On: `accent.default` track, `bg.canvas` knob shifted 16px. `transform .3s cubic-bezier(.3,1.4,.5,1)`, off under reduced motion. A 24×24 hit area at least.
+- **Style,** as on the board: 38×22, radius `pill`. Off: `bg.toggle-off` track, `text.subtle` knob. On: `accent.default` track, `text.on-accent` knob shifted 16px: the board's #0A0B0D in both themes, because `bg.canvas` is near white in the light theme and vanishes on lime. Off adds a 1px `border.hover` ring, since the off track is under 3:1 against `bg.surface`. `transform .3s cubic-bezier(.3,1.4,.5,1)`, off under reduced motion. A 24×24 hit area at least.
 - While a save is in flight the switch is `aria-disabled` and doesn't move twice.
 
 ### Turning it on and off
@@ -403,23 +403,26 @@ On stderr, as the kit's error block with one group per break (OUTPUT.md §5):
 - **Exit 1.** Nothing goes to stdout.
 - **Catalogue summary** for `codes.ts`: "The hub's audit log has entries that were changed, rewritten or removed."
 
-**Plain:**
+**Plain** uses the kit's group layout (OUTPUT.md §5), with the same words and local times as pretty:
 
 ```text
 error The audit log on hub.local is broken in 3 places
       why: 1204 entries checked. Something changed the hub's database outside the hub.
-      - entry #42 aud_01KBXC3M8N9P0Q1R2S3T4V5W6X
-        changed after it was written, 2026-12-07T10:12:03.114Z, rule.applied
-      - entry #58 aud_01KBXD9T2V4W6Y8Z0A1B2C3D4E
-        the entry before it was rewritten, hash included, 2026-12-07T10:31:47.208Z, token.revoked
-      - entry #97 aud_01KBXF0G2H4J6K8M0N2P4Q6R8S
-        entries #95-#96 are missing, 2026-12-07T10:58:11.530Z, contract.published
+      - Entry #42  aud_01KBXC3M8N9P0Q1R2S3T4V5W6X
+        - changed after it was written
+        - 2026-12-07 10:12:03 · rule.applied
+      - Entry #58  aud_01KBXD9T2V4W6Y8Z0A1B2C3D4E
+        - the entry before it was rewritten, hash included
+        - 2026-12-07 10:31:47 · token.revoked
+      - Entry #97  aud_01KBXF0G2H4J6K8M0N2P4Q6R8S
+        - entries #95–#96 are missing
+        - 2026-12-07 10:58:11 · contract.published
       try: see the first one: http://localhost:7400/audit?q=aud_01KBXC3M8N9P0Q1R2S3T4V5W6X
       try: compare with a copy kept outside the hub: your webhook's log, or a CSV export
       code: E-AUDIT-CHAIN-BROKEN  docs: https://koopla.dev/docs/errors/audit-chain-broken
 ```
 
-Plain uses the stored UTC time, so logs from different machines compare, and `-` for the range.
+JSON keeps the stored UTC times.
 
 **JSON** (stdout), the same `Result` for intact and broken, as ADR-0019 §5 says, with the kit's fields:
 
@@ -498,7 +501,7 @@ The `hash` values are full in real output and shortened here, and the sample lea
   - `bg.canvas` on `text.primary`, the pressed chip
 - **Non-text contrast (1.4.11):** the bar's Hub segment (`text.hint`) and the switch's off track against `bg.surface`. Measure both in the light theme. If either is under 3:1, use `text.subtle` for the segment and its swatch, and give the off track a 1px `border.hover` edge, and name it in the PR.
 - **Colour never carries meaning alone:** a danger tag's entry says why in its sentence, and the failing webhook says "Can't deliver" in words beside its dot.
-- **Targets:** chips, tags, filter chips, text buttons and the switch are at least 24×24.
+- **Targets:** chips, filter chips, text buttons in Details and the webhook card, and the switch are at least 24×24. **An entry's tag and its Details button keep the board's height** (the tag is about 19px), so the rows keep the board's pitch. They pass WCAG 2.2's 2.5.8 by its spacing exception: each sits 10px from the other and a whole row from the next entry's, and 2.1 AA sets no target size.
 - **Motion:** under `prefers-reduced-motion`, `rise`, `beat` and the switch's slide are off. Final states always show.
 - **axe** passes in both themes for every state in §8 and each webhook state.
 
