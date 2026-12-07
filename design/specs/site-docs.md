@@ -80,17 +80,17 @@ One renderer draws every code block, in Markdown and in `CodeBlock` (ADR §3). E
 
 These are the board's values, for every Markdown page:
 
-| Element                                         | Style                                                                                                         |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Paragraph                                       | 16px, line-height `170`, `text.muted`, margin-top `12` after a heading and `14` after a block                 |
-| Lead (`description` front matter, under the h1) | 18px, line-height `160`, `text.muted`, margin-top `16`                                                        |
-| h2                                              | 24px semibold, letter-spacing `-20`, margin-top `48` (`56` for the last section, as "Next steps")             |
-| h3                                              | 18px semibold, letter-spacing `-10`, margin-top `32`                                                          |
-| Inline code                                     | Geist Mono, same size as the text around it, `text.primary`, no fill                                          |
-| Link in text                                    | `accent.default`, underlined, `accent.hover` on hover. Underlined so it never relies on colour (WCAG 1.4.1)   |
-| Lists                                           | 16px, line-height `170`, `text.muted`, markers `text.subtle`, gap `6`                                         |
-| Tables                                          | The Spec board's field table (§3.3)                                                                           |
-| Headings' anchors                               | `scroll-margin-top` is the header's height plus `16`, so a linked heading never hides under the sticky header |
+| Element                                         | Style                                                                                                                                                                                   |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paragraph                                       | 16px, line-height `170`, `text.muted`, margin-top `12` after a heading and `14` after a block                                                                                           |
+| Lead (`description` front matter, under the h1) | 18px, line-height `160`, `text.muted`, margin-top `16`                                                                                                                                  |
+| h2                                              | 24px semibold, letter-spacing `-20`, margin-top `48` (`56` for the last section, as "Next steps")                                                                                       |
+| h3                                              | 18px semibold, letter-spacing `-10`, margin-top `32`                                                                                                                                    |
+| Inline code                                     | Geist Mono, same size as the text around it, `text.primary`, no fill                                                                                                                    |
+| Link in text                                    | `accent.default`, underlined, `accent.hover` on hover. Underlined so it never relies on colour (WCAG 1.4.1)                                                                             |
+| Lists                                           | 16px, line-height `170`, `text.muted`, markers `text.subtle`, gap `6`                                                                                                                   |
+| Tables                                          | The Spec board's field table (§3.3)                                                                                                                                                     |
+| Headings' anchors                               | `scroll-padding-top` on `html` is the header's height plus `16`, so a linked heading never hides under the sticky header. Use only this one: a `scroll-margin-top` as well adds the two |
 
 Strong text is `text.primary` semibold. Nothing truncates in prose: long words and URLs wrap with `overflow-wrap: anywhere` in paragraphs, list items and table cells.
 
@@ -164,7 +164,7 @@ At 760px and below the nav is a `<details>` between the header and the breadcrum
 - `<nav aria-label="On this page">` in an `<aside>`, sticky at top 80px, padding `32` `0`, 13px. Title "ON THIS PAGE" as the sidebar's group titles, margin-bottom `10`.
 - It lists the page's h2s, and its h3s indented by a further `12`. A page with more than 16 entries lists only its h2s.
 - Items: padding `5` `12`, a 2px left edge on a 1px `border.default` line, `text.subtle`. Hover: `text.primary`.
-- **The current section** (`toc.ts`) has the edge in `accent.default`, `text.primary` and `aria-current="location"`. It is the last heading whose top has passed 96px below the viewport top. At the bottom of the page it is the last heading. Clicking an item makes it current at once.
+- **The current section** (`toc.ts`) has the edge in `accent.default`, `text.primary` and `aria-current="location"`. It is the last heading whose top has passed 96px below the viewport top. Before any heading has passed that line, at the top of the page, it is the first entry, as both boards show. At the bottom of the page it is the last heading. Anchors use one offset, `scroll-padding-top` on `html` (§1.3), so a linked heading lands above the 96px line and is marked current. Clicking an item makes it current at once.
 - If the list is taller than the viewport, it scrolls inside its own box (`max-height: calc(100dvh - 80px)`), and the current item is scrolled into view (`block: "nearest"`).
 - **A page with no h2** shows no "On this page" at all. The column stays, so the article doesn't change width from page to page.
 - **Without JS** it is a plain list of links with no current item.
@@ -446,7 +446,7 @@ There is one version today. This is how the page behaves once there are two:
 - **h2:** the name, Geist Mono 20px semibold. On the same line, pushed right: the pointer `#/$defs/<name>` in Geist Mono 12px `text.subtle`, then "Copy link", a text button in 12px `text.subtle` that copies the absolute URL with the fragment (§1.2's states; accessible name "Copy link to <name>").
 - **Description:** the `description`, 15px `text.muted`, line-height `165`, as plain text. When there is none, nothing shows: no placeholder.
 - **Used by:** 13px, "Used by" in `text.subtle`, then links to each definition (or "Root") that `$ref`s this one, comma-separated, in file order. From another schema: "rule.schema.json › mapping". A definition nobody references shows no line.
-- **The JSON:** a code block (§1.2), label "JSON", the definition's value pretty-printed with two spaces. Every `$ref` value is a link: `accent.default`, underlined on hover and focus. A local `$ref` goes to the anchor on this page; one into another schema goes to that schema's page and anchor. Copy copies the definition's JSON.
+- **The JSON:** a code block (§1.2), label "JSON", the definition's value pretty-printed with two spaces. Every `$ref` value is a link: `accent.default`, always underlined (1px, offset 2px), because the strings around it are `accent.fg` too and colour alone can't tell them apart. A local `$ref` goes to the anchor on this page; one into another schema goes to that schema's page and anchor. Copy copies the definition's JSON.
 - **The current definition:** when the fragment targets a section (`:target`), its h2 gets a 2px `accent.default` left edge with padding-left `12`. No animation.
 
 ### 5.4 Root
@@ -632,14 +632,14 @@ Pagefind through `search.ts`, loaded on first open (ADR §7). It looks like the 
 ```
 
 - **The dialog:** width `min(640px, 100vw - 32px)` (`--width-search` in theme.css), max height 70dvh, 12dvh from the top, `bg.raised`, 1px `border.control`, radius `14`, `shadow.popover`, no padding. The backdrop: `base.black/66`.
-- **The input row:** height 52px, padding `0` `16`, gap `10`, 1px `border.divider` below. The icon 16px `text.subtle`. The input: 16px (no zoom on iOS), `text.primary`, no border of its own, and the standard focus ring with offset `-2` so it draws inside the row. Placeholder "Search docs, spec and changelog" in `text.subtle` (4.9:1). "Esc" is a `<button>` styled as the trigger's `<kbd>`, accessible name "Close search".
+- **The input row:** height 52px, padding `0` `16`, gap `10`, 1px `border.divider` below. The icon 16px `text.subtle`. The input: 16px (no zoom on iOS), `text.primary`, no border of its own, and the standard focus ring with offset `-2` so it draws inside the row, and padding `0` `8` so the text never touches the ring. Placeholder "Search docs, spec and changelog" in `text.subtle` (4.9:1). "Esc" is a `<button>` styled as the trigger's `<kbd>`, accessible name "Close search (Esc)": it contains the visible word, as WCAG 2.5.3 asks.
 - **The results:** a scrolling `role="listbox"`, padding `8`.
   - **A group label** for each section that has results, in order Docs, Spec, Changelog (Pagefind's `data-pagefind-filter`, ADR §7): Geist Mono 11px, letter-spacing `60`, uppercase, `text.subtle`, padding `10` `12` `6`. Each group is `role="group"` with `aria-labelledby` its label. CLI and error pages are in Docs.
   - **An option**, `role="option"`: padding `10` `12`, radius `8`. Line 1: the page title, 14px medium `text.primary`. Line 2: where it is, 12.5px `text.muted`: "Errors › What to try", the page's group or section and then the heading the hit is under. Line 3: the excerpt, 13px `text.muted`, line-height `150`, two lines at most (`line-clamp: 2`). Pagefind's `<mark>`s are `accent.fg` with no fill.
   - **The active option:** `bg.hover` and a 2px `accent.default` left edge, `aria-selected="true"`. The pointer moving over an option makes it active.
   - **Per page:** the page's best hit is one option; up to 2 more of its headings follow as smaller options (line 1 only, `text.secondary`, indented `12`). At most 20 options in all, ranked as Pagefind ranks them within each group.
 - **The footer:** padding `8` `12`, 1px `border.divider` above, 12px `text.subtle`: the keys as `<kbd>`s ("↑↓ move", "↵ open", "esc close") on the left, `aria-hidden` because the dialog's description says the same; the count on the right ("7 results", "20 of 43 results. Add a word to narrow them.").
-- **At 760px and below:** the dialog fills the screen (inset `0`, radius `0`, max height 100dvh), the Esc button becomes a text button "Cancel" in 14px `text.muted`, and the key hints are not shown.
+- **At 760px and below:** the dialog fills the screen (inset `0`, radius `0`, max height 100dvh), the Esc button becomes a text button "Cancel" in 14px `text.muted`, whose accessible name is its text with no `aria-label`, and the key hints are not shown.
 
 ### 7.4 Keyboard and screen readers
 
@@ -821,7 +821,7 @@ Lighthouse's accessibility audit (axe) must score 95 on the four URLs, and 100 i
 - **Landmarks:** `header`, `nav` (Site, Docs or Contents, Breadcrumb, On this page), `main#content`. Each `nav` has a distinct label.
 - **Headings:** one h1. Steps, sections, releases and definitions are h2s; groups, sub-sections and the breaking box are h3s. No level is skipped.
 - **Keyboard:** everything works with the keyboard alone, in reading order: skip link, header, sidebar, article, "On this page". The only shortcuts are ⌘K, Ctrl+K and `/` (§7.2); `/` never fires in a field (WCAG 2.1.4).
-- **Focus** is always visible (the rules at the top of this spec), and never hidden under the sticky header: every focusable element and target heading has `scroll-margin-top` (§1.3) and `scroll-padding-top` is set on `html`.
+- **Focus** is always visible (the rules at the top of this spec), and never hidden under the sticky header: `scroll-padding-top` on `html` keeps every focused element and target heading clear of it (§1.3).
 - **Names:** every icon-only control has a name (§1.1, §7.1). Copy's name starts with "Copy" (2.5.3). Links named the same go to the same place.
 - **Status messages** (4.1.3): Copy, filters and search results are announced through polite live regions, and never move focus.
 - **Colour** never carries meaning alone: breaking, keywords, current items, kinds and callouts all have words (1.4.1). Every text pair in §14 passes 4.5:1, and the field and focus-ring boundaries pass 3:1 (1.4.11).
