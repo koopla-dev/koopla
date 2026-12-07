@@ -284,14 +284,15 @@ A change is breaking when a call or an event that worked with the previous versi
 
 - **Only actions, events and the schemas they use are compared.** A change in a shared schema is a change at every action and event that references it. Renaming a field removes it and adds another. Annotations are not compared: `title`, `description`, `examples`, `default`, `deprecated`, `readOnly`, `writeOnly`, `$comment`, `format` ([§5](#5-schemas)) and the `content` keywords.
 - **Narrow and widen** compare the values a field allows: its `type` (an `integer` is a `number`), its `const` or `enum` values, and its bounds (`minimum` with `exclusiveMinimum`, `maximum` with `exclusiveMaximum`, `minLength`, `maxLength`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `uniqueItems` and `additionalProperties: false`). A change that is neither, such as `string` to `integer`, a mixed change of bounds, or a new `pattern` or `multipleOf`, is breaking.
-- **Other keywords are compared whole,** such as `anyOf`, `oneOf`, `not`, `if` and `patternProperties`: any change to them is breaking. So is any change deeper than 8 levels.
+- **Other keywords are compared whole,** such as `anyOf`, `oneOf`, `not`, `if` and `patternProperties`: any change to them is breaking. So is any change deeper than 8 levels, and a change too large to compare node by node.
+- **A recursive schema's change is reported once,** at the shortest path that reaches it, not again through each loop.
 
 ### Which rules a change affects
 
 A rule uses an app when its `on` or its `call` names it. Of that app, it uses:
 
 - the event in its `on` and the action in its `call`
-- every field of the event's payload that its map reads, as [§9](#checking-a-rule) step 4 finds them, the fields that contain it and the fields inside it. A map that may read input it doesn't name, such as `$keys($)` or `$string($)`, reads the whole payload.
+- every field of the event's payload that its map reads, as [§9](#checking-a-rule) step 4 finds them, the fields that contain it and the fields inside it. A map that may read input it doesn't name, such as `$keys($)` or `$string($)`, reads the whole payload. In a recursive schema, a field read through a loop, such as `children.children.name`, is also the field it loops back to, `name`.
 - every input field its map sets, the fields inside it, and the input's root
 - whether the input's top-level fields are required: a newly required input field is used by every rule that calls the action
 

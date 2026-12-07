@@ -34,13 +34,20 @@ func Compare(before, after *validate.CheckedManifest, rules []Rule) (Report, err
 		return Report{}, fmt.Errorf("%w: %q and %q", ErrDifferentApps, app, afterApp)
 	}
 
-	found := &findings{}
-	compareMembers(found, b, a, "actions", []string{"input", "output"})
-	compareMembers(found, b, a, "events", []string{"payload"})
+	c := comparison{
+		found:          &findings{},
+		meter:          &meter{left: maxNodes},
+		schemasChanged: canonical(b["schemas"]) != canonical(a["schemas"]),
+		before:         b,
+		after:          a,
+	}
+	c.members("actions", []string{"input", "output"})
+	c.members("events", []string{"payload"})
 
+	found := c.found
 	users := usersOf(app, rules)
 	for i := range found.list {
-		found.list[i].Rules = users.of(found.list[i])
+		found.list[i].Rules = users.of(found.list[i], found.loops[found.list[i].At])
 	}
 	slices.SortFunc(found.list, func(x, y Finding) int {
 		if c := strings.Compare(x.At, y.At); c != 0 {
@@ -54,11 +61,21 @@ func Compare(before, after *validate.CheckedManifest, rules []Rule) (Report, err
 	return Report{Findings: found.list}, nil
 }
 
-// compareMembers compares the actions or the events of two manifests: each
-// one removed or added, and the schemas of each one in both.
-func compareMembers(found *findings, b, a map[string]any, member string, schemas []string) {
-	bm, _ := b[member].(map[string]any)
-	am, _ := a[member].(map[string]any)
+// comparison is one Compare: the two decoded manifests, what it found, and
+// the budget all its walks share.
+type comparison struct {
+	before, after  map[string]any
+	found          *findings
+	meter          *meter
+	schemasChanged bool
+}
+
+// members compares the actions or the events of two manifests: each one
+// removed or added, and the schemas of each one in both.
+func (c comparison) members(member string, schemas []string) {
+	found := c.found
+	bm, _ := c.before[member].(map[string]any)
+	am, _ := c.after[member].(map[string]any)
 	removed, added := CodeActionRemoved, CodeActionAdded
 	if member == "events" {
 		removed, added = CodeEventRemoved, CodeEventAdded
@@ -77,8 +94,12 @@ func compareMembers(found *findings, b, a map[string]any, member string, schemas
 			if schema == "input" {
 				e = accepts
 			}
-			w := walk{before: flattener{doc: b}, after: flattener{doc: a}, at: jsonpointer.New(member, name, schema), end: e, found: found}
-			w.compare([]any{bd[schema]}, []any{ad[schema]}, []string{}, 0)
+			w := walk{
+				before: flattener{doc: c.before, meter: c.meter}, after: flattener{doc: c.after, meter: c.meter},
+				at: jsonpointer.New(member, name, schema), end: e, found: found, meter: c.meter,
+				schemasChanged: c.schemasChanged, open: map[string][]string{},
+			}
+			w.run(bd[schema], ad[schema])
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(am)) {

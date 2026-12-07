@@ -228,3 +228,83 @@ func TestNoRules(t *testing.T) {
 		t.Errorf("Rules = %#v, want empty", r.Findings[0].Rules)
 	}
 }
+
+// TestRulesReadThroughALoop: a change in a recursive schema is reported
+// once, and a rule that reads it through the recursion still uses it
+// (ADR-0020 §5).
+func TestRulesReadThroughALoop(t *testing.T) {
+	t.Parallel()
+
+	changed := compat.Ref{App: "invoicer", Name: "category.changed"}
+	mailer := compat.Ref{App: "mailer", Name: "send"}
+	rules := []compat.Rule{
+		{ID: "grandchild", On: changed, Call: mailer, Map: compile(t, map[string]string{"x": "$.children.children.name"})},
+		{ID: "grandparent", On: changed, Call: mailer, Map: compile(t, map[string]string{"x": "$.parent.parent.name"})},
+		{ID: "children", On: changed, Call: mailer, Map: compile(t, map[string]string{"x": "$.children"})},
+		{ID: "slug", On: changed, Call: mailer, Map: compile(t, map[string]string{"x": "$.children.slug"})},
+	}
+	tests := []struct {
+		name          string
+		before, after string
+		want          string
+		uses          []string
+	}{
+		{
+			name:   "a field of every category",
+			before: category(""), after: category(`, "name2": {"type": "string"}`),
+			want: "field_added safe /events/category.changed/payload name2",
+			uses: []string{"children:x"},
+		},
+		{
+			name:   "a field read through the loop",
+			before: category(""), after: strings.Replace(category(""), `"name": {"type": "string"}`, `"name": {"type": "integer"}`, 1),
+			want: "type_changed breaking /events/category.changed/payload name",
+			uses: []string{"children:x", "grandchild:x", "grandparent:x"},
+		},
+		{
+			name:   "a field that contains what a rule reads through the loop",
+			before: category(""), after: strings.Replace(category(""), `"type": "array",`, `"type": "array", "maxItems": 9,`, 1),
+			want: "constraint_changed safe /events/category.changed/payload children",
+			uses: []string{"children:x", "grandchild:x", "slug:x"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r, err := compat.Compare(manifest(t, "invoicer", "1.0.0", tt.before), manifest(t, "invoicer", "2.0.0", tt.after), rules)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff([]string{tt.want}, summary(r)); diff != "" {
+				t.Fatalf("findings (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.uses, uses(r.Findings[0])); diff != "" {
+				t.Errorf("uses (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// TestInputSetThroughALoop: a map entry that sets a recursive field uses a
+// change to the schema it recurses into.
+func TestInputSetThroughALoop(t *testing.T) {
+	t.Parallel()
+
+	r, err := compat.Compare(
+		manifest(t, "invoicer", "1.0.0", wide(2, "")),
+		manifest(t, "invoicer", "2.0.0", wide(2, `, "z": {"type": "string"}`)),
+		[]compat.Rule{
+			{ID: "sets-p1", Call: compat.Ref{App: "invoicer", Name: "act"}, Map: compile(t, map[string]string{"p1": "$.tree"})},
+			{ID: "sets-other", Call: compat.Ref{App: "invoicer", Name: "act"}, Map: compile(t, map[string]string{"q": "$.q"})},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]string{"field_added safe /actions/act/input z"}, summary(r)); diff != "" {
+		t.Fatalf("findings (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]string{"sets-p1:p1"}, uses(r.Findings[0])); diff != "" {
+		t.Errorf("uses (-want +got):\n%s", diff)
+	}
+}

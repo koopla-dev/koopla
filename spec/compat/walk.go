@@ -12,6 +12,28 @@ import (
 // canonical JSON (ADR-0020 §3.5).
 const maxDepth = 8
 
+// maxNodes is how many schema nodes one Compare reads, so a manifest whose
+// shared schemas fan out can't make it run for long (ADR-0020 §3.5).
+const maxNodes = 20_000
+
+// meter counts the nodes one Compare has left to read.
+type meter struct {
+	left int
+	// over reports whether a node went unread: the comparison is
+	// incomplete.
+	over bool
+}
+
+// spend takes one node from the budget, and reports false when none is left.
+func (m *meter) spend() bool {
+	if m.left == 0 {
+		m.over = true
+		return false
+	}
+	m.left--
+	return true
+}
+
 // end is which way values flow at an input, an output or a payload
 // (ADR-0020 §4).
 type end int
@@ -39,11 +61,96 @@ type walk struct {
 	at            string
 	end           end
 	found         *findings
+	meter         *meter
+	// schemasChanged reports whether the manifests' shared schemas differ.
+	schemasChanged bool
+	// open holds each pair of schemas being compared on the way down, by
+	// their canonical JSON, with its path.
+	open map[string][]string
+}
+
+// run compares the schemas of the input, output or payload. When the budget
+// runs out, a change it may not have read is one breaking schema_changed at
+// the root, by §4's caution.
+//
+// Its findings so far are incomplete then, so they give way to that one.
+func (w *walk) run(before, after any) {
+	if !w.differs(before, after) {
+		return
+	}
+	start := len(w.found.list)
+	w.compare([]any{before}, []any{after}, []string{}, 0)
+	if w.meter.over {
+		w.found.drop(w.at, start)
+		w.add(CodeSchemaChanged, Breaking, []string{}, "too large to compare node by node")
+	}
+}
+
+// differs reports whether two schemas differ as written, or in a schema
+// their $refs reach. It reads each schema once, so it costs no more than
+// the manifest's size.
+func (w *walk) differs(before, after any) bool {
+	if canonical(before) != canonical(after) {
+		return true
+	}
+	if !w.schemasChanged {
+		return false
+	}
+	seen := map[string]bool{}
+	queue := refsIn(before, seen, nil)
+	for len(queue) > 0 {
+		ref := queue[0]
+		queue = queue[1:]
+		b, _ := w.before.resolve(ref)
+		a, _ := w.after.resolve(ref)
+		if canonical(b) != canonical(a) {
+			return true
+		}
+		queue = refsIn(b, seen, queue)
+	}
+	return false
+}
+
+// refsIn appends to out each $ref in v that isn't in seen, and marks it seen.
+func refsIn(v any, seen map[string]bool, out []string) []string {
+	switch v := v.(type) {
+	case map[string]any:
+		if ref, ok := v["$ref"].(string); ok && !seen[ref] {
+			seen[ref] = true
+			out = append(out, ref)
+		}
+		for _, x := range v {
+			out = refsIn(x, seen, out)
+		}
+	case []any:
+		for _, x := range v {
+			out = refsIn(x, seen, out)
+		}
+	}
+	return out
 }
 
 // compare compares the schemas at path, each flattened together, at a depth
 // of property and items steps from the root.
-func (w walk) compare(before, after []any, path []string, depth int) {
+//
+// A pair of schemas already being compared further up is a loop through a
+// recursive $ref: its findings are reported there, so the walk stops and
+// records the loop for the rules that read through it (ADR-0020 §3.5, §5).
+func (w *walk) compare(before, after []any, path []string, depth int) {
+	cb, ca := canonical(before), canonical(after)
+	if cb == ca && !w.schemasChanged {
+		return // the same schemas, and every $ref in them names the same
+	}
+	key := cb + "\x00" + ca
+	if from, ok := w.open[key]; ok {
+		if len(from) < len(path) {
+			w.found.loop(w.at, path, from)
+		}
+		return
+	}
+	if !w.meter.spend() {
+		return
+	}
 	if depth > maxDepth {
 		// $refs stay unresolved, so a recursive schema ends here.
 		if canonical(before) != canonical(after) {
@@ -51,6 +158,8 @@ func (w walk) compare(before, after []any, path []string, depth int) {
 		}
 		return
 	}
+	w.open[key] = path
+	defer delete(w.open, key)
 	b, a := w.before.flatten(before), w.after.flatten(after)
 
 	if b.types != a.types {
@@ -73,7 +182,7 @@ func (w walk) compare(before, after []any, path []string, depth int) {
 
 // properties compares the properties of two nodes: removed, added, required
 // or not, and each one declared on both sides.
-func (w walk) properties(b, a node, path []string, depth int) {
+func (w *walk) properties(b, a node, path []string, depth int) {
 	names := slices.Sorted(maps.Keys(b.properties))
 	for name := range a.properties {
 		if _, ok := b.properties[name]; !ok {
@@ -117,7 +226,7 @@ func (w walk) properties(b, a node, path []string, depth int) {
 	}
 }
 
-func (w walk) add(code Code, effect Effect, path []string, reason string) {
+func (w *walk) add(code Code, effect Effect, path []string, reason string) {
 	w.found.add(Finding{Code: code, Effect: effect, At: w.at, Path: slices.Clone(path), Reason: reason})
 }
 
@@ -206,10 +315,39 @@ func wholeDiff(b, a map[string][]string) []string {
 type findings struct {
 	list  []Finding
 	index map[string]int
+	// loops are where each walk stopped at a recursive $ref, by at.
+	loops map[string][]loop
+}
+
+// loop says that the schema at from is the schema at to, a shorter path:
+// what lies under from is what lies under to.
+type loop struct{ from, to []string }
+
+// drop removes the findings of at from the start-th on, and the loops of at.
+// A walk adds the findings of its at only, so they are the last ones.
+func (fs *findings) drop(at string, start int) {
+	for _, f := range fs.list[start:] {
+		delete(fs.index, findingKey(f))
+	}
+	fs.list = fs.list[:start]
+	delete(fs.loops, at)
+}
+
+func (fs *findings) loop(at string, from, to []string) {
+	l := loop{from: slices.Clone(from), to: slices.Clone(to)}
+	if slices.ContainsFunc(fs.loops[at], func(m loop) bool {
+		return slices.Equal(m.from, l.from) && slices.Equal(m.to, l.to)
+	}) {
+		return
+	}
+	if fs.loops == nil {
+		fs.loops = map[string][]loop{}
+	}
+	fs.loops[at] = append(fs.loops[at], l)
 }
 
 func (fs *findings) add(f Finding) {
-	key := fmt.Sprintf("%s\x00%q\x00%s", f.At, f.Path, f.Code)
+	key := findingKey(f)
 	if i, ok := fs.index[key]; ok {
 		prev := &fs.list[i]
 		prev.Reason += "; " + f.Reason
@@ -224,3 +362,6 @@ func (fs *findings) add(f Finding) {
 	fs.index[key] = len(fs.list)
 	fs.list = append(fs.list, f)
 }
+
+// findingKey is what at most one finding has: its at, path and code.
+func findingKey(f Finding) string { return fmt.Sprintf("%s\x00%q\x00%s", f.At, f.Path, f.Code) }

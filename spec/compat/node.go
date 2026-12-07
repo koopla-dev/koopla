@@ -40,7 +40,8 @@ var wholeKeywords = []string{
 
 // flattener flattens the schemas of one manifest.
 type flattener struct {
-	doc any // the decoded manifest, which $refs point into
+	doc   any // the decoded manifest, which $refs point into
+	meter *meter
 }
 
 // flatten flattens schemas together, as if they were the branches of one
@@ -144,7 +145,7 @@ func (fl flattener) addObject(n *node, s map[string]any) {
 			// false is a bound, and true allows what no keyword does.
 			continue
 		}
-		n.whole[k] = append(n.whole[k], fl.canonicalResolved(v, maxDepth))
+		n.whole[k] = append(n.whole[k], canonical(fl.inline(v, map[string]bool{})))
 	}
 }
 
@@ -184,30 +185,35 @@ func (fl flattener) resolve(ref string) (any, bool) {
 	return jsonpointer.Resolve(fl.doc, ptr)
 }
 
-// canonicalResolved is canonical, with each $ref replaced by what it names,
-// up to depth levels of $ref, so a keyword compared whole sees a change in a
-// schema it references.
-func (fl flattener) canonicalResolved(v any, depth int) string {
-	return canonical(fl.inline(v, depth))
-}
-
-func (fl flattener) inline(v any, depth int) any {
+// inline replaces each $ref in v with what it names, so a keyword compared
+// whole sees a change in a schema it references. A $ref already being
+// replaced further up, in open, stays as it is: it marks the recursion.
+// Each object and array is a node of the meter's budget.
+func (fl flattener) inline(v any, open map[string]bool) any {
 	switch v := v.(type) {
 	case map[string]any:
+		if !fl.meter.spend() {
+			return v
+		}
 		out := make(map[string]any, len(v))
 		for k, x := range v {
-			out[k] = fl.inline(x, depth)
+			out[k] = fl.inline(x, open)
 		}
-		if ref, ok := v["$ref"].(string); ok && depth > 0 {
+		if ref, ok := v["$ref"].(string); ok && !open[ref] {
 			if target, ok := fl.resolve(ref); ok {
-				out["$ref"] = fl.inline(target, depth-1)
+				open[ref] = true
+				out["$ref"] = fl.inline(target, open)
+				delete(open, ref)
 			}
 		}
 		return out
 	case []any:
+		if !fl.meter.spend() {
+			return v
+		}
 		out := make([]any, len(v))
 		for i, x := range v {
-			out[i] = fl.inline(x, depth)
+			out[i] = fl.inline(x, open)
 		}
 		return out
 	default:

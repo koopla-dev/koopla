@@ -183,7 +183,12 @@ Only `actions`, `events` and the schemas they reach are compared. `koopla`, `app
 
    A field that is added and required is one `field_added`, and a field that is removed is one `field_removed`, without a `required_` finding beside it. Findings of an array and of its items share a path, so when both have the same code they merge into one finding: the reasons join with `; ` and the effect is breaking if either is.
 
-5. **Recursion stops at a depth of 8,** as in `Lookup` and `Samples`. Each property and each `items` is one level, so a recursive array of arrays stops too. Below that the two subtrees are compared as canonical JSON, `$ref`s unresolved, and a difference is one `schema_changed`. A recursive schema that didn't change is equal there, and one that did is reported.
+5. **The walk is bounded three ways,** so its cost follows the manifest's size, not the number of paths through it:
+   - **A loop stops where it closes.** When a pair of nodes (before, after), as written, is already being compared further up the same path, the walk goes back through a recursive `$ref`. It stops there: the findings below are the ones reported where the loop starts. So one change to a recursive `Category`, whose `parent` and `children` are categories, is one finding, at the shortest path. The walk records each loop (from the longer path to the shorter one) for §5. Nodes on other paths, such as `billing` and `shipping` that both use `Address`, are compared at each path.
+   - **Recursion stops at a depth of 8,** as in `Lookup` and `Samples`. Each property and each `items` is one level. Below that, the two subtrees are compared as canonical JSON with `$ref`s unresolved, and a difference is one `schema_changed`.
+   - **One `Compare` reads at most 20,000 nodes.** The shared schemas of a valid manifest under 1 KB can still fan out to millions of paths without any recursion. Past the budget, the walk of that input, output or payload drops what it found and reports one breaking `schema_changed` at its root, "too large to compare node by node", by §4's caution. An input, output or payload that is unchanged, as written and in every schema its `$ref`s reach, is never walked and uses no budget.
+
+   Inside a keyword compared whole, each `$ref` is replaced by what it names, unless that `$ref` is already being replaced further up. Every object and array this reads counts against the same budget.
 
 ### 4. Breaking or safe
 
@@ -219,6 +224,7 @@ A rule uses the app being compared when its `on` or its `call` names it, and it 
 | `/actions/<a>/output`         | never: in spec 0.1 no rule reads an action's output                                                                                                                                                            |                                                        |
 
 - **"Starts with" covers both directions.** A rule that reads `customer.email` uses a change to `customer` (its type, or it becoming optional) and to `customer.email`. A rule that reads `customer` as a whole uses a change to `customer.email`. `ReferencedPaths` ends a path where an expression reads the whole value, so `a.*.c` reads `a`, and everything below `a` is used. An empty path is the whole payload.
+- **Paths go through loops.** A finding in a recursive schema is at its shortest path (§3.5), so a path a rule reads is also taken through each loop it passes: where a loop from `children` to the root starts the path, the rest continues from the root. `children.children.name` is also `children.name` and `name`, so a rule that reads it uses a change at `name`, and a change to `children` itself. An input entry is matched the same way: a rule that sets `children` uses a change anywhere in the schema `children` holds.
 - **An incomplete read uses the whole payload.** `$keys($)`, `$string($)` or `**` may read anything, so every payload finding is used by that entry.
 - **A rule with an empty map** uses only its event and its action as wholes, and new required input fields.
 - **A newly required input field is used by every rule that calls the action,** whether or not its map sets it. One that doesn't set it fails every call. One that does may get nothing from its expression on some events, which §9 calls `value_missing`. Telling those apart needs the samples of §9, and §4's rule applies: it is breaking. A nested field that becomes required is used through its parent's map entry, by the first row's "P's first name".
@@ -367,5 +373,6 @@ One PR. The first two commits are this ADR, then README §6, `fixtures/README.md
 - **`validate` and `mapping` each gain one method,** and `Mapping.Check` reads through `Reads`.
 - **Accepted risks:**
   - False positives, by design: a changed `anyOf`, a new `pattern`, or a newly required input field that every rule already maps flags the rules that use it. A person clears them by re-applying (BORG-408).
+  - A changed input, output or payload whose schemas reach more than 20,000 nodes gets one coarse `schema_changed` instead of its findings, and pauses every rule that uses its root. Real manifests are far below that. The budget can grow if one isn't.
   - Outputs are unused until rules can read them. A caller outside rules isn't seen, which is why unused breaking changes still need a major version.
   - Reasons are English only, like problems' messages.

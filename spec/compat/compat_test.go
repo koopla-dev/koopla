@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -455,18 +456,122 @@ func TestRecursiveSchema(t *testing.T) {
 		t.Errorf("an unchanged recursive schema: findings = %q, want none", summary(r))
 	}
 
+	// The change is reported once, where the recursion starts, not again
+	// under children (ADR-0020 §3.5).
 	r := compare(t, tree("string"), tree("integer"))
-	// Each level of children is two steps of 8, a property and its items,
-	// so the fifth name is deeper than 8.
-	want := []string{
-		"schema_changed breaking /actions/act/output children.children.children.children.name",
-		"type_changed breaking /actions/act/output children.children.children.name",
-		"type_changed breaking /actions/act/output children.children.name",
-		"type_changed breaking /actions/act/output children.name",
-		"type_changed breaking /actions/act/output name",
-	}
+	want := []string{"type_changed breaking /actions/act/output name"}
 	if diff := cmp.Diff(want, summary(r)); diff != "" {
 		t.Errorf("findings (-want +got):\n%s", diff)
+	}
+}
+
+// category is a payload that refers to itself twice: its parent and its
+// children are categories.
+func category(extra string) string {
+	return fmt.Sprintf(`"events": {"category.changed": {"payload": {"$ref": "#/schemas/Category"}}},
+		"schemas": {"Category": {"type": "object", "properties": {"name": {"type": "string"}%s,
+			"parent": {"$ref": "#/schemas/Category"},
+			"children": {"type": "array", "items": {"$ref": "#/schemas/Category"}}}}}`, extra)
+}
+
+func TestRecursiveSchemaWithFanOut(t *testing.T) {
+	t.Parallel()
+
+	r := compare(t, category(""), category(`, "slug": {"type": "string"}`))
+	want := []string{"field_added safe /events/category.changed/payload slug"}
+	if diff := cmp.Diff(want, summary(r)); diff != "" {
+		t.Errorf("findings (-want +got):\n%s", diff)
+	}
+}
+
+// wide is a recursive schema with a fan-out of n: each of its n properties
+// is the schema itself.
+func wide(n int, extra string) string {
+	props := make([]string, n)
+	for i := range props {
+		props[i] = fmt.Sprintf(`"p%d": {"$ref": "#/schemas/Tree"}`, i)
+	}
+	return fmt.Sprintf(`"actions": {"act": {"input": {"$ref": "#/schemas/Tree"}, "output": {"type": "object"}}},
+		"schemas": {"Tree": {"type": "object", "properties": {%s%s}}}`, strings.Join(props, ", "), extra)
+}
+
+func TestWideRecursiveSchema(t *testing.T) {
+	t.Parallel()
+
+	start := time.Now()
+	r := compare(t, wide(10, ""), wide(10, `, "z": {"type": "string"}`))
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("Compare took %s", took)
+	}
+	want := []string{"field_added safe /actions/act/input z"}
+	if diff := cmp.Diff(want, summary(r)); diff != "" {
+		t.Errorf("findings (-want +got):\n%s", diff)
+	}
+}
+
+// TestRecursiveRefInsideAKeywordComparedWhole: a keyword compared whole
+// resolves each $ref once on the way down, so a recursive one ends.
+func TestRecursiveRefInsideAKeywordComparedWhole(t *testing.T) {
+	t.Parallel()
+
+	members := func(leaf string) string {
+		refs := strings.Repeat(`, {"$ref": "#/schemas/T"}`, 10)
+		return fmt.Sprintf(`"actions": {"act": {"input": {"type": "object", "properties": {"x": {"$ref": "#/schemas/T"}}},
+			"output": {"type": "object"}}},
+			"schemas": {"T": {"anyOf": [{"type": %q}%s]}}`, leaf, refs)
+	}
+	start := time.Now()
+	r := compare(t, members("string"), members("integer"))
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("Compare took %s", took)
+	}
+	want := []string{"schema_changed breaking /actions/act/input x"}
+	if diff := cmp.Diff(want, summary(r)); diff != "" {
+		t.Errorf("findings (-want +got):\n%s", diff)
+	}
+	if same := compare(t, members("string"), members("string")); len(same.Findings) != 0 {
+		t.Errorf("an unchanged schema: findings = %q, want none", summary(same))
+	}
+}
+
+// layered is a schema with no recursion that still reaches 10^6 nodes: each
+// of six layers has ten properties of the next.
+func layered(leaf string) string {
+	const levels = 6
+	var b strings.Builder
+	for l := range levels {
+		props := make([]string, 10)
+		for i := range props {
+			props[i] = fmt.Sprintf(`"p%d": {"$ref": "#/schemas/L%d"}`, i, l+1)
+		}
+		fmt.Fprintf(&b, `"L%d": {"type": "object", "properties": {%s}}, `, l, strings.Join(props, ", "))
+	}
+	fmt.Fprintf(&b, `"L%d": {"type": %q}`, levels, leaf)
+	return fmt.Sprintf(`"actions": {"act": {"input": {"$ref": "#/schemas/L0"}, "output": {"type": "object"}}},
+		"schemas": {%s}`, b.String())
+}
+
+// TestTooLargeToCompare: past a budget of nodes, the checker stops and
+// reports one breaking schema_changed at the root, by §4's caution.
+func TestTooLargeToCompare(t *testing.T) {
+	t.Parallel()
+
+	start := time.Now()
+	r := compare(t, layered("string"), layered("integer"))
+	// About 0.2 s, and several times that with -race.
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("Compare took %s", took)
+	}
+	want := []string{"schema_changed breaking /actions/act/input"}
+	if diff := cmp.Diff(want, summary(r)); diff != "" {
+		t.Fatalf("findings (-want +got):\n%s", diff)
+	}
+	if r.Findings[0].Reason != "too large to compare node by node" {
+		t.Errorf("reason = %q", r.Findings[0].Reason)
+	}
+
+	if same := compare(t, layered("string"), layered("string")); len(same.Findings) != 0 {
+		t.Errorf("an unchanged schema: findings = %q, want none", summary(same))
 	}
 }
 
