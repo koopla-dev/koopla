@@ -163,23 +163,15 @@ func digest(doc []byte) string {
 // Uses reports whether the rule's on or its call names app (ADR-0016 §4).
 func (r Rule) Uses(app AppID) bool { return r.On.App == app || r.Call.App == app }
 
-// AppRules is what checking the active rules that use one app against a
-// new manifest of it found (ADR-0016 §4). It is advice: a rule applied
-// after the check isn't in it.
+// AppRules is what a publish found for the active rules that use the app
+// (ADR-0022 §3). It is advice: a rule applied after the publish isn't in
+// it.
 type AppRules struct {
 	// Using is how many rules use the app.
 	Using int
-	// Broken are the rules that break with the new manifest, by id.
-	Broken []BrokenRule
-}
-
-// BrokenRule is a rule that breaks with a manifest, with CheckRule's
-// problems, which point into the rule.
-type BrokenRule struct {
-	Rule     RuleID
-	On       EventAddress
-	Call     ActionAddress
-	Problems []validate.Problem
+	// Paused are the rules the app's contract pauses after the publish, by
+	// id.
+	Paused []PausedRule
 }
 
 // RuleCheck is what checking a rule against its apps found.
@@ -347,14 +339,26 @@ const (
 	RuleUnchanged RuleChange = "unchanged"
 )
 
-// PlannedRule is one rule of a plan. Check is zero for a removed rule.
-// Activity is set for every rule of the active set: changed, unchanged and
-// removed (ADR-0017 §6).
+// PlannedRule is one rule of a plan. Check is zero for a removed rule, and
+// for an unchanged paused rule that fails its check, which has Problems
+// instead. Activity is set for every rule of the active set: changed,
+// unchanged and removed (ADR-0017 §6).
 type PlannedRule struct {
 	ID       RuleID
 	Change   RuleChange
 	Check    RuleCheck
 	Activity *RuleActivity
+	// Paused means the rule is paused and stays paused after the apply.
+	// Resumes means the apply resumes it: it changed, which ends its
+	// contract pauses and pins, and it has no manual pause (ADR-0022 §8).
+	Paused, Resumes bool
+	// Pinned are the apps the rule is pinned at, sorted. Check then names
+	// the pinned version.
+	Pinned []AppID
+	// Problems are why an unchanged paused rule fails its check against
+	// the contracts it is held to. They point into the rule, and don't
+	// refuse the set.
+	Problems []validate.Problem
 }
 
 // RuleActivity is what a rule of the active set did: when it last ran, and
@@ -365,6 +369,8 @@ type RuleActivity struct {
 	LastRanAt time.Time
 	// Queued counts its pending and sending deliveries.
 	Queued int
+	// Held counts its paused deliveries (ADR-0022 §8).
+	Held int
 }
 
 // RulePlan is what applying a set would change, or did.

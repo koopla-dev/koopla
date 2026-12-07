@@ -39,6 +39,10 @@ type CallRequest struct {
 	// Params is the action's input, a JSON object.
 	Params []byte
 	Meta   CallMeta
+	// Pinned is the version of the app the rule is pinned to: the input is
+	// checked against it, and everything else against the current version
+	// (ADR-0022 §5). It is zero for an unpinned call.
+	Pinned Version
 }
 
 // CallMeta says why the hub makes a call: the request's "meta".
@@ -172,6 +176,10 @@ type CallRecord struct {
 	// Version is the manifest version checked against. It is the zero
 	// Version only when the app does not exist.
 	Version Version
+	// Pinned is the version the input was checked against when the rule
+	// was pinned to one (ADR-0022 §5); zero otherwise. Version is then the
+	// current one, which the output was checked against.
+	Pinned Version
 	// Rule and Event are empty when no rule made the call.
 	Rule      string
 	Event     string
