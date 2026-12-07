@@ -16,12 +16,20 @@ export async function getJSON<T>(
   return (await response.json()) as T;
 }
 
-/** POSTs a JSON body and returns the JSON answer. */
-export async function postJSON<T>(path: string, body: unknown): Promise<T> {
+/**
+ * POSTs a JSON body and returns the JSON answer. An aborted signal cancels
+ * the request, as a newer preview does (ADR-0023 §10).
+ */
+export async function postJSON<T>(
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await send(path, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    ...(signal && { signal }),
   });
   return (await response.json()) as T;
 }

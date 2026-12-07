@@ -18,6 +18,7 @@ import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
 import { OverviewPage } from "./pages/overview/OverviewPage.js";
 import { overviewSearch } from "./pages/overview/search.js";
 import { RulesPage } from "./pages/rules/RulesPage.js";
+import { rulesSearch } from "./pages/rules/search.js";
 import { PairingSection } from "./pages/settings/PairingSection.js";
 import { SettingsPage } from "./pages/settings/SettingsPage.js";
 import type { ShellPage } from "./shell/pages.js";
@@ -83,6 +84,13 @@ const appRoute = createRoute({
  * the only one until General, Members and Notifications have an API
  * (BORG-438 spec §1).
  */
+const rulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/rules",
+  component: RulesPage,
+  validateSearch: rulesSearch,
+});
+
 const eventsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/events",
@@ -122,7 +130,7 @@ const routeTree = rootRoute.addChildren([
   overviewRoute,
   appsRoute,
   appRoute,
-  page("/rules", RulesPage),
+  rulesRoute,
   eventsRoute,
   page("/contracts", ContractsPage),
   auditRoute,

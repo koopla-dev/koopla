@@ -23,7 +23,7 @@ import {
 } from "../../features/events/wording.js";
 import type { Announce } from "../../features/pairing/announce.js";
 import { Icon } from "../../ui/Icon.js";
-import { JsonBox } from "./JsonBox.js";
+import { JsonBox } from "../../ui/JsonBox.js";
 
 export interface DetailProps {
   /** The event shown, after the keyboard's 150 ms; undefined for none. */

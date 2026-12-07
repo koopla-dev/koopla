@@ -7,12 +7,13 @@ import type { EventsQuery } from "../../api/queries.js";
  *
  * - app: the event came from the app, or one of its deliveries calls it
  * - rule: one of its deliveries is for the rule
+ * - on: its `<app>.<event>` is this one exactly (ADR-0023 §5)
  * - status: its status is one of those listed
  * - q: q in lower case is part of `<app>.<event>`, or q is exactly the
  *   event's id or one of its call ids
  */
 export function matches(row: EventSummary, filter: EventsQuery): boolean {
-  const { app, rule, status, q } = filter;
+  const { app, rule, on, status, q } = filter;
   if (
     app !== undefined &&
     row.app !== app &&
@@ -21,6 +22,7 @@ export function matches(row: EventSummary, filter: EventsQuery): boolean {
     return false;
   if (rule !== undefined && !row.deliveries.some((d) => d.rule === rule))
     return false;
+  if (on !== undefined && `${row.app}.${row.event}` !== on) return false;
   if (status !== undefined && status.length > 0 && !status.includes(row.status))
     return false;
   if (q !== undefined && q !== "") {

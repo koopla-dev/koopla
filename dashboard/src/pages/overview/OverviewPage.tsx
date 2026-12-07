@@ -31,7 +31,8 @@ export const GROUPED_FROM = 9;
 /** Overview (Dashboard.dc.html and OverviewScale.dc.html, spec §2). */
 export function OverviewPage() {
   const hub = useHubName();
-  const { apps, views, traffic, ruleSet, rules, now } = useAppsView();
+  const { apps, views, traffic, ruleSet, rules, ruleStates, now } =
+    useAppsView();
   const large = views !== undefined && views.length >= GROUPED_FROM;
   const grouping = large ? groupApps(views) : undefined;
 
@@ -69,6 +70,7 @@ export function OverviewPage() {
         views={views}
         rules={rules}
         ruleSet={ruleSet}
+        ruleStates={ruleStates}
         hub={hub}
         now={now}
       />
@@ -136,12 +138,14 @@ function SmallOverview({
   views,
   rules,
   ruleSet,
+  ruleStates,
   hub,
   now,
 }: {
   views: readonly AppView[];
   rules: readonly RuleView[] | undefined;
   ruleSet: AppsView["ruleSet"];
+  ruleStates: AppsView["ruleStates"];
   hub: string;
   now: number;
 }) {
@@ -179,7 +183,7 @@ function SmallOverview({
       <div className="grid grid-cols-1 gap-14 wide:grid-cols-overview">
         <EventStream />
         {rules ? (
-          <RulesPanel rules={rules} />
+          <RulesPanel rules={rules} states={ruleStates} />
         ) : ruleSet.isError ? (
           <LoadError
             title="Couldn't load rules."
