@@ -1,0 +1,11 @@
+
+{g}✓{/} Found {w}1 draft{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{r}✕{/} {w}1 draft{/} not written
+  {r}✕{/} notify-on-refund   rules/shared/notify-on-refund.yaml
+    {d}·{/} its path leads outside this repository
+    {d}·{/} save it again in the dashboard with a path under rules/
+
+{d}exit code 1 · koopla.dev/docs/errors/drafts-not-written{/}
+
+[exit 1]

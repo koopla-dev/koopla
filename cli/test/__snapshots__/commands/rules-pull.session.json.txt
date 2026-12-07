@@ -1,0 +1,103 @@
+{
+  "ok": false,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "counts": {
+    "written": 2,
+    "already": 0,
+    "not_written": 2,
+    "stale": 1
+  },
+  "drafts": [
+    {
+      "rule": "invoice-on-order",
+      "source": "rules/invoice-on-order.yaml",
+      "kind": "edit",
+      "outcome": "written",
+      "changes": [
+        {
+          "at": "/map/lines",
+          "after": "items.{ 'sku': sku, 'qty': qty }"
+        },
+        {
+          "at": "/retry/attempts",
+          "after": 2
+        }
+      ],
+      "saved_at": "2026-12-06T14:50:00.000Z"
+    },
+    {
+      "rule": "notes-to-crm",
+      "source": "rules/notes-to-crm.yaml",
+      "kind": "edit",
+      "outcome": "not_written",
+      "reason": "file_differs",
+      "file_changes": [
+        {
+          "at": "/retry/attempts",
+          "before": 3,
+          "after": 5
+        }
+      ],
+      "saved_at": "2026-12-06T14:20:00.000Z"
+    },
+    {
+      "rule": "notify-on-refund",
+      "source": "rules/notify-on-refund.yaml",
+      "kind": "new",
+      "outcome": "written",
+      "saved_at": "2026-12-06T14:35:00.000Z"
+    },
+    {
+      "rule": "old-digest",
+      "source": "rules/old-digest.yaml",
+      "kind": "edit",
+      "outcome": "stale",
+      "reason": "removed",
+      "saved_at": "2026-12-06T13:30:00.000Z"
+    },
+    {
+      "rule": "sync-contacts",
+      "source": "config/rules/sync-contacts.yaml",
+      "kind": "edit",
+      "outcome": "not_written",
+      "reason": "outside_folder",
+      "saved_at": "2026-12-06T14:10:00.000Z"
+    }
+  ],
+  "error": {
+    "code": "E-DRAFTS-NOT-WRITTEN",
+    "message": "2 drafts weren't written into rules/",
+    "why": "Their files changed since the rules hub.local runs, or they belong outside rules/. The others were written.",
+    "try": [
+      {
+        "label": "merge the draft in by hand from the dashboard",
+        "command": "http://localhost:7400/rules?rule=notes-to-crm&version=draft&tab=yaml",
+        "rule": "notes-to-crm"
+      },
+      {
+        "label": "pull the folder you apply",
+        "command": "koopla rules pull config/rules/",
+        "rule": "sync-contacts"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/drafts-not-written"
+  },
+  "warnings": [
+    {
+      "code": "W-DRAFT-STALE",
+      "message": "old-digest is out of date: removed in git after it was saved. Keep or discard it in the dashboard.",
+      "rule": "old-digest",
+      "url": "http://localhost:7400/rules?rule=old-digest&version=draft"
+    }
+  ],
+  "next": [
+    "git diff rules/",
+    "koopla rules apply rules/"
+  ]
+}
+
+[exit 1]

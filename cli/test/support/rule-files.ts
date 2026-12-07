@@ -3,6 +3,7 @@
 // Invocation that pairs a fresh scripted hub with its clock.
 import { stringify } from "yaml";
 import { apply } from "../../src/commands/rules/apply.js";
+import { pull } from "../../src/commands/rules/pull.js";
 import { rollback } from "../../src/commands/rules/rollback.js";
 import type { ExecResult } from "../../src/router/index.js";
 import { tempDir, write } from "./apps.js";
@@ -188,7 +189,7 @@ export function rulesInvocation(s: RulesState): Invocation {
   let cwd = "";
   const gitFor = git(s.git ?? "clean", s.branch);
   return {
-    commands: [apply, rollback],
+    commands: [apply, rollback, pull],
     env: s.env ?? ENV,
     cwd: () => {
       cwd = (s.project ?? project())();

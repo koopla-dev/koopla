@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "my rules",
+  "counts": {
+    "written": 1,
+    "already": 0,
+    "not_written": 0,
+    "stale": 0
+  },
+  "drafts": [
+    {
+      "rule": "invoice-on-order",
+      "source": "my rules/invoice-on-order.yaml",
+      "kind": "edit",
+      "outcome": "written",
+      "changes": [
+        {
+          "at": "/map/lines",
+          "after": "items.{ 'sku': sku, 'qty': qty }"
+        },
+        {
+          "at": "/retry/attempts",
+          "after": 2
+        }
+      ],
+      "saved_at": "2026-12-06T14:50:00.000Z"
+    }
+  ],
+  "warnings": [],
+  "next": [
+    "git diff \"my rules/\"",
+    "koopla rules apply \"my rules/\""
+  ]
+}
+
+[exit 0]

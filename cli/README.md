@@ -13,6 +13,7 @@ npx @koopla/cli --help
 | `koopla pair --mcp`     | Connect an MCP server to a hub, as an app        |
 | `koopla rules apply`    | Apply rule files to the hub                      |
 | `koopla rules rollback` | Restore the rules from before the last apply     |
+| `koopla rules pull`     | Write dashboard drafts into rule files           |
 | `koopla test`           | Check this app against its live contract         |
 | `koopla audit verify`   | Check that no audit entry was changed or removed |
 

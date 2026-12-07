@@ -1,0 +1,13 @@
+--- stdout
+ok    Found 2 drafts on hub.local  newest saved 10 minutes ago
+
+warn  2 drafts are out of date, so they weren't written
+warn  invoice-on-order   git now has a rule with this id
+warn  old-digest         removed in git after it was saved
+      Keep or discard them: http://localhost:7400/rules?filter=drafts
+
+Docs koopla.dev/docs/cli/rules-pull, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]

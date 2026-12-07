@@ -1,0 +1,16 @@
+--- stdout
+ok    Found 2 drafts on hub.local  newest saved 10 minutes ago
+
+fail  2 drafts not written
+fail  notify-on-refund   refunds/notify-on-refund.yaml
+      - it's outside rules/, so rules apply rules/ wouldn't read it
+      - pull the folder you apply, with: npx koopla rules pull <folder>
+fail  old-digest         digests/old-digest.yaml
+      - it's outside rules/, so rules apply rules/ wouldn't read it
+      - pull the folder you apply, with: npx koopla rules pull <folder>
+
+exit code 1, koopla.dev/docs/errors/drafts-not-written
+--- stderr
+(nothing)
+
+[exit 1]

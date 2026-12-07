@@ -50,6 +50,57 @@ export class RulesFolderError extends CliError {
   }
 }
 
+/**
+ * rules pull's folder argument: missing, a file, or outside the repository
+ * (spec cli-rules-pull §7).
+ */
+export class PullFolderError extends CliError {
+  readonly code = "E-BAD-ARGUMENT";
+  /**
+   * shown: the argument as typed, or with its slash; retry: the folder to
+   * pull into instead, when there is one.
+   */
+  constructor(
+    shown: string,
+    kind: "missing" | "file" | "outside",
+    retry: string | undefined,
+  ) {
+    const copy = {
+      missing: {
+        title: [t.subject(shown), " isn't a folder"],
+        why: "Nothing is there. rules pull writes into the folder you apply.",
+        label: "pull into your rules folder",
+      },
+      file: {
+        title: [t.subject(shown), " is a file, and rules pull takes a folder"],
+        why: "Drafts go into the folder you apply, each to its own file.",
+        label: "pull into its folder",
+      },
+      outside: {
+        title: [t.subject(shown), " is outside this repository"],
+        why: "rules pull writes only inside the repository it runs in.",
+        label: "run it in that repository's folder",
+      },
+    }[kind];
+    super({
+      title: copy.title,
+      why: copy.why,
+      tries:
+        kind === "outside"
+          ? [{ label: copy.label }]
+          : retry === undefined
+            ? []
+            : [
+                {
+                  label: copy.label,
+                  command: t.koopla("rules", "pull", retry),
+                },
+              ],
+      details: { argument: "folder", folder: shown, kind },
+    });
+  }
+}
+
 /** A file the parser can't read, as an error's item. */
 export interface SyntaxItem {
   readonly file: string;

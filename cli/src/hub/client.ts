@@ -17,6 +17,7 @@ import type {
   ReplayPlan,
   ReplayRequest,
   ReplayStarted,
+  RuleDrafts,
   RulePlan,
   RuleSet,
   RuleSetRequest,
@@ -226,6 +227,22 @@ export class HubClient {
       "RuleSet",
       options,
     )) as RuleSet;
+  }
+
+  /**
+   * GET /api/v1/rule-drafts: every draft saved in the dashboard (ADR-0026
+   * §2). failed titles a problem the hub answers with.
+   */
+  async ruleDrafts(
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<RuleDrafts> {
+    return (await this.operatorGet(
+      "/api/v1/rule-drafts",
+      "RuleDrafts",
+      options,
+      false,
+      options.failed,
+    )) as RuleDrafts;
   }
 
   /**
@@ -458,7 +475,13 @@ export class HubClient {
 
   private async operatorGet(
     path: string,
-    def: "Hub" | "RuleSet" | "AuditVerification" | "App" | "EventDetail",
+    def:
+      | "Hub"
+      | "RuleSet"
+      | "RuleDrafts"
+      | "AuditVerification"
+      | "App"
+      | "EventDetail",
     options: RequestOptions,
     first = false,
     failed = "The hub couldn't read its rules",

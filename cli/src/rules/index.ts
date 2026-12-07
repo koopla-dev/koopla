@@ -6,6 +6,8 @@ export { diffRules } from "./diff.js";
 export type { Change } from "./diff.js";
 export type { Position } from "../locate.js";
 export { folderKind, parseRule, readRules } from "./read.js";
+export { pullDrafts } from "./pull.js";
+export type { NotWritten, Pulled, PullInput, StaleReason } from "./pull.js";
 export type {
   FileProblem,
   Folder,

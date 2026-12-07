@@ -266,7 +266,7 @@ export function uncommittedWarning(folder: string, argument: string): Warning {
 }
 
 /** A command's docs page, as its help links it (§10). */
-export type DocsPage = "rules-apply" | "rules-rollback";
+export type DocsPage = "rules-apply" | "rules-rollback" | "rules-pull";
 
 /** The closing hint after no changes or a "no" (§4.1, §4.2, §8.1). */
 export function docsHint(page: DocsPage): Text {

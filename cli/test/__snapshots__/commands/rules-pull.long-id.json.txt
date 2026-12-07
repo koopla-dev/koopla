@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "counts": {
+    "written": 2,
+    "already": 0,
+    "not_written": 0,
+    "stale": 0
+  },
+  "drafts": [
+    {
+      "rule": "notify-on-refund",
+      "source": "rules/notify-on-refund.yaml",
+      "kind": "new",
+      "outcome": "written",
+      "saved_at": "2026-12-06T14:50:00.000Z"
+    },
+    {
+      "rule": "notify-the-customer-when-a-refund-is-created",
+      "source": "rules/notify-customer.yaml",
+      "kind": "new",
+      "outcome": "written",
+      "saved_at": "2026-12-06T14:50:00.000Z"
+    }
+  ],
+  "warnings": [],
+  "next": [
+    "git diff rules/",
+    "koopla rules apply rules/"
+  ]
+}
+
+[exit 0]

@@ -1,0 +1,12 @@
+--- stdout
+ok    Found 1 draft on hub.local  newest saved 10 minutes ago
+
+warn  1 draft is out of date, so it wasn't written
+warn  old-digest   removed in git after it was saved
+      Keep or discard it: http://localhost:7400/rules?filter=drafts
+
+Docs koopla.dev/docs/cli/rules-pull, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]

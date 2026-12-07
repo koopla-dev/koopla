@@ -697,6 +697,62 @@ describe("editing (spec §6)", () => {
   });
 });
 
+describe("export steps (cli-rules-pull.md §11)", () => {
+  const steps = () =>
+    screen.getAllByRole("listitem").map((item) => item.textContent);
+
+  it("offers rules pull first, each command with its own copy", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(() => Promise.resolve());
+    const api = new FakeRulesApi();
+    api.drafts = [
+      aDraft("invoice-on-order", {
+        ...rules.rules[0]?.definition,
+        map: { billTo: "$.customer.email" },
+      }),
+    ];
+    await open("/rules?rule=invoice-on-order&version=draft&tab=yaml", api);
+    await screen.findByRole("button", { name: "Copy pull command" });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    expect(steps().slice(0, 3)).toEqual([
+      "1Run npx koopla rules pull in your repository. It writes every draft into its file and keeps the file's comments.",
+      "2Or copy or download this draft, and replace rules/invoice-on-order.yaml in your repository with it.",
+      "3Commit, then run npx koopla rules apply. The apply deploys it and clears this draft.",
+    ]);
+    expect(
+      screen.getByText(/^Copying or downloading replaces the file/).textContent,
+    ).toBe(
+      "Copying or downloading replaces the file, so its comments are lost. rules pull keeps them.",
+    );
+    await user.click(screen.getByRole("button", { name: "Copy pull command" }));
+    expect(writeText).toHaveBeenLastCalledWith("npx koopla rules pull");
+    await user.click(screen.getByRole("button", { name: "Copy command" }));
+    expect(writeText).toHaveBeenLastCalledWith("npx koopla rules apply");
+    expect(await violations()).toEqual([]);
+  });
+
+  it("names the folder of a new rule outside rules/", async () => {
+    const api = new FakeRulesApi();
+    api.drafts = [
+      aDraft(
+        "late-fee",
+        { rule: "late-fee", on: "shop.order.late", call: "invoicer.fee" },
+        { base: null, source: "config/rules/late-fee.yaml" },
+      ),
+    ];
+    await open("/rules?rule=late-fee&version=draft&tab=yaml", api);
+    await screen.findByRole("button", { name: "Copy pull command" });
+    expect(steps().slice(0, 2)).toEqual([
+      "1Run npx koopla rules pull config/rules in your repository. It writes every draft into its file and keeps the file's comments.",
+      "2Or copy or download this draft, and save it as config/rules/late-fee.yaml in your repository.",
+    ]);
+    expect(screen.queryByText(/^Copying or downloading/)).toBeNull();
+  });
+});
+
 describe("axe (spec §14)", () => {
   it.each([
     ["the list with nothing selected", "/rules"],

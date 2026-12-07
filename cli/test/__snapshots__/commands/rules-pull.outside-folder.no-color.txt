@@ -1,0 +1,13 @@
+--- stdout
+ok    Found 1 draft on hub.local  newest saved 10 minutes ago
+
+fail  1 draft not written
+fail  sync-contacts   config/rules/sync-contacts.yaml
+      - it's outside rules/, so rules apply rules/ wouldn't read it
+      - pull the folder you apply: npx koopla rules pull config/rules/
+
+exit code 1, koopla.dev/docs/errors/drafts-not-written
+--- stderr
+(nothing)
+
+[exit 1]

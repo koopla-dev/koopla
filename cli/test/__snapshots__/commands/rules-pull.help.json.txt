@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "command": "rules pull",
+  "summary": "Write dashboard drafts into rule files",
+  "usage": "koopla rules pull [folder] [flags]",
+  "args": [
+    {
+      "name": "folder",
+      "help": "The folder drafts go into, rules by default: the one you apply",
+      "required": false
+    }
+  ],
+  "flags": [
+    {
+      "flag": "--hub",
+      "type": "string",
+      "help": "The hub to pull from, instead of KOOPLA_HUB or localhost"
+    }
+  ],
+  "docs": "https://koopla.dev/docs/cli/rules-pull",
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

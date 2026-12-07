@@ -7,6 +7,7 @@ import type {
   ActiveRule,
   CheckProblem,
   PlannedRule,
+  RuleDraft,
   RulePlan,
   RuleSet,
   RuleSetRequest,
@@ -68,6 +69,21 @@ export interface Hold {
   readonly problems?: readonly CheckProblem[];
 }
 
+/** A draft saved in the dashboard (ADR-0026 §2). */
+export interface Draft {
+  readonly rule: Doc;
+  /** rules/<id>.yaml by default. */
+  readonly source?: string;
+  /**
+   * What it was edited from: the active rule (an edit, the default when
+   * the id is active), none (a new rule, otherwise), or an older rule,
+   * which makes it stale.
+   */
+  readonly base?: "active" | "none" | "old";
+  /** minutesAgo(10) by default. */
+  readonly savedAt?: string;
+}
+
 /** What one PUT answers, in order; after the list, every PUT applies. */
 export type PutAnswer =
   "apply" | "rules_changed" | "contracts_changed" | "timeout" | "error";
@@ -95,6 +111,10 @@ export interface RulesHubOptions {
   readonly versions?: Readonly<Record<string, string>>;
   /** The pauses and pins of active rules, by id. */
   readonly holds?: Readonly<Record<string, Hold>>;
+  /** The drafts GET /api/v1/rule-drafts lists; an apply lands them. */
+  readonly drafts?: readonly Draft[];
+  /** Answer GET /api/v1/rule-drafts with this instead, such as a 500. */
+  readonly draftsAnswer?: Answer;
 }
 
 /** A response with a body. */
@@ -119,6 +139,28 @@ export function rulesHub(options: RulesHubOptions = {}): RulesHub {
   );
   const active = (): RuleSet =>
     history.at(-1) ?? { revision: 0, appliedAt: null, commit: "", rules: [] };
+  const OLD = `sha256:${"0".repeat(64)}`;
+  let drafts = (options.drafts ?? []).map((d): Omit<RuleDraft, "stale"> => {
+    const id = String(d.rule["rule"]);
+    const live = active().rules.find((r) => r.rule === id);
+    const base = d.base ?? (live === undefined ? "none" : "active");
+    return {
+      rule: id,
+      source: d.source ?? `rules/${id}.yaml`,
+      base:
+        base === "none" ? null : base === "old" ? OLD : (live?.digest ?? OLD),
+      digest: digestOf(d.rule),
+      definition: { ...d.rule },
+      savedAt: d.savedAt ?? minutesAgo(10),
+    };
+  });
+  const listed = (): RuleDraft[] =>
+    drafts.map((d) => ({
+      ...d,
+      stale:
+        (active().rules.find((r) => r.rule === d.rule)?.digest ?? null) !==
+        d.base,
+    }));
   const revision = (n: number): RuleSet | undefined =>
     n === 0
       ? { revision: 0, appliedAt: null, commit: "", rules: [] }
@@ -207,6 +249,11 @@ export function rulesHub(options: RulesHubOptions = {}): RulesHub {
         (request.rules ?? []).map((r) => ({ source: r.source, rule: r.rule })),
     );
     history.push(stored);
+    // An apply lands every draft it holds, by rule and digest (ADR-0026 §2).
+    drafts = drafts.filter(
+      (d) =>
+        !stored.rules.some((r) => r.rule === d.rule && r.digest === d.digest),
+    );
     return {
       status: 200,
       body: { ...body, revision: stored.revision, appliedAt: stored.appliedAt },
@@ -235,6 +282,9 @@ export function rulesHub(options: RulesHubOptions = {}): RulesHub {
         : { status: 200, body: active() },
     ),
     [`${url}/api/v1/rules/plan`]: route((request) => plan(sent(request.body))),
+    [`${url}/api/v1/rule-drafts`]: route(
+      () => options.draftsAnswer ?? { status: 200, body: { drafts: listed() } },
+    ),
   };
   for (let n = 0; n <= history.length + 1; n++)
     routes[`${url}/api/v1/rules/revisions/${String(n)}`] = route(() => {
@@ -293,12 +343,19 @@ function ruleSet(
           on: String(r.rule["on"]),
           call: String(r.rule["call"]),
           source: r.source,
-          digest: `sha256:${createHash("sha256").update(JSON.stringify(definition)).digest("hex")}`,
+          digest: digestOf(r.rule),
           definition,
         };
       })
       .sort((a, b) => (a.rule < b.rule ? -1 : 1)),
   };
+}
+
+/** A rule's digest: the SHA-256 of its canonical form. */
+function digestOf(rule: Doc): string {
+  return `sha256:${createHash("sha256")
+    .update(JSON.stringify(canonical(rule)))
+    .digest("hex")}`;
 }
 
 /** A document with its keys sorted, as the hub's canonical form. */

@@ -1,0 +1,16 @@
+
+{g}✓{/} Found {w}2 drafts{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{r}✕{/} {w}2 drafts{/} not written
+  {r}✕{/} crm-on-refund      rules/refunds.yaml
+    {d}·{/} 2 drafts write this file
+    {d}·{/} merge the draft in by hand from the dashboard:
+      {b}http://localhost:7400/rules?rule=crm-on-refund&version=draft&tab=yaml{/}
+  {r}✕{/} notify-on-refund   rules/refunds.yaml
+    {d}·{/} 2 drafts write this file
+    {d}·{/} merge the draft in by hand from the dashboard:
+      {b}http://localhost:7400/rules?rule=notify-on-refund&version=draft&tab=yaml{/}
+
+{d}exit code 1 · koopla.dev/docs/errors/drafts-not-written{/}
+
+[exit 1]

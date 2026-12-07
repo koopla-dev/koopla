@@ -1,11 +1,10 @@
 // A command is one defineCommand (ADR-0006 §4). The router parses its flags
 // and arguments, and the command prints only through ctx.ui.
 import type {
+  CheckFailure,
   CliError,
-  ErrorCode,
   JsonObject,
   OutputFormat,
-  Text,
   Ui,
 } from "../kit/index.js";
 
@@ -65,13 +64,7 @@ export type Result = JsonObject & {
  * check explains itself with an error block, as a broken rule does. Its
  * block then ends the output, and JSON's error is the whole error.
  */
-export type Failure =
-  | {
-      readonly code: ErrorCode;
-      /** "4 breaking changes" */
-      readonly message: Text;
-    }
-  | CliError;
+export type Failure = CheckFailure | CliError;
 
 export type Outcome<R extends Result> =
   | { readonly kind: "done"; readonly result: R }

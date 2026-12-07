@@ -1,0 +1,13 @@
+
+{y}!{/} The operator token will cross the network unencrypted  {d}plain HTTP to hub.lan{/}
+    Fine on a network you trust. Otherwise serve the hub over HTTPS first.
+{g}✓{/} Found {w}1 draft{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{g}✓{/} Wrote {w}1 draft{/} {d}into rules/{/}
+  {g}✓{/} notify-on-refund   {d}rules/notify-on-refund.yaml · new rule{/}
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Review the changes     {g}git diff rules/{/}
+{g}┃{/} {d}2{/}  Commit, then apply     {g}npx koopla rules apply rules/{/}
+
+[exit 0]

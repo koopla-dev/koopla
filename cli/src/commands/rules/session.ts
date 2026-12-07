@@ -79,9 +79,11 @@ export async function connect<F extends FlagSpecs>(
   hubFlag: string | undefined,
   name: string,
   again: readonly string[],
+  /** What only the operator can do, for a missing token's why. */
+  job?: string,
 ): Promise<Connection> {
   const envFile = await readEnvFile(ctx.cwd);
-  const operator = operatorOf(hubFlag, ctx.env, envFile, name);
+  const operator = operatorOf(hubFlag, ctx.env, envFile, name, job);
   const client = new HubClient(operator.candidate.hub, {
     fetch: ctx.fetch,
     signal: ctx.signal,

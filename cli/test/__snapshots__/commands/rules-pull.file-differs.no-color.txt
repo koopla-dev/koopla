@@ -1,0 +1,13 @@
+--- stdout
+ok    Found 1 draft on hub.local  newest saved 10 minutes ago
+
+fail  1 draft not written
+fail  notes-to-crm   rules/notes-to-crm.yaml
+      - the file isn't what hub.local runs: map.text $.body -> $.summary, +1 more
+      - merge the draft in by hand from the dashboard: http://localhost:7400/rules?rule=notes-to-crm&version=draft&tab=yaml
+
+exit code 1, koopla.dev/docs/errors/drafts-not-written
+--- stderr
+(nothing)
+
+[exit 1]

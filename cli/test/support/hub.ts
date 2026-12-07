@@ -249,6 +249,7 @@ function success(request: Request, status: number): HubAPIDef | undefined {
   if (path === "/api/v1/rules")
     return request.method === "PUT" ? "RulePlan" : "RuleSet";
   if (path.startsWith("/api/v1/rules/revisions/")) return "RuleSet";
+  if (path === "/api/v1/rule-drafts") return "RuleDrafts";
   if (path === "/api/v1/audit/verify") return "AuditVerification";
   if (path === "/api/v1/manifests/check") return "ContractCheck";
   return undefined;

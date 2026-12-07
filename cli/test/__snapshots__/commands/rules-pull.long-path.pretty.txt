@@ -1,0 +1,13 @@
+
+{g}✓{/} Found {w}2 drafts{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{g}✓{/} Wrote {w}2 drafts{/} {d}into rules/ · comments and key order kept{/}
+  {g}✓{/} invoice-on-order   {d}rules/invoice-on-order.yaml · …{/}
+  {g}✓{/} notify-on-refund
+    {d}rules/billing/refunds/notify-on-refund.yaml · new rule{/}
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Review the changes     {g}git diff rules/{/}
+{g}┃{/} {d}2{/}  Commit, then apply     {g}npx koopla rules apply rules/{/}
+
+[exit 0]

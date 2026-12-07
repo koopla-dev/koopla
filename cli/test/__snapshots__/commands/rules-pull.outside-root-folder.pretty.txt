@@ -1,0 +1,14 @@
+
+{g}✓{/} Found {w}2 drafts{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{r}✕{/} {w}2 drafts{/} not written
+  {r}✕{/} notify-on-refund   refunds/notify-on-refund.yaml
+    {d}·{/} it's outside rules/, so rules apply rules/ wouldn't read it
+    {d}·{/} pull the folder you apply, with: {g}npx koopla rules pull <folder>{/}
+  {r}✕{/} old-digest         digests/old-digest.yaml
+    {d}·{/} it's outside rules/, so rules apply rules/ wouldn't read it
+    {d}·{/} pull the folder you apply, with: {g}npx koopla rules pull <folder>{/}
+
+{d}exit code 1 · koopla.dev/docs/errors/drafts-not-written{/}
+
+[exit 1]

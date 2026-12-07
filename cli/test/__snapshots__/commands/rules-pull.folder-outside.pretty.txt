@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}../ is outside this repository{/}
+    {d}rules pull writes only inside the repository it runs in.{/}
+
+    {w}Try{/}
+    {d}·{/} run it in that repository's folder
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

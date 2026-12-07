@@ -1,0 +1,13 @@
+--- stdout
+ok    Found 1 draft on hub.local  newest saved 10 minutes ago
+
+fail  1 draft not written
+fail  invoice-on-order   rules/invoice-on-order.yaml
+      - the file holds 2 rules
+      - merge the draft in by hand from the dashboard: http://localhost:7400/rules?rule=invoice-on-order&version=draft&tab=yaml
+
+exit code 1, koopla.dev/docs/errors/drafts-not-written
+--- stderr
+(nothing)
+
+[exit 1]
