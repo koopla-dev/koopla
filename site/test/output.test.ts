@@ -5,7 +5,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import type { ErrorCode } from "@koopla/cli/reference";
 import { describe, expect, it } from "vitest";
+import { isCommand, shownCommands } from "./support/commands.ts";
 import { SESSION } from "../src/snippets/session.ts";
 import { plainText } from "../src/snippets/transcript.ts";
 import { APPS } from "../src/components/landing/graph.ts";
@@ -313,6 +315,29 @@ describe("the URLs the repo prints (ADR-0028 §12)", () => {
       (u: string) => broken(new URL(u)) !== undefined,
     );
     expect(missing).toEqual([]);
+  });
+});
+
+// A page that shows a command the CLI doesn't have sends its reader to an
+// error (BORG-495). The commands come from the CLI's registry, never a list
+// kept here. A block that shows the CLI refusing an unknown command, as that
+// error's own page does, shows one on purpose.
+describe("every koopla command shown is in the CLI's registry", () => {
+  const UNKNOWN: ErrorCode = "E-UNKNOWN-COMMAND";
+
+  it("on every page", async () => {
+    const { commands } = (await import("@koopla/cli/reference")).reference();
+    const paths = commands.map((c: { path: readonly string[] }) => c.path);
+    const unknown = pages.flatMap((page) =>
+      [...page.doc.querySelectorAll("pre, code")]
+        .filter((el) => el.tagName === "PRE" || el.closest("pre") === null)
+        .map((el) => el.textContent)
+        .filter((text) => !text.includes(UNKNOWN))
+        .flatMap((text) => shownCommands(text))
+        .filter((words) => !isCommand(words, paths))
+        .map((words) => `${page.name}: koopla ${words.join(" ")}`),
+    );
+    expect([...new Set(unknown)]).toEqual([]);
   });
 });
 

@@ -216,7 +216,7 @@ Why `warning` joins the set: the docs have to say things like "the operator toke
 
 ```md
 :::note[Before you start]
-Docker or the `koopla` binary for the hub, and Node 22+ for your apps.
+Docker or the `koopla-hub` binary for the hub. Node 24 or later to run the `koopla` CLI, and Node 22 or later for `@koopla/sdk` in your apps.
 :::
 ```
 
@@ -793,7 +793,7 @@ The build PR adds each of these to "Known issues in the canvas" in `design/READM
 **Content (ADR §13):**
 
 1. **Docs nav:** no Desktop apps, Adapters or OS bridges; Contracts and Errors added; MCP servers when #51 merges (§2.2).
-2. **Quickstart:** "Before you start" says Node 22+ and drops Python; no `pip` or Python tabs; "Add the SDK" shows the line that serves calls; Docker and binary commands use BORG-418's names, not `koopla/hub:0.1`; the "Desktop apps" card becomes "Rules and JSONata" (§3.4). Code comes from `examples/` (`file=`), so it may differ from the board's sample.
+2. **Quickstart:** "Before you start" says Node 24+ for the CLI and Node 22+ for the SDK (BORG-495), and drops Python; no `pip` or Python tabs; "Add the SDK" shows the line that serves calls; Docker and binary commands use BORG-418's names, not `koopla/hub:0.1`; the "Desktop apps" card becomes "Rules and JSONata" (§3.4). Code comes from `examples/` (`file=`), so it may differ from the board's sample.
 3. **Spec:** the `koopla.yaml` tab goes (`E-MANIFEST-YAML`). The page renders the real README, so it has nine sections and appendix A, and §6's table has 15 rows, not 7.
 4. **Changelog:** the board's v0.0.7 to v0.0.9 are sample data. The page starts at the first real release, and shows §6.7's empty state until then.
 5. **Feedback and Subscribe:** §11.
@@ -810,7 +810,7 @@ The build PR adds each of these to "Known issues in the canvas" in `design/READM
 13. **Breaking changes** in a release get the marker, the box and the badge (§6.3). No board shows a breaking release yet: add one to the Changelog board.
 14. **New pages**: the schema reference, a CLI command, an error page, the search dialog and the 404 have no boards. Add boards for them from §5, §7, §8, §9 and §10.
 
-**Not this spec's call, but visible on the spec page:** README appendix A shows `npx koopla validate koopla.json`, and the CLI has no `validate` command ("Known issues in the canvas" already lists it for the board). The site renders the README as it is, so the spec page will show that command until the README or the CLI changes. It needs a decision outside BORG-416.
+**Settled in BORG-495, visible on the spec page:** the board's appendix A shows `npx koopla validate koopla.json`, and the CLI has no `validate` command ("Known issues in the canvas" lists it for the board). 0.1 won't add one, so the README's appendix A checks a manifest with a JSON Schema validator and the CLI's `init`, `pair` and `test` instead, and `test:dist` fails when any page shows a `koopla` command the CLI's registry doesn't have.
 
 ---
 
