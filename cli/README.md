@@ -25,16 +25,9 @@ It also reads the app's code, as `koopla init` does, and warns with `W-MANIFEST-
 
 ### 1. Make a CI token
 
-A CI token checks one app's contract and can do nothing else. Make one with the hub's operator token, once per app:
+A CI token checks one app's contract and can do nothing else. In the hub's dashboard, open **Settings › Pairing and tokens** and press **Create CI token** in App tokens. Choose the app and copy the secret, `kpl_ci_` and 64 hex characters. It's shown only once. Make one per app.
 
-```sh
-curl -X POST "$KOOPLA_HUB/api/v1/tokens" \
-  -H "Authorization: Bearer $KOOPLA_OPERATOR_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{ "kind": "ci", "app": "budget" }'
-```
-
-The answer holds the token's `secret`, `kpl_ci_` and 64 hex characters. It is shown only once. Revoke it in the dashboard's Settings, under its app, or with `DELETE /api/v1/tokens/{id}`.
+The token is listed under its app on the same page, where you can revoke it.
 
 Never put the operator token in CI: it can change everything on the hub.
 

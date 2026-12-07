@@ -7,6 +7,7 @@ import type {
   AuditWebhook,
   AuditWebhookRequest,
   ContractComparison,
+  CreatedToken,
   EventDetail,
   EventPage,
   EventStats,
@@ -25,6 +26,7 @@ import type {
   RuleStates,
   Token,
   TokenList,
+  TokenRequest,
   Topic,
   Traffic,
 } from "@koopla/spec/types";
@@ -97,7 +99,7 @@ export const appsQuery = queryOptions({
     getJSON<AppList>("/api/v1/apps", signal).then((list) => list.apps),
 });
 
-/** The active app tokens, by app id and newest first within an app. */
+/** The active app and CI tokens, by app id and newest first within an app. */
 export const tokensQuery = queryOptions({
   queryKey: queryKeys.tokens,
   queryFn: ({ signal }): Promise<Token[]> =>
@@ -123,7 +125,18 @@ export function createPairingCode(): Promise<PairingCode> {
   return postJSON<PairingCode>("/api/v1/pairing-codes", {});
 }
 
-/** Revokes an app token, for good (ADR-0007 §7). */
+/**
+ * Creates a CI token for one app (ADR-0021 §3). Its answer is the only one
+ * that holds the secret.
+ */
+export function createCIToken(app: string): Promise<CreatedToken> {
+  return postJSON<CreatedToken>("/api/v1/tokens", {
+    kind: "ci",
+    app,
+  } satisfies TokenRequest);
+}
+
+/** Revokes an app or CI token, for good (ADR-0007 §7). */
 export function revokeToken(id: string): Promise<void> {
   return deleteResource(`/api/v1/tokens/${encodeURIComponent(id)}`);
 }

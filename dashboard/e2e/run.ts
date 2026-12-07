@@ -588,6 +588,193 @@ async function settings(
   return violations;
 }
 
+/**
+ * Create CI token (BORG-482 spec §7): the panel choosing an app, the secret
+ * shown once, the CI token's row and its confirmation row next to the
+ * artboard, the panel at 375px, axe on each, and the issue's "Done when":
+ * koopla test passes with the dashboard's token and is refused once it is
+ * revoked. Returns the number of axe violations and failed checks.
+ */
+async function ciToken(
+  page: Page,
+  context: BrowserContext,
+  hub: Hub,
+  theme: string,
+  manifest: unknown,
+): Promise<number> {
+  note(`\n### Settings, Create CI token, ${theme}`);
+  let bad = 0;
+  const table = page.getByRole("table", { name: "App tokens" });
+  const panel = page.getByRole("region", { name: /CI token/ });
+  const artboard = join(root, "design/artboards/dashboard/settings.png");
+  const app = "invoicer";
+
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto(`${hub.base}/settings/pairing`);
+  await table.getByText(app).first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.getByRole("button", { name: "Create CI token" }).click();
+  await panel.waitFor();
+  await page.waitForTimeout(400);
+  note(`  opened, focus ${await focused(page)}`);
+  await shot(page, `settings-ci-choose-${theme}`);
+  bad += await axe(page, `settings CI token choosing ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-choose-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, choosing an app`,
+      join(out, `settings-ci-choose-${theme}.png`),
+    ],
+    ["Artboard (dark only; no panel on the board)", artboard],
+  );
+
+  await panel.getByRole("button", { name: "Create token" }).click();
+  note(
+    `  Create token with no app: "${(await panel.getByRole("alert").first().textContent()) ?? ""}", focus ${await focused(page)}`,
+  );
+  await panel.getByRole("combobox", { name: "App" }).selectOption(app);
+  await panel.getByRole("button", { name: "Create token" }).click();
+  const secretBox = panel.locator("code").first();
+  await panel.getByRole("button", { name: "Copy secret" }).waitFor();
+  const secret = (await secretBox.textContent()) ?? "";
+  const prefix = secret.slice(0, "kpl_ci_".length + 4);
+  note(
+    `  created: ${/^kpl_ci_[0-9a-f]{64}$/.test(secret) ? "kpl_ci_ and 64 hex characters" : "✗ unexpected secret"}, focus ${await focused(page)}`,
+  );
+  if (!/^kpl_ci_[0-9a-f]{64}$/.test(secret)) bad++;
+  await page.keyboard.press("Escape");
+  const kept = await secretBox.isVisible();
+  if (!kept) bad++;
+  note(`  Esc while the secret shows: ${kept ? "still shown" : "✗ closed"}`);
+  await shot(page, `settings-ci-created-${theme}`);
+  bad += await axe(page, `settings CI token created ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-created-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, the secret shown once`,
+      join(out, `settings-ci-created-${theme}.png`),
+    ],
+    ["Artboard (dark only; no panel on the board)", artboard],
+  );
+  const stored = await page.evaluate(
+    (s) =>
+      [localStorage, sessionStorage].some((store) =>
+        Object.keys(store).some((k) => (store.getItem(k) ?? "").includes(s)),
+      ) || location.href.includes(s),
+    secret,
+  );
+  if (stored) bad++;
+  note(`  secret in storage or the URL: ${stored ? "✗ yes" : "no"}`);
+
+  note("\n#### Done when: koopla test in CI works with it");
+  const dir = mkdtempSync(join(tmpdir(), "koopla-ci-"));
+  writeFileSync(join(dir, "koopla.json"), JSON.stringify(manifest, null, 2));
+  const koopla = (token: string) =>
+    spawnSync(process.execPath, [join(root, "cli/dist/main.js"), "test"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        KOOPLA_HUB: hub.base,
+        KOOPLA_TOKEN: token,
+        NO_COLOR: "1",
+      },
+    });
+  const passed = koopla(secret);
+  note(
+    `  koopla test with the dashboard's CI token: exit ${String(passed.status)}${passed.status === 0 ? "" : ` ✗\n${passed.stdout}${passed.stderr}`}`,
+  );
+  if (passed.status !== 0) bad++;
+  const other = await hub.api("GET", "/api/v1/tokens", undefined, secret);
+  note(
+    `  the CI token on GET /api/v1/tokens: ${String(other.status)}${other.status === 403 ? "" : " ✗"}`,
+  );
+  if (other.status !== 403) bad++;
+
+  await panel.getByRole("button", { name: "Done" }).click();
+  note(`  Done, focus ${await focused(page)}`);
+  const row = table.getByRole("row").filter({ hasText: `${prefix}…` });
+  await row.waitFor();
+  await row.scrollIntoViewIfNeeded();
+  await shot(page, `settings-ci-row-${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-row-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, the CI token under ${app}`,
+      join(out, `settings-ci-row-${theme}.png`),
+    ],
+    ["Artboard (dark only)", artboard],
+  );
+  await row
+    .getByRole("button", { name: `Revoke CI token for ${app} (${prefix}…)` })
+    .click();
+  await page.getByRole("button", { name: "Cancel" }).waitFor();
+  await shot(page, `settings-ci-confirm-${theme}`);
+  bad += await axe(page, `settings CI token confirmation row ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-confirm-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, revoking a CI token`,
+      join(out, `settings-ci-confirm-${theme}.png`),
+    ],
+    ["Artboard (dark only)", artboard],
+  );
+  await page.getByRole("button", { name: "Revoke token", exact: true }).click();
+  await row.getByText("Revoked just now").waitFor();
+  note(
+    `  revoked, the live region says "${(await page.getByRole("status").last().textContent()) ?? ""}"`,
+  );
+  const refused = koopla(secret);
+  note(
+    `  koopla test with it after the revoke: exit ${String(refused.status)}${refused.status === 1 ? "" : " ✗"}`,
+  );
+  if (refused.status !== 1) bad++;
+  rmSync(dir, { recursive: true, force: true });
+
+  note("\n#### 375px wide");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${hub.base}/settings/pairing`);
+  await table.getByText(app).first().waitFor();
+  await page.getByRole("button", { name: "Create CI token" }).click();
+  await panel.waitFor();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.fonts.ready);
+  await panel.screenshot({
+    path: join(out, `settings-ci-375-choose-${theme}.png`),
+  });
+  note(`  screenshot settings-ci-375-choose-${theme}.png`);
+  bad += await axe(page, `settings CI token 375px ${theme}`);
+  await panel.getByRole("combobox", { name: "App" }).selectOption(app);
+  await panel.getByRole("button", { name: "Create token" }).click();
+  await panel.getByRole("button", { name: "Copy secret" }).waitFor();
+  await panel.screenshot({
+    path: join(out, `settings-ci-375-created-${theme}.png`),
+  });
+  note(`  screenshot settings-ci-375-created-${theme}.png`);
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    const scroll = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    if (scroll > width) bad++;
+    note(
+      `  reflow at ${String(width)}px: page is ${String(scroll)}px wide${scroll > width ? " ✗" : ""}`,
+    );
+  }
+  // Leave the hub as it was for the next theme.
+  const left = (await (await hub.api("GET", "/api/v1/tokens")).json()) as {
+    tokens: { id: string; kind: string }[];
+  };
+  for (const t of left.tokens.filter((t) => t.kind === "ci"))
+    await hub.api("DELETE", `/api/v1/tokens/${t.id}`);
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  return bad;
+}
+
 /** One element's screenshot, for the pairing panel's states. */
 async function shotOf(locator: Locator, name: string) {
   await locator.screenshot({ path: join(out, `${name}.png`) });
@@ -2510,6 +2697,13 @@ async function main() {
         theme,
         later,
         shopToken.secret,
+      );
+      violations += await ciToken(
+        page,
+        context,
+        hub,
+        theme,
+        fixture("invoicer.json"),
       );
 
       note("\n### Palette");
