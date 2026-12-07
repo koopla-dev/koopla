@@ -62,6 +62,18 @@ const PAIRS: { fg: string; on: string[]; min: number; use: string }[] = [
   { fg: "status.danger", on: SHELL_BACKGROUNDS, min: TEXT, use: "text" },
   { fg: "status.warning", on: SHELL_BACKGROUNDS, min: TEXT, use: "text" },
   {
+    fg: "accent.fg",
+    on: ["bg.raised"],
+    min: TEXT,
+    use: "links in the Rules page's popovers and panels (BORG-412 §14)",
+  },
+  {
+    fg: "text.muted",
+    on: ["bg.raised"],
+    min: TEXT,
+    use: "notes in the Rules page's popovers and panels (BORG-412 §14)",
+  },
+  {
     fg: "text.on-accent",
     on: ["accent.default"],
     min: TEXT,

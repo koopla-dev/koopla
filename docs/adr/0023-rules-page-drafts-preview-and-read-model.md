@@ -251,7 +251,7 @@ The page joins reads that exist, plus two new ones. There is no aggregate endpoi
 
 **The list is client-side.** The active set is at most about 1,000 rules in 1 MiB (ADR-0010 §9) and is already loaded. Filters, the sort and the counts run in the browser. The list shows every rule, busiest first by `callsPerMinute` and then by id, virtualised with `@tanstack/react-virtual` as the Events list is (§11). A draft for a new rule joins the list, marked as a draft.
 
-**One status per rule,** from `features/rules/status.ts`, which is pure. `ruleStatus(rule, state, traffic)` returns the first match:
+**One status per rule,** from `features/rules/status.ts`, which is pure. `ruleStatus(state, lastCall)` (the rule's state and its last call) returns the first match:
 
 | Status     | When                                                                              |
 | ---------- | --------------------------------------------------------------------------------- |
@@ -262,7 +262,7 @@ The page joins reads that exist, plus two new ones. There is no aggregate endpoi
 
 `pinned` and `draft` aren't statuses. They are marks shown beside the status: a pinned rule runs, and a draft doesn't change what runs. Overview's Rules panel and Apps › Rule lanes switch to `ruleStatus` in the same PR, so a rule paused by a contract reads paused everywhere. That closes the "Overview: the Rules panel colours a rule by its last call" known issue.
 
-**"Deployed 2 h ago from main@4f2a91c"** is the rule's own newest change, not the set's: an unchanged rule may have been deployed weeks before the last apply. **`GET /api/v1/rules/revisions?rule=<id>&limit=<1–100, 20 by default>`** returns, newest first, the revisions where that rule was `added`, `changed` (its digest or `source`) or `removed`. Each has `revision`, `appliedAt`, `commit` and `digest` (`null` when removed).
+**"Deployed 2 h ago from main@4f2a91c"** is the rule's own newest change, not the set's: an unchanged rule may have been deployed weeks before the last apply. **`GET /api/v1/rules/revisions?rule=<id>&limit=<1–100, 20 by default>`** returns, newest first, the revisions where that rule was `added`, `changed` (its digest or `source`) or `removed`. Each has `revision`, `appliedAt`, `commit`, its `change`, and the rule's `source` and `digest` (both `null` when removed), so the History tab needn't compare entries itself.
 
 - The first entry gives the header, and the list gives the History tab's deploys.
 - `rule` is required, because nothing lists every revision yet. Leaving it out is additive later.
@@ -275,7 +275,7 @@ The page joins reads that exist, plus two new ones. There is no aggregate endpoi
 - **`rules` gains `sent`,** the rule as the CLI sent it, compacted with its key order kept. `definition` in `RuleSet` returns it. The digest, the classification and everything that reads `document` are unchanged. JSON object order carries no meaning, so this is compatible.
 - Rows from before the migration have no `sent`, and return the canonical document.
 - Drafts keep the order the dashboard sent.
-- The preview's `run.input` follows the map's order in `definition`. The dashboard orders the rows by `definition`, not by the answer.
+- The preview's `run.input` is the object intake builds, byte for byte, with fields in name order, so the test in §4 compares bytes. The dashboard orders the rows, and the input it shows, by `definition`, not by the answer.
 
 ### 7. Pause, resume and pin on the page
 
@@ -313,7 +313,7 @@ Every one of these publishes `rules` (ADR-0022 §9), so every open tab updates.
 
 - **Every route is the operator's,** like every read and every rule write (ADR-0007 §9).
 - **Paths.** Drafts are their own collection, as `pairing-codes` and `call-keys` are. A path such as `/api/v1/rules/{rule}/history` would collide with `/api/v1/rules/revisions/{revision}` in Go's `ServeMux`.
-- **`hub-api.schema.json`** gains the bodies above, `on` in `EventQuery` (the `<app>.<event>` pattern of `rule.schema.json`'s `on`), `rule-drafts` in `Topic`, and the new codes in `Problem`.
+- **`hub-api.schema.json`** gains the bodies above, `on` in `EventQuery` (the `<app>.<event>` pattern of `rule.schema.json`'s `on`), `rule-drafts` in `Topic`, and `digest` in `Problem` for `draft_stale`. `RuleDraftRequest`'s `source` carries §2's rules as a pattern, so the CLI can check it with the same schema; the hub answers a `source` that breaks it with a plain message, not the pattern.
 - **The README's §8 table** gains the routes. Spec §9 doesn't change: a preview and a draft add no rule semantics.
 - **The TypeScript types are regenerated,** and the `httpapi` golden tests check every new body against the schema.
 - **`spec/mapping`'s `Evaluate`** is Go, like the rest of the package. The `mappings/` fixtures already cover it through `Apply`, and its own tests cover partial results.
