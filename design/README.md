@@ -74,6 +74,7 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | Screen                                                     | Spec                        | Built in |
 | ---------------------------------------------------------- | --------------------------- | -------- |
 | Events, and Overview's Event stream and Live events panels | `specs/dashboard-events.md` | BORG-405 |
+| Audit log, and `koopla audit verify`                       | `specs/dashboard-audit.md`  | BORG-411 |
 
 ### Reading an artboard
 
@@ -155,4 +156,5 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: Events: the board has no empty, loading, error or "deleted after 7 days" states, no app or rule filter, no pending or unmatched rows, and no input or response per call. Its Live toggle's name changes with its state. BORG-405 builds them from `specs/dashboard-events.md`. Add them to the board.
 - Dashboard: Overview: the Rules panel's rows have on/off toggles and count runs "today". P1 rules come from git and nothing pauses them yet, so BORG-446 leaves the toggles out and shows each rule's calls per minute, as the rest of the page does. It shares the bottom row with BORG-405's Event stream, as on the board. Its "View all" opens Apps › Rule lanes, which lists every rule, until the Rules page (BORG-412) replaces the placeholder. Fix the canvas when the Rules page (P2) designs pausing.
 - Dashboard: Apps, Rule lanes: the board stops at 9 lanes ("Busiest 9 of 212 rules"). BORG-446 lists every rule that touches the filtered apps (spec §3), and colours a lane by its own last call rather than its apps'. Fix the canvas.
+- Dashboard: Audit log: people show as "Alex N." and "Mira K.", but v0.1 has no members, so BORG-411 shows "Operator" until BORG-427. Apps show display names ("Budget"), which spec 0.1 doesn't have, so the page shows app ids. The footer's "kept for 90 days" is wrong: entries are kept for good ([ADR-0019 §9](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#9-retention-entries-are-kept)), so it reads "Older entries load as you scroll". The board has no `app` or `kind` filter, no webhook status or failing state, no empty, loading or error states, and its pairing code is "for Scanner" though a code isn't tied to an app. BORG-411 builds them from [`specs/dashboard-audit.md`](specs/dashboard-audit.md). Fix the board and add the states.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.

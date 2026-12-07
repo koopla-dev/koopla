@@ -1,0 +1,534 @@
+# Dashboard: the Audit log page, and `koopla audit verify` (BORG-411)
+
+The Audit artboard (`source/Audit.dc.html`, `artboards/dashboard/audit-log.png`) is the target for layout, spacing, type and colour. This spec settles what the board leaves open, the list in [ADR-0019 §11](../../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#11-the-dashboard): the sentence and Details for each action, the `app` and `kind` filters, "Operator" for people, the footer, the webhook card's states, the states the board doesn't draw, keyboard use, and the copy for `koopla audit verify`, which has no board.
+
+Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`. Sizes that aren't tokens go in `dashboard/src/styles/theme.css`, each naming this spec or its artboard. Everything else follows the BORG-403 shell spec, the BORG-404 Overview and Apps spec and [`dashboard-events.md`](dashboard-events.md): the Retry style, the 300 ms loading delay, the focus ring, the polite announcer, app ids instead of display names, and tabular numerals.
+
+**Contract:** ADR-0019. An entry has `seq`, `id`, `at`, `actor` (`operator`, `app` or `hub`), `token`, `app`, `apps`, `action` (`<kind>.<verb>`), `kind`, `detail`, `prev` and `hash` (§2, §6).
+
+**Sample data on the board:** the paused rules, the replay, the invite, the retention change, the lost contact and the upgrade are actions later issues write (BORG-408, BORG-410, BORG-427). BORG-411 writes the eight actions in §3. The others show through the fallback sentence (§3.9) until their issue adds wording here.
+
+---
+
+## 1. Layout
+
+Top to bottom, as on the board:
+
+1. **Header:** the h1 "Audit log" and its line "Every change to the hub, by people, apps and the hub itself.", then the search box and Export CSV on the right.
+2. **Two columns,** the log (`minmax(0, 1fr)`) and the side column (300px), with a gap of `14` and `align-items: start`.
+   - The side column holds "This week" (§5) and "Stream to a webhook" (§6). At `wide` and above it is `position: sticky`, with `top` at `main`'s top padding (22px), so the webhook's status stays in view while the log scrolls.
+   - The whole page scrolls. The log has no scroll area of its own.
+3. **Below the `wide` breakpoint** (780px), one column: **the side cards come first,** then the log. The board's `.cols` puts them after the log, but the log loads more as you scroll, so nothing after it could ever be reached.
+
+**DOM order is header → side column → log at every width.** At `wide` and above, `grid-template-areas` places the side column on the right. That keeps reading and Tab order the same as the narrow layout, and keeps the webhook switch reachable without tabbing through an endless list.
+
+### Header
+
+- **h1** 24px, weight 600, `-0.025em`. The line under it is 13px `text.muted`.
+- **Search,** as on the board: 38px tall, padding `0 10`, 1px `border.field`, radius `10`, `bg.surface`, the search icon in `text.subtle`, the input 200px wide at 13px. Below `wide` the controls wrap under the title and the search box grows to fill the row.
+- **Export CSV,** as on the board: 38px tall, padding `0 14`, 1px `border.control`, radius `10`, `bg.surface`, 13px `text.primary` (§7).
+
+## 2. The log
+
+### The card
+
+`bg.surface`, 1px `border.default`, radius `16`, `overflow: hidden`, as on the board. Inside, top to bottom: the actor chips (§4), the filter row when `kind` or `app` is set (§4), the entries, and the footer.
+
+### Day headings
+
+- A heading starts each run of entries on the same **local** date: "Today", "Yesterday", then "Thursday, Dec 4", and "Thursday, Dec 4, 2025" outside the current year. Mono 11.5px, `letter-spacing: .05em`, `text.subtle`, padding `16 16 6`. The text is written in sentence case and set in capitals with `text-transform: uppercase`, so screen readers say the words, not letters.
+- Each is an `h2` heading a `section` of the log.
+- **The log is in `seq` order, never re-sorted by time.** If the hub's clock moved back, a later entry can carry an earlier date, and that date's heading then shows again. The chain's order is the truth, and the list must not hide it.
+
+### An entry
+
+As on the board, one row per entry: padding `12 0` inside the card's `0 16`, a 1px `border.divider` top edge, gap `14`, `align-items: flex-start`.
+
+| Part                | Style                                                                                                                                                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Time**            | "11:21", local 24-hour time, mono 12px `text.subtle`, 40px wide, `padding-top: 6px`. A `<time>` with the full `at` in `datetime`, and "Dec 7, 2026, 11:21:40" in `title`                                                                                                                      |
+| **Avatar**          | 28px, `aria-hidden`. Operator: a circle, `border.control` fill, "OP" in `text.primary`. App: radius `7`, `accent.default` at `opacity.22`, the app id's first letter in upper case in `accent.fg`. Hub: radius `7`, `bg.control`, "K" in `text.muted`. 11px, weight 600                       |
+| **Sentence**        | 13.5px, line height 1.5, `text.secondary`. The actor first, in `text.primary` weight 500, then the sentence from §3. `overflow-wrap: anywhere`, so a 63-character id breaks instead of pushing the row wider                                                                                  |
+| **Tag** (the kind)  | mono 11px, padding `2 7`, radius `5`, 1px `border.tag`, `text.muted`. A **danger** entry (§3) uses `status.danger` text and a `status.danger` at `opacity.55` border, as the board's paused rules and breaking contract do. The tag is a button that filters by kind (§4)                     |
+| **Details**         | a text button after the tag, gap `10`: 12px `text.muted`, "Details" or "Hide details", `aria-expanded` and `aria-controls`. Every entry has one, because every entry has at least its number, id and hash (§3)                                                                                |
+| **The Details box** | `margin-top: 10`, padding `10 12`, radius `9`, `bg.canvas`, 1px `border.row`, mono 12px, line height 1.75. One line per fact: the key in `text.subtle` with `min-width: 110px`, the value in `text.secondary` unless §3 says otherwise, `white-space: pre-wrap` and `overflow-wrap: anywhere` |
+
+- **Who** (ADR-0019 §11): "Operator" for the operator, "Hub" for the hub, and the **app id** for an app. ADR §11 says "its manifest's name", but spec 0.1's manifest has no display name, so the page shows ids as Events and Settings do. An app that has since gone still shows its id.
+- **Opening** Details doesn't move focus. Open entries stay open across refetches and live updates, keyed by `id`, and close when the filters change.
+- **Exact id search:** when `q` is exactly an entry's `id` and the page has that one entry, its Details start open. That is where `koopla audit verify`'s link lands (§9).
+- No hover background. The board has none, and a row isn't a control.
+
+### The footer
+
+As on the board: padding `14 16`, a 1px `border.divider` top edge, 12.5px `text.subtle`.
+
+| State                                     | Footer                                                                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `next` isn't `null`                       | "Older entries load as you scroll". **The board's "· kept for 90 days" is dropped:** entries are kept for good (ADR-0019 §9) |
+| loading older entries                     | one skeleton entry above the footer, with the footer unchanged                                                               |
+| older entries failed                      | "Couldn't load older entries." with Retry                                                                                    |
+| `next` is `null`, no filter or search     | "That's every entry since the log began."                                                                                    |
+| `next` is `null`, with a filter or search | "No older entries match."                                                                                                    |
+
+**Loading older entries** starts when the footer comes within 600px of the viewport (an `IntersectionObserver` with that `rootMargin`), one page of 50 at a time.
+
+### New entries and motion
+
+- The `audit` topic refetches the first page. New entries appear at the top of the list. When the person has scrolled down, the view stays anchored (`overflow-anchor`), so the entries on screen don't move.
+- **Animation:** `rise` (opacity and the board's 8px lift, `.35s`) runs on the first page's first 12 entries with the board's 30 ms stagger, and once on each entry that arrives live. It never runs on paging, refetches or a filter change. `rise` on the Details box (`.25s`) runs when it opens. None of it runs under `prefers-reduced-motion`.
+- New entries aren't announced: the log is not a live region. The page's job is to look back.
+
+## 3. Sentences and Details, per action
+
+`pages/audit/describe.ts` holds every string in this section: one function per action that takes an `AuditEntry` and returns `{ sentence, tone, details }`. `tone` is `danger` or `default`. It never throws: a field that is missing or the wrong type drops the part that needs it (§3.10).
+
+- **Numbers:** `en-US` separators, plurals by count ("1 rule change", "2 rule changes").
+- **Ids, versions and commits** are written as they are stored, never shortened in a sentence. Each sits in `<bdi>` so right-to-left text in an id can't reorder the sentence.
+- **Lists in Details:** one line per item, with the key repeated on each line, as the board's "changed" lines are. After 10 lines for one key, a text button "Show all 212" opens the rest in place.
+- **Keys** are lower-case words, as on the board.
+
+**Every entry's Details end with the same lines,** after the action's own:
+
+| Key          | Value                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps`       | each app in `apps` as a filter button (§4), separated by two spaces. Left out when `apps` is empty                                                |
+| `credential` | the entry's `token` id, when the action's lines above don't already show the same id. Left out for the hub                                        |
+| `entry`      | "#1204 · aud_01KBXC3M8N9P0Q1R2S3T4V5W6X", the `seq` and the full id. This is what `koopla audit verify` names                                     |
+| `hash`       | the first 12 hex characters of `hash`, then "…", with the full hash in `title`. A Copy button after it copies the full hash, as Events' Copy does |
+
+### 3.1 `rule.applied`
+
+- **Sentence:** "**Operator** deployed 2 rule changes from main@4f2a91c", as on the board. The count is `added`, `changed` and `removed` together. With no `commit`: "deployed 2 rule changes".
+- **Details:** `added`, `changed` and `removed`, one rule id per line, in that order; `unchanged` "10 rules"; `revision` "8, based on 7"; `commit` "main@4f2a91c".
+- The board's per-rule wording ("invoice-on-order: map lines with sku, qty, price") and "checks" line aren't in the entry. The full rule sets are the revisions themselves (ADR-0017 §7), so Details list ids only.
+
+### 3.2 `rule.rolled_back`
+
+- **Sentence:** "**Operator** rolled back the rules to revision 7".
+- **Details:** as `rule.applied`, with `restores` "revision 7" first.
+
+### 3.3 `contract.published`
+
+| Case                     | Sentence                                                         |
+| ------------------------ | ---------------------------------------------------------------- |
+| an app, a later version  | "**budget** published contract v3.1.0", as on the board          |
+| an app, its first        | "**scanner** published its first contract, v1.0.0"               |
+| the operator, for an app | "**Operator** published contract v3.1.0 for budget"              |
+| with breaking changes    | "… with 4 breaking changes", as on the board. `tone` is `danger` |
+
+- **Details:** `from` "v3.0.2", or "none, its first contract"; then, when there are breaking changes, one `breaking` line each in `status.danger`, as on the board.
+- **Breaking changes** arrive with BORG-407, which adds them to this `detail` (ADR-0019 §2). Until then no entry has them. BORG-407's Designer spec words each line. Until it does, a line shows the change's `message` as stored.
+
+### 3.4 `app.paired`
+
+- **Sentence:** "**scanner** paired with the hub". The board's "as a desktop app" needs the transport, which v0.1 doesn't record: every app is a web app until P4.
+- **Details:** `token` "tok_5be27a10c9d3e865"; `scopes` "actions:serve contracts:publish events:publish", separated by two spaces as on the board; `code` "pc_01KBX…", the code's id.
+- Pairing also writes `contract.published` just before it, with the same time. Both show, the pairing on top.
+
+### 3.5 `token.code_created`
+
+- **Sentence:** "**Operator** created a one-time pairing code". The board's "for Scanner" is dropped: a code isn't tied to an app until it's used (ADR-0007 §4).
+- **Details:** `code` the code's id; `scopes` as in §3.4; `expiry` "10 minutes, single use", the minutes from `at` to `expiresAt`.
+- The code itself is a secret and is never in an entry.
+
+### 3.6 `token.revoked`
+
+- **Sentence:** "**Operator** revoked the token kpl_live_3f9a… for shop". The prefix ends in "…" because it is the start of a secret, as the Settings token list shows it. With no app: "revoked the token kpl_live_3f9a…".
+- **Details:** `token` the token's id; `prefix` "kpl_live_3f9a".
+
+### 3.7 `token.operator_created`
+
+| `reason`      | Sentence                                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `first_start` | "**Hub** created the operator token on its first start"                                                  |
+| `reset`       | "**Hub** reset the operator token and signed out 3 sessions". With 0: "**Hub** reset the operator token" |
+
+- **Details:** `token` the new token's id; `reason` "first start", or "reset with --reset-operator-token on the hub's machine"; `sessions` "3 signed out", for a reset only.
+- `tone` stays `default`. A reset is routine after a lost token, and the sentence already says what happened.
+
+### 3.8 `settings.changed`
+
+For `setting` `audit.webhook`, with `before` and `after` holding `enabled` and the URL's origin:
+
+| Change                     | Sentence                                                                   |
+| -------------------------- | -------------------------------------------------------------------------- |
+| turned on                  | "**Operator** started streaming the audit log to https://logs.acme.io/…"   |
+| turned off                 | "**Operator** stopped streaming the audit log to a webhook"                |
+| the URL changed, while on  | "**Operator** moved the audit log's webhook to https://logs.example.org/…" |
+| the URL changed, while off | "**Operator** set the audit log's webhook to https://logs.example.org/…"   |
+
+- The origin is shown as stored, ending "/…", so it's clear the path was left out.
+- **Details,** as the board's "retention.events 7d → 30d": `webhook` "off → on"; `endpoint` "https://logs.acme.io/… → https://logs.example.org/…", or "none → https://logs.acme.io/…". Only the lines that changed. The value after the arrow is `accent.fg`, as on the board, and the arrow and the value before it are `text.secondary`.
+- **Any other `setting`** (later issues): "**Operator** changed {setting}", and one Details line with `{setting}` as the key and "{before} → {after}", each value as compact JSON.
+
+### 3.9 Actions this page doesn't know
+
+`replay.*`, `member.*`, `hub.*`, `rule.paused` and anything else until its issue adds its wording here:
+
+- **Sentence:** "**{actor}** made a {kind} change". The kind is the tag's word.
+- **Details:** `action` the full action, such as "replay.started"; then one line per top-level field of `detail`, the key as stored and the value as compact JSON.
+
+### 3.10 Missing or broken data
+
+| Case                                                       | Shows                                                                                                                                          |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `detail` is `null` (no longer valid JSON, ADR-0019 §6)     | the §3.9 sentence. Details start with `detail` "can't be read. koopla audit verify reports this entry." in `status.danger`. `tone` is `danger` |
+| a field the sentence needs is missing or the wrong type    | the sentence without that part: "deployed rule changes", "published a contract", "revoked a token". Details leave that line out                |
+| a list longer than 10                                      | 10 lines, then "Show all 212" (§3)                                                                                                             |
+| a 63-character app id, a long commit, an emoji or RTL text | the text as stored, wrapping anywhere, in `<bdi>`. React escapes it: nothing in an entry is ever read as HTML                                  |
+
+## 4. Filters
+
+### Actor chips
+
+As on the board: Everyone, People, Apps and Hub in a row with padding `12 16`, gap `6` and a 1px `border.row` bottom edge.
+
+- **One is always pressed.** Each is a button with `aria-pressed`, in a `role="group"` named "Who made the change". Everyone sets no `actor`, People `operator`, Apps `app`, Hub `hub` (ADR-0019 §11).
+- **Style:** radius `pill`, padding `5 11`, 12px. Pressed: `text.primary` fill, `bg.canvas` text, transparent border. Not pressed: transparent, 1px `border.tag`, `text.muted`.
+- "People" stays, though until members exist (BORG-427) the only person is the operator.
+
+### Search
+
+- Sets `q`, 250 ms after typing stops. `maxlength` 100. Escape clears it, as a native search input does.
+- The placeholder stays "Search changes", and the visually hidden label stays "Search the audit log", as on the board.
+- **What it finds:** `q` isn't a full-text search (ADR-0019 §6). It finds ids, versions, commits, scopes and app ids, not the words of a sentence. The input's `aria-describedby` and its `title` say so: "Finds app and rule ids, versions, commits, scopes, and entry or token ids." The no-match state says it too (§8).
+
+### Kind and app filters
+
+The board shows only the actor chips. `kind` and `app` are set from what an entry already shows, and shown as removable chips, as Events' app and rule filters are.
+
+| Where                                | Sets                                                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The tag** ("rule", "token")        | `kind`, replacing any kind already set. The tag is a button named "Show only rule changes". It keeps the board's look, with `border.hover` on hover |
+| **Each app in Details' `apps` line** | `app`. Text buttons in `text.secondary` with a dotted underline, solid on hover, as in Events. Named "Show only changes that involve shop"          |
+| **A link to `/audit?app=shop`**      | `app`, for a later "See its changes" link on the Apps page. That link isn't part of BORG-411                                                        |
+
+**The filter row** shows when `kind` or `app` is set:
+
+- It sits between the chips and the first entry, with padding `8 16`, a 1px `border.row` bottom edge and 12.5px `text.muted`.
+- It reads "Only [rule ×] changes", "Only changes that involve [shop ×]", or with both, "Only [rule ×] changes that involve [shop ×]". Then a "Clear filters" text button.
+- Each chip is the board's tag with a × glyph: 1px `border.tag`, radius `5`, padding `2 7`, mono 11px `text.secondary`. The whole chip is the button, named "Remove filter: kind rule" or "Remove filter: app shop".
+- **Focus after a removal** goes to the next chip, or to the search box when none is left. After "Clear filters", to the search box.
+- An app that no longer exists still filters, and the empty state says so (§8).
+- **"Clear filters"** here clears `kind` and `app` only. The empty states' "Clear filters" also clears `actor` and `q`.
+
+### The URL
+
+`/audit?actor=app&kind=rule&app=shop&q=4f2a91c`, written with `replace`.
+
+- Values the page doesn't know are dropped when the URL is read: an `actor` outside the three, or a `kind` outside rule, contract, replay, app, token, member, settings and hub. So a hand-edited URL never reaches the hub as `400 query_invalid`.
+- `app` is checked against the id pattern only. It doesn't need to be an app the hub has now.
+
+**After each filter or search change,** a visually hidden `role="status"` reads "12 changes", or "Showing the newest 50 changes" when `next` isn't `null`, or "No changes match". It speaks only for these changes, never for live updates.
+
+## 5. This week
+
+As on the board: padding `18`, `bg.surface`, 1px `border.default`, radius `16`, and an `h2` "This week" at 13px `text.muted`.
+
+- **The week** starts at local midnight on the first day of the person's week: `new Intl.Locale(navigator.language).getWeekInfo().firstDay` (or `.weekInfo`), and Monday where neither exists. The client sends it as `since` (ADR-0019 §6).
+- **The total:** "41" at 30px, weight 600, `-0.03em`, then "changes" at 14px `text.subtle`. "1 change", "0 changes".
+- **The bar,** 8px tall, radius `4`, gap `2`, as on the board: People `text.primary`, Apps `accent.default`, Hub `text.hint`. Each segment's width is its share of the total. A part with 0 has no segment. With a total of 0 the bar is one `bg.control` track. The bar is `aria-hidden`: the legend has the numbers.
+- **The legend,** as on the board: three rows, gap `8`, 13px, an 8px swatch with radius `2`, the label in `text.secondary` and the count in mono `text.muted`. All three rows show, 0 included.
+- **It is hub-wide.** Filters don't change it. The `audit` topic refreshes it.
+- **Loading:** after 300 ms the number is a 60×30 skeleton bar and the counts are 16px skeleton bars. **Error:** the card keeps its heading and reads "Couldn't load this week's numbers." with Retry.
+
+## 6. Stream to a webhook
+
+The board's card: padding `18`, gap `14`. The `h2` "Stream to a webhook" at 14px weight 500, "Send every entry to your log system as it happens." at 12.5px `text.subtle`, the switch on the right, then the Endpoint field, the status, and the note under a 1px `border.row` rule.
+
+### The switch
+
+- **`role="switch"` with `aria-checked`,** named "Stream audit entries to a webhook", as the board names it. The board's `aria-pressed` reads as a toggle button, and a switch says on or off.
+- **Style,** as on the board: 38×22, radius `pill`. Off: `bg.toggle-off` track, `text.subtle` knob. On: `accent.default` track, `bg.canvas` knob shifted 16px. `transform .3s cubic-bezier(.3,1.4,.5,1)`, off under reduced motion. A 24×24 hit area at least.
+- While a save is in flight the switch is `aria-disabled` and doesn't move twice.
+
+### Turning it on and off
+
+| From                           | The person                       | Then                                                                                                                                                                            |
+| ------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| off, no URL saved              | turns the switch on              | the switch shows on, the Endpoint field appears and takes focus, and a "Start streaming" button appears under it. **Nothing is saved yet:** a webhook needs a URL (ADR-0019 §8) |
+| off, no URL saved, field shown | presses Start streaming or Enter | `PUT { url, enabled: true }`                                                                                                                                                    |
+| off, no URL saved, field shown | turns the switch off             | the field and its draft go. Nothing was saved                                                                                                                                   |
+| off, a URL saved               | turns the switch on              | `PUT { url, enabled: true }` with the saved URL, at once. The field shows it                                                                                                    |
+| on                             | edits the URL                    | "Save" and "Cancel" text buttons appear under the field. Save or Enter sends `PUT { url, enabled: true }`. Cancel or Escape puts the saved URL back                             |
+| on                             | turns the switch off             | `PUT { url, enabled: false }` at once. The field hides, and the URL is kept for next time                                                                                       |
+
+- **The field,** as on the board: the label "Endpoint" at 12px `text.subtle`, the input 34px tall, padding `0 10`, 1px `border.field`, radius `8`, `bg.canvas`, mono 12px, `type="url"`, `maxlength` 2048, `autocomplete="off"`, `spellcheck="false"`. The placeholder stays "https://logs.example.com/koopla".
+- **Buttons:** "Start streaming" is the shell's secondary button at 30px. Save and Cancel are text buttons, 12px, at least 24px tall.
+- **Checked before sending:** a URL that isn't absolute `http://` or `https://` shows "Enter a full address that starts with https://." under the field, in 12px `status.danger`, linked with `aria-describedby`, and focus stays in the field.
+- **Plain http to anything but localhost** saves, with a note under the field in 12px `text.muted`: "The hub sends to plain http only on localhost, unless it runs with --allow-http-apps." The hub decides when it sends (ADR-0019 §8), so the page warns and doesn't refuse.
+- **Saving:** the button reads "Saving…" and is disabled. **When the `PUT` fails,** the switch and the field go back to what is saved, and under the field: "Couldn't save. {the problem's title}" in `status.danger`, with focus back in the field.
+- **The full URL shows only in this field.** Entries record its origin only, so a key in its path stays out of the log (ADR-0019 §8).
+
+### Its status
+
+One line under the field, at 12.5px, with a 6px dot. Shown only while the webhook is enabled. It is a `role="status"` region, so a change of state is spoken. It doesn't speak when only a time changes.
+
+| `state`                         | Dot                      | Line                                                                                             |
+| ------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `live`, `behind` 0, sent before | `accent.fg`, with `beat` | "Streaming · last entry sent at 11:02", in `text.muted`                                          |
+| `live`, nothing sent yet        | `accent.fg`, with `beat` | "Streaming · the next change is sent first", in `text.muted`                                     |
+| `live`, `behind` above 0        | `accent.fg`, with `beat` | "Sending · 3 entries to go", in `text.muted`                                                     |
+| `failing`                       | `status.danger`, still   | "Can't deliver entry #1202 · failing since 11:04", in `status.danger`, then a second line, below |
+
+**The failing state's second line,** 12px `text.muted`, says why and what happens next:
+
+| `lastError.code`  | Why                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `unreachable`     | "The endpoint didn't answer."                                                                                                   |
+| `timeout`         | "The endpoint took longer than 10 s to answer."                                                                                 |
+| `http_status`     | "The endpoint answered HTTP 503."                                                                                               |
+| `url_not_allowed` | "The hub isn't allowed to call this address. It never calls private network addresses, and calls plain http only on localhost." |
+
+Then, in the same line: "3 entries are waiting. The hub keeps trying, at least once an hour, and sends them in order." With `behind` 1: "1 entry is waiting."
+
+- **Times** are local, "11:04", and "Dec 6, 11:04" on an earlier day.
+- **Entry #1202** is `sentSeq + 1`.
+- Nothing in the sidebar or the shell changes for a failing webhook. Notifications come later, with members.
+
+**Loading:** the switch is `aria-disabled` and off, with no field or status, until the settings arrive. **Error:** under the description, "Couldn't load the webhook settings." with Retry, and the switch stays disabled.
+
+### The note
+
+The board's line, then one sentence more, at 12.5px `text.subtle`, line height 1.6:
+
+> Entries can't be edited or deleted. Each one is hash-chained to the one before, so gaps are detectable. Check the chain with `koopla audit verify`.
+
+`koopla audit verify` is mono 12px `text.secondary`. Without it, the page promises a check and doesn't say how to run one.
+
+## 7. Export CSV
+
+- **A link** to `/api/v1/audit/export` with the page's `actor`, `kind`, `app` and `q` (ADR-0019 §7), with `download`. It keeps the board's button style.
+- **With any filter or search,** the label reads "Export filtered CSV", and its `title` "Only the entries that match. Export with no filter for a copy you can verify." An unfiltered export is a full copy of the chain (ADR-0019 §7), and a filtered one isn't, so the button says which one you get.
+- **After a click,** the label is the board's "✓ audit-2026-12-07.csv" in `accent.fg` for 4 s, then goes back. The name uses today's date in UTC, as the hub names the file. The announcer says "Downloading audit-2026-12-07.csv".
+- **When the log is empty** (§8), it's a disabled button, since there is nothing to export.
+
+## 8. States
+
+| State                                                    | Log                                                                                                                                                                                              | Side column                            |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| **Loading,** first page                                  | nothing for 300 ms, then 6 still skeleton entries: a 32×10 time bar, a 28px avatar block, and two text bars (60% and 20% wide) in `bg.control`, radius `4`. `aria-busy="true"` on the log        | each card's own loading (§5, §6)       |
+| **The log is empty** (no entries, no filter)             | an `h2` "No changes yet", then "Pairing an app, applying rules or changing a setting adds the first entry." in 13px `text.muted`, centred, padding `28 16`. Chips and search disabled. No footer | "0 changes", the webhook card as usual |
+| **Nothing matches**                                      | the board's "Nothing matches." with a "Clear filters" button that clears `actor`, `kind`, `app` and `q`                                                                                          | unchanged                              |
+| **Nothing matches a search**                             | "No changes match "invoice paid"." then, in 12.5px `text.subtle`, "Search finds ids, versions and commits, not the words in each line." Then Clear filters                                       | unchanged                              |
+| **Nothing matches yet** (a short page with a `next`)     | keeps reading, with "Searching older entries…" and one skeleton entry. After 10 empty reads (50,000 entries): "No match in the newest 50,000 entries." with a "Search further" button            | —                                      |
+| **An app that doesn't exist** (`app` set, nothing found) | "No changes involve "old-crm"." with Clear filters                                                                                                                                               | —                                      |
+| **Error, nothing shown**                                 | "Couldn't load the audit log." with the problem's `title` in `text.muted` and Retry                                                                                                              | each card loads on its own             |
+| **Error, entries showing**                               | keep the entries. A failed refetch shows nothing. The shell's banner covers disconnects                                                                                                          | —                                      |
+| **A failing webhook**                                    | unchanged                                                                                                                                                                                        | §6's failing state                     |
+
+The board's empty line, "Nothing matches.", stays for filters, and the others are new.
+
+## 9. `koopla audit verify`
+
+No board. It follows [`cli/OUTPUT.md`](../../cli/OUTPUT.md) and ADR-0019 §5. `cli/src/commands/audit/copy.ts` holds these strings. Samples are pretty mode without ANSI. Styles by role: **bold** subject, _dim_ (bright black) detail, green commands, blue URLs. Each line fits 80 columns, except where an id or a URL is printed whole (OUTPUT.md §8).
+
+### 9.1 Help
+
+In `koopla --help`'s **Hub** group, which this command creates:
+
+```text
+  Hub
+    audit verify     Check that no audit entry was changed or removed
+```
+
+Per-command help: the header `koopla audit verify · Check the audit log's hash chain`, `Usage  koopla audit verify [--hub <url>]`, the Options `--hub <url>  The hub to check (default: KOOPLA_HUB, .env.local, then localhost:7400)`, then `Docs koopla.dev/docs/cli/audit-verify`.
+
+### 9.2 Intact
+
+```text
+$ npx koopla audit verify
+
+✓ Verified 1204 entries on hub.local  the chain is intact
+
+    head    #1204 · 2026-12-07 11:21:40
+    hash    5e8848a1c0d2
+
+Note the head somewhere else: a later check can show a rewrite against it
+```
+
+- **Spinner:** `Checking the audit log on hub.local`.
+- **The result line:** `Verified` default fg, `1204 entries` bold, `on hub.local` default fg, two spaces, `the chain is intact` dim. `1 entry`. `hub.local` is the hub's `name`, as `rules apply` uses it.
+- **The head** is a key-value block at indent 4 (OUTPUT.md §9.6). `head` is the `seq` and the local time. `hash` is its first 12 hex characters, in **bold**, because noting it is the one thing to act on. Times are local, `YYYY-MM-DD HH:MM:SS`.
+- **The closing hint,** dim. ADR-0019 §3: the chain can't show a cut or a rewrite of the newest entries on its own. A head kept elsewhere can.
+- **Exit 0.**
+
+**Empty log:**
+
+```text
+✓ Nothing to verify  hub.local has no audit entries yet
+```
+
+Exit 0, with no head block and no hint.
+
+### 9.3 Broken: `E-AUDIT-CHAIN-BROKEN`
+
+On stderr, as the kit's error block with one group per break (OUTPUT.md §5):
+
+```text
+
+  ✕ The audit log on hub.local is broken in 3 places
+    1204 entries checked. Something changed the hub's database outside the hub.
+
+    Entry #42  aud_01KBXC3M8N9P0Q1R2S3T4V5W6X
+    · changed after it was written
+    · 2026-12-07 10:12:03 · rule.applied
+
+    Entry #58  aud_01KBXD9T2V4W6Y8Z0A1B2C3D4E
+    · the entry before it was rewritten, hash included
+    · 2026-12-07 10:31:47 · token.revoked
+
+    Entry #97  aud_01KBXF0G2H4J6K8M0N2P4Q6R8S
+    · entries #95–#96 are missing
+    · 2026-12-07 10:58:11 · contract.published
+
+    Try
+    · see the first one: http://localhost:7400/audit?q=aud_01KBXC3M8N9P0Q1R2S3T4V5W6X
+    · compare with a copy kept outside the hub: your webhook's log, or a CSV export
+
+  E-AUDIT-CHAIN-BROKEN · koopla.dev/docs/errors/audit-chain-broken
+```
+
+- **The headline** counts breaks: "broken in 1 place", "broken in 3 places". It counts `breaks` plus `more`.
+- **Each group's title,** at indent 4: `Entry #42` bold, then two spaces and the id in default fg. The first item says what happened in default fg. The second is the time and action, dim.
+
+| `problem`         | What happened                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `entry_changed`   | `changed after it was written`                                                                                         |
+| `link_broken`     | `the entry before it was rewritten, hash included`                                                                     |
+| `entries_missing` | `entries #95–#96 are missing`, or `entry #95 is missing` for one. At the start of the log: `entries #1–#4 are missing` |
+
+- **More than 100:** after the last group, at indent 4, dim: `… and 12 more · the hub lists the first 100`.
+- **The first try** opens the page with that entry's id as the search, which lands with its Details open (§2). The URL is the hub's own, in blue. The second has no command: there is nothing to run, and the person needs to know where the proof lives (ADR-0019 §3).
+- **Exit 1.** Nothing goes to stdout.
+- **Catalogue summary** for `codes.ts`: "The hub's audit log has entries that were changed, rewritten or removed."
+
+**Plain:**
+
+```text
+error The audit log on hub.local is broken in 3 places
+      why: 1204 entries checked. Something changed the hub's database outside the hub.
+      - entry #42 aud_01KBXC3M8N9P0Q1R2S3T4V5W6X
+        changed after it was written, 2026-12-07T10:12:03.114Z, rule.applied
+      - entry #58 aud_01KBXD9T2V4W6Y8Z0A1B2C3D4E
+        the entry before it was rewritten, hash included, 2026-12-07T10:31:47.208Z, token.revoked
+      - entry #97 aud_01KBXF0G2H4J6K8M0N2P4Q6R8S
+        entries #95-#96 are missing, 2026-12-07T10:58:11.530Z, contract.published
+      try: see the first one: http://localhost:7400/audit?q=aud_01KBXC3M8N9P0Q1R2S3T4V5W6X
+      try: compare with a copy kept outside the hub: your webhook's log, or a CSV export
+      code: E-AUDIT-CHAIN-BROKEN  docs: https://koopla.dev/docs/errors/audit-chain-broken
+```
+
+Plain uses the stored UTC time, so logs from different machines compare, and `-` for the range.
+
+**JSON** (stdout), the same `Result` for intact and broken, as ADR-0019 §5 says, with the kit's fields:
+
+```json
+{
+  "ok": false,
+  "hub": "http://localhost:7400",
+  "intact": false,
+  "entries": 1204,
+  "head": {
+    "seq": 1204,
+    "id": "aud_01KBY…",
+    "at": "2026-12-07T11:21:40.002Z",
+    "hash": "5e8848a1c0d2…"
+  },
+  "breaks": [
+    {
+      "problem": "entry_changed",
+      "seq": 42,
+      "id": "aud_01KBXC3M8N9P0Q1R2S3T4V5W6X",
+      "at": "2026-12-07T10:12:03.114Z",
+      "action": "rule.applied"
+    },
+    {
+      "problem": "entries_missing",
+      "seq": 97,
+      "id": "aud_01KBXF0G2H4J6K8M0N2P4Q6R8S",
+      "at": "2026-12-07T10:58:11.530Z",
+      "action": "contract.published",
+      "missing": { "from": 95, "to": 96 }
+    }
+  ],
+  "more": 0,
+  "error": {
+    "code": "E-AUDIT-CHAIN-BROKEN",
+    "message": "The audit log on hub.local is broken in 3 places",
+    "why": "1204 entries checked. Something changed the hub's database outside the hub.",
+    "try": [
+      {
+        "label": "see the first one",
+        "command": "http://localhost:7400/audit?q=aud_01KBXC3M8N9P0Q1R2S3T4V5W6X"
+      },
+      {
+        "label": "compare with a copy kept outside the hub: your webhook's log, or a CSV export"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/audit-chain-broken"
+  },
+  "warnings": [],
+  "next": []
+}
+```
+
+The `hash` values are full in real output and shortened here, and the sample leaves out the third break. When intact, `ok` is `true`, `breaks` is `[]`, and there is no `error`.
+
+### 9.4 Reused errors and warnings
+
+`E-OPERATOR-TOKEN-MISSING`, `E-OPERATOR-TOKEN-INVALID`, `E-HUB-UNREACHABLE` (exit 3), `E-NOT-A-HUB`, `E-HUB-ERROR` and `W-PLAIN-HTTP` keep their copy from `specs/cli-rules.md`. Only the command named in their tries changes to `koopla audit verify`. A timeout after 60 s is `E-HUB-UNREACHABLE`'s timeout copy.
+
+## 10. Keyboard and screen readers
+
+**Tab order:** search → Export CSV → the side column (This week's Retry when shown, the switch, the field, its buttons, the status's Retry) → the actor chips → the filter row's chips and Clear filters → each entry's tag, Details, and inside open Details the app buttons, Show all and Copy → the footer's Retry.
+
+- **The log** is an `ol` per day `section`, one `li` per entry, so a screen reader can count and skip. Not a listbox: nothing is selected.
+- **An entry reads** "11:21, Hub paused rules … automatically, rule". The avatar is hidden. The tag's name, "Show only rule changes", contains its visible word (WCAG 2.5.3).
+- **Each Details button** is named by its text and described by its entry's sentence (`aria-describedby`), so a list of buttons all called "Details" can still be told apart.
+- **Headings:** h1 "Audit log", then h2s for This week, Stream to a webhook and each day.
+- **No single-key shortcuts** (WCAG 2.1.4). Escape only clears the search and cancels an edited URL.
+- **Focus never moves on its own,** except as §4 and §6 say: after removing a filter, and to the Endpoint field when the switch first shows it.
+
+## 11. Light and dark, and WCAG 2.1 AA
+
+- **No new colours.** The pairs this page uses were measured in BORG-403, BORG-404 or BORG-405:
+  - `text.secondary`, `text.muted` and `text.subtle` on `bg.surface` and `bg.canvas`
+  - `accent.fg` and `status.danger` on `bg.surface` and `bg.canvas`
+  - `bg.canvas` on `text.primary`, the pressed chip
+- **Non-text contrast (1.4.11):** the bar's Hub segment (`text.hint`) and the switch's off track against `bg.surface`. Measure both in the light theme. If either is under 3:1, use `text.subtle` for the segment and its swatch, and give the off track a 1px `border.hover` edge, and name it in the PR.
+- **Colour never carries meaning alone:** a danger tag's entry says why in its sentence, and the failing webhook says "Can't deliver" in words beside its dot.
+- **Targets:** chips, tags, filter chips, text buttons and the switch are at least 24×24.
+- **Motion:** under `prefers-reduced-motion`, `rise`, `beat` and the switch's slide are off. Final states always show.
+- **axe** passes in both themes for every state in §8 and each webhook state.
+
+## 12. Deviations from the artboard (the PR names these)
+
+1. **"Operator"** for people, with "OP" in the avatar, until members exist (BORG-427). The board's "Alex N." and "Mira K." are sample data.
+2. **App ids,** not display names: spec 0.1 has none ("budget", not "Budget").
+3. **The footer** drops "· kept for 90 days": entries are kept for good (ADR-0019 §9). It also says when the end is reached.
+4. **Sentences** follow §3: no "for Scanner" on a pairing code, no "as a desktop app" on a pairing, and rule Details list ids, not each rule's change.
+5. **Kind and app filters:** the tag and Details' app names set them, and a filter row shows them.
+6. **Every entry has Details,** ending with its number, id and hash.
+7. **The webhook card:** a switch role, Start streaming, Save and Cancel, the status line and the failing state.
+8. **The note** adds "Check the chain with `koopla audit verify`."
+9. **Export** reads "Export filtered CSV" when filtered.
+10. **Below 780px** the side cards come before the log, and they come first in the DOM at every width.
+11. The empty, loading, error and no-match states the board doesn't have.
+
+**Add to "Known issues in the canvas":** this PR adds the line for the Audit board.
+
+## 13. What the PR needs for my review and QA
+
+- **Screenshots beside `audit-log.png`,** in both themes at 1440px:
+  - the board's state, with a `contract.published` entry open
+  - one entry of each action in §3, with Details open
+  - `/audit?actor=operator&kind=rule&app=shop`, with the filter row
+  - a search with no match, the empty log, loading, error, and the end of the log
+  - the webhook: off, the first-time field, live, sending, and failing with each `lastError.code`
+  - a 63-character app id, and a `rule.applied` with 40 removed rules
+  - a `detail` that can't be read
+- **At 760px:** the side cards above the log.
+- **A keyboard log:** search → the switch → the field → a chip → a tag → Details → an app button → remove the filter chip, with focus noted at each step.
+- **axe:** 0 violations on each screenshot.
+- **The CLI:** pretty, plain and JSON snapshots for intact, empty, each problem, three breaks and `more`, beside §9's samples.
