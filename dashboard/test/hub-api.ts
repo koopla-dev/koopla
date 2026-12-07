@@ -6,6 +6,7 @@ import type {
   AuditPage,
   AuditStats,
   AuditWebhook,
+  CreatedToken,
   EventDetail,
   EventPage,
   EventStats,
@@ -43,6 +44,23 @@ export function token(
   };
 }
 
+/** A CI token and its secret, as POST /api/v1/tokens answers (ADR-0021 §3). */
+export function ciToken(app: string, n = 0x55f1): CreatedToken {
+  const hex = n.toString(16).padStart(4, "0");
+  return {
+    secret: `kpl_ci_${hex}${"c0e9a4".repeat(10)}`,
+    token: {
+      id: `tok_ci${hex}${"0".repeat(10)}`,
+      kind: "ci",
+      app,
+      prefix: `kpl_ci_${hex}`,
+      scopes: ["contracts:check"],
+      createdAt: "2026-12-07T09:00:00.000Z",
+      lastUsedAt: null,
+    },
+  };
+}
+
 const problem = (status: number, code: string, detail: string) =>
   new Response(
     JSON.stringify({
@@ -65,6 +83,12 @@ export class FakeHubApi {
   createAnswer: Answer | undefined;
   /** What DELETE /api/v1/tokens/{id} answers next. */
   revokeAnswer: Answer | undefined;
+  /** What POST /api/v1/tokens answers next. */
+  createTokenAnswer: Answer | undefined;
+  /** The apps POST /api/v1/tokens knows; others get 404 app_not_found. */
+  apps: readonly string[] = [];
+  /** The bodies POST /api/v1/tokens got. */
+  readonly tokenRequests: unknown[] = [];
   /** Each code's status, as GET /api/v1/pairing-codes/{id} returns it. */
   readonly codes = new Map<string, PairingCode>();
   readonly requests: string[] = [];
@@ -84,6 +108,22 @@ export class FakeHubApi {
       return answer(this.tokensAnswer, () =>
         Response.json({ tokens: this.tokens }),
       );
+
+    if (method === "POST" && url === "/api/v1/tokens") {
+      const body = JSON.parse(
+        typeof init?.body === "string" ? init.body : "{}",
+      ) as { app: string };
+      this.tokenRequests.push(body);
+      const next = this.createTokenAnswer;
+      this.createTokenAnswer = undefined;
+      return answer(next, () => {
+        if (!this.apps.includes(body.app))
+          return problem(404, "app_not_found", "No app has the id.");
+        const created = ciToken(body.app, this.tokens.length + 0x55f1);
+        this.tokens = [...this.tokens, created.token];
+        return Response.json(created, { status: 201 });
+      });
+    }
 
     if (method === "POST" && url === "/api/v1/pairing-codes") {
       const next = this.createAnswer;

@@ -60,12 +60,16 @@ describe("cli/README.md: contract tests in CI", () => {
     expect(Object.keys(commandFlags(command))).toContain("format");
   });
 
-  it("makes the CI token with POST /api/v1/tokens and the operator token", () => {
-    const [curl] = blocks("sh").filter((block) => block.includes("curl"));
-    expect(curl).toContain('"$KOOPLA_HUB/api/v1/tokens"');
-    expect(curl).toContain("Bearer $KOOPLA_OPERATOR_TOKEN");
-    const body = /-d '([^']+)'/u.exec(curl ?? "")?.[1];
-    expect(JSON.parse(body ?? "null")).toEqual({ kind: "ci", app: "budget" });
+  it("makes the CI token in the dashboard, never with the operator token in a command", () => {
+    const step = /### 1\. Make a CI token\n([\s\S]*?)\n### 2\./u.exec(
+      README,
+    )?.[1];
+    expect(step).toContain(
+      "open **Settings › Pairing and tokens** and press **Create CI token**",
+    );
+    expect(step).toContain("`kpl_ci_` and 64 hex characters");
+    expect(step).not.toContain("```");
+    expect(blocks("sh").filter((block) => block.includes("curl"))).toEqual([]);
   });
 
   it("says the hub must be reachable from the runner", () => {
