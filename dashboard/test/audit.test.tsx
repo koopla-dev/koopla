@@ -13,8 +13,10 @@ import {
   entry,
   operatorCreated,
   ruleApplied,
+  rulePaused,
   tokenRevoked,
 } from "./audit-data.js";
+import { BOARD_FINDINGS } from "../e2e/audit-fixtures.js";
 import { NOW } from "./data.js";
 import { FakeAuditApi, problem } from "./hub-api.js";
 import { renderDashboard } from "./render.js";
@@ -145,6 +147,45 @@ describe("the log (spec §2, §3)", () => {
     expect(await violations()).toEqual([]);
     await userEvent.click(details);
     expect(details.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("shows a pause and its breaking contract as on the board (ADR-0022 §9)", async () => {
+    hub.entries = [
+      rulePaused(8, undefined, { at: at(9 * MIN) }),
+      contractPublished(
+        7,
+        {
+          version: "3.1.0",
+          previous: "3.0.2",
+          breaking: 4,
+          findings: BOARD_FINDINGS,
+        },
+        { at: at(10 * MIN) },
+      ),
+    ];
+    await open("/audit?app=budget");
+    await screen.findByText(/with 4 breaking changes/);
+    const [paused, published] = within(log()).getAllByRole("listitem");
+    if (!paused || !published) throw new Error("no entries");
+    expect(paused.textContent).toContain(
+      "Hub paused rules expenses-to-budget and invoice-to-budget automatically",
+    );
+    await userEvent.click(
+      within(paused).getByRole("button", { name: "Details" }),
+    );
+    await userEvent.click(
+      within(published).getByRole("button", { name: "Details" }),
+    );
+    expect(paused.textContent).toContain(
+      "reasonbudget contract v3.1.0 breaks them",
+    );
+    expect(paused.textContent).toContain(
+      "resumewhen the contract passes, or pin to v3.0.2",
+    );
+    expect(published.textContent).toContain(
+      "breakingadd_row › output.amount  number → string",
+    );
+    expect(await violations()).toEqual([]);
   });
 
   it("describes each Details button by its entry's sentence", async () => {

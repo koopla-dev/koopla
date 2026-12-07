@@ -5,7 +5,7 @@
 {g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
 {g}✓{/} Code accepted{d} · single use, now spent{/}
 {g}✓{/} Published {w}shop@2.4.1{/}  {d}3 actions · 2 events{/}
-{r}✕{/} {w}5{/} rules use shop{d} · 3 break with 2.4.1{/}
+{r}✕{/} {w}5{/} rules use shop{d} · 3 paused by 2.4.1{/}
 
 {g}✓{/} token saved to {w}.env.local{/} {d}as KOOPLA_TOKEN · already in .gitignore{/}
 
@@ -14,17 +14,19 @@
     {d}dashboard{/}   {b}http://localhost:7400/apps/shop{/}
 
   {r}✕{/} {w}shop@2.4.1 breaks 3 of the 5 rules that use it{/}
-    {d}shop is paired, but the hub still runs the rules, so their calls may fail.{/}
+    {d}shop is paired, and the hub paused the rules. Their events are held for up{/}
+    {d}to 72 hours. Each resumes when it is updated or shop restores what it uses.{/}
 
     {w}invoice-on-order{/}   {d}shop.order.paid{/} → {d}invoicer.create_invoice{/}
-    {d}·{/} /map/billTo  reads customer.billing, which order.paid doesn't declare
-    {d}·{/} /map/total   total is a string, and create_invoice wants a number
+    {d}·{/} payload.customer.billing  removed{d} · read by map.billTo{/}
+    {d}·{/} payload.total             number → string{d} · read by map.amount, map.tax{/}
 
     {w}mail-on-refund{/}   {d}shop.refund.created{/} → {d}mailer.send_email{/}
-    {d}·{/} /on          the app declares no event "refund.created"
+    {d}·{/} event refund.created      removed
 
     {w}restock{/}   {d}warehouse.item.returned{/} → {d}shop.restock{/}
-    {d}·{/} /call        the app declares no action "restock"
+    {d}·{/} input.reason              now required
+    {d}·{/} input.qty                 string → integer{d} · set by map.qty{/}
 
     {w}Try{/}
     {d}·{/} change them, then: {g}npx koopla rules apply{/}

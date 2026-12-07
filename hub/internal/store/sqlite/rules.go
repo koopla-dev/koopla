@@ -78,12 +78,15 @@ func (r readTx) RuleSetRevision(ctx context.Context) (int, error) {
 
 func (r readTx) RuleActivity(ctx context.Context) (map[domain.RuleID]domain.RuleActivity, error) {
 	// Queued deliveries come through the partial indexes on pending and
-	// sending ones; rule_runs is small, one row per rule id ever run.
+	// sending ones, and held ones through deliveries_paused; rule_runs is
+	// small, one row per rule id ever run.
 	rows, err := r.tx.QueryContext(ctx, `
-SELECT rule, max(last_ran_at), sum(queued) FROM (
-  SELECT rule, last_ran_at, 0 AS queued FROM rule_runs
+SELECT rule, max(last_ran_at), sum(queued), sum(held) FROM (
+  SELECT rule, last_ran_at, 0 AS queued, 0 AS held FROM rule_runs
   UNION ALL
-  SELECT rule, NULL, count(*) FROM deliveries WHERE state IN ('pending', 'sending') GROUP BY rule
+  SELECT rule, NULL, count(*), 0 FROM deliveries WHERE state IN ('pending', 'sending') GROUP BY rule
+  UNION ALL
+  SELECT rule, NULL, 0, count(*) FROM deliveries WHERE state = 'paused' GROUP BY rule
 ) GROUP BY rule`)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: rule activity: %w", err)
@@ -96,7 +99,7 @@ SELECT rule, max(last_ran_at), sum(queued) FROM (
 			lastRan sql.NullInt64
 			a       domain.RuleActivity
 		)
-		if err := rows.Scan(&rule, &lastRan, &a.Queued); err != nil {
+		if err := rows.Scan(&rule, &lastRan, &a.Queued, &a.Held); err != nil {
 			return nil, fmt.Errorf("sqlite: rule activity: %w", err)
 		}
 		a.LastRanAt = fromNullMillis(lastRan)
@@ -231,10 +234,16 @@ func (w writeTx) AddEvent(ctx context.Context, e domain.EventRecord, ds []domain
 		if err != nil {
 			return fmt.Errorf("sqlite: add delivery of %s by %s: %w", d.Event, d.Rule, err)
 		}
+		// A pending delivery whose rule was paused after the intake read
+		// is stored paused (ADR-0022 §6).
 		_, err = w.tx.ExecContext(ctx,
-			`INSERT INTO deliveries (`+deliveryColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			string(d.Event), string(d.Rule), d.RuleSet, string(d.Call), string(d.App), nullBytes(d.Params), problems,
-			string(d.State), d.Attempts, nullMillis(d.DueAt), nullString(string(d.Reason)), d.Changes)
+			`INSERT INTO deliveries (`+deliveryColumns+`) VALUES (:event, :rule, :rule_set, :call, :app, :params, :problems,
+			   `+pausedNew+`, :attempts, CASE WHEN `+pausedNew+` <> :state THEN NULL ELSE :due END, :reason, :changes)`,
+			sql.Named("event", string(d.Event)), sql.Named("rule", string(d.Rule)), sql.Named("rule_set", d.RuleSet),
+			sql.Named("call", string(d.Call)), sql.Named("app", string(d.App)), sql.Named("params", nullBytes(d.Params)),
+			sql.Named("problems", problems), sql.Named("state", string(d.State)), sql.Named("attempts", d.Attempts),
+			sql.Named("due", nullMillis(d.DueAt)), sql.Named("reason", nullString(string(d.Reason))),
+			sql.Named("changes", d.Changes))
 		if err != nil {
 			return fmt.Errorf("sqlite: add delivery of %s by %s: %w", d.Event, d.Rule, err)
 		}
@@ -250,19 +259,23 @@ func (w writeTx) AddEvent(ctx context.Context, e domain.EventRecord, ds []domain
 	return nil
 }
 
-func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error) {
+func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt int, params []byte) (bool, error) {
 	// The hold and the one-probe rule of dueQuery hold here too, in the
 	// write: the caller's read of DueDeliveries may be older than another
-	// claim, or than its app becoming unreachable (ADR-0013 §7).
+	// claim, or than its app becoming unreachable (ADR-0013 §7). params is
+	// the input the caller mapped, stored only where the row has none
+	// (ADR-0022 §6).
 	res, err := w.tx.ExecContext(ctx,
-		`UPDATE deliveries SET state = 'sending', attempts = :attempt, due_at = NULL, changes = changes + 1
+		`UPDATE deliveries SET state = 'sending', attempts = :attempt, due_at = NULL, changes = changes + 1,
+		   params = coalesce(params, :params)
 		 WHERE call = :call AND state = 'pending' AND attempts = :attempt - 1
+		   AND (params IS NOT NULL OR :params IS NOT NULL)
 		   AND (
 		     EXISTS (SELECT 1 FROM apps a WHERE a.app = deliveries.app
 		             AND (a.unreached_at IS NULL OR a.unreached_at <= a.last_seen_at))
 		     OR (:attempt = 1 AND NOT EXISTS (
 		       SELECT 1 FROM deliveries s WHERE s.app = deliveries.app AND s.state = 'sending')))`,
-		sql.Named("attempt", attempt), sql.Named("call", string(call)))
+		sql.Named("attempt", attempt), sql.Named("call", string(call)), sql.Named("params", nullBytes(params)))
 	if err != nil {
 		return false, fmt.Errorf("sqlite: claim attempt %d of %s: %w", attempt, call, err)
 	}
@@ -270,10 +283,13 @@ func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt 
 }
 
 func (w writeTx) UnclaimDelivery(ctx context.Context, call domain.CallID, attempt int, dueAt time.Time) (bool, error) {
+	// While its rule is paused, it goes back as paused (ADR-0022 §6).
 	res, err := w.tx.ExecContext(ctx,
-		`UPDATE deliveries SET state = 'pending', attempts = ?, due_at = ?, changes = changes + 1
-		 WHERE call = ? AND state = 'sending' AND attempts = ?`,
-		attempt-1, dueAt.UnixMilli(), string(call), attempt)
+		`UPDATE deliveries SET state = `+pausedRow+`, attempts = :attempts,
+		   due_at = CASE WHEN `+pausedRow+` <> :state THEN NULL ELSE :due END, changes = changes + 1
+		 WHERE call = :call AND state = 'sending' AND attempts = :attempt`,
+		sql.Named("state", string(domain.DeliveryPending)), sql.Named("attempts", attempt-1),
+		sql.Named("due", dueAt.UnixMilli()), sql.Named("call", string(call)), sql.Named("attempt", attempt))
 	if err != nil {
 		return false, fmt.Errorf("sqlite: unclaim attempt %d of %s: %w", attempt, call, err)
 	}
@@ -281,11 +297,13 @@ func (w writeTx) UnclaimDelivery(ctx context.Context, call domain.CallID, attemp
 }
 
 func (w writeTx) SetDelivery(ctx context.Context, call domain.CallID, attempt int, next domain.Delivery) (bool, error) {
+	// A retry of a paused rule waits as paused (ADR-0022 §6).
 	res, err := w.tx.ExecContext(ctx,
-		`UPDATE deliveries SET state = ?, attempts = ?, due_at = ?, reason = ?, changes = changes + 1
-		 WHERE call = ? AND state = 'sending' AND attempts = ?`,
-		string(next.State), next.Attempts, nullMillis(next.DueAt), nullString(string(next.Reason)),
-		string(call), attempt)
+		`UPDATE deliveries SET state = `+pausedRow+`, attempts = :attempts,
+		   due_at = CASE WHEN `+pausedRow+` <> :state THEN NULL ELSE :due END, reason = :reason, changes = changes + 1
+		 WHERE call = :call AND state = 'sending' AND attempts = :attempt`,
+		sql.Named("state", string(next.State)), sql.Named("attempts", next.Attempts), sql.Named("due", nullMillis(next.DueAt)),
+		sql.Named("reason", nullString(string(next.Reason))), sql.Named("call", string(call)), sql.Named("attempt", attempt))
 	if err != nil {
 		return false, fmt.Errorf("sqlite: set the delivery of %s to %s: %w", call, next.State, err)
 	}
@@ -299,7 +317,7 @@ func (w writeTx) ExpireDeliveries(ctx context.Context, receivedBefore time.Time,
 		`UPDATE deliveries SET state = 'failed', reason = 'expired', due_at = NULL, changes = changes + 1
 		 WHERE call IN (
 		   SELECT d.call FROM events e JOIN deliveries d ON d.event = e.id
-		   WHERE e.received_at < ? AND d.state = 'pending'
+		   WHERE e.received_at < ? AND d.state IN ('pending', 'paused')
 		   ORDER BY e.received_at LIMIT ?)
 		 RETURNING `+deliveryColumns,
 		receivedBefore.UnixMilli(), limit)
@@ -329,7 +347,7 @@ func (w writeTx) DeleteEvents(ctx context.Context, receivedBefore time.Time, lim
 		`DELETE FROM events WHERE id IN (
 		   SELECT id FROM events
 		   WHERE received_at < ?
-		     AND NOT EXISTS (SELECT 1 FROM deliveries WHERE event = events.id AND state IN ('pending', 'sending'))
+		     AND NOT EXISTS (SELECT 1 FROM deliveries WHERE event = events.id AND state IN ('pending', 'paused', 'sending'))
 		   ORDER BY received_at LIMIT ?)`,
 		receivedBefore.UnixMilli(), limit)
 	if err != nil {

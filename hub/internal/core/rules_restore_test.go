@@ -180,7 +180,7 @@ func TestEveryStoredRevisionIsAudited(t *testing.T) {
 	t.Parallel()
 	h := newRuleHub(t)
 	audit := &auditRecorder{Store: h.store}
-	rules := core.NewRules(audit, h.feed, h.clock.Now, streamRandom(3))
+	rules := core.NewRules(audit, h.feed, h.clock.Now, streamRandom(3), core.Hooks{})
 	apply := func(req domain.RuleSetRequest) error {
 		_, err := rules.Apply(t.Context(), h.operator, req)
 		return err

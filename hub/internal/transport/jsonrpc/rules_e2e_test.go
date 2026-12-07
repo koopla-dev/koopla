@@ -159,8 +159,8 @@ func newStoppedRulesE2E(t *testing.T, invoicer *app) *rulesE2E {
 	t.Cleanup(feed.Close)
 	h.dispatcher = core.NewDispatcher(h.store, h.calls, h.now, rand.Reader, slog.New(slog.NewTextHandler(io.Discard, nil)), core.DefaultWorkers, func(domain.EventID) {})
 	h.events = core.NewEvents(h.store, h.now, rand.Reader, h.dispatcher.Notify, func(domain.EventID) {})
-	h.rules = core.NewRules(h.store, feed, h.now, rand.Reader)
-	h.registry = core.NewRegistry(h.store, feed, h.now, rand.Reader, h.dispatcher.Notify)
+	h.rules = core.NewRules(h.store, feed, h.now, rand.Reader, core.Hooks{})
+	h.registry = core.NewRegistry(h.store, feed, h.now, rand.Reader, core.Hooks{Wake: h.dispatcher.Notify})
 	return h
 }
 

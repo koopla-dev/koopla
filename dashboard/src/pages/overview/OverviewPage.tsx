@@ -194,7 +194,10 @@ function SmallOverview({
   );
 }
 
-/** The legend reads the same shapes the wiring draws (spec §2a). */
+/**
+ * The legend reads the same shapes the wiring draws (spec §2a). Red is
+ * a failing contract or failing calls (ADR-0022 §10).
+ */
 function Legend({ square = false }: { square?: boolean }) {
   const shape = square ? "rounded-2" : "rounded-circle";
   return (
@@ -208,7 +211,7 @@ function Legend({ square = false }: { square?: boolean }) {
           aria-hidden="true"
           className={`size-dot bg-status-danger ${shape}`}
         />
-        calls failing
+        failing
       </li>
       <li className="flex items-center gap-6">
         <span

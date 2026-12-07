@@ -102,7 +102,7 @@
       }
     },
     "App": {
-      "description": "An app the hub has seen publish a manifest. current is the version it published last.",
+      "description": "An app the hub has seen publish a manifest. current is the version it published last, and contract its check against the version before.",
       "type": "object",
       "required": ["app", "firstSeenAt", "transport", "presence", "current"],
       "additionalProperties": false,
@@ -150,6 +150,35 @@
         },
         "current": {
           "$ref": "#/$defs/ManifestSummary"
+        },
+        "contract": {
+          "description": "The check of the app's current version against the version it replaced (ADR-0022 §3). Left out until the app has changed version once.",
+          "type": "object",
+          "required": ["version", "against", "breaking", "paused"],
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "description": "The current version, which was checked.",
+              "type": "string"
+            },
+            "against": {
+              "description": "The version it was compared with: the one current before it.",
+              "type": "string"
+            },
+            "breaking": {
+              "description": "How many of the check's findings are breaking, used by a rule or not.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "paused": {
+              "description": "The rules this app's contract pauses now, sorted. The Overview's contract state reads it.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -267,12 +296,16 @@
           "type": "string"
         },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid and webhook_invalid. Each code is in README §9's table or ADR-0004 §1.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid and webhook_invalid. Each code is in README §9's table or ADR-0004 §1.",
           "type": "array",
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/CheckProblem"
           }
+        },
+        "rule": {
+          "description": "The rule's id, for rule_not_found, pin_app_unused, pin_current and rule_incompatible.",
+          "type": "string"
         }
       }
     },
@@ -447,8 +480,15 @@
       }
     },
     "EventStatus": {
-      "description": "An event's status, derived from whether it broke its contract and from its deliveries; the worst delivery decides. failed: it broke its contract or a delivery failed. retrying: a delivery waits for or is making a second or later attempt. pending: a delivery waits for or is making its first. unmatched: it matched no rule. delivered: every delivery was delivered.",
-      "enum": ["failed", "retrying", "pending", "unmatched", "delivered"]
+      "description": "An event's status, derived from whether it broke its contract and from its deliveries; the worst delivery decides. failed: it broke its contract or a delivery failed. paused: a delivery waits for its rule to resume (ADR-0022 §6). retrying: a delivery waits for or is making a second or later attempt. pending: a delivery waits for or is making its first. unmatched: it matched no rule. delivered: every delivery was delivered.",
+      "enum": [
+        "failed",
+        "paused",
+        "retrying",
+        "pending",
+        "unmatched",
+        "delivered"
+      ]
     },
     "EventQuery": {
       "description": "The query of GET /api/v1/events, as a JSON object with one member per parameter. Filters combine with AND. A parameter given twice is an array, which breaks the schema.",
@@ -468,7 +508,7 @@
         "status": {
           "description": "Events whose status is one of these, separated by commas.",
           "type": "string",
-          "pattern": "^(failed|retrying|pending|unmatched|delivered)(,(failed|retrying|pending|unmatched|delivered))*$"
+          "pattern": "^(failed|paused|retrying|pending|unmatched|delivered)(,(failed|paused|retrying|pending|unmatched|delivered))*$"
         },
         "q": {
           "description": "Events whose <app>.<event> contains q in lower case, or whose id or one of whose call ids is q.",
@@ -570,8 +610,8 @@
           "type": "string"
         },
         "state": {
-          "description": "The stored state. Retrying is pending or sending past the first attempt (EventStatus).",
-          "enum": ["pending", "sending", "delivered", "failed"]
+          "description": "The stored state. Retrying is pending or sending past the first attempt (EventStatus). paused waits for its rule to resume, and spends no attempts.",
+          "enum": ["pending", "paused", "sending", "delivered", "failed"]
         },
         "attempts": {
           "description": "How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight.",
@@ -588,13 +628,14 @@
           "$ref": "#/$defs/Timestamp"
         },
         "reason": {
-          "description": "Why the delivery failed. Set exactly when the state is failed.",
+          "description": "Why the delivery failed. Set exactly when the state is failed. rule_removed: its rule was removed while it was paused.",
           "enum": [
             "mapping_error",
             "not_retryable",
             "attempts_exhausted",
             "outcome_unknown",
-            "expired"
+            "expired",
+            "rule_removed"
           ]
         },
         "last": {
@@ -774,6 +815,10 @@
         "detail": {
           "description": "For people: a transport error, or why a response was bad.",
           "type": "string"
+        },
+        "pinned": {
+          "description": "The version the input was checked against, when the rule was pinned to one (ADR-0022 §5). version is then the app's current version, which the output was checked against.",
+          "type": "string"
         }
       }
     },
@@ -824,7 +869,7 @@
           "$ref": "#/$defs/DeliverySummary/properties/last"
         },
         "input": {
-          "description": "The input the rule's map made. Left out exactly when the map failed.",
+          "description": "The input the rule's map made. Left out when the map failed, and while a paused or released delivery waits to be mapped again (ADR-0022 §6).",
           "type": "object"
         },
         "problems": {
@@ -883,7 +928,16 @@
             }
           },
           "else": {
-            "required": ["input"]
+            "if": {
+              "properties": {
+                "state": {
+                  "enum": ["sending", "delivered"]
+                }
+              }
+            },
+            "then": {
+              "required": ["input"]
+            }
           }
         }
       ]
@@ -1170,7 +1224,7 @@
       }
     },
     "PlannedRule": {
-      "description": "One rule of a plan. A removed rule has only rule, change, lastRanAt and queued.",
+      "description": "One rule of a plan. A removed rule has only rule, change, lastRanAt, queued and held. An unchanged paused rule that fails its check has problems in place of from, to, fields and unchecked.",
       "type": "object",
       "required": ["rule", "change"],
       "additionalProperties": false,
@@ -1218,13 +1272,105 @@
           "description": "How many of the rule's deliveries are still pending or sending. They go out with the revision they name. Set with lastRanAt.",
           "type": "integer",
           "minimum": 0
+        },
+        "paused": {
+          "description": "The rule is paused and stays paused after the apply. Set only when true.",
+          "const": true
+        },
+        "pausedBy": {
+          "description": "What keeps the rule paused, set with paused: its contract pauses by app, then its manual pause. A contract pause names the app and the version that broke the rule.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["cause"],
+            "additionalProperties": false,
+            "properties": {
+              "cause": {
+                "$ref": "#/$defs/RulePause/properties/cause"
+              },
+              "app": {
+                "type": "string"
+              },
+              "version": {
+                "description": "The app's version that breaks the rule: the pause's broken.",
+                "type": "string"
+              }
+            },
+            "if": {
+              "properties": {
+                "cause": {
+                  "const": "contract"
+                }
+              }
+            },
+            "then": {
+              "required": ["app", "version"]
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": ["app"]
+                  },
+                  {
+                    "required": ["version"]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "resumes": {
+          "description": "The apply resumes the rule: it changed, which ends its contract pauses and pins, and no manual pause is left. Set only when true.",
+          "const": true
+        },
+        "held": {
+          "description": "How many of the rule's deliveries are paused: released by a resume, failed as rule_removed by a removal. Set with lastRanAt.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "pinned": {
+          "description": "The apps the rule is pinned at, sorted. from and to then name the pinned version checked against.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "problems": {
+          "description": "Why an unchanged paused rule fails README §9's check against the contracts it is held to. It doesn't refuse the set: the rule stays paused.",
+          "$ref": "#/$defs/Problem/properties/problems"
         }
       },
       "dependentRequired": {
         "from": ["to", "fields", "unchecked"],
-        "lastRanAt": ["queued"],
-        "queued": ["lastRanAt"]
-      }
+        "lastRanAt": ["queued", "held"],
+        "queued": ["lastRanAt"],
+        "held": ["lastRanAt"],
+        "problems": ["paused"],
+        "paused": ["pausedBy"],
+        "pausedBy": ["paused"]
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["problems"]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": ["from"]
+                },
+                {
+                  "required": ["pinned"]
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     "RuleSet": {
       "description": "GET /api/v1/rules: the active rule set. Revision 0, with appliedAt null and no rules, when nothing was applied.",
@@ -1284,6 +1430,275 @@
         "definition": {
           "description": "The rule document, in canonical form.",
           "type": "object"
+        }
+      }
+    },
+    "CompatFinding": {
+      "description": "One change from one version of a manifest to the next, at one field of an action's input or output or an event's payload, or one action or event as a whole (ADR-0020 §2, §6).",
+      "type": "object",
+      "required": ["code", "effect", "at", "path", "reason", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "action_removed",
+            "action_added",
+            "event_removed",
+            "event_added",
+            "field_removed",
+            "field_added",
+            "required_added",
+            "required_removed",
+            "type_changed",
+            "values_changed",
+            "constraint_changed",
+            "schema_changed"
+          ]
+        },
+        "effect": {
+          "description": "breaking when a call or event that worked can fail.",
+          "enum": ["safe", "breaking"]
+        },
+        "at": {
+          "description": "A pointer into the manifest: /actions/<name>, /events/<name>, or /actions/<name>/input, /actions/<name>/output, /events/<name>/payload.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The field, as member names from the root of the value at points to. Empty for the root and for a whole action or event.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "description": "What changed, in one line for people, written to follow the field's name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "rules": {
+          "description": "The rules that use the field, sorted by id. Empty when none does.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rule", "fields"],
+            "additionalProperties": false,
+            "properties": {
+              "rule": {
+                "type": "string"
+              },
+              "fields": {
+                "description": "The rule's map entries that read or set the field, sorted. Empty when it uses it as a whole.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "CompatReport": {
+      "description": "Every change from one version of a manifest to another, with the rules that use each (ADR-0020 §6).",
+      "type": "object",
+      "required": ["breaking", "affected", "findings"],
+      "additionalProperties": false,
+      "properties": {
+        "breaking": {
+          "description": "Whether any finding is breaking, used or not: the new version needs a new major version.",
+          "type": "boolean"
+        },
+        "affected": {
+          "description": "The rules that use a breaking finding, sorted: the rules a publish pauses.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "description": "Sorted by at, then path, then code.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CompatFinding"
+          }
+        }
+      }
+    },
+    "AppCheck": {
+      "description": "GET /api/v1/apps/{app}/check: the app's current version compared with the version current before it, with every active rule that uses the app (ADR-0022 §3).",
+      "type": "object",
+      "required": ["app", "version", "against", "report"],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "version": {
+          "description": "The current version.",
+          "type": "string"
+        },
+        "against": {
+          "description": "The version it was compared with; null while the app has had one current version, and the report is then empty.",
+          "type": ["string", "null"]
+        },
+        "report": {
+          "$ref": "#/$defs/CompatReport"
+        }
+      }
+    },
+    "RulePause": {
+      "description": "One reason a rule is paused (ADR-0022 §2). A rule has at most one contract pause per app it uses, and one manual pause.",
+      "type": "object",
+      "required": ["cause", "at", "by"],
+      "additionalProperties": false,
+      "properties": {
+        "cause": {
+          "description": "contract: a new version of app breaks the rule. manual: someone paused it.",
+          "enum": ["contract", "manual"]
+        },
+        "app": {
+          "description": "The app whose change broke the rule.",
+          "type": "string"
+        },
+        "good": {
+          "description": "The app's version the rule last worked with.",
+          "type": "string"
+        },
+        "broken": {
+          "description": "The app's version that breaks it: its current one.",
+          "type": "string"
+        },
+        "findings": {
+          "description": "The breaking findings the rule uses, each with only this rule in its rules.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/CompatFinding"
+          }
+        },
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "by": {
+          "description": "The token id of who paused it; null when the hub did.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Token/properties/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "cause": {
+            "const": "contract"
+          }
+        }
+      },
+      "then": {
+        "required": ["app", "good", "broken", "findings"]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["app"]
+            },
+            {
+              "required": ["good"]
+            },
+            {
+              "required": ["broken"]
+            },
+            {
+              "required": ["findings"]
+            }
+          ]
+        }
+      }
+    },
+    "RulePin": {
+      "description": "A rule held to an earlier version of one app it uses, in place of the app's current version (ADR-0022 §5).",
+      "type": "object",
+      "required": ["app", "version", "at", "by"],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "by": {
+          "description": "The token id of who pinned it.",
+          "$ref": "#/$defs/Token/properties/id"
+        }
+      }
+    },
+    "RuleState": {
+      "description": "One rule of the active set: running or paused, why, what it is pinned to, and how many of its deliveries wait for it (ADR-0022 §9). The answer of POST …/pause, …/resume, and PUT and DELETE …/pins/{app}.",
+      "type": "object",
+      "required": ["rule", "state", "pauses", "pins", "held"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "state": {
+          "description": "paused while the rule has at least one pause.",
+          "enum": ["running", "paused"]
+        },
+        "pauses": {
+          "description": "Contract pauses by app, then the manual one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RulePause"
+          }
+        },
+        "pins": {
+          "description": "By app.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RulePin"
+          }
+        },
+        "held": {
+          "description": "How many of its deliveries are paused.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "RuleStates": {
+      "description": "GET /api/v1/rules/state: every rule of the active set, by id.",
+      "type": "object",
+      "required": ["rules"],
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleState"
+          }
+        }
+      }
+    },
+    "PinRequest": {
+      "description": "The request of PUT /api/v1/rules/{rule}/pins/{app}: the stored version of the app to hold the rule to.",
+      "type": "object",
+      "required": ["version"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -1560,7 +1975,7 @@
       }
     },
     "Pairing": {
-      "description": "The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app checked against it (ADR-0016 §4).",
+      "description": "The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app, with those its contract paused (ADR-0016 §4, ADR-0022 §3).",
       "type": "object",
       "required": ["secret", "token", "manifest", "hub", "rules"],
       "additionalProperties": false,
@@ -1592,9 +2007,9 @@
       }
     },
     "AppRules": {
-      "description": "The active rules that use an app, in its on or its call, checked against the manifest just published. It is advice: a rule applied meanwhile isn't in it.",
+      "description": "The active rules that use an app, after the manifest just published (ADR-0022 §3). It is advice: a rule applied meanwhile isn't in it.",
       "type": "object",
-      "required": ["using", "broken"],
+      "required": ["using", "paused"],
       "additionalProperties": false,
       "properties": {
         "using": {
@@ -1602,19 +2017,19 @@
           "type": "integer",
           "minimum": 0
         },
-        "broken": {
-          "description": "The rules that break with the new manifest, in rule order.",
+        "paused": {
+          "description": "The rules this app's contract pauses after the publish, by id.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/BrokenRule"
+            "$ref": "#/$defs/PausedRule"
           }
         }
       }
     },
-    "BrokenRule": {
-      "description": "A rule that breaks with a manifest, and why. problems are domain.CheckRule's, pointing into the rule, with the codes of ADR-0010 §5.",
+    "PausedRule": {
+      "description": "A rule an app's contract pauses, with the breaking findings it uses. Each finding's rules hold only this rule.",
       "type": "object",
-      "required": ["rule", "on", "call", "problems"],
+      "required": ["rule", "on", "call", "findings"],
       "additionalProperties": false,
       "properties": {
         "rule": {
@@ -1629,11 +2044,11 @@
           "description": "The action it calls, as app.action.",
           "type": "string"
         },
-        "problems": {
+        "findings": {
           "type": "array",
           "minItems": 1,
           "items": {
-            "$ref": "#/$defs/CheckProblem"
+            "$ref": "#/$defs/CompatFinding"
           }
         }
       }

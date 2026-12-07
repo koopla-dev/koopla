@@ -1,0 +1,13 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/pin-current",
+  "title": "This is the current version",
+  "status": 422,
+  "detail": "invoicer 1.2.0 is already current, and every rule is held to it. Pin invoice-on-order to an earlier version.",
+  "code": "pin_current",
+  "app": "invoicer",
+  "version": "1.2.0",
+  "rule": "invoice-on-order"
+}

@@ -27,10 +27,10 @@ type Access struct {
 	random   io.Reader
 	randomMu sync.Mutex
 	attempts *attempts
-	// contracts and ruleSets serve Pair's check of the rules that use the
-	// app (ADR-0016 §4).
-	contracts *contracts
-	ruleSets  *ruleSets
+	// holds serves the publish step of Pair (ADR-0022 §3), and hooks
+	// report what it held.
+	holds publishHolds
+	hooks Hooks
 }
 
 // NewAccess returns an Access on store. Its use cases publish what they
@@ -38,11 +38,12 @@ type Access struct {
 // TopicApps for a pairing that changes the app list, as Registry.Publish
 // does (ADR-0008 §3). now is the hub's
 // clock, as for NewRegistry. random is the source of every secret and id:
-// crypto/rand in the hub, fixed bytes in tests.
-func NewAccess(store Store, feed *Feed, now func() time.Time, random io.Reader) *Access {
+// crypto/rand in the hub, fixed bytes in tests. hooks are as for
+// NewRegistry, for the rules a pairing pauses or resumes.
+func NewAccess(store Store, feed *Feed, now func() time.Time, random io.Reader, hooks Hooks) *Access {
 	return &Access{
 		store: store, feed: feed, now: now, random: random, attempts: newAttempts(),
-		contracts: newContracts(), ruleSets: &ruleSets{},
+		holds: publishHolds{contracts: newContracts(), ruleSets: &ruleSets{}}, hooks: hooks,
 	}
 }
 
@@ -54,8 +55,8 @@ type CreatedCode struct {
 }
 
 // Paired is the outcome of exchanging a pairing code. Secret is the new app
-// token, which the hub never shows again. Rules is the check of the active
-// rules that use the app against the manifest just published.
+// token, which the hub never shows again. Rules are the active rules that
+// use the app, with those its contract paused (ADR-0022 §3).
 type Paired struct {
 	Secret    string
 	Token     domain.Token
@@ -461,10 +462,10 @@ func (a *Access) PairingCode(ctx context.Context, who domain.Principal, id domai
 // scopes don't cover what the manifest declares. None of those spends the
 // code.
 //
-// Before the exchange, it checks every active rule that uses the app
-// against the new manifest, and returns the report with the token. A rule
-// that breaks doesn't stop the pairing (ADR-0016 §4). An error while
-// checking fails Pair and doesn't spend the code.
+// The publish runs the publish step, as Registry.Publish does: a breaking
+// change pauses the active rules it affects, in the same transaction, and
+// Paired.Rules lists the rules the app's contract pauses (ADR-0022 §3). A
+// paused rule doesn't stop the pairing.
 func (a *Access) Pair(ctx context.Context, code string, doc []byte) (Paired, error) {
 	if retryAfter, ok := a.attempts.take(a.now()); !ok {
 		return Paired{}, &domain.TooManyAttemptsError{RetryAfter: retryAfter}
@@ -488,13 +489,6 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	if err != nil {
 		return Paired{}, err
 	}
-	// Check the rules outside the Update: JSONata would otherwise hold
-	// SQLite's only writer, and a failed check after the commit would lose
-	// a token already created.
-	rules, err := a.checkRules(ctx, m)
-	if err != nil {
-		return Paired{}, err
-	}
 	token, secret, err := a.newToken(domain.TokenApp)
 	if err != nil {
 		return Paired{}, err
@@ -502,22 +496,18 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	now := token.CreatedAt
 	token.App = m.App
 	// A pairing writes contract.published, when it stores a new version,
-	// then app.paired (ADR-0019 §2).
-	publishedID, err := a.auditID(now)
-	if err != nil {
-		return Paired{}, err
-	}
-	pairedID, err := a.auditID(now)
+	// and the publish step's entries, then app.paired (ADR-0019 §2).
+	ids, err := newAuditIDs(now, a.read)
 	if err != nil {
 		return Paired{}, err
 	}
 
 	var (
-		out       Paired
-		published Published
-		changed   bool
+		out  Paired
+		step publishStep
 	)
 	err = a.store.Update(ctx, func(tx Tx) error {
+		ids.reset()
 		c, err := tx.PairingCodeByHash(ctx, domain.HashSecret(normalized))
 		var notFound *domain.PairingCodeNotFoundError
 		switch {
@@ -539,7 +529,7 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 		}
 		// Pairing an app again doesn't wake the dispatcher: its tick
 		// releases the app's held deliveries within 5 seconds.
-		published, changed, _, err = publish(ctx, tx, m, now, token.Principal(), publishedID)
+		step, err = publish(ctx, tx, a.holds, m, now, token.Principal(), ids)
 		if err != nil {
 			return err
 		}
@@ -550,94 +540,23 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 		if err := tx.PutPairingCode(ctx, c); err != nil {
 			return err
 		}
-		entry, err := domain.NewAppPairedAuditEntry(pairedID, now, token, c.ID)
+		entry, err := domain.NewAppPairedAuditEntry(ids.next(), now, token, c.ID)
 		if err != nil {
 			return err
 		}
 		if err := appendAudit(ctx, tx, entry); err != nil {
 			return err
 		}
-		out = Paired{Secret: secret, Token: token, Published: published, Rules: rules}
+		out = Paired{Secret: secret, Token: token, Published: step.out, Rules: step.rules}
 		return nil
 	})
 	if err != nil {
 		return Paired{}, err
 	}
-	if changed {
-		a.feed.Publish(TopicApps)
-	}
+	step.notify(a.feed, a.hooks)
 	a.feed.Publish(TopicTokens)
 	a.feed.Publish(TopicPairingCodes)
 	a.feed.Publish(TopicAudit)
-	return out, nil
-}
-
-// checkRules checks each active rule that uses m's app against m, and its
-// other app against that app's current manifest. It reads the rule set and
-// those manifests in one View. A rule with m's app at both ends is checked
-// against m at both.
-func (a *Access) checkRules(ctx context.Context, m domain.Manifest) (domain.AppRules, error) {
-	var (
-		set    *compiledSet
-		stored domain.RuleSetRecord
-		others = map[domain.AppID]*domain.ManifestRecord{}
-	)
-	err := a.store.View(ctx, func(tx ReadTx) error {
-		revision, err := tx.RuleSetRevision(ctx)
-		if err != nil || revision == 0 {
-			return err
-		}
-		if set = a.ruleSets.lookup(revision); set == nil {
-			if stored, err = tx.ActiveRuleSet(ctx); err != nil {
-				return err
-			}
-			if set, err = a.ruleSets.compile(stored); err != nil {
-				return err
-			}
-		}
-		for _, r := range set.using(m.App) {
-			for _, id := range []domain.AppID{r.On.App, r.Call.App} {
-				if _, ok := others[id]; ok || id == m.App {
-					continue
-				}
-				if others[id], err = currentManifest(ctx, tx, id); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	})
-	if err != nil || set == nil {
-		return domain.AppRules{}, err
-	}
-
-	using := set.using(m.App)
-	if len(using) == 0 {
-		return domain.AppRules{}, nil
-	}
-	contracts := map[domain.AppID]*domain.Contract{}
-	if contracts[m.App], err = a.contracts.get(m); err != nil {
-		return domain.AppRules{}, err
-	}
-	for id, rec := range others {
-		if rec == nil {
-			continue // CheckRule reports app_not_found
-		}
-		if contracts[id], err = a.contracts.get(rec.Manifest); err != nil {
-			return domain.AppRules{}, err
-		}
-	}
-	out := domain.AppRules{Using: len(using)}
-	for _, r := range using {
-		_, err := domain.CheckRule(ctx, r, contracts[r.On.App], contracts[r.Call.App])
-		var invalid *domain.InvalidRuleError
-		switch {
-		case errors.As(err, &invalid):
-			out.Broken = append(out.Broken, domain.BrokenRule{Rule: r.ID, On: r.On, Call: r.Call, Problems: invalid.Problems})
-		case err != nil:
-			return domain.AppRules{}, err
-		}
-	}
 	return out, nil
 }
 

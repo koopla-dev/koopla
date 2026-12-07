@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { MARK, shortText } from "../../features/apps/health.js";
+import { isFailing, MARK, shortText } from "../../features/apps/health.js";
 import type { AppView } from "../../features/apps/view.js";
 import { Logo } from "../../ui/Logo.js";
 import { StatusMark } from "../../ui/StatusMark.js";
@@ -50,9 +50,12 @@ function wirePath({ side, y }: Placed): string {
     : `M407 180 C 480 180, 470 ${String(y)}, 548 ${String(y)}`;
 }
 
-/** A wire flows while the app is failing, or had a call in the last minute. */
+/**
+ * A wire flows while the app's contract or calls are failing, or it had a
+ * call in the last minute.
+ */
 function flows(view: AppView, now: number): boolean {
-  if (view.health.state === "failing") return true;
+  if (isFailing(view.health)) return true;
   if (view.health.state !== "healthy") return false;
   const last = view.traffic?.lastCallAt;
   return last != null && now - Date.parse(last) < 60_000;
@@ -94,7 +97,7 @@ export function Wiring({ views, selected, onSelect, hub, now }: WiringProps) {
               <path
                 key={`flow-${p.view.id}`}
                 d={wirePath(p)}
-                className={`wire-flow ${p.view.health.state === "failing" ? "stroke-status-danger" : "stroke-accent-fg"}`}
+                className={`wire-flow ${isFailing(p.view.health) ? "stroke-status-danger" : "stroke-accent-fg"}`}
                 style={flowTiming(p, p.view.id === selected)}
               />
             ) : null,
@@ -106,7 +109,7 @@ export function Wiring({ views, selected, onSelect, hub, now }: WiringProps) {
           {placed.map((p) => {
             const v = p.view;
             const isSelected = v.id === selected;
-            const failing = v.health.state === "failing";
+            const failing = isFailing(v.health);
             const border = isSelected
               ? failing
                 ? "border-status-danger"
@@ -166,7 +169,7 @@ export function Wiring({ views, selected, onSelect, hub, now }: WiringProps) {
                 {v.id}
               </span>{" "}
               <span
-                className={`shrink-0 font-mono text-12 whitespace-nowrap ${v.health.state === "failing" ? "text-status-danger" : "text-text-muted"}`}
+                className={`shrink-0 font-mono text-12 whitespace-nowrap ${isFailing(v.health) ? "text-status-danger" : "text-text-muted"}`}
               >
                 {shortText(v.health, v.app.transport.kind, "chip")}
               </span>

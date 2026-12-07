@@ -805,8 +805,8 @@ func newCallsHub(t *testing.T) *callsHub {
 	h := &callsHub{hub: &hub{clock: &clock{now: t0}}, store: store, log: &syncBuffer{}}
 	feed := core.NewFeed()
 	t.Cleanup(feed.Close)
-	h.registry = core.NewRegistry(store, feed, h.clock.Now, streamRandom(1), func() {})
-	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{})
+	h.registry = core.NewRegistry(store, feed, h.clock.Now, streamRandom(1), core.Hooks{})
+	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{}, core.Hooks{})
 	h.caller = &fakeCaller{clock: h.clock}
 	logger := slog.New(slog.NewTextHandler(h.log, nil))
 	h.calls = core.NewCalls(store, map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, logger)

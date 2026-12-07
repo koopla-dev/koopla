@@ -1,0 +1,33 @@
+200 OK
+Content-Type: application/json
+
+{
+  "app": "invoicer",
+  "version": "2.0.0",
+  "against": "1.2.0",
+  "report": {
+    "breaking": true,
+    "affected": [
+      "invoice-on-order"
+    ],
+    "findings": [
+      {
+        "code": "field_removed",
+        "effect": "breaking",
+        "at": "/actions/create_invoice/input",
+        "path": [
+          "currency"
+        ],
+        "reason": "removed",
+        "rules": [
+          {
+            "rule": "invoice-on-order",
+            "fields": [
+              "currency"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

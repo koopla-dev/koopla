@@ -159,8 +159,9 @@ type eventDetailBody struct {
 
 type deliveryDetailBody struct {
 	deliverySummaryBody
-	// Input is left out exactly when the map failed, and Problems are its
-	// problems then.
+	// Input is left out when the map failed, and Problems are its problems
+	// then, and while a paused or released delivery waits to be mapped
+	// (ADR-0022 §6).
 	Input    json.RawMessage   `json:"input,omitempty"`
 	Problems []problemItem     `json:"problems,omitempty"`
 	Calls    []callAttemptBody `json:"calls"`
@@ -180,6 +181,9 @@ type callAttemptBody struct {
 	Response   json.RawMessage `json:"response,omitempty"`
 	Problems   []problemItem   `json:"problems,omitempty"`
 	Detail     string          `json:"detail,omitempty"`
+	// Pinned is the version the input was checked against, when the rule
+	// was pinned to one (ADR-0022 §5).
+	Pinned string `json:"pinned,omitempty"`
 }
 
 type eventStatsResponse struct {
@@ -268,7 +272,7 @@ func callAttempt(c domain.CallRecord) callAttemptBody {
 	out := callAttemptBody{
 		Attempt: c.Attempt, StartedAt: timestamp(c.StartedAt), DurationMs: c.Duration.Milliseconds(),
 		Outcome: string(c.Outcome), Reason: string(c.Reason), HTTPStatus: c.HTTPStatus,
-		Version: c.Version.String(), Response: c.Response, Detail: c.Detail,
+		Version: c.Version.String(), Response: c.Response, Detail: c.Detail, Pinned: c.Pinned.String(),
 	}
 	if c.Outcome == domain.CallAppError {
 		code := c.ErrorCode

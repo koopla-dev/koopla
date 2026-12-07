@@ -10,12 +10,14 @@ import {
 
 /**
  * An app's one health state, the first that matches in this order
- * (the Designer's spec §1). "Contract failing" is rank 0 and arrives with
- * the contract checks (P2).
+ * (the Designer's spec §1). "Contract failing" is rank 0: the app's current
+ * version pauses at least one rule (ADR-0022 §10).
  */
-export type HealthState = "offline" | "failing" | "new" | "quiet" | "healthy";
+export type HealthState =
+  "contract" | "offline" | "failing" | "new" | "quiet" | "healthy";
 
 const RANK: Record<HealthState, number> = {
+  contract: 0,
   offline: 1,
   failing: 2,
   new: 3,
@@ -23,13 +25,18 @@ const RANK: Record<HealthState, number> = {
   healthy: 5,
 };
 
+/** An app's contract check while it pauses rules (ADR-0022 §9). */
+export type PausingContract = NonNullable<App["contract"]>;
+
 /** An app with what the pages show about it. */
 export interface Health {
   state: HealthState;
-  /** 1 to 5: lower needs attention more. */
+  /** 0 to 5: lower needs attention more. */
   rank: number;
-  /** Offline, or failing calls: ranks 0 to 2. The rest are nudges. */
+  /** Contract failing, offline or failing calls: ranks 0 to 2. The rest are nudges. */
   needsAttention: boolean;
+  /** The check that pauses its rules. Set when the state is contract. */
+  contract?: PausingContract;
   /** How long it has been offline, in ms. Set when offline. */
   offlineFor?: number;
   /** Calls failing in the last 15 minutes. */
@@ -47,7 +54,8 @@ const LOG_KEEPS_MS = 7 * 24 * 60 * 60_000;
 
 /**
  * The health of one app at a time now. traffic is undefined while it loads:
- * then only offline can be told, and the rest reads as healthy.
+ * then only a failing contract and offline can be told, and the rest reads
+ * as healthy.
  */
 export function appHealth(
   app: App,
@@ -55,6 +63,10 @@ export function appHealth(
   now: number,
 ): Health {
   const pairedAgo = now - Date.parse(app.firstSeenAt);
+  const contract =
+    app.contract !== undefined && app.contract.paused.length > 0
+      ? app.contract
+      : undefined;
   const base = {
     failingCalls: traffic?.failingCalls ?? 0,
     lastFailure: traffic?.lastFailure ?? null,
@@ -62,6 +74,7 @@ export function appHealth(
     callsPerMinute: traffic?.callsPerMinute,
   };
   const state = ((): HealthState => {
+    if (contract) return "contract";
     if (app.presence.status === "offline") return "offline";
     if (traffic === undefined) return "healthy";
     if (traffic.failingCalls > 0) return "failing";
@@ -74,11 +87,17 @@ export function appHealth(
     ...base,
     state,
     rank: RANK[state],
-    needsAttention: state === "offline" || state === "failing",
+    needsAttention: RANK[state] <= RANK.failing,
+    ...(contract && { contract }),
     ...(state === "offline" && {
       offlineFor: now - Date.parse(app.presence.lastSeenAt),
     }),
   };
+}
+
+/** How many rules the app's contract pauses: 0 unless the state is contract. */
+export function pausedRules(health: Health): number {
+  return health.contract?.paused.length ?? 0;
 }
 
 /** What compareHealth sorts. */
@@ -88,14 +107,15 @@ export interface Ranked {
 }
 
 /**
- * "Problems first, then busiest" (spec §1): by rank; then more failing calls,
- * offline the longest, busiest; then id A–Z.
+ * "Problems first, then busiest" (spec §1): by rank; then more paused rules,
+ * more failing calls, offline the longest, busiest; then id A–Z.
  */
 export function compareHealth(a: Ranked, b: Ranked): number {
   const x = a.health;
   const y = b.health;
   return (
     x.rank - y.rank ||
+    pausedRules(y) - pausedRules(x) ||
     y.failingCalls - x.failingCalls ||
     (y.offlineFor ?? 0) - (x.offlineFor ?? 0) ||
     (y.callsPerMinute ?? 0) - (x.callsPerMinute ?? 0) ||
@@ -120,6 +140,13 @@ export function shortText(
 ): string {
   const chip = where === "chip";
   switch (health.state) {
+    case "contract": {
+      if (chip) return "contract failing";
+      const paused = `${plural(pausedRules(health), "rule")} paused`;
+      return where === "label"
+        ? `contract failing, ${paused}`
+        : `contract failing · ${paused}`;
+    }
     case "offline":
       return `offline ${duration(health.offlineFor ?? 0)}`;
     case "failing":
@@ -145,12 +172,39 @@ export function shortText(
 export type Mark = "live" | "danger" | "offline" | "quiet";
 
 export const MARK: Record<HealthState, Mark> = {
+  contract: "danger",
   offline: "offline",
   failing: "danger",
   new: "live",
   quiet: "quiet",
   healthy: "live",
 };
+
+/** Contract or calls failing: the states drawn in status.danger. */
+export function isFailing(health: Health): boolean {
+  return MARK[health.state] === "danger";
+}
+
+/**
+ * The words of a failing contract (Dashboard.dc.html's contract box and
+ * OverviewScale.dc.html's Needs attention, ADR-0022 §10).
+ */
+export const contractWords = {
+  /** "✕ Contract v3.1.0 has 4 breaking changes" */
+  title: (c: PausingContract) =>
+    `✕ Contract v${c.version} has ${plural(c.breaking, "breaking change")}`,
+  /** "Compared with v3.0.2. 2 rules are paused until it is fixed." */
+  text: (c: PausingContract) =>
+    `Compared with v${c.against}. ${plural(c.paused.length, "rule")} ${c.paused.length === 1 ? "is" : "are"} paused until it is fixed.`,
+  /** "budget contract v3.1.0 is breaking" */
+  attention: (app: string, c: PausingContract) =>
+    `${app} contract v${c.version} is breaking`,
+  /** "2 rules paused" */
+  paused: (c: PausingContract) => `${plural(c.paused.length, "rule")} paused`,
+  /** "Review the 4 changes in the Audit log →", until Contracts exists. */
+  review: (c: PausingContract) =>
+    `Review ${c.breaking === 1 ? "the change" : `the ${count(c.breaking)} changes`} in the Audit log →`,
+} as const;
 
 /** The failing outcome as the connections table writes it (spec §3). */
 export const OUTCOME_TEXT: Record<CallFailure["outcome"], string> = {

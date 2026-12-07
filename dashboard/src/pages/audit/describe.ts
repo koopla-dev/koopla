@@ -86,6 +86,19 @@ const ids = (key: string, values: readonly string[]): DetailLine[] =>
 const scopeLine = (scopes: readonly string[]): DetailLine =>
   line("scopes", id(scopes.join("  ")));
 
+/** "before → after": the arrow and before in text.secondary, after in accent. */
+const change = (before: string, after: string): Part[] => [
+  { text: `${before} → `, tone: "secondary" },
+  { text: after, id: true, tone: "accent" },
+];
+
+/** A table's words for a key, when the key is its own: never a prototype's. */
+const wordFor = (
+  table: Readonly<Record<string, string>>,
+  key: string | undefined,
+): string | undefined =>
+  key !== undefined && Object.hasOwn(table, key) ? table[key] : undefined;
+
 /** Who made the change (ADR-0019 §11): ids for apps, as Events shows them. */
 export function actorName(entry: AuditEntry): string {
   if (entry.actor === "operator") return "Operator";
@@ -176,18 +189,25 @@ const ruleRolledBack: Describer = (d) => {
   };
 };
 
-/** A breaking change as BORG-407 stores it: its message, until worded. */
-function breakingMessages(d: Detail): string[] {
-  const v = d["breaking"];
-  if (!Array.isArray(v)) return [];
-  return v.flatMap((b: unknown) => {
-    if (typeof b === "string") return [b];
-    if (typeof b === "object" && b !== null) {
-      const m = (b as Detail)["message"];
-      if (typeof m === "string") return [m];
-    }
-    return [];
-  });
+/** An unescaped JSON Pointer token (RFC 6901). */
+const unescape = (token: string) =>
+  token.replaceAll("~1", "/").replaceAll("~0", "~");
+
+/**
+ * A breaking finding as the board writes it (ADR-0022 §9): "add_row ›
+ * output.amount  number → string". at names the action or event and the
+ * part, path the field; the reason follows two spaces later.
+ */
+function findingText(f: unknown): string | undefined {
+  if (typeof f !== "object" || f === null || Array.isArray(f)) return undefined;
+  const at = str(f as Detail, "at");
+  const reason = str(f as Detail, "reason");
+  const path = strings(f as Detail, "path") ?? [];
+  if (at === undefined || reason === undefined) return undefined;
+  const [, name, part] = at.split("/").slice(1).map(unescape);
+  if (name === undefined) return undefined;
+  const field = [...(part === undefined ? [] : [part]), ...path].join(".");
+  return `${field === "" ? name : `${name} › ${field}`}  ${reason}`;
 }
 
 const contractPublished: Describer = (d, entry) => {
@@ -195,7 +215,12 @@ const contractPublished: Describer = (d, entry) => {
   const previous = d["previous"];
   const first = previous === null;
   const before = typeof previous === "string" ? previous : undefined;
-  const breaking = breakingMessages(d);
+  const breaking = num(d, "breaking") ?? 0;
+  const raw = d["findings"];
+  const findings = (Array.isArray(raw) ? raw : []).flatMap((f: unknown) => {
+    const text = findingText(f);
+    return text === undefined ? [] : [text];
+  });
   const forApp = entry.actor === "app" ? undefined : entry.apps[0];
   const sentence: Part[] = [];
   if (version === undefined) sentence.push(t("published a contract"));
@@ -203,13 +228,150 @@ const contractPublished: Describer = (d, entry) => {
     sentence.push(t("published its first contract, "), id(`v${version}`));
   else sentence.push(t("published contract "), id(`v${version}`));
   if (forApp !== undefined) sentence.push(t(" for "), id(forApp));
-  if (breaking.length > 0)
-    sentence.push(t(` with ${plural(breaking.length, "breaking change")}`));
+  if (breaking > 0)
+    sentence.push(t(` with ${plural(breaking, "breaking change")}`));
   const details: DetailLine[] = [];
   if (first) details.push(line("from", t("none, its first contract")));
   else if (before !== undefined) details.push(line("from", id(`v${before}`)));
-  for (const m of breaking) details.push(dangerLine("breaking", m));
-  return { sentence, details, danger: breaking.length > 0 };
+  for (const f of findings) details.push(dangerLine("breaking", f));
+  // The entry keeps the first 20 (ADR-0022 §9).
+  if (breaking > findings.length && findings.length > 0)
+    details.push(
+      dangerLine(
+        "breaking",
+        `and ${integer.format(breaking - findings.length)} more`,
+      ),
+    );
+  return { sentence, details, danger: breaking > 0 };
+};
+
+/** "a", "a and b", "a, b and c": ids joined as a sentence says them. */
+function idList(values: readonly string[]): Part[] {
+  return values.flatMap((v, i) => [
+    ...(i === 0 ? [] : [t(i === values.length - 1 ? " and " : ", ")]),
+    id(v),
+  ]);
+}
+
+/** Up to 3 rules are named in a sentence; more are counted (spec §3.11). */
+const NAMED_RULES = 3;
+
+/** "rule a", "rules a and b", "12 rules". */
+function rulesPart(rules: readonly string[] | undefined): Part[] {
+  if (rules === undefined || rules.length === 0) return [t("rules")];
+  if (rules.length > NAMED_RULES) return [t(plural(rules.length, "rule"))];
+  return [t(rules.length === 1 ? "rule " : "rules "), ...idList(rules)];
+}
+
+/** One rules line per rule, as the board lists changed rules. */
+const rulesLines = (d: Detail): DetailLine[] =>
+  ids("rules", strings(d, "rules") ?? []);
+
+const rulePaused: Describer = (d, entry) => {
+  const rules = strings(d, "rules");
+  const app = str(d, "app");
+  const version = str(d, "version");
+  const against = str(d, "against");
+  const contract = str(d, "cause") === "contract";
+  const sentence = [t("paused "), ...rulesPart(rules)];
+  if (contract && entry.actor === "hub") sentence.push(t(" automatically"));
+  const details = rulesLines(d);
+  if (contract && app !== undefined && version !== undefined) {
+    const them = rules?.length === 1 ? "it" : "them";
+    details.push(
+      dangerLine("reason", `${app} contract v${version} breaks ${them}`),
+    );
+  }
+  if (contract)
+    details.push(
+      line(
+        "resume",
+        t(
+          against === undefined
+            ? "when the contract passes"
+            : `when the contract passes, or pin to v${against}`,
+        ),
+      ),
+    );
+  return { sentence, details, danger: contract };
+};
+
+/** Why a rule resumed, by the detail's cause (ADR-0022 §4). */
+const RESUMED_BECAUSE: Readonly<Record<string, string>> = {
+  restored: "its app's new version works with it again",
+  changed: "the rule changed in a deploy",
+  pinned: "pinned to a version it works with",
+  manual: "resumed by hand",
+};
+
+const ruleResumed: Describer = (d) => {
+  const rules = strings(d, "rules");
+  const cause = str(d, "cause");
+  const released = num(d, "released");
+  const sentence = [t("resumed "), ...rulesPart(rules)];
+  if (released !== undefined && released > 0)
+    sentence.push(t(`, releasing ${plural(released, "queued call")}`));
+  const details = rulesLines(d);
+  const because = wordFor(RESUMED_BECAUSE, cause);
+  if (because !== undefined) details.push(line("reason", t(because)));
+  if (released !== undefined)
+    details.push(
+      line(
+        "released",
+        t(released === 0 ? "no queued calls" : plural(released, "queued call")),
+      ),
+    );
+  return { sentence, details };
+};
+
+const rulePinned: Describer = (d) => {
+  const rule = str(d, "rule");
+  const app = str(d, "app");
+  const version = str(d, "version");
+  const previous = str(d, "previous");
+  const sentence: Part[] =
+    rule === undefined ? [t("pinned a rule")] : [t("pinned rule "), id(rule)];
+  if (app !== undefined && version !== undefined)
+    sentence.push(t(" to "), id(`${app} v${version}`));
+  const details: DetailLine[] = [];
+  if (version !== undefined)
+    details.push(
+      line(
+        "pin",
+        ...change(
+          previous === undefined ? "none" : `v${previous}`,
+          `v${version}`,
+        ),
+      ),
+    );
+  return { sentence, details };
+};
+
+/** Why a pin ended, by the detail's cause (ADR-0022 §5). */
+const UNPINNED_BECAUSE: Readonly<Record<string, string>> = {
+  deleted: "unpinned by hand",
+  compatible: "its app's current version works with it",
+  changed: "the rule changed in a deploy",
+  removed: "the rule was removed in a deploy",
+};
+
+const ruleUnpinned: Describer = (d) => {
+  const rule = str(d, "rule");
+  const app = str(d, "app");
+  const version = str(d, "version");
+  const cause = str(d, "cause");
+  const sentence: Part[] =
+    rule === undefined
+      ? [t("unpinned a rule")]
+      : [t("unpinned rule "), id(rule)];
+  if (app !== undefined && version !== undefined)
+    sentence.push(t(" from "), id(`${app} v${version}`));
+  const details: DetailLine[] = [];
+  if (version !== undefined)
+    details.push(line("pin", ...change(`v${version}`, "none")));
+  const because = wordFor(UNPINNED_BECAUSE, cause);
+  if (because !== undefined) details.push(line("reason", t(because)));
+  return { sentence, details };
 };
 
 const appPaired: Describer = (d) => {
@@ -297,12 +459,6 @@ const operatorCreated: Describer = (d) => {
 /** A value of an unknown setting or detail, as compact JSON. */
 const json = (v: unknown): string => JSON.stringify(v);
 
-/** "before → after": the arrow and before in text.secondary, after in accent. */
-const change = (before: string, after: string): Part[] => [
-  { text: `${before} → `, tone: "secondary" },
-  { text: after, id: true, tone: "accent" },
-];
-
 const settingsChanged: Describer = (d) => {
   const setting = str(d, "setting");
   const before = object(d, "before");
@@ -363,6 +519,10 @@ const unknown = (entry: AuditEntry): Said => ({
 const DESCRIBERS: Readonly<Record<string, Describer>> = {
   "rule.applied": ruleApplied,
   "rule.rolled_back": ruleRolledBack,
+  "rule.paused": rulePaused,
+  "rule.resumed": ruleResumed,
+  "rule.pinned": rulePinned,
+  "rule.unpinned": ruleUnpinned,
   "contract.published": contractPublished,
   "app.paired": appPaired,
   "token.code_created": codeCreated,

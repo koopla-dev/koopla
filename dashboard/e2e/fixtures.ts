@@ -340,6 +340,37 @@ export function eightApps(now: number): FixtureHub {
   );
 }
 
+/**
+ * The 8 apps with budget's new version breaking a rule (ADR-0022 §10): v3.1.0
+ * has 4 breaking changes against v3.0.2, and the hub paused invoice-to-budget.
+ */
+export function brokenContract(now: number): FixtureHub {
+  const hub = eightApps(now);
+  const version = "3.1.0";
+  const budget = hub.manifests["budget"];
+  return {
+    ...hub,
+    apps: hub.apps.map((a) =>
+      a.app === "budget"
+        ? {
+            ...a,
+            current: { ...a.current, version },
+            contract: {
+              version,
+              against: "3.0.2",
+              breaking: 4,
+              paused: ["invoice-to-budget"],
+            },
+          }
+        : a,
+    ),
+    manifests: {
+      ...hub.manifests,
+      ...(budget && { budget: { ...budget, version } }),
+    },
+  };
+}
+
 const slug = (name: string) => name.toLowerCase().replaceAll(" ", "-");
 const KINDS: Kind[] = ["http", "websocket", "mcp", "http", "http"];
 
@@ -670,7 +701,7 @@ const eventIdAt = (ms: number, n: number) => `evt_${ulid(ms, n)}`;
 const callIdOf = (n: number) =>
   `call_${(hash(`call${String(n)}`) * 104_729 + n).toString(16).padStart(32, "0").slice(-32)}`;
 
-type Outcome = "ok" | "fail" | "retry" | "queued";
+type Outcome = "ok" | "fail" | "retry" | "queued" | "paused";
 
 interface PoolEvent {
   app: string;
@@ -880,6 +911,16 @@ function eventOf(
           } satisfies DeliverySummary,
           calls: [],
         };
+      case "paused":
+        return {
+          summary: {
+            ...base,
+            state: "paused",
+            attempts: 0,
+            last: null,
+          } satisfies DeliverySummary,
+          calls: [],
+        };
     }
   });
   const states = deliveries.map((d) => d.summary);
@@ -889,9 +930,11 @@ function eventOf(
       ? "retrying"
       : states.some((d) => d.state === "pending")
         ? "pending"
-        : states.length === 0
-          ? "unmatched"
-          : "delivered";
+        : states.some((d) => d.state === "paused")
+          ? "paused"
+          : states.length === 0
+            ? "unmatched"
+            : "delivered";
   const row: EventSummary = {
     id: eventIdAt(at, n),
     app: p.app,
@@ -907,9 +950,10 @@ function eventOf(
     version: `1.${String(hash(p.app) % 9)}.0`,
     payload: p.payload,
     ruleSet: 3,
+    // A paused rule's map hasn't run yet: no input (ADR-0022).
     deliveries: deliveries.map((d) => ({
       ...d.summary,
-      input: p.payload,
+      ...(d.summary.state !== "paused" && { input: p.payload }),
       calls: d.calls,
     })),
   };
@@ -1047,12 +1091,14 @@ export interface BoardIds {
   retrying: string;
   invalid: string;
   unmatched: string;
+  paused: string;
 }
 
 /**
  * The board (Events.dc.html): 60 events over the last hour in the canvas's
  * order, its failed invoice second from the top, and one each of an invalid
- * event, an unmatched one and a call queued for an offline app.
+ * event, an unmatched one, a call queued for an offline app and one held for
+ * a paused rule (ADR-0022).
  */
 export function boardEvents(now: number): EventsFixture & { ids: BoardIds } {
   const made = Array.from({ length: 60 }, (_, i) =>
@@ -1076,7 +1122,23 @@ export function boardEvents(now: number): EventsFixture & { ids: BoardIds } {
     102,
     now,
   );
-  const all = [...made, invalid, unmatched, queued];
+  const paused = eventOf(
+    {
+      app: "invoicer",
+      event: "invoice.created",
+      payload: {
+        id: "INV-2042",
+        amount: 64.5,
+        currency: "EUR",
+        issuedAt: "2026-12-06",
+      },
+      calls: [["invoice-to-budget", "budget.add_row", "paused"]],
+    },
+    now - 2 * 5_300 - 2_000,
+    103,
+    now,
+  );
+  const all = [...made, invalid, unmatched, queued, paused];
   const id = (i: number) => made[i]?.row.id ?? "";
   return {
     ...collect(now, all, 512),
@@ -1086,6 +1148,7 @@ export function boardEvents(now: number): EventsFixture & { ids: BoardIds } {
       retrying: id(4),
       invalid: invalid.row.id,
       unmatched: unmatched.row.id,
+      paused: paused.row.id,
     },
   };
 }

@@ -1,0 +1,14 @@
+200 OK
+Content-Type: application/json
+
+{
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "state": "running",
+      "pauses": [],
+      "pins": [],
+      "held": 0
+    }
+  ]
+}

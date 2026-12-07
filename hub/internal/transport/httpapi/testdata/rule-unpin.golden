@@ -1,0 +1,38 @@
+200 OK
+Content-Type: application/json
+
+{
+  "rule": "invoice-on-order",
+  "state": "paused",
+  "pauses": [
+    {
+      "cause": "contract",
+      "app": "invoicer",
+      "good": "1.2.0",
+      "broken": "2.0.0",
+      "findings": [
+        {
+          "code": "field_removed",
+          "effect": "breaking",
+          "at": "/actions/create_invoice/input",
+          "path": [
+            "currency"
+          ],
+          "reason": "removed",
+          "rules": [
+            {
+              "rule": "invoice-on-order",
+              "fields": [
+                "currency"
+              ]
+            }
+          ]
+        }
+      ],
+      "at": "2026-12-06T15:25:15.091Z",
+      "by": null
+    }
+  ],
+  "pins": [],
+  "held": 0
+}

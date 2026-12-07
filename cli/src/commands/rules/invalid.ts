@@ -61,6 +61,16 @@ export function localInvalid(
 const RULE_AT = /^\/rules\/(\d+)\/rule(\/.*)?$/u;
 
 /**
+ * A pointer of the hub's into the request, read from its rule:
+ * /rules/3/rule/map/billTo is /map/billTo. Any other stays as it is.
+ */
+export function ruleAt(at: string): string {
+  const match = RULE_AT.exec(at);
+  const relative = match === null ? at : (match[2] ?? "");
+  return relative === "" ? "/" : relative;
+}
+
+/**
  * The hub's problems, which point into the request: /rules/3/rule/map/billTo.
  * files are the request's rules, in order. title words the headline from
  * how many rules break.

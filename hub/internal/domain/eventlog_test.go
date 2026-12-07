@@ -46,6 +46,9 @@ func TestStatusOf(t *testing.T) {
 		{"failed beats retrying", true, []domain.Delivery{pending(2), failed}, domain.EventFailed},
 		{"retrying beats pending", true, []domain.Delivery{pending(0), sending(3)}, domain.EventRetrying},
 		{"pending beats delivered", true, []domain.Delivery{delivered, sending(1)}, domain.EventPending},
+		{"a paused delivery", true, []domain.Delivery{{State: domain.DeliveryPaused, Attempts: 2}}, domain.EventPaused},
+		{"failed beats paused", true, []domain.Delivery{{State: domain.DeliveryPaused}, failed}, domain.EventFailed},
+		{"paused beats retrying", true, []domain.Delivery{pending(2), {State: domain.DeliveryPaused}}, domain.EventPaused},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -6,7 +6,7 @@ Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`.
 
 **Contract:** ADR-0019. An entry has `seq`, `id`, `at`, `actor` (`operator`, `app` or `hub`), `token`, `app`, `apps`, `action` (`<kind>.<verb>`), `kind`, `detail`, `prev` and `hash` (§2, §6).
 
-**Sample data on the board:** the paused rules, the replay, the invite, the retention change, the lost contact and the upgrade are actions later issues write (BORG-408, BORG-410, BORG-427). BORG-411 writes the eight actions in §3. The others show through the fallback sentence (§3.9) until their issue adds wording here.
+**Sample data on the board:** the paused rules, the replay, the invite, the retention change, the lost contact and the upgrade are actions later issues write (BORG-408, BORG-410, BORG-427). BORG-411 writes the eight actions in §3.1 to §3.8, and BORG-408 adds the paused rules and pins (§3.11 to §3.13). The others show through the fallback sentence (§3.9) until their issue adds wording here.
 
 ---
 
@@ -117,7 +117,12 @@ As on the board: padding `14 16`, a 1px `border.divider` top edge, 12.5px `text.
 | with breaking changes    | "… with 4 breaking changes", as on the board. `tone` is `danger` |
 
 - **Details:** `from` "v3.0.2", or "none, its first contract"; then, when there are breaking changes, one `breaking` line each in `status.danger`, as on the board.
-- **Breaking changes** arrive with BORG-407, which adds them to this `detail` (ADR-0019 §2). Until then no entry has them. BORG-407's Designer spec words each line. Until it does, a line shows the change's `message` as stored.
+- **Breaking changes** come from the detail's `breaking` count and its `findings` (ADR-0022 §9). The sentence's count is `breaking`, and `tone` is `danger` when it is above 0. Each finding is one `breaking` line, written as the board writes it:
+  - "add_row › output.amount number → string": the action or event named in `at`, then " › ", then the part (`input`, `output` or `payload`) and the field `path` joined with ".", then two spaces and the finding's `reason` as stored.
+  - "sync_row removed": a finding on a whole action or event has no part or field.
+  - JSON Pointer escapes in `at` are undone ("~1" is "/", "~0" is "~").
+  - The entry keeps the first 20 findings. When `breaking` is higher, a last `breaking` line reads "and 1,184 more".
+  - A finding with no `at` or `reason` is left out.
 
 ### 3.4 `app.paired`
 
@@ -163,7 +168,7 @@ For `setting` `audit.webhook`, with `before` and `after` holding `enabled` and t
 
 ### 3.9 Actions this page doesn't know
 
-`replay.*`, `member.*`, `hub.*`, `rule.paused` and anything else until its issue adds its wording here:
+`replay.*`, `member.*`, `hub.*` and anything else until its issue adds its wording here:
 
 - **Sentence:** "**{actor}** made a {kind} change". The kind is the tag's word.
 - **Details:** `action` the full action, such as "replay.started"; then one line per top-level field of `detail`, the key as stored and the value as compact JSON.
@@ -176,6 +181,51 @@ For `setting` `audit.webhook`, with `before` and `after` holding `enabled` and t
 | a field the sentence needs is missing or the wrong type    | the sentence without that part: "deployed rule changes", "published a contract", "revoked a token". Details leave that line out                |
 | a list longer than 10                                      | 10 lines, then "Show all 212" (§3)                                                                                                             |
 | a 63-character app id, a long commit, an emoji or RTL text | the text as stored, wrapping anywhere, in `<bdi>`. React escapes it: nothing in an entry is ever read as HTML                                  |
+
+### 3.11 `rule.paused` (BORG-408)
+
+The hub writes it when a contract breaks rules, and the operator when they pause by hand (ADR-0022 §9).
+
+| Case                           | Sentence                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| a contract, one to three rules | "**Hub** paused rules expenses-to-budget and invoice-to-budget automatically". `tone` is `danger` |
+| more than three rules          | "**Hub** paused 12 rules automatically"                                                           |
+| by hand                        | "**Operator** paused rule invoice-to-budget"                                                      |
+
+- **Rule lists in a sentence:** "rule a", "rules a and b", "rules a, b and c". Each id is in `<bdi>`. With more than three, the sentence gives the count and Details list them.
+- **Details:** `rules`, one rule id per line; then, for a contract pause:
+  - `reason` "budget contract v3.1.0 breaks them" ("breaks it" for one rule), in `status.danger`
+  - `resume` "when the contract passes, or pin to v3.0.2". With no `against`: "when the contract passes".
+- The board's "breaks add_row" names the action. The entry doesn't record which action broke each rule, so the line names the contract. The `contract.published` entry just below lists the findings.
+
+### 3.12 `rule.resumed` (BORG-408)
+
+- **Sentence:** "**Hub** resumed rule invoice-to-budget, releasing 3 queued calls". With none released, it stops after the rules. Rules are listed as in §3.11.
+- **Details:** `rules`, one per line; `reason` from `cause`; `released` "3 queued calls", or "no queued calls".
+
+| `cause`    | `reason`                                    |
+| ---------- | ------------------------------------------- |
+| `restored` | "its app's new version works with it again" |
+| `changed`  | "the rule changed in a deploy"              |
+| `pinned`   | "pinned to a version it works with"         |
+| `manual`   | "resumed by hand"                           |
+
+An unknown `cause` leaves the line out.
+
+### 3.13 `rule.pinned` and `rule.unpinned` (BORG-408)
+
+- **`rule.pinned`:** "**Operator** pinned rule invoice-to-budget to budget v3.0.2". **Details:** `pin` "none → v3.0.2", or "v3.0.1 → v3.0.2" when it replaced an earlier pin, with the arrow written as in §3.8.
+- **`rule.unpinned`:** "**Operator** unpinned rule invoice-to-budget from budget v3.0.2". The hub writes it too, when a pin ends on its own. **Details:** `pin` "v3.0.2 → none"; `reason` from `cause`:
+
+| `cause`      | `reason`                                  |
+| ------------ | ----------------------------------------- |
+| `deleted`    | "unpinned by hand"                        |
+| `compatible` | "its app's current version works with it" |
+| `changed`    | "the rule changed in a deploy"            |
+| `removed`    | "the rule was removed in a deploy"        |
+
+- With no `rule`: "pinned a rule" and "unpinned a rule". With no `app` or `version`, the " to …" or " from …" part is left out.
+- `tone` stays `default` for resume, pin and unpin: each ends or works around a pause.
 
 ## 4. Filters
 
@@ -510,7 +560,7 @@ The `hash` values are full in real output and shortened here, and the sample lea
 1. **"Operator"** for people, with "OP" in the avatar, until members exist (BORG-427). The board's "Alex N." and "Mira K." are sample data.
 2. **App ids,** not display names: spec 0.1 has none ("budget", not "Budget").
 3. **The footer** drops "· kept for 90 days": entries are kept for good (ADR-0019 §9). It also says when the end is reached.
-4. **Sentences** follow §3: no "for Scanner" on a pairing code, no "as a desktop app" on a pairing, and rule Details list ids, not each rule's change.
+4. **Sentences** follow §3: no "for Scanner" on a pairing code, no "as a desktop app" on a pairing, and rule Details list ids, not each rule's change. A contract pause's reason names the contract, not the board's "breaks add_row" (§3.11).
 5. **Kind and app filters:** the tag and Details' app names set them, and a filter row shows them.
 6. **Every entry has Details,** ending with its number, id and hash.
 7. **The webhook card:** a switch role, Start streaming, Save and Cancel, the status line and the failing state.

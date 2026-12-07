@@ -13,7 +13,7 @@
   "rules": {
     "using": 2,
     "compatible": 2,
-    "broken": []
+    "paused": []
   },
   "token": {
     "id": "tok_5d1c0b7e9a2f4c11",

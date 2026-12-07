@@ -77,7 +77,7 @@ func (e *eventsEnv) attempt(t *testing.T, event string, r domain.CallRecord) {
 			return err
 		}
 		d := ds[0]
-		if _, err := tx.ClaimDelivery(ctx, d.Call, 1); err != nil {
+		if _, err := tx.ClaimDelivery(ctx, d.Call, 1, nil); err != nil {
 			return err
 		}
 		d.State, d.Attempts = domain.DeliverySending, 1

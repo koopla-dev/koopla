@@ -6,6 +6,7 @@ const CHIPS: readonly { chip: ChipStatus | "all"; label: string }[] = [
   { chip: "all", label: "All" },
   { chip: "delivered", label: "Delivered" },
   { chip: "retrying", label: "Retrying" },
+  { chip: "paused", label: "Paused" },
   { chip: "failed", label: "Failed" },
 ];
 

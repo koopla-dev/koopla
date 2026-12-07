@@ -1,0 +1,30 @@
+200 OK
+Content-Type: application/json
+
+{
+  "basedOn": 1,
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "change": "unchanged",
+      "lastRanAt": null,
+      "queued": 0,
+      "held": 0,
+      "paused": true,
+      "pausedBy": [
+        {
+          "cause": "contract",
+          "app": "invoicer",
+          "version": "2.0.0"
+        }
+      ],
+      "problems": [
+        {
+          "code": "field_not_found",
+          "at": "/map/currency",
+          "message": "create_invoice's input declares no field \"currency\""
+        }
+      ]
+    }
+  ]
+}

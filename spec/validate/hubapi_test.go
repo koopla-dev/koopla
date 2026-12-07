@@ -35,14 +35,23 @@ const okTraffic = `{"at": "2026-12-06T15:20:15.091Z",
 		{"rule": "quiet", "callsPerMinute": 0, "lastCall": null}]}`
 
 // okPairingHead is a Pairing without its rules, and okPairing adds a
-// broken rule.
+// paused rule.
 const (
 	okPairingHead = `{"secret": "kpl_live_3f9a` + zeros60 + `", "token": ` + okListEntry + `,
 	"manifest": {"app": "shop", "version": "2.4.1", "digest": "sha256:` + zeros64 + `", "publishedAt": "2026-12-06T15:21:40.502Z", "actions": 3, "events": 2},
 	"hub": {"name": "hub.local"}`
-	okPairing = okPairingHead + `, "rules": {"using": 2, "broken": [{"rule": "invoice-on-order", "on": "shop.order.paid",
-		"call": "invoicer.create_invoice", "problems": [{"code": "source_not_found", "at": "/map/billTo", "message": "no."}]}]}}`
+	okPairing = okPairingHead + `, "rules": {"using": 2, "paused": [{"rule": "invoice-on-order", "on": "shop.order.paid",
+		"call": "invoicer.create_invoice", "findings": [{"code": "field_removed", "effect": "breaking",
+		"at": "/actions/create_invoice/input", "path": ["currency"], "reason": "removed",
+		"rules": [{"rule": "invoice-on-order", "fields": ["currency"]}]}]}]}}`
 )
+
+// okRuleState is a rule paused by a contract and pinned at its other app.
+const okRuleState = `{"rule": "invoice-on-order", "state": "paused", "pauses": [{"cause": "contract", "app": "invoicer",
+	"good": "1.2.0", "broken": "2.0.0", "findings": [{"code": "field_removed", "effect": "breaking",
+	"at": "/actions/create_invoice/input", "path": ["currency"], "reason": "removed",
+	"rules": [{"rule": "invoice-on-order", "fields": ["currency"]}]}], "at": "2026-12-07T10:00:00.000Z", "by": null}],
+	"pins": [{"app": "shop", "version": "4.0.1", "at": "2026-12-07T10:00:00.000Z", "by": "tok_5d1c0b7e9a2f4c11"}], "held": 2}`
 
 const zeros60 = "000000000000000000000000000000000000000000000000000000000000"
 
@@ -59,6 +68,13 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["apps"]}`},
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["tokens", "pairing-codes"]}`},
 		{def: "TokenList", doc: `{"tokens": []}`},
+		{def: "RuleStates", doc: `{"rules": []}`},
+		{def: "RuleState", doc: okRuleState},
+		{def: "RuleState", doc: `{"rule": "r", "state": "paused", "pauses": [{"cause": "manual", "at": "2026-12-07T10:00:00.000Z",
+			"by": "tok_5d1c0b7e9a2f4c11"}], "pins": [], "held": 0}`},
+		{def: "PinRequest", doc: `{"version": "1.2.0"}`},
+		{def: "AppCheck", doc: `{"app": "invoicer", "version": "1.0.0", "against": null,
+			"report": {"breaking": false, "affected": [], "findings": []}}`},
 		{def: "TokenList", doc: `{"tokens": [` + okListEntry + `]}`},
 		{def: "Token", doc: `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a",
 			"scopes": ["actions:call:notes"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": "2026-12-06T15:22:00.000Z"}`},
@@ -75,7 +91,7 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "PairingCodeText", doc: `"KPL-7Q4-M2X"`},
 		{def: "PairingRequest", doc: `{"code": "7q4 m2x", "manifest": {"koopla": "0.1"}}`},
 		{def: "Pairing", doc: okPairing},
-		{def: "Pairing", doc: okPairingHead + `, "rules": {"using": 0, "broken": []}}`},
+		{def: "Pairing", doc: okPairingHead + `, "rules": {"using": 0, "paused": []}}`},
 		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/forbidden", "title": "Forbidden", "status": 403,
 			"detail": "No.", "code": "forbidden", "scope": "actions:serve"}`},
 	} {
@@ -125,6 +141,21 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			name: "a rule's last call with a negative duration",
 			def:  "Traffic",
 			doc:  strings.Replace(okTraffic, `"durationMs": null`, `"durationMs": -1`, 1),
+		},
+		{
+			name: "a contract pause without its versions",
+			def:  "RuleState",
+			doc:  strings.Replace(okRuleState, `"good": "1.2.0", `, "", 1),
+		},
+		{
+			name: "a manual pause that names an app",
+			def:  "RuleState",
+			doc:  strings.Replace(okRuleState, `"cause": "contract"`, `"cause": "manual"`, 1),
+		},
+		{
+			name: "an unknown rule state",
+			def:  "RuleState",
+			doc:  strings.Replace(okRuleState, `"state": "paused"`, `"state": "stopped"`, 1),
 		},
 		{
 			name: "unknown topic",
@@ -186,10 +217,11 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'rules'"}},
 		},
 		{
-			name: "a broken rule without problems",
+			name: "a paused rule without findings",
 			def:  "Pairing",
-			doc:  strings.Replace(okPairing, `[{"code": "source_not_found", "at": "/map/billTo", "message": "no."}]`, `[]`, 1),
-			want: []validate.Problem{{Code: validate.CodeSchema, At: "/rules/broken/0/problems", Message: "minItems: got 0, want 1"}},
+			doc: okPairingHead + `, "rules": {"using": 1, "paused": [{"rule": "invoice-on-order", "on": "shop.order.paid",
+				"call": "invoicer.create_invoice", "findings": []}]}}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "/rules/paused/0/findings", Message: "minItems: got 0, want 1"}},
 		},
 		{
 			name: "a pairing with a secret of another kind",

@@ -485,7 +485,7 @@ func (h *ruleHub) claimed(t *testing.T) domain.Delivery {
 	id := h.publishOrderPaid(t).ID
 	_, ds := h.event(t, id)
 	err := h.store.Update(t.Context(), func(tx core.Tx) error {
-		ok, err := tx.ClaimDelivery(t.Context(), ds[0].Call, 1)
+		ok, err := tx.ClaimDelivery(t.Context(), ds[0].Call, 1, nil)
 		if !ok {
 			return errors.New("not claimed")
 		}

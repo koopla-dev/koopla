@@ -13,7 +13,8 @@ import (
 )
 
 // problem is an RFC 9457 problem details object with the API's extension
-// members: code always, and app, version, scope and problems for some codes.
+// members: code always, and app, version, scope, rule and problems for some
+// codes.
 type problem struct {
 	Type     string        `json:"type"`
 	Title    string        `json:"title"`
@@ -26,6 +27,7 @@ type problem struct {
 	ID       string        `json:"id,omitempty"`
 	Revision *int          `json:"revision,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
+	Rule     string        `json:"rule,omitempty"`
 
 	// retryAfter is sent as the Retry-After header, in whole seconds.
 	retryAfter int
@@ -69,6 +71,9 @@ func problemFor(err error) (p problem, known bool) {
 		return p, true
 	}
 	if p, ok := eventLogProblem(err); ok {
+		return p, true
+	}
+	if p, ok := holdProblem(err); ok {
 		return p, true
 	}
 	var webhook *domain.InvalidWebhookError

@@ -87,6 +87,68 @@ export const contractPublished = (
     ...patch,
   });
 
+/** The hub pausing the board's two rules when budget v3.1.0 breaks them. */
+export const rulePaused = (
+  seq = 50,
+  detail: AuditEntry["detail"] = {
+    rules: ["expenses-to-budget", "invoice-to-budget"],
+    cause: "contract",
+    app: "budget",
+    version: "3.1.0",
+    against: "3.0.2",
+  },
+  patch: Partial<AuditEntry> = {},
+) =>
+  entry(seq, "rule.paused", detail, {
+    actor: "hub",
+    token: null,
+    apps: ["budget", "expenses", "invoicer"],
+    ...patch,
+  });
+
+export const ruleResumed = (
+  seq = 51,
+  detail: AuditEntry["detail"] = {
+    rules: ["invoice-to-budget"],
+    cause: "restored",
+    released: 12,
+  },
+  patch: Partial<AuditEntry> = {},
+) =>
+  entry(seq, "rule.resumed", detail, {
+    actor: "hub",
+    token: null,
+    apps: ["budget", "invoicer"],
+    ...patch,
+  });
+
+export const rulePinned = (
+  seq = 52,
+  detail: AuditEntry["detail"] = {
+    rule: "invoice-to-budget",
+    app: "budget",
+    version: "3.0.2",
+    previous: null,
+  },
+) => entry(seq, "rule.pinned", detail, { apps: ["budget", "invoicer"] });
+
+export const ruleUnpinned = (
+  seq = 53,
+  detail: AuditEntry["detail"] = {
+    rule: "invoice-to-budget",
+    app: "budget",
+    version: "3.0.2",
+    cause: "compatible",
+  },
+  patch: Partial<AuditEntry> = {},
+) =>
+  entry(seq, "rule.unpinned", detail, {
+    actor: "hub",
+    token: null,
+    apps: ["budget", "invoicer"],
+    ...patch,
+  });
+
 export const appPaired = (seq = 45) =>
   entry(
     seq,

@@ -23,11 +23,12 @@ type Delivery struct {
 	Call CallID
 	// App is the called app, from the rule's call.
 	App AppID
-	// Params is the call's input, made by the rule's map when the event
-	// was taken in. It is nil when the map failed.
+	// Params is the call's input, made by the rule's map. It is nil when
+	// the map failed, and while a pending or paused delivery waits to be
+	// mapped: one matched while its rule was paused, or released by a
+	// resume (ADR-0022 §6). The dispatcher maps it before the claim.
 	Params []byte
-	// Problems are the map's mapping_error problems, set exactly when
-	// Params is nil. Then no call is made.
+	// Problems are the map's mapping_error problems. Then no call is made.
 	Problems []validate.Problem
 	State    DeliveryState
 	// Attempts is how many attempts have been claimed: 0 before the first.
@@ -67,6 +68,35 @@ func Match(ctx context.Context, r Rule, e EventRecord, call CallID) (Delivery, e
 	return d, nil
 }
 
+// MatchPaused makes the delivery of rule r for event e while r is paused:
+// it waits, unmapped, until the rule resumes (ADR-0022 §6). Its map isn't
+// run, so a map that fails on a changed payload doesn't dead-letter an
+// event that should wait.
+func MatchPaused(r Rule, e EventRecord, call CallID) Delivery {
+	return Delivery{Event: e.ID, Rule: r.ID, RuleSet: e.RuleSet, Call: call, App: r.Call.App, State: DeliveryPaused}
+}
+
+// Mapped reports whether the delivery's input was made, or its map failed.
+func (d Delivery) Mapped() bool { return d.Params != nil || d.Problems != nil }
+
+// MapReleased maps a delivery that has no input with rule r, from the
+// revision it names, and the event's payload (ADR-0022 §6). It returns d
+// with Params set, or failed as mapping_error with the map's problems. Any
+// other error means the hub failed.
+func MapReleased(ctx context.Context, r Rule, d Delivery, payload []byte) (Delivery, error) {
+	params, err := r.Map.Apply(ctx, payload)
+	var invalid *validate.InvalidError
+	switch {
+	case errors.As(err, &invalid):
+		d.Problems, d.State, d.Reason, d.DueAt = invalid.Problems, DeliveryFailed, FailMappingError, time.Time{}
+	case err != nil:
+		return Delivery{}, fmt.Errorf("apply the map of %s to %s: %w", r.ID, d.Event, err)
+	default:
+		d.Params = params
+	}
+	return d, nil
+}
+
 // DeliveryState is where a delivery is (ADR-0013 §2). "Retrying" is pending
 // with attempts, and "queued" is pending while the app is unreachable: both
 // are derived, never stored.
@@ -76,6 +106,9 @@ type DeliveryState string
 const (
 	// DeliveryPending means the delivery waits for its next attempt.
 	DeliveryPending DeliveryState = "pending"
+	// DeliveryPaused means the delivery's rule is paused: the dispatcher
+	// never reads it, and it spends no attempts (ADR-0022 §6).
+	DeliveryPaused DeliveryState = "paused"
 	// DeliverySending means an attempt is claimed and in flight.
 	DeliverySending DeliveryState = "sending"
 	// DeliveryDelivered means an attempt ended ok. It is final.
@@ -102,13 +135,16 @@ const (
 	// FailOutcomeUnknown means the hub has no record of the last attempt,
 	// and the action isn't idempotent.
 	FailOutcomeUnknown FailReason = "outcome_unknown"
-	// FailExpired means the delivery was still pending DeliveryExpiry after
-	// its event arrived.
+	// FailExpired means the delivery was still pending or paused
+	// DeliveryExpiry after its event arrived.
 	FailExpired FailReason = "expired"
+	// FailRuleRemoved means the delivery's rule was removed from the set
+	// while it was paused (ADR-0022 §4).
+	FailRuleRemoved FailReason = "rule_removed"
 )
 
 // DeliveryExpiry is how long after its event a delivery may stay pending
-// before it fails as expired (ADR-0013 §5).
+// or paused before it fails as expired (ADR-0013 §5, ADR-0022 §7).
 const DeliveryExpiry = 72 * time.Hour
 
 // RetryPolicy is what decides whether a failed attempt is retried: the

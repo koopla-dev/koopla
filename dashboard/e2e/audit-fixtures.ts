@@ -16,6 +16,37 @@ const HOUR = 60 * MIN;
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const ZERO = "0".repeat(64);
 
+/**
+ * The board's four breaking changes to budget v3.1.0, as contract.published
+ * records its findings (ADR-0022 §9).
+ */
+export const BOARD_FINDINGS = [
+  {
+    at: "/actions/add_row/input",
+    path: ["category"],
+    code: "required_added",
+    reason: "now required",
+  },
+  {
+    at: "/actions/add_row/output",
+    path: ["amount"],
+    code: "type_changed",
+    reason: "number → string",
+  },
+  {
+    at: "/actions/add_row/output",
+    path: ["currency"],
+    code: "field_removed",
+    reason: "removed",
+  },
+  {
+    at: "/actions/sync_row/input",
+    path: ["rowId"],
+    code: "type_changed",
+    reason: "string → integer",
+  },
+];
+
 /** aud_ and a ULID of ms, its random part from n. */
 function auditId(ms: number, n: number): string {
   let time = "";
@@ -275,22 +306,21 @@ export function boardAudit(now: number): AuditFixture & { contract: string } {
       detail: {
         version: "3.1.0",
         previous: "3.0.2",
-        breaking: [
-          { message: "add_row › output.amount  number → string" },
-          { message: "add_row › output.currency  removed" },
-          { message: "add_row › input.category  now required" },
-          { message: "sync_row › input.rowId  string → integer" },
-        ],
+        breaking: 4,
+        findings: BOARD_FINDINGS,
       },
     },
     {
       at: today(now, 0),
       actor: "hub",
-      apps: ["budget"],
+      apps: ["budget", "expenses", "invoicer"],
       action: "rule.paused",
       detail: {
-        rules: ["invoice-to-budget", "expenses-to-budget"],
-        reason: "budget contract v3.1.0 breaks add_row",
+        rules: ["expenses-to-budget", "invoice-to-budget"],
+        cause: "contract",
+        app: "budget",
+        version: "3.1.0",
+        against: "3.0.2",
       },
     },
   ];
