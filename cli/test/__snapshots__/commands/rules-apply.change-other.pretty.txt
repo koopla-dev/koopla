@@ -1,0 +1,18 @@
+
+{g}✓{/} Read {w}11{/} rule files {d}from rules/{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+  {w}Plan{/} {d}for hub.local · main@4f2a91c{/}
+
+  {y}~{/} {w}notes-to-crm{/}    {d}changes retry.backoff{/}
+
+  {d}1 to change · 10 unchanged{/}
+
+{g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Applied in {w}0.3s{/}{d} · no events dropped{/}
+  {g}✓{/} notes-to-crm    {d}updated{/}
+
+{d}Logged in the audit log as{/} {w}the operator{/}{d} · undo with{/} {g}npx koopla rules rollback{/}
+
+[exit 0]

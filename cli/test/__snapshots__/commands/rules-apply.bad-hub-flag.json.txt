@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--hub ftp://hub.local isn't a hub address",
+    "why": "Use http:// or https://.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla rules apply --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--hub"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error rule/ isn't a folder
+      why: Nothing is there. rules apply reads every rule file in a folder.
+      try: apply your rules folder: npx koopla rules apply rules/
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

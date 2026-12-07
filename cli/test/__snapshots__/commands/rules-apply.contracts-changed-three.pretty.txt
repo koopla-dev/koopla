@@ -1,0 +1,28 @@
+
+{g}✓{/} Read {w}13{/} rule files {d}from rules/{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+  {w}Plan{/} {d}for hub.local · main@4f2a91c{/}
+
+  {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created{/} → {d}mailer.send_email{/}
+  {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines{/}
+  {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3{/} → {d}5{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran 41 days ago{/}
+
+  {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
+
+{g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
+
+↻ An app published a new contract during the check, checking again (2 of 3)
+↻ An app published a new contract during the check, checking again (3 of 3)
+
+  {r}✕{/} {w}Apps kept publishing while hub.local checked the rules{/}
+    {d}It checked 3 times and an app changed its contract each time. Nothing was{/}
+    {d}applied.{/}
+
+    {w}Try{/}
+    {d}·{/} run it again in a moment: {g}npx koopla rules apply rules/{/}
+
+  {d}E-CONTRACTS-CHANGED · koopla.dev/docs/errors/contracts-changed{/}
+
+[exit 1]

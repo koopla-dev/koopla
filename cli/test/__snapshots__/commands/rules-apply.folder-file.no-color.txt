@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error rules/notes-to-crm.yaml is a file, and rules apply takes a folder
+      why: The folder is the whole set: a rule that isn't in it is removed from the hub.
+      try: apply its folder: npx koopla rules apply rules/
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

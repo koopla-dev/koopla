@@ -1,5 +1,5 @@
 // A fake Host (ADR-0006 §7): captured streams, TTY flags and width per
-// stream, env, scripted answers on stdin, a fixed clock and an abortable
+// stream, env, scripted answers on stdin, a clock and an abortable
 // signal.
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
@@ -24,6 +24,8 @@ export interface FakeOptions {
   readonly exec?: (command: string, args: readonly string[]) => ExecResult;
   /** Answers HTTP requests: test/support/hub.ts scripts a hub. */
   readonly fetch?: Fetch;
+  /** The clock, in milliseconds: 0 for ever by default. */
+  readonly now?: () => number;
 }
 
 export interface ExecCall {
@@ -90,7 +92,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     fetch:
       options.fetch ??
       ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
-    now: () => 0,
+    now: options.now ?? (() => 0),
     signal: controller.signal,
     text: (name) =>
       writes

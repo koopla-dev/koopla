@@ -1,0 +1,29 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-RULES-INVALID",
+    "message": "A contract published during the apply breaks 1 rule",
+    "why": "Nothing was applied.",
+    "try": [
+      {
+        "label": "fix it, then",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-invalid",
+    "problems": [
+      {
+        "code": "source_not_found",
+        "at": "/rules/7/rule/map/to",
+        "message": "reads customer.email, which refund.created doesn't declare",
+        "file": "rules/notify-on-refund.yaml",
+        "line": 5,
+        "column": 7
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

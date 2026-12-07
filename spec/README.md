@@ -361,7 +361,8 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `Traffic` (`AppTraffic`, `Series`, `CallFailure`, `RuleTraffic`, `RuleCall`) | `GET /api/v1/traffic`: calls per minute, the last hour and failing calls, per app and for the hub, and each active rule's calls per minute and last call |
 | `EventReceipt`                                                               | `POST /api/v1/apps/{app}/events` ([§4](#publishing-an-event))                                                                                            |
 | `RuleSet` (`ActiveRule`)                                                     | `GET /api/v1/rules`: the active rule set ([§9](#9-rules))                                                                                                |
-| `RuleSetRequest`                                                             | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`                                                                                         |
+| `RuleSet` (`ActiveRule`)                                                     | `GET /api/v1/rules/revisions/{revision}`: one revision of the rule set, `0` being the empty one                                                          |
+| `RuleSetRequest`                                                             | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`: every rule, or a revision to `restore`                                                 |
 | `RulePlan` (`PlannedRule`)                                                   | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                                                                           |
 | `PairingCode`                                                                | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                                                                           |
 | `PairingRequest`                                                             | the request of `POST /api/v1/pairings`                                                                                                                   |
@@ -387,6 +388,15 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `400` / `415` | `not_json` / `unsupported_media_type` | the body isn't JSON, or isn't sent as `application/json`                                                |
 
 None of them spends the code. The first three each count as a failed attempt.
+
+**Rule sets.** Only the operator reads, plans and applies rules. The hub keeps one active rule set, stored as numbered revisions that never change. `POST /api/v1/rules/plan` checks a whole set against the apps' current manifests and says how each rule changes, without storing anything. `PUT /api/v1/rules` applies it as the next revision, only while `basedOn` is still the active revision. Instead of `rules`, a request may name a revision to `restore`, which is how a rollback applies an older set again, as a new revision with that revision's commit. Each rule of the active set in a plan carries `lastRanAt`, when it last matched an event, and `queued`, its deliveries still to go out. A plan or an apply fails with one of these problems:
+
+| Status | `code`               | When                                                                                                            |
+| ------ | -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `422`  | `rules_invalid`      | a rule breaks `rule.schema.json` or [its check](#checking-a-rule), or two share an id. Its `problems` say where |
+| `409`  | `rules_changed`      | another apply landed after `basedOn`. The problem's `revision` is the active one                                |
+| `409`  | `contracts_changed`  | an app published a new manifest during the check. Applying again re-checks it                                   |
+| `404`  | `revision_not_found` | the hub has no revision `restore` names. The problem's `revision` names it                                      |
 
 Every other route needs a token as `Authorization: Bearer <token>`, or the dashboard's session cookie, and answers `401` `unauthenticated` without one. That `401` is all a client without a credential learns, so it is how a client knows that an address is a Koopla hub.
 

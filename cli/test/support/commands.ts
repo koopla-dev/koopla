@@ -29,6 +29,11 @@ export const p1Commands = [
   listed(["init"], "start", "Describe this app in koopla.json"),
   listed(["pair"], "start", "Connect this app to a hub"),
   listed(["rules", "apply"], "rules", "Apply rule files to the hub"),
+  listed(
+    ["rules", "rollback"],
+    "rules",
+    "Restore the rules from before the last apply",
+  ),
 ];
 
 /** Every command on the help artboard, in its order. */

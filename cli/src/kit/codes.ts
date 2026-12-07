@@ -103,6 +103,41 @@ export const errorCodes = {
     exit: ExitCode.Failed,
     summary: "A rule that uses the app breaks with its new manifest.",
   },
+  "E-OPERATOR-TOKEN-MISSING": {
+    exit: ExitCode.Failed,
+    summary:
+      "KOOPLA_OPERATOR_TOKEN isn't set, and only the operator can change a hub's rules.",
+  },
+  "E-OPERATOR-TOKEN-INVALID": {
+    exit: ExitCode.Failed,
+    summary:
+      "KOOPLA_OPERATOR_TOKEN isn't an operator token, or the hub doesn't accept it.",
+  },
+  "E-RULE-SYNTAX": {
+    exit: ExitCode.Failed,
+    summary:
+      "A rule file isn't valid YAML or JSON, or holds more than one rule.",
+  },
+  "E-RULES-INVALID": {
+    exit: ExitCode.Failed,
+    summary:
+      "A rule breaks the rule schema, or doesn't match the live contracts.",
+  },
+  "E-RULES-CHANGED": {
+    exit: ExitCode.Failed,
+    summary:
+      "Someone applied other rules to the hub after this plan, so nothing was applied.",
+  },
+  "E-CONTRACTS-CHANGED": {
+    exit: ExitCode.Failed,
+    summary:
+      "Apps kept publishing new contracts while the hub checked the rules.",
+  },
+  "E-NOTHING-TO-ROLL-BACK": {
+    exit: ExitCode.Failed,
+    summary:
+      "No rules have been applied to the hub, so there's no earlier set.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -130,12 +165,15 @@ export const warningCodes = {
     summary: "AGENTS.md's koopla markers don't pair up, so it was left alone.",
   },
   "W-PLAIN-HTTP": {
-    summary:
-      "The token comes back over plain HTTP from a hub that isn't on this machine.",
+    summary: "A token crosses plain HTTP to a hub that isn't on this machine.",
   },
   "W-ENV-SHADOWED": {
     summary:
       "The environment sets a variable that overrides what pair wrote to .env.local.",
+  },
+  "W-RULES-UNCOMMITTED": {
+    summary:
+      "The rules folder has uncommitted changes, so the hub would run rules that aren't in git.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

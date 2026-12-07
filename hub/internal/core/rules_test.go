@@ -104,7 +104,7 @@ func TestApplyWhenAContractChangesDuringTheCheck(t *testing.T) {
 	h := newRuleHub(t)
 	rules := core.NewRules(&onUpdate{Store: h.store, before: func() {
 		h.publish(t, invoicerManifest("1.3.0", "http"))
-	}}, h.feed, h.clock.Now)
+	}}, h.feed, h.clock.Now, &counterRandom{})
 
 	_, err := rules.Apply(t.Context(), h.operator, h.request(t, quickstartRule))
 	if !errors.Is(err, domain.ErrContractsChanged) {

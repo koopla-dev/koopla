@@ -244,6 +244,11 @@ export type Unreachable = "refused" | "dns" | "tls" | "timeout";
  * it, and facts for --json. Without it, the help artboard's copy.
  */
 export interface UnreachableContext {
+  /**
+   * A headline in place of "Can't reach a hub at …". It says what went
+   * wrong, so why then replaces the reason's words instead of following them.
+   */
+  readonly title?: Text;
   /** "KOOPLA_HUB points here." */
   readonly why?: string;
   readonly tries?: readonly Try[];
@@ -261,8 +266,13 @@ export class HubUnreachableError extends CliError {
     const why = unreachableWhy(hub, reason);
     super(
       {
-        title: ["Can't reach a hub at ", hub],
-        why: context.why === undefined ? why : `${why} ${context.why}`,
+        title: context.title ?? ["Can't reach a hub at ", hub],
+        why:
+          context.why === undefined
+            ? why
+            : context.title === undefined
+              ? `${why} ${context.why}`
+              : context.why,
         tries: context.tries ?? [
           {
             label: "start one",

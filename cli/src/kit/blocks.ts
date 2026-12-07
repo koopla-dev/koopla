@@ -27,7 +27,10 @@ export interface Row {
 export interface PlanItem {
   readonly change: "added" | "changed" | "removed";
   readonly name: string;
+  /** Wraps when the line is too wide: it is never dropped. */
   readonly detail: Text;
+  /** Details after it, dropped from the end with … when the line is too wide. */
+  readonly more?: readonly Text[];
 }
 export interface NextStep {
   /** "Pair this app" */
@@ -90,7 +93,8 @@ export function headerLines(
  * A result, warning or status line: symbol, text, then its details. Trailing
  * detail spans of the text count as details. They follow two spaces when the
  * text ends with its subject ("Published shop@2.4.1  3 actions"), and a
- * separator otherwise ("2 rules use shop · all compatible").
+ * separator otherwise ("2 rules use shop · all compatible") or when
+ * "separated" ("Applied in 0.3s · no events dropped").
  */
 export function lineLines(
   symbol: SymbolName | null,
@@ -98,7 +102,7 @@ export function lineLines(
   details: readonly Text[],
   look: Look,
   at = 0,
-  spaced: boolean | "joined" = false,
+  spaced: boolean | "joined" | "separated" = false,
   /**
    * Details that are needed to act: they wrap with the body instead of being
    * dropped when the line is too wide. "joined" implies it.
@@ -122,9 +126,9 @@ export function lineLines(
   const gap =
     spaced === "joined"
       ? [piece(" ")]
-      : endsWithSubject || spaced
-        ? [piece("  ")]
-        : [separator(look)];
+      : spaced === "separated" || !(endsWithSubject || spaced)
+        ? [separator(look)]
+        : [piece("  ")];
   const detailPieces = all.map((d) => piecesOf(d, look, dim(look)));
   if ((keep || spaced === "joined") && detailPieces.length > 0) {
     // Needed to act, so part of the body: it wraps, and is never dropped.
@@ -238,12 +242,16 @@ export function asideLines(text: Text, look: Look, quiet: boolean): string[] {
   );
 }
 
-/** + ~ - rows and the "1 to add · 2 to change" summary. */
+/**
+ * + ~ - rows and the "1 to add · 2 to change" summary, with ending as its
+ * last part when given: "14 to remove · no rules left".
+ */
 export function planLines(
   title: Text,
   items: readonly PlanItem[],
   unchanged: number,
   look: Look,
+  ending?: string,
 ): string[] {
   const tally = (change: PlanItem["change"]): number =>
     items.filter((item) => item.change === change).length;
@@ -257,6 +265,7 @@ export function planLines(
     .map(([n, what]) => `${String(n)} ${what}`);
   if (unchanged > 0) summary.push(`${String(unchanged)} unchanged`);
   if (summary.length === 0) summary.push("nothing to change");
+  if (ending !== undefined) summary.push(ending);
   return [
     ...titleLines(title, look),
     "",
@@ -267,6 +276,9 @@ export function planLines(
           [piece(item.name, bold(look))],
           piecesOf(item.detail, look, dim(look)),
         ],
+        details: (item.more ?? []).map((more) =>
+          piecesOf(more, look, dim(look)),
+        ),
       })),
       2,
       SECTION_GAP,
@@ -537,6 +549,8 @@ function tryPieces(
 interface TableRow {
   readonly lead: readonly Piece[];
   readonly cells: readonly (readonly Piece[])[];
+  /** After the last cell, behind separators: dropped from the end to fit. */
+  readonly details?: readonly (readonly Piece[])[];
 }
 
 /**
@@ -575,7 +589,16 @@ function table(
       );
     });
     const last = row.cells.at(-1) ?? [];
-    return fit({ lead, hang: widthOf(lead), body: last }, look);
+    return fit(
+      {
+        lead,
+        hang: widthOf(lead),
+        body: last,
+        details: row.details ?? [],
+        gap: [separator(look)],
+      },
+      look,
+    );
   });
 }
 

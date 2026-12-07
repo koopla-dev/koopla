@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error --hub ftp://hub.local isn't a hub address
+      why: Use http:// or https://.
+      try: see its arguments and flags: npx koopla rules apply --help
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

@@ -1,0 +1,23 @@
+--- stdout
+ok    Read 13 rule files from rules/
+ok    Every mapping matches, 8 apps checked
+
+  Plan for hub.local, main@4f2a91c
+
+  add   notify-on-refund     shop.refund.created -> mailer.send_email
+  edit  invoice-on-order     adds map.lines
+  edit  notes-to-crm         retry.attempts 3 -> 5
+  del   old-weekly-digest    no longer in rules/, last ran 41 days ago
+
+  1 to add, 2 to change, 1 to remove, 10 unchanged
+--- stderr
+ask   Apply to hub.local? (y/N) yes
+retry An app published a new contract during the check, checking again (2 of 3)
+retry An app published a new contract during the check, checking again (3 of 3)
+
+error Apps kept publishing while hub.local checked the rules
+      why: It checked 3 times and an app changed its contract each time. Nothing was applied.
+      try: run it again in a moment: npx koopla rules apply rules/
+      code: E-CONTRACTS-CHANGED  docs: https://koopla.dev/docs/errors/contracts-changed
+
+[exit 1]

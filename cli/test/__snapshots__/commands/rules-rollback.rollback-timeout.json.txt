@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-UNREACHABLE",
+    "message": "hub.local didn't answer in time",
+    "why": "The rules may have been rolled back. If they were, running it again plans a return to main@4f2a91c: answer no.",
+    "try": [
+      {
+        "label": "see where it stands",
+        "command": "koopla rules rollback"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-unreachable",
+    "hub": "http://localhost:7400",
+    "reason": "timeout",
+    "source": "apply"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 3]

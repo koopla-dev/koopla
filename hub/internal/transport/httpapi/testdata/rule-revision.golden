@@ -1,0 +1,27 @@
+200 OK
+Content-Type: application/json
+
+{
+  "revision": 1,
+  "appliedAt": "2026-12-06T15:22:15.091Z",
+  "commit": "main@4f2a91c",
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "on": "shop.order.paid",
+      "call": "invoicer.create_invoice",
+      "source": "rules/invoice-on-order.yaml",
+      "digest": "sha256:132d013c44b605fd0b992377296eba7f2cbbe452a9803b7a6dede543bd5de9bb",
+      "definition": {
+        "call": "invoicer.create_invoice",
+        "map": {
+          "amount": "$.total",
+          "billTo": "$.customer.email",
+          "currency": "$.currency"
+        },
+        "on": "shop.order.paid",
+        "rule": "invoice-on-order"
+      }
+    }
+  ]
+}

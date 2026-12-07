@@ -16,7 +16,9 @@ Content-Type: application/json
         "billTo",
         "currency"
       ],
-      "unchecked": []
+      "unchecked": [],
+      "lastRanAt": null,
+      "queued": 0
     }
   ]
 }

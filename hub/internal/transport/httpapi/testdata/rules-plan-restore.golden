@@ -1,0 +1,14 @@
+200 OK
+Content-Type: application/json
+
+{
+  "basedOn": 1,
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "change": "removed",
+      "lastRanAt": null,
+      "queued": 0
+    }
+  ]
+}

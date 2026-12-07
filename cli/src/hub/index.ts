@@ -23,5 +23,9 @@ export {
   TooManyAttemptsError,
   VersionConflictError,
   pairingError,
+  rulesError,
+  RulesConflictError,
+  RulesRefusedError,
+  TokenRefusedError,
 } from "./errors.js";
-export type { PairingFacts } from "./errors.js";
+export type { CommandLine, PairingFacts } from "./errors.js";

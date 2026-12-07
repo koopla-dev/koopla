@@ -1,0 +1,15 @@
+
+{g}✓{/} Found the previous set on {w}hub.local{/}  {d}main@1d0e9aa · applied 2 days ago{/}
+
+  {r}✕{/} {w}Can't roll back: 1 rule in the previous set breaks with today's contracts{/}
+    {d}A rollback restores the whole set or nothing, so nothing changed.{/}
+
+    {w}rules/old-weekly-digest.yaml{/}  {d}in main@1d0e9aa{/}
+    {d}·{/} /map/week  reads week.number, which week.closed doesn't declare
+
+    {w}Try{/}
+    {d}·{/} fix the rule in git, then: {g}npx koopla rules apply rules/{/}
+
+  {d}E-RULES-INVALID · koopla.dev/docs/errors/rules-invalid{/}
+
+[exit 1]

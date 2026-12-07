@@ -229,12 +229,16 @@ type RuleSetRecord struct {
 	Rules  []RuleRecord // sorted by id
 }
 
-// RuleSetRequest is a whole rule set to plan or apply (ADR-0010 §9).
+// RuleSetRequest is a whole rule set to plan or apply (ADR-0010 §9), or a
+// revision to restore (ADR-0017 §4).
 type RuleSetRequest struct {
 	Commit string
 	// BasedOn is the revision the plan was made against, 0 when the hub
 	// had no rules. Apply requires it to still be the active one.
 	BasedOn int
+	// Restore is the revision whose rules and commit to apply again, in
+	// place of Rules and Commit: 0 is the empty set. Nil for an apply.
+	Restore *int
 	Rules   []RuleSource
 }
 
@@ -261,6 +265,7 @@ func ParseRuleSetRequest(doc []byte) (RuleSetRequest, error) {
 	var d struct {
 		Commit  string `json:"commit"`
 		BasedOn int    `json:"basedOn"`
+		Restore *int   `json:"restore"`
 		Rules   []struct {
 			Source string          `json:"source"`
 			Rule   json.RawMessage `json:"rule"`
@@ -269,7 +274,7 @@ func ParseRuleSetRequest(doc []byte) (RuleSetRequest, error) {
 	if err := json.Unmarshal(doc, &d); err != nil {
 		return RuleSetRequest{}, fmt.Errorf("decode the rule set: %w", err)
 	}
-	req := RuleSetRequest{Commit: d.Commit, BasedOn: d.BasedOn, Rules: make([]RuleSource, len(d.Rules))}
+	req := RuleSetRequest{Commit: d.Commit, BasedOn: d.BasedOn, Restore: d.Restore, Rules: make([]RuleSource, len(d.Rules))}
 	for i, r := range d.Rules {
 		req.Rules[i] = RuleSource{Source: r.Source, Document: r.Rule}
 	}
@@ -328,10 +333,23 @@ const (
 )
 
 // PlannedRule is one rule of a plan. Check is zero for a removed rule.
+// Activity is set for every rule of the active set: changed, unchanged and
+// removed (ADR-0017 §6).
 type PlannedRule struct {
-	ID     RuleID
-	Change RuleChange
-	Check  RuleCheck
+	ID       RuleID
+	Change   RuleChange
+	Check    RuleCheck
+	Activity *RuleActivity
+}
+
+// RuleActivity is what a rule of the active set did: when it last ran, and
+// how many of its calls are still to go out (ADR-0017 §6).
+type RuleActivity struct {
+	// LastRanAt is when the newest event it matched was received, across
+	// revisions; zero if it never matched one.
+	LastRanAt time.Time
+	// Queued counts its pending and sending deliveries.
+	Queued int
 }
 
 // RulePlan is what applying a set would change, or did.
@@ -431,6 +449,16 @@ func (e *RulesChangedError) Error() string {
 // ErrContractsChanged is returned when an app published a manifest while a
 // rule set was being checked, so the check is stale.
 var ErrContractsChanged = errors.New("an app's contract changed during the check")
+
+// RevisionNotFoundError reports a revision of the rule set that the hub
+// doesn't have.
+type RevisionNotFoundError struct {
+	Revision int
+}
+
+func (e *RevisionNotFoundError) Error() string {
+	return fmt.Sprintf("the rule set has no revision %d", e.Revision)
+}
 
 // RuleNotFoundError reports a rule that a revision of the rule set doesn't
 // hold.

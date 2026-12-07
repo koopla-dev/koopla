@@ -27,7 +27,8 @@
     {d}·{/} /call        the app declares no action "restock"
 
     {w}Try{/}
-    {d}·{/} make shop's contract fit the rules again, and bump its version
+    {d}·{/} change them, then: {g}npx koopla rules apply{/}
+    {d}·{/} or make shop's contract fit the rules again, and bump its version
 
   {d}E-RULES-INCOMPATIBLE · koopla.dev/docs/errors/rules-incompatible{/}
 

@@ -6,7 +6,8 @@
     pair             Connect this app to a hub
 
   Rules
-    rules apply      Apply rule files to the hub
+    rules apply       Apply rule files to the hub
+    rules rollback    Restore the rules from before the last apply
 
   koopla <command> --help for options, koopla.dev/docs
 --- stderr

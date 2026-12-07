@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error KOOPLA_OPERATOR_TOKEN isn't an operator token
+      why: The one in the environment doesn't look like a Koopla token. Operator tokens start with kpl_op_.
+      try: set it to the token the hub printed when it first started
+      code: E-OPERATOR-TOKEN-INVALID  docs: https://koopla.dev/docs/errors/operator-token-invalid
+
+[exit 1]

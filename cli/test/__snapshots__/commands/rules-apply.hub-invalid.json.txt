@@ -1,0 +1,51 @@
+{
+  "ok": false,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": null
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "error": {
+    "code": "E-RULES-INVALID",
+    "message": "2 rules don't match the live contracts",
+    "why": "Nothing was applied.",
+    "try": [
+      {
+        "label": "fix them, then",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-invalid",
+    "problems": [
+      {
+        "code": "source_not_found",
+        "at": "/rules/2/rule/map/billTo",
+        "message": "reads customer.emial, which order.paid doesn't declare",
+        "file": "rules/invoice-on-order.yaml",
+        "line": 5,
+        "column": 11
+      },
+      {
+        "code": "type_mismatch",
+        "at": "/rules/2/rule/map/amount",
+        "message": "total is a string, and create_invoice wants a number",
+        "file": "rules/invoice-on-order.yaml",
+        "line": 6,
+        "column": 11
+      },
+      {
+        "code": "action_not_found",
+        "at": "/rules/6/rule/call",
+        "message": "crm has no action add_notes",
+        "file": "rules/notes-to-crm.yaml",
+        "line": 3,
+        "column": 7
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

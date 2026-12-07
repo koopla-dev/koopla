@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "command": "rules apply",
+  "summary": "Apply rule files to the hub",
+  "usage": "koopla rules apply [folder] [flags]",
+  "args": [
+    {
+      "name": "folder",
+      "help": "The rules folder, rules by default",
+      "required": false
+    }
+  ],
+  "flags": [
+    {
+      "flag": "--hub",
+      "type": "string",
+      "help": "The hub to apply to, instead of KOOPLA_HUB or localhost"
+    }
+  ],
+  "docs": "https://koopla.dev/docs/cli/rules-apply",
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

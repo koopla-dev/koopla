@@ -61,7 +61,11 @@
     "why": "shop is paired, but the hub still runs the rule, so its calls may fail.",
     "try": [
       {
-        "label": "make shop's contract fit the rule again, and bump its version"
+        "label": "change the rule, then",
+        "command": "koopla rules apply"
+      },
+      {
+        "label": "or make shop's contract fit the rule again, and bump its version"
       }
     ],
     "docs": "https://koopla.dev/docs/errors/rules-incompatible",

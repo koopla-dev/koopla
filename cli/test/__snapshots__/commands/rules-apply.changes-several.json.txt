@@ -1,0 +1,53 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "based_on": 1,
+  "revision": 2,
+  "applied": true,
+  "counts": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "unchanged": 10
+  },
+  "rules": [
+    {
+      "rule": "notes-to-crm",
+      "change": "changed",
+      "source": "rules/notes-to-crm.yaml",
+      "from": "notes@1.0.0",
+      "to": "crm@1.0.0",
+      "changes": [
+        {
+          "at": "/on",
+          "before": "notes.note.created",
+          "after": "notes.note.saved"
+        },
+        {
+          "at": "/map/body",
+          "after": "$.body"
+        },
+        {
+          "at": "/map/text",
+          "before": "$.body"
+        },
+        {
+          "at": "/retry/attempts",
+          "before": 3,
+          "after": 5
+        }
+      ],
+      "last_ran_at": "2026-12-06T14:51:00.000Z",
+      "queued": 0
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

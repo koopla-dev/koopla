@@ -1,0 +1,71 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "based_on": 1,
+  "revision": 2,
+  "applied": true,
+  "counts": {
+    "added": 1,
+    "changed": 2,
+    "removed": 1,
+    "unchanged": 10
+  },
+  "rules": [
+    {
+      "rule": "notify-on-refund",
+      "change": "added",
+      "source": "rules/notify-on-refund.yaml",
+      "from": "shop@1.0.0",
+      "to": "mailer@1.0.0",
+      "changes": []
+    },
+    {
+      "rule": "invoice-on-order",
+      "change": "changed",
+      "source": "rules/invoice-on-order.yaml",
+      "from": "shop@1.0.0",
+      "to": "invoicer@1.0.0",
+      "changes": [
+        {
+          "at": "/map/lines",
+          "after": "items.{ 'sku': sku, 'qty': qty }"
+        }
+      ],
+      "last_ran_at": null,
+      "queued": 0
+    },
+    {
+      "rule": "notes-to-crm",
+      "change": "changed",
+      "source": "rules/notes-to-crm.yaml",
+      "from": "notes@1.0.0",
+      "to": "crm@1.0.0",
+      "changes": [
+        {
+          "at": "/retry/attempts",
+          "before": 3,
+          "after": 5
+        }
+      ],
+      "last_ran_at": "2026-12-06T14:56:00.000Z",
+      "queued": 1
+    },
+    {
+      "rule": "old-weekly-digest",
+      "change": "removed",
+      "source": "rules/old-weekly-digest.yaml",
+      "changes": [],
+      "last_ran_at": "2026-12-06T15:00:00.000Z",
+      "queued": 3
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

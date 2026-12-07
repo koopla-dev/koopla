@@ -7,6 +7,20 @@ import { DEFAULT_HUB, portOf } from "./address.js";
 
 const SETTINGS = "Settings › Pairing";
 
+/**
+ * The koopla command an error is about: its name, such as "pair", which is
+ * also what to run again, or a name and the arguments to run again, such
+ * as "rules apply" and ["rules", "apply", "my rules/"].
+ */
+export type CommandLine =
+  string | { readonly name: string; readonly argv: readonly string[] };
+
+export const commandName = (command: CommandLine): string =>
+  typeof command === "string" ? command : command.name;
+
+export const commandArgv = (command: CommandLine): readonly string[] =>
+  typeof command === "string" ? [command] : command.argv;
+
 const newCode = (label: string) => ({
   label: `${label} in ${SETTINGS}, then`,
   command: t.koopla("pair"),
@@ -24,14 +38,14 @@ export class NotAHubError extends CliError {
     answer:
       | { readonly kind: "status"; readonly status: number }
       | { readonly kind: "redirect"; readonly to: string },
-    command: string,
+    command: CommandLine,
   ) {
     super({
       title: [hub, " isn't a Koopla hub"],
       why:
         answer.kind === "status"
           ? `It answered ${String(answer.status)} where a hub asks for a token.`
-          : `It redirects to ${answer.to}, and ${command} doesn't follow redirects.`,
+          : `It redirects to ${answer.to}, and ${commandName(command)} doesn't follow redirects.`,
       tries: notAHubTries(hub, command),
       details:
         answer.kind === "status"
@@ -45,19 +59,20 @@ export class NotAHubError extends CliError {
  * Where to look instead: the local hub, or, when that is the address that
  * answered, what runs on its port and another hub (spec cli-pair §6).
  */
-function notAHubTries(hub: string, command: string): Try[] {
+function notAHubTries(hub: string, command: CommandLine): Try[] {
+  const argv = commandArgv(command);
   if (hub !== DEFAULT_HUB)
     return [
       {
         label: "use the hub's address",
-        command: t.koopla(command, "--hub", DEFAULT_HUB),
+        command: t.koopla(...argv, "--hub", DEFAULT_HUB),
       },
     ];
   return [
     { label: `check what runs on port ${portOf(hub)}` },
     {
       label: "or use another hub",
-      command: t.koopla(command, "--hub", "https://hub.acme.internal"),
+      command: t.koopla(...argv, "--hub", "https://hub.acme.internal"),
     },
   ];
 }
@@ -153,12 +168,14 @@ export class HubError extends CliError {
   constructor(
     title: string,
     problem: { readonly code: string; readonly detail: string },
-    command: string,
+    command: CommandLine,
   ) {
     super({
       title,
       why: `${problem.detail} (${problem.code})`,
-      tries: [{ label: "run it again", command: t.koopla(command) }],
+      tries: [
+        { label: "run it again", command: t.koopla(...commandArgv(command)) },
+      ],
       details: { problem: { code: problem.code, detail: problem.detail } },
     });
   }
@@ -221,4 +238,74 @@ export function pairingError(
 function retryAfterOf(detail: string): number | undefined {
   const seconds = /(\d+) seconds?/u.exec(detail)?.[1];
   return seconds === undefined ? undefined : Number(seconds);
+}
+
+/**
+ * The hub refused the operator token: 401 unauthenticated. Not a CliError:
+ * the command knows where the token came from (ADR-0017 §2).
+ */
+export class TokenRefusedError extends Error {
+  readonly hub: string;
+  constructor(hub: string) {
+    super("the hub refused the operator token");
+    this.name = "TokenRefusedError";
+    this.hub = hub;
+  }
+}
+
+/**
+ * The hub refused a rule set: rules_invalid. Its problems point into the
+ * request, such as /rules/3/rule/map/billTo. Not a CliError: the command
+ * maps them to its files (ADR-0017 §3).
+ */
+export class RulesRefusedError extends Error {
+  readonly problems: readonly CheckProblem[];
+  constructor(problems: readonly CheckProblem[]) {
+    super("the hub refused the rules");
+    this.name = "RulesRefusedError";
+    this.problems = problems;
+  }
+}
+
+/**
+ * A plan's apply lost a race: rules_changed, with the revision now active,
+ * or contracts_changed. Not a CliError: the command retries or words it
+ * (ADR-0017 §5).
+ */
+export class RulesConflictError extends Error {
+  readonly conflict: "rules_changed" | "contracts_changed";
+  /** The active revision, for rules_changed. */
+  readonly revision: number | undefined;
+  constructor(
+    conflict: "rules_changed" | "contracts_changed",
+    revision?: number,
+  ) {
+    super(conflict.replace("_", " "));
+    this.name = "RulesConflictError";
+    this.conflict = conflict;
+    this.revision = revision;
+  }
+}
+
+/**
+ * The error for a problem a rules endpoint answered with. failed is the
+ * headline for any other: "hub.local couldn't apply the rules".
+ */
+export function rulesError(
+  problem: Problem,
+  hub: string,
+  failed: string,
+  command: CommandLine,
+): Error {
+  switch (problem.code) {
+    case "unauthenticated":
+      return new TokenRefusedError(hub);
+    case "rules_invalid":
+      return new RulesRefusedError(problem.problems ?? []);
+    case "rules_changed":
+      return new RulesConflictError("rules_changed", problem.revision);
+    case "contracts_changed":
+      return new RulesConflictError("contracts_changed");
+  }
+  return new HubError(failed, problem, command);
 }

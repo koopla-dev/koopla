@@ -1,0 +1,33 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-RULE-SYNTAX",
+    "message": "2 rule files can't be read",
+    "why": "Nothing was sent to the hub.",
+    "try": [
+      {
+        "label": "fix them, then",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rule-syntax",
+    "problems": [
+      {
+        "file": "rules/invoice-on-order.yaml",
+        "line": 3,
+        "column": 1,
+        "message": "flow sequence in block collection must be sufficiently indented and end with a ]"
+      },
+      {
+        "file": "rules/notes-to-crm.json",
+        "line": 2,
+        "column": 9,
+        "message": "flow map must end with a }"
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

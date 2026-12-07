@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "based_on": 1,
+  "revision": 1,
+  "applied": false,
+  "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "unchanged": 13
+  },
+  "rules": [],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

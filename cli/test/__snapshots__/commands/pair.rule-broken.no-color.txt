@@ -19,7 +19,8 @@ error shop@2.4.1 breaks 1 rule that uses it
       - invoice-on-order   shop.order.paid -> invoicer.create_invoice
         - /map/billTo  reads customer.billing, which order.paid doesn't declare
         - /map/total   total is a string, and create_invoice wants a number
-      try: make shop's contract fit the rule again, and bump its version
+      try: change the rule, then: npx koopla rules apply
+      try: or make shop's contract fit the rule again, and bump its version
       code: E-RULES-INCOMPATIBLE  docs: https://koopla.dev/docs/errors/rules-incompatible
 
 [exit 1]

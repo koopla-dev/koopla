@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-RULE-SYNTAX",
+    "message": "rules/invoice-on-order.yaml isn't valid YAML",
+    "why": "Nothing was sent to the hub.",
+    "try": [
+      {
+        "label": "fix it, then",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rule-syntax",
+    "problems": [
+      {
+        "file": "rules/invoice-on-order.yaml",
+        "line": 6,
+        "column": 11,
+        "message": "nested mappings are not allowed in compact mappings"
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -1,6 +1,6 @@
 
   {r}✕{/} {w}koopla.json isn't a valid manifest{/}
-    {d}pair{/} {d}publishes{/} {d}this{/} {d}app's{/} {d}koopla.json,{/} {d}so{/} {d}it{/} {d}has{/} {d}to{/} {d}be{/} {d}valid.{/} {d}Nothing{/} {d}was{/}
+    {d}pair publishes this app's koopla.json, so it has to be valid. Nothing was{/}
     {d}sent.{/}
 
     {d}·{/} /version  must be a semver version, such as 1.2.0

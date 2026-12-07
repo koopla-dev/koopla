@@ -391,3 +391,64 @@ func TestMigrateKeepsDeliveries(t *testing.T) {
 		t.Errorf("changes after a claim = %d, want 1", got)
 	}
 }
+
+// TestMigrateBackfillsRuleRuns: 0010 fills rule_runs from the events still
+// kept, so "last ran" holds across the upgrade.
+func TestMigrateBackfillsRuleRuns(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:9]); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests VALUES ('shop', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps (app, current_version, last_seen_at) VALUES ('shop', '1.0.0', 0)`,
+		`INSERT INTO rule_sets VALUES (1, 0, 'tok_operator', '')`,
+		`INSERT INTO rules VALUES (1, 'a', 'rules/a.yaml', 'sha256:0a', '{"rule":"a","call":"shop.x"}')`,
+		`INSERT INTO events (id, app, event, version, received_at, payload, rule_set)
+		 VALUES ('evt_1', 'shop', 'e', '1.0.0', 1000, '{}', 1), ('evt_2', 'shop', 'e', '1.0.0', 3000, '{}', 1)`,
+		`INSERT INTO deliveries (event, rule, rule_set, call, app, params, state, attempts, due_at)
+		 VALUES ('evt_1', 'a', 1, 'call_1', 'shop', '{}', 'pending', 0, 1000),
+		        ('evt_2', 'a', 1, 'call_2', 'shop', '{}', 'delivered', 1, NULL)`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	err = store.View(ctx, func(tx core.ReadTx) error {
+		got, err := tx.RuleActivity(ctx)
+		if err != nil {
+			return err
+		}
+		if a := got["a"]; len(got) != 1 || !a.LastRanAt.Equal(fromMillis(3000)) || a.Queued != 1 {
+			t.Errorf("RuleActivity after the upgrade = %+v, want a last ran at 3000 with 1 queued", got)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

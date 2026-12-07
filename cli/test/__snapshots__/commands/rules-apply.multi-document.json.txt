@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-RULE-SYNTAX",
+    "message": "rules/digests.yaml holds 2 rules",
+    "why": "A rule file holds one rule.",
+    "try": [
+      {
+        "label": "split it, one rule per file, then",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rule-syntax",
+    "problems": [
+      {
+        "file": "rules/digests.yaml",
+        "line": 6,
+        "column": 1,
+        "documents": 2
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -133,8 +133,12 @@ export function piecesOf(
         (typeof previous === "string" && /[\p{L}\p{N}]$/u.test(previous));
       if (item.role === "detail" && follows) pieces.push(separator(look));
       const rendered = spanPiece(item, look);
-      // A symbol with no colour of its own, like →, takes the text's colour.
-      const inherits = item.role === "symbol" && rendered.color === null;
+      // A symbol with no colour of its own, like ↻, takes the text's
+      // colour. → is never dim (OUTPUT.md §1), so it keeps the default.
+      const inherits =
+        item.role === "symbol" &&
+        rendered.color === null &&
+        !(item.text === "flowsTo" && base === "bright-black");
       pieces.push(
         inherits ? { ...rendered, color: look.color ? base : null } : rendered,
       );
@@ -263,7 +267,11 @@ export function fit(input: FitInput, look: Look): string[] {
       fresh = true;
     }
     if (!fresh && word.space !== "") {
-      current.push(piece(word.space, null, false));
+      // A space between two words of one colour takes that colour, so the
+      // run paints as one span instead of a span per word.
+      const before = current.at(-1)?.color;
+      const color = before === word.pieces[0]?.color ? (before ?? null) : null;
+      current.push(piece(word.space, color, false));
       used += word.space.length;
     }
     current.push(...word.pieces);
@@ -282,7 +290,19 @@ export function fit(input: FitInput, look: Look): string[] {
     current = [indent, ...keep(input.hang, [], false)];
   }
   lines.push(current);
-  return lines.map((line) => paintPieces(line, look));
+  return lines.map((line) => paintPieces(joinRuns(line), look));
+}
+
+/** Joins neighbouring pieces of one colour into one piece. */
+function joinRuns(line: readonly Piece[]): Piece[] {
+  const out: Piece[] = [];
+  for (const p of line) {
+    const last = out.at(-1);
+    if (last !== undefined && last.color !== null && last.color === p.color)
+      out[out.length - 1] = piece(last.text + p.text, p.color, false);
+    else out.push(p);
+  }
+  return out;
 }
 
 interface Word {

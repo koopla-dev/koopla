@@ -15,6 +15,11 @@
       "command": "rules apply",
       "group": "rules",
       "summary": "Apply rule files to the hub"
+    },
+    {
+      "command": "rules rollback",
+      "group": "rules",
+      "summary": "Restore the rules from before the last apply"
     }
   ],
   "warnings": [],

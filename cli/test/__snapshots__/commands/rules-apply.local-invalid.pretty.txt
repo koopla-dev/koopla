@@ -1,0 +1,14 @@
+
+  {r}✕{/} {w}rules/digest.yaml isn't a valid rule{/}
+    {d}Nothing was sent to the hub.{/}
+
+    {w}rules/digest.yaml{/}
+    {d}·{/} {d}1:1   {/}/             must have required property 'on'
+    {d}·{/} {d}7:10  {/}/retry/delay  must NOT have additional properties
+
+    {w}Try{/}
+    {d}·{/} fix it, then: {g}npx koopla rules apply rules/{/}
+
+  {d}E-RULES-INVALID · koopla.dev/docs/errors/rules-invalid{/}
+
+[exit 1]

@@ -309,7 +309,7 @@ export interface Problem {
    */
   id?: string;
   /**
-   * The active revision of the rule set, for rules_changed.
+   * The active revision of the rule set, for rules_changed, or the revision the hub doesn't have, for revision_not_found.
    */
   revision?: number;
   /**
@@ -633,7 +633,7 @@ export interface ActivityMessage {
   gap?: true;
 }
 /**
- * The body of POST /api/v1/rules/plan and PUT /api/v1/rules: every rule in the repo. A rule the set leaves out is removed.
+ * The body of POST /api/v1/rules/plan and PUT /api/v1/rules: every rule in the repo, or the revision to restore. A rule the set leaves out is removed.
  */
 export interface RuleSetRequest {
   /**
@@ -644,7 +644,11 @@ export interface RuleSetRequest {
    * The revision the plan was made against: 0, or left out, when the hub has no rules. PUT applies only while it is still the active one, and plan ignores it.
    */
   basedOn?: number;
-  rules: {
+  /**
+   * A revision to restore instead of sending rules: its rules, sources and commit become the new set, checked like any other. 0 is the empty set. It excludes rules and commit.
+   */
+  restore?: number;
+  rules?: {
     /**
      * The rule file's path in the repo.
      */
@@ -679,7 +683,7 @@ export interface RulePlan {
   rules: PlannedRule[];
 }
 /**
- * One rule of a plan. A removed rule has only rule and change.
+ * One rule of a plan. A removed rule has only rule, change, lastRanAt and queued.
  */
 export interface PlannedRule {
   rule: string;
@@ -700,6 +704,14 @@ export interface PlannedRule {
    * The fields whose type couldn't be checked (README §9).
    */
   unchecked?: string[];
+  /**
+   * When the rule last matched an event, across revisions; null if it never did. Set on every rule of the active set: changed, unchanged and removed.
+   */
+  lastRanAt?: Timestamp | null;
+  /**
+   * How many of the rule's deliveries are still pending or sending. They go out with the revision they name. Set with lastRanAt.
+   */
+  queued?: number;
 }
 /**
  * GET /api/v1/rules: the active rule set. Revision 0, with appliedAt null and no rules, when nothing was applied.

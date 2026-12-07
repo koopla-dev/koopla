@@ -8,7 +8,9 @@ Content-Type: application/json
   "rules": [
     {
       "rule": "invoice-on-order",
-      "change": "removed"
+      "change": "removed",
+      "lastRanAt": null,
+      "queued": 0
     }
   ]
 }

@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}No rules have been applied to hub.local yet{/}
+    {d}There's no earlier set to go back to.{/}
+
+    {w}Try{/}
+    {d}·{/} apply your rules: {g}npx koopla rules apply rules/{/}
+
+  {d}E-NOTHING-TO-ROLL-BACK · koopla.dev/docs/errors/nothing-to-roll-back{/}
+
+[exit 1]

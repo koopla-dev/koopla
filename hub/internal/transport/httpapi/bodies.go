@@ -106,11 +106,15 @@ type rulePlanBody struct {
 type plannedRuleBody struct {
 	Rule   string `json:"rule"`
 	Change string `json:"change"`
-	// The rest is left out for a removed rule.
+	// The check is left out for a removed rule.
 	From      string   `json:"from,omitempty"`
 	To        string   `json:"to,omitempty"`
 	Fields    []string `json:"fields,omitzero"`
 	Unchecked []string `json:"unchecked,omitzero"`
+	// The activity is left out for an added rule. LastRanAt is null for a
+	// rule that never ran.
+	LastRanAt json.RawMessage `json:"lastRanAt,omitempty"`
+	Queued    *int            `json:"queued,omitempty"`
 }
 
 type ruleSetBody struct {
@@ -144,6 +148,12 @@ func rulePlan(p domain.RulePlan, applied bool) rulePlanBody {
 			// Empty lists are sent, so only a removed rule lacks them.
 			body.Fields = append([]string{}, r.Check.Fields...)
 			body.Unchecked = append([]string{}, r.Check.Unchecked...)
+		}
+		if a := r.Activity; a != nil {
+			body.LastRanAt, body.Queued = json.RawMessage("null"), &a.Queued
+			if !a.LastRanAt.IsZero() {
+				body.LastRanAt = json.RawMessage(`"` + timestamp(a.LastRanAt) + `"`)
+			}
 		}
 		out.Rules = append(out.Rules, body)
 	}

@@ -1,0 +1,42 @@
+
+{g}✓{/} Read {w}0{/} rule files {d}from rules/{/}
+{g}✓{/} No mappings to check
+
+  {w}Plan{/} {d}for hub.local · main@4f2a91c{/}
+
+  {r}-{/} {w}bill-on-paid{/}         {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}crm-on-signup{/}        {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}invoice-on-order{/}     {d}no longer in rules/ · last ran 2 minutes ago{/}
+  {r}-{/} {w}invoice-on-refund{/}    {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}mail-on-shipped{/}      {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}notes-on-refund{/}      {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}notes-to-crm{/}         {d}no longer in rules/ · last ran 9 minutes ago{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran 41 days ago{/}
+  {r}-{/} {w}refund-on-return{/}     {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}restock-on-refund{/}    {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}ship-on-paid{/}         {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}slack-on-paid{/}        {d}no longer in rules/ · never ran{/}
+  {r}-{/} {w}slack-on-shipped{/}     {d}no longer in rules/ · never ran{/}
+
+  {d}13 to remove · no rules left{/}
+
+{g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Applied in {w}0.3s{/}{d} · no events dropped{/}
+  {g}✓{/} bill-on-paid         {d}removed · no queued calls{/}
+  {g}✓{/} crm-on-signup        {d}removed · no queued calls{/}
+  {g}✓{/} invoice-on-order     {d}removed · no queued calls{/}
+  {g}✓{/} invoice-on-refund    {d}removed · no queued calls{/}
+  {g}✓{/} mail-on-shipped      {d}removed · no queued calls{/}
+  {g}✓{/} notes-on-refund      {d}removed · no queued calls{/}
+  {g}✓{/} notes-to-crm         {d}removed · no queued calls{/}
+  {g}✓{/} old-weekly-digest    {d}removed · no queued calls{/}
+  {g}✓{/} refund-on-return     {d}removed · no queued calls{/}
+  {g}✓{/} restock-on-refund    {d}removed · no queued calls{/}
+  {g}✓{/} ship-on-paid         {d}removed · no queued calls{/}
+  {g}✓{/} slack-on-paid        {d}removed · no queued calls{/}
+  {g}✓{/} slack-on-shipped     {d}removed · no queued calls{/}
+
+{d}Logged in the audit log as{/} {w}the operator{/}{d} · undo with{/} {g}npx koopla rules rollback{/}
+
+[exit 0]

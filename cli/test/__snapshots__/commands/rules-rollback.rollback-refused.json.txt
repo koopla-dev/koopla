@@ -1,0 +1,34 @@
+{
+  "ok": false,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "restores": 1,
+  "commit": "main@1d0e9aa",
+  "error": {
+    "code": "E-RULES-INVALID",
+    "message": "Can't roll back: 1 rule in the previous set breaks with today's contracts",
+    "why": "A rollback restores the whole set or nothing, so nothing changed.",
+    "try": [
+      {
+        "label": "fix the rule in git, then",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-invalid",
+    "problems": [
+      {
+        "code": "source_not_found",
+        "at": "/rules/7/rule/map/week",
+        "message": "reads week.number, which week.closed doesn't declare",
+        "rule": "old-weekly-digest",
+        "source": "rules/old-weekly-digest.yaml"
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

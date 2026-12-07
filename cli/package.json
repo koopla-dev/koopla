@@ -29,6 +29,7 @@
   "dependencies": {
     "@koopla/spec": "workspace:*",
     "string-width": "9.0.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "yaml": "2.9.1"
   }
 }

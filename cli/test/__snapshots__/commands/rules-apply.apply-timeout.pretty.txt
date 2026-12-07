@@ -1,0 +1,24 @@
+
+{g}✓{/} Read {w}13{/} rule files {d}from rules/{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+  {w}Plan{/} {d}for hub.local · main@4f2a91c{/}
+
+  {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created{/} → {d}mailer.send_email{/}
+  {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines{/}
+  {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3{/} → {d}5{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran 41 days ago{/}
+
+  {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
+
+{g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
+
+  {r}✕{/} {w}hub.local didn't answer in time{/}
+    {d}The rules may have been applied.{/}
+
+    {w}Try{/}
+    {d}·{/} see where it stands: {g}npx koopla rules apply rules/{/}
+
+  {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}
+
+[exit 3]

@@ -308,7 +308,7 @@ func (h hubs) with(fn func(ctx context.Context, api http.Handler, token string) 
 		Registry: core.NewRegistry(store, feed, now, func() {}),
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, func() {}, func(domain.EventID) {}),
-		Rules:    core.NewRules(store, feed, now),
+		Rules:    core.NewRules(store, feed, now, rand.Reader),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, now, log),
 		Name:     "conformance",

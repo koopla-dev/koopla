@@ -1,0 +1,29 @@
+
+{g}✓{/} Read {w}13{/} rule files {d}from rules/{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+  {w}Plan{/} {d}for hub.local · main@4f2a91c{/}
+
+  {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created{/} → {d}mailer.send_email{/}
+  {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines{/}
+  {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3{/} → {d}5{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran 41 days ago{/}
+
+  {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
+
+{g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
+
+↻ An app published a new contract during the check, checking again (2 of 3)
+
+  {r}✕{/} {w}A contract published during the apply breaks 1 rule{/}
+    {d}Nothing was applied.{/}
+
+    {w}rules/notify-on-refund.yaml{/}  {d}shop.refund.created{/} → {d}mailer.send_email{/}
+    {d}·{/} {d}5:7  {/}/map/to  reads customer.email, which refund.created doesn't declare
+
+    {w}Try{/}
+    {d}·{/} fix it, then: {g}npx koopla rules apply rules/{/}
+
+  {d}E-RULES-INVALID · koopla.dev/docs/errors/rules-invalid{/}
+
+[exit 1]

@@ -1,0 +1,9 @@
+
+{g}✓{/} Read {w}13{/} rule files {d}from rules/{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+{g}✓{/} No changes{d} · hub.local already runs these 13 rules{/}
+
+{d}Docs koopla.dev/docs/cli/rules-apply · add --json for machine-readable output{/}
+
+[exit 0]

@@ -1,0 +1,12 @@
+--- stdout
+ok    Found the previous set on hub.local  main@1d0e9aa, applied 2 days ago
+--- stderr
+
+error Can't roll back: 1 rule in the previous set breaks with today's contracts
+      why: A rollback restores the whole set or nothing, so nothing changed.
+      - rules/old-weekly-digest.yaml  in main@1d0e9aa
+        - /map/week  reads week.number, which week.closed doesn't declare
+      try: fix the rule in git, then: npx koopla rules apply rules/
+      code: E-RULES-INVALID  docs: https://koopla.dev/docs/errors/rules-invalid
+
+[exit 1]

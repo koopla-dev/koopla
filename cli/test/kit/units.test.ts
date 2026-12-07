@@ -33,6 +33,15 @@ import {
   RulesIncompatibleError,
 } from "../../src/commands/pair/errors.js";
 import {
+  ContractsChangedError,
+  NothingToRollBackError,
+  OperatorTokenInvalidError,
+  OperatorTokenMissingError,
+  RuleSyntaxError,
+  RulesChangedError,
+  RulesInvalidError,
+} from "../../src/commands/rules/errors.js";
+import {
   HubError,
   NotAHubError,
   PairingCodeExpiredError,
@@ -366,6 +375,19 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new EnvFileTrackedError(".env.local"),
     new FileUnwritableError(".env.local", { spent: false, reason: "folder" }),
     new RulesIncompatibleError("shop", "2.4.1", 1, [], false),
+    new OperatorTokenMissingError(),
+    new OperatorTokenInvalidError({ kind: "other", source: "env" }),
+    new RuleSyntaxError([], ["rules", "apply"]),
+    new RulesInvalidError({
+      title: "",
+      why: "",
+      groups: [],
+      tries: [],
+      problems: [],
+    }),
+    new RulesChangedError("hub.local", 9, ["rules", "apply"], false),
+    new ContractsChangedError("hub.local", 3, ["rules", "apply"]),
+    new NothingToRollBackError("hub.local", "rules/"),
   ];
 
   it("has one error class per catalogued code", () => {

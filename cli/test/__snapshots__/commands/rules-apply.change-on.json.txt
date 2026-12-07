@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "based_on": 1,
+  "revision": 2,
+  "applied": true,
+  "counts": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "unchanged": 10
+  },
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "change": "changed",
+      "source": "rules/invoice-on-order.yaml",
+      "from": "shop@1.0.0",
+      "to": "invoicer@1.0.0",
+      "changes": [
+        {
+          "at": "/on",
+          "before": "shop.order.paid",
+          "after": "shop.order.settled"
+        }
+      ],
+      "last_ran_at": "2026-12-06T14:58:00.000Z",
+      "queued": 0
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

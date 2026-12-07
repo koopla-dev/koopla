@@ -1,0 +1,11 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/revision-not-found",
+  "title": "Revision not found",
+  "status": 404,
+  "detail": "The rule set has no revision 7.",
+  "code": "revision_not_found",
+  "revision": 7
+}

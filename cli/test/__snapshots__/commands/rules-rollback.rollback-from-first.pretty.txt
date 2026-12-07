@@ -1,0 +1,25 @@
+
+{g}✓{/} Found the previous set on {w}hub.local{/}  {d}no rules{/}
+{g}✓{/} No mappings to check
+
+  {w}Plan{/} {d}for hub.local · back to no rules{/}
+
+  {r}-{/} {w}invoice-on-order{/}     {d}not in the previous set · last ran 2 minutes ago{/}
+  {r}-{/} {w}notes-to-crm{/}         {d}not in the previous set · never ran{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}not in the previous set · never ran{/}
+
+  {d}3 to remove · no rules left{/}
+
+{g}›{/} Roll back hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Rolled back in {w}0.3s{/}{d} · no events dropped{/}
+  {g}✓{/} invoice-on-order     {d}removed · no queued calls{/}
+  {g}✓{/} notes-to-crm         {d}removed · no queued calls{/}
+  {g}✓{/} old-weekly-digest    {d}removed · no queued calls{/}
+
+  hub.local now runs the previous rules, and git still has the newer ones.
+  Revert them in git, or the next rules apply brings them back.
+
+{d}Logged in the audit log as{/} {w}the operator{/}{d} · undo with{/} {g}npx koopla rules rollback{/}
+
+[exit 0]

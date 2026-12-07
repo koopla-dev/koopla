@@ -1,0 +1,21 @@
+
+  {w}koopla rules apply{/}{d} · Apply rule files to the hub{/}
+
+  {w}Usage{/}
+    koopla rules apply [folder] [flags]
+
+  {w}Arguments{/}
+    <folder>    {d}The rules folder, rules by default{/}
+
+  {w}Options{/}
+        --hub <url>    {d}The hub to apply to, instead of KOOPLA_HUB or localhost{/}
+
+  {w}Global options{/}
+        --json         {d}Print one JSON object on stdout{/}
+        --no-color     {d}Print words instead of symbols and colour{/}
+    -y, --yes          {d}Answer yes, or the default, to every question{/}
+    -h, --help         {d}Show this help{/}
+
+  Docs {b}koopla.dev/docs/cli/rules-apply{/}
+
+[exit 0]

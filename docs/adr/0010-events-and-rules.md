@@ -622,12 +622,12 @@ A mapping case:
 
 **Who runs which kind** (ADR-0004 §5):
 
-| Package | `events`                    | `rules`                     | `mappings`                | event payloads                   |
-| ------- | --------------------------- | --------------------------- | ------------------------- | -------------------------------- |
-| spec    | the checker                 | the checker                 | `spec/mapping`            | the checker                      |
-| hub     | `domain.ParseEventMessage`  | `domain.ParseRule`          | `POST /api/v1/rules/plan` | `POST /api/v1/apps/{app}/events` |
-| SDK     | the checker, until BORG-398 | none                        | none                      | the checker, until BORG-398      |
-| CLI     | none                        | the checker, until BORG-402 | none                      | none                             |
+| Package | `events`                    | `rules`                    | `mappings`                | event payloads                   |
+| ------- | --------------------------- | -------------------------- | ------------------------- | -------------------------------- |
+| spec    | the checker                 | the checker                | `spec/mapping`            | the checker                      |
+| hub     | `domain.ParseEventMessage`  | `domain.ParseRule`         | `POST /api/v1/rules/plan` | `POST /api/v1/apps/{app}/events` |
+| SDK     | the checker, until BORG-398 | none                       | none                      | the checker, until BORG-398      |
+| CLI     | none                        | `rules/read.ts` (ADR-0017) | none                      | none                             |
 
 - **The hub's `mappings` subject** publishes the case's manifests on a fresh store, then plans a set holding only the case's rule. On a 422, it removes `/rules/0/rule` from each problem's `at` and compares the result with the case.
 - **The hub's event payload subject,** for payload cases whose schema is an event's `payload`, publishes the manifest and posts the value as that event's payload. Action inputs and outputs stay on `domain.Contract` (ADR-0009 §9). On a 422, it removes `/payload` from each `at`. This replaces the `TODO(BORG-396)` stand-in from ADR-0009 §9.
@@ -655,7 +655,7 @@ A mapping case:
 2. It prints the plan, wording each change itself from `RulePlan` and the active `RuleSet`, and asks for confirmation.
 3. It sends `PUT /api/v1/rules` with the plan's `basedOn`.
 
-Rollback, "last ran" and the audit record are BORG-402's own.
+Rollback, "last ran" and the audit record are BORG-402's own: [ADR-0017](0017-koopla-rules-apply-rollback-audit-and-last-ran.md) decides them.
 
 **P2.**
 

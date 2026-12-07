@@ -194,7 +194,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		Registry: core.NewRegistry(store, feed, now, dispatcher.Notify),
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
-		Rules:    core.NewRules(store, feed, now),
+		Rules:    core.NewRules(store, feed, now, rand.Reader),
 		Traffic:  core.NewTraffic(store, now),
 		EventLog: core.NewEventLog(store, now),
 		Feed:     feed,

@@ -63,3 +63,29 @@ func planForTest(ctx context.Context, s *Store, query string, args ...any) (_ []
 	}
 	return out, rows.Err()
 }
+
+// AuditEntriesForTest reads the audit log in id order. The store port has no
+// read: BORG-411 adds one.
+func AuditEntriesForTest(ctx context.Context, s *Store) (_ []domain.AuditEntry, err error) {
+	rows, err := s.reader.QueryContext(ctx,
+		`SELECT id, at, actor, coalesce(token, ''), coalesce(app, ''), action, detail FROM audit_log ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var out []domain.AuditEntry
+	for rows.Next() {
+		var (
+			e                                  domain.AuditEntry
+			at                                 int64
+			id, actor, token, app, action, doc string
+		)
+		if err := rows.Scan(&id, &at, &actor, &token, &app, &action, &doc); err != nil {
+			return nil, err
+		}
+		e.ID, e.At, e.Actor, e.Token, e.App = domain.AuditID(id), fromMillis(at), domain.AuditActor(actor), domain.TokenID(token), domain.AppID(app)
+		e.Action, e.Detail = domain.AuditAction(action), []byte(doc)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

@@ -2,7 +2,7 @@
 
   {w}Plan {/}{d}for hub.local · main@4f2a91c{/}
 
-  {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created → mailer.send_email{/}
+  {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created {/}→{d} mailer.send_email{/}
   {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines (sku, qty, price){/}
   {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3 → 5{/}
   {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran 41 days ago{/}

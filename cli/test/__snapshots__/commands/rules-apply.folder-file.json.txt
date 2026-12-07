@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "rules/notes-to-crm.yaml is a file, and rules apply takes a folder",
+    "why": "The folder is the whole set: a rule that isn't in it is removed from the hub.",
+    "try": [
+      {
+        "label": "apply its folder",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "folder",
+    "folder": "rules/notes-to-crm.yaml",
+    "kind": "file"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

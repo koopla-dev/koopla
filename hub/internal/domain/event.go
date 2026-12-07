@@ -29,11 +29,17 @@ const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 // NewEventID makes an event id from the time the hub received the event and
 // random bytes. Two ids of different milliseconds sort as their times do.
 func NewEventID(received time.Time, random [EventRandomBytes]byte) EventID {
+	return EventID("evt_" + ulid(received, random))
+}
+
+// ulid encodes a time in milliseconds and 80 random bits as a ULID: 26
+// Crockford base32 characters that sort as their times do.
+func ulid(at time.Time, random [EventRandomBytes]byte) string {
 	// 48 bits of time, then 80 random bits: 128 bits in 26 characters of 5
 	// bits, the first holding the top 3 bits.
 	// The time is clamped to zero, and 48 bits hold every time until 10889.
 	var ms [8]byte
-	binary.BigEndian.PutUint64(ms[:], uint64(max(received.UnixMilli(), 0)))
+	binary.BigEndian.PutUint64(ms[:], uint64(max(at.UnixMilli(), 0)))
 	var b [16]byte
 	copy(b[:6], ms[2:])
 	copy(b[6:], random[:])
@@ -54,7 +60,7 @@ func NewEventID(received time.Time, random [EventRandomBytes]byte) EventID {
 		}
 		out[i] = crockford[v]
 	}
-	return EventID("evt_" + string(out[:]))
+	return string(out[:])
 }
 
 // EventMessage is what an app sends to publish an event (spec README §4).

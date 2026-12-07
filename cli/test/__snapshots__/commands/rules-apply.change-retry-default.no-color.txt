@@ -1,0 +1,19 @@
+--- stdout
+ok    Read 11 rule files from rules/
+ok    Every mapping matches, 8 apps checked
+
+  Plan for hub.local, main@4f2a91c
+
+  edit  notes-to-crm    retry.attempts 3 -> 5
+
+  1 to change, 10 unchanged
+
+
+ok    Applied in 0.3s, no events dropped
+  ok    notes-to-crm    updated
+
+Logged in the audit log as the operator, undo with npx koopla rules rollback
+--- stderr
+ask   Apply to hub.local? (y/N) yes
+
+[exit 0]
