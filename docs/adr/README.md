@@ -35,3 +35,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0024](0024-replay-runs-selection-rule-versions-and-audit.md)             | Replaying failed calls: the run, the selection, rule versions and the audit entry                      | Accepted |
 | [0025](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md) | MCP servers as apps: stdio and HTTP lifecycles, tools as actions, versions from the tool list, pairing | Accepted |
 | [0026](0026-rules-page-drafts-preview-and-read-model.md)                  | The Rules page: drafts back to git, the preview on the hub, and the read model                         | Accepted |
+| [0029](0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md)     | The release pipeline: artefacts, keyless signing, dry runs and release notes                           | Accepted |

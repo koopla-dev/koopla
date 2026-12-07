@@ -39,10 +39,11 @@ koopla/
 ├── spec/                   manifest and protocol schemas and fixtures: a Go package and an npm package
 ├── hub/                    the hub binary (Go)
 ├── sdk-js/                 @koopla/sdk
-├── cli/                    @koopla/cli, bin `koopla`
+├── cli/                    koopla, the CLI: bin `koopla` (ADR-0029 §10)
 ├── dashboard/              @koopla/dashboard (React, Vite, Tailwind), embedded in the hub
 ├── examples/               example apps, one folder each, and the quickstart (ADR-0018)
-└── e2e/                    the end-to-end test: the hub, the CLI and the examples as processes (ADR-0018)
+├── e2e/                    the end-to-end test: the hub, the CLI and the examples as processes (ADR-0018)
+└── release/                @koopla/release: builds, smoke-tests and publishes the artefacts, drafts release notes (ADR-0029)
 ```
 
 Product folders sit at the top level, without `packages/` or `apps/` grouping. With five packages, grouping adds path depth and nothing else, and one folder per licence keeps §7 easy to read. `adapters/` is reserved for MIT adapters. Adding any other top-level folder needs an update to this ADR.
@@ -101,19 +102,20 @@ Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for dif
 
 ### 3. TypeScript: one pnpm workspace
 
-`pnpm-workspace.yaml` lists `spec`, `design`, `sdk-js`, `cli`, `dashboard`, `examples/*` and `e2e` ([ADR-0018](0018-example-apps-and-the-end-to-end-test.md)).
+`pnpm-workspace.yaml` lists `spec`, `design`, `sdk-js`, `cli`, `dashboard`, `examples/*`, `e2e` ([ADR-0018](0018-example-apps-and-the-end-to-end-test.md)) and `release` ([ADR-0029](0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md)).
 
-| Folder       | Package                      | Build                              | Published?                  |
-| ------------ | ---------------------------- | ---------------------------------- | --------------------------- |
-| `spec`       | `@koopla/spec`               | `tsc -b` → `dist/` (ADR-0004)      | from P3 (ADR-0003)          |
-| `design`     | `@koopla/design`             | none (it exports `tokens.json`)    | never                       |
-| `sdk-js`     | `@koopla/sdk`                | `tsc -b` → `dist/` (ESM + `.d.ts`) | from P3                     |
-| `cli`        | `@koopla/cli` (bin `koopla`) | `tsc -b` → `dist/`                 | from P3                     |
-| `dashboard`  | `@koopla/dashboard`          | `vite build` → `dashboard/dist/`   | never (embedded in the hub) |
-| `examples/*` | `@koopla-examples/<name>`    | its own                            | never                       |
-| `e2e`        | `@koopla/e2e`                | none (Vitest runs it)              | never                       |
+| Folder       | Package                   | Build                              | Published?                  |
+| ------------ | ------------------------- | ---------------------------------- | --------------------------- |
+| `spec`       | `@koopla/spec`            | `tsc -b` → `dist/` (ADR-0004)      | from P3 (ADR-0003)          |
+| `design`     | `@koopla/design`          | none (it exports `tokens.json`)    | never                       |
+| `sdk-js`     | `@koopla/sdk`             | `tsc -b` → `dist/` (ESM + `.d.ts`) | from P3 (ADR-0029)          |
+| `cli`        | `koopla` (bin `koopla`)   | `tsc -b` → `dist/`                 | from P3 (ADR-0029)          |
+| `dashboard`  | `@koopla/dashboard`       | `vite build` → `dashboard/dist/`   | never (embedded in the hub) |
+| `examples/*` | `@koopla-examples/<name>` | its own                            | never                       |
+| `e2e`        | `@koopla/e2e`             | none (Vitest runs it)              | never                       |
+| `release`    | `@koopla/release`         | none (Node runs its TS)            | never                       |
 
-- Every package is `"private": true` until the P3 release pipeline turns on publishing for the ones that ship. The `@koopla` npm scope has to be claimed before then; if it is taken, only the package names change.
+- Every package is `"private": true` until the P3 release pipeline turns on publishing for the ones that ship. The `@koopla` npm scope has to be claimed before then; if it is taken, only the package names change. [ADR-0029 §10](0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md#10-npm-packages-and-the-clis-name) publishes `@koopla/spec`, `@koopla/sdk` and the CLI. The CLI, `@koopla/cli` until then, is renamed to the unscoped `koopla`, so `npx koopla` resolves to it.
 - Every package is `"type": "module"` and ESM-only. Workspace dependencies use `workspace:*`.
 - TS code reads contracts through the `@koopla/spec` package, for example `require.resolve("@koopla/spec/package.json")`. It never uses a relative path such as `../spec`.
 - **Node** is pinned in `.nvmrc` to `24`, the LTS line our machines and runners use (maintained until 2028-04). The runtime range supported by published packages is decided in the SDK ADR.
@@ -152,6 +154,9 @@ CI runs the same targets, so local runs match CI.
 | `make fmt`         | `golangci-lint fmt`, `prettier --write` and `eslint --fix`                                                                                    |
 | `make e2e`         | Builds what it needs, then the end-to-end test ([ADR-0018 §5](0018-example-apps-and-the-end-to-end-test.md#5-make-and-ci))                    |
 | `make check`       | `lint`, `all` and `e2e`: everything CI enforces                                                                                               |
+| `make dist`        | Every release artefact in `dist/`, for `KOOPLA_VERSION` (ADR-0029 §4)                                                                         |
+| `make smoke`       | Installs and runs every artefact in `dist/` on this machine (ADR-0029 §8)                                                                     |
+| `make draft-notes` | Drafts a release file from the PRs merged since the last tag (ADR-0029 §11)                                                                   |
 | `make clean`       | Removes build outputs                                                                                                                         |
 
 - The Makefile pins `GOLANGCI_LINT_VERSION`. `make lint` checks it against the installed `golangci-lint version` and stops with an install hint if they differ. CI installs the same version, so a mismatch fails CI.
@@ -189,7 +194,7 @@ The workflow is `.github/workflows/ci.yml`.
 - **Triggers:** `pull_request`, and `push` to `main`.
 - **Permissions:** `contents: read`.
 - **Concurrency:** a new push to the same PR cancels the older run.
-- **Runners:** `ubuntu-latest` only. macOS and Windows join in P4 with the desktop transport.
+- **Runners:** `ubuntu-latest` only. macOS and Windows join in P4 with the desktop transport. The release workflow, `.github/workflows/release.yml`, already smoke-tests the release artefacts on Linux, macOS and Windows ([ADR-0029 §3](0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md#3-one-workflow-two-modes)). It runs on `v*` tags and on PRs that touch release files, and it is not part of `ci`.
 - **Timeout:** `timeout-minutes: 10` on every job.
 
 Each job starts with the local composite action `.github/actions/setup`. It runs `setup-go` (version from `go.mod`, with module cache), `pnpm/action-setup`, `setup-node` (version from `.nvmrc`, with pnpm cache) and `make install`. The jobs run in parallel:
