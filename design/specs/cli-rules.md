@@ -276,7 +276,7 @@ The check step's spinner ends in the error block (OUTPUT.md §6). Nothing is ask
 - **Headline:** `1 rule doesn't match the live contracts`, `2 rules don't …`. The why is `Nothing was applied.`
 - **Group title:** the file, bold (a path that's the subject), then the rule's flow as in §2.1. When a problem stops the flow from being known (`/on` or `/call` missing), the title is the file alone.
 - **Items:** dim `·`, then `line:column` dim, padded to the longest in the block plus 2, then the pointer in default fg, padded the same way, then the message in default fg. The pointer is relative to the rule, as in `specs/cli-pair.md` §3: the hub's `/rules/3/rule/map/billTo` reads `/map/billTo`. The message is needed to act, so it isn't dim. A line too wide wraps at a space, under the message's column (OUTPUT.md §8).
-- **Line and column** come from `rules/locate.ts` (ADR-0017 §3). A pointer to something missing, such as a required field, lands on its parent: a missing `map.currency` points at the `map:` line.
+- **Line and column** come from `locate.ts` (ADR-0017 §3; `cli/src/locate.ts` since ADR-0021). A pointer to something missing, such as a required field, lands on its parent: a missing `map.currency` points at the `map:` line.
 - **Order:** files by path, problems by line. Nothing is capped.
 - **Two files with one id** (`rule_duplicate`) list both files, each with its `rule:` line.
 

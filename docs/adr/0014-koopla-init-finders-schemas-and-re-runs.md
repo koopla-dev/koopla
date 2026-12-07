@@ -32,7 +32,7 @@ cli/src/
 │   ├── errors.ts       init's CliErrors (§8)
 │   ├── agents-md.ts    the managed block in AGENTS.md (§6)
 │   └── install.ts      the package manager's add command, run through Host.exec
-└── manifest/           turns an app's code into koopla.json. No Ui, no prompts, no process. P2's koopla test reuses it
+└── manifest/           turns an app's code into koopla.json. No Ui, no prompts, no process. BORG-481 reuses it
     ├── index.ts        the public API: the only file that other folders import
     ├── project.ts      package.json, lockfile and tsconfig → Project (§2)
     ├── program.ts      the only file that loads typescript at run time (§3)
@@ -339,5 +339,5 @@ Tests come first, as for every package.
 - **The app can't connect until it is wired.** After the first run, `koopla.json` lists actions and events that the code doesn't declare yet, so `connect()` fails with `ManifestMismatchError` until each is wired (ADR-0011 §2). The AGENTS.md block and the Next block lead there.
 - **Copy changes on two artboards.** "set to string for now" changes on the init and style guide artboards, and the Designer's spec lists it under "Known issues in the canvas".
 - **`@koopla/sdk` isn't on npm until P3.** Until then, adding it fails outside this repo; `--no-install` skips that step.
-- **P2's `koopla test` reuses `manifest/`:** scan, build, and merge as a plan without writing, to report drift in CI.
+- **BORG-481 reuses `manifest/`:** scan, build, and merge as a plan without writing, to report drift in CI. `koopla test` itself compares `koopla.json` with the live contract and doesn't scan the code ([ADR-0021 §9](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#9-not-in-this-issue)).
 - **New frameworks and ORMs are new finders,** with no change anywhere else.
