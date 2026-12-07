@@ -6,7 +6,7 @@
  */
 export type Timestamp = string;
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid and webhook_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid, webhook_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
  *
  * @minItems 1
  */
@@ -48,7 +48,7 @@ export type DeliverySummary = {
    */
   state: "pending" | "sending" | "delivered" | "failed";
   /**
-   * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight.
+   * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.
    */
   attempts: number;
   /**
@@ -72,7 +72,23 @@ export type DeliverySummary = {
    * The newest recorded attempt, or null before one is recorded.
    */
   last: AttemptSummary | null;
+  /**
+   * The delivery's latest replay, or null when it was never replayed (ADR-0021 §9).
+   */
+  replay: DeliveryReplay | null;
 };
+/**
+ * rpl_ and a ULID.
+ */
+export type ReplayID = string;
+/**
+ * Who made a change: the operator (the Audit page's People), an app, or the hub itself.
+ */
+export type AuditActor = "operator" | "app" | "hub";
+/**
+ * Which rules a replay runs with: original, the revision each call was made by, with its stored input; current, the active rule with the same id, whose map runs again on the event's payload.
+ */
+export type ReplayAgainst = "original" | "current";
 /**
  * A DeliverySummary with the input it sends, or the map's problems when the map failed (reason mapping_error), and every recorded attempt.
  */
@@ -92,7 +108,7 @@ export type DeliveryDetail = {
    */
   state: "pending" | "sending" | "delivered" | "failed";
   /**
-   * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight.
+   * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.
    */
   attempts: number;
   /**
@@ -117,6 +133,10 @@ export type DeliveryDetail = {
    */
   last: AttemptSummary | null;
   /**
+   * The delivery's latest replay, or null when it was never replayed (ADR-0021 §9).
+   */
+  replay: DeliveryReplay | null;
+  /**
    * The input the rule's map made. Left out exactly when the map failed.
    */
   input?: {
@@ -129,6 +149,12 @@ export type DeliveryDetail = {
   calls: CallAttempt[];
 };
 /**
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid, webhook_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ *
+ * @minItems 1
+ */
+export type Problems1 = CheckProblem[];
+/**
  * The scopes a token or pairing code grants, sorted and without duplicates. Each is area:verb, or area:verb:app for one that names another app.
  *
  * @minItems 1
@@ -138,10 +164,6 @@ export type Scopes = string[];
  * A pairing code in its canonical form, such as KPL-7Q4-M2X: KPL and two groups of 3 characters from an alphabet without 0, 1, I, L and O.
  */
 export type PairingCodeText = string;
-/**
- * Who made a change: the operator (the Audit page's People), an app, or the hub itself.
- */
-export type AuditActor = "operator" | "app" | "hub";
 /**
  * A lowercase hex SHA-256 (README §8, the audit log).
  */
@@ -456,6 +478,22 @@ export interface AttemptSummary {
   durationMs: number;
 }
 /**
+ * A delivery's latest replay: who started it, when, with which rules, and its attempts before it.
+ */
+export interface DeliveryReplay {
+  id: ReplayID;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  at: string;
+  actor: AuditActor;
+  against: ReplayAgainst;
+  /**
+   * The delivery's attempts when it was replayed. Its run's attempts are attempts − base.
+   */
+  base: number;
+}
+/**
  * One event with its deliveries: a row of the Events feed. It carries no bodies.
  */
 export interface EventSummary {
@@ -649,6 +687,222 @@ export interface ActivityMessage {
    */
   events: EventSummary[];
   gap?: true;
+}
+/**
+ * Which failed calls a replay takes. Its parts combine with AND, and only failed deliveries are ever taken. An empty selection takes every failed call.
+ */
+export interface ReplaySelection {
+  /**
+   * Event or call ids: a failed delivery is taken when its event's id or its own call id is one of them.
+   *
+   * @minItems 1
+   * @maxItems 100
+   */
+  ids?: string[];
+  /**
+   * Failed calls whose event came from the app, or that call it.
+   */
+  app?: string;
+  /**
+   * Failed calls for the rule.
+   */
+  rule?: string;
+  /**
+   * As EventQuery's q, per delivery: an id-shaped q is the event's id or the call's id; any other q is part of <app>.<event>.
+   */
+  q?: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  since?: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  until?: string;
+}
+/**
+ * The body of POST /api/v1/replays/plan and POST /api/v1/replays. against has no default.
+ */
+export interface ReplayRequest {
+  select: ReplaySelection;
+  against: ReplayAgainst;
+}
+/**
+ * Why a failed call can't be replayed. The rest of the replay goes ahead.
+ */
+export interface ReplaySkip {
+  /**
+   * no_input: its map failed when it ran, so original has nothing to send. rule_not_active: the active set has no rule with its id. rule_not_matching: the active rule listens for another event. map_failed: the active rule's map fails on the payload. changed: it moved after it was read.
+   */
+  code:
+    | "no_input"
+    | "rule_not_active"
+    | "rule_not_matching"
+    | "map_failed"
+    | "changed";
+  problems?: Problems1;
+}
+/**
+ * One failed call a replay takes: what it would run, or why it is skipped.
+ */
+export interface ReplayItem {
+  /**
+   * The call's id, the same on every attempt.
+   */
+  call: string;
+  event: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  receivedAt: string;
+  rule: string;
+  /**
+   * The app the replay calls: for current, the active rule's.
+   */
+  app: string;
+  /**
+   * The action the replay calls.
+   */
+  action: string;
+  /**
+   * The revision the call was made by, and the one the replay runs with. They differ only for current.
+   */
+  ruleSet: {
+    from: number;
+    to: number;
+  };
+  /**
+   * Why the delivery failed. Set exactly when the state is failed.
+   */
+  reason:
+    | "mapping_error"
+    | "not_retryable"
+    | "attempts_exhausted"
+    | "outcome_unknown"
+    | "expired";
+  /**
+   * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.
+   */
+  attempts: number;
+  skip: ReplaySkip | null;
+}
+/**
+ * POST /api/v1/replays/plan: every failed call the selection takes, oldest event first, with what would run. It stores nothing.
+ */
+export interface ReplayPlan {
+  at: Timestamp;
+  against: ReplayAgainst;
+  /**
+   * @maxItems 1000
+   */
+  calls: ReplayItem[];
+  /**
+   * The ids of the selection that took no failed call.
+   */
+  missing: string[];
+}
+/**
+ * How a replay's deliveries stand now. untracked counts those replayed again since, or deleted with their event.
+ */
+export interface ReplayProgress {
+  pending: number;
+  sending: number;
+  delivered: number;
+  failed: number;
+  untracked: number;
+}
+/**
+ * A replayed call that failed again.
+ */
+export interface ReplayFailure {
+  /**
+   * The call's id, the same on every attempt.
+   */
+  call: string;
+  event: string;
+  app: string;
+  action: string;
+  /**
+   * Why the delivery failed. Set exactly when the state is failed.
+   */
+  reason:
+    | "mapping_error"
+    | "not_retryable"
+    | "attempts_exhausted"
+    | "outcome_unknown"
+    | "expired";
+  /**
+   * Its newest recorded attempt, without the response body; null once the call log has deleted it.
+   */
+  last: CallAttempt | null;
+}
+/**
+ * GET /api/v1/replays/{id}: a replay as it was started, and how its calls stand now.
+ */
+export interface Replay {
+  id: ReplayID;
+  at: Timestamp;
+  actor: AuditActor;
+  /**
+   * The id of the credential the actor used; null for the hub.
+   */
+  token: string | null;
+  against: ReplayAgainst;
+  select: ReplaySelection1;
+  /**
+   * How many calls it replayed.
+   */
+  count: number;
+  progress: ReplayProgress;
+  /**
+   * Up to 10 of its calls that failed again, the newest change first.
+   *
+   * @maxItems 10
+   */
+  failures: ReplayFailure[];
+}
+/**
+ * Which failed calls a replay takes. Its parts combine with AND, and only failed deliveries are ever taken. An empty selection takes every failed call.
+ */
+export interface ReplaySelection1 {
+  /**
+   * Event or call ids: a failed delivery is taken when its event's id or its own call id is one of them.
+   *
+   * @minItems 1
+   * @maxItems 100
+   */
+  ids?: string[];
+  /**
+   * Failed calls whose event came from the app, or that call it.
+   */
+  app?: string;
+  /**
+   * Failed calls for the rule.
+   */
+  rule?: string;
+  /**
+   * As EventQuery's q, per delivery: an id-shaped q is the event's id or the call's id; any other q is part of <app>.<event>.
+   */
+  q?: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  since?: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  until?: string;
+}
+/**
+ * POST /api/v1/replays: the replay, and every call the start took, skips included. The hub selects again, so these can differ from the plan's.
+ */
+export interface ReplayStarted {
+  replay: Replay;
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  calls: ReplayItem[];
 }
 /**
  * The body of POST /api/v1/rules/plan and PUT /api/v1/rules: every rule in the repo, or the revision to restore. A rule the set leaves out is removed.

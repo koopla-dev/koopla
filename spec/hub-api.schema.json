@@ -267,7 +267,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid and webhook_invalid. Each code is in README §9's table or ADR-0004 §1.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid, webhook_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -550,7 +550,8 @@
         "state",
         "attempts",
         "maxAttempts",
-        "last"
+        "last",
+        "replay"
       ],
       "additionalProperties": false,
       "properties": {
@@ -574,7 +575,7 @@
           "enum": ["pending", "sending", "delivered", "failed"]
         },
         "attempts": {
-          "description": "How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight.",
+          "description": "How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.",
           "type": "integer",
           "minimum": 0
         },
@@ -602,6 +603,17 @@
           "oneOf": [
             {
               "$ref": "#/$defs/AttemptSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "replay": {
+          "description": "The delivery's latest replay, or null when it was never replayed (ADR-0021 §9).",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DeliveryReplay"
             },
             {
               "type": "null"
@@ -789,6 +801,7 @@
         "attempts",
         "maxAttempts",
         "last",
+        "replay",
         "calls"
       ],
       "additionalProperties": false,
@@ -822,6 +835,9 @@
         },
         "last": {
           "$ref": "#/$defs/DeliverySummary/properties/last"
+        },
+        "replay": {
+          "$ref": "#/$defs/DeliverySummary/properties/replay"
         },
         "input": {
           "description": "The input the rule's map made. Left out exactly when the map failed.",
@@ -1070,6 +1086,367 @@
         },
         "gap": {
           "const": true
+        }
+      }
+    },
+    "ReplayAgainst": {
+      "description": "Which rules a replay runs with: original, the revision each call was made by, with its stored input; current, the active rule with the same id, whose map runs again on the event's payload.",
+      "enum": ["original", "current"]
+    },
+    "ReplayID": {
+      "description": "rpl_ and a ULID.",
+      "type": "string",
+      "pattern": "^rpl_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "DeliveryReplay": {
+      "description": "A delivery's latest replay: who started it, when, with which rules, and its attempts before it.",
+      "type": "object",
+      "required": ["id", "at", "actor", "against", "base"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ReplayID"
+        },
+        "at": {
+          "description": "When the replay started.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "actor": {
+          "$ref": "#/$defs/AuditActor"
+        },
+        "against": {
+          "$ref": "#/$defs/ReplayAgainst"
+        },
+        "base": {
+          "description": "The delivery's attempts when it was replayed. Its run's attempts are attempts − base.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ReplaySelection": {
+      "description": "Which failed calls a replay takes. Its parts combine with AND, and only failed deliveries are ever taken. An empty selection takes every failed call.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "description": "Event or call ids: a failed delivery is taken when its event's id or its own call id is one of them.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(evt_[0-9A-HJKMNP-TV-Z]{26}|call_[0-9a-f]{16}([0-9a-f]{16})?)$"
+          }
+        },
+        "app": {
+          "description": "Failed calls whose event came from the app, or that call it.",
+          "$ref": "#/$defs/EventQuery/properties/app"
+        },
+        "rule": {
+          "description": "Failed calls for the rule.",
+          "$ref": "#/$defs/EventQuery/properties/rule"
+        },
+        "q": {
+          "description": "As EventQuery's q, per delivery: an id-shaped q is the event's id or the call's id; any other q is part of <app>.<event>.",
+          "$ref": "#/$defs/EventQuery/properties/q"
+        },
+        "since": {
+          "description": "Failed calls whose event was received at or after this time.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "until": {
+          "description": "Failed calls whose event was received before this time.",
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "ReplayRequest": {
+      "description": "The body of POST /api/v1/replays/plan and POST /api/v1/replays. against has no default.",
+      "type": "object",
+      "required": ["select", "against"],
+      "additionalProperties": false,
+      "properties": {
+        "select": {
+          "$ref": "#/$defs/ReplaySelection"
+        },
+        "against": {
+          "$ref": "#/$defs/ReplayAgainst"
+        }
+      }
+    },
+    "ReplaySkip": {
+      "description": "Why a failed call can't be replayed. The rest of the replay goes ahead.",
+      "type": "object",
+      "required": ["code"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "no_input: its map failed when it ran, so original has nothing to send. rule_not_active: the active set has no rule with its id. rule_not_matching: the active rule listens for another event. map_failed: the active rule's map fails on the payload. changed: it moved after it was read.",
+          "enum": [
+            "no_input",
+            "rule_not_active",
+            "rule_not_matching",
+            "map_failed",
+            "changed"
+          ]
+        },
+        "problems": {
+          "description": "The map's problems, for map_failed.",
+          "$ref": "#/$defs/Problem/properties/problems"
+        }
+      },
+      "if": {
+        "properties": {
+          "code": {
+            "const": "map_failed"
+          }
+        }
+      },
+      "then": {
+        "required": ["problems"]
+      },
+      "else": {
+        "not": {
+          "required": ["problems"]
+        }
+      }
+    },
+    "ReplayItem": {
+      "description": "One failed call a replay takes: what it would run, or why it is skipped.",
+      "type": "object",
+      "required": [
+        "call",
+        "event",
+        "receivedAt",
+        "rule",
+        "app",
+        "action",
+        "ruleSet",
+        "reason",
+        "attempts",
+        "skip"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/DeliverySummary/properties/call"
+        },
+        "event": {
+          "type": "string",
+          "pattern": "^evt_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "receivedAt": {
+          "description": "When its event was received.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "app": {
+          "description": "The app the replay calls: for current, the active rule's.",
+          "type": "string"
+        },
+        "action": {
+          "description": "The action the replay calls.",
+          "type": "string"
+        },
+        "ruleSet": {
+          "description": "The revision the call was made by, and the one the replay runs with. They differ only for current.",
+          "type": "object",
+          "required": ["from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "reason": {
+          "description": "Why the call failed.",
+          "$ref": "#/$defs/DeliverySummary/properties/reason"
+        },
+        "attempts": {
+          "$ref": "#/$defs/DeliverySummary/properties/attempts"
+        },
+        "skip": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReplaySkip"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ReplayPlan": {
+      "description": "POST /api/v1/replays/plan: every failed call the selection takes, oldest event first, with what would run. It stores nothing.",
+      "type": "object",
+      "required": ["at", "against", "calls", "missing"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "against": {
+          "$ref": "#/$defs/ReplayAgainst"
+        },
+        "calls": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/ReplayItem"
+          }
+        },
+        "missing": {
+          "description": "The ids of the selection that took no failed call.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReplaySelection/properties/ids/items"
+          }
+        }
+      }
+    },
+    "ReplayProgress": {
+      "description": "How a replay's deliveries stand now. untracked counts those replayed again since, or deleted with their event.",
+      "type": "object",
+      "required": ["pending", "sending", "delivered", "failed", "untracked"],
+      "additionalProperties": false,
+      "properties": {
+        "pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "delivered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "untracked": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ReplayFailure": {
+      "description": "A replayed call that failed again.",
+      "type": "object",
+      "required": ["call", "event", "app", "action", "reason", "last"],
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/DeliverySummary/properties/call"
+        },
+        "event": {
+          "type": "string",
+          "pattern": "^evt_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "app": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/DeliverySummary/properties/reason"
+        },
+        "last": {
+          "description": "Its newest recorded attempt, without the response body; null once the call log has deleted it.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CallAttempt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Replay": {
+      "description": "GET /api/v1/replays/{id}: a replay as it was started, and how its calls stand now.",
+      "type": "object",
+      "required": [
+        "id",
+        "at",
+        "actor",
+        "token",
+        "against",
+        "select",
+        "count",
+        "progress",
+        "failures"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ReplayID"
+        },
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "actor": {
+          "$ref": "#/$defs/AuditActor"
+        },
+        "token": {
+          "$ref": "#/$defs/AuditEntry/properties/token"
+        },
+        "against": {
+          "$ref": "#/$defs/ReplayAgainst"
+        },
+        "select": {
+          "description": "The selection as it was sent.",
+          "$ref": "#/$defs/ReplaySelection"
+        },
+        "count": {
+          "description": "How many calls it replayed.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "progress": {
+          "$ref": "#/$defs/ReplayProgress"
+        },
+        "failures": {
+          "description": "Up to 10 of its calls that failed again, the newest change first.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/ReplayFailure"
+          }
+        }
+      }
+    },
+    "ReplayStarted": {
+      "description": "POST /api/v1/replays: the replay, and every call the start took, skips included. The hub selects again, so these can differ from the plan's.",
+      "type": "object",
+      "required": ["replay", "calls"],
+      "additionalProperties": false,
+      "properties": {
+        "replay": {
+          "$ref": "#/$defs/Replay"
+        },
+        "calls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/ReplayItem"
+          }
         }
       }
     },

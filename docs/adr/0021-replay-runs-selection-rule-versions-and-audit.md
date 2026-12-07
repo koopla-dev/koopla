@@ -255,13 +255,14 @@ A plan and a start, as rules have (ADR-0010 §6). Starting never needs the plan,
   "against": "original", "select": { "app": "budget" }, "count": 3,
   "progress": { "pending": 0, "sending": 0, "delivered": 0, "failed": 3, "untracked": 0 },
   "failures": [ { "call": "call_…", "event": "evt_…", "app": "budget", "action": "add_row",
-                  "reason": "not_retryable", "last": { /* AttemptSummary */ } } ]
+                  "reason": "not_retryable", "last": { /* CallAttempt, without response */ } } ]
 }
 
 // ReplayStarted
 { "replay": { /* Replay */ }, "calls": [ /* ReplayItem, as in the plan */ ] }
 ```
 
+- **A failure's `last` is a `CallAttempt` without its `response`,** not an `AttemptSummary`: the CLI and the Audit page word it as the Events page does ("app error -32001 in 38 ms", "output breaks contract v3.1.0", "refused: app not found"), which needs its `errorCode`, `version` and `reason`. Up to 10 are read, so the cost is 10 reads by call id.
 - **`DeliverySummary` gains `replay`:** `null`, or `{ "id", "at", "actor", "against", "base" }`. The page needs nothing else for "Replayed by you", "✓ replayed" and "attempt 2 of 5" after a replay (`attempts − base`). Rows grow only when replayed.
 - **Problems:** `422 replay_invalid` with `problems`, for a body the schema refuses, as `rules_invalid` is for rules. `422 replay_too_large`. `409 nothing_to_replay`. `404 replay_not_found`. `409 rules_changed` is reused.
 - **`spec/README.md`:**
