@@ -30,6 +30,8 @@ export type {
 export { generateEntries } from "./schema.js";
 export type { Gap } from "./schema.js";
 export { merge } from "./merge.js";
+export { chosenOf, offersOf } from "./offers.js";
+export type { Offer, OfferOptions, Offered } from "./offers.js";
 export type { Change, Detail, EntryKind, Generated, Merged } from "./merge.js";
 export {
   checkDocument,
