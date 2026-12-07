@@ -1,8 +1,8 @@
-# ADR-0021: koopla test: the check endpoint, CI tokens, exit codes and `--format github`
+# ADR-0021: koopla test: the check endpoint, CI tokens, exit codes, `--format github` and drift
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Issue:** BORG-409
+- **Issue:** BORG-409; §11 (drift) BORG-481
 
 ## Context
 
@@ -352,7 +352,7 @@ jobs:
 
 ### 9. Not in this issue
 
-- **Drift between the code and `koopla.json`.** ADR-0011 §2 and ADR-0014 said `koopla test` would also report when `koopla.json` is behind the code, through `koopla init`'s scan. It is a second signal with its own cost: loading the TypeScript compiler and the app's dependencies in CI. It is BORG-481, blocked by this one, and both ADRs point to it.
+- **Drift between the code and `koopla.json`.** ADR-0011 §2 and ADR-0014 said `koopla test` would also report when `koopla.json` is behind the code, through `koopla init`'s scan. It is a second signal with its own cost: loading the TypeScript compiler and the app's dependencies in CI. BORG-481 adds it, as §11 decides.
 - **A "Create CI token" button** on Settings › Pairing and tokens. It needs a Designer spec, since no artboard has one, and it uses §3's endpoint. It is BORG-482, blocked by this one.
 - **The hub's compat conformance subject** is BORG-408's publish step (ADR-0022 §12), which `CheckContract` shares its comparison with.
 
@@ -368,6 +368,169 @@ One PR, this ADR first. Tests first at every step.
 6. **`koopla test`:** `locate.ts` moved; `token.ts`, `lines.ts` and `locations.ts` as unit tests; then `pretty`, `no-color` and `json` snapshots of every state in the Designer's spec, the artboard's failing case first, and a `github` snapshot of the failing case. The registry gains the command under "contracts".
 7. **e2e:** in the quickstart, `koopla test` in an example app with no change exits 0; with a field a rule maps removed from its `koopla.json` it exits 1 and names the rule, in `--json`.
 8. **Docs:** `cli/README.md` and its test; `cli/AGENTS.md`, `hub/AGENTS.md` and the root `AGENTS.md`; the ADR index; and the updates in Consequences.
+
+### 11. Drift: `koopla.json` behind the code (BORG-481)
+
+`koopla test` checks `koopla.json` against the hub. When a type in the code has changed and nobody re-ran `koopla init`, the check compares a contract that the code no longer matches, and it passes. BORG-481 makes `koopla test` say so, using `koopla init`'s own scan, build and merge (ADR-0014 §1, §5). Nothing changes on the hub or in `spec/`.
+
+#### 11.1 Drift is what `koopla init --yes` would change
+
+- **Drift is exactly the `koopla.json` part of `koopla init --dry-run --yes`'s plan.** That means the scan, the `--yes` choices of ADR-0014 §5 and `merge`, with nothing asked and nothing written. `koopla.json` is behind the code when that plan isn't empty. Re-running `koopla init` clears it by construction, because `merge` is a fixed point (ADR-0014 §5).
+- **What it can hold:**
+  - an action, event or shared schema whose shape changed, since shape belongs to the code
+  - an action or event the code declares through the SDK that `koopla.json` lacks
+  - a shared schema that nothing references any more
+- **Hand edits are never drift.** A keyword someone added by hand, such as `format` or `description`, belongs to the file, and so does a filled gap.
+- **A stale entry isn't drift.** `--yes` keeps it (ADR-0014 §5), so re-running `init` wouldn't clear it, and only a person can decide that the code no longer serves it. It stays `koopla init`'s `W-MANIFEST-STALE`, and `koopla test` doesn't report it.
+- **`AGENTS.md` and the SDK dependency** are init's other effects, outside `koopla.json`, and aren't drift.
+
+#### 11.2 When it isn't checked
+
+Drift is checked only where the scan can be trusted. Otherwise it is `skipped` with a reason, and the run goes on as it would without the check:
+
+| Reason          | When                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `no_project`    | There is no `package.json` beside `koopla.json`: a hand-written manifest, or an app that isn't JS or TS                  |
+| `not_installed` | `package.json` lists dependencies, and there is no `node_modules` folder in the app's folder or any folder above it      |
+| `nothing_found` | The scan found no action and no event. This is ADR-0014 §5's "a scan that finds nothing at all": it can't read this code |
+| `scan_failed`   | Reading the project or the code threw. The error's message is kept                                                       |
+
+- **`not_installed` is decided before the compiler loads.** Without the app's dependencies, library types don't resolve. Most become gaps, where the file wins. But an interface that extends an unresolved type loses its inherited members without a gap, which would show as drift that isn't there. A check that is sometimes wrong teaches people to ignore it, so the check doesn't run. Yarn's Plug'n'Play has no `node_modules`, and the pinned compiler can't resolve through it either, so it counts as not installed.
+- **`scan_failed` never fails the run.** The scan is built so that an app's types never make it fail (ADR-0014 §3, §4), so a throw there is koopla's bug or an unreadable `package.json`. Drift is a warning, and a warning's bug mustn't block a deploy that the contract check passed. The message prints, and `--json` keeps it.
+
+#### 11.3 A warning, not a failure
+
+Drift is `W-MANIFEST-DRIFT`, and it never changes the exit code or `ok`. §5's table doesn't change: exit 1 still means that this deploy breaks a rule on the hub, or would fail itself.
+
+- **A stale `koopla.json` breaks nothing silently.** The hub routes and checks against `koopla.json`. The SDK checks every value against both `koopla.json` and the code's parser, so a mismatch shows up as a `-32602` with a warning, never as wrong data (ADR-0011 §2). It doesn't change what this deploy does to the rules on the hub, and that is what exit 1 reports.
+- **The scan reads code with heuristics.** Finders can misread a handler (ADR-0014 §2), and shape belongs to the code, so a misread type would be drift that only a code change can clear. As a failure, it would block every merge until koopla is fixed.
+- **It is still seen in CI.** `--format github` puts a warning on each drifted entry's line in `koopla.json`, in the pull request's diff (§11.6).
+- **A team that wants a gate has one today:** `koopla init --dry-run --yes --json`, failing when `changes` isn't empty. This repo's e2e step 0 does exactly that. A `--strict` flag that fails on any warning would cover drift and `W-MAJOR-VERSION-NEEDED` together. It waits until someone asks for it (Options considered).
+
+This confirms the product lean on BORG-481. No CI need outweighs the reasons above.
+
+#### 11.4 The CLI
+
+```text
+cli/src/
+├── manifest/
+│   ├── offers.ts       moved from commands/init: what the questions offer and choose by default (ADR-0014 §5). Pure
+│   └── drift.ts        koopla.json × the code → Drift: what `init --yes` would change. Writes nothing
+└── commands/
+    ├── shared/
+    │   └── plan.ts     moved from commands/init/copy.ts: how a change to koopla.json is worded (detailText, detailPlain, planItem)
+    ├── init/           uses manifest/offers.ts and shared/plan.ts instead of its own copies
+    └── test/           the second step, the drift lines, the warning and the annotations
+```
+
+```ts
+// manifest/drift.ts
+export type Drift =
+  | { readonly status: "current" }
+  | { readonly status: "behind"; readonly changes: readonly Change[] }
+  | {
+      readonly status: "skipped";
+      readonly reason: DriftSkipped;
+      readonly message?: string; // scan_failed only
+    };
+
+export type DriftSkipped =
+  "no_project" | "not_installed" | "nothing_found" | "scan_failed";
+
+/**
+ * What `koopla init --yes` would change in file, the checked koopla.json in
+ * root, from the code there now. It loads the compiler through program.ts,
+ * asks nothing and writes nothing.
+ */
+export async function driftOf(root: string, file: JsonObject): Promise<Drift>;
+```
+
+- **One code path with init.** `driftOf` runs `readProject`, `createScan` and `findCandidates`. Then it calls `offersOf(found, file, { yes: true })`, `generateEntries` for the chosen candidates, and `merge`, with the file's own `koopla`, `app`, `version` and `transport` as `head`, since later runs keep the file's (ADR-0014 §5). Init's session keeps its questions and calls the same `offersOf` for their defaults, so its `--yes` and drift can't diverge. A test holds them equal (§11.8).
+- **Imports:** `commands/test` → `manifest` and `commands/shared`. Command folders may import `commands/shared`, and never each other. `shared/` defines no command, and the registry doesn't list it.
+
+#### 11.5 The session
+
+§4.3 gains one step:
+
+1. Read `koopla.json`, the hub and the token, as before.
+2. "Fetching the live contract", as before. If the run stops here, for example because the hub is unreachable or the token is refused, it fails before the compiler loads.
+3. **A second step for the code**, with a label from the Designer's spec: `driftOf(ctx.cwd, document)`.
+4. Print as §4.2 does, plus the drift, then return `done` or `failed` exactly as §5 says.
+
+- **The Designer's spec, `design/specs/cli-test.md`, sets the layout and copy for each status.** The data is fixed here:
+  - `behind` names each change with its kind, `added`, `changed` or `removed`, and its details in init's words, so the lines read like the plan `koopla init` will show.
+  - Then comes `W-MANIFEST-DRIFT`. It says the check compared `koopla.json`, not the code, and its fix is `koopla init`, then `koopla test` again.
+  - `current` and `skipped` take one line at most. `skipped` says why, and `not_installed` says to install the app's dependencies.
+- **The summary and closing lines** keep their meaning from spec §1.6: the contract check and the exit code. The Designer decides whether the summary also mentions drift.
+- **Two steps in a row, not in parallel.** Building the program is synchronous and would stall the spinner. Running them together would save only the request's time, and checking the hub first means a failing run stops before it pays for the compiler.
+
+#### 11.6 `--json` and `--format github`
+
+`TestResult` gains `drift`, which is always present:
+
+```json
+{
+  "drift": {
+    "status": "behind",
+    "reason": null,
+    "message": null,
+    "changes": [
+      {
+        "kind": "schema",
+        "name": "Invoice",
+        "change": "changed",
+        "details": ["adds note"]
+      }
+    ]
+  }
+}
+```
+
+- **`status`** is `current`, `behind` or `skipped`. `reason` is §11.2's when skipped, and `null` otherwise. `message` is the error's message for `scan_failed`, and `null` otherwise. `changes` is empty unless the status is `behind`.
+- **Each change has the shape of an item in `InitResult.changes`** (ADR-0014 §7): `kind` (`action`, `event` or `schema`), `name`, `change`, and `details` when there are any, in init's words and order. So `drift.changes` equals the `koopla.json` items in `koopla init --dry-run --yes --json`'s `changes`.
+- **`warnings`** gains `{ "code": "W-MANIFEST-DRIFT", "message": "…" }` when the status is `behind`, and `next` gains `koopla init`. Nothing else in the result changes.
+
+**`--format github`:** §7's table gains one row:
+
+| What            | Level     | Where                                                                                                                                                             |
+| --------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a drifted entry | `warning` | the entry in `koopla.json`: `/actions/<name>`, `/events/<name>` or `/schemas/<name>`. An added entry isn't there yet, so it lands on its closest parent, as in §7 |
+
+- Drift annotations come after the contract's, one per change. The Designer writes the title and message: the entry, its details and `koopla init`.
+- A skipped check isn't annotated. It is one line in the log and `drift` in `--json`.
+
+#### 11.7 The CI workflow
+
+Drift needs the app's dependencies (§11.2), so §8's workflow gains an install step before `koopla test`:
+
+```yaml
+- run: npm ci
+- run: npx --yes @koopla/cli test --format github
+```
+
+- **The README says** to use the app's own package manager: `pnpm install --frozen-lockfile` after `pnpm/action-setup`, or `yarn install --immutable`. It also says that without the install step, the contract check still runs and drift is skipped as `not_installed`, which is the trade for a faster job.
+- **§8's "No install step"** now applies only to the contract check. `cli/test/docs.test.ts` checks for one install step before `koopla test`.
+
+#### 11.8 Build order and tests
+
+This is one PR: this update first, then the Designer's drift states in `design/specs/cli-test.md`, then the build. Tests come first.
+
+1. **Moves with no change in behaviour:** `offersOf` to `manifest/offers.ts`, and the plan wording to `commands/shared/plan.ts`. Init's snapshots don't change.
+2. **`manifest/drift.ts`,** run on copies of `cli/test/fixtures/apps` with `node_modules` linked, as `test/support/apps.ts` does:
+   - an unchanged fixture is `current`
+   - after a type changes in the copy's code, it is `behind`, naming the entry and its details
+   - after `koopla init --yes` runs on the copy, it is `current` again
+   - an action the SDK declares that `koopla.json` lacks is `added`
+   - a hand-added `format`, a filled gap and a stale entry aren't drift
+   - each `skipped` reason, with `not_installed` on a copy that has no `node_modules` link
+   - **equivalence:** on every fixture state, `driftOf`'s changes, worded by `detailPlain`, equal the `koopla.json` changes in `koopla init --dry-run --yes --json`
+3. **`koopla test`:** `pretty`, `no-color` and `json` snapshots of each drift state in the Designer's spec, beside a passing and a failing contract, and a `github` snapshot with drift annotations. `W-MANIFEST-DRIFT` gets its catalogue row in `kit/codes.ts`.
+4. **e2e, the issue's "done when":** a new step 10, `(koopla test)`, works on a copy of `examples/invoicer` in the run's folder: its `src`, `package.json`, `tsconfig.json` and committed `koopla.json`, with `node_modules` linked as `auto-pause.test.ts` does, and the paired copy's `.env.local`.
+   - At first, `koopla test --json` gives `drift.status` `current`.
+   - With a field added to the `Invoice` interface in `src/invoices.ts`, it exits 0 with `drift.status` `behind`, a `changed` change for the schema `Invoice`, and `W-MANIFEST-DRIFT`.
+   - After `koopla init --yes --no-install`, and `version` set to `1.3.0`, it exits 0 with `drift.status` `current`, `publish` `new` and one safe finding.
+   - Step 9's copy holds only `koopla.json`, so its expectations gain `drift.status` `skipped` with `no_project`.
+5. **Docs:** `cli/README.md`'s workflow (§11.7) and its test; `cli/AGENTS.md` (`manifest/drift.ts`, `manifest/offers.ts`, `commands/shared/`); `e2e/AGENTS.md` and `examples/invoicer/AGENTS.md` (step 10 relies on the `Invoice` interface); ADR-0018 §4's table gains step 10.
 
 ## Options considered
 
@@ -402,22 +565,37 @@ One PR, this ADR first. Tests first at every step.
 - **The Checks API instead of workflow commands.** It needs a token with `checks: write`; workflow commands need nothing. Rejected.
 - **Sanitising lines that start with `::` instead of `::stop-commands::`.** GitHub trims leading spaces and wrapped lines can start with data, so every case would need its own rule. Rejected for the documented mechanism.
 
+**Drift (§11)**
+
+- **Drift fails the run with exit 1.** That would catch a forgotten `koopla init` hard. But a stale `koopla.json` breaks no rule on the hub, and the SDK still checks every value against the code (ADR-0011 §2). A misread type would also block every merge until koopla is fixed. Rejected for a warning (§11.3).
+- **Fail in CI, warn on a laptop.** One command that answers differently depending on `CI` is surprising, and the scan reads code with the same heuristics in CI. Rejected.
+- **A `--strict` or `--fail-on-drift` flag now.** Nobody has asked for it, and `koopla init --dry-run --yes --json` already works as a gate. Rejected for now. Adding a flag later is additive.
+- **A separate command, such as `koopla init --check`.** CI would run two commands, and drift matters most exactly when `koopla test` passes. ADR-0011 and ADR-0014 promised it in `koopla test`. Rejected.
+- **Scan without the app's dependencies, on a best-effort basis.** An interface that extends an unresolved type loses members without a gap, so the check would report drift that isn't there. Rejected for `not_installed` (§11.2).
+- **Report stale entries as drift.** `koopla init --yes` keeps them, so re-running it wouldn't clear them, and only a person can decide. Rejected: they stay init's `W-MANIFEST-STALE`.
+- **Compare the code's own schemas, not init's merge.** Hand edits that init keeps, such as `format` or a filled gap, would count as drift, and `koopla init` wouldn't clear them. Rejected for the merge's plan.
+- **Let a scan that throws stop the run with `E-INTERNAL`.** A bug in a warning would then block a deploy that the contract check passed. Rejected for `skipped` with `scan_failed` and the message.
+
 ## Consequences
 
 - **The hub gains** `POST /api/v1/manifests/check` (any credential the table in §3 allows) and `POST /api/v1/tokens` (operator), `core.Contracts`, `domain.CheckContract`, CI tokens and a migration. `GET /api/v1/tokens` lists CI tokens, and the Settings page shows them with no change.
 - **ADRs updated in the build PR:**
   - ADR-0007: §1 and §2 gain the CI token, §5 accepts `contracts:check`, §9 gains both routes, §10 the migration, and the "kept for P2's CI tokens" line points here.
   - ADR-0006: §3.2 gains `annotate`, §4 gains `formats` and `Host.randomToken`, and §9's `--format github` sentence points here.
-  - ADR-0011 §2 and ADR-0014's Consequences: drift points to its own issue (§9).
+  - ADR-0011 §2 and ADR-0014's Consequences: drift points to its own issue (§9). Since BORG-481, they point to §11.
   - ADR-0020 §8's BORG-409 bullet points here.
-- **Public API from P3:** `TestResult`, the four new codes, `--format github` and `TokenRequest`.
+- **Public API from P3:** `TestResult`, the four new codes, `--format github` and `TokenRequest`. BORG-481 adds `TestResult.drift` and `W-MANIFEST-DRIFT`.
+- **From BORG-481, `koopla test` loads the TypeScript compiler** when drift is checked. That can take seconds on a large app, behind the second step's spinner. The documented CI job installs the app's dependencies (§11.7).
+- **Updated in BORG-481's build:** ADR-0018 §4 gains step 10, and `cli/AGENTS.md`, `e2e/AGENTS.md` and `examples/invoicer/AGENTS.md` gain what §11.8 lists.
 - **Accepted risks:**
   - The check is advice. A rule applied, or a version published, between the test and the deploy isn't in it. BORG-408's publish step is the gate that holds.
   - A difference only in `transport` under the same version passes, and still conflicts at deploy if the deployed URL differs from the stored one.
   - CI needs a hub its runner can reach.
   - A monorepo holds one CI secret per app.
   - GitHub shows only the first 10 error and 10 warning annotations of a step.
-- **The Designer's spec covers** every state: no live manifest, no change, safe changes only, unused breaking changes with `W-MAJOR-VERSION-NEEDED`, a version conflict, the artboard's failing case, collapsed unchanged parts for a large manifest, each error, and the github format. It adds these to "Known issues in the canvas":
+  - Drift is only as good as the finders. A type that a finder misreads, or a framework with no finder, goes unreported.
+  - A CI job without an install step loses the drift check, and says so in one line.
+- **The Designer's spec covers** every state: no live manifest, no change, safe changes only, unused breaking changes with `W-MAJOR-VERSION-NEEDED`, a version conflict, the artboard's failing case, collapsed unchanged parts for a large manifest, each error, and the github format. From BORG-481 it also covers drift: `current`, `behind` with both a passing and a failing contract, each `skipped` reason, and the drift annotations. The artboard has no drift state. It adds these to "Known issues in the canvas":
   - `npx koopla rules update --app budget` isn't a command; the fix names `koopla rules apply`.
   - The board lists output changes under "Rules this would break", but no rule reads an action's output (ADR-0020 §5), so they are breaking and unused.
   - `✓ add_row input matches` and `✕ add_row input.category now required` contradict each other.

@@ -187,7 +187,7 @@ A value without `~standard` throws a `DeclarationError`.
 
 **Names must agree.** On connect, the action names declared in code must equal the actions in `koopla.json`, and the same for events. Otherwise `connect()` fails with a `ManifestMismatchError` that lists each missing or extra name. An action in `koopla.json` without a handler would answer every call with `-32601`. An action in code but not in `koopla.json` would never be called.
 
-**Schemas are not compared.** The code's schema and `koopla.json`'s schema for the same action are not checked for equality. Drift between them can't break another app silently, because the contract is checked on every value: a stricter code schema shows up as a `-32602` with a warning, and an event that breaks the contract is never sent. `koopla init`'s diff (BORG-400) catches drift before a deploy, and reporting it in CI is BORG-481 ([ADR-0021 §9](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#9-not-in-this-issue)).
+**Schemas are not compared.** The code's schema and `koopla.json`'s schema for the same action are not checked for equality. Drift between them can't break another app silently, because the contract is checked on every value: a stricter code schema shows up as a `-32602` with a warning, and an event that breaks the contract is never sent. `koopla init`'s diff (BORG-400) catches drift before a deploy, and `koopla test` reports it in CI as a warning ([ADR-0021 §11](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#11-drift-kooplajson-behind-the-code-borg-481)).
 
 ### 3. Configuration
 
