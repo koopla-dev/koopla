@@ -6,7 +6,7 @@
  */
 export type Timestamp = string;
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid and query_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid and webhook_invalid. Each code is in README §9's table or ADR-0004 §1.
  *
  * @minItems 1
  */
@@ -139,10 +139,28 @@ export type Scopes = string[];
  */
 export type PairingCodeText = string;
 /**
+ * Who made a change: the operator (the Audit page's People), an app, or the hub itself.
+ */
+export type AuditActor = "operator" | "app" | "hub";
+/**
+ * A lowercase hex SHA-256 (README §8, the audit log).
+ */
+export type AuditHash = string;
+/**
+ * An absolute http or https URL. Whether the hub may call it is decided when it sends.
+ */
+export type AuditWebhookURL = string;
+/**
  * A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.
  */
 export type Topic =
-  "apps" | "rules" | "tokens" | "pairing-codes" | "traffic" | "event-stats";
+  | "apps"
+  | "rules"
+  | "tokens"
+  | "pairing-codes"
+  | "traffic"
+  | "event-stats"
+  | "audit";
 /**
  * The JSON object in one data: line of GET /api/v1/stream. Clients ignore types they don't know.
  */
@@ -924,6 +942,228 @@ export interface BrokenRule {
    * @minItems 1
    */
   problems: CheckProblem[];
+}
+/**
+ * One entry of the audit log (README §8). Every member but kind is what the hash covers, as stored. Entries never change.
+ */
+export interface AuditEntry {
+  /**
+   * Its place in the chain: 1, 2, 3 and so on, with no gaps.
+   */
+  seq: number;
+  /**
+   * aud_ and a ULID.
+   */
+  id: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  at: string;
+  actor: AuditActor;
+  /**
+   * The id of the credential the actor used; null for the hub.
+   */
+  token: string | null;
+  /**
+   * The acting app, for an app actor; null otherwise.
+   */
+  app: string | null;
+  /**
+   * Every app the change involves, the acting app included, sorted and without repeats.
+   *
+   * Items: Entries whose apps include this app.
+   */
+  apps: string[];
+  /**
+   * What happened, as <kind>.<verb>, such as rule.applied.
+   */
+  action: string;
+  /**
+   * The kind of change: the action's first segment, such as rule.
+   */
+  kind: string;
+  /**
+   * An object shaped by the action. null when the stored text is no longer a JSON object, which koopla audit verify reports.
+   */
+  detail: {
+    [k: string]: unknown;
+  } | null;
+  /**
+   * The hash of entry seq − 1, or 64 zeros for entry 1.
+   */
+  prev: string;
+  hash: AuditHash;
+}
+/**
+ * GET /api/v1/audit: entries newest first. A page can be shorter than limit and still have a next.
+ */
+export interface AuditPage {
+  entries: AuditEntry[];
+  /**
+   * The before of the next page, or null when nothing older matches.
+   */
+  next: number | null;
+}
+/**
+ * The query of GET /api/v1/audit and GET /api/v1/audit/export, as a JSON object with one member per parameter. Filters combine with AND. The export takes no before or limit.
+ */
+export interface AuditQuery {
+  /**
+   * Entries whose actor is one of these, separated by commas.
+   */
+  actor?: string;
+  /**
+   * Entries whose kind is one of these, separated by commas.
+   */
+  kind?: string;
+  /**
+   * Entries whose apps include this app.
+   */
+  app?: string;
+  /**
+   * Entries whose action, one of whose apps, or whose detail text contains q in lower case, or whose id or token is q.
+   */
+  q?: string;
+  /**
+   * Only entries with a lower seq. Left out, the list starts at the newest.
+   */
+  before?: number;
+  /**
+   * The most entries in the page.
+   */
+  limit?: number;
+}
+/**
+ * The query of GET /api/v1/audit/stats, as a JSON object.
+ */
+export interface AuditStatsQuery {
+  /**
+   * Count entries made at or after this time: the client's start of the week.
+   */
+  since: string;
+}
+/**
+ * GET /api/v1/audit/stats: how many entries were made since a time, in all and by actor.
+ */
+export interface AuditStats {
+  since: Timestamp;
+  total: number;
+  byActor: {
+    operator: number;
+    app: number;
+    hub: number;
+  };
+}
+/**
+ * The newest entry of the log.
+ */
+export interface AuditHead {
+  /**
+   * Its place in the chain: 1, 2, 3 and so on, with no gaps.
+   */
+  seq: number;
+  /**
+   * aud_ and a ULID.
+   */
+  id: string;
+  at: Timestamp;
+  hash: AuditHash;
+}
+/**
+ * One place the chain is broken. entry_changed: the entry no longer hashes to its hash. link_broken: its prev isn't the previous entry's hash, so the previous entry was rewritten, hash included. entries_missing: entries from–to before it are gone.
+ */
+export interface AuditBreak {
+  problem: "entry_changed" | "link_broken" | "entries_missing";
+  /**
+   * Its place in the chain: 1, 2, 3 and so on, with no gaps.
+   */
+  seq: number;
+  /**
+   * The entry's id as stored.
+   */
+  id: string;
+  at: Timestamp;
+  /**
+   * The entry's action as stored.
+   */
+  action: string;
+  /**
+   * For entries_missing: the first and last missing seq.
+   */
+  missing?: {
+    from: number;
+    to: number;
+  };
+}
+/**
+ * GET /api/v1/audit/verify: the whole chain checked, oldest first. An empty log is intact, with head null.
+ */
+export interface AuditVerification {
+  intact: boolean;
+  /**
+   * How many entries were checked.
+   */
+  entries: number;
+  head: AuditHead | null;
+  /**
+   * The first 100 breaks, oldest first.
+   *
+   * @maxItems 100
+   */
+  breaks: AuditBreak[];
+  /**
+   * How many breaks there are after the ones listed.
+   */
+  more: number;
+}
+/**
+ * The request of PUT /api/v1/audit/webhook.
+ */
+export interface AuditWebhookRequest {
+  url?: AuditWebhookURL;
+  enabled: boolean;
+}
+/**
+ * GET and PUT /api/v1/audit/webhook: where the hub streams new entries, and how far it got. off: not enabled. live: the last attempt worked, or none failed. failing: entry sentSeq + 1 can't be delivered yet; the hub retries it until it can.
+ */
+export interface AuditWebhook {
+  /**
+   * null when never set.
+   */
+  url: AuditWebhookURL | null;
+  enabled: boolean;
+  state: "off" | "live" | "failing";
+  /**
+   * The newest entry the receiver took, or the head when it was enabled.
+   */
+  sentSeq: number;
+  /**
+   * The head's seq minus sentSeq; 0 while off.
+   */
+  behind: number;
+  lastSentAt: Timestamp | null;
+  /**
+   * When entry sentSeq + 1 first failed; null unless failing.
+   */
+  failingSince: Timestamp | null;
+  /**
+   * Why entry sentSeq + 1 failed; null unless failing. url_not_allowed: the hub may not call the address (README §7). httpStatus is set for http_status.
+   */
+  lastError: {
+    code: "unreachable" | "timeout" | "http_status" | "url_not_allowed";
+    httpStatus?: number;
+  } | null;
+}
+/**
+ * The body the hub POSTs to the audit webhook for each entry, in order, signed as calls are with the endpoint id koopla:audit (README §8). webhook-id is the entry's id.
+ */
+export interface AuditWebhookMessage {
+  type: "audit.entry";
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  timestamp: string;
+  data: AuditEntry;
 }
 /**
  * Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.
