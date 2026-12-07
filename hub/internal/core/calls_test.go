@@ -188,6 +188,20 @@ func TestCallOutcomesFromTheApp(t *testing.T) {
 				}
 			},
 		},
+		{
+			// A stdio MCP server the hub's MCP config no longer declares
+			// (ADR-0025 §6).
+			name: "not served by the adapter",
+			reply: func(domain.CallRequest) (domain.Answer, error) {
+				return domain.Answer{}, fmt.Errorf("mcp: no such server: %w", domain.ErrNotServing)
+			},
+			want: func(domain.CallID) domain.CallRecord {
+				return domain.CallRecord{
+					Outcome: domain.CallRefused, Reason: domain.RefusedNotServing,
+					Detail: "mcp: no such server: the app may not receive calls",
+				}
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

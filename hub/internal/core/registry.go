@@ -111,7 +111,7 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 	err = r.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
 		var err error
-		step, err = publish(ctx, tx, r.holds, m, now, who, ids)
+		step, err = publish(ctx, tx, r.holds, m, now, &who, ids)
 		return err
 	})
 	if err != nil {
@@ -150,14 +150,15 @@ func (s publishStep) notify(feed *Feed, hooks Hooks) {
 	s.held.notify(feed, hooks)
 }
 
-// publish is the step Publish and Access.Pair share: it stores a parsed
-// manifest as a new version of its app, makes it current and marks the app
-// as seen. Then holds compare it with the previous version and pause,
-// resume and unpin the rules that use the app (ADR-0022 §3). A new record
-// is appended to the audit log as who's contract.published, then the
+// publish is the step Publish, Access.Pair and MCP's syncs and pairings
+// share: it stores a parsed manifest as a new version of its app, makes it
+// current and marks the app as seen. Then holds compare it with the
+// previous version and pause, resume and unpin the rules that use the app
+// (ADR-0022 §3). A new record is appended to the audit log as who's
+// contract.published, the hub's when who is nil (ADR-0025 §5), then the
 // holds' entries, with ids from ids. The caller publishes what the step
 // reports after the commit.
-func publish(ctx context.Context, tx Tx, holds publishHolds, m domain.Manifest, now time.Time, who domain.Principal,
+func publish(ctx context.Context, tx Tx, holds publishHolds, m domain.Manifest, now time.Time, who *domain.Principal,
 	ids *auditIDs,
 ) (publishStep, error) {
 	var (

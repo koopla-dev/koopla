@@ -15,13 +15,17 @@ import (
 )
 
 // Caller sends one attempt of a call to an app and returns its answer
-// (ADR-0009 §4). transport/jsonrpc implements it for "http" apps.
+// (ADR-0009 §4). transport/jsonrpc implements it for "http" apps, and
+// transport/mcp for "mcp" apps (ADR-0025 §6).
 //
 // Send returns an Answer when the app answered with a JSON-RPC response to
 // this call, whatever the response says. Otherwise it returns a
-// *domain.UnreachableError, a *domain.BadResponseError, or an error wrapping
-// domain.ErrURLNotAllowed. Any error once ctx has ended counts as a timeout
-// or an interruption, and any other error is a bug in the hub.
+// *domain.UnreachableError, a *domain.BadResponseError, an error wrapping
+// domain.ErrURLNotAllowed, or one wrapping domain.ErrNotServing for an app
+// the caller may not call, such as a stdio MCP server the hub's MCP config
+// doesn't declare; nothing was sent then. Any error once ctx has ended
+// counts as a timeout or an interruption, and any other error is a bug in
+// the hub.
 //
 // The adapter checks the protocol; Calls checks the contract.
 type Caller interface {
@@ -190,7 +194,7 @@ func (c *Calls) target(ctx context.Context, app domain.AppID, pinned domain.Vers
 		if err != nil {
 			return err
 		}
-		t.serving = domain.CanReceiveCalls(tokens, now)
+		t.serving = domain.CanReceiveCalls(t.manifest.Transport, tokens, now)
 		return nil
 	})
 	return t, err
@@ -301,6 +305,8 @@ func failed(callCtx context.Context, err error, rec *domain.CallRecord) error {
 		}
 	case errors.Is(err, domain.ErrURLNotAllowed):
 		refuse(rec, domain.RefusedURLNotAllowed)
+	case errors.Is(err, domain.ErrNotServing):
+		refuse(rec, domain.RefusedNotServing)
 	case errors.As(err, &unreachable):
 		rec.Outcome, rec.HTTPStatus = domain.CallUnreachable, unreachable.HTTPStatus
 	case errors.As(err, &bad):
