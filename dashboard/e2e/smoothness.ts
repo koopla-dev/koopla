@@ -16,8 +16,10 @@ export interface SmoothnessOptions {
 }
 
 export interface Smoothness {
-  /** Every long task's duration, in ms. */
+  /** Each long task's duration, in ms, from the first event sent on. */
   longTasks: number[];
+  /** Long tasks while the page loaded, before any event was sent. */
+  loadLongTasks: number[];
   /** Row elements, sampled every 5 s. */
   rows: number[];
   /** The used JS heap after a GC, in MB, sampled every 5 s. */
@@ -46,7 +48,7 @@ const SAMPLE_MS = 5_000;
 
 declare global {
   interface Window {
-    longTasks?: number[];
+    longTasks?: { start: number; duration: number }[];
   }
 }
 
@@ -60,7 +62,10 @@ export async function smoothness(
     window.longTasks = [];
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries())
-        window.longTasks?.push(entry.duration);
+        window.longTasks?.push({
+          start: entry.startTime,
+          duration: entry.duration,
+        });
     }).observe({ type: "longtask", buffered: true });
   });
   await page.goto(`${hub.base}/events`);
@@ -78,6 +83,7 @@ export async function smoothness(
 
   const result: Smoothness = {
     longTasks: [],
+    loadLongTasks: [],
     rows: [],
     heapMB: [],
     sent: 0,
@@ -113,6 +119,8 @@ export async function smoothness(
       await new Promise((resolve) => setTimeout(resolve, TICK_MS));
     }
   };
+  // The check is about the stream: tasks before it are the page's load.
+  const streamStart = await page.evaluate(() => performance.now());
   await stream(seconds, result);
   await page.getByRole("button", { name: "Live, pause" }).click();
   await stream(pausedSeconds, {
@@ -123,7 +131,13 @@ export async function smoothness(
     (await page
       .getByRole("button", { name: /new events? · Resume$/ })
       .textContent()) ?? "";
-  result.longTasks = await page.evaluate(() => window.longTasks ?? []);
+  const tasks = await page.evaluate(() => window.longTasks ?? []);
+  result.longTasks = tasks
+    .filter((t) => t.start >= streamStart)
+    .map((t) => t.duration);
+  result.loadLongTasks = tasks
+    .filter((t) => t.start < streamStart)
+    .map((t) => t.duration);
   await page.close();
   return result;
 }

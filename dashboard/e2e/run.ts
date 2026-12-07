@@ -1233,6 +1233,32 @@ async function eventsPages(browser: Browser): Promise<number> {
         ["Artboard (dark only)", art("overview")],
       );
       const stream = page.getByRole("region", { name: "Event stream" });
+      // The bottom row shares the columns of the row above (spec §8): the
+      // Event stream under Live wiring, and Rules under the app panel.
+      if (theme === "dark") {
+        const edges = async (name: string) => {
+          const b = await page
+            .getByRole("region", { name, exact: true })
+            .boundingBox();
+          return b === null ? undefined : [b.x, b.width];
+        };
+        const pairs = [
+          ["Event stream", "Live wiring"],
+          ["Rules", "crm"],
+        ] as const;
+        for (const [below, above] of pairs) {
+          const [b, a] = [await edges(below), await edges(above)];
+          const ok =
+            b !== undefined &&
+            a !== undefined &&
+            Math.abs((b[0] ?? 0) - (a[0] ?? 0)) <= 1 &&
+            Math.abs((b[1] ?? 0) - (a[1] ?? 0)) <= 1;
+          if (!ok) bad++;
+          note(
+            `  ${below} under ${above}: x ${String(b?.[0])} / ${String(a?.[0])}, width ${String(b?.[1])} / ${String(a?.[1])}${ok ? "" : " ✗"}`,
+          );
+        }
+      }
       await stream.getByRole("button", { name: "Problems" }).click();
       await page.waitForTimeout(400);
       await shot(page, `overview-event-stream-problems-${theme}`, "full");
@@ -1280,6 +1306,9 @@ async function eventsPages(browser: Browser): Promise<number> {
     await context.close();
     const longest = Math.round(Math.max(0, ...r.longTasks));
     note(`  events sent: ${String(r.sent)}`);
+    note(
+      `  long tasks while loading, before the stream: ${r.loadLongTasks.map((d) => `${String(Math.round(d))} ms`).join(", ") || "none"}`,
+    );
     note(
       `  long tasks: ${String(r.longTasks.length)}, longest ${String(longest)} ms (limit ${String(LIMITS.longTaskMs)})`,
     );
