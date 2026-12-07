@@ -16,16 +16,16 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 ### Packages
 
-| Folder                              | Job                                                                                                                                          | Depends on                            |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| [`spec/`](spec/AGENTS.md)           | The contract: schemas, the specification, shared fixtures, the checker, call signatures, rule maps, the compatibility checker and the runner | nothing                               |
-| [`design/`](design/AGENTS.md)       | Every canvas artboard (PNG and source) and `tokens.json`                                                                                     | nothing                               |
-| [`hub/`](hub/AGENTS.md)             | `koopla-hub`, one Go binary: registry, routing, rules and contract checks; serves the dashboard                                              | `spec`                                |
-| [`sdk-js/`](sdk-js/AGENTS.md)       | `@koopla/sdk`: what a JS or TS app uses to join a hub                                                                                        | `spec`                                |
-| [`cli/`](cli/AGENTS.md)             | `@koopla/cli`, the `koopla` command                                                                                                          | `spec`                                |
-| [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                                                                | `design` (tokens, BORG-403)           |
-| [`examples/`](examples/AGENTS.md)   | The example apps that talk through Koopla, and the quickstart                                                                                | `sdk-js`, `cli` (dev)                 |
-| [`e2e/`](e2e/AGENTS.md)             | `@koopla/e2e`: the quickstart end to end, on the hub, the CLI and both examples as processes                                                 | `spec` (types); the rest as processes |
+| Folder                              | Job                                                                                                                                                                | Depends on                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| [`spec/`](spec/AGENTS.md)           | The contract: schemas, the specification, shared fixtures, the checker, call signatures, rule maps, the compatibility checker, MCP tool translation and the runner | nothing                               |
+| [`design/`](design/AGENTS.md)       | Every canvas artboard (PNG and source) and `tokens.json`                                                                                                           | nothing                               |
+| [`hub/`](hub/AGENTS.md)             | `koopla-hub`, one Go binary: registry, routing, rules and contract checks; serves the dashboard                                                                    | `spec`                                |
+| [`sdk-js/`](sdk-js/AGENTS.md)       | `@koopla/sdk`: what a JS or TS app uses to join a hub                                                                                                              | `spec`                                |
+| [`cli/`](cli/AGENTS.md)             | `@koopla/cli`, the `koopla` command                                                                                                                                | `spec`                                |
+| [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                                                                                      | `design` (tokens, BORG-403)           |
+| [`examples/`](examples/AGENTS.md)   | The example apps that talk through Koopla, the MCP mailer, and the quickstart                                                                                      | `sdk-js`, `cli` (dev)                 |
+| [`e2e/`](e2e/AGENTS.md)             | `@koopla/e2e`: the quickstart and MCP apps end to end, on the hub, the CLI and the examples (the MCP mailer too) as processes                                      | `spec` (types); the rest as processes |
 
 - **Dependencies point inward**, towards `spec` and `design`. Imports also follow the licences in [LICENSING.md](LICENSING.md): AGPL code (`hub`, `dashboard`) may use anything, and nothing imports AGPL code.
 - **Contracts come from `spec/` only.** Go reads it through the `spec` package and TypeScript through `@koopla/spec`, never through a relative path or a copy. Documents are checked with the spec's checker (`spec/validate`, `@koopla/spec/validate`), and each package wraps its problems in its own typed errors ([ADR-0004 §4](docs/adr/0004-conformance-fixtures-checker-and-runner.md#4-one-checker-per-language-in-spec)).
@@ -68,7 +68,7 @@ Run from the repo root. [CONTRIBUTING.md](CONTRIBUTING.md) lists the tool versio
 ```sh
 make install      # after cloning and whenever pnpm-lock.yaml changes
 make              # build, test and conformance
-make e2e          # the quickstart end to end: the hub, the CLI and both examples (ADR-0018)
+make e2e          # the quickstart and MCP apps end to end: the hub, the CLI and the examples (ADR-0018, ADR-0025)
 make check        # everything CI enforces: run it before you push
 make fmt          # rewrite Go, TS, JSON and Markdown in their canonical format
 ```

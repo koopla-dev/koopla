@@ -61,8 +61,8 @@ spec/
 
 hub/internal/
 ├── domain/                 MCPTool (alias), MCPServer (a config entry), NextVersion (§5), CanReceiveCalls for mcp (§6)
-├── core/                   MCP: PairMCP, Sync; the MCPServers port; MCPWatch, the loop that syncs (§4, §7)
-└── transport/mcp/          new: core.Caller and core.MCPServers for mcp apps, on the official Go SDK (§2, §6)
+├── core/                   MCP: Pair, Sync; the MCPServers port; MCPWatch, the loop that syncs (§4, §7)
+└── transport/mcp/          new: core.Caller and core.MCPServers for mcp apps, on the official Go SDK, and ReadConfig (§2, §6)
 hub/cmd/koopla-hub/         --mcp-config <file>; runs MCPWatch beside the dispatcher (§2, §4)
 
 cli/                        koopla pair --mcp <url> (§7)
@@ -70,7 +70,12 @@ examples/mailer/            new: the reference MCP server, on the official TypeS
 e2e/                        test/mcp.test.ts: the "done when" (§9)
 ```
 
-- **One new Go dependency:** `github.com/modelcontextprotocol/go-sdk`, the official SDK (MIT and Apache-2.0, both fine under the hub's AGPL). Only `transport/mcp` imports it, which depguard enforces, as with gnata in `spec/mapping`. The SDK speaks every revision above and negotiates which one, so the hub never parses MCP itself. The build pins the latest 1.x release (v1.9.0 when this was written). The engineer confirms the API this ADR names, such as `ClientOptions.ToolListChangedHandler`, `CommandTransport` and `StreamableClientTransport`'s `HTTPClient`, against that release. A gap is fixed in this ADR in the same PR.
+- **One new Go dependency:** `github.com/modelcontextprotocol/go-sdk`, the official SDK (MIT and Apache-2.0, both fine under the hub's AGPL). Only `transport/mcp` imports it, which depguard enforces, as with gnata in `spec/mapping`. The SDK speaks every revision above and negotiates which one, so the hub never parses MCP itself. The build pins v1.9.0, the latest 1.x release when this was written. Checked against it:
+  - **Negotiation.** `Client.Connect` tries 2026-07-28's stateless `server/discover` first and falls back to a 2025-11-25 `initialize` session when the server refuses it. A server built on the Go SDK speaks 2026-07-28 with `StreamableHTTPOptions.Stateless` and makes clients fall back without it, which is how the tests choose a revision (§9).
+  - **Notifications.** With `ClientOptions.ToolListChangedHandler` set, a 2026-07-28 connection opens one `subscriptions/listen` stream when the server advertises `tools.listChanged`, and a 2025-11-25 session gets `list_changed` on its GET stream. The SDK doesn't open a listen stream again once it ends, and a 2025-11-25 server's restart ends the session, so the 30-second list (§4) is the net under both.
+  - **HTTP.** `StreamableClientTransport.HTTPClient` takes egress's client. Unless that client sets `CheckRedirect`, the SDK follows same-origin redirects, so the adapter sets it. The SDK's errors give an HTTP status only in their text, so the adapter reads the status of each POST in its own `http.RoundTripper`. Under 2026-07-28 a server answers `-32601` with HTTP `404` and `-32602` with `400`, with the JSON-RPC error as the body (SEP-2575). That is still the server's answer, not an unreachable one (§6).
+  - **stdio.** `CommandTransport` closes stdin, then sends SIGTERM and SIGKILL `TerminateDuration` apart, as §2 says, but it calls `Wait` only from `Close`, so an exit the hub didn't ask for has no status to log, and its `StdoutPipe` would let `Wait` close stdout before the last answer is read. The adapter starts the process itself, with `os.Pipe` files, connects through `IOTransport`, and stops it in §2's order.
+  - **Lists.** `ClientSession.ListTools` keeps a 2026-07-28 page the server marks with `ttlMs` until that time passes or `list_changed` arrives, and there is no option to skip it.
 - **`core` can't import `spec/mcptools`** (depguard), so `domain` aliases its `Tool` as `domain.MCPTool`, as it does for `compat`'s report.
 - **No new table.** An MCP app is an app with manifests, as any other. Its grant is a token (§2), and the stdio servers live in the hub's config, not the database.
 
@@ -106,6 +111,7 @@ e2e/                        test/mcp.test.ts: the "done when" (§9)
 ```
 
 - **Each key is the app id,** so it must match the app id pattern. `command` is required. `args`, `env` (string values) and `cwd` (default: the file's folder) are optional. Any other field, an entry with `url`, or a key that isn't an app id stops the hub at start, with exit 2 and the entry named. HTTP servers are paired, never configured, so each kind has one way in.
+- **The file is read by `transport/mcp`'s `ReadConfig`,** since the format is MCP hosts', and `cmd` turns its `*domain.MCPConfigError` into exit 2. `domain.MCPServer` holds an entry and `Check` holds its rules.
 - **The file is read once, at start.** A change needs a restart. Reloading on SIGHUP can come when someone needs it.
 - **The command runs directly,** with no shell. Its environment is the hub's `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `TMPDIR`, `LANG` and `LC_ALL` (on Windows: `APPDATA`, `HOMEDRIVE`, `HOMEPATH`, `LOCALAPPDATA`, `PATH`, `PROCESSOR_ARCHITECTURE`, `SYSTEMDRIVE`, `SYSTEMROOT`, `TEMP`, `USERNAME` and `USERPROFILE`), close to the set the official TypeScript SDK passes by default, plus the entry's `env`. Nothing else from the hub's environment reaches the server.
 - **Removing an entry** means the hub doesn't run that server from its next start. The app and its versions stay, as every app's do (ADR-0005). Its calls are refused with `not_serving`, as a revoked token's are, and nothing syncs it.
@@ -133,17 +139,31 @@ type Tool struct {
 	Idempotent   bool            // annotations.idempotentHint
 }
 
+// ParseTools reads a tools/list result's tools, as MCP writes them. An error wraps ErrNotToolList.
+func ParseTools(data []byte) ([]Tool, error)
+
 type Translation struct {
 	Actions map[string]json.RawMessage // action name → the manifest's action object
 	Schemas map[string]json.RawMessage // into the manifest's schemas
 	Tools   map[string]string          // action name → tool name
-	Skipped []Skip                     // tools that are not actions, and why
-	Relaxed []Relaxed                  // patterns dropped from a kept tool (§3.3)
+	Skipped []Skip                     // tools that are not actions, and why, by tool, then code
+	Relaxed []Relaxed                  // patterns dropped from a kept tool (§3.3), by tool, then at
 }
+
+type Skip struct{ Tool string; Code Code; Message string }    // Code: one of Codes()
+type Relaxed struct{ Tool, At, Message string }               // At: where the pattern was in the manifest
 
 // Translate is pure and deterministic: the same list, in any order, gives the same Translation.
 func Translate(tools []Tool) Translation
+
+// ActionName writes a tool name as an action name (§3.1), or false.
+func ActionName(tool string) (string, bool)
+
+// Manifest is §3.5's manifest, compact with sorted members; url "" leaves it out (stdio).
+func (t Translation) Manifest(app, version, url string) ([]byte, error)
 ```
+
+`Code` holds `mcptools`' own codes (`name_invalid`, `name_collision`, `keyword_unsupported`, `schema_name_invalid`) and the checker's that a tool's schemas can break (`schema`, `unresolved_ref`, `input_not_object`, `pattern_not_portable`). `Codes()` lists them, as `McpSync`'s enum does. To walk schemas, `mcptools` uses `validate.WalkSchema`, which the checker's own §5 checks use, so the two read subschemas alike.
 
 **3.1 Names.** `ActionName(tool)` writes a tool name in `snake_case`:
 
@@ -164,16 +184,16 @@ A tool is skipped with `name_invalid` when the result is empty, starts with a di
 
 **3.2 Schemas.** Each tool's schemas are normalised, then the action is checked:
 
-- **`$schema` is dropped** at the root. A draft-07 schema is read as 2020-12 after the `definitions` move below. A keyword whose meaning differs between the two (`items` as an array, `additionalItems`, `dependencies`) skips the tool with `keyword_unsupported`.
-- **Shared definitions move into `schemas`.** Each root `$defs` or `definitions` entry becomes `<action>_<name>`, with every character outside `[A-Za-z0-9_]` written as `_`. A `$ref` to the root (`#`) moves the input to `<action>_input`. A `$ref` to any other place in the same schema, such as `#/properties/address`, which zod-to-json-schema writes for a reused schema, copies that subschema to `<action>_<its pointer's segments joined by _>`. Every `$ref` is rewritten to its `#/schemas/…` name. A name that is longer than 64 characters, or taken, skips the tool with `schema_name_invalid`.
+- **`$schema` is dropped** at the root. A draft-07 schema is read as 2020-12 after the `definitions` move below. A keyword whose meaning differs between the two (`items` as an array, `additionalItems`, `dependencies`) skips the tool with `keyword_unsupported`, whatever the schema's `$schema` says.
+- **Shared definitions move into `schemas`.** Each root `$defs` or `definitions` entry becomes `<action>_<name>`, with every character outside `[A-Za-z0-9_]` written as `_`. A `$ref` to the root (`#`) moves the input to `<action>_input`, or the output to `<action>_output`. A `$ref` to any other place in the same schema, such as `#/properties/address`, which zod-to-json-schema writes for a reused schema, copies that subschema to `<action>_<its pointer's segments joined by _>`. Every `$ref` is rewritten to its `#/schemas/…` name, and one that names nothing in the tool's schema skips the tool with `unresolved_ref`. A name that is longer than 64 characters, or taken, skips the tool with `schema_name_invalid`. A name is taken when two schemas of the tool that differ would have it, or another tool makes it too, which skips both, whatever their order. An input and an output that define the same name alike, as Pydantic writes them, share it.
 - **Anything the spec refuses skips the tool,** with the checker's own code and location: a remote or relative-file `$ref`, `$id`, `$anchor`, `$dynamicRef`, `$dynamicAnchor`, or an input that doesn't only accept objects.
 - **The result is checked with `validate.Manifest`,** as part of the whole document. An action that still fails skips its tool, with the checker's problems. The hub never publishes a manifest its own checker refuses.
 
 **3.3 Patterns that aren't portable** (README §5, such as the lookaheads zod writes for `z.email()`):
 
-- A `pattern` the checker refuses is **dropped**, and listed in `Relaxed` with its tool, location and the checker's message.
+- A `pattern` the checker refuses is **dropped**, and listed in `Relaxed` with its tool, location and the checker's message. The location is where the pattern was in the manifest the hub publishes, such as `/schemas/sign_up_Handle/pattern`.
 - A `patternProperties` key the checker refuses **skips the tool** (`pattern_not_portable`). Dropping that entry would hand its properties to `additionalProperties` and change what the schema accepts in either direction.
-- **Why drop and not skip.** The server still checks its own pattern, so a value the hub lets through fails there as `-32602`, which is never retried and shows on Events. Skipping would hide common tools, written by the official SDK's own schema library, over a check the server makes anyway. The manifest then accepts more than the server does at that field. A later change to a dropped pattern isn't seen, and the sync result says so.
+- **Why drop and not skip.** The server still checks its own pattern, so a value the hub lets through fails there. MCP says a tool's input validation errors are tool execution errors, and the official SDKs answer them so: a result with `isError: true` (the TypeScript SDK's text is `MCP error -32602: …`, the Go SDK's `validating "arguments": …`). So the call is `app_error` and retried as any `isError` is (§6), and fails each attempt the same way, which shows on Events. The hub doesn't parse the text for a code: a server that answers a JSON-RPC `-32602` instead gets it never retried, as §6's table says. Skipping would hide common tools, written by the official SDK's own schema library, over a check the server makes anyway. The manifest then accepts more than the server does at that field. A later change to a dropped pattern isn't seen, and the sync result says so.
 
 **3.4 The action:**
 
@@ -204,7 +224,9 @@ A tool is skipped with `name_invalid` when the result is empty, starts with a di
 
 There is no `events` and no `group`. A group can be added to the pairing request later, when the dashboard needs it. The server's own `serverInfo` name and version are not used (§5).
 
-**3.6 Fixtures.** Each case in `spec/fixtures/mcp/` is `{ "description", "tools": [ … ], "actions", "schemas", "skipped", "relaxed" }`, with `tools` as a `tools/list` result would hold them. The cases cover each row of §3.1's table, both collisions, `$defs`, `definitions`, a pointer `$ref`, `$ref: "#"`, draft-07, a remote `$ref`, a dropped pattern, a refused `patternProperties`, `outputSchema` with and without, each annotation, and an empty list. One case translates to the actions and schemas of `manifests/valid/mcp-server.json`, so the two fixture sets agree.
+**3.6 Fixtures.** Each case in `spec/fixtures/mcp/` is `{ "description", "tools": [ … ], "actions", "schemas", "skipped", "relaxed" }`, with `tools` as a `tools/list` result would hold them. `mcp/` holds its cases itself, with no `valid` or `invalid` inside, since a skipped tool is an outcome, not an invalid document. `skipped` is `[{ tool, code }]` and `relaxed` is `[{ tool, at }]`: the fixtures leave messages out, as `compat/` leaves out reasons. The cases cover each row of §3.1's table, both collisions (names and schema names), `$defs`, `definitions`, a pointer `$ref`, `$ref: "#"`, draft-07, a remote `$ref`, a dropped pattern, a refused `patternProperties`, `outputSchema` with and without, each annotation, and an empty list. `mcp/docs-search.json` translates to the actions and schemas of `manifests/valid/mcp-server.json`, and `mcp/mailer.json`'s `send_email` to those of `manifests/valid/mcp-stdio.json`, so the two fixture sets agree.
+
+The Go runner's subject for them is `Subject.MCP func(tools []byte) (MCPResult, error)`, where `MCPResult` holds the manifest's `actions` and `schemas` as JSON and the `[]mcptools.Skip` and `[]mcptools.Relaxed`. The checker's subject is `mcptools.Translate`, and the hub's is its sync path (§9).
 
 ### 4. Noticing that the tool list changed
 
@@ -230,7 +252,7 @@ There is no `events` and no `group`. A group can be added to the pairing request
 - **One sync per app at a time.** A trigger during a sync runs one more after it, not one each.
 - **A failed list never publishes.** A server that can't be reached hasn't lost its tools. Only a list that succeeds makes a version, and a list that succeeds empty removes every action. The failure is logged once per app until a list succeeds again, and presence ages out on its own after 90 seconds.
 - **A first sync makes the app.** For a configured stdio server the hub hasn't seen, it publishes version 1.0.0 as the hub. For a paired one, the pairing is the first sync (§7).
-- **The 30-second list is cheap:** one request per app, which is what the SDK's heartbeat costs an `http` app. `ttlMs` and `cacheScope` on `tools/list` are ignored in v0.1.
+- **The 30-second list is cheap:** one request per app, which is what the SDK's heartbeat costs an `http` app. The hub asks for no cache, but the SDK keeps a 2026-07-28 list for the `ttlMs` its server gives (§1), so a server that sets one is listed again only after it. `cacheScope` is ignored in v0.1.
 
 ### 5. Versions
 
@@ -270,7 +292,7 @@ func NextVersion(highest *Version, report CompatReport) Version
 - `arguments`: the call's `params`
 - `_meta["dev.koopla/call"]`: `{ "id", "attempt", "rule", "event" }`, with `rule` and `event` left out when empty. A server can de-duplicate on `id`, as spec §7 says apps should
 
-An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` without sending anything, and triggers a sync. The hub's deadline is the action's timeout, as for any call. When it passes, the SDK cancels the request the way the server's revision says.
+An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` without sending anything, and triggers a sync. The hub's deadline is the action's timeout, as for any call. When it passes, the SDK cancels the request the way the server's revision says: `notifications/cancelled` for a 2025-11-25 session, and abandoning the HTTP request under 2026-07-28. The Go SDK's own stateless server (v1.9.0) doesn't cancel the tool then, so a tool may run on after the hub has recorded `timeout`, as an `http` app's may.
 
 **The answer:**
 
@@ -278,13 +300,15 @@ An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` w
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | returns a result without `isError`                 | `Result`: `structuredContent` when the tool has an `outputSchema`, otherwise `{ "content": [ … ] }`. `core` checks it against the output, as always | `ok` or `output_invalid`                                         |
 | returns a result with `isError: true`              | `Error`: code `-32603`, `message` the first text content (at most 1 KiB) or "the tool failed", `data` the `content`                                 | `app_error`, retried                                             |
-| answers a JSON-RPC error, such as `-32602`         | `Error` as it came                                                                                                                                  | `app_error`; -32700, -32600, -32601 and -32602 are never retried |
+| answers a JSON-RPC error, with any HTTP status     | `Error` as it came                                                                                                                                  | `app_error`; -32700, -32600, -32601 and -32602 are never retried |
 | can't be reached, or answers HTTP other than `2xx` | `*domain.UnreachableError`, with the status when there was one                                                                                      | `unreachable`                                                    |
 | (stdio) isn't running when the call starts         | `*domain.UnreachableError`: nothing was sent                                                                                                        | `unreachable`                                                    |
 | (stdio) exits after the request was written        | `*domain.BadResponseError`, reason "the server exited before it answered"                                                                           | `bad_response`: retried only when `idempotent`                   |
 | answers something the SDK can't read               | `*domain.BadResponseError`                                                                                                                          | `bad_response`                                                   |
 
-- **`isError` is an app error,** as an `http` app's `-32603`, "the action failed inside the app". Spec §7's table already retries it, and the outcome list stays closed.
+- **`isError` is an app error,** as an `http` app's `-32603`, "the action failed inside the app". Spec §7's table already retries it, and the outcome list stays closed. Arguments the server's schema refuses come this way too, since MCP makes input validation a tool error (§3.3).
+- **A JSON-RPC error is the server's answer whatever its HTTP status,** since 2026-07-28 sends `-32601` with `404` and `-32602` with `400`. Only a status without one is `unreachable`.
+- **A `2xx` whose result the SDK can't read is `bad_response`,** as is an SSE stream that breaks after the server took the call: the request reached the server, as when a stdio server exits mid-call.
 - **A process that exits mid-call is `bad_response`, not `unreachable`.** The request reached the server, and the tool may have run, or may be why it exited. So it is retried only when the action is idempotent, which is spec §7's rule for "a body that isn't a JSON-RPC response". Retrying it always could run a non-idempotent tool twice, or crash the server again on every attempt.
 - **`Answer.Body`,** which the call log keeps as the response, is the `tools/call` result as JSON, or the error. `HTTPStatus` is 0.
 - **No signatures.** Spec §7's Standard Webhooks signatures are for `http` apps, which verify them. An MCP server has no way to, and stdio never leaves the host.
@@ -301,7 +325,7 @@ An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` w
 
 `mcp.app` is an app id, and `mcp.url` follows the manifest's `url`. A request that breaks the schema answers `422` `pairing_request_invalid` with its `problems`.
 
-**In the hub,** `Access.PairMCP` runs:
+**In the hub,** `MCP.Pair` runs. It shares `Access`'s count of failed attempts, so the two forms count wrong codes together (ADR-0007 §4):
 
 1. **Check the code first,** in one `View`: it exists, hasn't expired or been used, and grants `actions:serve`. Its problems are the usual ones, counted as failed attempts as now (ADR-0007 §4). Checking first means a client without a valid code can't make the hub connect anywhere. An app the MCP config declares answers `409` `app_managed`: it is the operator's, and its transport is the config's.
 2. **List the tools,** outside any transaction, through `core.MCPServers` with a 10-second limit. A failure answers `502` `mcp_unreachable`. Its `detail` says why: no connection, TLS, a timeout, not an MCP server, an egress refusal, or that the server needs authorization (`401` or `403`, BORG-486). The code isn't spent, and it doesn't count as a failed attempt, because the code was good.
@@ -321,16 +345,16 @@ An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` w
 
 ### 8. The API
 
-| Route                          | Who      | Body → answer              | Fails with                                                                                     |
-| ------------------------------ | -------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
-| `POST /api/v1/pairings`        | public   | the `mcp` form → `Pairing` | §7's, and the existing ones                                                                    |
-| `POST /api/v1/apps/{app}/sync` | operator | → `McpSync`                | `404` `app_not_found`; `409` `not_mcp` when its transport isn't `mcp`; `502` `mcp_unreachable` |
+| Route                          | Who      | Body → answer              | Fails with                                                                                                                                            |
+| ------------------------------ | -------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/pairings`        | public   | the `mcp` form → `Pairing` | §7's, and the existing ones                                                                                                                           |
+| `POST /api/v1/apps/{app}/sync` | operator | → `McpSync`                | `404` `app_not_found`; `409` `not_mcp` when its transport isn't `mcp`; `409` `not_serving` when the hub may not call it (§2); `502` `mcp_unreachable` |
 
 `hub-api.schema.json`:
 
-- **`McpSync`:** `{ app, outcome: "published" | "unchanged", version, previous, tools, skipped: [{ tool, code, message }], relaxed: [{ tool, at, message }], rules }`. `previous` is `null` for a first version. `tools` counts the server's tools, and `rules` is an `AppRules`, which lists what the publish paused.
-- **`PairingRequest`** is the `oneOf` of §7. **`Pairing`'s** `secret` is present only for the `manifest` form, and `mcp` only for the `mcp` form.
-- **Problems:** `pairing_request_invalid` (`422`), `app_managed` (`409`), `not_mcp` (`409`) and `mcp_unreachable` (`502`), in README §8's tables.
+- **`McpSync`:** `{ app, outcome: "published" | "unchanged", version, previous, tools, skipped: [{ tool, code, message }], relaxed: [{ tool, at, message }], rules }`. `previous` is `null` for a first version, and `version` itself when unchanged. `tools` counts the server's tools, `skipped`'s `code` is one of `mcptools.Codes()`, and `rules` is an `AppRules`, which lists what the publish paused.
+- **`PairingRequest`** is the `oneOf` of §7: `ManifestPairingRequest` or `McpPairingRequest`. **`Pairing`'s** `secret` is present only for the `manifest` form, and `mcp` only for the `mcp` form.
+- **Problems:** `pairing_request_invalid` (`422`), `app_managed` (`409`), `not_mcp` (`409`), `not_serving` (`409`) and `mcp_unreachable` (`502`), in README §8's tables. `not_serving` is the call refusal's reason (ADR-0009 §4) as a problem: a sync of an app whose token was revoked, or a stdio app the config no longer declares, lists nothing.
 - **`App`** doesn't change. `transport.url` is already optional, so a stdio app has none, and presence reads the syncs' `LastSeen`.
 - **The stream:** a sync that publishes sends what a publish sends (`apps`, `audit`, `rules` when it paused). An unchanged one sends `apps` only when presence flips, as a heartbeat does.
 
@@ -338,7 +362,7 @@ An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` w
 
 **In the hub's Go tests, the reference is the official Go SDK's own server** (`mcp.NewServer`):
 
-- over streamable HTTP with `httptest` and the SDK's handler, on each revision the SDK lets a test choose, so the current stateless one and a 2025-11-25 session are both covered
+- over streamable HTTP with `httptest` and the SDK's handler, stateless (`StreamableHTTPOptions.Stateless`) for 2026-07-28 and stateful for a 2025-11-25 session (§1), so both are covered
 - over stdio, with the test binary started again as the server (`TestMain` and an environment variable, the standard library's pattern)
 
 `Server.RemoveTools` sends `list_changed`, so the tests drive every trigger in §4 without a hand-written fake.
@@ -363,17 +387,17 @@ An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` w
 
 **Tests first, by package:**
 
-| Package             | Tests                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec/mcptools`     | Every `fixtures/mcp/` case through the runner. `ActionName` on §3.1's table and its refusals. `Translate` is the same for any order of the list                                                                                                                                                                                                                                                                                 |
-| `domain`            | `NextVersion` on each row of §5, from a highest version that isn't current, and with a prerelease. `CanReceiveCalls` for both kinds of `mcp` app                                                                                                                                                                                                                                                                                |
-| `transport/mcp`     | Against the Go SDK server, both transports: each row of §6's answer table, `_meta`, the deadline cancelling, an unknown action. stdio: restart backoff and its reset, shutdown in order, the env allowlist, `stderr` kept and logged on exit, a crash mid-call. HTTP: egress refusals, no redirects, `401`                                                                                                                      |
-| `core`              | On SQLite with a fake clock and fake `MCPServers`: a sync publishes, doesn't publish an unchanged list, never publishes on a failed list, and marks the app seen. A removed tool pauses the rule that calls it. One sync per app at a time. `PairMCP`: the code is checked before listing, `mcp_unreachable` leaves the code active, the token holds `actions:serve` only, `app_managed`. A revoked token stops syncs and calls |
-| `transport/httpapi` | Both pairing forms, the sync route and every new problem, with golden bodies checked against the schema                                                                                                                                                                                                                                                                                                                         |
-| `cmd/koopla-hub`    | The config: a valid file, each refusal with exit 2, and the flag reaching the adapter                                                                                                                                                                                                                                                                                                                                           |
-| `conformance`       | The `mcp` kind's subject is the hub's sync path: each case's tools are served by a Go SDK server and synced, and the manifest is read back from `GET /api/v1/apps/{app}/manifests/{version}`                                                                                                                                                                                                                                    |
-| `cli`               | `pretty`, `no-color` and `json` snapshots of `pair --mcp`: a first pairing, a skipped tool, a relaxed pattern, a paused rule, each new error                                                                                                                                                                                                                                                                                    |
-| `e2e`               | §9's steps                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Package             | Tests                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec/mcptools`     | Every `fixtures/mcp/` case through the runner. `ActionName` on §3.1's table and its refusals. `Translate` is the same for any order of the list                                                                                                                                                                                                                                                                                  |
+| `domain`            | `NextVersion` on each row of §5, from a highest version that isn't current, and with a prerelease. `CanReceiveCalls` for both kinds of `mcp` app                                                                                                                                                                                                                                                                                 |
+| `transport/mcp`     | Against the Go SDK server, both transports: each row of §6's answer table, `_meta`, the deadline cancelling, an unknown action. stdio: restart backoff and its reset, shutdown in order, the env allowlist, `stderr` kept and logged on exit, a crash mid-call. HTTP: egress refusals, no redirects, `401`                                                                                                                       |
+| `core`              | On SQLite with a fake clock and fake `MCPServers`: a sync publishes, doesn't publish an unchanged list, never publishes on a failed list, and marks the app seen. A removed tool pauses the rule that calls it. One sync per app at a time. `MCP.Pair`: the code is checked before listing, `mcp_unreachable` leaves the code active, the token holds `actions:serve` only, `app_managed`. A revoked token stops syncs and calls |
+| `transport/httpapi` | Both pairing forms, the sync route and every new problem, with golden bodies checked against the schema                                                                                                                                                                                                                                                                                                                          |
+| `cmd/koopla-hub`    | The config: a valid file, each refusal with exit 2, and the flag reaching the adapter                                                                                                                                                                                                                                                                                                                                            |
+| `conformance`       | The `mcp` kind's subject is the hub's sync path: each case's tools are served by a Go SDK server, which answers `tools/list` from a middleware because `AddTool` refuses some of the cases' tools, such as an input that isn't an object. The server is paired through the API and synced, and the manifest is read back from `GET /api/v1/apps/{app}/manifests/{version}`. depguard lets these tests and `cmd`'s import the SDK |
+| `cli`               | `pretty`, `no-color` and `json` snapshots of `pair --mcp`: a first pairing, a skipped tool, a relaxed pattern, a paused rule, each new error                                                                                                                                                                                                                                                                                     |
+| `e2e`               | §9's steps                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ### 10. Delivery
 
