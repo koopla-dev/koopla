@@ -130,6 +130,8 @@ type deliverySummaryBody struct {
 	Reason string `json:"reason,omitempty"`
 	// Last is null before an attempt is recorded.
 	Last *attemptSummaryBody `json:"last"`
+	// Replay is null before a replay.
+	Replay *deliveryReplayBody `json:"replay"`
 }
 
 type attemptSummaryBody struct {
@@ -222,6 +224,7 @@ func deliverySummary(d domain.DeliverySummary) deliverySummaryBody {
 	out := deliverySummaryBody{
 		Rule: string(d.Rule), Call: string(d.Call), App: string(d.App), Action: d.Action,
 		State: string(d.State), Attempts: d.Attempts, MaxAttempts: d.MaxAttempts, Reason: string(d.Reason),
+		Replay: deliveryReplay(d.Delivery),
 	}
 	if d.State == domain.DeliveryPending {
 		out.DueAt = timestamp(d.DueAt)

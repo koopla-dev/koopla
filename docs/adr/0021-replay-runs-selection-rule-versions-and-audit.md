@@ -106,7 +106,7 @@ Every replay request says `against`:
 
 Nothing else is checked before sending. An input that no longer matches the action's contract, an app that has gone, or an action it no longer has, fails the replay's attempt with the outcome ADR-0009 gives it, and the person sees why in the timeline. Checking first would copy what `Calls` already decides.
 
-`domain.Rerun(ctx, d, e, against, active *Rule, at, replay)` is pure: it returns the delivery as the replay starts it, or a skip. For `current` it calls `domain.Match` with the active rule.
+`domain.Rerun(ctx, d, e, against, active ReplayRule, replay DeliveryReplay)` is pure: it returns the delivery as the replay starts it, or a skip. `ReplayRule` is the active revision with the rule of the delivery's id, or none; `replay` carries the replay's id and time. For `current` it calls `domain.Match` with the active rule.
 
 ### 4. What a replay selects
 

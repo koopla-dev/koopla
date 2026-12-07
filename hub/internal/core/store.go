@@ -152,6 +152,18 @@ type ReadTx interface {
 	// AuditWebhook returns the webhook's settings and progress, or the zero
 	// value when they were never set.
 	AuditWebhook(ctx context.Context) (domain.AuditWebhook, error)
+
+	// Replays (ADR-0021 §8). Delivery reads return each delivery's Base and
+	// its latest Replay.
+	//
+	// Replay returns a stored replay, or a *domain.ReplayNotFoundError.
+	Replay(ctx context.Context, id domain.ReplayID) (domain.ReplayRecord, error)
+	// ReplayProgress counts the replay's deliveries by state, those that
+	// name it no more as untracked, and returns up to
+	// domain.MaxReplayFailures of them that failed again, newest attempt
+	// first, each with that attempt. It returns a
+	// *domain.ReplayNotFoundError for a replay it doesn't have.
+	ReplayProgress(ctx context.Context, id domain.ReplayID) (domain.ReplayProgress, []domain.ReplayFailure, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -221,11 +233,19 @@ type Tx interface {
 	// State, Attempts, DueAt and Reason.
 	SetDelivery(ctx context.Context, call domain.CallID, attempt int, next domain.Delivery) (bool, error)
 	// ExpireDeliveries fails up to limit pending deliveries whose event was
-	// received before a time, oldest event first, as expired. Sending ones
-	// never expire. It returns the deliveries it failed, as they are now.
+	// received before a time, and whose latest replay, if any, started
+	// before it too, oldest event first, as expired. Sending ones never
+	// expire. It returns the deliveries it failed, as they are now.
 	ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.Delivery, error)
 	// DeleteEvents deletes up to limit events received before a time that
-	// have no pending or sending delivery, oldest first, with their
-	// deliveries.
+	// have no pending or sending delivery and no delivery replayed since
+	// it, oldest first, with their deliveries.
 	DeleteEvents(ctx context.Context, receivedBefore time.Time, limit int) error
+	// AddReplay stores a new replay. Its ID must be new.
+	AddReplay(ctx context.Context, r domain.ReplayRecord) error
+	// ReplayDelivery moves the delivery that makes call from failed at
+	// changes to next: its RuleSet, App, Params, DueAt and Replay, pending,
+	// with base set to its attempts. It reports false, changing nothing,
+	// when the delivery isn't failed at changes.
+	ReplayDelivery(ctx context.Context, call domain.CallID, changes int, next domain.Delivery) (bool, error)
 }

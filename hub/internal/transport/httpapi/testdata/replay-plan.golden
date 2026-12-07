@@ -1,0 +1,42 @@
+200 OK
+Content-Type: application/json
+
+{
+  "at": "2026-12-06T15:23:23.091Z",
+  "against": "original",
+  "calls": [
+    {
+      "call": "call_23d7f42b1cdc1f0d492ebd756ed0fe80",
+      "event": "evt_01M95Z7KNKY4ZEDVAMX8NAX7Y4",
+      "receivedAt": "2026-12-06T15:23:19.091Z",
+      "rule": "invoice-on-order",
+      "app": "invoicer",
+      "action": "create_invoice",
+      "ruleSet": {
+        "from": 1,
+        "to": 1
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_00000000000000ff",
+      "event": "evt_01M95ZZZZZKFJFT2DPM84ZTC5S",
+      "receivedAt": "2026-12-06T15:23:23.091Z",
+      "rule": "invoice-on-order",
+      "app": "invoicer",
+      "action": "create_invoice",
+      "ruleSet": {
+        "from": 1,
+        "to": 1
+      },
+      "reason": "mapping_error",
+      "attempts": 0,
+      "skip": {
+        "code": "no_input"
+      }
+    }
+  ],
+  "missing": []
+}

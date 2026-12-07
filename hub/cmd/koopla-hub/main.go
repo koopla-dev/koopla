@@ -217,6 +217,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		Traffic:  core.NewTraffic(store, now),
 		EventLog: core.NewEventLog(store, now),
 		Audit:    core.NewAudit(store, feed, now, rand.Reader),
+		Replays:  core.NewReplays(store, now, rand.Reader, feed, dispatcher.Notify, activity.Changed),
 		Feed:     feed,
 		Monitor:  monitor,
 		Name:     cfg.name,

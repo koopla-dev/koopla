@@ -51,6 +51,8 @@ func newFeedHub(t *testing.T) *feedHub {
 	if err != nil {
 		t.Fatalf("seed: %v", err)
 	}
+	// The replay statusCases' replayed deliveries name.
+	addReplay(t, h.store, seededReplay)
 	return h
 }
 
@@ -121,6 +123,19 @@ func (h *feedHub) statusCases(t *testing.T) {
 	h.event(t, "invoicer", "invoice.created", false, del("budget-row", domain.DeliveryDelivered, 1))
 	h.event(t, "invoicer", "invoice.created", false, del("budget-row", domain.DeliveryDelivered, 1))
 	h.event(t, "budget", "row.added", false)
+	// Replayed: the run is attempts − base (ADR-0021 §2).
+	h.event(t, "shop", paid, false, rerun(del("invoice-on-order", domain.DeliveryPending, 3)))
+	h.event(t, "shop", paid, false, rerun(del("invoice-on-order", domain.DeliveryPending, 4)))
+	h.event(t, "shop", paid, false, rerun(del("invoice-on-order", domain.DeliverySending, 4)))
+	h.event(t, "shop", paid, false, rerun(del("invoice-on-order", domain.DeliverySending, 5)))
+	h.event(t, "shop", paid, false, rerun(del("invoice-on-order", domain.DeliveryDelivered, 4)))
+}
+
+// rerun is d as seededReplay left it after 3 attempts.
+func rerun(d domain.Delivery) domain.Delivery {
+	r := seededReplay.DeliveryReplay()
+	d.Base, d.Replay = 3, &r
+	return d
 }
 
 // all reads every event's row, newest first, as EventsByID returns it.

@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/replay-invalid",
+  "title": "The replay request is invalid",
+  "status": 422,
+  "detail": "The request has 1 problem. It takes a select and against: original or current. Nothing was replayed.",
+  "code": "replay_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/select/since",
+      "message": "'2026-12-06T15:00:00Z' does not match pattern '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\\\.[0-9]{3}Z$'"
+    }
+  ]
+}

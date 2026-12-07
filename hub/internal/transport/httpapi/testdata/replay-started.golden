@@ -1,0 +1,44 @@
+201 Created
+Content-Type: application/json
+Location: /api/v1/replays/rpl_01M95Z7QJKEZQ7SSJWGK9R8SDR
+
+{
+  "replay": {
+    "id": "rpl_01M95Z7QJKEZQ7SSJWGK9R8SDR",
+    "at": "2026-12-06T15:23:23.091Z",
+    "actor": "operator",
+    "token": "tok_7c9fa136d4413fa6",
+    "against": "original",
+    "select": {
+      "ids": [
+        "evt_01M95Z7KNKY4ZEDVAMX8NAX7Y4"
+      ]
+    },
+    "count": 1,
+    "progress": {
+      "pending": 1,
+      "sending": 0,
+      "delivered": 0,
+      "failed": 0,
+      "untracked": 0
+    },
+    "failures": []
+  },
+  "calls": [
+    {
+      "call": "call_23d7f42b1cdc1f0d492ebd756ed0fe80",
+      "event": "evt_01M95Z7KNKY4ZEDVAMX8NAX7Y4",
+      "receivedAt": "2026-12-06T15:23:19.091Z",
+      "rule": "invoice-on-order",
+      "app": "invoicer",
+      "action": "create_invoice",
+      "ruleSet": {
+        "from": 1,
+        "to": 1
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    }
+  ]
+}
