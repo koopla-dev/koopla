@@ -3,11 +3,13 @@
 // It is the one package that wires the hub's adapters together (ADR-0001 §2,
 // ADR-0005 §8, ADR-0008 §1): it opens the store, which runs its migrations,
 // builds the registry, access, the feed, the health monitor, calls with
-// their JSON-RPC caller (ADR-0009), the rule engine with its dispatcher
-// (ADR-0010), the Events feed with its activity (ADR-0015), and the audit
-// log with its webhook stream (ADR-0019), creates the operator token and the
-// key that signs calls on the first start, and serves the HTTP API under /api/ and the dashboard at /
-// until SIGINT or SIGTERM.
+// their JSON-RPC and MCP callers (ADR-0009, ADR-0025), the rule engine with
+// its dispatcher (ADR-0010), the Events feed with its activity (ADR-0015),
+// the audit log with its webhook stream (ADR-0019), and the MCP watch with
+// the stdio servers the MCP config declares (ADR-0025 §2, §4), creates the
+// operator token and the key that signs calls on the first start, and
+// serves the HTTP API under /api/ and the dashboard at / until SIGINT or
+// SIGTERM.
 //
 // With --reset-operator-token it replaces the operator token instead, and
 // exits (ADR-0007 §3).
@@ -26,6 +28,7 @@ import (
 	"os"
 	"os/signal"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -36,6 +39,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/egress"
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
+	"github.com/koopla-dev/koopla/hub/internal/transport/mcp"
 	"github.com/koopla-dev/koopla/hub/internal/transport/webhook"
 )
 
@@ -57,6 +61,8 @@ type config struct {
 	// allowHTTPApps lets the hub call http:// apps, and post to an
 	// http:// audit webhook, on any host.
 	allowHTTPApps bool
+	// mcpServers are the stdio MCP servers --mcp-config declares.
+	mcpServers []domain.MCPServer
 }
 
 func main() {
@@ -81,6 +87,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		"revoke the operator token and every dashboard session, print a new operator token and exit; works while the hub runs")
 	allowHTTPApps := flags.Bool("allow-http-apps", false,
 		"call apps and the audit webhook at http:// URLs on any host, such as on a Docker network or a LAN; without it, http:// works only for loopback hosts")
+	mcpConfig := flags.String("mcp-config", "",
+		"a JSON file of the stdio MCP servers the hub runs as apps, in the mcpServers format MCP hosts share; read once, at start")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -107,7 +115,18 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	if err := serve(ctx, log, stderr, config{listen: *listen, dbPath: *dbPath, name: *name, allowHTTPApps: *allowHTTPApps}); err != nil {
+	cfg := config{listen: *listen, dbPath: *dbPath, name: *name, allowHTTPApps: *allowHTTPApps}
+	if *mcpConfig != "" {
+		servers, err := mcp.ReadConfig(*mcpConfig)
+		if err != nil {
+			// A config the hub can't run is a bad flag value, as an
+			// unknown flag is (ADR-0025 §2).
+			log.Error("koopla-hub can't start with this MCP config", "file", *mcpConfig, "error", err)
+			return 2
+		}
+		cfg.mcpServers = servers
+	}
+	if err := serve(ctx, log, stderr, cfg); err != nil {
 		log.Error("koopla-hub stopped", "error", err)
 		return 1
 	}
@@ -125,16 +144,35 @@ func defaultName() string {
 // now is the hub's clock: UTC, truncated to milliseconds.
 func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 
-// outbound returns what the hub reaches out with, all through one egress
-// client, so --allow-http-apps covers each the same way (ADR-0019 §8): its
-// callers by transport kind, JSON-RPC over HTTPS for "http" apps (ADR-0009
-// §4), and the audit webhook's sender. Both sign with the hub's call key.
-func outbound(allowHTTPApps bool, key domain.CallKey) (map[domain.TransportKind]core.Caller, core.AuditSender) {
-	out := egress.New(egress.Options{AllowHTTP: allowHTTPApps})
-	callers := map[domain.TransportKind]core.Caller{
-		domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
+// outbound is what the hub reaches out with, all through one egress
+// client, so --allow-http-apps covers each the same way (ADR-0019 §8,
+// ADR-0025 §2): its callers by transport kind, JSON-RPC over HTTPS for
+// "http" apps (ADR-0009 §4) and MCP for "mcp" apps, the MCP adapter that
+// also lists MCP servers' tools, and the audit webhook's sender. The
+// JSON-RPC caller and the webhook sign with the hub's call key.
+type outbound struct {
+	callers map[domain.TransportKind]core.Caller
+	mcp     *mcp.Adapter
+	audit   core.AuditSender
+}
+
+// newOutbound builds what the hub reaches out with. The MCP adapter runs
+// cfg's stdio servers once its Run is called, and tells onChange each app
+// whose tools may have changed.
+func newOutbound(cfg config, key domain.CallKey, log *slog.Logger, onChange func(domain.AppID)) (outbound, error) {
+	out := egress.New(egress.Options{AllowHTTP: cfg.allowHTTPApps})
+	adapter, err := mcp.New(mcp.Options{Version: version, Egress: out, Servers: cfg.mcpServers, OnChange: onChange, Log: log})
+	if err != nil {
+		return outbound{}, err
 	}
-	return callers, webhook.New(webhook.Options{Version: version, Egress: out, Key: key.Secret, Now: now})
+	return outbound{
+		callers: map[domain.TransportKind]core.Caller{
+			domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
+			domain.TransportMCP:  adapter,
+		},
+		mcp:   adapter,
+		audit: webhook.New(webhook.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
+	}, nil
 }
 
 func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) (err error) {
@@ -183,8 +221,35 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		sendingActivity.Wait()
 	}()
 
-	callers, auditSender := outbound(cfg.allowHTTPApps, callKey)
-	calls := core.NewCalls(store, callers, now, rand.Reader, log)
+	// The MCP watch needs MCP, which is built below. A change the adapter
+	// reports before then is dropped: the watch's first round syncs every
+	// app (ADR-0025 §4).
+	var watch atomic.Pointer[core.MCPWatch]
+	reach, err := newOutbound(cfg, callKey, log, func(app domain.AppID) {
+		if w := watch.Load(); w != nil {
+			w.Trigger(app)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	// The stdio servers run until every caller has stopped: their context
+	// isn't the signal's, so a call in flight on shutdown still has its
+	// server. Then the HTTP sessions end.
+	adapterCtx, stopAdapter := context.WithCancel(context.WithoutCancel(ctx))
+	var adapting sync.WaitGroup
+	adapting.Go(func() {
+		if err := reach.mcp.Run(adapterCtx); err != nil {
+			log.Error("the MCP adapter stopped", "error", err)
+		}
+	})
+	defer func() {
+		stopAdapter()
+		adapting.Wait()
+		err = errors.Join(err, reach.mcp.Close())
+	}()
+
+	calls := core.NewCalls(store, reach.callers, now, rand.Reader, log)
 	dispatcher := core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
@@ -200,7 +265,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	// The audit stream sends new entries to the webhook. A send in flight
 	// is cancelled on shutdown and sent again on the next start; the
 	// stream reads the store, so it stops before the store closes.
-	auditStream := core.NewAuditStream(store, feed, auditSender, now, rand.Reader, log)
+	auditStream := core.NewAuditStream(store, feed, reach.audit, now, rand.Reader, log)
 	streamCtx, stopStream := context.WithCancel(ctx)
 	var streaming sync.WaitGroup
 	streaming.Go(func() { auditStream.Run(streamCtx) })
@@ -213,10 +278,25 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	// deliveries (ADR-0022): the dispatcher wakes for released ones, and
 	// the activity sends the rows of every moved event.
 	hooks := core.Hooks{Wake: dispatcher.Notify, Changed: activity.Changed}
+	access := core.NewAccess(store, feed, now, rand.Reader, hooks)
+	// MCP pairs with access, so both pairing forms count failed attempts
+	// together. Its watch syncs MCP apps beside the dispatcher; it reads the
+	// store and lists through the adapter, so it stops before either.
+	mcpApps := core.NewMCP(access, reach.mcp)
+	mcpWatch := core.NewMCPWatch(mcpApps, log)
+	watch.Store(mcpWatch)
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	var watching sync.WaitGroup
+	watching.Go(func() { mcpWatch.Run(watchCtx, core.MCPWatchInterval) })
+	defer func() {
+		stopWatch()
+		watching.Wait()
+	}()
+
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, now, rand.Reader, hooks),
-		Access:    core.NewAccess(store, feed, now, rand.Reader, hooks),
+		Access:    access,
 		Contracts: core.NewContracts(store),
 		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
 		Rules:     core.NewRules(store, feed, now, rand.Reader, hooks),
@@ -224,6 +304,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		EventLog:  core.NewEventLog(store, now),
 		Audit:     core.NewAudit(store, feed, now, rand.Reader),
 		Replays:   core.NewReplays(store, now, rand.Reader, feed, dispatcher.Notify, activity.Changed),
+		MCP:       mcpApps,
 		Feed:      feed,
 		Monitor:   monitor,
 		Name:      cfg.name,
