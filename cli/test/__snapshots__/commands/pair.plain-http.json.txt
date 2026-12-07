@@ -37,6 +37,7 @@
     "path": ".gitignore",
     "change": "unchanged"
   },
+  "mcp": null,
   "dashboard": "http://hub.lan:7400/apps/shop",
   "warnings": [
     {

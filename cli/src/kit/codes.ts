@@ -105,6 +105,16 @@ export const errorCodes = {
     summary:
       "A rule that uses the app breaks with its new manifest, so the hub paused it.",
   },
+  "E-MCP-UNREACHABLE": {
+    exit: ExitCode.Failed,
+    summary:
+      "The hub couldn't list the tools of the MCP server at the address given.",
+  },
+  "E-APP-MANAGED": {
+    exit: ExitCode.Failed,
+    summary:
+      "The hub's MCP config declares the app, so only the hub's operator changes it.",
+  },
   "E-OPERATOR-TOKEN-MISSING": {
     exit: ExitCode.Failed,
     summary:
@@ -205,6 +215,13 @@ export const warningCodes = {
   "W-ENV-SHADOWED": {
     summary:
       "The environment sets a variable that overrides what pair wrote to .env.local.",
+  },
+  "W-MCP-TOOL-SKIPPED": {
+    summary: "An MCP server's tool can't be an action, so rules can't call it.",
+  },
+  "W-MCP-PATTERN-DROPPED": {
+    summary:
+      "A tool's pattern isn't portable, so the hub dropped it and accepts more there than the server does.",
   },
   "W-RULES-UNCOMMITTED": {
     summary:

@@ -73,7 +73,6 @@ func (e *InvalidAuditEntryError) Error() string {
 var (
 	auditIDPattern     = regexp.MustCompile(`^aud_[0-9A-HJKMNP-TV-Z]{26}$`)
 	auditTokenPattern  = regexp.MustCompile(`^tok_[0-9a-f]{16}$`)
-	auditAppPattern    = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 	auditActionPattern = regexp.MustCompile(`^[a-z][a-z_]*\.[a-z][a-z_]*$`)
 )
 
@@ -113,11 +112,11 @@ func checkAuditEntry(e AuditEntry) error {
 	default:
 		return bad("actor", string(e.Actor))
 	}
-	if (e.Actor == AuditByApp) != (e.App != "") || (e.App != "" && !auditAppPattern.MatchString(string(e.App))) {
+	if (e.Actor == AuditByApp) != (e.App != "") || (e.App != "" && !appIDPattern.MatchString(string(e.App))) {
 		return bad("app", string(e.App))
 	}
 	for i, a := range e.Apps {
-		if !auditAppPattern.MatchString(string(a)) || (i > 0 && e.Apps[i-1] >= a) {
+		if !appIDPattern.MatchString(string(a)) || (i > 0 && e.Apps[i-1] >= a) {
 			return bad("apps", fmt.Sprint(e.Apps))
 		}
 	}

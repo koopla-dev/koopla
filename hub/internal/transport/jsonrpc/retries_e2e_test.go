@@ -206,7 +206,7 @@ func TestEndToEndRestartLosesNothing(t *testing.T) {
 	})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	callers := map[domain.TransportKind]core.Caller{domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: "test", Key: hubKey})}
-	dispatcher := core.NewDispatcher(store, core.NewCalls(store, callers, h.now, rand.Reader, log), h.now, rand.Reader, log, core.DefaultWorkers, func(domain.EventID) {})
+	dispatcher := core.NewDispatcher(store, core.NewCalls(store, core.NewFeed(), callers, h.now, rand.Reader, log), h.now, rand.Reader, log, core.DefaultWorkers, func(domain.EventID) {})
 	h.run(t, dispatcher)
 
 	// The unsent attempt may have run, and the action is idempotent: it is

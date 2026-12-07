@@ -36,6 +36,7 @@
     "path": ".gitignore",
     "change": "updated"
   },
+  "mcp": null,
   "dashboard": "http://localhost:7400/apps/shop",
   "warnings": [],
   "next": []

@@ -1,26 +1,13 @@
 // koopla pair: connects this app to a hub with a one-time code (ADR-0016,
-// spec cli-pair). Every check and question comes before the exchange, so a
-// failure or Ctrl-C until then changes no file and leaves the code unspent.
+// spec cli-pair), or an MCP server with --mcp (ADR-0025 §7, mcp.ts). Every
+// check and question comes before the exchange, so a failure or Ctrl-C
+// until then changes no file and leaves the code unspent.
 import { join } from "node:path";
-import type { Pairing } from "@koopla/spec/types";
+import { t, type JsonObject, type JsonValue } from "../../kit/index.js";
 import {
-  t,
-  type JsonObject,
-  type JsonValue,
-  type Ui,
-} from "../../kit/index.js";
-import {
-  badAddress,
-  candidateOf,
-  hostOf,
-  HubClient,
   isLoopback,
   ManifestRefusedError,
   parseHubAddress,
-  probe,
-  TIMEOUTS,
-  type Candidate,
-  type ClientOptions,
 } from "../../hub/index.js";
 import { readManifest } from "../../manifest/index.js";
 import {
@@ -28,115 +15,74 @@ import {
   done,
   failed,
   type Context,
-  type Result,
+  type Outcome,
 } from "../../router/index.js";
 import {
-  addressReason,
-  badCode,
   closing,
-  codeReason,
   header,
-  hubHint,
   hubShadowed,
-  isPairingCode,
-  normaliseCode,
   plainHttpWarning,
   publishedDetails,
   replacedAside,
-  rulesLine,
   tokenLine,
   tokenShadowed,
 } from "./copy.js";
+import {
+  askCode,
+  checkHubAndCode,
+  dashboardOf,
+  exchangeOptions,
+  findHub,
+  printPaired,
+  printRules,
+  registry,
+} from "./connect.js";
 import { ENV_FILE, parseEnvFile } from "../../env-file.js";
 import { ENV_FILE_MODE, planEnvFile, type EnvPlan } from "./env-file.js";
 import {
+  appWithoutServer,
   EnvFileTrackedError,
   FileUnwritableError,
   ManifestMissingError,
   refusedManifest,
-  pausedJson,
   RulesIncompatibleError,
   unreadableManifest,
   yamlManifest,
 } from "./errors.js";
 import { readOptional, unwritable, writeAtomic } from "./files.js";
+import { flags, type Flags } from "./flags.js";
 import {
   askGit,
   GITIGNORE,
   planGitignore,
   type GitignorePlan,
 } from "./gitignore.js";
+import { mcpSession } from "./mcp.js";
+import { pairedResult, type PairResult } from "./result.js";
 
-const flags = {
-  hub: {
-    type: "string",
-    value: "<url>",
-    help: "The hub's address, instead of looking for one",
-  },
-  code: {
-    type: "string",
-    value: "<code>",
-    help: "The pairing code from Settings › Pairing",
-  },
-} as const;
-
-type Flags = typeof flags;
-
-/** The --json result (ADR-0016 §8). Public API from P3. */
-export type PairResult = Result & {
-  readonly app: string;
-  readonly version: string;
-  readonly hub: { readonly url: string; readonly name: string };
-  readonly published: { readonly actions: number; readonly events: number };
-  readonly rules: {
-    readonly using: number;
-    readonly compatible: number;
-    /** The rules the new version paused, as the hub reports them. */
-    readonly paused: readonly JsonObject[];
-  };
-  readonly token: {
-    readonly id: string;
-    readonly prefix: string;
-    readonly scopes: readonly string[];
-  };
-  readonly env_file: {
-    readonly path: string;
-    readonly change: EnvPlan["change"];
-    readonly variables: readonly string[];
-    readonly replaced: string | null;
-  };
-  readonly gitignore: {
-    readonly path: string;
-    readonly change: GitignorePlan["change"];
-  };
-  readonly dashboard: string;
-};
+export type { PairResult } from "./result.js";
 
 export const pair = defineCommand({
   path: ["pair"],
   group: "start",
   summary: "Connect this app to a hub",
   flags,
-  run: async (ctx) => session(ctx),
+  run: async (ctx) =>
+    ctx.flags.mcp === undefined ? session(ctx) : mcpSession(ctx, ctx.flags.mcp),
 });
 
-async function session(ctx: Context<Flags>) {
+async function session(ctx: Context<Flags>): Promise<Outcome<PairResult>> {
   const { ui, flags: given, env } = ctx;
   const root = ctx.cwd;
 
   // 1. koopla.json, with KOOPLA_APP_URL applied, and the flags' values.
+  if (given.app !== undefined) throw appWithoutServer();
   const envFile = parseEnvFile(await readOptional(root, ENV_FILE));
   const manifest = await readAppManifest(
     root,
     present(env["KOOPLA_APP_URL"]) ?? present(envFile.values["KOOPLA_APP_URL"]),
   );
-  if (given.hub !== undefined) {
-    const parsed = parseHubAddress(given.hub);
-    if (!parsed.ok)
-      throw badAddress("--hub", given.hub, parsed.problem, "pair");
-  }
-  if (given.code !== undefined && !isPairingCode(given.code))
-    throw badCode(given.code);
+  checkHubAndCode(given);
 
   // 2. The files: git's answers, and that both can be written.
   const answer = await askGit(ctx.exec, root, ENV_FILE, ctx.signal);
@@ -154,81 +100,44 @@ async function session(ctx: Context<Flags>) {
       throw new FileUnwritableError(file, { spent: false, reason });
   }
 
-  // 3. Find the hub. Nothing answering ends the run before the header.
-  const options: ClientOptions = {
-    fetch: ctx.fetch,
-    signal: ctx.signal,
-    command: "pair",
-  };
-  const read = candidateOf({
-    flag: given.hub,
-    env: env["KOOPLA_HUB"],
-    envFile: envFile.values["KOOPLA_HUB"],
-  });
-  if (!read.ok) throw badAddress(read.name, read.value, read.problem, "pair");
-  let client = await ui.step("Looking for a hub", () =>
-    probe(read.candidate, options),
+  // 3 and 4. Find the hub, print the header, and ask "Hub address".
+  const client = await findHub(
+    ctx,
+    envFile.values["KOOPLA_HUB"],
+    header(manifest.app),
+    "pair",
   );
-
-  // 4. The header, and "Hub address".
-  ui.aside(header(manifest.app));
-  ui.blank();
-  const address = await ui.input({
-    message: "Hub address",
-    hint: hubHint(read.candidate),
-    default: read.candidate.hub,
-    flag: "hub",
-    answer: "link",
-    validate: (value) => {
-      const parsed = parseHubAddress(value);
-      return parsed.ok ? undefined : addressReason(parsed.problem);
-    },
-    normalize: (value) => {
-      const parsed = parseHubAddress(value);
-      return parsed.ok ? parsed.url : value;
-    },
-  });
-  if (address !== client.hub) {
-    const typed: Candidate = { hub: address, source: "answer" };
-    client = await ui.step(`Looking for a hub at ${hostOf(address)}`, () =>
-      probe(typed, options),
-    );
-  }
   const hub = client.hub;
   if (new URL(hub).protocol === "http:" && !isLoopback(hub))
     ui.warn(plainHttpWarning(hub));
 
   // 5. "Pairing code".
-  const code = await ui.input({
-    message: "Pairing code",
-    hint: "Settings › Pairing in the dashboard",
-    flag: "code",
-    answer: "subject",
-    validate: (value) => (isPairingCode(value) ? undefined : codeReason()),
-    normalize: normaliseCode,
-  });
+  const code = await askCode(ui);
 
   // 6. The exchange: the code is spent from here on.
-  const pairing = await exchange(ui, client, {
+  const sent = {
     request: { code, manifest: manifest.document },
     code,
     app: manifest.app,
     version: manifest.version,
-  });
-  const { using, paused } = pairing.rules;
+  };
+  const pairing = await ui
+    .step("Checking the code", () =>
+      client.pair(sent, exchangeOptions(["pair"])),
+    )
+    .catch((error: unknown) => {
+      throw error instanceof ManifestRefusedError
+        ? refusedManifest(error.problems, code)
+        : error;
+    });
+  const { paused } = pairing.rules;
   ui.line("done", "Code accepted", ["single use, now spent"]);
   ui.line(
     "done",
     ["Published ", t.subject(`${manifest.app}@${pairing.manifest.version}`)],
     publishedDetails(pairing.manifest.actions, pairing.manifest.events),
   );
-  const rules = rulesLine(
-    manifest.app,
-    pairing.manifest.version,
-    using,
-    paused.length,
-  );
-  ui.line(rules.ok ? "done" : "failed", rules.text, rules.details);
+  printRules(ui, manifest.app, pairing.manifest.version, pairing.rules);
   ui.blank();
 
   // 7. .gitignore, then .env.local, so the token never lands in a file git
@@ -249,36 +158,14 @@ async function session(ctx: Context<Flags>) {
     if (!parsed.ok || parsed.url !== hub) ui.warn(hubShadowed(envHub, hub));
   }
   ui.blank();
-  const dashboard = `${hub}/apps/${encodeURIComponent(manifest.app)}`;
-  ui.line(
-    "done",
-    [t.subject(manifest.app), " is paired with ", t.subject(pairing.hub.name)],
-    [],
-    { indent: 2 },
-  );
-  ui.fields([
+  const dashboard = dashboardOf(hub, manifest.app);
+  printPaired(ui, manifest.app, pairing.hub.name, [
     ["scopes", { list: pairing.token.scopes }],
     ["dashboard", t.link(dashboard)],
   ]);
 
   const result: PairResult = {
-    app: manifest.app,
-    version: pairing.manifest.version,
-    hub: { url: hub, name: pairing.hub.name },
-    published: {
-      actions: pairing.manifest.actions,
-      events: pairing.manifest.events,
-    },
-    rules: {
-      using,
-      compatible: using - paused.length,
-      paused: paused.map(pausedJson),
-    },
-    token: {
-      id: pairing.token.id,
-      prefix: pairing.token.prefix,
-      scopes: pairing.token.scopes,
-    },
+    ...pairedResult(manifest.app, hub, pairing),
     env_file: {
       path: ENV_FILE,
       change: envPlan.change,
@@ -287,21 +174,20 @@ async function session(ctx: Context<Flags>) {
         envPlan.replaced.kind === "app-token" ? envPlan.replaced.prefix : null,
     },
     gitignore: { path: GITIGNORE, change: gitignore.change },
+    mcp: null,
     dashboard,
   };
 
   // 9. A paused rule fails the run, after everything above has printed:
   // its events are held until someone fixes it (ADR-0022 §9).
-  const { commands } = await import("../index.js");
-  const registered = (name: string): boolean =>
-    commands.some((c) => c.path.join(" ") === name);
+  const registered = await registry();
   if (paused.length > 0)
     return failed(
       result,
       new RulesIncompatibleError(
         manifest.app,
         pairing.manifest.version,
-        using,
+        pairing.rules.using,
         paused,
         registered("rules apply"),
       ),
@@ -340,42 +226,6 @@ async function readAppManifest(
     app: textOf(document["app"]),
     version: textOf(document["version"]),
   };
-}
-
-/** Sends the code under one step, "Checking the code" (ADR-0016 §4). */
-async function exchange(
-  ui: Ui<keyof Flags>,
-  client: HubClient,
-  sent: Parameters<HubClient["pair"]>[0],
-): Promise<Pairing> {
-  try {
-    return await ui.step("Checking the code", () =>
-      client.pair(sent, {
-        timeout: TIMEOUTS.exchange,
-        unreachable: (reason) =>
-          reason === "timeout"
-            ? {
-                why: "The code may be spent.",
-                tries: [
-                  { label: "run it again", command: t.koopla("pair") },
-                  {
-                    label:
-                      "if the code is spent, get a new one in Settings › Pairing",
-                  },
-                ],
-                details: { source: "exchange" },
-              }
-            : {
-                tries: [{ label: "run it again", command: t.koopla("pair") }],
-                details: { source: "exchange" },
-              },
-      }),
-    );
-  } catch (error) {
-    if (error instanceof ManifestRefusedError)
-      throw refusedManifest(error.problems, sent.code);
-    throw error;
-  }
 }
 
 /** Writes .gitignore, then .env.local. The code is spent: a failure says so. */

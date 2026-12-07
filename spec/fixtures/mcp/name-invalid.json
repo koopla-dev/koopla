@@ -1,0 +1,68 @@
+{
+  "description": "A tool whose action name would be empty, start with a digit or be longer than 64 characters is skipped with name_invalid (§7).",
+  "tools": [
+    {
+      "name": "2fa_verify",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "---",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "summarise_every_open_ticket_in_the_support_queue_for_the_weekly_report",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "verify",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "actions": {
+    "verify": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  "skipped": [
+    {
+      "tool": "---",
+      "code": "name_invalid"
+    },
+    {
+      "tool": "2fa_verify",
+      "code": "name_invalid"
+    },
+    {
+      "tool": "summarise_every_open_ticket_in_the_support_queue_for_the_weekly_report",
+      "code": "name_invalid"
+    }
+  ],
+  "relaxed": []
+}

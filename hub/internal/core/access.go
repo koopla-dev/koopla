@@ -55,13 +55,16 @@ type CreatedCode struct {
 }
 
 // Paired is the outcome of exchanging a pairing code. Secret is the new app
-// token, which the hub never shows again. Rules are the active rules that
-// use the app, with those its contract paused (ADR-0022 §3).
+// token, which the hub never shows again, and empty for an MCP server, which
+// never presents it (ADR-0025 §7). Rules are the active rules that use the
+// app, with those its contract paused (ADR-0022 §3). MCP is the sync that
+// published an MCP server's tools, and nil for a manifest.
 type Paired struct {
 	Secret    string
 	Token     domain.Token
 	Published Published
 	Rules     domain.AppRules
+	MCP       *domain.MCPSync
 }
 
 // Authenticate returns the principal a secret acts for. Every request
@@ -471,9 +474,7 @@ func (a *Access) Pair(ctx context.Context, code string, doc []byte) (Paired, err
 		return Paired{}, &domain.TooManyAttemptsError{RetryAfter: retryAfter}
 	}
 	out, err := a.pair(ctx, code, doc)
-	if !errors.Is(err, domain.ErrPairingCodeInvalid) &&
-		!errors.Is(err, domain.ErrPairingCodeExpired) &&
-		!errors.Is(err, domain.ErrPairingCodeUsed) {
+	if !spendsAttempt(err) {
 		a.attempts.giveBack()
 	}
 	return out, err
@@ -508,20 +509,9 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	)
 	err = a.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
-		c, err := tx.PairingCodeByHash(ctx, domain.HashSecret(normalized))
-		var notFound *domain.PairingCodeNotFoundError
-		switch {
-		case errors.As(err, &notFound):
-			return domain.ErrPairingCodeInvalid
-		case err != nil:
+		c, err := activeCode(ctx, tx, normalized, now)
+		if err != nil {
 			return err
-		}
-		switch c.Status(now) {
-		case domain.PairingCodeUsed:
-			return domain.ErrPairingCodeUsed
-		case domain.PairingCodeExpired:
-			return domain.ErrPairingCodeExpired
-		case domain.PairingCodeActive:
 		}
 		token.Scopes = c.Scopes
 		if err := token.Principal().AuthorizePublish(m); err != nil {
@@ -529,7 +519,8 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 		}
 		// Pairing an app again doesn't wake the dispatcher: its tick
 		// releases the app's held deliveries within 5 seconds.
-		step, err = publish(ctx, tx, a.holds, m, now, token.Principal(), ids)
+		principal := token.Principal()
+		step, err = publish(ctx, tx, a.holds, m, now, &principal, ids)
 		if err != nil {
 			return err
 		}
@@ -558,6 +549,38 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	a.feed.Publish(TopicPairingCodes)
 	a.feed.Publish(TopicAudit)
 	return out, nil
+}
+
+// activeCode returns the stored code whose normalised text is normalized,
+// when it may pair an app at now. Otherwise it fails with
+// domain.ErrPairingCodeInvalid, ErrPairingCodeUsed or ErrPairingCodeExpired,
+// the failures that spend a pairing attempt (ADR-0007 §4).
+func activeCode(ctx context.Context, tx ReadTx, normalized string, now time.Time) (domain.PairingCode, error) {
+	c, err := tx.PairingCodeByHash(ctx, domain.HashSecret(normalized))
+	var notFound *domain.PairingCodeNotFoundError
+	switch {
+	case errors.As(err, &notFound):
+		return domain.PairingCode{}, domain.ErrPairingCodeInvalid
+	case err != nil:
+		return domain.PairingCode{}, err
+	}
+	switch c.Status(now) {
+	case domain.PairingCodeUsed:
+		return domain.PairingCode{}, domain.ErrPairingCodeUsed
+	case domain.PairingCodeExpired:
+		return domain.PairingCode{}, domain.ErrPairingCodeExpired
+	case domain.PairingCodeActive:
+	}
+	return c, nil
+}
+
+// spendsAttempt reports whether a pairing that failed with err spends one
+// of the hub's attempts: only a code that is unknown, used or expired does
+// (ADR-0007 §4).
+func spendsAttempt(err error) bool {
+	return errors.Is(err, domain.ErrPairingCodeInvalid) ||
+		errors.Is(err, domain.ErrPairingCodeExpired) ||
+		errors.Is(err, domain.ErrPairingCodeUsed)
 }
 
 // Tokens returns the active app and CI tokens, ordered by app id and newest

@@ -63,6 +63,7 @@ flowchart LR
 
 - `transport/jsonrpc` and `transport/httpapi` never import each other. The `transport` depguard rule only keeps transports away from stores and the dashboard, so the implementation PR adds a rule for this.
 - `cmd/koopla-hub` builds the adapter and passes it to `core.NewCalls`.
+- **[ADR-0025 §1](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#1-what-changes-by-package) adds `transport/mcp`:** `core.Caller` for `mcp` apps, beside `transport/jsonrpc`.
 
 ### 2. The call use case
 
@@ -199,6 +200,7 @@ type AppError struct {
 - `core` set the deadline itself, so it can tell a `timeout` (its deadline passed) from an `interrupted` call (the caller's context ended first).
 - **The adapter checks the protocol** (`call.schema.json`). **`core` checks the contract** (the manifest). Neither does the other's job.
 - **Callers are kept by transport kind,** so new transports are additive: P4 adds `websocket` and BORG-414 adds `mcp`. A kind with no caller is `refused` with `transport_unsupported`.
+- **The `mcp` caller** maps each call to `tools/call` and each answer to an `Answer` or one of these errors. A stdio app it doesn't run is `refused` with `not_serving` ([ADR-0025 §6](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#6-calls)).
 
 **What `transport/jsonrpc` does:**
 

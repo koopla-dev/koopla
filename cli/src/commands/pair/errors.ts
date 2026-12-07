@@ -2,6 +2,7 @@
 // cli-pair §3 and §6. Each builds its copy from facts.
 import type { CheckProblem, PausedRule } from "@koopla/spec/types";
 import {
+  BadArgumentError,
   CliError,
   count,
   t,
@@ -16,6 +17,7 @@ import {
   type Unreadable,
 } from "../../manifest/index.js";
 import { findingField, findingReason, findingUse } from "./copy.js";
+import type { ServerProblem } from "./server.js";
 
 export class ManifestMissingError extends CliError {
   readonly code = "E-MANIFEST-MISSING";
@@ -105,7 +107,8 @@ export class RulesIncompatibleError extends CliError {
   /**
    * using: how many rules use the app; paused: the rules the hub paused,
    * as it reports them (ADR-0022 §3); rulesApply: whether koopla rules
-   * apply exists yet.
+   * apply exists yet; mcp: the app is an MCP server, whose tools are its
+   * contract and whose versions the hub picks (ADR-0025 §5).
    */
   constructor(
     app: string,
@@ -113,6 +116,7 @@ export class RulesIncompatibleError extends CliError {
     using: number,
     paused: readonly PausedRule[],
     rulesApply: boolean,
+    mcp = false,
   ) {
     const n = paused.length;
     const width = Math.min(
@@ -132,7 +136,11 @@ export class RulesIncompatibleError extends CliError {
           ]
         : []),
       {
-        label: `${rulesApply ? "or " : ""}make ${app}'s contract fit ${fit} again, and bump its version`,
+        label: `${rulesApply ? "or " : ""}${
+          mcp
+            ? `put back what ${n === 1 ? "it uses" : "they use"} in ${app}'s tools, on the server`
+            : `make ${app}'s contract fit ${fit} again, and bump its version`
+        }`,
       },
     ];
     super({
@@ -229,5 +237,68 @@ export function refusedManifest(
         },
       ],
     },
+  );
+}
+
+const SERVER_WHY: Record<ServerProblem, string> = {
+  scheme: "Use the http:// or https:// address it serves streamable HTTP at.",
+  credentials:
+    "Use an http:// or https:// address, with no user name or password.",
+  fragment: "Use an http:// or https:// address, with no fragment.",
+};
+
+const helpTry: Try = {
+  label: "see its arguments and flags",
+  command: t.koopla("pair", "--help"),
+};
+
+/**
+ * --mcp that isn't an address the hub can pair (spec cli-pair §9.4). An
+ * E-BAD-ARGUMENT whose try, for anything but a URL, points a stdio
+ * server at the hub's MCP config (ADR-0025 §2).
+ */
+export class ServerAddressError extends CliError {
+  readonly code = "E-BAD-ARGUMENT";
+  constructor(value: string, problem: ServerProblem) {
+    super({
+      title: [t.subject("--mcp"), " ", value, " isn't an MCP server's address"],
+      why: SERVER_WHY[problem],
+      tries: [
+        ...(problem === "scheme"
+          ? [
+              {
+                label: "stdio servers go in the hub's MCP config",
+                command: t.command("koopla-hub --mcp-config mcp.json"),
+              },
+            ]
+          : []),
+        helpTry,
+      ],
+      details: { argument: "--mcp", problem },
+    });
+  }
+}
+
+/** What an app id looks like, as advice after an invalid one. */
+export const APP_ID_ADVICE =
+  "use lowercase letters, digits and hyphens, starting with a letter";
+
+/** --app that isn't an app id (spec cli-pair §9.4). */
+export function badApp(value: string): BadArgumentError {
+  return new BadArgumentError(
+    "--app",
+    [value, " isn't an app id"],
+    "pair",
+    `${APP_ID_ADVICE.charAt(0).toUpperCase()}${APP_ID_ADVICE.slice(1)}.`,
+  );
+}
+
+/** --app without --mcp: koopla.json names the app (spec cli-pair §9.4). */
+export function appWithoutServer(): BadArgumentError {
+  return new BadArgumentError(
+    "--app",
+    "only names an MCP server",
+    "pair",
+    "Use it with --mcp <url>. This app's id comes from its koopla.json.",
   );
 }

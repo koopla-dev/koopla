@@ -1,7 +1,9 @@
 package core
 
 import (
+	"context"
 	"sync/atomic"
+	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
@@ -17,3 +19,14 @@ func CountCompiles(c *Calls) *atomic.Int64 {
 	}
 	return &n
 }
+
+// MCPListTimeout returns how long m waits for a tool list.
+func MCPListTimeout(m *MCP) time.Duration { return m.listTimeout }
+
+// SetMCPListTimeout shortens how long m waits for a tool list. Call it
+// before m is used.
+func SetMCPListTimeout(m *MCP, d time.Duration) { m.listTimeout = d }
+
+// RunMCPWatch runs w with each round after the first on a receive from
+// tick, in place of its ticker.
+func RunMCPWatch(ctx context.Context, w *MCPWatch, tick <-chan time.Time) { w.run(ctx, tick) }

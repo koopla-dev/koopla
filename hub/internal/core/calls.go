@@ -15,13 +15,17 @@ import (
 )
 
 // Caller sends one attempt of a call to an app and returns its answer
-// (ADR-0009 §4). transport/jsonrpc implements it for "http" apps.
+// (ADR-0009 §4). transport/jsonrpc implements it for "http" apps, and
+// transport/mcp for "mcp" apps (ADR-0025 §6).
 //
 // Send returns an Answer when the app answered with a JSON-RPC response to
 // this call, whatever the response says. Otherwise it returns a
-// *domain.UnreachableError, a *domain.BadResponseError, or an error wrapping
-// domain.ErrURLNotAllowed. Any error once ctx has ended counts as a timeout
-// or an interruption, and any other error is a bug in the hub.
+// *domain.UnreachableError, a *domain.BadResponseError, an error wrapping
+// domain.ErrURLNotAllowed, or one wrapping domain.ErrNotServing for an app
+// the caller may not call, such as a stdio MCP server the hub's MCP config
+// doesn't declare; nothing was sent then. Any error once ctx has ended
+// counts as a timeout or an interruption, and any other error is a bug in
+// the hub.
 //
 // The adapter checks the protocol; Calls checks the contract.
 type Caller interface {
@@ -41,6 +45,7 @@ var errActionTimeout = errors.New("the action's timeout passed")
 // concurrent use.
 type Calls struct {
 	store     Store
+	feed      *Feed
 	callers   map[domain.TransportKind]Caller
 	now       func() time.Time
 	random    io.Reader
@@ -50,11 +55,15 @@ type Calls struct {
 }
 
 // NewCalls returns Calls on store, sending through one caller per transport
-// kind. now and random are as for NewAccess. log gets one line for each
-// attempt that isn't ok, never with a body.
-func NewCalls(store Store, callers map[domain.TransportKind]Caller, now func() time.Time, random io.Reader, log *slog.Logger) *Calls {
+// kind. feed gets TopicTokens when a call is a paired MCP app's token's use.
+// now and random are as for NewAccess. log gets one line for each attempt
+// that isn't ok, never with a body.
+func NewCalls(store Store, feed *Feed, callers map[domain.TransportKind]Caller, now func() time.Time, random io.Reader,
+	log *slog.Logger,
+) *Calls {
 	return &Calls{
 		store:     store,
+		feed:      feed,
 		callers:   maps.Clone(callers),
 		now:       now,
 		random:    random,
@@ -112,7 +121,7 @@ func (c *Calls) Call(ctx context.Context, who domain.Principal, req domain.CallR
 		return domain.CallRecord{}, err
 	}
 	// The app may have run the action even if ctx ended, so record anyway.
-	if err := c.record(context.WithoutCancel(ctx), rec); err != nil {
+	if err := c.record(context.WithoutCancel(ctx), rec, t.manifest.Transport); err != nil {
 		if !rec.Outcome.Attempted() {
 			err = notSent(err)
 		}
@@ -190,7 +199,7 @@ func (c *Calls) target(ctx context.Context, app domain.AppID, pinned domain.Vers
 		if err != nil {
 			return err
 		}
-		t.serving = domain.CanReceiveCalls(tokens, now)
+		t.serving = domain.CanReceiveCalls(t.manifest.Transport, tokens, now)
 		return nil
 	})
 	return t, err
@@ -301,6 +310,8 @@ func failed(callCtx context.Context, err error, rec *domain.CallRecord) error {
 		}
 	case errors.Is(err, domain.ErrURLNotAllowed):
 		refuse(rec, domain.RefusedURLNotAllowed)
+	case errors.Is(err, domain.ErrNotServing):
+		refuse(rec, domain.RefusedNotServing)
 	case errors.As(err, &unreachable):
 		rec.Outcome, rec.HTTPStatus = domain.CallUnreachable, unreachable.HTTPStatus
 	case errors.As(err, &bad):
@@ -318,33 +329,52 @@ func failed(callCtx context.Context, err error, rec *domain.CallRecord) error {
 // retention, and marks the app as seen when it answered, or unreached at
 // the attempt's start when it didn't reach the app (ADR-0013 §5). It reads
 // the app again, and moves each time only forward, so it never undoes a
-// publish or a heartbeat made during the call.
-func (c *Calls) record(ctx context.Context, rec domain.CallRecord) error {
+// publish or a heartbeat made during the call. An attempt sent to a paired
+// MCP app, which to says, is also its serving token's use (ADR-0025 §7).
+func (c *Calls) record(ctx context.Context, rec domain.CallRecord, to domain.Transport) error {
 	now := c.now()
-	return c.store.Update(ctx, func(tx Tx) error {
+	used := false
+	err := c.store.Update(ctx, func(tx Tx) error {
+		used = false
 		if err := tx.AddCallRecord(ctx, rec); err != nil {
 			return err
 		}
 		if err := tx.DeleteCallRecords(ctx, now.Add(-domain.CallRetention), pruneLimit); err != nil {
 			return err
 		}
-		if !rec.Outcome.Answered() && !rec.Outcome.Unreached() {
-			return nil
+		if rec.Outcome.Attempted() {
+			var err error
+			if used, err = useServeTokens(ctx, tx, rec.App, to, now); err != nil {
+				return err
+			}
 		}
-		app, err := tx.App(ctx, rec.App)
-		if err != nil {
-			return err
-		}
-		switch {
-		case rec.Outcome.Answered() && now.After(app.LastSeen):
-			app.LastSeen = now
-		case rec.Outcome.Unreached() && rec.StartedAt.After(app.UnreachedAt):
-			app.UnreachedAt = rec.StartedAt
-		default:
-			return nil
-		}
-		return tx.PutApp(ctx, app)
+		return markSeen(ctx, tx, rec, now)
 	})
+	if err == nil && used {
+		c.feed.Publish(TopicTokens)
+	}
+	return err
+}
+
+// markSeen moves the app's LastSeen when the attempt was answered, or its
+// UnreachedAt when it didn't reach the app, each only forward.
+func markSeen(ctx context.Context, tx Tx, rec domain.CallRecord, now time.Time) error {
+	if !rec.Outcome.Answered() && !rec.Outcome.Unreached() {
+		return nil
+	}
+	app, err := tx.App(ctx, rec.App)
+	if err != nil {
+		return err
+	}
+	switch {
+	case rec.Outcome.Answered() && now.After(app.LastSeen):
+		app.LastSeen = now
+	case rec.Outcome.Unreached() && rec.StartedAt.After(app.UnreachedAt):
+		app.UnreachedAt = rec.StartedAt
+	default:
+		return nil
+	}
+	return tx.PutApp(ctx, app)
 }
 
 // contracts keeps compiled contracts by digest. A digest names one document

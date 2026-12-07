@@ -176,6 +176,8 @@ It doesn't revoke or unpublish anything. The fix is a new version in `koopla.jso
 
 README §8 gains the exchange, the TypeScript types are regenerated, and the `httpapi` tests check the pairing bodies and the authentication problems against the schema.
 
+> [ADR-0025 §7](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#7-pairing-an-mcp-server) makes `PairingRequest` one of two forms: this one, with a `manifest`, or the `mcp` form, `{ "code", "mcp": { "app", "url" } }`, for which the hub lists an MCP server's tools and builds the manifest. `koopla pair --mcp <url>` sends it.
+
 ### 5. `.env.local`
 
 `.env.local` sits in the app root, beside `koopla.json`. `pair` writes:
@@ -290,6 +292,7 @@ Before the exchange, `pair` asks git in the app root, through `ctx.exec`:
 - **Reused codes:** `E-HUB-UNREACHABLE`, which gains `details.source`. `E-MANIFEST-INVALID` covers the hub's `manifest_invalid` too, with its problems unchanged. Also `E-MANIFEST-YAML`, `E-BAD-ARGUMENT` and `E-NEEDS-ANSWER`.
 - **`hub/errors.ts` maps every problem** the client can meet, so BORG-402 adds its own there.
 - Each new code gets its catalogue row, its class and its snapshots in the build PR (ADR-0006 §5).
+- **[ADR-0025 §7](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#7-pairing-an-mcp-server) adds `mcp`** (`tools`, `skipped`, `relaxed`) to `PairResult` for `pair --mcp`, where `env_file` and `gitignore` are `null`, and the errors `E-MCP-UNREACHABLE` and `E-APP-MANAGED`.
 
 ### 9. Tests
 

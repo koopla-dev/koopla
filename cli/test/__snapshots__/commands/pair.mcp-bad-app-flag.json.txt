@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--app Mailer isn't an app id",
+    "why": "Use lowercase letters, digits and hyphens, starting with a letter.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--app"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

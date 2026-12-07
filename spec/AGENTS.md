@@ -1,6 +1,6 @@
 # spec/: guide for coding agents
 
-The Koopla contract: the manifest, call, event and rule JSON Schemas, the specification, the shared conformance fixtures, and the checker, call signatures, rule maps, compatibility checker and runner every implementation uses. It is one Go package tree (`github.com/koopla-dev/koopla/spec/...`) and one npm package (`@koopla/spec`) over the same files. Apache-2.0.
+The Koopla contract: the manifest, call, event and rule JSON Schemas, the specification, the shared conformance fixtures, and the checker, call signatures, rule maps, compatibility checker, MCP tool translation and runner every implementation uses. It is one Go package tree (`github.com/koopla-dev/koopla/spec/...`) and one npm package (`@koopla/spec`) over the same files. Apache-2.0.
 
 Read before changing anything here:
 
@@ -9,6 +9,7 @@ Read before changing anything here:
 - [ADR-0003](../docs/adr/0003-spec-layout-versioning-and-consumption.md): layout, versioning, and how packages read the spec
 - [ADR-0004](../docs/adr/0004-conformance-fixtures-checker-and-runner.md): error codes and locations, the checker and the runner
 - [ADR-0020](../docs/adr/0020-compatibility-checker-findings-and-rule-use.md): the compatibility checker, its findings and the compat fixtures
+- [ADR-0025](../docs/adr/0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md): MCP servers as apps, and how their tools become actions
 
 ## Commands
 
@@ -35,6 +36,7 @@ make check                                # before you push
 - Call signatures (`callsig/`, `@koopla/spec/callsig`) are Standard Webhooks `v2a`, with each language's own Ed25519: Go's `crypto/ed25519`, and Web Crypto in TypeScript so edge runtimes can verify ([ADR-0009 §8](../docs/adr/0009-hub-calls-to-apps.md#8-signed-calls-borg-444)). The hub signs with it and the SDK verifies with it. `standardwebhooks` is a dev dependency only, for the test that checks every signature fixture with the official library.
 - Rule maps (`mapping/`) are JSONata, compiled, applied and checked against manifests with [gnata](https://github.com/RecoLabs/gnata) ([ADR-0010 §4](../docs/adr/0010-events-and-rules.md#4-maps-jsonata-through-gnata)). Only `mapping/` imports gnata (depguard). It is Go only until a TypeScript reader needs maps, and the `mappings/` fixtures test it through the runner's `Mapping`. The parts of the check that read a manifest's schemas are `CheckedManifest.Lookup`, `Samples` and `CheckShape` in `validate/`.
 - The compatibility checker (`compat/`) compares two versions of a manifest and finds the rules that use each change ([ADR-0020](../docs/adr/0020-compatibility-checker-findings-and-rule-use.md)). It is Go only and pure: it imports `validate`, `mapping` and `internal/jsonpointer`, reads what a map reads through `Mapping.Reads`, and only `conformance/` imports it in `spec/`. The hub reaches it, and `koopla pair` and `koopla test` reach it through the hub. The TypeScript runner checks only the form of the `compat/` fixtures.
+- MCP tool lists become actions and schemas in `mcptools/`, by README §7's "MCP servers" ([ADR-0025 §3](../docs/adr/0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#3-tools-become-actions-specmcptools-spec-7)). It is Go only and pure: it imports `validate` and `internal/jsonpointer`, walks schemas with `validate.WalkSchema`, and checks what it builds with `validate.Manifest`, so the hub never publishes a manifest its checker refuses. It reads tools, not the protocol: only the hub's `transport/mcp` imports an MCP SDK (depguard). Only `conformance/` imports it in `spec/`, and the hub reaches it through `domain`. The `mcp/` fixtures test it through the runner's `MCP`; the TypeScript runner checks only their form.
 - The runner (`conformance/`, `@koopla/spec/conformance`) is test support. Production code imports the checker; only tests import the runner (depguard, ESLint).
 
 ## Changing the contract

@@ -290,6 +290,9 @@ type env struct {
 	// its SQLite file, for tests that change it as an outsider would.
 	store *sqlite.Store
 	path  string
+	// servers are the MCP servers behind the API's MCP, which declares
+	// mailer-local as a stdio server.
+	servers *fakeServers
 }
 
 func newEnv(t *testing.T) *env {
@@ -327,6 +330,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	monitor.Check(t.Context())
 	rulesStore := &hookStore{Store: store}
 	activity := core.NewActivity(store, feed, log)
+	servers := newFakeServers("mailer-local")
 	handler := httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, c.Now, streamRandom(1), core.Hooks{}),
 		Access:    access,
@@ -338,6 +342,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		EventLog:  core.NewEventLog(store, c.Now),
 		Audit:     core.NewAudit(store, feed, c.Now, streamRandom(3)),
 		Replays:   core.NewReplays(store, c.Now, streamRandom(4), feed, func() {}, activity.Changed),
+		MCP:       core.NewMCP(access, servers),
 		Now:       c.Now,
 		Feed:      feed,
 		Monitor:   monitor,
@@ -348,7 +353,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	})
 	return &env{
 		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor, activity: activity,
-		rulesStore: rulesStore, store: store, path: path,
+		rulesStore: rulesStore, store: store, path: path, servers: servers,
 	}
 }
 

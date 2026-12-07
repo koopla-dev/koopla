@@ -1,0 +1,119 @@
+{
+  "description": "readOnlyHint or idempotentHint makes the action idempotent, and other hints don't; the description is the tool's description, else its title, else its annotations' title, and left out when there is none (§7).",
+  "tools": [
+    {
+      "name": "read_note",
+      "description": "Read a note",
+      "inputSchema": {
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "set_status",
+      "title": "Set status",
+      "inputSchema": {
+        "type": "object"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "delete_note",
+      "description": "Delete a note",
+      "inputSchema": {
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Delete",
+        "destructiveHint": true,
+        "readOnlyHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "archive_note",
+      "inputSchema": {
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Archive a note",
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_notes",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "actions": {
+    "archive_note": {
+      "description": "Archive a note",
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "delete_note": {
+      "description": "Delete a note",
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "list_notes": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "read_note": {
+      "description": "Read a note",
+      "idempotent": true,
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "set_status": {
+      "description": "Set status",
+      "idempotent": true,
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  "skipped": [],
+  "relaxed": []
+}

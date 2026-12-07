@@ -17,7 +17,8 @@ import (
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
-// layout is every folder of the fixture tree (ADR-0004 §3).
+// layout is every folder of the fixture tree (ADR-0004 §3), with the
+// folders inside it. A folder without any holds its cases itself.
 var layout = map[string][]string{
 	"manifests": {"valid", "invalid"},
 	"calls":     {"valid", "invalid"},
@@ -30,6 +31,20 @@ var layout = map[string][]string{
 	"mappings": {"valid", "invalid"},
 	// Signed calls (README §7, ADR-0009 §8).
 	"signatures": {"valid", "invalid"},
+	// Tool lists and what they become (README §7, ADR-0025 §3.6).
+	"mcp": nil,
+}
+
+// dirs are the folders of a kind that hold cases.
+func dirs(kind string) []string {
+	if len(layout[kind]) == 0 {
+		return []string{kind}
+	}
+	out := make([]string, len(layout[kind]))
+	for i, sub := range layout[kind] {
+		out[i] = path.Join(kind, sub)
+	}
+	return out
 }
 
 // listFixtures returns the *.json files of every folder in the layout, by
@@ -54,19 +69,19 @@ func listFixtures(fsys fs.FS) (map[string][]string, error) {
 	}
 
 	for _, kind := range slices.Sorted(maps.Keys(layout)) {
-		subs := layout[kind]
-		entries, err := fs.ReadDir(fsys, kind)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", kind, err))
-			continue
-		}
-		for _, e := range entries {
-			if !e.IsDir() || !slices.Contains(subs, e.Name()) {
-				errs = append(errs, fmt.Errorf("%s: not part of the fixture layout", path.Join(kind, e.Name())))
+		if subs := layout[kind]; len(subs) > 0 {
+			entries, err := fs.ReadDir(fsys, kind)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("%s: %w", kind, err))
+				continue
+			}
+			for _, e := range entries {
+				if !e.IsDir() || !slices.Contains(subs, e.Name()) {
+					errs = append(errs, fmt.Errorf("%s: not part of the fixture layout", path.Join(kind, e.Name())))
+				}
 			}
 		}
-		for _, sub := range subs {
-			dir := path.Join(kind, sub)
+		for _, dir := range dirs(kind) {
 			entries, err := fs.ReadDir(fsys, dir)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", dir, err))

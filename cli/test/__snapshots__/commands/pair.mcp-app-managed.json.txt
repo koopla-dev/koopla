@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-APP-MANAGED",
+    "message": "The hub's MCP config already declares mailer",
+    "why": "The hub runs mailer itself, so only its operator changes it. The code isn't spent.",
+    "try": [
+      {
+        "label": "pair this server under another app id",
+        "command": "koopla pair --mcp https://mailer.acme.internal/mcp --code KPL-7Q4-M2X"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/app-managed",
+    "app": "mailer",
+    "server": "https://mailer.acme.internal/mcp"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

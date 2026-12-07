@@ -37,6 +37,7 @@
     "path": ".gitignore",
     "change": "unchanged"
   },
+  "mcp": null,
   "dashboard": "https://acme.dev/koopla/apps/shop",
   "warnings": [],
   "next": []

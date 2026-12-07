@@ -1,0 +1,8 @@
+{
+  "description": "A server with no tools gives no actions and no schemas (§7).",
+  "tools": [],
+  "actions": {},
+  "schemas": {},
+  "skipped": [],
+  "relaxed": []
+}

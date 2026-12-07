@@ -1,0 +1,10 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/not-serving",
+  "title": "The app may not receive calls",
+  "status": 409,
+  "detail": "The hub doesn't sync an app it may not call: a paired MCP server whose app token was revoked, or a stdio one the hub's MCP config no longer declares. Pair it again, or add it back to the config.",
+  "code": "not_serving"
+}

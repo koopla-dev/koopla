@@ -1,0 +1,25 @@
+--- stdout
+  Pair an MCP server with a hub
+
+ok    Code accepted, single use, now spent
+ok    Published mailer@2.0.0  1 action from 1 tool
+fail  1 rule uses mailer, 1 paused by 2.0.0
+
+ok    mailer is paired with hub.local
+      server      https://mailer.acme.internal/mcp
+      scopes      actions:serve
+      dashboard   http://localhost:7400/apps/mailer
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   App id (from mailer.acme.internal) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error mailer@2.0.0 breaks 1 rule that uses it
+      why: mailer is paired, and the hub paused the rule. Its events are held for up to 72 hours. It resumes when the rule is updated or mailer restores what it uses.
+      - receipt-on-order   shop.order.paid -> mailer.send_receipt
+        - action send_receipt  removed
+      try: change the rule, then: npx koopla rules apply
+      try: or put back what it uses in mailer's tools, on the server
+      code: E-RULES-INCOMPATIBLE  docs: https://koopla.dev/docs/errors/rules-incompatible
+
+[exit 1]

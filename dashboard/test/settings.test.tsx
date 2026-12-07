@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api/errors.js";
 import { queryKeys } from "../src/api/queries.js";
+import { anApp } from "./data.js";
 import { FakeHubApi, problem, token } from "./hub-api.js";
 import { renderDashboard } from "./render.js";
 
@@ -285,6 +286,28 @@ describe("the token table", () => {
     if (!tr) throw new Error(`no row for ${app}`);
     return tr;
   };
+
+  it("labels an MCP server's token (MCP), from the apps the shell loads", async () => {
+    hub.tokens = [token("mailer", { scopes: ["actions:serve"] }, 4), shop];
+    await renderDashboard({
+      path: "/settings/pairing",
+      api: hub.handle,
+      apps: [
+        anApp("mailer", {
+          transport: { kind: "mcp", url: "https://m.example" },
+        }),
+        anApp("shop"),
+      ],
+    });
+    await within(table()).findByText("mailer");
+    expect(within(row("mailer")).getByText("(MCP)").className).toContain(
+      "text-text-muted",
+    );
+    expect(row("mailer").querySelector("[title]")?.getAttribute("title")).toBe(
+      "mailer (MCP)",
+    );
+    expect(within(row("shop")).queryByText("(MCP)")).toBeNull();
+  });
 
   it("lists each token with its app, prefix, scopes and times", async () => {
     await withTokens(invoicer, notes, shop);

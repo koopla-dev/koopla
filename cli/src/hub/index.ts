@@ -9,15 +9,24 @@ export {
 } from "./address.js";
 export type { AddressProblem, ParsedAddress } from "./address.js";
 export { HubClient, TIMEOUTS, unreachableOf } from "./client.js";
-export type { ClientOptions, Exchange, RequestOptions } from "./client.js";
+export type {
+  ClientOptions,
+  Exchange,
+  ManifestPairing,
+  McpPairing,
+  RequestOptions,
+} from "./client.js";
 export { candidateOf, probe, unreachableContext } from "./discover.js";
 export type { Candidate, CandidateRead, Source } from "./discover.js";
 export {
   addressAdvice,
+  AppManagedError,
   badAddress,
   ForbiddenError,
   HubError,
   ManifestRefusedError,
+  mcpArgv,
+  McpUnreachableError,
   NotAHubError,
   PairingCodeExpiredError,
   PairingCodeInvalidError,
@@ -33,4 +42,9 @@ export {
   RulesRefusedError,
   TokenRefusedError,
 } from "./errors.js";
-export type { CommandLine, PairingFacts, ReplayConflict } from "./errors.js";
+export type {
+  CommandLine,
+  McpFacts,
+  PairingFacts,
+  ReplayConflict,
+} from "./errors.js";

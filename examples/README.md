@@ -2,11 +2,12 @@
 
 Two small apps that talk to each other through Koopla, and the quickstart that connects them. When an order is paid in the shop, the invoicer bills the customer. Neither app knows about the other. A rule in the hub connects them.
 
-| Folder                                                       | App                                                                 |
-| ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| [`shop/`](shop/)                                             | A Next.js shop. It publishes `order.paid` when you pay a test order |
-| [`invoicer/`](invoicer/)                                     | An Express server. Its `create_invoice` action creates an invoice   |
-| [`rules/invoice-on-order.yaml`](rules/invoice-on-order.yaml) | The rule: on `shop.order.paid`, call `invoicer.create_invoice`      |
+| Folder                                                       | App                                                                                                 |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| [`shop/`](shop/)                                             | A Next.js shop. It publishes `order.paid` when you pay a test order                                 |
+| [`invoicer/`](invoicer/)                                     | An Express server. Its `create_invoice` action creates an invoice                                   |
+| [`rules/invoice-on-order.yaml`](rules/invoice-on-order.yaml) | The rule: on `shop.order.paid`, call `invoicer.create_invoice`                                      |
+| [`mailer/`](mailer/)                                         | An MCP server. Its `send_receipt` and `send_email` tools become actions. Not part of the quickstart |
 
 Everything in this folder is licensed under [MIT](LICENSE), so you can copy it into your own apps.
 
