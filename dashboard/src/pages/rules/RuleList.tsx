@@ -125,6 +125,11 @@ export interface RuleListProps {
   empty: ReactNode;
   /** An unsaved new rule's row, above the rest (spec §6.5). */
   unsaved: { id: string } | undefined;
+  /**
+   * The order is final: the rules and their traffic have loaded, so
+   * busiest first won't move the selected row again.
+   */
+  ordered: boolean;
 }
 
 /**
@@ -137,6 +142,7 @@ export function RuleList({
   onSelect,
   empty,
   unsaved,
+  ordered,
 }: RuleListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string | undefined>(undefined);
@@ -177,16 +183,18 @@ export function RuleList({
     ),
   });
 
-  // The selected row scrolls into view on first load and when the rule
-  // changes from outside the list, such as a link; focus stays put.
+  // The selected row scrolls into view once the order is final, and when
+  // the rule changes from outside the list, such as a link; focus stays
+  // put. A later reorder from live traffic doesn't scroll the list.
   const shownKey = useRef<string | undefined>(undefined);
   const selectedIndex =
     selectedKey === undefined ? -1 : keys.indexOf(selectedKey);
   useEffect(() => {
-    if (selectedIndex < 0 || shownKey.current === selectedKey) return;
+    if (!ordered || selectedIndex < 0 || shownKey.current === selectedKey)
+      return;
     shownKey.current = selectedKey;
     virtualizer.scrollToIndex(selectedIndex, { align: "auto" });
-  }, [selectedIndex, selectedKey, virtualizer]);
+  }, [ordered, selectedIndex, selectedKey, virtualizer]);
 
   const wantFocus = useRef<string | undefined>(undefined);
   useEffect(() => {

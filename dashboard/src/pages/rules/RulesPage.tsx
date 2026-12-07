@@ -283,6 +283,7 @@ export function RulesPage() {
             items={visible}
             selected={search.new === 1 ? undefined : search.rule}
             onSelect={select}
+            ordered={!rules.isPending && !traffic.isPending}
             unsaved={
               edit?.key === NEW && search.new === 1
                 ? { id: edit.form.id }
