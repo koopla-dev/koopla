@@ -1,7 +1,12 @@
 // A koopla-hub process on a free port and a throwaway database, and the
 // parts of its API the quickstart uses.
 import { join } from "node:path";
-import type { EventDetail, PairingCode, Problem } from "@koopla/spec/types";
+import type {
+  AuditPage,
+  EventDetail,
+  PairingCode,
+  Problem,
+} from "@koopla/spec/types";
 import { Child } from "./child.ts";
 import { childEnv } from "./env.ts";
 import { hubBinary } from "./paths.ts";
@@ -86,6 +91,14 @@ export class Hub {
       "GET",
       `/api/v1/events/${encodeURIComponent(id)}`,
     );
+  }
+
+  /**
+   * GET /api/v1/audit: the newest page of the audit log, oldest last
+   * (ADR-0019 §6).
+   */
+  audit(query = ""): Promise<AuditPage> {
+    return this.api<AuditPage>("GET", `/api/v1/audit${query}`);
   }
 
   /** Calls the API with the operator token, and fails unless it's a 2xx. */
