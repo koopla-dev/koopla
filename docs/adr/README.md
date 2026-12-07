@@ -27,3 +27,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0016](0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md) | koopla pair: finding the hub, the contract check and saving the token                               | Accepted |
 | [0017](0017-koopla-rules-apply-rollback-audit-and-last-ran.md)           | koopla rules apply and rollback: reading rules/, conflicts, the audit record and "last ran"         | Accepted |
 | [0018](0018-example-apps-and-the-end-to-end-test.md)                     | The example apps and the end-to-end test: the workspace, pairing without prompts, `make e2e` and CI | Accepted |
+| [0020](0020-compatibility-checker-findings-and-rule-use.md)              | The compatibility checker: `spec/compat`, findings, what rules use and the compat fixtures          | Accepted |

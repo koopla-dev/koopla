@@ -100,7 +100,7 @@ Each file holds one pair:
 - `before` and `after` are whole manifests, written out in full, and both must be valid. The runner checks them.
 - There is at least one pair for each row of the §6 table, plus one where the change is inside a shared schema reached through `$ref`. Each `description` starts with the row it covers.
 - `after.version` bumps the major version in a breaking pair and the minor version in a safe one, so each pair is also an example of §6 versioning.
-- The label applies to the change as a whole. Findings (which field, which rule uses it, and why) are designed by the compatibility checker, BORG-407. That issue adds them to this format and to the runner.
+- The label applies to the change as a whole. [ADR-0020 §6](0020-compatibility-checker-findings-and-rule-use.md#6-the-fixtures) adds `rules` and `findings` (which field, which rule uses it, and why) to this format and to the runner.
 
 ### 3. Kinds in spec 0.1
 
@@ -234,12 +234,12 @@ A package's test is then `it.each(conformanceCases(subject))("$name", ({ check }
 
 ### 5. Who runs the suite
 
-| Package | Conformance test                            | Subject today                           | Changes to its own code in                                                                                                  |
-| ------- | ------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| spec    | `spec/conformance`, `spec/test/conformance` | the checker                             | (none: this tests the checker itself)                                                                                       |
-| hub     | `hub/internal/conformance`                  | the checker: manifests, calls, payloads | BORG-393 (manifests), BORG-395 (calls, payloads; [ADR-0009 §9](0009-hub-calls-to-apps.md#9-conformance)), BORG-407 (compat) |
-| SDK     | `sdk-js/test/conformance`                   | the checker: manifests, calls, payloads | BORG-398                                                                                                                    |
-| CLI     | `cli/test/conformance`, new                 | the checker: manifests                  | BORG-400 (manifests), BORG-409 (compat, if the CLI compares manifests itself)                                               |
+| Package | Conformance test                            | Subject today                           | Changes to its own code in                                                                                                                                                                                    |
+| ------- | ------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| spec    | `spec/conformance`, `spec/test/conformance` | the checker                             | (none: this tests the checker itself)                                                                                                                                                                         |
+| hub     | `hub/internal/conformance`                  | the checker: manifests, calls, payloads | BORG-393 (manifests), BORG-395 (calls, payloads; [ADR-0009 §9](0009-hub-calls-to-apps.md#9-conformance)), BORG-408 (compat; [ADR-0020 §7](0020-compatibility-checker-findings-and-rule-use.md#7-the-runners)) |
+| SDK     | `sdk-js/test/conformance`                   | the checker: manifests, calls, payloads | BORG-398                                                                                                                                                                                                      |
+| CLI     | `cli/test/conformance`, new                 | the checker: manifests                  | BORG-400 (manifests). Never for compat: `koopla test` asks the hub ([ADR-0020 §1](0020-compatibility-checker-findings-and-rule-use.md#1-one-go-package-speccompat))                                           |
 
 - Until a package has its own code for a kind, its subject for that kind is the checker, so the wiring already runs in CI. When a PR gives a package its own path for a kind, such as the hub's publish endpoint decoding into domain types after the check, it switches that kind's subject in the same PR. Until then, each stand-in is marked with the issue that replaces it, such as `TODO(BORG-393)`, and QA checks for it.
 - `make conformance` runs `./spec/conformance`, `./hub/internal/conformance` and the `conformance` script of every package, now including `@koopla/spec` and `@koopla/cli`. `make test` leaves them out. CI's `conformance` job already runs `make conformance`.
