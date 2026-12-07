@@ -6,6 +6,7 @@ import {
   BadArgumentError,
   count,
   t,
+  type Span,
   type Text,
   type Warning,
 } from "../../kit/index.js";
@@ -160,6 +161,17 @@ export function findingField(finding: CompatFinding): string {
   if (member === undefined)
     return `${kind === "events" ? "event" : "action"} ${name}`;
   return [member, ...finding.path].join(".");
+}
+
+/**
+ * A finding's reason as the hub wrote it, with each "→" as the flowsTo
+ * symbol, so plain mode prints "->" (OUTPUT.md §1): "number → string".
+ */
+export function findingReason(reason: string): (string | Span)[] {
+  return reason
+    .split("→")
+    .flatMap((part, i) => (i === 0 ? [part] : [t.symbol("flowsTo"), part]))
+    .filter((item) => item !== "");
 }
 
 /**

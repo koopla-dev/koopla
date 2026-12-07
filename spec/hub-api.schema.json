@@ -1277,6 +1277,50 @@
           "description": "The rule is paused and stays paused after the apply. Set only when true.",
           "const": true
         },
+        "pausedBy": {
+          "description": "What keeps the rule paused, set with paused: its contract pauses by app, then its manual pause. A contract pause names the app and the version that broke the rule.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["cause"],
+            "additionalProperties": false,
+            "properties": {
+              "cause": {
+                "$ref": "#/$defs/RulePause/properties/cause"
+              },
+              "app": {
+                "type": "string"
+              },
+              "version": {
+                "description": "The app's version that breaks the rule: the pause's broken.",
+                "type": "string"
+              }
+            },
+            "if": {
+              "properties": {
+                "cause": {
+                  "const": "contract"
+                }
+              }
+            },
+            "then": {
+              "required": ["app", "version"]
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": ["app"]
+                  },
+                  {
+                    "required": ["version"]
+                  }
+                ]
+              }
+            }
+          }
+        },
         "resumes": {
           "description": "The apply resumes the rule: it changed, which ends its contract pauses and pins, and no manual pause is left. Set only when true.",
           "const": true
@@ -1304,7 +1348,9 @@
         "lastRanAt": ["queued", "held"],
         "queued": ["lastRanAt"],
         "held": ["lastRanAt"],
-        "problems": ["paused"]
+        "problems": ["paused"],
+        "paused": ["pausedBy"],
+        "pausedBy": ["paused"]
       },
       "allOf": [
         {

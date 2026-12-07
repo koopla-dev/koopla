@@ -15,7 +15,7 @@ import {
   ManifestYamlError,
   type Unreadable,
 } from "../../manifest/index.js";
-import { findingField, findingUse } from "./copy.js";
+import { findingField, findingReason, findingUse } from "./copy.js";
 
 export class ManifestMissingError extends CliError {
   readonly code = "E-MANIFEST-MISSING";
@@ -139,8 +139,8 @@ export class RulesIncompatibleError extends CliError {
       title: `${app}@${version} ${breaks(n, using)}`,
       why:
         n === 1
-          ? `${app} is paired, and the hub paused the rule. Its events wait for up to 72 hours. It resumes when the rule is updated or ${app} restores what it uses.`
-          : `${app} is paired, and the hub paused the rules. Their events wait for up to 72 hours. Each resumes when it is updated or ${app} restores what it uses.`,
+          ? `${app} is paired, and the hub paused the rule. Its events are held for up to 72 hours. It resumes when the rule is updated or ${app} restores what it uses.`
+          : `${app} is paired, and the hub paused the rules. Their events are held for up to 72 hours. Each resumes when it is updated or ${app} restores what it uses.`,
       groups: paused.map((rule): ListGroup => ({
         title: [
           t.subject(rule.rule),
@@ -155,7 +155,7 @@ export class RulesIncompatibleError extends CliError {
           const use = findingUse(finding, rule.rule);
           return [
             findingField(finding).padEnd(width),
-            finding.reason,
+            ...findingReason(finding.reason),
             ...(use === undefined ? [] : [t.detail(use)]),
           ];
         }),

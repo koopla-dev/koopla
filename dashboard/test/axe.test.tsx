@@ -243,7 +243,7 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
       hub.events = [...hub.events, paused];
       hub.details.set(paused.id, detailOf(paused));
       await events(hub, `/events?status=paused&event=${paused.id}`);
-      await screen.findByText("queued · rule paused");
+      await screen.findByText("rule paused · held");
       expect(await violations()).toEqual([]);
     });
 

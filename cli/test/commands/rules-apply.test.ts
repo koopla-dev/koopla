@@ -324,7 +324,7 @@ describe("koopla rules apply: paused and pinned rules (§2.6, ADR-0022 §8)", ()
   const staying = (
     rules: readonly Doc[],
   ): NonNullable<RulesHubOptions["holds"]> => ({
-    "ship-on-paid": { contract: true, problems: failing(rules) },
+    "ship-on-paid": { contract: { shop: "2.4.1" }, problems: failing(rules) },
     "slack-on-paid": { manual: true, pins: { slack: "1.2.0" } },
   });
 
@@ -346,7 +346,7 @@ describe("koopla rules apply: paused and pinned rules (§2.6, ADR-0022 §8)", ()
       hub: {
         ...BOARD,
         holds: {
-          "invoice-on-order": { contract: true },
+          "invoice-on-order": { contract: { invoicer: "2.0.0" } },
           "notes-to-crm": { manual: true },
         },
         activity: {
@@ -362,7 +362,7 @@ describe("koopla rules apply: paused and pinned rules (§2.6, ADR-0022 §8)", ()
     await state("paused-removed", {
       hub: {
         ...BOARD,
-        holds: { "old-weekly-digest": { contract: true } },
+        holds: { "old-weekly-digest": { contract: { mailer: "3.0.0" } } },
         activity: {
           ...BOARD.activity,
           "old-weekly-digest": { lastRanAt: daysAgo(1), held: 3 },

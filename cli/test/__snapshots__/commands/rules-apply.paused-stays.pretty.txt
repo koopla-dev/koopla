@@ -8,9 +8,9 @@
   {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines{/}
   {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3{/} → {d}5{/}
   {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran 41 days ago{/}
-  {y}!{/} {w}ship-on-paid{/}         {d}stays paused · 4 events held{/}
+  {y}!{/} {w}ship-on-paid{/}         {d}stays paused by shop@2.4.1 · 4 events held{/}
     {d}·{/} /map/order  reads id, which order.paid doesn't declare
-  {y}!{/} {w}slack-on-paid{/}        {d}stays paused · pinned to slack@1.2.0{/}
+  {y}!{/} {w}slack-on-paid{/}        {d}stays paused by hand · pinned to slack@1.2.0{/}
 
   {d}1 to add · 2 to change · 1 to remove · 2 stay paused · 8 unchanged{/}
 
@@ -21,8 +21,8 @@
   {g}✓{/} invoice-on-order     {d}updated · the next event uses the new mapping{/}
   {g}✓{/} notes-to-crm         {d}updated{/}
   {g}✓{/} old-weekly-digest    {d}removed · no queued calls{/}
-  {y}!{/} ship-on-paid         {d}still paused · 4 events held{/}
-  {y}!{/} slack-on-paid        {d}still paused{/}
+  {y}!{/} ship-on-paid         {d}still paused by shop@2.4.1 · 4 events held{/}
+  {y}!{/} slack-on-paid        {d}still paused by hand{/}
 
 {d}Logged in the audit log as{/} {w}the operator{/}{d} · undo with{/} {g}npx koopla rules rollback{/}
 

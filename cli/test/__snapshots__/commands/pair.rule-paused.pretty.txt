@@ -14,8 +14,8 @@
     {d}dashboard{/}   {b}http://localhost:7400/apps/shop{/}
 
   {r}✕{/} {w}shop@2.4.1 breaks 1 rule that uses it{/}
-    {d}shop is paired, and the hub paused the rule. Its events wait for up to 72{/}
-    {d}hours. It resumes when the rule is updated or shop restores what it uses.{/}
+    {d}shop is paired, and the hub paused the rule. Its events are held for up to{/}
+    {d}72 hours. It resumes when the rule is updated or shop restores what it uses.{/}
 
     {w}invoice-on-order{/}   {d}shop.order.paid{/} → {d}invoicer.create_invoice{/}
     {d}·{/} payload.customer.billing  removed{d} · read by map.billTo{/}

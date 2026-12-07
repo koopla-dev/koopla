@@ -290,7 +290,7 @@ async function session(ctx: Context<Flags>) {
   };
 
   // 9. A paused rule fails the run, after everything above has printed:
-  // its events wait for someone to fix it (ADR-0022 §9).
+  // its events are held until someone fixes it (ADR-0022 §9).
   const { commands } = await import("../index.js");
   const registered = (name: string): boolean =>
     commands.some((c) => c.path.join(" ") === name);

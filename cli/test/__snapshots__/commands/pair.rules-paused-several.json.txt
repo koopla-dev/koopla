@@ -143,7 +143,7 @@
   "error": {
     "code": "E-RULES-INCOMPATIBLE",
     "message": "shop@2.4.1 breaks 3 of the 5 rules that use it",
-    "why": "shop is paired, and the hub paused the rules. Their events wait for up to 72 hours. Each resumes when it is updated or shop restores what it uses.",
+    "why": "shop is paired, and the hub paused the rules. Their events are held for up to 72 hours. Each resumes when it is updated or shop restores what it uses.",
     "try": [
       {
         "label": "change them, then",

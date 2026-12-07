@@ -112,13 +112,14 @@ const UNMATCHED: Pill = {
 };
 
 /**
- * A delivery held while its rule is paused. It queues, and runs when the
- * rule resumes: never the board's "skipped" (ADR-0022 §6, §10).
+ * A delivery held while its rule is paused. It runs when the rule resumes:
+ * never the board's "skipped", and not "queued", which is the offline
+ * queue's word (ADR-0022 §6, §10).
  */
 const PAUSED: Pill = {
   glyph: "❚❚",
   text: "paused",
-  spoken: "queued, rule paused",
+  spoken: "paused, held until the rule resumes",
   tone: "paused",
 };
 
@@ -335,7 +336,7 @@ export function stepSub(
     case "queued":
       return "target offline · queued";
     case "paused":
-      return "queued · rule paused";
+      return "rule paused · held";
     case "retrying": {
       if (d.state === "sending")
         return `sending · attempt ${String(d.attempts)} of ${of}`;

@@ -404,12 +404,16 @@ func (r *Rules) plan(ctx context.Context, req domain.RuleSetRequest) (plan, erro
 		switch p.Change {
 		case domain.RuleUnchanged:
 			out.Rules[i].Paused = state.Paused()
+			out.Rules[i].PausedBy = state.Pauses
 			for _, pin := range state.Pins {
 				out.Rules[i].Pinned = append(out.Rules[i].Pinned, pin.App)
 			}
 		case domain.RuleChanged:
 			out.Rules[i].Paused = manual
 			out.Rules[i].Resumes = state.Paused() && !manual
+			if manual {
+				out.Rules[i].PausedBy = slices.DeleteFunc(slices.Clone(state.Pauses), func(q domain.RulePause) bool { return q.Cause != domain.PauseManual })
+			}
 		case domain.RuleAdded, domain.RuleRemoved:
 		}
 	}

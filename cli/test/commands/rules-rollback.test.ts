@@ -86,6 +86,19 @@ describe("koopla rules rollback", () => {
     expect(host.execs).toEqual([]);
   });
 
+  it("rollback-drops-held: removing a paused rule drops its held events", async () => {
+    await state("rollback-drops-held", {
+      hub: {
+        ...BOARD,
+        holds: { "notify-on-refund": { contract: { mailer: "3.0.0" } } },
+        activity: {
+          ...BOARD.activity,
+          "notify-on-refund": { lastRanAt: minutesAgo(3), held: 2 },
+        },
+      },
+    });
+  });
+
   it("rollback-no: nothing rolled back", async () => {
     await state("rollback-no", {
       answers: ["n\r"],

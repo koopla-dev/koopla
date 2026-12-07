@@ -2,11 +2,11 @@
   {w}Plan {/}{d}for hub.local · main@4f2a91c{/}
 
   {y}~{/} {w}invoice-on-order{/}    {d}adds map.lines · resumes with 12 held events{/}
-  {y}!{/} {w}ship-on-paid{/}        {d}stays paused · 4 events held{/}
+  {y}!{/} {w}ship-on-paid{/}        {d}stays paused by shop@2.4.1 · 4 events held{/}
     {d}·{/} /map/order  reads id, which order.paid doesn't declare
     {d}·{/} /map/total  total is a string, and create_shipment wants a number, so this
       wraps
-  {y}!{/} {w}slack-on-paid{/}       {d}stays paused{/}
+  {y}!{/} {w}slack-on-paid{/}       {d}stays paused by hand · pinned to slack@1.2.0{/}
 
   {d}1 to change · 2 stay paused · 8 unchanged{/}
 

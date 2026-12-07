@@ -454,13 +454,22 @@ export function showApplied(
   rollback: { readonly to: string | undefined } | undefined,
   hub: string,
 ): void {
+  // Removing a paused rule drops what it held: the plan said so and the
+  // user agreed, so the line still reads done (§2.1).
+  const dropped = applied.plan.rules
+    .filter((r) => r.change === "removed")
+    .reduce((sum, r) => sum + (r.held ?? 0), 0);
   ui.line(
     "done",
     [
       rollback === undefined ? "Applied in " : "Rolled back in ",
       t.subject(duration(applied.took)),
     ],
-    ["no events dropped"],
+    [
+      dropped === 0
+        ? "no events dropped"
+        : `${count(dropped, "held event")} dropped`,
+    ],
     { separated: true },
   );
   ui.section(
@@ -524,6 +533,9 @@ export function rulesJson(
       ...(planned.queued === undefined ? {} : { queued: planned.queued }),
       ...(planned.held === undefined ? {} : { held: planned.held }),
       ...(planned.paused === undefined ? {} : { paused: planned.paused }),
+      ...(planned.pausedBy === undefined
+        ? {}
+        : { paused_by: planned.pausedBy.map((p) => ({ ...p })) }),
       ...(planned.resumes === undefined ? {} : { resumes: planned.resumes }),
       ...(planned.pinned === undefined ? {} : { pinned: [...planned.pinned] }),
       ...(planned.problems === undefined

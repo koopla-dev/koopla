@@ -16,14 +16,14 @@ Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`.
 
 Mono 11.5px, padding `3 8`, radius `6`, 1px border, one line. The glyph is `aria-hidden`. The row's accessible name carries the spoken words.
 
-| Status      | Pill                                        | Spoken                     | Text             | Border                          |
-| ----------- | ------------------------------------------- | -------------------------- | ---------------- | ------------------------------- |
-| `delivered` | "✓ 38 ms"                                   | "delivered in 38 ms"       | `accent.fg`      | `accent.fg` at `opacity.40`     |
-| `retrying`  | "↻ retrying 2/5"                            | "retrying, attempt 2 of 5" | `text.secondary` | `border.hover`                  |
-| `pending`   | "◌ sending", or "◌ queued" (target offline) | "sending" / "queued"       | `text.muted`     | `border.control`                |
-| `paused`    | "❚❚ paused"                                 | "queued, rule paused"      | `text.muted`     | `border.hover`                  |
-| `unmatched` | "– no rule"                                 | "no rule matched"          | `text.subtle`    | `border.control`                |
-| `failed`    | "✕ failed"                                  | "failed"                   | `status.danger`  | `status.danger` at `opacity.66` |
+| Status      | Pill                                        | Spoken                                | Text             | Border                          |
+| ----------- | ------------------------------------------- | ------------------------------------- | ---------------- | ------------------------------- |
+| `delivered` | "✓ 38 ms"                                   | "delivered in 38 ms"                  | `accent.fg`      | `accent.fg` at `opacity.40`     |
+| `retrying`  | "↻ retrying 2/5"                            | "retrying, attempt 2 of 5"            | `text.secondary` | `border.hover`                  |
+| `pending`   | "◌ sending", or "◌ queued" (target offline) | "sending" / "queued"                  | `text.muted`     | `border.control`                |
+| `paused`    | "❚❚ paused"                                 | "paused, held until the rule resumes" | `text.muted`     | `border.hover`                  |
+| `unmatched` | "– no rule"                                 | "no rule matched"                     | `text.subtle`    | `border.control`                |
+| `failed`    | "✕ failed"                                  | "failed"                              | `status.danger`  | `status.danger` at `opacity.66` |
 
 - **Duration** is the slowest delivery's `last.durationMs`, which is how long the event took to land everywhere: "38 ms", "1.2 s" from 1,000 ms, "12 s" from 10 s.
 - **"2/5"** comes from the first retrying delivery in rule order. It's the attempt being made or waited for (`attempts + 1` while `pending`, `attempts` while `sending`), out of `maxAttempts`.
@@ -230,7 +230,7 @@ Its order follows the board, with the parts it doesn't draw added below the payl
    | delivered on a later try     | "200 OK in 38 ms · attempt 3 of 5"                                                                               |
    | sending                      | "sending · attempt 1 of 5"                                                                                       |
    | queued                       | "target offline · queued"                                                                                        |
-   | paused (ADR-0022)            | "queued · rule paused"                                                                                           |
+   | paused (ADR-0022)            | "rule paused · held"                                                                                             |
    | retrying                     | "{last attempt} · retry 2 of 5 at 19:04:02". When the app is offline, "target offline" replaces "{last attempt}" |
    | failed: `not_retryable`      | "{last attempt} · attempt 1 of 5"                                                                                |
    | failed: `attempts_exhausted` | "{last attempt} · gave up after 5 of 5"                                                                          |
@@ -356,7 +356,7 @@ Its order follows the board, with the parts it doesn't draw added below the payl
 
 ## 10. Deviations from the artboards (the PR names these)
 
-1. Hidden in P1: "Replay now", Replay and "View contract". The board's "skipped · rule paused" reads "queued · rule paused", with a "❚❚ paused" pill and a Paused chip, because the hub holds the call and runs it when the rule resumes (ADR-0022).
+1. Hidden in P1: "Replay now", Replay and "View contract". The board's "skipped · rule paused" reads "rule paused · held", with a "❚❚ paused" pill and a Paused chip, because the hub holds the call and runs it when the rule resumes (ADR-0022).
 2. The status chips are toggles, and `problems` is Retrying and Failed pressed together.
 3. A filter row for app and rule, set from the detail, the deep link and the Apps page. The Apps page's app panel gains "See its events →".
 4. A new-events button, for paused and scrolled-down lists.

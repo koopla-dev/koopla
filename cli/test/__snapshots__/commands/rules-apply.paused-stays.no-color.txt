@@ -8,9 +8,9 @@ warn  Every mapping matches, except in 1 paused rule, 8 apps checked
   edit  invoice-on-order     adds map.lines
   edit  notes-to-crm         retry.attempts 3 -> 5
   del   old-weekly-digest    no longer in rules/, last ran 41 days ago
-  warn  ship-on-paid         stays paused, 4 events held
+  warn  ship-on-paid         stays paused by shop@2.4.1, 4 events held
         - /map/order  reads id, which order.paid doesn't declare
-  warn  slack-on-paid        stays paused, pinned to slack@1.2.0
+  warn  slack-on-paid        stays paused by hand, pinned to slack@1.2.0
 
   1 to add, 2 to change, 1 to remove, 2 stay paused, 8 unchanged
 
@@ -20,8 +20,8 @@ ok    Applied in 0.3s, no events dropped
   ok    invoice-on-order     updated, the next event uses the new mapping
   ok    notes-to-crm         updated
   ok    old-weekly-digest    removed, no queued calls
-  warn  ship-on-paid         still paused, 4 events held
-  warn  slack-on-paid        still paused
+  warn  ship-on-paid         still paused by shop@2.4.1, 4 events held
+  warn  slack-on-paid        still paused by hand
 
 Logged in the audit log as the operator, undo with npx koopla rules rollback
 --- stderr

@@ -128,10 +128,19 @@ type plannedRuleBody struct {
 	Held      *int            `json:"held,omitempty"`
 	// Paused, Resumes and Pinned are sent only when set (ADR-0022 §8).
 	// Problems replace the check for an unchanged paused rule that fails it.
-	Paused   bool          `json:"paused,omitempty"`
-	Resumes  bool          `json:"resumes,omitempty"`
-	Pinned   []string      `json:"pinned,omitempty"`
-	Problems []problemItem `json:"problems,omitempty"`
+	Paused   bool           `json:"paused,omitempty"`
+	PausedBy []pausedByBody `json:"pausedBy,omitempty"`
+	Resumes  bool           `json:"resumes,omitempty"`
+	Pinned   []string       `json:"pinned,omitempty"`
+	Problems []problemItem  `json:"problems,omitempty"`
+}
+
+// pausedByBody is one pause that keeps a planned rule paused: a contract
+// one names the app and the version that broke the rule.
+type pausedByBody struct {
+	Cause   string `json:"cause"`
+	App     string `json:"app,omitempty"`
+	Version string `json:"version,omitempty"`
 }
 
 type ruleSetBody struct {
@@ -159,6 +168,13 @@ func rulePlan(p domain.RulePlan, applied bool) rulePlanBody {
 	}
 	for _, r := range p.Rules {
 		body := plannedRuleBody{Rule: string(r.ID), Change: string(r.Change), Paused: r.Paused, Resumes: r.Resumes}
+		for _, p := range r.PausedBy {
+			by := pausedByBody{Cause: string(p.Cause)}
+			if p.Cause == domain.PauseContract {
+				by.App, by.Version = string(p.App), p.Broken.String()
+			}
+			body.PausedBy = append(body.PausedBy, by)
+		}
 		switch {
 		case len(r.Problems) > 0:
 			body.Problems = problemItems(r.Problems)

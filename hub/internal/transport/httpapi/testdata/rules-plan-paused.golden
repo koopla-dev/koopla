@@ -11,6 +11,13 @@ Content-Type: application/json
       "queued": 0,
       "held": 0,
       "paused": true,
+      "pausedBy": [
+        {
+          "cause": "contract",
+          "app": "invoicer",
+          "version": "2.0.0"
+        }
+      ],
       "problems": [
         {
           "code": "field_not_found",

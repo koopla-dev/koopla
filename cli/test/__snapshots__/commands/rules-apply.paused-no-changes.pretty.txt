@@ -4,9 +4,9 @@
 
 {g}✓{/} No changes{d} · hub.local already runs these 13 rules{/}
 
-  {y}!{/} {w}ship-on-paid{/}     {d}stays paused · 4 events held{/}
+  {y}!{/} {w}ship-on-paid{/}     {d}stays paused by shop@2.4.1 · 4 events held{/}
     {d}·{/} /map/order  reads id, which order.paid doesn't declare
-  {y}!{/} {w}slack-on-paid{/}    {d}stays paused · pinned to slack@1.2.0{/}
+  {y}!{/} {w}slack-on-paid{/}    {d}stays paused by hand · pinned to slack@1.2.0{/}
 
 {d}Docs koopla.dev/docs/cli/rules-apply · add --json for machine-readable output{/}
 

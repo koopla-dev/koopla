@@ -202,7 +202,7 @@ func TestChangedRuleRunsItsNewMap(t *testing.T) {
 	id := h.publishOrderPaid(t).ID
 
 	plan := h.apply(t, noCurrencyRule)
-	if r := plan.Rules[0]; r.Change != domain.RuleChanged || !r.Resumes || r.Paused || r.Activity == nil || r.Activity.Held != 1 {
+	if r := plan.Rules[0]; r.Change != domain.RuleChanged || !r.Resumes || r.Paused || r.PausedBy != nil || r.Activity == nil || r.Activity.Held != 1 {
 		t.Errorf("planned = %+v, want changed, resuming, with 1 held", r)
 	}
 	if s := h.state(t, "invoice-on-order"); s.Paused() {
@@ -220,6 +220,26 @@ func TestChangedRuleRunsItsNewMap(t *testing.T) {
 	want := []domain.AuditAction{domain.AuditRulePaused, domain.AuditRuleResumed}
 	if diff := cmp.Diff(want, h.ruleActions(t)); diff != "" {
 		t.Errorf("audit (-want +got):\n%s", diff)
+	}
+}
+
+// TestChangedRuleStaysPausedByHand: a change ends a rule's contract pauses
+// but not its manual one, so the plan names only that one.
+func TestChangedRuleStaysPausedByHand(t *testing.T) {
+	t.Parallel()
+	h := pausedHub(t, quickstartRule)
+	if _, err := h.rules.Pause(t.Context(), h.operator, "invoice-on-order"); err != nil {
+		t.Fatalf("Pause: %v", err)
+	}
+	r := h.apply(t, noCurrencyRule).Rules[0]
+	if r.Change != domain.RuleChanged || !r.Paused || r.Resumes {
+		t.Errorf("planned = %+v, want changed, staying paused", r)
+	}
+	if len(r.PausedBy) != 1 || r.PausedBy[0].Cause != domain.PauseManual {
+		t.Errorf("paused by %+v, want only the manual pause", r.PausedBy)
+	}
+	if s := h.state(t, "invoice-on-order"); len(s.Pauses) != 1 || s.Pauses[0].Cause != domain.PauseManual {
+		t.Errorf("after the apply: %+v, want only the manual pause", s.Pauses)
 	}
 }
 
@@ -420,6 +440,9 @@ func TestApplyWithAPausedRule(t *testing.T) {
 	if row.Change != domain.RuleUnchanged || !row.Paused || row.Resumes || len(row.Problems) == 0 ||
 		row.Check.From.App != "" {
 		t.Errorf("planned = %+v, want unchanged, staying paused, with problems and no check", row)
+	}
+	if len(row.PausedBy) != 1 || row.PausedBy[0].Cause != domain.PauseContract || row.PausedBy[0].App != "invoicer" || row.PausedBy[0].Broken.String() != "2.0.0" {
+		t.Errorf("paused by %+v, want the contract pause at invoicer@2.0.0", row.PausedBy)
 	}
 
 	// A running rule fails its check only if its contract changed under

@@ -12,7 +12,7 @@ ok    Every mapping matches, 8 apps checked
   1 to add, 2 to change, 1 to remove, 10 unchanged
 
 
-ok    Applied in 0.3s, no events dropped
+ok    Applied in 0.3s, 3 held events dropped
   ok    notify-on-refund     live
   ok    invoice-on-order     updated, the next event uses the new mapping
   ok    notes-to-crm         updated

@@ -244,7 +244,7 @@ describe("filters (spec §4)", () => {
     await waitFor(() => {
       expect(names()).toEqual([
         expect.stringMatching(
-          /, invoicer\.invoice\.created, from invoicer, 1 rule, queued, rule paused$/,
+          /, invoicer\.invoice\.created, from invoicer, 1 rule, paused, held until the rule resumes$/,
         ),
       ]);
     });
@@ -372,7 +372,7 @@ describe("selection and the detail (spec §5, §7)", () => {
     const detail = await screen.findByRole("region", {
       name: "invoicer.invoice.created",
     });
-    expect(within(detail).getByText("queued · rule paused")).toBeTruthy();
+    expect(within(detail).getByText("rule paused · held")).toBeTruthy();
     expect(within(detail).queryByText(/skipped/)).toBeNull();
     expect(
       within(detail).getByText(

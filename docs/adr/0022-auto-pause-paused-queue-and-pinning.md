@@ -272,7 +272,7 @@ stateDiagram-v2
 - **Unchanged rules** are checked against the contracts they are held to: V for a pinned app.
 - **An unchanged paused rule that fails doesn't refuse the set.** Its row says it stays paused, with its problems. Otherwise a broken app would block every apply until someone changed that rule. An unchanged rule that isn't paused and fails still refuses the set.
 - **In `Apply`'s `Update`:** a changed rule loses its pins and contract pauses, and resumes if no pause is left, with its paused deliveries released under the new revision (§6). A removed rule loses its pauses and pins, and its paused deliveries fail as `rule_removed`.
-- **`PlannedRule` gains** `paused` (it stays paused), `resumes` (this apply resumes it), `held` (its paused deliveries), `problems` (only on a paused rule) and `pinned` (the pinned apps; `from` and `to` already name the version checked, which is then V). `RuleActivity` gains `Held`.
+- **`PlannedRule` gains** `paused` (it stays paused), `pausedBy` (with `paused`: the pauses that keep it paused, each `{cause, app?, version?}` with the broken version, so the CLI can say `stays paused by shop@2.4.1` or `by hand`; a changed rule lists only its manual pause), `resumes` (this apply resumes it), `held` (its paused deliveries), `problems` (only on a paused rule) and `pinned` (the pinned apps; `from` and `to` already name the version checked, which is then V). `RuleActivity` gains `Held`.
 - **A restore** (ADR-0017 §4) applies an older revision, so each rule it changes is a changed rule here.
 
 ### 9. The API, the audit entries and the CLI
@@ -310,13 +310,13 @@ The 404s are `rule_not_found` (the problem's `rule` names it), `app_not_found` a
 
 **The CLI** gets no new command. The dashboard gives pause, resume and pin (BORG-412, BORG-413), and the API serves scripts.
 
-- `koopla pair` prints `AppRules.paused`. `design/specs/cli-pair.md` §3 says "the hub still runs the rule, so its calls may fail". It becomes: the hub paused it, its events wait for up to 72 hours, and it resumes when the rule is updated or the app restores the field. The engineer drafts the copy in the spec's voice, and the Designer reviews it on the PR.
+- `koopla pair` prints `AppRules.paused`. `design/specs/cli-pair.md` §3 says "the hub still runs the rule, so its calls may fail". It becomes: the hub paused it, its events are held for up to 72 hours, and it resumes when the rule is updated or the app restores the field. The engineer drafts the copy in the spec's voice, and the Designer reviews it on the PR.
 - `koopla rules apply` shows a paused rule's row as staying paused, with its problems, a changed one as resuming with its held events, and a removed one as dropping them. `cli-rules.md`'s "queued calls go out as before" stays true for running rules only.
 
 ### 10. The dashboard notification
 
 - **Overview.** An app whose `contract.paused` isn't empty is in health state `contract`, rank 0 (`features/apps/health.ts`). Needs attention counts it. The app card, the app panel and Needs attention show the boards' copy: "✕ Contract v{version} has {breaking} breaking changes", "Compared with v{against}. {n} rules are paused until it is fixed.", and the row "{App} contract v{version} is breaking" · "{n} rules paused" · "Review →". Until BORG-413 builds Contracts, "Review" opens the Audit log filtered to the app, where `contract.published` lists the changes and `rule.paused` the rules. The Designer confirms the target and wording on the PR.
-- **Events.** The `paused` status and its filter. A paused delivery reads "queued · rule paused", not the board's "skipped" (Context).
+- **Events.** The `paused` status and its filter. A paused delivery reads "rule paused · held", not the board's "skipped" (Context).
 - **Live.** The page updates on `apps`, `rules` and `audit`, which §9's writes publish.
 
 ### 11. Storage

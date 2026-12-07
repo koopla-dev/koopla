@@ -352,6 +352,10 @@ type PlannedRule struct {
 	// Resumes means the apply resumes it: it changed, which ends its
 	// contract pauses and pins, and it has no manual pause (ADR-0022 §8).
 	Paused, Resumes bool
+	// PausedBy are the pauses that keep a paused rule paused, sorted as
+	// RuleState sorts them: all of an unchanged rule's, and only the
+	// manual one of a changed rule, since a change ends the others.
+	PausedBy []RulePause
 	// Pinned are the apps the rule is pinned at, sorted. Check then names
 	// the pinned version.
 	Pinned []AppID

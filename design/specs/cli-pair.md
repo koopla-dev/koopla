@@ -125,8 +125,8 @@ Pairing has happened, so the token is saved and the paired block prints (ADR-001
     dashboard   http://localhost:7400/apps/shop
 
   ✕ shop@2.4.1 breaks 1 rule that uses it
-    shop is paired, and the hub paused the rule. Its events wait for up to 72
-    hours. It resumes when the rule is updated or shop restores what it uses.
+    shop is paired, and the hub paused the rule. Its events are held for up to
+    72 hours. It resumes when the rule is updated or shop restores what it uses.
 
     invoice-on-order   shop.order.paid → invoicer.create_invoice
     · payload.customer.billing  removed · read by map.billTo
@@ -142,7 +142,7 @@ Pairing has happened, so the token is saved and the paired block prints (ADR-001
 - **It stays an error, exit 1.** Nothing is lost yet, but the rule's events expire 72 hours after they arrive (ADR-0022 §7), so someone has to act, and a script that pairs has to notice. The code stays `E-RULES-INCOMPATIBLE`: the rule doesn't fit the new contract, and pausing is what the hub did about it.
 - **The rules line** keeps the compatible line's shape, `✕` red, `N rules use shop · K paused by <version>`. It doesn't list the rules: the error block does, once.
 - **The changes go in the error block, not under the rules line.** The block is what the user reads last and acts on, and it already has the problem layout `E-MANIFEST-INVALID` uses (OUTPUT.md §5). Printing them in both places would double every line.
-- **The why** says what the hub did and how it ends, in the order the user needs it: the app is paired, the rule is paused, its events wait for up to 72 hours, and it resumes when the rule is updated or the app restores what it uses. Several rules: `shop is paired, and the hub paused the rules. Their events wait for up to 72 hours. Each resumes when it is updated or shop restores what it uses.` Pinning is left out: it's a dashboard action (BORG-412, BORG-413), and the CLI has no command for it.
+- **The why** says what the hub did and how it ends, in the order the user needs it: the app is paired, the rule is paused, its events are held for up to 72 hours, and it resumes when the rule is updated or the app restores what it uses. Several rules: `shop is paired, and the hub paused the rules. Their events are held for up to 72 hours. Each resumes when it is updated or shop restores what it uses.` Pinning is left out: it's a dashboard action (BORG-412, BORG-413), and the CLI has no command for it.
 - **Per paused rule:** its name bold at indent 4, then the flow dim (`<on> → <call>`, the `→` glyph). Under it, one item per breaking change the rule uses, in the hub's order: dim `·`, the field, padded to the longest field in the block plus 2 (capped at 32, OUTPUT.md §8), then the change in default fg, then the map entries that use it, dim, after `·`. The change is needed to act, so it isn't dim. A blank line separates two rules. Nothing is capped.
 - **The field** is named as the rule meets it, from the finding's `at` and `path`: `payload.total` for a field of the event's payload, `input.qty` for a field of the action's input, `payload` or `input` for the whole value. A removed or added event or action is `event refund.created` or `action restock`. A rule has one event and one action, so `payload` and `input` are never ambiguous, and the flow above names them.
 - **The change** is the finding's `reason`, as the hub words it: `removed`, `number → string`, `now required`.

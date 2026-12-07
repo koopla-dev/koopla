@@ -562,7 +562,7 @@ describe("the event panels (spec §8)", () => {
     });
     const [first] = lines(stream);
     expect(spoken(first)).toMatch(
-      /, invoicer\.invoice\.created to budget\.add_row, queued, rule paused$/,
+      /, invoicer\.invoice\.created to budget\.add_row, paused, held until the rule resumes$/,
     );
     expect(first?.textContent).toContain("❚❚ paused");
   });

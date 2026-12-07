@@ -55,8 +55,11 @@ export interface Activity {
 
 /** What holds an active rule: its pauses and pins (ADR-0022 §2). */
 export interface Hold {
-  /** Paused by an app's contract: a change to the rule ends it. */
-  readonly contract?: boolean;
+  /**
+   * Paused by apps' contracts, each with the version that broke the rule:
+   * a change to the rule ends them.
+   */
+  readonly contract?: Readonly<Record<string, string>>;
   /** Paused by a person: only a resume ends it. */
   readonly manual?: boolean;
   /** The apps it is pinned at, with the version: a change ends them. */
@@ -365,23 +368,28 @@ function planned(
             changed.includes(id)
           ? "changed"
           : "unchanged";
-    const paused = hold.contract === true || hold.manual === true;
+    const manual = hold.manual === true ? [{ cause: "manual" as const }] : [];
+    const contract = Object.entries(hold.contract ?? {})
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([at, version]) => ({
+        cause: "contract" as const,
+        app: at,
+        version,
+      }));
+    const pausedBy = change === "changed" ? manual : [...contract, ...manual];
+    const paused = contract.length > 0 || manual.length > 0;
     const state =
-      change === "changed"
-        ? hold.manual === true
-          ? { paused: true as const }
-          : hold.contract === true
-            ? { resumes: true as const }
-            : {}
-        : paused
-          ? { paused: true as const }
+      pausedBy.length > 0
+        ? { paused: true as const, pausedBy }
+        : change === "changed" && paused
+          ? { resumes: true as const }
           : {};
     if (change === "unchanged" && paused && hold.problems !== undefined)
       return {
         rule: id,
         change,
         ...ran,
-        paused: true,
+        ...state,
         problems: [...hold.problems],
       };
     const pins = change === "unchanged" ? (hold.pins ?? {}) : {};

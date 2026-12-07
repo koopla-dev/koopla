@@ -15,15 +15,15 @@ ask   Hub address (found one running on localhost:7400) http://localhost:7400
 ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
 
 error shop@2.4.1 breaks 3 of the 5 rules that use it
-      why: shop is paired, and the hub paused the rules. Their events wait for up to 72 hours. Each resumes when it is updated or shop restores what it uses.
+      why: shop is paired, and the hub paused the rules. Their events are held for up to 72 hours. Each resumes when it is updated or shop restores what it uses.
       - invoice-on-order   shop.order.paid -> invoicer.create_invoice
         - payload.customer.billing  removed, read by map.billTo
-        - payload.total             number → string, read by map.amount, map.tax
+        - payload.total             number -> string, read by map.amount, map.tax
       - mail-on-refund   shop.refund.created -> mailer.send_email
         - event refund.created      removed
       - restock   warehouse.item.returned -> shop.restock
         - input.reason              now required
-        - input.qty                 string → integer, set by map.qty
+        - input.qty                 string -> integer, set by map.qty
       try: change them, then: npx koopla rules apply
       try: or make shop's contract fit the rules again, and bump its version
       code: E-RULES-INCOMPATIBLE  docs: https://koopla.dev/docs/errors/rules-incompatible

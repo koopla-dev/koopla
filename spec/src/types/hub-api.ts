@@ -165,6 +165,22 @@ export type PlannedRule = {
    */
   paused?: true;
   /**
+   * What keeps the rule paused, set with paused: its contract pauses by app, then its manual pause. A contract pause names the app and the version that broke the rule.
+   *
+   * @minItems 1
+   */
+  pausedBy?: {
+    /**
+     * contract: a new version of app breaks the rule. manual: someone paused it.
+     */
+    cause: "contract" | "manual";
+    app?: string;
+    /**
+     * The app's version that breaks the rule: the pause's broken.
+     */
+    version?: string;
+  }[];
+  /**
    * The apply resumes the rule: it changed, which ends its contract pauses and pins, and no manual pause is left. Set only when true.
    */
   resumes?: true;

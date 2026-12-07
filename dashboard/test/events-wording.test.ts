@@ -147,7 +147,7 @@ describe("the list's status pill (spec §1)", () => {
       none,
     );
     expect(`${p.glyph} ${p.text} | ${p.spoken}`).toBe(
-      "❚❚ paused | queued, rule paused",
+      "❚❚ paused | paused, held until the rule resumes",
     );
     expect(p.tone).toBe("paused");
   });
@@ -319,10 +319,10 @@ describe("a call step's sub line (spec §5)", () => {
   });
 
   it("words a paused delivery and what a pause ends in (ADR-0022 §6)", () => {
-    expect(sub(pausedDelivery())).toBe("queued · rule paused");
+    expect(sub(pausedDelivery())).toBe("rule paused · held");
     // Paused after a retry: still queued, it spends no attempts.
     expect(sub(retryingDelivery({ state: "paused" }))).toBe(
-      "queued · rule paused",
+      "rule paused · held",
     );
     expect(
       sub(pausedDelivery({ state: "failed", reason: "rule_removed" })),

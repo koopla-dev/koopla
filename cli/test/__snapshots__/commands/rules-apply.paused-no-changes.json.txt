@@ -25,6 +25,13 @@
       "queued": 0,
       "held": 4,
       "paused": true,
+      "paused_by": [
+        {
+          "cause": "contract",
+          "app": "shop",
+          "version": "2.4.1"
+        }
+      ],
       "problems": [
         {
           "code": "source_not_found",
@@ -44,6 +51,11 @@
       "queued": 0,
       "held": 0,
       "paused": true,
+      "paused_by": [
+        {
+          "cause": "manual"
+        }
+      ],
       "pinned": [
         "slack"
       ]

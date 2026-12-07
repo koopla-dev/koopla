@@ -57,7 +57,12 @@
       "last_ran_at": "2026-12-06T14:51:00.000Z",
       "queued": 0,
       "held": 1,
-      "paused": true
+      "paused": true,
+      "paused_by": [
+        {
+          "cause": "manual"
+        }
+      ]
     },
     {
       "rule": "old-weekly-digest",

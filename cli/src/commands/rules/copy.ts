@@ -122,8 +122,26 @@ function holdDetail(rule: PlannedRule): Text[] {
 }
 
 /**
- * An unchanged paused rule's detail (§2.6): stays paused, its held events,
- * and the versions it is pinned to.
+ * Who keeps a rule paused (§2.6): "by shop@2.4.1, slack@2.0.0" for its
+ * contract pauses, "by hand" for a manual one.
+ */
+function pausedBy(rule: PlannedRule): string {
+  const by = rule.pausedBy ?? [];
+  const apps = by.flatMap((p) =>
+    p.cause === "contract" && p.app !== undefined && p.version !== undefined
+      ? [`${p.app}@${p.version}`]
+      : [],
+  );
+  const parts = [
+    ...(apps.length > 0 ? [apps.join(", ")] : []),
+    ...(by.some((p) => p.cause === "manual") ? ["hand"] : []),
+  ];
+  return parts.length === 0 ? "" : ` by ${parts.join(" and by ")}`;
+}
+
+/**
+ * An unchanged paused rule's detail (§2.6): stays paused and by what, its
+ * held events, and the versions it is pinned to.
  */
 export function pausedDetail(rule: PlannedRule): Detail {
   const held = rule.held ?? 0;
@@ -132,7 +150,7 @@ export function pausedDetail(rule: PlannedRule): Detail {
       [rule.from, rule.to].find((at) => at?.startsWith(`${app}@`)) ?? app,
   );
   return [
-    t.detail("stays paused"),
+    t.detail(`stays paused${pausedBy(rule)}`),
     ...(held > 0 ? [t.detail(`${count(held, "event")} held`)] : []),
     ...(pinned.length > 0 ? [t.detail(`pinned to ${pinned.join(", ")}`)] : []),
   ];
@@ -183,7 +201,7 @@ export function resultDetail(
   const queued = rule.queued ?? 0;
   const held = rule.held ?? 0;
   const stillPaused = () => {
-    parts.push(t.detail("still paused"));
+    parts.push(t.detail(`still paused${pausedBy(rule)}`));
     if (held > 0) parts.push(t.detail(`${count(held, "event")} held`));
   };
   switch (change) {
