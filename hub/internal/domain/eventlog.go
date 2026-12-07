@@ -201,6 +201,8 @@ type EventFilter struct {
 	App AppID
 	// Rule matches events with a delivery for the rule.
 	Rule RuleID
+	// On matches events whose <app>.<event> is this one (ADR-0023 §5).
+	On EventAddress
 	// Statuses matches events whose status is one of them.
 	Statuses []EventStatus
 	// Q matches by text or by id: see Matches.
@@ -223,6 +225,7 @@ func (f EventFilter) IDQuery() bool {
 //
 //   - App: the event came from the app, or one of its deliveries calls it.
 //   - Rule: one of its deliveries is for the rule.
+//   - On: its app and event are On's.
 //   - Statuses: its status is one of them.
 //   - Q: when Q has the shape of an id, the event's id or one of its call
 //     ids is Q. Otherwise Q in lower case is part of <app>.<event>.
@@ -231,6 +234,9 @@ func (f EventFilter) Matches(e EventSummary) bool {
 		return false
 	}
 	if f.Rule != "" && !slices.ContainsFunc(e.Deliveries, func(d DeliverySummary) bool { return d.Rule == f.Rule }) {
+		return false
+	}
+	if f.On != (EventAddress{}) && (e.App != f.On.App || e.Event != f.On.Event) {
 		return false
 	}
 	if len(f.Statuses) > 0 && !slices.Contains(f.Statuses, e.Status()) {
@@ -297,6 +303,7 @@ func ParseEventQuery(doc []byte) (EventQuery, error) {
 	var d struct {
 		App    string `json:"app"`
 		Rule   string `json:"rule"`
+		On     string `json:"on"`
 		Status string `json:"status"`
 		Q      string `json:"q"`
 		Before string `json:"before"`
@@ -312,6 +319,11 @@ func ParseEventQuery(doc []byte) (EventQuery, error) {
 	}
 	if d.Limit != nil {
 		q.Limit = *d.Limit
+	}
+	if d.On != "" {
+		// EventQuery's pattern puts exactly one dot after the app id.
+		app, event, _ := strings.Cut(d.On, ".")
+		q.Filter.On = EventAddress{App: AppID(app), Event: event}
 	}
 	if d.Status != "" {
 		for s := range strings.SplitSeq(d.Status, ",") {
