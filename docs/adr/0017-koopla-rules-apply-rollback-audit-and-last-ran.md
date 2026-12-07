@@ -165,6 +165,8 @@ Both come from one store read in the plan's `View`, `RuleActivity(ctx) (map[doma
 
 ### 7. The audit record
 
+> [ADR-0019](0019-audit-log-hash-chain-verify-export-and-webhook.md) builds the audit log on this record. It renames the two actions `rule.applied` and `rule.rolled_back`, adds `seq`, `apps`, `prev` and `hash` to the table, and drops the entries written before its migration.
+
 Every apply or rollback that stores a revision writes one **audit entry**, in the same `Update` as the revision. An apply that changes nothing, or fails, writes none. The entry is the start of BORG-411's audit log, not a rules-only table.
 
 ```sql
