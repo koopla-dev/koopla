@@ -3,7 +3,10 @@ package validate_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -172,10 +175,42 @@ func TestSamples(t *testing.T) {
 			schemas: `{"Base": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}}`,
 			want:    all(map[string]any{"id": "text", "extra": true}),
 		},
-		"recursion stops at depth 8": {
+		"nesting stops at depth 8": {
+			payload: `{"$ref": "#/schemas/L0"}`,
+			schemas: chain(10),
+			want:    all(nest(8)),
+		},
+		"a recursive $ref unrolls once": {
 			payload: `{"$ref": "#/schemas/Node"}`,
 			schemas: `{"Node": {"type": "object", "required": ["next"], "properties": {"next": {"$ref": "#/schemas/Node"}}}}`,
-			want:    all(nest(8)),
+			want:    all(nest(1)),
+		},
+		"mutual recursion unrolls each $ref once": {
+			payload: `{"$ref": "#/schemas/A"}`,
+			schemas: `{
+				"A": {"type": "object", "required": ["name", "b"], "properties": {"name": {"type": "string"}, "b": {"$ref": "#/schemas/B"}}},
+				"B": {"type": "object", "required": ["id", "a"], "properties": {"id": {"type": "integer"}, "a": {"$ref": "#/schemas/A"}}}
+			}`,
+			want: all(map[string]any{"name": "text", "b": map[string]any{
+				"id": 1.0, "a": map[string]any{"name": "text", "b": map[string]any{"id": 1.0}},
+			}}),
+		},
+		"a recursive array keeps one level of items": {
+			payload: `{"$ref": "#/schemas/Category"}`,
+			schemas: `{"Category": {"type": "object", "required": ["name", "children"], "properties": {
+				"name": {"type": "string"},
+				"children": {"type": "array", "items": {"$ref": "#/schemas/Category"}}}}}`,
+			want: map[string]any{
+				"one":   map[string]any{"name": "text", "children": []any{category}},
+				"two":   map[string]any{"name": "text", "children": []any{category, category}},
+				"least": map[string]any{"name": "text", "children": []any{category}},
+			},
+		},
+		"a $ref that allOf repeats is read once": {
+			payload: `{"$ref": "#/schemas/S"}`,
+			schemas: `{"S": {"type": "object", "required": ["x"], "properties": {"x": {"type": "string"}}, "allOf": ` +
+				repeat(`{"$ref": "#/schemas/S"}`, 100) + `}}`,
+			want: all(map[string]any{"x": "text"}),
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -200,6 +235,124 @@ func nest(n int) map[string]any {
 		return map[string]any{}
 	}
 	return map[string]any{"next": nest(n - 1)}
+}
+
+// category is a Category whose children are left out where they recur a
+// second time: an empty array.
+var category = map[string]any{"name": "text", "children": []any{}}
+
+// chain is n shared schemas, L0 to L(n-1), each requiring next, the one
+// after it, and the last an empty object: nesting with no recursion.
+func chain(n int) string {
+	links := make([]string, n)
+	for i := range n {
+		next := fmt.Sprintf(`{"$ref": "#/schemas/L%d"}`, i+1)
+		if i == n-1 {
+			next = `{"type": "object"}`
+		}
+		links[i] = fmt.Sprintf(`"L%d": {"type": "object", "required": ["next"], "properties": {"next": %s}}`, i, next)
+	}
+	return "{" + strings.Join(links, ", ") + "}"
+}
+
+// repeat is a JSON array of n copies of item.
+func repeat(item string, n int) string {
+	return "[" + strings.TrimSuffix(strings.Repeat(item+",", n), ",") + "]"
+}
+
+// fanOut is a schema named name with n properties, p0 to p(n-1), each
+// holding of.
+func fanOut(name string, n int, of string) string {
+	props := make([]string, n)
+	for i := range n {
+		props[i] = fmt.Sprintf(`"p%d": %s`, i, of)
+	}
+	return fmt.Sprintf(`%q: {"type": "object", "properties": {%s}}`, name, strings.Join(props, ", "))
+}
+
+// quickly fails the test unless f returns within a second. Each case
+// would otherwise run for hours: they fan out to at least 10^8 paths.
+func quickly(t *testing.T, f func()) {
+	t.Helper()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f()
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("still running after a second")
+	}
+}
+
+func TestSamplesTreeFanOut(t *testing.T) {
+	t.Parallel()
+
+	m := withPayload(t, `{"$ref": "#/schemas/Tree"}`, "{"+fanOut("Tree", 10, `{"$ref": "#/schemas/Tree"}`)+"}")
+	var got map[string]any
+	quickly(t, func() { got = samples(t, m) })
+
+	leaves := map[string]any{}
+	for i := range 10 {
+		leaves[fmt.Sprintf("p%d", i)] = map[string]any{}
+	}
+	want := map[string]any{"one": leaves, "two": leaves, "least": map[string]any{}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Samples (-want +got):\n%s", diff)
+	}
+}
+
+func TestSamplesTooLarge(t *testing.T) {
+	t.Parallel()
+
+	var shared []string
+	for i := range 8 {
+		shared = append(shared, fanOut(fmt.Sprintf("S%d", i), 10, fmt.Sprintf(`{"$ref": "#/schemas/S%d"}`, i+1)))
+	}
+	shared = append(shared, `"S8": {"type": "string"}`)
+	arrays := `{"type": "integer"}`
+	for range 8 {
+		arrays = `{"type": "array", "minItems": 10, "items": ` + arrays + `}`
+	}
+
+	for name, tc := range map[string]struct{ payload, schemas string }{
+		"shared schemas that fan out": {`{"$ref": "#/schemas/S0"}`, "{" + strings.Join(shared, ", ") + "}"},
+		"arrays of ten in arrays":     {arrays, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			m := withPayload(t, tc.payload, tc.schemas)
+			var (
+				got []validate.Sample
+				err error
+			)
+			quickly(t, func() { got, err = m.Samples(sent) })
+			if !errors.Is(err, validate.ErrSampleTooLarge) {
+				t.Errorf("got %v, want ErrSampleTooLarge", err)
+			}
+			if got != nil {
+				t.Errorf("got %d samples with the error, want none", len(got))
+			}
+		})
+	}
+}
+
+func TestLookupRepeatedRef(t *testing.T) {
+	t.Parallel()
+
+	m := withPayload(t, `{"$ref": "#/schemas/S"}`, `{"S": {"type": "object", "properties": {"x": {"type": "string"}}, "allOf": `+
+		repeat(`{"$ref": "#/schemas/S"}`, 100)+`}}`)
+	var (
+		got validate.Field
+		ok  bool
+	)
+	quickly(t, func() { got, ok = m.Lookup(sent, []string{"x"}) })
+	if !ok || !got.Typed {
+		t.Errorf("Lookup(x) = %v, %v; want typed and found", got, ok)
+	}
 }
 
 func TestSamplesUnknownSchema(t *testing.T) {

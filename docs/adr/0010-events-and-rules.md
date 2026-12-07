@@ -257,9 +257,10 @@ The check runs when a rule set is planned or applied (§6), against each app's c
    - A required field that is missing on any sample is `value_missing` at `/map/<field>`. On `least`, that means the expression reads something the event may leave out. A JSONata default fixes it, such as `$exists($.customer.email) ? $.customer.email : "unknown@example.com"`.
    - An expression that fails on a sample is `mapping_error`.
 
-6. **Fields that can't be checked** are reported, not refused. Step 5 is skipped for a field, which `Report.Unchecked` then lists, when either:
+6. **Fields that can't be checked** are reported, not refused. Step 5 is skipped for a field, which `Report.Unchecked` then lists, when any of these holds:
    - `ReferencedPaths` says its list is incomplete, as for `$keys($)` or `**`
    - a path it reads reaches a value whose schema has no `type`
+   - the payload is too large to sample (below): then every field is unchecked
 
    The call's input check still applies at runtime (ADR-0009 §2).
 
@@ -271,7 +272,13 @@ The check runs when a rule set is planned or applied (§6), against each app's c
 4. its `default`
 5. a placeholder: `"text"` for a string, `1` for an integer, `true` for a boolean, and `1.5` for a number, so a number sent to an integer field is caught
 
-Three more rules apply. `oneOf` and `anyOf` take their first branch. A value whose schema has no `type`, `const` or `enum` is left out, and the fields that read it are unchecked. Recursion stops at depth 8.
+Three more rules apply. `oneOf` and `anyOf` take their first branch. A value whose schema has no `type`, `const` or `enum` is left out, and the fields that read it are unchecked. Nesting stops at depth 8.
+
+**Samples are bounded by the manifest's size, not by its paths** (BORG-480), as the compatibility walk is ([ADR-0020 §3.5](0020-compatibility-checker-findings-and-rule-use.md#3-what-is-compared)). Without bounds, a small manifest whose `Tree` has ten properties that are each a `Tree` builds 10^8 values, and stalls the hub when a rule is applied.
+
+- **A recursive `$ref` unrolls once.** On one path, each `$ref` is expanded at most twice: where it first appears and once more inside itself. Where it would recur a third time, the value is left out, and an array there has no items. A recursive `Category` gives `{"name": "text", "children": [{"name": "text", "children": []}]}`, so a map that reads `children.name` is still checked. Expanding only once, as the compatibility walk does, would leave `children` empty and refuse that map as `value_missing`. A map that reads two levels into a recursion, such as `children.children.name`, gets nothing on every sample: rare, and the operator can write a default.
+- **Each sample reads at most 10,000 schema objects,** counting every part a value's schema collects through `$ref`, `allOf` and the first branch of `anyOf` and `oneOf`, and each array item on its own. Shared schemas that fan out reach millions of paths with no recursion at all. Past the budget, `Samples` returns no samples and an error wrapping `ErrSampleTooLarge`, and the check reports every field unchecked (step 6).
+- **One value's parts read each `$ref` once.** An `allOf` that repeats a `$ref` adds nothing the first one didn't, so `Lookup` reads it once too.
 
 **Shapes.** A schema's shape keeps only what decides a value's structure. That is `type`, `properties`, `required`, `additionalProperties`, `patternProperties`, `items`, `prefixItems`, `$ref`, `allOf` and `anyOf`, with `oneOf` read as `anyOf`.
 
@@ -305,7 +312,8 @@ The second "done when" is `source_not_found`: a rule that maps `billTo: $.custom
 func (m *CheckedManifest) Lookup(schema string, path []string) (Field, bool)
 
 // Samples builds the one, two and least samples of the schema at pointer,
-// each named.
+// each named. It fails with ErrSampleTooLarge, and no samples, when a sample
+// would read more than 10,000 schema objects.
 func (m *CheckedManifest) Samples(schema string) ([]Sample, error)
 
 // CheckShape checks a value against the shape of the schema at pointer. It

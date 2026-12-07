@@ -105,6 +105,10 @@ var ErrNotJSON = errors.New("not valid JSON")
 // action output or event payload of the manifest.
 var ErrUnknownSchema = errors.New("no such schema in the manifest")
 
+// ErrSampleTooLarge is returned when a sample of a schema would read more
+// schema objects than Samples allows (ADR-0010 §5).
+var ErrSampleTooLarge = errors.New("the schema is too large to sample")
+
 // ErrUnknownDefinition is returned when HubAPI is asked for a body that
 // hub-api.schema.json does not define.
 var ErrUnknownDefinition = errors.New("no such definition in hub-api.schema.json")

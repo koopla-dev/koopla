@@ -5,6 +5,7 @@ package mapping_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"strings"
 	"testing"
@@ -190,6 +191,43 @@ func TestCheckReport(t *testing.T) {
 				t.Errorf("Report (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+func TestCheckPayloadTooLargeToSample(t *testing.T) {
+	t.Parallel()
+
+	// Eight shared schemas of ten properties each, every one the next schema:
+	// 10^8 paths, which no sample can hold.
+	shared := make([]string, 0, 9)
+	for i := range 8 {
+		props := make([]string, 10)
+		for j := range props {
+			props[j] = fmt.Sprintf(`"p%d": {"$ref": "#/schemas/S%d"}`, j, i+1)
+		}
+		shared = append(shared, fmt.Sprintf(`"S%d": {"type": "object", "properties": {%s}}`, i, strings.Join(props, ", ")))
+	}
+	shared = append(shared, `"S8": {"type": "string"}`)
+	shop, err := validate.Manifest([]byte(`{
+		"koopla": "0.1", "app": "shop", "version": "1.0.0",
+		"transport": {"kind": "websocket"},
+		"events": {"order.paid": {"payload": {"type": "object", "properties": {
+			"email": {"type": "string"}, "total": {"type": "number"}, "currency": {"type": "string"},
+			"tree": {"$ref": "#/schemas/S0"}}}}},
+		"schemas": {` + strings.Join(shared, ", ") + `}
+	}`))
+	if err != nil {
+		t.Fatalf("Manifest: %v", err)
+	}
+
+	m := compile(t, map[string]string{"billTo": "$.email", "amount": "$.total", "currency": "$.currency"})
+	got, err := m.Check(context.Background(), shop, "order.paid", manifest(t, "invoicer"), "create_invoice")
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	want := mapping.Report{Fields: []string{"amount", "billTo", "currency"}, Unchecked: []string{"amount", "billTo", "currency"}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Report (-want +got):\n%s", diff)
 	}
 }
 
