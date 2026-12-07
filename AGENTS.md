@@ -71,7 +71,7 @@ make fmt          # rewrite Go, TS, JSON and Markdown in their canonical format
 
 - `make install` stops unless pnpm is 10 or later, and prints how to upgrade. Older pnpm can't switch to the version that `package.json` pins, and fails on the lockfile with `ERR_PNPM_BROKEN_LOCKFILE`.
 - `make lint` stops unless `golangci-lint version --short` is exactly the version pinned in the `Makefile`, and prints the install command.
-- The SDK and CLI conformance tests import `@koopla/spec` from its `dist/`. Run `make build-spec` before running them on their own, and again after changing `spec/src/`. Otherwise they fail with `Cannot find package '@koopla/spec/conformance'` or test the old checker. The CLI's `koopla init` tests also read `@koopla/sdk`'s types from `sdk-js/dist/`: `make build-sdk` builds it, and `make test` runs both.
+- The SDK and CLI conformance tests import `@koopla/spec` from its `dist/`. Run `make build-spec` before running them on their own, and again after changing `spec/src/`. Otherwise they fail with `Cannot find package '@koopla/spec/conformance'` or test the old checker. The CLI's `koopla init` tests also read `@koopla/sdk`'s types from `sdk-js/dist/`: `make build-sdk` builds it. The site's content tests read `@koopla/cli/reference` from `cli/dist/`: `make build-cli` builds it, and `make test` runs all three.
 
 ## Conventions
 

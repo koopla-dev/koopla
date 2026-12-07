@@ -9,7 +9,7 @@ Run from the repo root.
 ```sh
 pnpm --filter @koopla/site dev                          # Astro dev server (search needs a build: Pagefind indexes dist/)
 pnpm --filter @koopla/site build                        # astro build, then Pagefind, into site/dist
-pnpm --filter @koopla/site test                         # Vitest: Markdown plugins, scripts in jsdom, snippets, content against its sources; needs make build-spec
+pnpm --filter @koopla/site test                         # Vitest: Markdown plugins, scripts in jsdom, snippets, content against its sources; needs make build-cli
 pnpm --filter @koopla/site test:dist                    # checks dist/: origins, storage, links, h1, final state, printed URLs, schemas, llms.txt, search
 pnpm --filter @koopla/site check                        # astro check: types in .astro files
 pnpm --filter @koopla/site e2e                          # after build: landing spec §16's screenshots beside landing.png, axe and the Tab order in site/e2e-output/
@@ -21,7 +21,7 @@ pnpm exec prettier --check site
 make check                                              # before you push
 ```
 
-- The build imports `@koopla/cli/reference` and `@koopla/spec/validate` from their `dist/`: `make site` builds them first; on their own, run `make build-sdk && pnpm exec tsc -b cli`.
+- The build imports `@koopla/cli/reference` and `@koopla/spec/validate` from their `dist/`: `make site` builds them first; on their own, run `make build-cli`.
 - `make lighthouse` and `e2e` need Google Chrome. Set `CHROME_PATH` (Lighthouse) or `CHROME` (e2e) to another binary. The e2e runs locally only; CI's `site` job runs `make lighthouse` and uploads `site` (the build) and `lighthouse` (the reports).
 - Every script sets `ASTRO_TELEMETRY_DISABLED=1`.
 
