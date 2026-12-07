@@ -54,6 +54,7 @@ Which text gets which colour, as on the boards:
 - Verb and body text: default fg. Verbs are past tense in results ("wrote", "Published", "Applied") and present participle in spinners ("Publishing manifest").
 - Detail after the subject (counts, timings, sources): bright black, separated by `·`. **Nothing you need in order to act is only in bright black.**
 - Commands to copy: green. URLs, and paths and types outside the dim detail: blue (`http://localhost:7400/apps/shop`, `any`). A path that is the subject is bold, not blue.
+- A verdict in words takes its symbol's colour: `t.bad` red (`breaking`, `4 breaking changes`), `t.good` green (`No breaking changes`), `t.attention` yellow (a breaking change no rule uses). They sit beside a symbol of the same colour, so the meaning never rests on colour alone.
 
 ## 3. Anatomy of a result line
 
@@ -126,6 +127,25 @@ JSON rules:
 - `ok` comes first and is always present. `warnings` (array) and `next` (array of commands without the `npx` runner) are always present. `ok` is `false` exactly when the exit code is not 0, and then an `error` object is present (§5).
 - Document locations use `at` (an RFC 6901 pointer), the same as the spec's `Problem`. The artboard's sample shows `"path": "refund_order.input.reason"`. That is a deviation, chosen so CLI and spec output can be read the same way. The dotted path appears only in `message`.
 - Values are raw (JSON-escaped, never sanitised or truncated). File paths are relative to the current directory. Secrets (tokens) are never printed in any mode.
+
+### 4.1 Output formats: `--format github`
+
+A command can declare **formats** besides `text`, the default ([ADR-0021 §7](../docs/adr/0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#7---format-github)). Only `koopla test` does, with `github`. The router adds `--format <text|github>` to that command and no other, so another command gets `E-UNKNOWN-FLAG` and only its help lists the flag. `--format xml` is `E-BAD-ARGUMENT` (`test has no format "xml"`), and so is `--format github` with `--json`: one machine format per run.
+
+`github` changes nothing in the mode table above: the job log reads like a terminal (plain, or pretty under `FORCE_COLOR`). It adds GitHub Actions workflow commands on stdout:
+
+```text
+::stop-commands::<token>
+…the run, as in text…
+::<token>::
+::error file=apps/budget/koopla.json,line=21,col=9,title=add_row input.amount breaks 1 rule::number → string%0ARule invoice-to-budget …
+::error title=E-RULES-INCOMPATIBLE::4 breaking changes · 2 rules would break on hub.local%0Ahttps://koopla.dev/docs/errors/rules-incompatible
+```
+
+- **Untrusted text stays data.** The token comes from `Host.randomToken()` (`crypto.randomUUID()`), so nothing the run prints, such as a field named `::error::x`, is read as a command. The stop command goes first, before any other line.
+- **Annotations** come from `ui.annotate({ level, location?, title, message })`, collected and written once at the end, after the resume command. A thrown error, and a failed check's failure, add one with the code as its title and no file, which GitHub shows on the run's summary page.
+- **Escaping:** in a message `%`, CR and LF become `%25`, `%0D` and `%0A`; a property (`file`, `title`) also escapes `:` and `,` as `%3A` and `%2C`. The message is plain text with glyphs: `→` and `·` stay, colour never appears, and control characters show as `\x..` as everywhere else (§8). Each item of `message` is one line.
+- In `--json`, `ui.annotate` does nothing: the command's result carries the same facts, such as each finding's `location`.
 
 ## 5. Errors (what happened, why, what to try, code and docs)
 
@@ -259,7 +279,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
 1. **Header**: `  koopla 0.1.0 · wire your apps together`, with "koopla" bold and the rest bright black, then a blank line.
 2. **Step**: spinner, then a result line (§3, §6).
 3. **Result, warning and status lines**: `✓`, `✕`, `!`, `●`, `○` with subject and detail. The gap before the detail is two spaces when the text ends with its subject (`✓ Detected Next.js 15  app router`), or when the command asks for it. A warning whose fix isn't in its line gets a fix line under it, in default fg at indent 4 (plain: under the word column). Warnings under a result (`✓ Built 5 schemas`) sit at indent 2 and share one fix line. Several warnings of one kind (`W-MANIFEST-STALE`) sit at indent 0, one line each, and share one fix line too. In JSON every warning keeps its own fix. An **aside** is a line at indent 2 in default fg, or bright black when quiet (`Dry run · nothing written`).
-4. **Section**: a bold title and aligned items (help groups, `Plan`, `Rules this would break`).
+4. **Section**: a bold title and aligned items (help groups, `Plan`, `Rules this would break`). Items may have several columns, each padded to its widest cell plus its own gap (`koopla test`'s parts use 4, 2 and 4), and a last cell that wraps. A row with no symbol leaves the symbol's width blank, so it continues the row above (a rule's second use). A `flush` section starts its title and rows at column 0 in plain, under the word column of the result lines around it. A line can carry a fix line under it, as a warning does (`✕ hub.local already has budget@3.1.0, and it's different`), and a closing hint can sit right under a line with no blank (`exit code 1 · koopla.dev/docs/contracts`).
 5. **Plan items**: `+`, `~`, `-` with a name and detail, then a summary line in bright black (`1 to add · 2 to change · 1 to remove · 10 unchanged`).
 6. **Key-value block**: as in pair, `scopes      actions:serve · events:publish` with keys in bright black, at indent 4 (plain: under the word column). A list value is joined by the separator (`, ` in plain). The status line over it may sit at indent 2 in pretty; in plain it starts at column 0 with its word.
 7. **Next block**, on stdout, after one blank line. Single: `┃ Next  npx koopla dev`. Several:
@@ -285,7 +305,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
      koopla <command> --help for options · koopla.dev/docs
    ```
    Groups are Start, Rules, Contracts and Hub, in that order. The group title is bold, the command name default fg at indent 4 in a 17-wide column, and the description bright black. **Only commands that exist are listed.** In P1 that is init, pair and rules apply, and empty groups are hidden. Per-command help (no artboard yet) uses the same parts: a header `koopla pair · Connect this app to a hub`, a bold `Usage` line, an aligned `Options` section, then `Docs koopla.dev/docs/cli/pair`.
-10. **Global flags**, on every command: `--json`, `--yes`, `--no-color`, `--help`/`-h`, `--version`/`-v`.
+10. **Global flags**, on every command: `--json`, `--yes`, `--no-color`, `--help`/`-h`, `--version`/`-v`. `--format` is not global: only a command that declares formats has it (§4.1).
 
 ## 10. Snapshot matrix (for the Engineer, tests first)
 

@@ -33,7 +33,7 @@ cli/src/
 ├── rules/               the rule files. No Ui, no prompts, no hub
 │   ├── index.ts         its public API
 │   ├── read.ts          finds, parses and checks the files of a folder (§3)
-│   ├── locate.ts        a problem's pointer → file, line and column (§3)
+│   ├── locate.ts        a problem's pointer → file, line and column (§3); moved to cli/src/locate.ts by ADR-0021 §4
 │   ├── commit.ts        asks git for the commit and whether the folder is clean (§3)
 │   └── diff.ts          what changed between two rule documents. Pure (§5)
 ├── hub/                 + hubInfo(), activeRules(), ruleRevision(n), rules(req, apply), and their problems
@@ -85,7 +85,7 @@ Nothing is asked. The artboard goes straight from the command to "Reading rule f
 
 **Checking.** Each document is checked with `@koopla/spec/validate`'s rule checker before any request. The hub then checks the set (ids unique, every mapping against the live contracts), and its `422 rules_invalid` problems point into the request, such as `/rules/3/rule/map/billTo`.
 
-- `rules/locate.ts` maps every problem, the CLI's and the hub's, to its file, line and column: the index picks the file, and the rest of the pointer finds the node through `yaml`'s source ranges. A pointer to something missing, such as a required key, lands on its closest parent.
+- `rules/locate.ts` (now `cli/src/locate.ts`, shared with `koopla test`, ADR-0021 §4) maps every problem, the CLI's and the hub's, to its file, line and column: the index picks the file, and the rest of the pointer finds the node through `yaml`'s source ranges. A pointer to something missing, such as a required key, lands on its closest parent.
 - Problems keep the checker's `{ code, at, message }`, with `file`, `line` and `column` added (ADR-0006 §5: the CLI never renames a spec code). They fail the run as `E-RULES-INVALID` through `failed()`, exit 1, before anything is asked.
 
 **The commit** comes from git through `ctx.exec`:

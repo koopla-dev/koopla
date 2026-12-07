@@ -290,11 +290,14 @@ defineCommand({ path: ["test"], group: "contracts", formats: ["github"], … });
 // kit: what a command reports for a file and line
 export interface Annotation {
   readonly level: "error" | "warning" | "notice";
-  readonly file: string; // relative to the repository root (below)
-  readonly line: number; // 1-based
-  readonly column?: number;
+  // none: an error with no file, shown on the run's summary page
+  readonly location?: {
+    readonly file: string; // relative to the repository root (below)
+    readonly line: number; // 1-based
+    readonly column?: number;
+  };
   readonly title: string;
-  readonly message: Text;
+  readonly message: readonly Text[]; // one item per line, joined with %0A
 }
 export interface Ui {
   // …
