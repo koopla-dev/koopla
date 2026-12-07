@@ -24,6 +24,8 @@ $ koopla-hub
 
 At its first start the hub prints the operator token, once. Then it serves the dashboard and its API on port 7400.
 
+The hub needs no Node. Your apps do: `@koopla/sdk` runs on Node 22 or later, and the `koopla` CLI that pairs them needs Node 24 or later.
+
 **The image** is `ghcr.io/koopla-dev/hub`, for `linux/amd64` and `linux/arm64`. Each release is tagged with its version, such as `0.1.0`, and stable releases also as `0.1` and `latest`. It is a distroless image with no shell. The hub runs as a non-root user (65532) and keeps its database at `/data/koopla-hub.db`, so mount a volume on `/data`.
 
 **`install.sh`** installs `koopla-hub` for Linux or macOS, on amd64 or arm64. It checks the download's SHA-256 against the release's checksums, and stops without installing anything if they differ. It puts the binary in `~/.local/bin` and never runs `sudo`. These variables change what it does:
