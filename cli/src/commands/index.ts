@@ -6,6 +6,7 @@ import { init } from "./init/index.js";
 import { pair } from "./pair/index.js";
 import { replay } from "./replay/index.js";
 import { apply } from "./rules/apply.js";
+import { pull } from "./rules/pull.js";
 import { rollback } from "./rules/rollback.js";
 import { test } from "./test/index.js";
 
@@ -14,6 +15,7 @@ export const commands: readonly Command[] = [
   pair,
   apply,
   rollback,
+  pull,
   replay,
   test,
   verify,

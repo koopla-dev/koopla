@@ -1,0 +1,11 @@
+
+{g}✓{/} Found {w}1 draft{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{r}✕{/} {w}1 draft{/} not written
+  {r}✕{/} sync-contacts   config/rules/sync-contacts.yaml
+    {d}·{/} it's outside rules/, so rules apply rules/ wouldn't read it
+    {d}·{/} pull the folder you apply: {g}npx koopla rules pull config/rules/{/}
+
+{d}exit code 1 · koopla.dev/docs/errors/drafts-not-written{/}
+
+[exit 1]

@@ -1,0 +1,41 @@
+{
+  "ok": false,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "counts": {
+    "written": 0,
+    "already": 0,
+    "not_written": 1,
+    "stale": 0
+  },
+  "drafts": [
+    {
+      "rule": "notify-on-refund",
+      "source": "rules/locked/notify-on-refund.yaml",
+      "kind": "new",
+      "outcome": "not_written",
+      "reason": "unwritable",
+      "saved_at": "2026-12-06T14:50:00.000Z"
+    }
+  ],
+  "error": {
+    "code": "E-DRAFTS-NOT-WRITTEN",
+    "message": "1 draft wasn't written into rules/",
+    "why": "Its file changed since the rules hub.local runs.",
+    "try": [
+      {
+        "label": "merge the draft in by hand from the dashboard",
+        "command": "http://localhost:7400/rules?rule=notify-on-refund&version=draft&tab=yaml",
+        "rule": "notify-on-refund"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/drafts-not-written"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

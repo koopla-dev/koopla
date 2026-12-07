@@ -56,4 +56,5 @@ export type {
   Warning,
 } from "./ui.js";
 export { envelope, errorJson, failureJson } from "./envelope.js";
+export type { CheckFailure } from "./envelope.js";
 export { runnerOf } from "./runner.js";

@@ -1,0 +1,6 @@
+
+{g}✓{/} {w}No drafts{/} {d}on hub.local · nothing to write{/}
+
+{d}Drafts are rule edits saved in the dashboard: {/}{b}http://localhost:7400/rules{/}
+
+[exit 0]

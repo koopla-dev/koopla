@@ -1,0 +1,11 @@
+
+{g}✓{/} Found {w}1 draft{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{g}✓{/} Wrote {w}1 draft{/} {d}into my rules/ · comments and key order kept{/}
+  {g}✓{/} invoice-on-order   {d}my rules/invoice-on-order.yaml · adds map.lines · +1 more{/}
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Review the changes     {g}git diff "my rules/"{/}
+{g}┃{/} {d}2{/}  Commit, then apply     {g}npx koopla rules apply "my rules/"{/}
+
+[exit 0]

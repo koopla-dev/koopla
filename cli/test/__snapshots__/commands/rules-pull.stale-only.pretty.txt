@@ -1,0 +1,10 @@
+
+{g}✓{/} Found {w}1 draft{/} on hub.local  {d}newest saved 10 minutes ago{/}
+
+{y}!{/} 1 draft is out of date, so it wasn't written
+  {y}!{/} old-digest   {d}removed in git after it was saved{/}
+    Keep or discard it: {b}http://localhost:7400/rules?filter=drafts{/}
+
+{d}Docs koopla.dev/docs/cli/rules-pull · add --json for machine-readable output{/}
+
+[exit 0]

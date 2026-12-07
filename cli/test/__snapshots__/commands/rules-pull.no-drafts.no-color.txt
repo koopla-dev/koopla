@@ -1,0 +1,8 @@
+--- stdout
+ok    No drafts on hub.local, nothing to write
+
+Drafts are rule edits saved in the dashboard: http://localhost:7400/rules
+--- stderr
+(nothing)
+
+[exit 0]

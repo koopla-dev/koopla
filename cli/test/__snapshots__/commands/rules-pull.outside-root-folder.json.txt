@@ -1,0 +1,54 @@
+{
+  "ok": false,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "counts": {
+    "written": 0,
+    "already": 0,
+    "not_written": 2,
+    "stale": 0
+  },
+  "drafts": [
+    {
+      "rule": "notify-on-refund",
+      "source": "refunds/notify-on-refund.yaml",
+      "kind": "new",
+      "outcome": "not_written",
+      "reason": "outside_folder",
+      "saved_at": "2026-12-06T14:50:00.000Z"
+    },
+    {
+      "rule": "old-digest",
+      "source": "digests/old-digest.yaml",
+      "kind": "new",
+      "outcome": "not_written",
+      "reason": "outside_folder",
+      "saved_at": "2026-12-06T14:50:00.000Z"
+    }
+  ],
+  "error": {
+    "code": "E-DRAFTS-NOT-WRITTEN",
+    "message": "2 drafts weren't written into rules/",
+    "why": "They belong outside rules/.",
+    "try": [
+      {
+        "label": "pull the folder you apply",
+        "command": "koopla rules pull <folder>",
+        "rule": "notify-on-refund"
+      },
+      {
+        "label": "pull the folder you apply",
+        "command": "koopla rules pull <folder>",
+        "rule": "old-digest"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/drafts-not-written"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

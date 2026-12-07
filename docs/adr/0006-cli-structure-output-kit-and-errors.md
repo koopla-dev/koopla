@@ -309,9 +309,20 @@ export function failed<R extends Result>(
   result: R,
   // a check found problems: "4 breaking changes", or a CliError when the
   // check explains itself with an error block, as a broken rule does (ADR-0016 §4)
-  failure: { code: ErrorCode; message: Text } | CliError,
+  failure: CheckFailure | CliError,
 ): Outcome<R>; // exit with the code's exit code, 1 for every check
+
+interface CheckFailure {
+  code: ErrorCode;
+  message: Text;
+  // JSON only, for a check whose output already said why and what to do,
+  // such as rules pull's "not written" group (BORG-484)
+  why?: Text;
+  tries?: JsonObject[];
+}
 ```
+
+A warning's `json` field replaces its JSON message when the printed line is a row that leans on the lines around it, such as one out-of-date draft under its group's line in `rules pull` (BORG-484).
 
 - **Flags are parsed with `node:util` `parseArgs`** in strict mode. There is no CLI framework dependency.
 - **Global flags** work on every command, before or after it: `--json`, `--no-color`, `--yes` (`-y`) and `--help` (`-h`). `--version` (`-v`) belongs to the root. A command can't define a flag with one of these names; the registry test checks it.

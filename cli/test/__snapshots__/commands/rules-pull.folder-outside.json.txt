@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "../ is outside this repository",
+    "why": "rules pull writes only inside the repository it runs in.",
+    "try": [
+      {
+        "label": "run it in that repository's folder"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "folder",
+    "folder": "../",
+    "kind": "outside"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

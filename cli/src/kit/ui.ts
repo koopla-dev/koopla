@@ -77,6 +77,11 @@ export interface Warning {
   readonly at?: string;
   /** More facts for --json. */
   readonly details?: JsonObject;
+  /**
+   * JSON's message, when the printed line leans on the lines around it,
+   * such as a row under its group's line. Replaces message and fix there.
+   */
+  readonly json?: string;
 }
 
 export interface LineOptions {

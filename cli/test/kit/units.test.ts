@@ -19,6 +19,7 @@ import {
   shellQuote,
   t,
   warningCodes,
+  type CheckFailure,
   type CliError,
 } from "../../src/kit/index.js";
 import {
@@ -44,6 +45,7 @@ import {
   OperatorTokenMissingError,
 } from "../../src/operator.js";
 import { AuditChainBrokenError } from "../../src/commands/audit/errors.js";
+import { notWrittenFailure } from "../../src/commands/rules/pull-copy.js";
 import {
   ReplayFailedError,
   ReplayTooLargeError,
@@ -454,8 +456,17 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new TokenOtherAppError("budget", "invoicer", "env_file"),
   ];
 
-  it("has one error class per catalogued code", () => {
-    expect(errors.map((e) => e.code).sort()).toEqual(
+  /** Codes a command returns only as its check's failure, with its copy. */
+  const failures: readonly CheckFailure[] = [
+    notWrittenFailure(
+      [],
+      { hubName: "hub.local", hub: "", folder: "rules/", outside: "" },
+      false,
+    ),
+  ];
+
+  it("has one error class or check failure per catalogued code", () => {
+    expect([...errors, ...failures].map((e) => e.code).sort()).toEqual(
       Object.keys(errorCodes).sort(),
     );
   });

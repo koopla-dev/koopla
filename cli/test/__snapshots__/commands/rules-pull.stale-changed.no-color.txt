@@ -1,0 +1,16 @@
+--- stdout
+ok    Found 2 drafts on hub.local  newest saved 10 minutes ago
+
+ok    Wrote 1 draft into rules/
+ok    notify-on-refund   rules/notify-on-refund.yaml, new rule
+
+warn  1 draft is out of date, so it wasn't written
+warn  invoice-on-order   changed in git after it was saved
+      Keep or discard it: http://localhost:7400/rules?filter=drafts
+
+next  1  Review the changes     git diff rules/
+next  2  Commit, then apply     npx koopla rules apply rules/
+--- stderr
+(nothing)
+
+[exit 0]

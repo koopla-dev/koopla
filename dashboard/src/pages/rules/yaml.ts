@@ -55,3 +55,21 @@ export function download(text: string, name: string): void {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * `npx koopla rules pull`, naming the draft's folder when it isn't under
+ * rules/, which the command pulls by default (cli-rules-pull.md §11).
+ */
+export function pullCommand(source: string): string {
+  const folder = source.split("/").slice(0, -1).join("/");
+  if (source.startsWith("rules/")) return "npx koopla rules pull";
+  return `npx koopla rules pull ${shellQuote(folder === "" ? "." : folder)}`;
+}
+
+const SHELL_SAFE = /^[\w@%+=:,./-]+$/u;
+
+/** One argument quoted for a POSIX shell when it needs it, as the CLI does. */
+function shellQuote(arg: string): string {
+  if (SHELL_SAFE.test(arg)) return arg;
+  return `"${arg.replace(/["\\$`]/gu, (c) => `\\${c}`)}"`;
+}

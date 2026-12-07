@@ -1,0 +1,41 @@
+{
+  "ok": false,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "counts": {
+    "written": 0,
+    "already": 0,
+    "not_written": 1,
+    "stale": 0
+  },
+  "drafts": [
+    {
+      "rule": "sync-contacts",
+      "source": "config/rules/sync-contacts.yaml",
+      "kind": "edit",
+      "outcome": "not_written",
+      "reason": "outside_folder",
+      "saved_at": "2026-12-06T14:50:00.000Z"
+    }
+  ],
+  "error": {
+    "code": "E-DRAFTS-NOT-WRITTEN",
+    "message": "1 draft wasn't written into rules/",
+    "why": "It belongs outside rules/.",
+    "try": [
+      {
+        "label": "pull the folder you apply",
+        "command": "koopla rules pull config/rules/",
+        "rule": "sync-contacts"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/drafts-not-written"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -34,7 +34,7 @@ import {
 import { fieldOf, place } from "../src/pages/rules/problems.js";
 import { inMapOrder } from "../src/pages/rules/TestRunTab.js";
 import { rulesSearch } from "../src/pages/rules/search.js";
-import { toYaml } from "../src/pages/rules/yaml.js";
+import { pullCommand, toYaml } from "../src/pages/rules/yaml.js";
 import { ApiError } from "../src/api/errors.js";
 import { aCall, aRule, MIN, NOW, ruleTraffic, trafficOf } from "./data.js";
 import {
@@ -463,6 +463,19 @@ const validDir = join(
   "valid",
 );
 const fixtures = readdirSync(validDir).filter((f) => f.endsWith(".json"));
+
+describe("the pull command (cli-rules-pull.md §11)", () => {
+  it.each([
+    ["rules/invoice-on-order.yaml", "npx koopla rules pull"],
+    ["rules/billing/invoice-on-order.yaml", "npx koopla rules pull"],
+    ["config/rules/sync.yaml", "npx koopla rules pull config/rules"],
+    ["sync.yaml", "npx koopla rules pull ."],
+    ["my rules/invoice-on-order.yaml", 'npx koopla rules pull "my rules"'],
+    ['it\'s "$x"/a.yaml', 'npx koopla rules pull "it\'s \\"\\$x\\""'],
+  ])("%s → %s", (source, command) => {
+    expect(pullCommand(source)).toBe(command);
+  });
+});
 
 describe("the YAML export (spec §7, ADR-0026 §3)", () => {
   it("has fixtures to read", () => {

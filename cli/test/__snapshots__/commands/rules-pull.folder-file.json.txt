@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "rules/notes-to-crm.yaml is a file, and rules pull takes a folder",
+    "why": "Drafts go into the folder you apply, each to its own file.",
+    "try": [
+      {
+        "label": "pull into its folder",
+        "command": "koopla rules pull rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "folder",
+    "folder": "rules/notes-to-crm.yaml",
+    "kind": "file"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]
