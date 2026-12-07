@@ -99,7 +99,7 @@ func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Princi
 	if err != nil {
 		return domain.Principal{}, err
 	}
-	if token.Kind == domain.TokenApp {
+	if token.Listed() {
 		// The token list shows lastUsedAt; other tokens aren't listed.
 		a.feed.Publish(TopicTokens)
 	}
@@ -233,8 +233,8 @@ func (a *Access) ResetOperator(ctx context.Context) (string, error) {
 		}
 		sessions := 0
 		for _, t := range tokens {
-			if t.Kind == domain.TokenApp || !t.RevokedAt.IsZero() {
-				continue
+			if t.Listed() || !t.RevokedAt.IsZero() {
+				continue // app and CI tokens outlive the operator's
 			}
 			if t.Kind == domain.TokenSession && t.Active(now) {
 				sessions++
@@ -641,8 +641,8 @@ func (a *Access) checkRules(ctx context.Context, m domain.Manifest) (domain.AppR
 	return out, nil
 }
 
-// Tokens returns the active app tokens, ordered by app id and newest first
-// within an app.
+// Tokens returns the active app and CI tokens, ordered by app id and newest
+// first within an app.
 func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Token, error) {
 	if err := who.RequireOperator(); err != nil {
 		return nil, err
@@ -658,7 +658,7 @@ func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Tok
 	}
 	now := a.now()
 	out := slices.DeleteFunc(all, func(t domain.Token) bool {
-		return t.Kind != domain.TokenApp || !t.Active(now)
+		return !t.Listed() || !t.Active(now)
 	})
 	slices.SortFunc(out, func(x, y domain.Token) int {
 		return cmp.Or(
@@ -670,9 +670,9 @@ func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Tok
 	return out, nil
 }
 
-// RevokeToken revokes an app token, for good, and records it in the audit
-// log. Revoking it again changes and records nothing. It fails with a
-// *domain.TokenNotFoundError for an id that is not an app token's.
+// RevokeToken revokes an app or CI token, for good, and records it in the
+// audit log. Revoking it again changes and records nothing. It fails with a
+// *domain.TokenNotFoundError for an id that is not an app or CI token's.
 func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error {
 	if err := who.RequireOperator(); err != nil {
 		return err
@@ -688,7 +688,7 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 		if err != nil {
 			return err
 		}
-		if t.Kind != domain.TokenApp {
+		if !t.Listed() {
 			return &domain.TokenNotFoundError{ID: id}
 		}
 		if !t.RevokedAt.IsZero() {
@@ -714,6 +714,53 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 		a.feed.Publish(TopicAudit)
 	}
 	return nil
+}
+
+// CreatedToken is a new CI token. Secret is its text, which the hub never
+// shows again.
+type CreatedToken struct {
+	Secret string
+	Token  domain.Token
+}
+
+// CreateToken creates a CI token for an app the hub has, and records it in
+// the audit log as token.ci_created (ADR-0021 §3). Only the operator may.
+// It fails with a *domain.NotFoundError for an app the hub doesn't have.
+func (a *Access) CreateToken(ctx context.Context, who domain.Principal, req domain.TokenRequest) (CreatedToken, error) {
+	if err := who.RequireOperator(); err != nil {
+		return CreatedToken{}, err
+	}
+	if req.Kind != domain.TokenCI {
+		return CreatedToken{}, fmt.Errorf("create a token of kind %q: only CI tokens are created this way", req.Kind)
+	}
+	token, secret, err := a.newToken(domain.TokenCI)
+	if err != nil {
+		return CreatedToken{}, err
+	}
+	token.App, token.Scopes = req.App, domain.CIScopes()
+	auditID, err := a.auditID(token.CreatedAt)
+	if err != nil {
+		return CreatedToken{}, err
+	}
+	err = a.store.Update(ctx, func(tx Tx) error {
+		if _, err := tx.App(ctx, req.App); err != nil {
+			return err
+		}
+		if err := tx.PutToken(ctx, token); err != nil {
+			return err
+		}
+		entry, err := domain.NewCICreatedAuditEntry(auditID, who, token)
+		if err != nil {
+			return err
+		}
+		return appendAudit(ctx, tx, entry)
+	})
+	if err != nil {
+		return CreatedToken{}, err
+	}
+	a.feed.Publish(TopicTokens)
+	a.feed.Publish(TopicAudit)
+	return CreatedToken{Secret: secret, Token: token}, nil
 }
 
 // newToken makes a token of kind, created now, with its secret. Random

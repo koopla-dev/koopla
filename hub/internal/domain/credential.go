@@ -68,6 +68,11 @@ func (t Token) Active(now time.Time) bool {
 	return t.RevokedAt.IsZero() && (t.ExpiresAt.IsZero() || now.Before(t.ExpiresAt))
 }
 
+// Listed reports whether the token is one GET /api/v1/tokens lists and
+// DELETE /api/v1/tokens/{id} revokes: an app or CI token, which the
+// operator manages one by one. Operator tokens and sessions are not.
+func (t Token) Listed() bool { return t.Kind == TokenApp || t.Kind == TokenCI }
+
 // Principal returns who a request authenticated with the token acts for.
 // Operator tokens and sessions act for the operator; a CI token is a
 // PrincipalCI, which never acts for its app.

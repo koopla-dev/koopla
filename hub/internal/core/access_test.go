@@ -138,6 +138,11 @@ func TestAccessPublishesTopics(t *testing.T) {
 		t.Fatal(err)
 	}
 	topics(t, "revoking again, which changes nothing")
+
+	if _, err := h.access.CreateToken(ctx, h.operator, domain.TokenRequest{Kind: domain.TokenCI, App: "invoicer"}); err != nil {
+		t.Fatal(err)
+	}
+	topics(t, "creating a CI token", core.TopicAudit, core.TopicTokens)
 }
 
 func TestPairRejectsDeadCodes(t *testing.T) {
@@ -333,16 +338,16 @@ func TestCreatePairingCodeScopes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	created, err := h.access.CreatePairingCode(ctx, h.operator, []string{"events:publish", "actions:call:invoicer", "events:publish"})
+	created, err := h.access.CreatePairingCode(ctx, h.operator, []string{"events:publish", "actions:call:invoicer", "events:publish", "contracts:check"})
 	if err != nil {
 		t.Fatalf("CreatePairingCode: %v", err)
 	}
-	want := []domain.Scope{"actions:call:invoicer", "events:publish"}
+	want := []domain.Scope{"actions:call:invoicer", "contracts:check", "events:publish"}
 	if diff := cmp.Diff(want, created.PairingCode.Scopes); diff != "" {
 		t.Errorf("Scopes are sorted and deduplicated (-want +got):\n%s", diff)
 	}
 
-	for _, scope := range []string{"contracts:check", "events:subscribe:invoicer", "admin", "actions:call:nope"} {
+	for _, scope := range []string{"events:subscribe:invoicer", "admin", "actions:call:nope"} {
 		_, err := h.access.CreatePairingCode(ctx, h.operator, []string{"actions:serve", scope})
 		var invalid *domain.InvalidScopeError
 		if !errors.As(err, &invalid) || invalid.Scope != scope {
