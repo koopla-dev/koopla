@@ -376,7 +376,14 @@ function MapRowView({
         )}
       </div>
       {describedBy !== undefined && (
-        <div id={`${id}-problems`} className="px-12 pb-10">
+        // The row's last cell, across every column: a row holds only
+        // cells (WCAG 1.3.1).
+        <div
+          id={`${id}-problems`}
+          role="cell"
+          aria-colspan={edit ? 5 : 4}
+          className="block px-12 pb-10"
+        >
           {formLine !== undefined && (
             <p className="m-0 font-sans text-12 text-status-danger">
               ✕ {formLine}

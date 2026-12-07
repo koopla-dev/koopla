@@ -144,7 +144,7 @@ describe("the list and the header", () => {
     ).toContain("❚❚ paused");
     expect(
       screen.getByRole("button", {
-        name: "Deploy from git, 1 draft not in git yet",
+        name: "Deploy from git 1 draft not in git yet",
       }),
     ).toBeTruthy();
   });
@@ -206,7 +206,7 @@ describe("the list and the header", () => {
     api.drafts = [aDraft("late-fee", { rule: "late-fee" }, { base: null })];
     await open("/rules", api);
     const button = await screen.findByRole("button", {
-      name: "Deploy from git, 1 draft not in git yet",
+      name: "Deploy from git 1 draft not in git yet",
     });
     await user.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");

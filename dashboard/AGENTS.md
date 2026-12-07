@@ -13,6 +13,7 @@ pnpm --filter @koopla/dashboard test     # Vitest with jsdom, Testing Library an
 pnpm --filter @koopla/dashboard e2e      # builds the hub, drives it in Chrome, writes screenshots, side-by-sides and dashboard/e2e-output/report.md
 ONLY=events pnpm --filter @koopla/dashboard e2e   # Events, the Overview event panels and the 60 s smoothness check, on the fake hub
 ONLY=audit pnpm --filter @koopla/dashboard e2e    # the Audit page's §13 screenshots, axe and keyboard log, on the fake hub
+ONLY=rules pnpm --filter @koopla/dashboard e2e    # the Rules page on the real hub: the edited mapping's preview before saving, the draft's YAML round trip, screenshots and axe
 pnpm exec tsc -b dashboard
 pnpm exec eslint --max-warnings 0 dashboard    # includes react-hooks and jsx-a11y strict
 pnpm exec prettier --check dashboard

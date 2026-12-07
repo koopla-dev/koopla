@@ -127,7 +127,7 @@ export function HistoryTab({
         <Link
           to="/audit"
           search={{ kind: "rule", q: rule }}
-          className="focus-ring rounded-4 text-accent-fg no-underline hover:text-accent-hover"
+          className="focus-ring rounded-4 text-accent-fg underline hover:text-accent-hover"
         >
           Audit log →
         </Link>

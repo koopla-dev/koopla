@@ -16,7 +16,7 @@ export const SECONDARY =
 
 /** The board's accent button (Rules.dc.html "+ New rule"). */
 export const ACCENT =
-  "focus-ring btn-lift inline-flex items-center rounded-10 bg-accent-fg font-semibold text-text-on-accent disabled:opacity-55 aria-disabled:opacity-55";
+  "focus-ring btn-lift inline-flex items-center rounded-10 bg-accent-default font-semibold text-text-on-accent disabled:opacity-55 aria-disabled:opacity-55";
 
 /** A danger button: Discard in a confirmation (Settings' ConfirmRow). */
 export const DANGER =

@@ -72,9 +72,10 @@ export function DeployPanel({
         type="button"
         aria-expanded={open}
         aria-controls={id}
+        // Starts with the visible "Deploy from git 1" (WCAG 2.5.3).
         aria-label={
           n > 0
-            ? `Deploy from git, ${count(n)} ${n === 1 ? "draft" : "drafts"} not in git yet`
+            ? `Deploy from git ${count(n)} ${n === 1 ? "draft" : "drafts"} not in git yet`
             : undefined
         }
         onClick={() => {
@@ -83,7 +84,7 @@ export function DeployPanel({
         className="focus-ring btn-lift flex h-field items-center gap-8 rounded-10 border border-border-control bg-bg-surface px-14 text-13 text-text-primary"
       >
         <Icon name="commit" size={15} stroke={2} />
-        Deploy from git
+        Deploy from git{" "}
         {n > 0 && (
           <span className="font-mono text-12 text-text-subtle">{count(n)}</span>
         )}

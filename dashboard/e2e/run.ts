@@ -8,10 +8,12 @@
 //   SKIP_BUILD=1 pnpm --filter @koopla/dashboard e2e
 //   ONLY=events pnpm --filter @koopla/dashboard e2e
 //   ONLY=audit pnpm --filter @koopla/dashboard e2e
+//   ONLY=rules pnpm --filter @koopla/dashboard e2e
 //
 // Events, the Overview event panels, the smoothness check and the Audit page
 // run on a fake hub (e2e/fake-hub.ts) that serves the dashboard's build;
-// ONLY=events and ONLY=audit run just those, with no hub binary.
+// ONLY=events and ONLY=audit run just those, with no hub binary. ONLY=rules
+// runs the Rules page on the real hub, whose preview and drafts it tests.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -34,6 +36,8 @@ import {
   type Page,
   type Route,
 } from "playwright-core";
+import { isDeepStrictEqual } from "node:util";
+import { parse as parseYaml } from "yaml";
 import { FakeHub } from "./fake-hub.ts";
 import {
   boardEvents,
@@ -1584,6 +1588,10 @@ async function main() {
     await fakeOnly(only === "events" ? eventsPages : auditPages);
     return;
   }
+  if (only === "rules") {
+    await rulesOnly();
+    return;
+  }
   if (process.env["SKIP_BUILD"] === undefined) {
     const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
     if (build.status !== 0) throw new Error("make build failed");
@@ -1912,6 +1920,164 @@ async function fakeOnly(run: (browser: Browser) => Promise<number>) {
     await browser.close();
   }
   note(`\naxe violations, smoothness failures and page errors: ${String(bad)}`);
+  writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
+  if (bad > 0) process.exitCode = 1;
+}
+
+/**
+ * ONLY=rules: the Rules page on the real hub (BORG-412 spec §16), whose
+ * preview and drafts are the hub's own. invoicer and shop, invoice-on-order
+ * applied as from git, and one recorded order.paid. It checks the issue's
+ * "done when": a mapping edited in the dashboard previews correctly before
+ * it is saved, and the saved draft exports as YAML that parses back to it.
+ */
+async function rulesOnly() {
+  if (process.env["SKIP_BUILD"] === undefined) {
+    const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
+    if (build.status !== 0) throw new Error("make build failed");
+  }
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const fixture = (kind: string, name: string) =>
+    JSON.parse(
+      readFileSync(join(root, "spec/fixtures", kind, "valid", name), "utf8"),
+    ) as Record<string, unknown>;
+  const dir = mkdtempSync(join(tmpdir(), "koopla-e2e-"));
+  const hub = new Hub(await freePort(), join(dir, "hub.db"));
+  await hub.start();
+  const browser = await chromium.launch({ executablePath: findChrome() });
+  let bad = 0;
+  const expect = (ok: boolean, line: string) => {
+    if (!ok) bad++;
+    note(`  ${line}${ok ? "" : " ✗"}`);
+  };
+  try {
+    await hub.publish(fixture("manifests", "invoicer.json"));
+    const shop = await hub.pair(fixture("manifests", "shop.json"));
+    const applied = await hub.api("PUT", "/api/v1/rules", {
+      commit: "main@4f2a91c",
+      rules: [
+        {
+          source: "rules/invoice-on-order.yaml",
+          rule: fixture("rules", "invoice-on-order.json"),
+        },
+      ],
+    });
+    if (applied.status !== 200)
+      throw new Error(`apply: ${String(applied.status)}`);
+    const sent = await hub.api(
+      "POST",
+      "/api/v1/apps/shop/events",
+      fixture("events", "order-paid.json"),
+      shop.secret,
+    );
+    if (sent.status !== 202) throw new Error(`event: ${String(sent.status)}`);
+
+    for (const theme of themes) {
+      note(`\n## Rules, ${theme}`);
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: HEIGHT },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`${hub.base}/`);
+      await signIn(page, hub.token);
+      await page.getByRole("group", { name: /online/ }).waitFor();
+      const at = async (name: string) => {
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(400);
+        await shot(page, `${name}-${theme}`);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const rule = `${hub.base}/rules?rule=invoice-on-order`;
+      const mapping = page.getByRole("table", { name: "Mapping" });
+
+      note("\n### The board's state and the tabs");
+      await visit(page, rule);
+      await mapping.waitFor();
+      await at("rules");
+      await sideBySide(
+        context,
+        `rules-vs-artboard-${theme}`,
+        ["rules.png", join(root, "design/artboards/dashboard/rules.png")],
+        [`invoice-on-order, ${theme}`, join(out, `rules-${theme}.png`)],
+      );
+      for (const tab of ["yaml", "test", "history"]) {
+        await visit(page, `${rule}&tab=${tab}`);
+        await at(`rules-${tab}`);
+      }
+
+      note("\n### Done when: an edited mapping previews before it is saved");
+      await visit(page, rule);
+      await page.getByRole("button", { name: "Edit rule" }).click();
+      const billTo = page.getByRole("textbox", {
+        name: "Expression for billTo",
+      });
+      await billTo.fill("$.customer.emial");
+      const missing = mapping.getByText("source_not_found");
+      await missing.waitFor({ timeout: 5_000 });
+      expect(
+        (await missing.count()) === 1,
+        `billTo = $.customer.emial → "${(await mapping.locator("li").filter({ hasText: "source_not_found" }).first().innerText()).replace(/\s+/g, " ")}"`,
+      );
+      await at("rules-edit-problem");
+      await billTo.fill("$lowercase($.customer.email)");
+      await missing.waitFor({ state: "detached", timeout: 5_000 });
+      const sample = page.getByText("ana@example.com").first();
+      await sample.waitFor({ timeout: 5_000 });
+      expect(
+        (await mapping.getByText("source_not_found").count()) === 0,
+        `billTo = $lowercase($.customer.email) → no problem, SAMPLE "${await sample.innerText()}"`,
+      );
+      await at("rules-edit-sample");
+
+      note("\n### The saved draft and its YAML");
+      await page.getByRole("button", { name: "Save draft" }).click();
+      await page.getByRole("button", { name: "Edit draft" }).waitFor();
+      await at("rules-draft");
+      await visit(page, `${rule}&tab=yaml&version=draft`);
+      await page.getByRole("button", { name: "Copy YAML" }).click();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      const drafts = (await (
+        await hub.api("GET", "/api/v1/rule-drafts")
+      ).json()) as { drafts: { rule: string; definition: unknown }[] };
+      const draft = drafts.drafts.find((d) => d.rule === "invoice-on-order");
+      expect(
+        draft !== undefined &&
+          isDeepStrictEqual(parseYaml(copied), draft.definition),
+        `Copy YAML parses back to the hub's draft (${String(copied.split("\n").length)} lines)`,
+      );
+      await at("rules-yaml-draft");
+      await page.getByRole("button", { name: /^Deploy from git/ }).click();
+      await at("rules-deploy");
+      await page.keyboard.press("Escape");
+
+      note("\n### Other states");
+      await visit(page, `${hub.base}/rules?rule=no-such-rule`);
+      await at("rules-unknown");
+      await page.setViewportSize({ width: 760, height: HEIGHT });
+      await visit(page, rule);
+      await at("rules-760");
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+
+      expect(
+        errors.length === 0,
+        `page errors: ${errors.length === 0 ? "none" : errors.join("; ")}`,
+      );
+      // The next theme starts from the deployed rule again.
+      await hub.api("DELETE", "/api/v1/rule-drafts/invoice-on-order");
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    await hub.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  note(`\naxe violations and failed checks: ${String(bad)}`);
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (bad > 0) process.exitCode = 1;
 }
