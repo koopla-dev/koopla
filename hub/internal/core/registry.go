@@ -386,11 +386,11 @@ func appStatus(ctx context.Context, tx ReadTx, app domain.App, pauses []domain.R
 // it was published (ADR-0022 §3). An app that never changed version has no
 // Against and an empty report. It fails with a *domain.NotFoundError for
 // an app that never published. Only the operator reads it.
-func (r *Registry) Check(ctx context.Context, who domain.Principal, id domain.AppID) (domain.ContractCheck, error) {
+func (r *Registry) Check(ctx context.Context, who domain.Principal, id domain.AppID) (domain.AppCheck, error) {
 	if err := who.RequireOperator(); err != nil {
-		return domain.ContractCheck{}, err
+		return domain.AppCheck{}, err
 	}
-	var out domain.ContractCheck
+	var out domain.AppCheck
 	err := r.store.View(ctx, func(tx ReadTx) error {
 		var err error
 		out, err = tx.AppCheck(ctx, id)

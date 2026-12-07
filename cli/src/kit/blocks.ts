@@ -12,6 +12,7 @@ import {
   piecesOf,
   separator,
   symbolPiece,
+  widestWord,
   widthOf,
   type Look,
   type Piece,
@@ -20,14 +21,18 @@ import { ERROR_WORD, WORD_COLUMN } from "./symbols.js";
 import { itemsOf, t, type Span, type SymbolName, type Text } from "./text.js";
 
 export interface Row {
-  readonly symbol?: SymbolName;
+  /**
+   * The symbol that starts the row. null leaves a symbol's width blank, so a
+   * row that continues the one above lines up with it.
+   */
+  readonly symbol?: SymbolName | null;
   /** All but the last are padded to the block's widest, up to 32 cells. */
   readonly cells: readonly [Text, ...Text[]];
   /**
-   * Dim details after the last cell, behind separators, dropped from the
-   * end with … when the line is too wide: the last cell always shows.
+   * Dim details after the last cell, behind a separator, dropped from the
+   * end with … when the row is too wide.
    */
-  readonly more?: readonly Text[];
+  readonly details?: readonly Text[];
   /** Facts under the row, as bullets, such as a paused rule's problems. */
   readonly notes?: readonly Text[];
 }
@@ -56,6 +61,16 @@ export interface SectionOptions {
    * a title and 2 without. Step results that line up use 0.
    */
   readonly indent?: number;
+  /**
+   * The gap after each padded column, in cells; 4 for any not given. A
+   * column's width is its widest cell plus its gap.
+   */
+  readonly gaps?: readonly number[];
+  /**
+   * Plain mode starts the title and the rows at column 0, as result lines
+   * do, so their word column lines up with the steps around them.
+   */
+  readonly flush?: boolean;
 }
 /** What a warning line shows (OUTPUT.md §9.3). */
 export interface WarningLine {
@@ -181,25 +196,34 @@ export function sectionLines(
   options: SectionOptions = {},
 ): string[] {
   const lines: string[] = [];
-  const at = options.indent ?? (title === null ? 2 : 4);
-  if (title !== null) lines.push(...titleLines(title, look, at - 2));
+  const flush = options.flush === true && !look.pretty;
+  const at = flush ? 0 : (options.indent ?? (title === null ? 2 : 4));
+  if (title !== null)
+    lines.push(...titleLines(title, look, Math.max(0, at - 2)));
   lines.push(
     ...table(
       rows.map((row) => ({
-        lead: row.symbol === undefined ? [] : leadPiece(row.symbol, look),
+        lead: rowLead(row.symbol, look),
         cells: row.cells.map((cell) => piecesOf(cell, look)),
-        details: (row.more ?? []).map((more) =>
-          piecesOf(more, look, dim(look)),
+        details: (row.details ?? []).map((detail) =>
+          piecesOf(detail, look, dim(look)),
         ),
         notes: (row.notes ?? []).map((note) => piecesOf(note, look)),
       })),
       at,
-      SECTION_GAP,
+      options.gaps ?? [],
       options.column ?? 0,
       look,
     ),
   );
   return lines;
+}
+
+/** A row's symbol, or for null a symbol's width of spaces. */
+function rowLead(symbol: SymbolName | null | undefined, look: Look): Piece[] {
+  if (symbol === undefined) return [];
+  if (symbol !== null) return leadPiece(symbol, look);
+  return [indent(widthOf(leadPiece("done", look)))];
 }
 
 function titleLines(title: Text, look: Look, at = 2): string[] {
@@ -247,13 +271,17 @@ export function warningLines(
         ),
       ),
     ]),
-    ...(fix === undefined
-      ? []
-      : fit(
-          { lead: [indent(fixAt)], hang: fixAt, body: piecesOf(fix, look) },
-          look,
-        )),
+    ...(fix === undefined ? [] : fixLines(fix, look)),
   ];
+}
+
+/**
+ * How to fix what the line above says: indent 4 in the default foreground,
+ * or under the word column in plain mode (OUTPUT.md §9.3).
+ */
+export function fixLines(fix: Text, look: Look): string[] {
+  const at = look.pretty ? 4 : WORD_COLUMN;
+  return fit({ lead: [indent(at)], hang: at, body: piecesOf(fix, look) }, look);
 }
 
 /** A paragraph at indent 2: a note under a result, or a dim aside. */
@@ -313,7 +341,7 @@ export function planLines(
         notes: (item.notes ?? []).map((note) => piecesOf(note, look)),
       })),
       2,
-      SECTION_GAP,
+      [],
       0,
       look,
     ),
@@ -349,7 +377,7 @@ export function fieldsLines(
       cells: [[piece(escape(key), dim(look))], fieldPieces(value, look)],
     })),
     look.pretty ? 4 : WORD_COLUMN,
-    FIELDS_GAP,
+    [FIELDS_GAP],
     0,
     look,
   );
@@ -606,7 +634,7 @@ interface TableRow {
 function table(
   rows: readonly TableRow[],
   at: number,
-  gap: number,
+  gaps: readonly number[],
   minColumn: number,
   look: Look,
 ): string[] {
@@ -625,6 +653,7 @@ function table(
   return rows.flatMap((row) => {
     const lead: Piece[] = [indent(at), ...row.lead];
     row.cells.slice(0, -1).forEach((cell, c) => {
+      const gap = gaps[c] ?? SECTION_GAP;
       const width = Math.max((widths[c] ?? 0) + gap, c === 0 ? minColumn : 0);
       lead.push(
         ...(widthOf(cell) > width - gap
@@ -633,15 +662,23 @@ function table(
       );
     });
     const last = row.cells.at(-1) ?? [];
+    const head: Piece[] = [indent(at), ...row.lead];
+    // When a word of the last cell can't fit after the padded columns, the
+    // whole row wraps at its spaces and continues under the first cell, so
+    // no word is left to the terminal's soft wrap (OUTPUT.md §8).
+    const under =
+      look.width !== null && widthOf(lead) + widestWord(last) > look.width;
     const bullet = look.pretty
       ? [indent(at + 2), piece(look.glyphs ? "·" : "-", dim(look)), piece(" ")]
       : [indent(at + WORD_COLUMN), piece("- ")];
     return [
       ...fit(
         {
-          lead,
-          hang: widthOf(lead),
-          body: last,
+          lead: under ? head : lead,
+          hang: widthOf(under ? head : lead),
+          body: under
+            ? [...lead.slice(head.length).map(breakable), ...last]
+            : last,
           details: row.details ?? [],
           gap: [separator(look)],
         },
@@ -652,6 +689,11 @@ function table(
       ),
     ];
   });
+}
+
+/** Padding as plain spaces, so a row that wraps can break there. */
+function breakable(p: Piece): Piece {
+  return p.text.trim() === "" ? { ...p, atomic: false } : p;
 }
 
 function escape(text: string): string {

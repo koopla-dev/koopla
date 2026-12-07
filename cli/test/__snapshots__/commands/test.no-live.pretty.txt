@@ -1,0 +1,9 @@
+
+  {w}budget@1.0.0{/} {d}against hub.local · no rules use this app{/}
+
+{g}✓{/} {w}budget{/} isn't on hub.local yet{d} · its first deploy adds it{/}
+
+{g}✓{/} {g}Nothing to compare{/}{d} · 0.6s{/}
+{d}exit code 0 · koopla.dev/docs/contracts{/}
+
+[exit 0]

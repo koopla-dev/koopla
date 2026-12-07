@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error This token can't check contracts
+      why: It has neither contracts:check nor contracts:publish. KOOPLA_TOKEN comes from .env.local.
+      try: in CI, use a CI token: https://koopla.dev/docs/contracts
+      try: on your laptop, pair with a code that grants contracts:publish: npx koopla pair
+      code: E-SCOPE-MISSING  docs: https://koopla.dev/docs/errors/scope-missing
+
+[exit 1]

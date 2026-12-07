@@ -43,6 +43,9 @@ export interface FakeHost extends Host {
   abort(reason: "SIGINT" | "SIGTERM"): void;
 }
 
+/** What the fake host's randomToken() always returns. */
+export const RANDOM_TOKEN = "6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b";
+
 /** Ctrl-C, as a terminal in raw mode sends it. */
 export const CTRL_C = "\u0003";
 
@@ -96,6 +99,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
     now: options.now ?? (() => 0),
     sleep: options.sleep ?? (() => Promise.resolve()),
+    randomToken: () => RANDOM_TOKEN,
     signal: controller.signal,
     text: (name) =>
       writes

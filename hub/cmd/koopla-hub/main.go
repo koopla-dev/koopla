@@ -215,20 +215,21 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	hooks := core.Hooks{Wake: dispatcher.Notify, Changed: activity.Changed}
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, now, rand.Reader, hooks),
-		Access:   core.NewAccess(store, feed, now, rand.Reader, hooks),
-		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
-		Rules:    core.NewRules(store, feed, now, rand.Reader, hooks),
-		Traffic:  core.NewTraffic(store, now),
-		EventLog: core.NewEventLog(store, now),
-		Audit:    core.NewAudit(store, feed, now, rand.Reader),
-		Replays:  core.NewReplays(store, now, rand.Reader, feed, dispatcher.Notify, activity.Changed),
-		Feed:     feed,
-		Monitor:  monitor,
-		Name:     cfg.name,
-		Version:  version,
-		Log:      log,
-		Now:      now,
+		Registry:  core.NewRegistry(store, feed, now, rand.Reader, hooks),
+		Access:    core.NewAccess(store, feed, now, rand.Reader, hooks),
+		Contracts: core.NewContracts(store),
+		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
+		Rules:     core.NewRules(store, feed, now, rand.Reader, hooks),
+		Traffic:   core.NewTraffic(store, now),
+		EventLog:  core.NewEventLog(store, now),
+		Audit:     core.NewAudit(store, feed, now, rand.Reader),
+		Replays:   core.NewReplays(store, now, rand.Reader, feed, dispatcher.Notify, activity.Changed),
+		Feed:      feed,
+		Monitor:   monitor,
+		Name:      cfg.name,
+		Version:   version,
+		Log:       log,
+		Now:       now,
 	}))
 	mux.Handle("/", dashboard.New(dashboard.Files()))
 

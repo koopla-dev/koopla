@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}KOOPLA_TOKEN belongs to another app, not budget{/}
+    {d}A token checks only its own app's contract. KOOPLA_TOKEN comes from the{/}
+    {d}environment.{/}
+
+    {w}Try{/}
+    {d}·{/} run it in budget's folder with budget's token
+    {d}·{/} in a monorepo, give each app its own CI token
+
+  {d}E-TOKEN-OTHER-APP · koopla.dev/docs/errors/token-other-app{/}
+
+[exit 1]

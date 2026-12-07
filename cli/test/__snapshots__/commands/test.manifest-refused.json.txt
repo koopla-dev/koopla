@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-INVALID",
+    "message": "The hub refused koopla.json",
+    "why": "It doesn't pass the hub's manifest check.",
+    "try": [
+      {
+        "label": "fix it, then",
+        "command": "koopla test"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-invalid",
+    "problems": [
+      {
+        "code": "schema",
+        "at": "/actions/add_row/input",
+        "message": "must be an object schema"
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

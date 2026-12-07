@@ -147,6 +147,7 @@ describe("checkHubAPI", () => {
       secret: `kpl_live_${"0".repeat(64)}`,
       token: {
         id: "tok_5d1c0b7e9a2f4c11",
+        kind: "app",
         app: "budget",
         prefix: "kpl_live_0000",
         scopes: ["actions:serve"],

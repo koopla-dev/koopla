@@ -1,0 +1,86 @@
+{
+  "ok": false,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "new",
+  "next_version": "4.0.0",
+  "rules": {
+    "using": 6,
+    "affected": [
+      {
+        "rule": "invoice-to-budget",
+        "on": "invoicer.invoice.paid",
+        "call": "budget.add_row",
+        "map": {
+          "amount": "$.amount"
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/add_row/input",
+      "path": [
+        "amount"
+      ],
+      "reason": "number → string",
+      "rules": [
+        {
+          "rule": "invoice-to-budget",
+          "fields": [
+            "amount"
+          ]
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 14,
+        "column": 11
+      }
+    },
+    {
+      "code": "action_removed",
+      "effect": "breaking",
+      "at": "/actions/close_month",
+      "path": [],
+      "reason": "removed",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 9,
+        "column": 3
+      }
+    },
+    {
+      "code": "field_added",
+      "effect": "safe",
+      "at": "/actions/export_csv/output",
+      "path": [
+        "size"
+      ],
+      "reason": "added",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 49,
+        "column": 11
+      }
+    }
+  ],
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "2 breaking changes, 1 rule would break on hub.local",
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -528,3 +528,98 @@ func TestMigrateBackfillsRuleRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestMigrateKeepsTokensAndCodes: 0012 rebuilds tokens with the same ids,
+// so a used pairing code still names its token, and the new table takes CI
+// tokens (ADR-0021 §3).
+func TestMigrateKeepsTokensAndCodes(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:11]); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests (app, version, digest, document, published_at) VALUES ('shop', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps (app, current_version, last_seen_at) VALUES ('shop', '1.0.0', 0)`,
+		`INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at) VALUES ('tok_1', 'sha256:01', 'app', 'shop', 'actions:serve', 'kpl_live_0000', 0)`,
+		`INSERT INTO tokens (id, hash, kind, scopes, prefix, created_at) VALUES ('tok_2', 'sha256:02', 'operator', '', 'kpl_op_0000', 0)`,
+		`INSERT INTO pairing_codes (id, hash, scopes, created_at, expires_at, used_at, token) VALUES ('pc_1', 'sha256:c1', 'actions:serve', 0, 1, 0, 'tok_1')`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	ci := domain.Token{
+		ID: "tok_3", Kind: domain.TokenCI, Hash: "sha256:03", App: "shop", Scopes: domain.CIScopes(),
+		Prefix: "kpl_ci_0000", CreatedAt: time.UnixMilli(0).UTC(),
+	}
+	err = store.Update(ctx, func(tx core.Tx) error {
+		tokens, err := tx.Tokens(ctx)
+		if err != nil {
+			return err
+		}
+		if len(tokens) != 2 {
+			t.Errorf("Tokens after the upgrade = %+v, want tok_1 and tok_2", tokens)
+		}
+		code, err := tx.PairingCode(ctx, "pc_1")
+		if err != nil {
+			return err
+		}
+		if code.Token != "tok_1" || code.App != "shop" {
+			t.Errorf("pc_1 after the upgrade = %+v, want tok_1 of shop", code)
+		}
+		return tx.PutToken(ctx, ci)
+	})
+	if err != nil {
+		t.Fatalf("a CI token after the upgrade: %v", err)
+	}
+	rows, err := store.reader.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	if rows.Next() {
+		t.Error("foreign_key_check reports a violation after the upgrade")
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	var codes string
+	if err := store.reader.QueryRowContext(ctx, `SELECT sql FROM sqlite_schema WHERE name = 'pairing_codes'`).Scan(&codes); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(codes, `REFERENCES "tokens"`) && !strings.Contains(codes, "REFERENCES tokens") {
+		t.Errorf("pairing_codes after the upgrade = %s, want its token to reference tokens", codes)
+	}
+	err = store.Update(ctx, func(tx core.Tx) error {
+		return tx.PutPairingCode(ctx, domain.PairingCode{
+			ID: "pc_2", Hash: "sha256:c2", CreatedAt: time.UnixMilli(0), ExpiresAt: time.UnixMilli(1), UsedAt: time.UnixMilli(0), Token: "tok_nope",
+		})
+	})
+	if err == nil {
+		t.Error("a code whose token does not exist was stored after the upgrade")
+	}
+}

@@ -304,7 +304,7 @@ async function session(ctx: Context<Flags>) {
   if (ctx.flags["no-wait"] === true) {
     ui.next([...fixes, ...changedFixes], { said: true });
     ui.aside(notWaiting(follow), { quiet: true });
-    ui.note(AUDIT_LINE, auditLink(hub));
+    ui.note(AUDIT_LINE, { link: auditLink(hub) });
     return done(startedResult());
   }
   const waited = await ui.step(
@@ -371,7 +371,7 @@ async function session(ctx: Context<Flags>) {
     );
   }
   ui.next([...fixes, ...changedFixes], { said: true });
-  ui.note(AUDIT_LINE, auditLink(hub));
+  ui.note(AUDIT_LINE, { link: auditLink(hub) });
   return done(startedResult(last));
 }
 
@@ -682,7 +682,7 @@ function planRows(
               : []),
           ],
         ],
-        more: [ruleText, ...revisionText, t.detail(whys.join(", "))],
+        details: [ruleText, ...revisionText, t.detail(whys.join(", "))],
       };
     });
 }

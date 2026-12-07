@@ -430,6 +430,7 @@ type tokenList struct {
 
 type tokenBody struct {
 	ID        string   `json:"id"`
+	Kind      string   `json:"kind"`
 	App       string   `json:"app"`
 	Prefix    string   `json:"prefix"`
 	Scopes    []string `json:"scopes"`
@@ -480,6 +481,56 @@ func pairedResponse(p core.Paired, hubName string) pairedBody {
 	}
 }
 
+// createdTokenBody is CreatedToken: a new CI token, its secret shown only
+// here.
+type createdTokenBody struct {
+	Secret string    `json:"secret"`
+	Token  tokenBody `json:"token"`
+}
+
+// contractCheckBody is ContractCheck (ADR-0021 §2).
+type contractCheckBody struct {
+	App         string              `json:"app"`
+	Version     string              `json:"version"`
+	Hub         pairedHub           `json:"hub"`
+	Live        *manifestSummary    `json:"live"`
+	Publish     string              `json:"publish"`
+	NextVersion *string             `json:"nextVersion"`
+	Using       int                 `json:"using"`
+	Report      compatReportBody    `json:"report"`
+	Rules       []contractCheckRule `json:"rules"`
+}
+
+type contractCheckRule struct {
+	Rule string            `json:"rule"`
+	On   string            `json:"on"`
+	Call string            `json:"call"`
+	Map  map[string]string `json:"map"`
+}
+
+func contractCheck(c domain.ContractCheck, hubName string) contractCheckBody {
+	body := contractCheckBody{
+		App:     string(c.App),
+		Version: c.Version.String(),
+		Hub:     pairedHub{Name: hubName},
+		Publish: string(c.Publish),
+		Using:   c.Using,
+		Report:  compatReport(c.Report),
+		Rules:   make([]contractCheckRule, len(c.Rules)),
+	}
+	if c.Live != nil {
+		live := summary(*c.Live)
+		body.Live = &live
+	}
+	if next := c.NextVersion.String(); next != "" {
+		body.NextVersion = &next
+	}
+	for i, r := range c.Rules {
+		body.Rules[i] = contractCheckRule{Rule: string(r.ID), On: r.On.String(), Call: r.Call.String(), Map: r.Entries}
+	}
+	return body
+}
+
 func pairingCode(s core.CodeStatus) pairingCodeBody {
 	c := s.Code
 	body := pairingCodeBody{
@@ -498,6 +549,7 @@ func pairingCode(s core.CodeStatus) pairingCodeBody {
 func token(t domain.Token) tokenBody {
 	body := tokenBody{
 		ID:        string(t.ID),
+		Kind:      string(t.Kind),
 		App:       string(t.App),
 		Prefix:    t.Prefix,
 		Scopes:    scopes(t.Scopes),

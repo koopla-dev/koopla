@@ -4,6 +4,7 @@
 import type {
   App,
   AuditVerification,
+  ContractCheck,
   EventDetail,
   Hub,
   Pairing,
@@ -22,13 +23,16 @@ import {
   CancelledError,
   HubUnreachableError,
   type CliError,
+  type JsonObject,
   type Unreachable,
   type UnreachableContext,
 } from "../kit/index.js";
 import type { Fetch } from "../router/index.js";
 import {
   type CommandLine,
+  ForbiddenError,
   HubError,
+  ManifestRefusedError,
   NotAHubError,
   pairingError,
   replayError,
@@ -50,6 +54,8 @@ export const TIMEOUTS = {
   rules: 30_000,
   /** GET /api/v1/audit/verify, which reads the whole log (ADR-0019 §5). */
   audit: 60_000,
+  /** POST /api/v1/manifests/check (ADR-0021 §4.1). */
+  check: 30_000,
   /** POST /api/v1/replays/plan and POST /api/v1/replays (ADR-0024 §10). */
   replay: 30_000,
 } as const;
@@ -60,7 +66,7 @@ export interface ClientOptions {
   readonly signal: AbortSignal;
   /** The koopla command using the client, for errors' copy: "pair". */
   readonly command: CommandLine;
-  /** The operator token, sent as a bearer token on every request. */
+  /** The operator's or app's token, sent as a bearer token on every request. */
   readonly token?: string;
 }
 
@@ -195,6 +201,55 @@ export class HubClient {
       false,
       options.failed,
     )) as AuditVerification;
+  }
+
+  /**
+   * POST /api/v1/manifests/check: what publishing the manifest would do,
+   * with nothing stored (ADR-0021 §1). The first and only request of
+   * koopla test, so it also tells a hub from anything else. Fails with
+   * TokenRefusedError, ForbiddenError or ManifestRefusedError for the
+   * problems the command words itself, NotAHubError for an answer no hub
+   * gives, and HubError for any other problem, titled failed.
+   */
+  async check(
+    manifest: JsonObject,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<ContractCheck> {
+    const response = await this.send(
+      "/api/v1/manifests/check",
+      { method: "POST", body: JSON.stringify(manifest) },
+      options,
+    );
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    if (response.status === 200 && body !== undefined) {
+      if (checkHubAPI("ContractCheck", body).length > 0)
+        throw new HubError(
+          options.failed,
+          {
+            code: "response_invalid",
+            detail: "Its answer isn't a check koopla can read.",
+          },
+          this.options.command,
+        );
+      return body as ContractCheck;
+    }
+    const problem = problemOf(body);
+    if (problem === undefined)
+      throw new NotAHubError(
+        this.hub,
+        { kind: "status", status: response.status },
+        this.options.command,
+      );
+    switch (problem.code) {
+      case "unauthenticated":
+        throw new TokenRefusedError(this.hub);
+      case "forbidden":
+        throw new ForbiddenError(problem.scope, problem.app);
+      case "manifest_invalid":
+        throw new ManifestRefusedError(problem.problems ?? []);
+    }
+    throw new HubError(options.failed, problem, this.options.command);
   }
 
   /** GET /api/v1/rules/revisions/{revision}: one revision, 0 the empty one. */

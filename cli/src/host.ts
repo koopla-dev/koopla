@@ -17,4 +17,6 @@ export interface Host {
   readonly exec: Exec;
   /** Sends an HTTP request: globalThis.fetch (ADR-0016 §1). */
   readonly fetch: Fetch;
+  /** A fresh random token, such as the github format's stop-commands token. */
+  readonly randomToken: () => string;
 }

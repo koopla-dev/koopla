@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}The hub couldn't check koopla.json{/}
+    {d}The store is read-only. (internal){/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}npx koopla test{/}
+
+  {d}E-HUB-ERROR · koopla.dev/docs/errors/hub-error{/}
+
+[exit 1]

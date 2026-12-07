@@ -326,7 +326,7 @@ func (h publishHolds) run(ctx context.Context, tx Tx, p published, ids *auditIDs
 		if report, err = domain.CompareContracts(before, after, using); err != nil {
 			return publishResult{}, err
 		}
-		check := domain.ContractCheck{App: p.next.App, Version: p.next.Version, Against: p.prev.Version, Report: report}
+		check := domain.AppCheck{App: p.next.App, Version: p.next.Version, Against: p.prev.Version, Report: report}
 		if err := tx.PutAppCheck(ctx, check); err != nil {
 			return publishResult{}, err
 		}

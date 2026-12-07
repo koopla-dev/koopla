@@ -1,0 +1,11 @@
+
+  {r}✕{/} add_row     input.amount  {d}number → string{/}     {r}breaking{/}
+  {y}!{/} sync_row    input.rowId   {d}string → integer{/}    {y}breaking{/}{d} · no rule uses it{/}
+  {g}✓{/} sync_row    output        {d}2 safe additions{/}
+  {g}✓{/} 46 other parts match
+
+  {w}Rules this would break{/}
+  {r}✕{/} invoice-to-budget   {d}maps $.amount → add_row.amount{/}
+                        {d}doesn't set add_row.category, now required{/}
+
+[exit 0]

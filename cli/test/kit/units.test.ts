@@ -49,6 +49,11 @@ import {
   ReplayTooLargeError,
 } from "../../src/commands/replay/errors.js";
 import {
+  TokenInvalidError,
+  TokenMissingError,
+  TokenOtherAppError,
+} from "../../src/commands/test/errors.js";
+import {
   HubError,
   NotAHubError,
   PairingCodeExpiredError,
@@ -62,6 +67,7 @@ import {
   ManifestInvalidError,
   ManifestYamlError,
 } from "../../src/manifest/index.js";
+import { sectionLines } from "../../src/kit/blocks.js";
 import { CODE_FORMAT } from "../../src/kit/codes.js";
 import { escapeData, fit, piecesOf, type Look } from "../../src/kit/render.js";
 import { paint, roleColor, sgr } from "../../src/kit/style.js";
@@ -253,6 +259,8 @@ describe("colour", () => {
       link: "blue",
       type: "blue",
       bad: "red",
+      good: "green",
+      attention: "yellow",
     });
   });
 
@@ -305,6 +313,34 @@ describe("fitting a line to the width (OUTPUT.md §8)", () => {
   it("doesn't break before a too-wide token that starts the line", () => {
     const token = "x".repeat(50);
     expect(line(`${token} after`)).toEqual([`${token} after`]);
+  });
+
+  it("wraps a section row under its first cell when its last cell can't fit after its columns", () => {
+    const rows = [
+      {
+        symbol: "failed" as const,
+        cells: ["x".repeat(20), "input.id", "a → b", "breaking"] as const,
+      },
+      {
+        symbol: "done" as const,
+        cells: ["short", "output", "matches"] as const,
+      },
+    ];
+    expect(
+      sectionLines(
+        null,
+        rows,
+        { ...look, width: 50 },
+        {
+          indent: 2,
+          gaps: [2, 2, 4],
+        },
+      ),
+    ).toEqual([
+      `  ✕ ${"x".repeat(20)}  input.id  a → b`,
+      "    breaking",
+      `  ✓ short${" ".repeat(17)}output    matches`,
+    ]);
   });
 });
 
@@ -408,6 +444,13 @@ describe("the code catalogue (ADR-0006 §5)", () => {
       seeWhy: "http://localhost:7400/events?status=failed",
       again: t.koopla("replay", "--all"),
     }),
+    new TokenMissingError("budget"),
+    new TokenInvalidError("budget", {
+      kind: "malformed",
+      looks: "operator",
+      source: "env",
+    }),
+    new TokenOtherAppError("budget", "invoicer", "env_file"),
   ];
 
   it("has one error class per catalogued code", () => {

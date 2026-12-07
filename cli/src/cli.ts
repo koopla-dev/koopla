@@ -18,6 +18,7 @@ import {
   type CancelSignal,
   type JsonObject,
   type Modes,
+  type OutputFormat,
   type UiSession,
 } from "./kit/index.js";
 import {
@@ -45,7 +46,10 @@ export async function run(
     stderr: host.stderr,
     stdin: host.stdin,
   });
-  const open = (flags: Readonly<Record<string, unknown>>): UiSession =>
+  const open = (
+    flags: Readonly<Record<string, unknown>>,
+    format: OutputFormat = "text",
+  ): UiSession =>
     createUi({
       stdout: host.stdout,
       stderr: host.stderr,
@@ -56,6 +60,10 @@ export async function run(
       yes: globals.yes,
       flags,
       signal: host.signal,
+      format:
+        format === "text"
+          ? { kind: "text" }
+          : { kind: format, token: host.randomToken() },
     });
   let session = open({});
   try {
@@ -73,7 +81,7 @@ export async function run(
       return finish(host, modes, session, { kind: "done", result });
     }
     session.close();
-    session = open(routed.flags);
+    session = open(routed.flags, routed.format);
     const outcome = await routed.command.run({
       args: routed.args,
       flags: routed.flags,
@@ -117,6 +125,8 @@ function finish(
     );
   } else if (failure instanceof CliError) {
     session.error(failure);
+  } else if (failure !== undefined) {
+    session.failed(failure);
   }
   return failure === undefined ? ExitCode.Ok : errorCodes[failure.code].exit;
 }

@@ -90,7 +90,9 @@ export type Role =
   | "path" // a file or document path outside the subject: blue, never cut
   | "link" // a URL: blue, never cut
   | "type" // a schema type: blue
-  | "bad"; // failed, breaking: red
+  | "bad" // failed, breaking: red
+  | "good" // passed, compatible: green
+  | "attention"; // needs a look, such as a breaking change no rule uses: yellow
 
 export interface Span {
   readonly role: Role | "symbol";
@@ -107,6 +109,8 @@ export const t: {
   link(url: string): Span;
   type(text: string): Span;
   bad(text: string): Span;
+  good(text: string): Span;
+  attention(text: string): Span;
   symbol(name: SymbolName): Span; // inline, e.g. the → in a rule
 };
 
@@ -148,13 +152,24 @@ export interface Ui<FlagName extends string = string> {
     symbol: SymbolName | null,
     text: Text,
     details?: readonly Text[],
-    options?: { spaced?: boolean; joined?: boolean; indent?: number },
-  ): void; // ✓ wrote koopla.json  3 actions · 2 events; indent is pretty only, plain lines keep column 0
+    options?: {
+      spaced?: boolean;
+      joined?: boolean;
+      separated?: boolean;
+      indent?: number;
+      fix?: Text;
+    },
+  ): void; // ✓ wrote koopla.json  3 actions · 2 events; indent is pretty only, plain lines keep column 0; fix is a line under it at indent 4
   section(
     title: Text | null,
     rows: readonly Row[],
-    options?: { column?: number },
-  ): void; // a bold title and aligned rows; column sets a minimum first-column width, as help's 17
+    options?: {
+      column?: number;
+      indent?: number;
+      gaps?: readonly number[];
+      flush?: boolean;
+    },
+  ): void; // a bold title and aligned rows; column sets a minimum first-column width, as help's 17; gaps the gap after each column (4 by default); flush starts plain rows at column 0
   plan(title: Text, items: readonly PlanItem[], unchanged: number): void; // + ~ - rows and the "1 to add · …" summary
   fields(
     entries: readonly (readonly [
@@ -162,12 +177,13 @@ export interface Ui<FlagName extends string = string> {
       value: Text | { list: readonly Text[] },
     ])[],
   ): void; // scopes      actions:serve · events:publish; a list joins with the separator
-  note(text: Text): void; // the closing hint, in detail style
+  note(text: Text, options?: { under?: boolean }): void; // the closing hint, in detail style; under: right under the line before, with no blank
   blank(): void; // one empty line; repeated and leading calls collapse
 
   // Printed, and also collected into the JSON object.
   warn(warning: Warning): void; // ! refund_order.input.reason is any · set to string for now
   next(steps: readonly NextStep[]): void; // the ┃ Next block; at most once per run
+  annotate(annotation: Annotation): void; // collected; written only in the github format (§4, ADR-0021 §7)
 
   // Progress, on stderr.
   step<T>(label: string, work: (step: Step) => Promise<T>): Promise<T>;
@@ -179,8 +195,15 @@ export interface Ui<FlagName extends string = string> {
 }
 
 export interface Row {
-  readonly symbol?: SymbolName;
+  readonly symbol?: SymbolName | null; // null leaves the symbol's width blank, so the row continues the one above
   readonly cells: readonly [Text, ...Text[]]; // all but the last are padded to the block's widest, up to 32 cells
+  readonly details?: readonly Text[]; // dim, after the last cell, dropped from the end when too wide
+}
+export interface Annotation {
+  readonly level: "error" | "warning" | "notice";
+  readonly location?: { file: string; line: number; column?: number }; // none: the run's summary page
+  readonly title: string; // a subject and a verdict: "add_row input.amount breaks 1 rule"
+  readonly message: readonly Text[]; // one item per line
 }
 export interface PlanItem {
   readonly change: "added" | "changed" | "removed";
@@ -261,6 +284,7 @@ export function defineCommand<
   readonly summary: string; // its line in koopla --help
   readonly args?: readonly ArgSpec[]; // positionals, in order, each with a help line
   readonly flags: F; // node:util parseArgs options, each with a help line
+  readonly formats?: readonly "github"[]; // output formats besides text: the router adds --format (ADR-0021 §7)
   run(ctx: Context<F>): Promise<Outcome<R>>;
 }): Command;
 
@@ -289,6 +313,7 @@ export function failed<R extends Result>(
 
 - **Flags are parsed with `node:util` `parseArgs`** in strict mode. There is no CLI framework dependency.
 - **Global flags** work on every command, before or after it: `--json`, `--no-color`, `--yes` (`-y`) and `--help` (`-h`). `--version` (`-v`) belongs to the root. A command can't define a flag with one of these names; the registry test checks it.
+- **Output formats.** A command that declares `formats` gets `--format <text|github>` from the router, and only it: help lists the flag only there, and another command gets `E-UNKNOWN-FLAG`. `text`, the default, is the mode table of §2. A format the command lacks is `E-BAD-ARGUMENT` (`test has no format "xml"`), and so is `--format github` with `--json`, since a run prints one machine format. In `github`, the kit writes `::stop-commands::<token>` before anything else, with a token from `Host.randomToken()`, renders the run as usual, then writes `::<token>::` and the annotations collected by `ui.annotate`, so no data in the run can be read as a workflow command. A thrown error, or a failed check's failure, adds an annotation with its code as the title. Escaping and the annotations' words are in OUTPUT.md §4.1 and ADR-0021 §7.
 - **Routing** matches the longest registered command path in the leading words, so `koopla rules apply rules/` runs `rules apply` with the argument `rules/`.
 - **Did you mean** compares an unknown command with every command path, and an unknown flag with the command's flags. It suggests the single closest one at a Damerau-Levenshtein distance of 2 or less, or one that differs only by a plural `s`. Otherwise it points to `koopla --help`.
 - **Help is generated** from the registry and the flag specs, never written by hand. `koopla --help` lists only registered commands, under their group, and hides empty groups. `koopla <command> --help` lists the command's arguments and flags. `koopla` alone prints the same as `koopla --help`, with exit code 0.
@@ -306,6 +331,7 @@ export interface Host {
   readonly signal: AbortSignal;
   readonly exec: Exec; // node:child_process in main.ts; scripted by the fake host (ADR-0014 §7)
   readonly fetch: Fetch; // globalThis.fetch in main.ts; answered by URL by the fake host (ADR-0016 §1)
+  readonly randomToken: () => string; // crypto.randomUUID() in main.ts; fixed in the fake host (ADR-0021 §7)
 }
 
 // cli/src/cli.ts
@@ -480,7 +506,7 @@ The registry ships with no user commands.
 6. Loads heavy libraries inside `run`, and never passes a secret to the `Ui`.
 7. Ships `pretty`, `no-color` and `json` snapshots for each artboard state it builds and each error it throws. The Designer reviews the pretty snapshots against the artboard before QA.
 
-A command that needs another output format, such as `koopla test --format github` (BORG-409), adds it to the kit as another renderer of the same blocks rather than printing on its own.
+A command that needs another output format, such as `koopla test --format github` (BORG-409), adds it to the kit rather than printing on its own. [ADR-0021 §7](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#7---format-github) decided how: the command declares `formats` (§4), reports what it found at a file and line with `ui.annotate` (§3.2), and the kit writes the rest of the run unchanged around it.
 
 ## Options considered
 

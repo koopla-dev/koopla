@@ -1,0 +1,24 @@
+--- stdout
+budget@3.1.0 against hub.local, 2 rules use this app
+
+ok    Compared with v3.0.2, live on hub.local
+
+fail  add_row     input.amount  number -> string    breaking
+ok    add_row     output        matches
+ok    sync_row    input         matches
+ok    sync_row    output        matches
+
+Rules this would break
+fail  invoice-to-budget   maps $.total -> add_row.amount
+                          maps $.total -> add_row.note
+
+Two ways to fix it
+1  Keep the old fields and add the new ones beside them (safe)
+2  Release 4.0.0 and update the rules  npx koopla rules apply
+
+fail  1 breaking change, 3 passed, 0.6s
+exit code 1, koopla.dev/docs/contracts
+--- stderr
+(nothing)
+
+[exit 1]

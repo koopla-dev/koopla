@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}Can't reach a hub at http://localhost:7400{/}
+    {d}localhost didn't answer in time.{/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}npx koopla test{/}
+
+  {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}
+
+[exit 3]

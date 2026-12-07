@@ -391,4 +391,61 @@ describe("the quickstart", () => {
       oldest.filter((e) => e.action === "app.paired").map((e) => e.app),
     ).toEqual([...apps]);
   });
+
+  it("10. (koopla test) a change a rule uses fails the contract test", async () => {
+    // The invoicer's paired copy: its .env.local holds the app token, and its
+    // koopla.json is the live contract apart from transport (ADR-0021 §2).
+    const copy = join(run.dir, "invoicer");
+    const test = async () =>
+      run.cli(await koopla(["test", "--hub", hub.url], { cwd: copy }));
+
+    const same = await test();
+    expect(same.exitCode).toBe(0);
+    expect(same.result).toMatchObject({
+      ok: true,
+      app: "invoicer",
+      live: "1.2.0",
+      publish: "unchanged",
+      findings: [],
+      rules: { using: 1, affected: [] },
+    });
+
+    // Remove currency, which the rule maps, from create_invoice's input.
+    const file = join(copy, "koopla.json");
+    const manifest = JSON.parse(await readFile(file, "utf8")) as {
+      actions: Record<
+        string,
+        { input: { properties: Record<string, unknown>; required: string[] } }
+      >;
+    };
+    const input = manifest.actions["create_invoice"]?.input;
+    expect(input).toBeDefined();
+    if (input !== undefined) {
+      delete input.properties["currency"];
+      input.required = input.required.filter((f) => f !== "currency");
+    }
+    await writeFile(file, JSON.stringify(manifest, null, 2));
+
+    const broken = await test();
+    expect(broken.exitCode).toBe(1);
+    expect(broken.result).toMatchObject({
+      ok: false,
+      publish: "conflict",
+      next_version: "2.0.0",
+      rules: {
+        using: 1,
+        affected: [{ rule: RULE, map: { currency: "$.currency" } }],
+      },
+      findings: [
+        {
+          code: "field_removed",
+          effect: "breaking",
+          at: "/actions/create_invoice/input",
+          path: ["currency"],
+          rules: [{ rule: RULE, fields: ["currency"] }],
+        },
+      ],
+      error: { code: "E-RULES-INCOMPATIBLE" },
+    });
+  });
 });

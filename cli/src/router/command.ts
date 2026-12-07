@@ -4,9 +4,13 @@ import type {
   CliError,
   ErrorCode,
   JsonObject,
+  OutputFormat,
   Text,
   Ui,
 } from "../kit/index.js";
+
+/** A format a command may declare besides text, the default. */
+export type ExtraFormat = Exclude<OutputFormat, "text">;
 
 export interface FlagSpec {
   readonly type: "string" | "boolean";
@@ -142,6 +146,11 @@ export interface CommandSpec<F extends FlagSpecs, R extends Result> {
   /** Positionals, in order. */
   readonly args?: readonly ArgSpec[];
   readonly flags: F;
+  /**
+   * Output formats besides text. The router gives the command --format
+   * with them, and only a command that declares one (ADR-0021 §7).
+   */
+  readonly formats?: readonly ExtraFormat[];
   run(ctx: Context<F>): Promise<Outcome<R>>;
 }
 
@@ -152,6 +161,7 @@ export interface Command {
   readonly summary: string;
   readonly args: readonly ArgSpec[];
   readonly flags: FlagSpecs;
+  readonly formats: readonly ExtraFormat[];
   run(ctx: Context<FlagSpecs>): Promise<Outcome<Result>>;
 }
 
@@ -167,6 +177,7 @@ export function defineCommand<const F extends FlagSpecs, R extends Result>(
     summary: spec.summary,
     args,
     flags: spec.flags,
+    formats: spec.formats ?? [],
     run: (ctx) => spec.run(ctx as Context<F>),
   };
 }

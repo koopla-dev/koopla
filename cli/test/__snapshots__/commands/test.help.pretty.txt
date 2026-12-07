@@ -1,0 +1,20 @@
+
+  {w}koopla test{/}{d} · Check this app against its live contract{/}
+
+  {w}Usage{/}
+    koopla test [flags]
+
+  {w}Options{/}
+        --hub <url>               {d}The hub to check against, instead of{/}
+                                  {d}KOOPLA_HUB or localhost{/}
+        --format <text|github>    {d}github adds annotations to pull requests{/}
+
+  {w}Global options{/}
+        --json                    {d}Print one JSON object on stdout{/}
+        --no-color                {d}Print words instead of symbols and colour{/}
+    -y, --yes                     {d}Answer yes, or the default, to every question{/}
+    -h, --help                    {d}Show this help{/}
+
+  Docs {b}koopla.dev/docs/cli/test{/}
+
+[exit 0]

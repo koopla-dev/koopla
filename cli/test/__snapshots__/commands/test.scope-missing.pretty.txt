@@ -1,0 +1,13 @@
+
+  {r}✕{/} {w}This token can't check contracts{/}
+    {d}It has neither contracts:check nor contracts:publish. KOOPLA_TOKEN comes{/}
+    {d}from .env.local.{/}
+
+    {w}Try{/}
+    {d}·{/} in CI, use a CI token: {b}koopla.dev/docs/contracts{/}
+    {d}·{/} on your laptop, pair with a code that grants contracts:publish:
+      {g}npx koopla pair{/}
+
+  {d}E-SCOPE-MISSING · koopla.dev/docs/errors/scope-missing{/}
+
+[exit 1]
