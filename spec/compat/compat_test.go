@@ -534,9 +534,9 @@ func TestRecursiveRefInsideAKeywordComparedWhole(t *testing.T) {
 	}
 }
 
-// layered is a schema with no recursion that still reaches 10^6 nodes: each
-// of six layers has ten properties of the next.
-func layered(leaf string) string {
+// layers are six shared schemas, L0 to L6, with no recursion, that still
+// reach 10^6 paths: each layer has ten properties of the next.
+func layers(leaf string) string {
 	const levels = 6
 	var b strings.Builder
 	for l := range levels {
@@ -547,8 +547,13 @@ func layered(leaf string) string {
 		fmt.Fprintf(&b, `"L%d": {"type": "object", "properties": {%s}}, `, l, strings.Join(props, ", "))
 	}
 	fmt.Fprintf(&b, `"L%d": {"type": %q}`, levels, leaf)
+	return b.String()
+}
+
+// layered is an action whose input is L0 of layers.
+func layered(leaf string) string {
 	return fmt.Sprintf(`"actions": {"act": {"input": {"$ref": "#/schemas/L0"}, "output": {"type": "object"}}},
-		"schemas": {%s}`, b.String())
+		"schemas": {%s}`, layers(leaf))
 }
 
 // TestTooLargeToCompare: past a budget of nodes, the checker stops and
@@ -558,8 +563,9 @@ func TestTooLargeToCompare(t *testing.T) {
 
 	start := time.Now()
 	r := compare(t, layered("string"), layered("integer"))
-	// About 0.2 s, and several times that with -race.
-	if took := time.Since(start); took > 5*time.Second {
+	// About 0.1 s; the bound only catches a walk that no budget stops, as
+	// -race and a busy machine make it several times slower.
+	if took := time.Since(start); took > 20*time.Second {
 		t.Errorf("Compare took %s", took)
 	}
 	want := []string{"schema_changed breaking /actions/act/input"}
@@ -573,6 +579,71 @@ func TestTooLargeToCompare(t *testing.T) {
 	if same := compare(t, layered("string"), layered("string")); len(same.Findings) != 0 {
 		t.Errorf("an unchanged schema: findings = %q, want none", summary(same))
 	}
+}
+
+// TestManyPlacesShareASchema: the budget is each input's, output's and
+// payload's, so sixty outputs that share a schema of hundreds of nodes keep
+// their fine-grained findings (ADR-0020 §3.5).
+func TestManyPlacesShareASchema(t *testing.T) {
+	t.Parallel()
+
+	members := func(extra string) string {
+		fields := make([]string, 150)
+		for i := range fields {
+			fields[i] = fmt.Sprintf(`"f%d": {"type": "object", "properties": {"a": {"type": "string"}, "b": {"type": "number"}}}`, i)
+		}
+		actions := make([]string, 60)
+		for i := range actions {
+			actions[i] = fmt.Sprintf(`"act%02d": {"input": {"type": "object"}, "output": {"$ref": "#/schemas/Big"}}`, i)
+		}
+		return fmt.Sprintf(`"actions": {%s}, "schemas": {"Big": {"type": "object", "properties": {%s%s}}}`,
+			strings.Join(actions, ", "), strings.Join(fields, ", "), extra)
+	}
+	r := compare(t, members(""), members(`, "z": {"type": "string"}`))
+	if r.Breaking() {
+		t.Error("Breaking() = true, want false")
+	}
+	if len(r.Findings) != 60 {
+		t.Fatalf("got %d findings, want 60", len(r.Findings))
+	}
+	for _, f := range r.Findings {
+		if f.Code != compat.CodeFieldAdded || f.Effect != compat.Safe || !slices.Equal(f.Path, []string{"z"}) {
+			t.Errorf("finding %s %s %s %v, want a safe field_added at z", f.Code, f.Effect, f.At, f.Path)
+		}
+	}
+}
+
+// TestManyLargeChanges: each walk past its own budget is coarse, and the
+// total stays bounded however many there are.
+func TestManyLargeChanges(t *testing.T) {
+	t.Parallel()
+
+	many := func(leaf string) string {
+		return fmt.Sprintf(`"events": {%s}, "schemas": {%s}`, eventsOf(12), layers(leaf))
+	}
+	start := time.Now()
+	r := compare(t, many("string"), many("integer"))
+	// About 0.3 s; see TestTooLargeToCompare for the bound.
+	if took := time.Since(start); took > 20*time.Second {
+		t.Errorf("Compare took %s", took)
+	}
+	if len(r.Findings) != 12 {
+		t.Fatalf("got %d findings, want one per event", len(r.Findings))
+	}
+	for _, f := range r.Findings {
+		if f.Code != compat.CodeSchemaChanged || len(f.Path) != 0 {
+			t.Errorf("finding %s at %s %v, want a schema_changed at the root", f.Code, f.At, f.Path)
+		}
+	}
+}
+
+// eventsOf is n events whose payload is the layered schema L0.
+func eventsOf(n int) string {
+	events := make([]string, n)
+	for i := range events {
+		events[i] = fmt.Sprintf(`"e.n%02d": {"payload": {"$ref": "#/schemas/L0"}}`, i)
+	}
+	return strings.Join(events, ", ")
 }
 
 // TestDeeperThan8 compares what lies below a depth of 8 as canonical JSON.

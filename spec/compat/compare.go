@@ -35,11 +35,11 @@ func Compare(before, after *validate.CheckedManifest, rules []Rule) (Report, err
 	}
 
 	c := comparison{
-		found:          &findings{},
-		meter:          &meter{left: maxNodes},
-		schemasChanged: canonical(b["schemas"]) != canonical(a["schemas"]),
-		before:         b,
-		after:          a,
+		found:   &findings{},
+		total:   &meter{left: maxTotalNodes},
+		changed: changedRefs(flattener{doc: b}, flattener{doc: a}),
+		before:  b,
+		after:   a,
 	}
 	c.members("actions", []string{"input", "output"})
 	c.members("events", []string{"payload"})
@@ -61,13 +61,13 @@ func Compare(before, after *validate.CheckedManifest, rules []Rule) (Report, err
 	return Report{Findings: found.list}, nil
 }
 
-// comparison is one Compare: the two decoded manifests, what it found, and
-// the budget all its walks share.
+// comparison is one Compare: the two decoded manifests, what it found, the
+// budget all its walks share, and the $refs whose schemas changed.
 type comparison struct {
-	before, after  map[string]any
-	found          *findings
-	meter          *meter
-	schemasChanged bool
+	before, after map[string]any
+	found         *findings
+	total         *meter          // the budget all its walks share
+	changed       map[string]bool // the $refs whose schemas changed
 }
 
 // members compares the actions or the events of two manifests: each one
@@ -94,10 +94,11 @@ func (c comparison) members(member string, schemas []string) {
 			if schema == "input" {
 				e = accepts
 			}
+			m := &meter{left: maxNodes, total: c.total}
 			w := walk{
-				before: flattener{doc: c.before, meter: c.meter}, after: flattener{doc: c.after, meter: c.meter},
-				at: jsonpointer.New(member, name, schema), end: e, found: found, meter: c.meter,
-				schemasChanged: c.schemasChanged, open: map[string][]string{},
+				before: flattener{doc: c.before, meter: m}, after: flattener{doc: c.after, meter: m},
+				at: jsonpointer.New(member, name, schema), end: e, found: found, meter: m,
+				changed: c.changed, open: map[string][]string{},
 			}
 			w.run(bd[schema], ad[schema])
 		}

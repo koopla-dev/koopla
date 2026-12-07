@@ -12,21 +12,27 @@ import (
 // canonical JSON (ADR-0020 §3.5).
 const maxDepth = 8
 
-// maxNodes is how many schema nodes one Compare reads, so a manifest whose
-// shared schemas fan out can't make it run for long (ADR-0020 §3.5).
-const maxNodes = 20_000
+// The budgets of nodes read (ADR-0020 §3.5): each input, output or payload
+// reads at most maxNodes, and one Compare at most maxTotalNodes in all, so a
+// manifest whose shared schemas fan out can't make it run for long.
+const (
+	maxNodes      = 10_000
+	maxTotalNodes = 50_000
+)
 
-// meter counts the nodes one Compare has left to read.
+// meter counts the nodes a walk has left to read, within the total left to
+// its Compare.
 type meter struct {
-	left int
-	// over reports whether a node went unread: the comparison is
-	// incomplete.
+	left  int
+	total *meter // nil for the total itself
+	// over reports whether a node went unread: the walk is incomplete.
 	over bool
 }
 
-// spend takes one node from the budget, and reports false when none is left.
+// spend takes one node from the budgets, and reports false when either has
+// none left.
 func (m *meter) spend() bool {
-	if m.left == 0 {
+	if m.left == 0 || (m.total != nil && !m.total.spend()) {
 		m.over = true
 		return false
 	}
@@ -62,8 +68,8 @@ type walk struct {
 	end           end
 	found         *findings
 	meter         *meter
-	// schemasChanged reports whether the manifests' shared schemas differ.
-	schemasChanged bool
+	// changed holds each $ref whose schema differs between the manifests.
+	changed map[string]bool
 	// open holds each pair of schemas being compared on the way down, by
 	// their canonical JSON, with its path.
 	open map[string][]string
@@ -87,28 +93,51 @@ func (w *walk) run(before, after any) {
 }
 
 // differs reports whether two schemas differ as written, or in a schema
-// their $refs reach. It reads each schema once, so it costs no more than
-// the manifest's size.
+// their $refs reach.
 func (w *walk) differs(before, after any) bool {
-	if canonical(before) != canonical(after) {
-		return true
-	}
-	if !w.schemasChanged {
-		return false
-	}
+	return canonical(before) != canonical(after) || w.reachesChange(before)
+}
+
+// reachesChange reports whether a $ref in v names a schema that changed.
+func (w *walk) reachesChange(v any) bool {
+	return slices.ContainsFunc(refsIn(v, map[string]bool{}, nil), func(ref string) bool { return w.changed[ref] })
+}
+
+// changedRefs returns each $ref in either manifest whose schema differs
+// between them, itself or in a schema its $refs reach. It reads each schema
+// a $ref names once per manifest.
+func changedRefs(before, after flattener) map[string]bool {
 	seen := map[string]bool{}
-	queue := refsIn(before, seen, nil)
+	queue := refsIn(after.doc, seen, refsIn(before.doc, seen, nil))
+	users := map[string][]string{} // a $ref → the $refs whose schemas hold it
+	var changed []string
 	for len(queue) > 0 {
 		ref := queue[0]
 		queue = queue[1:]
-		b, _ := w.before.resolve(ref)
-		a, _ := w.after.resolve(ref)
+		b, _ := before.resolve(ref)
+		a, _ := after.resolve(ref)
 		if canonical(b) != canonical(a) {
-			return true
+			changed = append(changed, ref)
 		}
-		queue = refsIn(b, seen, queue)
+		for _, inner := range refsIn(a, map[string]bool{}, refsIn(b, map[string]bool{}, nil)) {
+			users[inner] = append(users[inner], ref)
+			if !seen[inner] {
+				seen[inner] = true
+				queue = append(queue, inner)
+			}
+		}
 	}
-	return false
+	out := map[string]bool{}
+	for len(changed) > 0 {
+		ref := changed[0]
+		changed = changed[1:]
+		if out[ref] {
+			continue
+		}
+		out[ref] = true
+		changed = append(changed, users[ref]...)
+	}
+	return out
 }
 
 // refsIn appends to out each $ref in v that isn't in seen, and marks it seen.
@@ -138,7 +167,7 @@ func refsIn(v any, seen map[string]bool, out []string) []string {
 // records the loop for the rules that read through it (ADR-0020 §3.5, §5).
 func (w *walk) compare(before, after []any, path []string, depth int) {
 	cb, ca := canonical(before), canonical(after)
-	if cb == ca && !w.schemasChanged {
+	if cb == ca && !w.reachesChange(before) {
 		return // the same schemas, and every $ref in them names the same
 	}
 	key := cb + "\x00" + ca

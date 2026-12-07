@@ -38,6 +38,15 @@ var wholeKeywords = []string{
 	"unevaluatedProperties", "unevaluatedItems",
 }
 
+// isWhole holds the wholeKeywords.
+var isWhole = func() map[string]bool {
+	out := map[string]bool{}
+	for _, k := range wholeKeywords {
+		out[k] = true
+	}
+	return out
+}()
+
 // flattener flattens the schemas of one manifest.
 type flattener struct {
 	doc   any // the decoded manifest, which $refs point into
@@ -139,9 +148,8 @@ func (fl flattener) addObject(n *node, s map[string]any) {
 	}
 	n.bounds.add(s)
 
-	for _, k := range wholeKeywords {
-		v, ok := s[k]
-		if !ok || (k == "additionalProperties" && (v == true || v == false)) {
+	for k, v := range s {
+		if !isWhole[k] || (k == "additionalProperties" && (v == true || v == false)) {
 			// false is a bound, and true allows what no keyword does.
 			continue
 		}
