@@ -371,7 +371,9 @@ Above the path line, an ordered list in 13px `text.muted`, numbers in mono `text
 2. "Replace `rules/invoice-on-order.yaml` in your repository with it." A new rule: "Save it as `rules/invoice-on-order.yaml` in your repository."
 3. "Commit, then run `npx koopla rules apply`. The apply deploys it and clears this draft." The command has its own Copy, named "Copy command".
 
-Then, for an edit: "Comments in the file in git aren't in this copy. Add back any you want to keep." in `status.warning`. When `koopla rules pull` ships (BORG-484), this line gains "Or run `npx koopla rules pull`, which keeps them." and step 1 offers it first. That change is BORG-484's.
+Then, for an edit: "Comments in the file in git aren't in this copy. Add back any you want to keep." in `status.warning`.
+
+**Since BORG-484** these steps offer `npx koopla rules pull` first, and the warning reads "Copying or downloading replaces the file, so its comments are lost. `rules pull` keeps them.": [`cli-rules-pull.md` §11](cli-rules-pull.md#11-the-dashboards-export-steps) replaces this section's copy.
 
 ## 8. The Test run tab
 

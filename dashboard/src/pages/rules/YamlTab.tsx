@@ -3,7 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../ui/Icon.js";
 import type { Definition } from "./model.js";
 import { Delayed, RetryButton, SECONDARY } from "./parts.js";
-import { download, downloadName, toYaml, yamlLines } from "./yaml.js";
+import {
+  download,
+  downloadName,
+  pullCommand,
+  toYaml,
+  yamlLines,
+} from "./yaml.js";
 
 /** Says something in the page's polite live region. */
 type Announce = (text: string) => void;
@@ -168,21 +174,34 @@ function ExportSteps({
   isNew: boolean;
   announce: Announce;
 }) {
-  const [copied, setCopied] = useState(false);
-  const command = "npx koopla rules apply";
+  const pull = pullCommand(source);
+  const apply = "npx koopla rules apply";
   const step = "flex gap-10";
   const n = "font-mono text-text-subtle";
+  const code = "font-mono text-text-secondary";
   return (
     <div className="mb-14">
       <ol className="m-0 flex list-none flex-col gap-6 p-0 text-13 text-text-muted">
         <li className={step}>
-          <span className={n}>1</span>Copy or download this draft.
+          <span className={n}>1</span>
+          <span>
+            Run <code className={code}>{pull}</code>
+            <CopyCommand
+              text={pull}
+              label="Copy pull command"
+              announce={announce}
+            />{" "}
+            in your repository. It writes every draft into its file and keeps
+            the file's comments.
+          </span>
         </li>
         <li className={step}>
           <span className={n}>2</span>
           <span>
-            {isNew ? "Save it as " : "Replace "}
-            <code className="font-mono text-text-secondary">{source}</code>
+            {isNew
+              ? "Or copy or download this draft, and save it as "
+              : "Or copy or download this draft, and replace "}
+            <code className={code}>{source}</code>
             {isNew ? " in your repository." : " in your repository with it."}
             {source.endsWith(".json") &&
               ` The download is YAML, named ${downloadName(source)}.`}
@@ -191,31 +210,50 @@ function ExportSteps({
         <li className={step}>
           <span className={n}>3</span>
           <span>
-            Commit, then run{" "}
-            <code className="font-mono text-text-secondary">{command}</code>
-            <button
-              type="button"
-              aria-label="Copy command"
-              onClick={() => {
-                void navigator.clipboard.writeText(command).then(() => {
-                  setCopied(true);
-                  announce("Copied");
-                });
-              }}
-              className="focus-ring ml-4 inline-flex size-copy items-center justify-center rounded-6 align-middle text-text-muted hover:text-text-primary"
-            >
-              <Icon name={copied ? "check" : "copy"} size={13} />
-            </button>
+            Commit, then run <code className={code}>{apply}</code>
+            <CopyCommand
+              text={apply}
+              label="Copy command"
+              announce={announce}
+            />
             . The apply deploys it and clears this draft.
           </span>
         </li>
       </ol>
       {!isNew && (
         <p className="m-0 mt-8 text-12-5 text-status-warning">
-          Comments in the file in git aren't in this copy. Add back any you want
-          to keep.
+          Copying or downloading replaces the file, so its comments are lost.{" "}
+          <code className="font-mono">rules pull</code> keeps them.
         </p>
       )}
     </div>
+  );
+}
+
+/** A command's own copy button, after its code (spec §7.3). */
+function CopyCommand({
+  text,
+  label,
+  announce,
+}: {
+  text: string;
+  label: string;
+  announce: Announce;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={() => {
+        void navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          announce("Copied");
+        });
+      }}
+      className="focus-ring ml-4 inline-flex size-copy items-center justify-center rounded-6 align-middle text-text-muted hover:text-text-primary"
+    >
+      <Icon name={copied ? "check" : "copy"} size={13} />
+    </button>
   );
 }
