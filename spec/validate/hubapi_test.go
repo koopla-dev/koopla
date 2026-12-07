@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	okListEntry = `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a",
+	okListEntry = `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a",
 		"scopes": ["actions:serve", "contracts:publish", "events:publish"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`
 	okCode = `"id": "pc_4be27a10c9d3e865", "scopes": ["actions:serve"],
 		"createdAt": "2026-12-06T15:20:15.091Z", "expiresAt": "2026-12-06T15:30:15.091Z"`
@@ -46,6 +46,21 @@ const (
 
 const zeros60 = "000000000000000000000000000000000000000000000000000000000000"
 
+// okCheckHead is a ContractCheck without its rules, and okCheck has one
+// breaking finding a rule uses.
+const (
+	okCheckHead = `{"app": "budget", "version": "3.1.0", "hub": {"name": "hub.local"},
+	"live": {"app": "budget", "version": "3.0.2", "digest": "sha256:` + zeros64 + `", "publishedAt": "2026-12-01T09:12:44.218Z", "actions": 2, "events": 0},
+	"publish": "new", "nextVersion": "4.0.0", "using": 2,
+	"report": {"breaking": true, "affected": ["invoice-to-budget"], "findings": [{"code": "field_removed", "effect": "breaking",
+		"at": "/actions/add_row/input", "path": ["amount"], "reason": "removed", "rules": [{"rule": "invoice-to-budget", "fields": ["amount"]}]}]}`
+	okCheck = okCheckHead + `,
+	"rules": [{"rule": "invoice-to-budget", "on": "invoicer.invoice.paid", "call": "budget.add_row", "map": {"amount": "$.total"}}]}`
+)
+
+const okCIToken = `{"id": "tok_5d1c0b7e9a2f4c12", "kind": "ci", "app": "budget", "prefix": "kpl_ci_55f1",
+	"scopes": ["contracts:check"], "createdAt": "2026-12-07T10:21:40.502Z", "lastUsedAt": null}`
+
 const okHub = `{"name": "hub.local", "version": "0.1.0", "health": {"status": "ok", "checks": [{"name": "store", "status": "ok"}]}}`
 
 func TestHubAPIAcceptsEachBody(t *testing.T) {
@@ -60,7 +75,7 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["tokens", "pairing-codes"]}`},
 		{def: "TokenList", doc: `{"tokens": []}`},
 		{def: "TokenList", doc: `{"tokens": [` + okListEntry + `]}`},
-		{def: "Token", doc: `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a",
+		{def: "Token", doc: `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a",
 			"scopes": ["actions:call:notes"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": "2026-12-06T15:22:00.000Z"}`},
 		{def: "PairingCode", doc: `{` + okCode + `, "code": "KPL-7Q4-M2X", "status": "active"}`},
 		{def: "PairingCode", doc: `{` + okCode + `, "status": "active"}`},
@@ -76,6 +91,13 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "PairingRequest", doc: `{"code": "7q4 m2x", "manifest": {"koopla": "0.1"}}`},
 		{def: "Pairing", doc: okPairing},
 		{def: "Pairing", doc: okPairingHead + `, "rules": {"using": 0, "broken": []}}`},
+		{def: "ContractCheck", doc: okCheck},
+		{def: "ContractCheck", doc: `{"app": "budget", "version": "1.0.0", "hub": {"name": "hub.local"}, "live": null, "publish": "new",
+			"nextVersion": null, "using": 0, "report": {"breaking": false, "affected": [], "findings": []}, "rules": []}`},
+		{def: "ContractCheckRule", doc: `{"rule": "purge", "on": "budget.row.deleted", "call": "ledger.purge", "map": {}}`},
+		{def: "TokenRequest", doc: `{"kind": "ci", "app": "budget"}`},
+		{def: "CreatedToken", doc: `{"secret": "kpl_ci_55f1` + zeros60 + `", "token": ` + okCIToken + `}`},
+		{def: "Token", doc: okCIToken},
 		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/forbidden", "title": "Forbidden", "status": 403,
 			"detail": "No.", "code": "forbidden", "scope": "actions:serve"}`},
 	} {
@@ -150,13 +172,13 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 		{
 			name: "a token without lastUsedAt",
 			def:  "Token",
-			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z"}`,
+			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z"}`,
 			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'lastUsedAt'"}},
 		},
 		{
 			name: "a token that shows its secret",
 			def:  "Token",
-			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "app": "shop", "prefix": "kpl_live_3f9a2c0000", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`,
+			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a2c0000", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`,
 		},
 		{
 			name: "a pairing code in lower case",
@@ -195,6 +217,44 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			name: "a pairing with a secret of another kind",
 			def:  "Pairing",
 			doc:  strings.Replace(okPairing, `"kpl_live_3f9a`, `"kpl_op_3f9a`, 1),
+		},
+		{
+			name: "a token without its kind",
+			def:  "Token",
+			doc:  strings.Replace(okCIToken, `"kind": "ci", `, "", 1),
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'kind'"}},
+		},
+		{
+			name: "a token request of another kind",
+			def:  "TokenRequest",
+			doc:  `{"kind": "app", "app": "budget"}`,
+		},
+		{
+			name: "a created token with an app token's secret",
+			def:  "CreatedToken",
+			doc:  `{"secret": "kpl_live_55f1` + zeros60 + `", "token": ` + okCIToken + `}`,
+		},
+		{
+			name: "a check without its rules",
+			def:  "ContractCheck",
+			doc:  okCheckHead + `}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'rules'"}},
+		},
+		{
+			name: "a check with an unknown publish outcome",
+			def:  "ContractCheck",
+			doc:  strings.Replace(okCheck, `"publish": "new"`, `"publish": "maybe"`, 1),
+		},
+		{
+			name: "a finding with an unknown code",
+			def:  "CompatFinding",
+			doc:  `{"code": "renamed", "effect": "breaking", "at": "/actions/add_row/input", "path": [], "reason": "renamed", "rules": []}`,
+		},
+		{
+			name: "a finding without its reason",
+			def:  "CompatFinding",
+			doc:  `{"code": "field_removed", "effect": "breaking", "at": "/actions/add_row/input", "path": ["amount"], "rules": []}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'reason'"}},
 		},
 		{
 			name: "unknown message type",

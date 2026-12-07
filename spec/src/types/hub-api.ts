@@ -763,16 +763,20 @@ export interface ActiveRule {
   };
 }
 /**
- * An app's token, as GET /api/v1/tokens lists it. The secret itself is never shown again after pairing: prefix is its kind and first 4 hex characters.
+ * An app or CI token, as GET /api/v1/tokens lists it. The secret itself is never shown again after it is created: prefix is its kind and first 4 hex characters.
  */
 export interface Token {
   id: string;
   /**
-   * The app the token acts for.
+   * app acts for its app; ci only checks its app's contract (ADR-0021 §3).
+   */
+  kind: "app" | "ci";
+  /**
+   * The app the token acts for, or a CI token checks.
    */
   app: string;
   /**
-   * The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a.
+   * The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a or kpl_ci_55f1.
    */
   prefix: string;
   scopes: Scopes;
@@ -783,10 +787,27 @@ export interface Token {
   lastUsedAt: Timestamp | null;
 }
 /**
- * GET /api/v1/tokens: the active app tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.
+ * GET /api/v1/tokens: the active app and CI tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.
  */
 export interface TokenList {
   tokens: Token[];
+}
+/**
+ * The request of POST /api/v1/tokens (operator): a new CI token for one app (ADR-0021 §3). kind is required so another kind of token can come through the same route.
+ */
+export interface TokenRequest {
+  kind: "ci";
+  /**
+   * The app whose contract the token checks.
+   */
+  app: string;
+}
+/**
+ * The 201 of POST /api/v1/tokens: the new CI token. The secret is shown only here.
+ */
+export interface CreatedToken {
+  secret: string;
+  token: Token;
 }
 /**
  * GET /api/v1/traffic: the calls of every app and of the whole hub, computed from the call log at at. Every window ends at at.
@@ -942,6 +963,118 @@ export interface BrokenRule {
    * @minItems 1
    */
   problems: CheckProblem[];
+}
+/**
+ * The 200 of POST /api/v1/manifests/check: what publishing the manifest in the body would do, without storing anything (ADR-0021 §2).
+ */
+export interface ContractCheck {
+  app: string;
+  version: string;
+  hub: {
+    /**
+     * The hub's name: its --name flag, or the machine's host name.
+     */
+    name: string;
+  };
+  /**
+   * The app's current manifest, or null when the app has none on this hub: then report is empty and using is 0.
+   */
+  live: ManifestSummary | null;
+  /**
+   * What publishing would do with this version: new adds it, unchanged finds it stored with the same contract, conflict finds it stored with another (version_conflict). The contract is compared without transport.
+   */
+  publish: "new" | "unchanged" | "conflict";
+  /**
+   * The next major version, when report.breaking is true and the manifest's major isn't above the live one's; otherwise null.
+   */
+  nextVersion: string | null;
+  /**
+   * How many active rules use the app in their on or call.
+   */
+  using: number;
+  report: CompatReport;
+  /**
+   * Every rule some finding names, sorted by id.
+   */
+  rules: ContractCheckRule[];
+}
+/**
+ * Every change from one manifest version to the next, as spec/compat reports it (README §6, ADR-0020 §6).
+ */
+export interface CompatReport {
+  /**
+   * Whether any finding is breaking, so the new version needs a new major version.
+   */
+  breaking: boolean;
+  /**
+   * The ids of the rules that use at least one breaking finding, sorted.
+   */
+  affected: string[];
+  /**
+   * Sorted by at, then path, then code.
+   */
+  findings: CompatFinding[];
+}
+/**
+ * One change, at one field of an action's input or output or an event's payload, or one action or event as a whole (ADR-0020 §3).
+ */
+export interface CompatFinding {
+  code:
+    | "action_removed"
+    | "action_added"
+    | "event_removed"
+    | "event_added"
+    | "field_removed"
+    | "field_added"
+    | "required_added"
+    | "required_removed"
+    | "type_changed"
+    | "values_changed"
+    | "constraint_changed"
+    | "schema_changed";
+  effect: "safe" | "breaking";
+  /**
+   * /actions/<name> or /events/<name> for a whole one; otherwise /actions/<name>/input, /actions/<name>/output or /events/<name>/payload.
+   */
+  at: string;
+  /**
+   * The field, as member names from the root of the value at describes. Empty for the root and for a whole action or event.
+   */
+  path: string[];
+  /**
+   * What changed, in one line for people.
+   */
+  reason: string;
+  /**
+   * The rules that use the field, sorted by id. Empty when no rule uses it.
+   */
+  rules: {
+    rule: string;
+    /**
+     * The rule's map entries that read or set the field, sorted. Empty when the rule uses it as a whole.
+     */
+    fields: string[];
+  }[];
+}
+/**
+ * A rule that a finding of a ContractCheck names: its ends, and only the map entries the findings' fields name, each as written in the rule. A rule used as a whole has an empty map.
+ */
+export interface ContractCheckRule {
+  /**
+   * The rule's id.
+   */
+  rule: string;
+  /**
+   * The event it waits for, as app.event.
+   */
+  on: string;
+  /**
+   * The action it calls, as app.action.
+   */
+  call: string;
+  map: {
+    [k: string]: string;
+  };
 }
 /**
  * One entry of the audit log (README §8). Every member but kind is what the hash covers, as stored. Entries never change.

@@ -70,6 +70,7 @@ export function paired(
       secret: SECRET,
       token: {
         id: "tok_5d1c0b7e9a2f4c11",
+        kind: "app",
         app: String(manifest["app"]),
         prefix: "kpl_live_3f9a",
         scopes: [...(options.scopes ?? SCOPES)],

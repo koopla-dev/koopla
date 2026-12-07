@@ -186,6 +186,7 @@ function build(
     });
     tokens.push({
       id: `tok_${tokens.length.toString(16).padStart(16, "0")}`,
+      kind: "app",
       app: s.id,
       prefix: `kpl_live_${tokens.length.toString(16).padStart(4, "0")}`,
       scopes: [...(s.scopes ?? DEFAULT_SCOPES)].sort(),

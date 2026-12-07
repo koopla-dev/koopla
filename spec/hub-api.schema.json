@@ -1318,21 +1318,33 @@
       }
     },
     "Token": {
-      "description": "An app's token, as GET /api/v1/tokens lists it. The secret itself is never shown again after pairing: prefix is its kind and first 4 hex characters.",
+      "description": "An app or CI token, as GET /api/v1/tokens lists it. The secret itself is never shown again after it is created: prefix is its kind and first 4 hex characters.",
       "type": "object",
-      "required": ["id", "app", "prefix", "scopes", "createdAt", "lastUsedAt"],
+      "required": [
+        "id",
+        "kind",
+        "app",
+        "prefix",
+        "scopes",
+        "createdAt",
+        "lastUsedAt"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
           "pattern": "^tok_[0-9a-f]{16}$"
         },
+        "kind": {
+          "description": "app acts for its app; ci only checks its app's contract (ADR-0021 §3).",
+          "enum": ["app", "ci"]
+        },
         "app": {
-          "description": "The app the token acts for.",
+          "description": "The app the token acts for, or a CI token checks.",
           "type": "string"
         },
         "prefix": {
-          "description": "The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a.",
+          "description": "The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a or kpl_ci_55f1.",
           "type": "string",
           "pattern": "^kpl_[a-z]+_[0-9a-f]{4}$"
         },
@@ -1356,7 +1368,7 @@
       }
     },
     "TokenList": {
-      "description": "GET /api/v1/tokens: the active app tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.",
+      "description": "GET /api/v1/tokens: the active app and CI tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.",
       "type": "object",
       "required": ["tokens"],
       "additionalProperties": false,
@@ -1366,6 +1378,36 @@
           "items": {
             "$ref": "#/$defs/Token"
           }
+        }
+      }
+    },
+    "TokenRequest": {
+      "description": "The request of POST /api/v1/tokens (operator): a new CI token for one app (ADR-0021 §3). kind is required so another kind of token can come through the same route.",
+      "type": "object",
+      "required": ["kind", "app"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "ci"
+        },
+        "app": {
+          "description": "The app whose contract the token checks.",
+          "type": "string"
+        }
+      }
+    },
+    "CreatedToken": {
+      "description": "The 201 of POST /api/v1/tokens: the new CI token. The secret is shown only here.",
+      "type": "object",
+      "required": ["secret", "token"],
+      "additionalProperties": false,
+      "properties": {
+        "secret": {
+          "type": "string",
+          "pattern": "^kpl_ci_[0-9a-f]{64}$"
+        },
+        "token": {
+          "$ref": "#/$defs/Token"
         }
       }
     },
@@ -1634,6 +1676,197 @@
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/CheckProblem"
+          }
+        }
+      }
+    },
+    "ContractCheck": {
+      "description": "The 200 of POST /api/v1/manifests/check: what publishing the manifest in the body would do, without storing anything (ADR-0021 §2).",
+      "type": "object",
+      "required": [
+        "app",
+        "version",
+        "hub",
+        "live",
+        "publish",
+        "nextVersion",
+        "using",
+        "report",
+        "rules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "hub": {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/Hub/properties/name"
+            }
+          }
+        },
+        "live": {
+          "description": "The app's current manifest, or null when the app has none on this hub: then report is empty and using is 0.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ManifestSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "publish": {
+          "description": "What publishing would do with this version: new adds it, unchanged finds it stored with the same contract, conflict finds it stored with another (version_conflict). The contract is compared without transport.",
+          "enum": ["new", "unchanged", "conflict"]
+        },
+        "nextVersion": {
+          "description": "The next major version, when report.breaking is true and the manifest's major isn't above the live one's; otherwise null.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "using": {
+          "description": "How many active rules use the app in their on or call.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "report": {
+          "$ref": "#/$defs/CompatReport"
+        },
+        "rules": {
+          "description": "Every rule some finding names, sorted by id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContractCheckRule"
+          }
+        }
+      }
+    },
+    "ContractCheckRule": {
+      "description": "A rule that a finding of a ContractCheck names: its ends, and only the map entries the findings' fields name, each as written in the rule. A rule used as a whole has an empty map.",
+      "type": "object",
+      "required": ["rule", "on", "call", "map"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "description": "The rule's id.",
+          "type": "string"
+        },
+        "on": {
+          "description": "The event it waits for, as app.event.",
+          "type": "string"
+        },
+        "call": {
+          "description": "The action it calls, as app.action.",
+          "type": "string"
+        },
+        "map": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "CompatReport": {
+      "description": "Every change from one manifest version to the next, as spec/compat reports it (README §6, ADR-0020 §6).",
+      "type": "object",
+      "required": ["breaking", "affected", "findings"],
+      "additionalProperties": false,
+      "properties": {
+        "breaking": {
+          "description": "Whether any finding is breaking, so the new version needs a new major version.",
+          "type": "boolean"
+        },
+        "affected": {
+          "description": "The ids of the rules that use at least one breaking finding, sorted.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "description": "Sorted by at, then path, then code.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CompatFinding"
+          }
+        }
+      }
+    },
+    "CompatFinding": {
+      "description": "One change, at one field of an action's input or output or an event's payload, or one action or event as a whole (ADR-0020 §3).",
+      "type": "object",
+      "required": ["code", "effect", "at", "path", "reason", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "action_removed",
+            "action_added",
+            "event_removed",
+            "event_added",
+            "field_removed",
+            "field_added",
+            "required_added",
+            "required_removed",
+            "type_changed",
+            "values_changed",
+            "constraint_changed",
+            "schema_changed"
+          ]
+        },
+        "effect": {
+          "enum": ["safe", "breaking"]
+        },
+        "at": {
+          "description": "/actions/<name> or /events/<name> for a whole one; otherwise /actions/<name>/input, /actions/<name>/output or /events/<name>/payload.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The field, as member names from the root of the value at describes. Empty for the root and for a whole action or event.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "description": "What changed, in one line for people.",
+          "type": "string"
+        },
+        "rules": {
+          "description": "The rules that use the field, sorted by id. Empty when no rule uses it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rule", "fields"],
+            "additionalProperties": false,
+            "properties": {
+              "rule": {
+                "type": "string"
+              },
+              "fields": {
+                "description": "The rule's map entries that read or set the field, sorted. Empty when the rule uses it as a whole.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
