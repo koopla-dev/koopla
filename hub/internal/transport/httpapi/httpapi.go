@@ -143,6 +143,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/apps", a.authenticated(a.apps))
 	mux.Handle("GET /api/v1/apps/{app}", a.authenticated(a.app))
 	mux.Handle("GET /api/v1/apps/{app}/check", a.authenticated(a.appCheck))
+	mux.Handle("GET /api/v1/apps/{app}/compare", a.authenticated(a.compareApp))
 	mux.Handle("GET /api/v1/apps/{app}/manifests", a.authenticated(a.manifests))
 	mux.Handle("GET /api/v1/apps/{app}/manifests/{version}", a.authenticated(a.manifest))
 	mux.Handle("GET /api/v1/traffic", a.authenticated(a.readTraffic))
