@@ -1,0 +1,37 @@
+{
+  "description": "Check 3 covers every schema, even a shared one that no action uses (§5).",
+  "error": {
+    "code": "pattern_not_portable",
+    "at": "/schemas/Code/pattern"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "signup",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://signup.example/koopla"
+    },
+    "schemas": {
+      "Code": {
+        "type": "string",
+        "pattern": "(?i)^[a-z]{3}$"
+      }
+    },
+    "actions": {
+      "submit": {
+        "input": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          }
+        },
+        "output": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

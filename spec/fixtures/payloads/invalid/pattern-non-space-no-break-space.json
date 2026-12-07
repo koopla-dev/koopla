@@ -1,0 +1,12 @@
+{
+  "description": "\\S doesn't match U+00A0, which \\s matches (§5). Go's \\S does, so the Go checker rewrites it.",
+  "manifest": "manifests/valid/patterns.json",
+  "schema": "/actions/register/input",
+  "value": {
+    "word": "a b"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/word"
+  }
+}

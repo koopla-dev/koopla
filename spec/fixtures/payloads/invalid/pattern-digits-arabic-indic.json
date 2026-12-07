@@ -1,0 +1,12 @@
+{
+  "description": "\\d matches 0 to 9 only, not other digits (§5).",
+  "manifest": "manifests/valid/patterns.json",
+  "schema": "/actions/register/input",
+  "value": {
+    "digits": "١٢٣"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/digits"
+  }
+}

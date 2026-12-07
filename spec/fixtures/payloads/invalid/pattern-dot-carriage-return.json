@@ -1,0 +1,12 @@
+{
+  "description": ". doesn't match a carriage return (§5). Go's . does, so the Go checker rewrites it.",
+  "manifest": "manifests/valid/patterns.json",
+  "schema": "/actions/register/input",
+  "value": {
+    "line": "a\rb"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/line"
+  }
+}
