@@ -311,6 +311,76 @@ describe("koopla rules apply: wording the plan (§2)", () => {
   });
 });
 
+describe("koopla rules apply: paused and pinned rules (§2.6, ADR-0022 §8)", () => {
+  /** ship-on-paid fails against shop's contract, which paused it. */
+  const failing = (rules: readonly Doc[]): CheckProblem[] => [
+    {
+      code: "source_not_found",
+      at: at(rules, "ship-on-paid", "/map/order"),
+      message: "reads id, which order.paid doesn't declare",
+    },
+  ];
+  /** Two unchanged rules that stay paused, one failing, one pinned. */
+  const staying = (
+    rules: readonly Doc[],
+  ): NonNullable<RulesHubOptions["holds"]> => ({
+    "ship-on-paid": { contract: true, problems: failing(rules) },
+    "slack-on-paid": { manual: true, pins: { slack: "1.2.0" } },
+  });
+
+  it("paused-stays: unchanged paused rules, with problems and a pin", async () => {
+    await state("paused-stays", {
+      hub: {
+        ...BOARD,
+        holds: staying(AFTER),
+        activity: {
+          ...BOARD.activity,
+          "ship-on-paid": { lastRanAt: minutesAgo(30), held: 4 },
+        },
+      },
+    });
+  });
+
+  it("paused-resumes: a changed rule resumes and releases its held events", async () => {
+    await state("paused-resumes", {
+      hub: {
+        ...BOARD,
+        holds: {
+          "invoice-on-order": { contract: true },
+          "notes-to-crm": { manual: true },
+        },
+        activity: {
+          ...BOARD.activity,
+          "invoice-on-order": { lastRanAt: minutesAgo(2), held: 12 },
+          "notes-to-crm": { lastRanAt: minutesAgo(9), held: 1 },
+        },
+      },
+    });
+  });
+
+  it("paused-removed: a removed rule drops its held events", async () => {
+    await state("paused-removed", {
+      hub: {
+        ...BOARD,
+        holds: { "old-weekly-digest": { contract: true } },
+        activity: {
+          ...BOARD.activity,
+          "old-weekly-digest": { lastRanAt: daysAgo(1), held: 3 },
+        },
+      },
+    });
+  });
+
+  it("paused-no-changes: nothing is asked, and the paused rules show", async () => {
+    await state("paused-no-changes", {
+      hub: from(AFTER, {
+        holds: staying(AFTER),
+        activity: { "ship-on-paid": { lastRanAt: minutesAgo(30), held: 4 } },
+      }),
+    });
+  });
+});
+
 describe("koopla rules apply: check failures (§6, §7)", () => {
   const problems = (rules: readonly Doc[]): CheckProblem[] => [
     {

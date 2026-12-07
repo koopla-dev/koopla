@@ -1,5 +1,6 @@
 // What pair says, built from facts (spec cli-pair). The session in index.ts
 // decides when; this file decides the words.
+import type { CompatFinding } from "@koopla/spec/types";
 import { checkHubAPI } from "@koopla/spec/validate";
 import {
   BadArgumentError,
@@ -120,12 +121,12 @@ export function plainHttpWarning(hub: string): Warning {
   };
 }
 
-/** The rules line (§1, §3). */
+/** The rules line (§1, §3): paused counts the rules the version paused. */
 export function rulesLine(
   app: string,
   version: string,
   using: number,
-  broken: number,
+  paused: number,
 ): { readonly ok: boolean; readonly text: Text; readonly details: string[] } {
   if (using === 0)
     return { ok: true, text: `No rules use ${app} yet`, details: [] };
@@ -133,7 +134,7 @@ export function rulesLine(
     t.subject(String(using)),
     using === 1 ? ` rule uses ${app}` : ` rules use ${app}`,
   ];
-  if (broken === 0)
+  if (paused === 0)
     return {
       ok: true,
       text,
@@ -142,10 +143,38 @@ export function rulesLine(
   return {
     ok: false,
     text,
-    details: [
-      `${String(broken)} ${broken === 1 ? "breaks" : "break"} with ${version}`,
-    ],
+    details: [`${String(paused)} paused by ${version}`],
   };
+}
+
+/**
+ * What a finding changed, named as the rule meets it (§3): payload.total,
+ * input.qty, or the whole event or action, event refund.created.
+ */
+export function findingField(finding: CompatFinding): string {
+  const [kind, name, member] = finding.at
+    .slice(1)
+    .split("/")
+    .map((s) => s.replaceAll("~1", "/").replaceAll("~0", "~"));
+  if (name === undefined) return finding.at;
+  if (member === undefined)
+    return `${kind === "events" ? "event" : "action"} ${name}`;
+  return [member, ...finding.path].join(".");
+}
+
+/**
+ * The map entries a rule uses a finding through (§3): "read by map.billTo"
+ * for an event's field, "set by map.qty" for an action's. Undefined when it
+ * uses it as a whole.
+ */
+export function findingUse(
+  finding: CompatFinding,
+  rule: string,
+): string | undefined {
+  const fields = finding.rules.find((r) => r.rule === rule)?.fields ?? [];
+  if (fields.length === 0) return undefined;
+  const verb = finding.at.endsWith("/input") ? "set by" : "read by";
+  return `${verb} ${fields.map((f) => `map.${f}`).join(", ")}`;
 }
 
 /** "3 actions", "2 events". */

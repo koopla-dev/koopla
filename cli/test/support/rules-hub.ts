@@ -49,6 +49,20 @@ export interface Revision {
 export interface Activity {
   readonly lastRanAt: string | null;
   readonly queued?: number;
+  /** Paused deliveries, held while the rule is paused (ADR-0022 §6). */
+  readonly held?: number;
+}
+
+/** What holds an active rule: its pauses and pins (ADR-0022 §2). */
+export interface Hold {
+  /** Paused by an app's contract: a change to the rule ends it. */
+  readonly contract?: boolean;
+  /** Paused by a person: only a resume ends it. */
+  readonly manual?: boolean;
+  /** The apps it is pinned at, with the version: a change ends them. */
+  readonly pins?: Readonly<Record<string, string>>;
+  /** What README §9's check finds while it is unchanged. */
+  readonly problems?: readonly CheckProblem[];
 }
 
 /** What one PUT answers, in order; after the list, every PUT applies. */
@@ -76,6 +90,8 @@ export interface RulesHubOptions {
   readonly changed?: readonly string[];
   /** Each app's manifest version: 1.0.0 when it isn't listed. */
   readonly versions?: Readonly<Record<string, string>>;
+  /** The pauses and pins of active rules, by id. */
+  readonly holds?: Readonly<Record<string, Hold>>;
 }
 
 /** A response with a body. */
@@ -146,6 +162,7 @@ export function rulesHub(options: RulesHubOptions = {}): RulesHub {
           options.activity ?? {},
           options.versions ?? {},
           options.changed ?? [],
+          options.holds ?? {},
         ),
       } satisfies RulePlan,
     };
@@ -308,26 +325,35 @@ function duplicates(next: readonly Stored[]): CheckProblem[] {
   return problems;
 }
 
+/**
+ * The plan, as ADR-0022 §8 has the hub make it: added and changed rules
+ * are checked against current versions, unchanged ones against the
+ * versions they are pinned to, and an unchanged paused rule that fails
+ * stays paused with its problems.
+ */
 function planned(
   active: RuleSet,
   next: readonly Stored[],
   activity: Readonly<Record<string, Activity>>,
   versions: Readonly<Record<string, string>>,
   changed: readonly string[],
+  holds: Readonly<Record<string, Hold>>,
 ): PlannedRule[] {
   const before = new Map(active.rules.map((r) => [r.rule, r]));
   const after = new Map(next.map((r) => [String(r.rule["rule"]), r]));
   const ids = [...new Set([...before.keys(), ...after.keys()])].sort();
-  const app = (name: unknown) => {
+  const app = (name: unknown, pins: Readonly<Record<string, string>> = {}) => {
     const id = String(name).split(".")[0] ?? "";
-    return `${id}@${versions[id] ?? "1.0.0"}`;
+    return `${id}@${pins[id] ?? versions[id] ?? "1.0.0"}`;
   };
   return ids.map((id): PlannedRule => {
     const old = before.get(id);
     const rule = after.get(id);
+    const hold = old === undefined ? {} : (holds[id] ?? {});
     const ran = {
       lastRanAt: activity[id]?.lastRanAt ?? null,
       queued: activity[id]?.queued ?? 0,
+      held: activity[id]?.held ?? 0,
     };
     if (rule === undefined) return { rule: id, change: "removed", ...ran };
     const change =
@@ -339,16 +365,39 @@ function planned(
             changed.includes(id)
           ? "changed"
           : "unchanged";
+    const paused = hold.contract === true || hold.manual === true;
+    const state =
+      change === "changed"
+        ? hold.manual === true
+          ? { paused: true as const }
+          : hold.contract === true
+            ? { resumes: true as const }
+            : {}
+        : paused
+          ? { paused: true as const }
+          : {};
+    if (change === "unchanged" && paused && hold.problems !== undefined)
+      return {
+        rule: id,
+        change,
+        ...ran,
+        paused: true,
+        problems: [...hold.problems],
+      };
+    const pins = change === "unchanged" ? (hold.pins ?? {}) : {};
+    const pinned = Object.keys(pins).sort();
     const map = rule.rule["map"];
     return {
       rule: id,
       change,
-      from: app(rule.rule["on"]),
-      to: app(rule.rule["call"]),
+      from: app(rule.rule["on"], pins),
+      to: app(rule.rule["call"], pins),
       fields:
         typeof map === "object" && map !== null ? Object.keys(map).sort() : [],
       unchecked: [],
       ...(change === "added" ? {} : ran),
+      ...state,
+      ...(pinned.length === 0 ? {} : { pinned }),
     };
   });
 }

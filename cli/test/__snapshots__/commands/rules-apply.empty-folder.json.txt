@@ -22,7 +22,8 @@
       "source": "rules/bill-on-paid.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "crm-on-signup",
@@ -30,7 +31,8 @@
       "source": "rules/crm-on-signup.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "invoice-on-order",
@@ -38,7 +40,8 @@
       "source": "rules/invoice-on-order.yaml",
       "changes": [],
       "last_ran_at": "2026-12-06T14:58:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "invoice-on-refund",
@@ -46,7 +49,8 @@
       "source": "rules/invoice-on-refund.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "mail-on-shipped",
@@ -54,7 +58,8 @@
       "source": "rules/mail-on-shipped.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "notes-on-refund",
@@ -62,7 +67,8 @@
       "source": "rules/notes-on-refund.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "notes-to-crm",
@@ -70,7 +76,8 @@
       "source": "rules/notes-to-crm.yaml",
       "changes": [],
       "last_ran_at": "2026-12-06T14:51:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "old-weekly-digest",
@@ -78,7 +85,8 @@
       "source": "rules/old-weekly-digest.yaml",
       "changes": [],
       "last_ran_at": "2026-10-26T15:00:00.000Z",
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "refund-on-return",
@@ -86,7 +94,8 @@
       "source": "rules/refund-on-return.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "restock-on-refund",
@@ -94,7 +103,8 @@
       "source": "rules/restock-on-refund.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "ship-on-paid",
@@ -102,7 +112,8 @@
       "source": "rules/ship-on-paid.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "slack-on-paid",
@@ -110,7 +121,8 @@
       "source": "rules/slack-on-paid.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     },
     {
       "rule": "slack-on-shipped",
@@ -118,7 +130,8 @@
       "source": "rules/slack-on-shipped.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     }
   ],
   "warnings": [],

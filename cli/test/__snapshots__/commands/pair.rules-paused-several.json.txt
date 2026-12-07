@@ -1,0 +1,266 @@
+{
+  "ok": false,
+  "app": "shop",
+  "version": "2.4.1",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "published": {
+    "actions": 3,
+    "events": 2
+  },
+  "rules": {
+    "using": 5,
+    "compatible": 2,
+    "paused": [
+      {
+        "rule": "invoice-on-order",
+        "on": "shop.order.paid",
+        "call": "invoicer.create_invoice",
+        "findings": [
+          {
+            "code": "field_removed",
+            "effect": "breaking",
+            "at": "/events/order.paid/payload",
+            "path": [
+              "customer",
+              "billing"
+            ],
+            "reason": "removed",
+            "rules": [
+              {
+                "rule": "invoice-on-order",
+                "fields": [
+                  "billTo"
+                ]
+              }
+            ]
+          },
+          {
+            "code": "type_changed",
+            "effect": "breaking",
+            "at": "/events/order.paid/payload",
+            "path": [
+              "total"
+            ],
+            "reason": "number → string",
+            "rules": [
+              {
+                "rule": "invoice-on-order",
+                "fields": [
+                  "amount",
+                  "tax"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "rule": "mail-on-refund",
+        "on": "shop.refund.created",
+        "call": "mailer.send_email",
+        "findings": [
+          {
+            "code": "event_removed",
+            "effect": "breaking",
+            "at": "/events/refund.created",
+            "path": [],
+            "reason": "removed",
+            "rules": [
+              {
+                "rule": "mail-on-refund",
+                "fields": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "rule": "restock",
+        "on": "warehouse.item.returned",
+        "call": "shop.restock",
+        "findings": [
+          {
+            "code": "required_added",
+            "effect": "breaking",
+            "at": "/actions/restock/input",
+            "path": [
+              "reason"
+            ],
+            "reason": "now required",
+            "rules": [
+              {
+                "rule": "restock",
+                "fields": []
+              }
+            ]
+          },
+          {
+            "code": "type_changed",
+            "effect": "breaking",
+            "at": "/actions/restock/input",
+            "path": [
+              "qty"
+            ],
+            "reason": "string → integer",
+            "rules": [
+              {
+                "rule": "restock",
+                "fields": [
+                  "qty"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "token": {
+    "id": "tok_5d1c0b7e9a2f4c11",
+    "prefix": "kpl_live_3f9a",
+    "scopes": [
+      "actions:serve",
+      "contracts:publish",
+      "events:publish"
+    ]
+  },
+  "env_file": {
+    "path": ".env.local",
+    "change": "created",
+    "variables": [
+      "KOOPLA_TOKEN"
+    ],
+    "replaced": null
+  },
+  "gitignore": {
+    "path": ".gitignore",
+    "change": "unchanged"
+  },
+  "dashboard": "http://localhost:7400/apps/shop",
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "shop@2.4.1 breaks 3 of the 5 rules that use it",
+    "why": "shop is paired, and the hub paused the rules. Their events wait for up to 72 hours. Each resumes when it is updated or shop restores what it uses.",
+    "try": [
+      {
+        "label": "change them, then",
+        "command": "koopla rules apply"
+      },
+      {
+        "label": "or make shop's contract fit the rules again, and bump its version"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible",
+    "paused": [
+      {
+        "rule": "invoice-on-order",
+        "on": "shop.order.paid",
+        "call": "invoicer.create_invoice",
+        "findings": [
+          {
+            "code": "field_removed",
+            "effect": "breaking",
+            "at": "/events/order.paid/payload",
+            "path": [
+              "customer",
+              "billing"
+            ],
+            "reason": "removed",
+            "rules": [
+              {
+                "rule": "invoice-on-order",
+                "fields": [
+                  "billTo"
+                ]
+              }
+            ]
+          },
+          {
+            "code": "type_changed",
+            "effect": "breaking",
+            "at": "/events/order.paid/payload",
+            "path": [
+              "total"
+            ],
+            "reason": "number → string",
+            "rules": [
+              {
+                "rule": "invoice-on-order",
+                "fields": [
+                  "amount",
+                  "tax"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "rule": "mail-on-refund",
+        "on": "shop.refund.created",
+        "call": "mailer.send_email",
+        "findings": [
+          {
+            "code": "event_removed",
+            "effect": "breaking",
+            "at": "/events/refund.created",
+            "path": [],
+            "reason": "removed",
+            "rules": [
+              {
+                "rule": "mail-on-refund",
+                "fields": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "rule": "restock",
+        "on": "warehouse.item.returned",
+        "call": "shop.restock",
+        "findings": [
+          {
+            "code": "required_added",
+            "effect": "breaking",
+            "at": "/actions/restock/input",
+            "path": [
+              "reason"
+            ],
+            "reason": "now required",
+            "rules": [
+              {
+                "rule": "restock",
+                "fields": []
+              }
+            ]
+          },
+          {
+            "code": "type_changed",
+            "effect": "breaking",
+            "at": "/actions/restock/input",
+            "path": [
+              "qty"
+            ],
+            "reason": "string → integer",
+            "rules": [
+              {
+                "rule": "restock",
+                "fields": [
+                  "qty"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

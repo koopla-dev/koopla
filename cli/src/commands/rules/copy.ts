@@ -82,12 +82,17 @@ export function changeWords(change: Change): Text {
  */
 export type Detail = readonly [Text, ...Text[]];
 
-/** A changed rule's detail: the first change, then +N more (§2.2). */
+/**
+ * A changed rule's detail: the first change, whether it resumes or stays
+ * paused, then +N more (§2.2, §2.6). +N more goes first on a narrow line.
+ */
 export function changedDetail(
   changes: readonly Change[],
   movedFrom: string | undefined,
+  rule: PlannedRule,
 ): Detail {
   const [first] = changes;
+  const held = holdDetail(rule);
   if (first === undefined)
     return [
       t.detail(
@@ -95,24 +100,58 @@ export function changedDetail(
           ? "same fields, new document"
           : `moved from ${movedFrom}`,
       ),
+      ...held,
     ];
   const more = changes.length - 1 + (movedFrom === undefined ? 0 : 1);
   return more === 0
-    ? [changeWords(first)]
-    : [changeWords(first), t.detail(`+${String(more)} more`)];
+    ? [changeWords(first), ...held]
+    : [changeWords(first), ...held, t.detail(`+${String(more)} more`)];
 }
 
-/** A removed rule's detail (§2.3). */
+/** What an apply does to a changed rule's pause (§2.6). */
+function holdDetail(rule: PlannedRule): Text[] {
+  const held = rule.held ?? 0;
+  if (rule.resumes === true)
+    return [
+      t.detail(
+        held === 0 ? "resumes" : `resumes with ${count(held, "held event")}`,
+      ),
+    ];
+  if (rule.paused === true) return [...pausedDetail(rule)];
+  return [];
+}
+
+/**
+ * An unchanged paused rule's detail (§2.6): stays paused, its held events,
+ * and the versions it is pinned to.
+ */
+export function pausedDetail(rule: PlannedRule): Detail {
+  const held = rule.held ?? 0;
+  const pinned = (rule.pinned ?? []).map(
+    (app) =>
+      [rule.from, rule.to].find((at) => at?.startsWith(`${app}@`)) ?? app,
+  );
+  return [
+    t.detail("stays paused"),
+    ...(held > 0 ? [t.detail(`${count(held, "event")} held`)] : []),
+    ...(pinned.length > 0 ? [t.detail(`pinned to ${pinned.join(", ")}`)] : []),
+  ];
+}
+
+/** A removed rule's detail (§2.3, §2.6). */
 export function removedDetail(
   rule: PlannedRule,
   now: number,
   gone: string,
 ): Detail {
   const queued = rule.queued ?? 0;
-  // Queued calls before "last ran", so a narrow line drops "last ran" first.
+  const held = rule.held ?? 0;
+  // Queued and held calls before "last ran", so a narrow line drops
+  // "last ran" first.
   return [
     t.detail(gone),
     ...(queued > 0 ? [t.detail(`${count(queued, "call")} queued`)] : []),
+    ...(held > 0 ? [t.detail(`drops ${count(held, "held event")}`)] : []),
     t.detail(lastRan(rule.lastRanAt ?? null, now)),
   ];
 }
@@ -133,32 +172,52 @@ export function ago(then: number, now: number): string {
   return `${count(Math.floor(hours / 24), "day")} ago`;
 }
 
-/** What a rule's result line says (§2.4). */
+/** What a rule's result line says (§2.4, §2.6). */
 export function resultDetail(
-  change: "added" | "changed" | "removed",
+  change: "added" | "changed" | "removed" | "unchanged",
   changes: readonly Change[],
   moved: boolean,
-  queued: number,
+  rule: PlannedRule,
 ): Text {
   const parts: Span[] = [];
+  const queued = rule.queued ?? 0;
+  const held = rule.held ?? 0;
+  const stillPaused = () => {
+    parts.push(t.detail("still paused"));
+    if (held > 0) parts.push(t.detail(`${count(held, "event")} held`));
+  };
   switch (change) {
     case "added":
       parts.push(t.detail("live"));
       break;
     case "removed":
       parts.push(t.detail("removed"));
-      if (queued === 0) parts.push(t.detail("no queued calls"));
+      if (held > 0)
+        parts.push(t.detail(`${count(held, "held event")} dropped`));
+      else if (queued === 0) parts.push(t.detail("no queued calls"));
+      break;
+    case "unchanged":
+      stillPaused();
       break;
     case "changed": {
       const ats = changes.map((c) => c.at);
       if (ats.length === 0 && moved) parts.push(t.detail("moved"));
-      else {
-        parts.push(t.detail("updated"));
-        if (ats.some((at) => at === "/map" || at.startsWith("/map/")))
-          parts.push(t.detail("the next event uses the new mapping"));
-        else if (ats.includes("/on") || ats.includes("/call"))
-          parts.push(t.detail("the next event uses it"));
-      }
+      else parts.push(t.detail("updated"));
+      if (rule.resumes === true) {
+        parts.push(t.detail("resumed"));
+        if (held > 0)
+          parts.push(
+            t.detail(
+              held === 1
+                ? "1 held event goes out now"
+                : `${String(held)} held events go out now`,
+            ),
+          );
+      } else if (rule.paused === true) stillPaused();
+      else if (ats.some((at) => at === "/map" || at.startsWith("/map/")))
+        parts.push(t.detail("the next event uses the new mapping"));
+      else if (ats.includes("/on") || ats.includes("/call"))
+        parts.push(t.detail("the next event uses it"));
       break;
     }
   }

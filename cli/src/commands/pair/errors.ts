@@ -1,10 +1,11 @@
 // pair's own errors (ADR-0016 §8), one class per code, with the copy of spec
 // cli-pair §3 and §6. Each builds its copy from facts.
-import type { BrokenRule, CheckProblem } from "@koopla/spec/types";
+import type { CheckProblem, PausedRule } from "@koopla/spec/types";
 import {
   CliError,
   count,
   t,
+  type JsonObject,
   type ListGroup,
   type Text,
   type Try,
@@ -14,6 +15,7 @@ import {
   ManifestYamlError,
   type Unreadable,
 } from "../../manifest/index.js";
+import { findingField, findingUse } from "./copy.js";
 
 export class ManifestMissingError extends CliError {
   readonly code = "E-MANIFEST-MISSING";
@@ -101,20 +103,22 @@ export class FileUnwritableError extends CliError {
 export class RulesIncompatibleError extends CliError {
   readonly code = "E-RULES-INCOMPATIBLE";
   /**
-   * using: how many rules use the app; broken: the hub's report;
-   * rulesApply: whether koopla rules apply exists yet.
+   * using: how many rules use the app; paused: the rules the hub paused,
+   * as it reports them (ADR-0022 §3); rulesApply: whether koopla rules
+   * apply exists yet.
    */
   constructor(
     app: string,
     version: string,
     using: number,
-    broken: readonly BrokenRule[],
+    paused: readonly PausedRule[],
     rulesApply: boolean,
   ) {
-    const n = broken.length;
+    const n = paused.length;
     const width = Math.min(
-      Math.max(...broken.flatMap((r) => r.problems.map((p) => p.at.length))) +
-        2,
+      Math.max(
+        ...paused.flatMap((r) => r.findings.map((f) => findingField(f).length)),
+      ) + 2,
       32,
     );
     const fit = n === 1 ? "the rule" : "the rules";
@@ -135,9 +139,9 @@ export class RulesIncompatibleError extends CliError {
       title: `${app}@${version} ${breaks(n, using)}`,
       why:
         n === 1
-          ? `${app} is paired, but the hub still runs the rule, so its calls may fail.`
-          : `${app} is paired, but the hub still runs the rules, so their calls may fail.`,
-      groups: broken.map((rule): ListGroup => ({
+          ? `${app} is paired, and the hub paused the rule. Its events wait for up to 72 hours. It resumes when the rule is updated or ${app} restores what it uses.`
+          : `${app} is paired, and the hub paused the rules. Their events wait for up to 72 hours. Each resumes when it is updated or ${app} restores what it uses.`,
+      groups: paused.map((rule): ListGroup => ({
         title: [
           t.subject(rule.rule),
           "   ",
@@ -147,26 +151,36 @@ export class RulesIncompatibleError extends CliError {
           " ",
           t.detail(rule.call),
         ],
-        items: rule.problems.map(
-          (problem): Text => `${problem.at.padEnd(width)}${problem.message}`,
-        ),
+        items: rule.findings.map((finding): Text => {
+          const use = findingUse(finding, rule.rule);
+          return [
+            findingField(finding).padEnd(width),
+            finding.reason,
+            ...(use === undefined ? [] : [t.detail(use)]),
+          ];
+        }),
       })),
       tries,
-      // The hub's broken rules, unchanged (ADR-0016 §8).
-      details: {
-        problems: broken.map((rule) => ({
-          rule: rule.rule,
-          on: rule.on,
-          call: rule.call,
-          problems: rule.problems.map((p) => ({
-            code: p.code,
-            at: p.at,
-            message: p.message,
-          })),
-        })),
-      },
+      details: { paused: paused.map(pausedJson) },
     });
   }
+}
+
+/** A paused rule as the hub reports it, unchanged, for --json (§3). */
+export function pausedJson(rule: PausedRule): JsonObject {
+  return {
+    rule: rule.rule,
+    on: rule.on,
+    call: rule.call,
+    findings: rule.findings.map((f) => ({
+      code: f.code,
+      effect: f.effect,
+      at: f.at,
+      path: [...f.path],
+      reason: f.reason,
+      rules: f.rules.map((r) => ({ rule: r.rule, fields: [...r.fields] })),
+    })),
+  };
 }
 
 /** "breaks 1 rule that uses it", "breaks 3 of the 5 rules that use it". */

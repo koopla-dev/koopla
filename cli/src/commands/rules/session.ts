@@ -2,6 +2,7 @@
 // (ADR-0017 §5). Each command says what it sends and how its rules are
 // worded; this file talks to the hub, prints the plan and applies it.
 import type {
+  CheckProblem,
   PlannedRule,
   RulePlan,
   RuleSet,
@@ -20,6 +21,7 @@ import {
 import {
   count,
   duration,
+  itemsOf,
   t,
   type JsonObject,
   type JsonValue,
@@ -37,10 +39,12 @@ import {
   type Detail,
   type DocsPage,
   flowOf,
+  pausedDetail,
   planTitle,
   removedDetail,
   resultDetail,
 } from "./copy.js";
+import { ruleAt } from "./invalid.js";
 import {
   asOperator as asOperatorOf,
   operatorOf,
@@ -170,31 +174,47 @@ export function appsChecked(plan: RulePlan): number {
   return apps.size;
 }
 
-/** The check step's line (§1). */
+/**
+ * The check step's line (§1). Paused rules that fail don't refuse the set,
+ * so they need a look instead (§2.6).
+ */
 export function checkedLine(ui: Ui, plan: RulePlan, sent: number): void {
+  const failing = plan.rules.filter((r) => r.problems !== undefined).length;
   if (sent === 0) ui.line("done", "No mappings to check");
+  else if (failing > 0)
+    ui.line(
+      "attention",
+      `Every mapping matches, except in ${count(failing, "paused rule")}`,
+      [`${count(appsChecked(plan), "app")} checked`],
+    );
   else
     ui.line("done", "Every mapping matches", [
       `${count(appsChecked(plan), "app")} checked`,
     ]);
 }
 
-/** One rule of the plan, with what the session knows of it. */
+/**
+ * One rule of the plan, with what the session knows of it. An unchanged
+ * rule is worded only when it stays paused (§2.6).
+ */
 export interface Worded {
   readonly planned: PlannedRule;
-  readonly change: "added" | "changed" | "removed";
+  readonly change: PlannedRule["change"];
   readonly source: string | undefined;
   readonly changes: readonly Change[];
   /** The active source, when only that differs. */
   readonly movedFrom: string | undefined;
   readonly detail: Detail;
+  /** Under the row: a paused rule's problems. */
+  readonly notes: readonly Text[];
 }
 
 /**
- * Words each added, changed and removed rule of a plan: added, then
- * changed, then removed, each by id (§1). active is the set the plan was
- * made against, next what the request holds, and gone what a removed rule
- * says first: "no longer in rules/".
+ * Words each added, changed and removed rule of a plan, and each unchanged
+ * one that stays paused: added, then changed, then removed, then paused,
+ * each by id (§1, §2.6). active is the set the plan was made against, next
+ * what the request holds, and gone what a removed rule says first: "no
+ * longer in rules/".
  */
 export function wordPlan(
   plan: RulePlan,
@@ -205,10 +225,10 @@ export function wordPlan(
 ): Worded[] {
   const before = new Map(active.rules.map((r) => [r.rule, r]));
   const after = new Map(next.map((r) => [r.id, r]));
-  const order = { added: 0, changed: 1, removed: 2 } as const;
+  const order = { added: 0, changed: 1, removed: 2, unchanged: 3 } as const;
   const out: Worded[] = [];
   for (const planned of plan.rules) {
-    if (planned.change === "unchanged") continue;
+    if (planned.change === "unchanged" && planned.paused !== true) continue;
     const old = before.get(planned.rule);
     const rule = after.get(planned.rule);
     const changes =
@@ -223,8 +243,10 @@ export function wordPlan(
       planned.change === "added"
         ? ([flowOf(rule?.document ?? {})] as const)
         : planned.change === "changed"
-          ? changedDetail(changes, movedFrom)
-          : removedDetail(planned, now, gone);
+          ? changedDetail(changes, movedFrom, planned)
+          : planned.change === "removed"
+            ? removedDetail(planned, now, gone)
+            : pausedDetail(planned);
     out.push({
       planned,
       change: planned.change,
@@ -232,6 +254,7 @@ export function wordPlan(
       changes,
       movedFrom,
       detail,
+      notes: problemNotes(planned.problems ?? []),
     });
   }
   return out.sort(
@@ -241,6 +264,24 @@ export function wordPlan(
   );
 }
 
+/**
+ * A paused rule's problems, each at its pointer into the rule, padded to
+ * the longest plus 2 (§2.6).
+ */
+function problemNotes(problems: readonly CheckProblem[]): Text[] {
+  const ats = problems.map((p) => ruleAt(p.at));
+  const width = Math.min(Math.max(0, ...ats.map((at) => at.length)) + 2, 32);
+  return problems.map((p, i): Text => [
+    (ats[i] ?? "").padEnd(width),
+    p.message,
+  ]);
+}
+
+/** Whether a plan changes anything: rules that only stay paused don't. */
+export function changesAny(worded: readonly Worded[]): boolean {
+  return worded.some((w) => w.change !== "unchanged");
+}
+
 /** Prints the plan block, with "no rules left" when it removes them all. */
 export function showPlan(
   ui: Ui,
@@ -248,19 +289,44 @@ export function showPlan(
   plan: RulePlan,
   worded: readonly Worded[],
 ): void {
-  const unchanged = plan.rules.filter((r) => r.change === "unchanged").length;
+  const unchanged = plan.rules.filter(
+    (r) => r.change === "unchanged" && r.paused !== true,
+  ).length;
   const left = plan.rules.some((r) => r.change !== "removed");
   ui.blank();
   ui.plan(
     title,
     worded.map((w): PlanItem => {
       const [detail, ...more] = w.detail;
-      return { change: w.change, name: w.planned.rule, detail, more };
+      return {
+        change: w.change === "unchanged" ? "paused" : w.change,
+        name: w.planned.rule,
+        detail,
+        more,
+        notes: w.notes,
+      };
     }),
     unchanged,
     left ? undefined : "no rules left",
   );
   ui.blank();
+}
+
+/**
+ * The rules that stay paused when nothing changes (§2.6): the plan's !
+ * rows, without a plan.
+ */
+export function showPaused(ui: Ui, worded: readonly Worded[]): void {
+  ui.blank();
+  ui.section(
+    null,
+    worded.map((w): Row => ({
+      symbol: "attention",
+      cells: [t.subject(w.planned.rule), w.detail.flatMap(itemsOf)],
+      notes: w.notes,
+    })),
+    { indent: 2 },
+  );
 }
 
 export { planTitle };
@@ -400,15 +466,10 @@ export function showApplied(
   ui.section(
     null,
     worded.map((w): Row => ({
-      symbol: "done",
+      symbol: w.change === "unchanged" ? "attention" : "done",
       cells: [
         w.planned.rule,
-        resultDetail(
-          w.change,
-          w.changes,
-          w.movedFrom !== undefined,
-          w.planned.queued ?? 0,
-        ),
+        resultDetail(w.change, w.changes, w.movedFrom !== undefined, w.planned),
       ],
     })),
     { indent: 2 },
@@ -461,6 +522,19 @@ export function rulesJson(
         ? {}
         : { last_ran_at: planned.lastRanAt }),
       ...(planned.queued === undefined ? {} : { queued: planned.queued }),
+      ...(planned.held === undefined ? {} : { held: planned.held }),
+      ...(planned.paused === undefined ? {} : { paused: planned.paused }),
+      ...(planned.resumes === undefined ? {} : { resumes: planned.resumes }),
+      ...(planned.pinned === undefined ? {} : { pinned: [...planned.pinned] }),
+      ...(planned.problems === undefined
+        ? {}
+        : {
+            problems: planned.problems.map((p) => ({
+              code: p.code,
+              at: p.at,
+              message: p.message,
+            })),
+          }),
     };
   });
 }

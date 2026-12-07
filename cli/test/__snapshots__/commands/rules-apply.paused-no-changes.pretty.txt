@@ -1,0 +1,13 @@
+
+{g}✓{/} Read {w}13{/} rule files {d}from rules/{/}
+{y}!{/} Every mapping matches, except in 1 paused rule{d} · 8 apps checked{/}
+
+{g}✓{/} No changes{d} · hub.local already runs these 13 rules{/}
+
+  {y}!{/} {w}ship-on-paid{/}     {d}stays paused · 4 events held{/}
+    {d}·{/} /map/order  reads id, which order.paid doesn't declare
+  {y}!{/} {w}slack-on-paid{/}    {d}stays paused · pinned to slack@1.2.0{/}
+
+{d}Docs koopla.dev/docs/cli/rules-apply · add --json for machine-readable output{/}
+
+[exit 0]

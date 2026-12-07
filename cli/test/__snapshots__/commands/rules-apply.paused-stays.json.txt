@@ -1,0 +1,106 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "based_on": 1,
+  "revision": 2,
+  "applied": true,
+  "counts": {
+    "added": 1,
+    "changed": 2,
+    "removed": 1,
+    "unchanged": 10
+  },
+  "rules": [
+    {
+      "rule": "notify-on-refund",
+      "change": "added",
+      "source": "rules/notify-on-refund.yaml",
+      "from": "shop@1.0.0",
+      "to": "mailer@1.0.0",
+      "changes": []
+    },
+    {
+      "rule": "invoice-on-order",
+      "change": "changed",
+      "source": "rules/invoice-on-order.yaml",
+      "from": "shop@1.0.0",
+      "to": "invoicer@1.0.0",
+      "changes": [
+        {
+          "at": "/map/lines",
+          "after": "items.{ 'sku': sku, 'qty': qty }"
+        }
+      ],
+      "last_ran_at": "2026-12-06T14:58:00.000Z",
+      "queued": 0,
+      "held": 0
+    },
+    {
+      "rule": "notes-to-crm",
+      "change": "changed",
+      "source": "rules/notes-to-crm.yaml",
+      "from": "notes@1.0.0",
+      "to": "crm@1.0.0",
+      "changes": [
+        {
+          "at": "/retry/attempts",
+          "before": 3,
+          "after": 5
+        }
+      ],
+      "last_ran_at": "2026-12-06T14:51:00.000Z",
+      "queued": 0,
+      "held": 0
+    },
+    {
+      "rule": "old-weekly-digest",
+      "change": "removed",
+      "source": "rules/old-weekly-digest.yaml",
+      "changes": [],
+      "last_ran_at": "2026-10-26T15:00:00.000Z",
+      "queued": 0,
+      "held": 0
+    },
+    {
+      "rule": "ship-on-paid",
+      "change": "unchanged",
+      "source": "rules/ship-on-paid.yaml",
+      "changes": [],
+      "last_ran_at": "2026-12-06T14:30:00.000Z",
+      "queued": 0,
+      "held": 4,
+      "paused": true,
+      "problems": [
+        {
+          "code": "source_not_found",
+          "at": "/rules/10/rule/map/order",
+          "message": "reads id, which order.paid doesn't declare"
+        }
+      ]
+    },
+    {
+      "rule": "slack-on-paid",
+      "change": "unchanged",
+      "source": "rules/slack-on-paid.yaml",
+      "from": "shop@1.0.0",
+      "to": "slack@1.2.0",
+      "changes": [],
+      "last_ran_at": null,
+      "queued": 0,
+      "held": 0,
+      "paused": true,
+      "pinned": [
+        "slack"
+      ]
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

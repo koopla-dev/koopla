@@ -1,0 +1,24 @@
+
+{g}✓{/} Read {w}13{/} rule files {d}from rules/{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+  {w}Plan{/} {d}for hub.local · main@4f2a91c{/}
+
+  {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created{/} → {d}mailer.send_email{/}
+  {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines · resumes with 12 held events{/}
+  {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3{/} → {d}5 · stays paused · 1 event held{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in rules/ · last ran 41 days ago{/}
+
+  {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
+
+{g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Applied in {w}0.3s{/}{d} · no events dropped{/}
+  {g}✓{/} notify-on-refund     {d}live{/}
+  {g}✓{/} invoice-on-order     {d}updated · resumed · 12 held events go out now{/}
+  {g}✓{/} notes-to-crm         {d}updated · still paused · 1 event held{/}
+  {g}✓{/} old-weekly-digest    {d}removed · no queued calls{/}
+
+{d}Logged in the audit log as{/} {w}the operator{/}{d} · undo with{/} {g}npx koopla rules rollback{/}
+
+[exit 0]

@@ -1,6 +1,6 @@
 # CLI: `koopla pair`, every state (BORG-401)
 
-The "koopla pair" artboard (`artboards/cli/pair.png`, `source/CliPair.dc.html`) shows one state: a first pairing with a hub found on localhost. The "koopla --help and errors" artboard (`source/CliHelp.dc.html`) shows the unreachable-hub error. This spec is the target for everything else: the other places a hub can be found, a broken rule, re-pairing, the warnings, each error, and the flags. Where it changes a board, it says why, and "Known issues in the canvas" in [`../README.md`](../README.md) lists the change.
+The "koopla pair" artboard (`artboards/cli/pair.png`, `source/CliPair.dc.html`) shows one state: a first pairing with a hub found on localhost. The "koopla --help and errors" artboard (`source/CliHelp.dc.html`) shows the unreachable-hub error. This spec is the target for everything else: the other places a hub can be found, a paused rule, re-pairing, the warnings, each error, and the flags. Where it changes a board, it says why, and "Known issues in the canvas" in [`../README.md`](../README.md) lists the change.
 
 It builds on [`cli/OUTPUT.md`](../../cli/OUTPUT.md), the kit's spec, and on [ADR-0016](../../docs/adr/0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md), which decides how pair finds the hub, checks the rules and writes the token. Samples are pretty mode shown without ANSI, as in OUTPUT.md. Styles are named by role: **bold** subject, _dim_ (bright black) detail, green commands, blue URLs and paths outside the detail. Every sample fits 80 columns. Sample data is made up.
 
@@ -33,7 +33,7 @@ Line by line, where the board leaves a choice open:
 - **The three step lines** come from one `201` (ADR-0016 §4), under one spinner, `Checking the code`. They print together when it returns.
   - `Code accepted` has no subject, so its detail follows `·`, as on the board.
   - `Published shop@2.4.1` ends with its subject, so its detail follows two spaces. That is the style guide's own sample (OUTPUT.md §4), which wins over the pair board's `·`.
-  - The rules line is the style guide's sample: `2 rules use shop · all compatible`. One rule: `1 rule uses shop · compatible`. None: `✓ No rules use shop yet`, with no detail. Broken: §3.
+  - The rules line is the style guide's sample: `2 rules use shop · all compatible`. One rule: `1 rule uses shop · compatible`. None: `✓ No rules use shop yet`, with no detail. Paused: §3.
 - **The token line** is the board's, with `.env.local` bold and the rest dim, joined by one space: `as KOOPLA_TOKEN` finishes the sentence, so it isn't a detail column. Its variants are in §4.
 - **The paired block** is a status line at indent 2, then the kit's key-value block (OUTPUT.md §9.6) at indent 4: keys dim, padded to the longest key plus 3 (`dashboard` + 3), values in default fg, the link blue.
   - **`✓`, not the board's green `●`.** `●` means live or online, and only that (OUTPUT.md §1). The app isn't online yet: it connects when it next starts. In plain mode `●` would print `live`, which isn't true. `✓` prints `ok`.
@@ -109,14 +109,14 @@ Prints after the "Hub address" line and before "Pairing code", so the user can s
 - JSON: `{ "code": "W-PLAIN-HTTP", "message": "The token will cross the network unencrypted. Fine on a network you trust. Otherwise serve the hub over HTTPS first.", "hub": "http://hub.lan:7400" }`.
 - Catalogue summary: `The token comes back over plain HTTP from a hub that isn't on this machine.`
 
-## 3. A rule that breaks
+## 3. A rule the new version pauses
 
-Pairing has happened, so the token is saved and the paired block prints (ADR-0016 §4). The rules line turns red, and the error block lists each broken rule and its problems:
+Pairing has happened, so the token is saved and the paired block prints (ADR-0016 §4). When the new version breaks a rule that uses it, the hub pauses that rule in the same step and holds its events (ADR-0022 §3, §6). The rules line turns red, and the error block lists each paused rule and the changes it uses:
 
 ```text
 ✓ Code accepted · single use, now spent
 ✓ Published shop@2.4.1  3 actions · 2 events
-✕ 2 rules use shop · 1 breaks with 2.4.1
+✕ 2 rules use shop · 1 paused by 2.4.1
 
 ✓ token saved to .env.local as KOOPLA_TOKEN · already in .gitignore
 
@@ -125,11 +125,12 @@ Pairing has happened, so the token is saved and the paired block prints (ADR-001
     dashboard   http://localhost:7400/apps/shop
 
   ✕ shop@2.4.1 breaks 1 rule that uses it
-    shop is paired, but the hub still runs the rule, so its calls may fail.
+    shop is paired, and the hub paused the rule. Its events wait for up to 72
+    hours. It resumes when the rule is updated or shop restores what it uses.
 
     invoice-on-order   shop.order.paid → invoicer.create_invoice
-    · /map/billTo      reads customer.billing, which order.paid doesn't declare
-    · /map/total       total is a string, and create_invoice wants a number
+    · payload.customer.billing  removed · read by map.billTo
+    · payload.total             number → string · read by map.amount, map.tax
 
     Try
     · change the rule, then: koopla rules apply
@@ -138,15 +139,30 @@ Pairing has happened, so the token is saved and the paired block prints (ADR-001
   E-RULES-INCOMPATIBLE · koopla.dev/docs/errors/rules-incompatible
 ```
 
-- **The rules line** keeps the compatible line's shape, `✕` red, `N rules use shop · K break(s) with <version>`. It doesn't list the rules: the error block does, once.
-- **The problems go in the error block, not under the rules line.** The block is what the user reads last and acts on, and it already has the problem layout `E-MANIFEST-INVALID` uses (OUTPUT.md §5). Printing them in both places would double every line.
-- **Per broken rule:** its name bold at indent 4, then the flow dim (`<on> → <call>`, the `→` glyph). Under it, one item per problem: dim `·`, the pointer padded to the longest pointer in the block plus 2 (capped at 32, OUTPUT.md §8), then the hub's message in default fg. The message is needed to act, so it isn't dim. Rules are in the hub's order, problems in theirs. A blank line separates two rules. Nothing is capped.
-- **Untrusted text:** rule names, pointers and messages come from the hub, and are cleaned as OUTPUT.md §8 sets.
+- **It stays an error, exit 1.** Nothing is lost yet, but the rule's events expire 72 hours after they arrive (ADR-0022 §7), so someone has to act, and a script that pairs has to notice. The code stays `E-RULES-INCOMPATIBLE`: the rule doesn't fit the new contract, and pausing is what the hub did about it.
+- **The rules line** keeps the compatible line's shape, `✕` red, `N rules use shop · K paused by <version>`. It doesn't list the rules: the error block does, once.
+- **The changes go in the error block, not under the rules line.** The block is what the user reads last and acts on, and it already has the problem layout `E-MANIFEST-INVALID` uses (OUTPUT.md §5). Printing them in both places would double every line.
+- **The why** says what the hub did and how it ends, in the order the user needs it: the app is paired, the rule is paused, its events wait for up to 72 hours, and it resumes when the rule is updated or the app restores what it uses. Several rules: `shop is paired, and the hub paused the rules. Their events wait for up to 72 hours. Each resumes when it is updated or shop restores what it uses.` Pinning is left out: it's a dashboard action (BORG-412, BORG-413), and the CLI has no command for it.
+- **Per paused rule:** its name bold at indent 4, then the flow dim (`<on> → <call>`, the `→` glyph). Under it, one item per breaking change the rule uses, in the hub's order: dim `·`, the field, padded to the longest field in the block plus 2 (capped at 32, OUTPUT.md §8), then the change in default fg, then the map entries that use it, dim, after `·`. The change is needed to act, so it isn't dim. A blank line separates two rules. Nothing is capped.
+- **The field** is named as the rule meets it, from the finding's `at` and `path`: `payload.total` for a field of the event's payload, `input.qty` for a field of the action's input, `payload` or `input` for the whole value. A removed or added event or action is `event refund.created` or `action restock`. A rule has one event and one action, so `payload` and `input` are never ambiguous, and the flow above names them.
+- **The change** is the finding's `reason`, as the hub words it: `removed`, `number → string`, `now required`.
+- **The map entries** are the finding's `fields` for this rule, each as `map.<name>`, joined by `, `: `read by map.billTo` for a payload field, `set by map.qty` for an input field. A rule that uses the change as a whole (its event or action, or a newly required input it doesn't map) has none, and the item ends with the change:
+
+  ```text
+      mail-on-refund   shop.refund.created → mailer.send_email
+      · event refund.created      removed
+
+      restock   warehouse.item.returned → shop.restock
+      · input.reason              now required
+      · input.qty                 string → integer · set by map.qty
+  ```
+
+- **Untrusted text:** rule names, fields, reasons and map entries come from the hub, and are cleaned as OUTPUT.md §8 sets.
 - **Headline:** `shop@2.4.1 breaks 1 rule that uses it`, `breaks 3 of the 5 rules that use it` when some still pass, or `breaks all 2 rules that use it`.
 - **Counts** in the rules line are bold, as on the board (`✓ 2 rules use shop`). In a rule's flow the app and event or action names are dim and `→` is default fg (OUTPUT.md §1).
-- **Tries:** the `rules apply` try appears only once BORG-402 registers the command, the same rule as Next steps. Until then the second try stands alone, without `or `. It has no command: the fix is in the app's code or `koopla.json`, and the SDK publishes the new version when the app starts.
+- **Tries:** the `rules apply` try appears only once BORG-402 registers the command, the same rule as Next steps. Until then the second try stands alone, without `or `. It has no command: the fix is in the app's code or `koopla.json`, and the SDK publishes the new version when the app starts. Either way the rule resumes and its held events run (ADR-0022 §4).
 - **No closing line.** The error block ends the output, and its tries are the next step. Exit 1.
-- **JSON** is ADR-0016 §8's result with `"ok": false`, `rules.broken` filled, and the `error` object, whose `problems` are the broken rules with their `problems`, unchanged.
+- **JSON** is ADR-0016 §8's result with `"ok": false`, `rules.paused` filled with the hub's `PausedRule`s unchanged (`rule`, `on`, `call` and `findings`, each `{ code, effect, at, path, reason, rules }`), `rules.compatible` as `using` minus the paused ones, and the `error` object, whose `paused` is the same list.
 
 ## 4. The token line
 
@@ -247,4 +263,4 @@ Every error has the layout of OUTPUT.md §5. Each why says whether the code was 
 
 ADR-0016 §9 lists the command tests. Each state below gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/pair.<state>.<mode>.txt`, and the Designer reviews the pretty ones against this spec and the boards:
 
-`first-pair` (the board), `unreachable` (the help board), `hub-flag`, `koopla-hub-env`, `koopla-hub-env-file`, `typed-hub`, `plain-http`, `no-rules`, `one-rule`, `rule-broken`, `rules-broken-several`, `re-pair`, `re-pair-not-app-token`, `env-shadowed`, `gitignore-added`, `gitignore-created`, `hub-written`, `yes-code-no-tty`, `needs-answer`, `hub-name-injection`, one per reason and source of `E-HUB-UNREACHABLE` in §2.2, and one per error of §6.
+`first-pair` (the board), `unreachable` (the help board), `hub-flag`, `koopla-hub-env`, `koopla-hub-env-file`, `typed-hub`, `plain-http`, `no-rules`, `one-rule`, `rule-paused`, `rules-paused-several`, `re-pair`, `re-pair-not-app-token`, `env-shadowed`, `gitignore-added`, `gitignore-created`, `hub-written`, `yes-code-no-tty`, `needs-answer`, `hub-name-injection`, one per reason and source of `E-HUB-UNREACHABLE` in §2.2, and one per error of §6.

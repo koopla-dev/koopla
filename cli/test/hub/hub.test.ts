@@ -328,7 +328,7 @@ describe("the exchange", () => {
 
   it("returns the 201", async () => {
     const pairing = await answering(paired({ using: 1 }));
-    expect(pairing.rules).toEqual({ using: 1, broken: [] });
+    expect(pairing.rules).toEqual({ using: 1, paused: [] });
     expect(pairing.hub.name).toBe("hub.local");
   });
 

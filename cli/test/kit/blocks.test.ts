@@ -185,6 +185,37 @@ describe("result blocks", () => {
     });
   });
 
+  it("plan-paused: ! rows with bullets under them, counted apart", async () => {
+    await show("plan-paused", (ui) => {
+      ui.plan(
+        ["Plan ", t.detail("for hub.local"), t.detail("main@4f2a91c")],
+        [
+          {
+            change: "changed",
+            name: "invoice-on-order",
+            detail: "adds map.lines",
+            more: [t.detail("resumes with 12 held events")],
+          },
+          {
+            change: "paused",
+            name: "ship-on-paid",
+            detail: [t.detail("stays paused"), t.detail("4 events held")],
+            notes: [
+              "/map/order  reads id, which order.paid doesn't declare",
+              "/map/total  total is a string, and create_shipment wants a number, so this wraps",
+            ],
+          },
+          {
+            change: "paused",
+            name: "slack-on-paid",
+            detail: t.detail("stays paused"),
+          },
+        ],
+        8,
+      );
+    });
+  });
+
   it("aligned step results, titled at indent 0, and asides", async () => {
     await show("results", (ui) => {
       ui.section(

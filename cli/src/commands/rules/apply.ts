@@ -28,6 +28,7 @@ import {
 import { hubInvalid, localInvalid } from "./invalid.js";
 import {
   applyPlan,
+  changesAny,
   check,
   checkedLine,
   connect,
@@ -35,6 +36,7 @@ import {
   declined,
   rulesJson,
   showApplied,
+  showPaused,
   showPlan,
   wordPlan,
 } from "./session.js";
@@ -152,11 +154,12 @@ async function session(ctx: Context<Flags>) {
   checkedLine(ui, plan, files.length);
 
   // 4. No changes, or the plan and the question.
-  if (worded.length === 0) {
+  if (!changesAny(worded)) {
     ui.blank();
     ui.line("done", "No changes", [
       `${name} already runs these ${count(files.length, "rule")}`,
     ]);
+    if (worded.length > 0) showPaused(ui, worded);
     ui.note(docsHint("rules-apply"));
     return done(result(false, plan.basedOn));
   }

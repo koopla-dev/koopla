@@ -3,7 +3,7 @@
 
 ok    Code accepted, single use, now spent
 ok    Published shop@2.4.1  3 actions, 2 events
-fail  5 rules use shop, 3 break with 2.4.1
+fail  5 rules use shop, 3 paused by 2.4.1
 
 ok    token saved to .env.local as KOOPLA_TOKEN, already in .gitignore
 
@@ -15,14 +15,15 @@ ask   Hub address (found one running on localhost:7400) http://localhost:7400
 ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
 
 error shop@2.4.1 breaks 3 of the 5 rules that use it
-      why: shop is paired, but the hub still runs the rules, so their calls may fail.
+      why: shop is paired, and the hub paused the rules. Their events wait for up to 72 hours. Each resumes when it is updated or shop restores what it uses.
       - invoice-on-order   shop.order.paid -> invoicer.create_invoice
-        - /map/billTo  reads customer.billing, which order.paid doesn't declare
-        - /map/total   total is a string, and create_invoice wants a number
+        - payload.customer.billing  removed, read by map.billTo
+        - payload.total             number → string, read by map.amount, map.tax
       - mail-on-refund   shop.refund.created -> mailer.send_email
-        - /on          the app declares no event "refund.created"
+        - event refund.created      removed
       - restock   warehouse.item.returned -> shop.restock
-        - /call        the app declares no action "restock"
+        - input.reason              now required
+        - input.qty                 string → integer, set by map.qty
       try: change them, then: npx koopla rules apply
       try: or make shop's contract fit the rules again, and bump its version
       code: E-RULES-INCOMPATIBLE  docs: https://koopla.dev/docs/errors/rules-incompatible

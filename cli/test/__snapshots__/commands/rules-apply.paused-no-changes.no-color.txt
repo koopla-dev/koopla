@@ -1,0 +1,15 @@
+--- stdout
+ok    Read 13 rule files from rules/
+warn  Every mapping matches, except in 1 paused rule, 8 apps checked
+
+ok    No changes, hub.local already runs these 13 rules
+
+  warn  ship-on-paid     stays paused, 4 events held
+        - /map/order  reads id, which order.paid doesn't declare
+  warn  slack-on-paid    stays paused, pinned to slack@1.2.0
+
+Docs koopla.dev/docs/cli/rules-apply, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]
