@@ -56,13 +56,17 @@ const (
 	sourcePaused = `SELECT * FROM (SELECT event AS id FROM deliveries WHERE state = 'paused' AND event < :before
 	  ORDER BY event DESC LIMIT :cap)`
 	sourceRule = `SELECT event AS id FROM deliveries WHERE rule = :rule AND event < :before ORDER BY event DESC LIMIT :cap`
-	sourceApp  = `SELECT * FROM (SELECT id FROM events WHERE app = :app AND id < :before ORDER BY id DESC LIMIT :cap)
+	// An event's name is checked on the rows events_by_app reads, so on
+	// needs no index of its own (ADR-0023 §5).
+	sourceOn  = `SELECT id FROM events WHERE app = :onapp AND event = :onevent AND id < :before ORDER BY id DESC LIMIT :cap`
+	sourceApp = `SELECT * FROM (SELECT id FROM events WHERE app = :app AND id < :before ORDER BY id DESC LIMIT :cap)
 	  UNION SELECT * FROM (SELECT event AS id FROM deliveries WHERE app = :app AND event < :before ORDER BY event DESC LIMIT :cap)`
 	sourceAll = `SELECT id FROM events WHERE id < :before ORDER BY id DESC LIMIT :cap`
 )
 
 // candidateSource picks the source for f, in ADR-0015 §4's order: an id,
-// the failed, paused and retrying sets, the rule, the app, every event.
+// the failed, paused and retrying sets, the rule, the on event, the app,
+// every event.
 func candidateSource(f domain.EventFilter) string {
 	problems := len(f.Statuses) > 0 && !slices.ContainsFunc(f.Statuses, func(s domain.EventStatus) bool {
 		return s != domain.EventFailed && s != domain.EventPaused && s != domain.EventRetrying
@@ -84,6 +88,8 @@ func candidateSource(f domain.EventFilter) string {
 		return strings.Join(parts, " UNION ")
 	case f.Rule != "":
 		return sourceRule
+	case f.On != (domain.EventAddress{}):
+		return sourceOn
 	case f.App != "":
 		return sourceApp
 	default:
@@ -95,6 +101,7 @@ func candidateSource(f domain.EventFilter) string {
 // with the filter's parts as named parameters. A part left empty matches.
 const matchExpr = `(:app = '' OR e.app = :app OR EXISTS (SELECT 1 FROM deliveries a WHERE a.event = e.id AND a.app = :app))
   AND (:rule = '' OR EXISTS (SELECT 1 FROM deliveries r WHERE r.event = e.id AND r.rule = :rule))
+  AND (:onapp = '' OR (e.app = :onapp AND e.event = :onevent))
   AND (:statuses = '[]' OR ` + statusExpr + ` IN (SELECT value FROM json_each(:statuses)))
   AND (:q = ''
     OR (:idq AND (e.id = :q OR EXISTS (SELECT 1 FROM deliveries c WHERE c.event = e.id AND c.call = :q)))
@@ -124,6 +131,8 @@ func listArgs(q domain.EventQuery) ([]any, error) {
 	return []any{
 		sql.Named("app", string(q.Filter.App)),
 		sql.Named("rule", string(q.Filter.Rule)),
+		sql.Named("onapp", string(q.Filter.On.App)),
+		sql.Named("onevent", q.Filter.On.Event),
 		sql.Named("statuses", string(statuses)),
 		sql.Named("q", q.Filter.Q),
 		sql.Named("idq", q.Filter.IDQuery()),

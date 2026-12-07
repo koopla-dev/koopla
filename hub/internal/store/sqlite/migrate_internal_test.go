@@ -528,3 +528,39 @@ func TestMigrateBackfillsRuleRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestMigrateLeavesSentNull: rules applied before 0013 have no sent, so
+// they read as their canonical document.
+func TestMigrateLeavesSentNull(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, filepath.Join(t.TempDir(), "hub.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := migrate(ctx, db, all[:12]); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(ctx, `
+INSERT INTO rule_sets (revision, applied_at, applied_by, commit_ref) VALUES (1, 0, 'tok_operator', '');
+INSERT INTO rules (revision, id, source, digest, document) VALUES (1, 'a', 'rules/a.yaml', 'sha256:0a', '{"on":"x","rule":"a"}');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all); err != nil {
+		t.Fatalf("migrate to 0013: %v", err)
+	}
+	var sent sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT sent FROM rules WHERE id = 'a'`).Scan(&sent); err != nil {
+		t.Fatal(err)
+	}
+	if sent.Valid {
+		t.Errorf("sent after 0013 = %q, want NULL", sent.String)
+	}
+}
