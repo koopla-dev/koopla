@@ -14,6 +14,7 @@ Code may depend only on code under the same licence or a more permissive one. AG
 
 ## Bundled third-party assets
 
-| Asset                                                                      | Where                                    | Licence                                                                                               |
-| -------------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Geist and Geist Mono fonts (`@fontsource/geist`, `@fontsource/geist-mono`) | the dashboard build, embedded in the hub | SIL Open Font License 1.1. The build ships the licence as `licenses/geist-OFL.txt` next to the fonts. |
+| Asset                                                                      | Where                                                          | Licence                                                                                                                   |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Geist and Geist Mono fonts (`@fontsource/geist`, `@fontsource/geist-mono`) | the dashboard build, embedded in the hub                       | SIL Open Font License 1.1. The build ships the licence as `licenses/geist-OFL.txt` next to the fonts.                     |
+| Subsets of Geist and Geist Mono, from the same packages                    | the README's images in `.github/readme/`, embedded in each SVG | SIL Open Font License 1.1, which allows embedding fonts in documents. `design/scripts/readme/fonts.ts` makes the subsets. |

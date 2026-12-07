@@ -24,6 +24,7 @@ On Windows, use WSL.
 | `make test`        | Unit tests for every package, without conformance                                                 |
 | `make conformance` | The conformance suites, which run against `spec/fixtures`                                         |
 | `make e2e`         | The quickstart and MCP apps end to end, on the hub, the CLI and the examples (ADR-0018, ADR-0025) |
+| `make readme-demo` | Captures the README's demo from a real run and redraws its images. Not run in CI                  |
 | `make lint`        | golangci-lint, `tsc -b`, ESLint, Prettier and `check-todos.sh`                                    |
 | `make fmt`         | Rewrites Go, TS and other files in their canonical format                                         |
 | `make check`       | `lint`, `make` and `e2e`: everything CI enforces. Run it before you push.                         |
