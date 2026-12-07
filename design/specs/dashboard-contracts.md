@@ -223,7 +223,7 @@ Padding `18 20 20`, 1px `border.row` above, gap `12`, as on the board.
 
 - **The title,** 14px weight 500: "Rules affected (2)" when any rule is paused at this app, pinned at this app or in the comparison's `affected`; otherwise "Rules using this contract (5)" (ADR-0023 §8). It is an h3.
 - **A row,** as on the board: padding `10 12`, 1px `border.default`, radius `10`, gap `12`. The 8px dot, the rule id (mono 12.5px, a link to `/rules/{id}`, `text.primary`, hover underline), and the state on the right, 12px.
-- **A second line** under the id for a rule in the comparison's findings, 12px `text.subtle`: "uses input.amount, input.currency" from the findings' `rules[].fields`, up to 3 then "+2 more". Rows without one keep the board's single line.
+- **A second line** under the id for a rule in the comparison's findings, 12px `text.subtle`: "uses amount, currency": the rule's own map entries, from the findings' `rules[].fields`, comma-separated, up to 3 then "+2 more". Rows without one keep the board's single line.
 - **Order** is ADR-0023 §8's. More than 8 rows: the first 8 then "Show all 23 rules", 12.5px `text.muted`.
 
 | The rule's state (ADR-0023 §8)                | Dot              | State text                                                        | Text colour      |
