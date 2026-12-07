@@ -15,12 +15,15 @@ import {
   streamedEvent,
 } from "../e2e/fixtures.ts";
 import {
+  auditReplays,
   boardAudit,
   emptyAudit,
   LONG_AUDIT_APP,
   longAudit,
+  replayAudit,
   webhooks,
 } from "../e2e/audit-fixtures.ts";
+import { AFTER_RULES, BEFORE_RULES, RULES } from "../e2e/contracts-fixtures.ts";
 import { FakeRules, noRules, rulesBoard } from "../e2e/rules-fixtures.ts";
 
 const NOW = Date.UTC(2026, 11, 6, 15, 20, 0);
@@ -88,6 +91,7 @@ describe.each([
 describe.each([
   ["board", boardAudit(NOW), 11],
   ["long data", longAudit(NOW), 3],
+  ["replay", replayAudit(NOW), 4],
   ["empty", emptyAudit(), 0],
 ])("the %s audit log", (_, fixture, n) => {
   it("has the entries it says, newest first, chained", () => {
@@ -114,6 +118,15 @@ it("has audit webhooks hub-api.schema.json allows", () => {
   expect(LONG_AUDIT_APP).toHaveLength(63);
 });
 
+it("has replays hub-api.schema.json allows, one for each replay entry", () => {
+  const replays = auditReplays(NOW);
+  for (const r of Object.values(replays))
+    expect(checkHubAPI("Replay", r)).toEqual([]);
+  for (const e of [...boardAudit(NOW).entries, ...replayAudit(NOW).entries])
+    if (e.action === "replay.started")
+      expect(replays[String(e.detail?.["replay"])]).toBeDefined();
+});
+
 it("streams activity messages hub-api.schema.json allows", () => {
   const events = Array.from({ length: 13 }, (_, i) =>
     streamedEvent(NOW + i * 20, i),
@@ -129,6 +142,20 @@ it("has a 1 MB payload and a 63-character app in the long data", () => {
   const big = long.details[long.ids.bigPayload];
   expect(JSON.stringify(big?.payload).length).toBeGreaterThan(1_000_000);
   expect(long.events.find((e) => e.id === long.ids.longApp)?.app).toBe(LONG_ID);
+});
+
+describe("the Contracts e2e hub", () => {
+  it.each(
+    [...BEFORE_RULES, ...AFTER_RULES].map((m) => [m["app"], m["version"], m]),
+  )("publishes %s %s as a valid manifest", (_, __, m) => {
+    expect(checkManifest(m).ok).toBe(true);
+  });
+
+  it("applies rules the hub API allows", () => {
+    expect(
+      checkHubAPI("RuleSetRequest", { commit: "main@4f2a91c", rules: RULES }),
+    ).toEqual([]);
+  });
 });
 
 describe.each([

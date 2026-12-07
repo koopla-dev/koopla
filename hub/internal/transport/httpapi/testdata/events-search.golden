@@ -21,7 +21,8 @@ Content-Type: application/json
           "attempts": 0,
           "maxAttempts": 5,
           "reason": "mapping_error",
-          "last": null
+          "last": null,
+          "replay": null
         }
       ]
     }

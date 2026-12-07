@@ -38,6 +38,7 @@ Content-Type: application/json
       "maxAttempts": 5,
       "reason": "mapping_error",
       "last": null,
+      "replay": null,
       "problems": [
         {
           "code": "mapping_error",

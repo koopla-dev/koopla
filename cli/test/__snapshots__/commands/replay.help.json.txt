@@ -1,0 +1,61 @@
+{
+  "ok": true,
+  "command": "replay",
+  "summary": "Run failed calls again",
+  "usage": "koopla replay [id...] [flags]",
+  "args": [
+    {
+      "name": "id",
+      "help": "Event or call ids, up to 100",
+      "required": false,
+      "repeats": true
+    }
+  ],
+  "flags": [
+    {
+      "flag": "--app",
+      "type": "string",
+      "help": "Only failed calls that involve this app"
+    },
+    {
+      "flag": "--rule",
+      "type": "string",
+      "help": "Only failed calls for this rule"
+    },
+    {
+      "flag": "--since",
+      "type": "string",
+      "help": "Events received since: a time, or 30m, 2h or 3d"
+    },
+    {
+      "flag": "--until",
+      "type": "string",
+      "help": "Events received before: a time, or 30m, 2h or 3d"
+    },
+    {
+      "flag": "--all",
+      "type": "boolean",
+      "help": "Every failed call on the hub"
+    },
+    {
+      "flag": "--against",
+      "type": "string",
+      "help": "original (default): the rules as they ran. current: the rules the hub runs now"
+    },
+    {
+      "flag": "--no-wait",
+      "type": "boolean",
+      "help": "Start the replay, then exit without the result"
+    },
+    {
+      "flag": "--hub",
+      "type": "string",
+      "help": "The hub to replay on (default: KOOPLA_HUB, .env.local, then localhost:7400)"
+    }
+  ],
+  "docs": "https://koopla.dev/docs/cli/replay",
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

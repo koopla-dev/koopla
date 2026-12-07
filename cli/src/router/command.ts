@@ -4,9 +4,13 @@ import type {
   CliError,
   ErrorCode,
   JsonObject,
+  OutputFormat,
   Text,
   Ui,
 } from "../kit/index.js";
+
+/** A format a command may declare besides text, the default. */
+export type ExtraFormat = Exclude<OutputFormat, "text">;
 
 export interface FlagSpec {
   readonly type: "string" | "boolean";
@@ -37,6 +41,11 @@ export interface ArgSpec {
   readonly name: string;
   readonly help: string;
   readonly required?: boolean;
+  /**
+   * It takes every positional from here on, as [id...] in usage. Only the
+   * last argument may repeat.
+   */
+  readonly repeats?: boolean;
 }
 
 /** The help groups, in their order. */
@@ -113,6 +122,8 @@ export interface Context<F extends FlagSpecs> {
   readonly now: () => number;
   /** Aborted on Ctrl-C or SIGTERM. */
   readonly signal: AbortSignal;
+  /** Waits ms milliseconds on the host's clock. Tests move a fake one. */
+  readonly sleep: (ms: number) => Promise<void>;
   /** koopla's own version, as the header prints it. */
   readonly version: string;
   /** Runs a program, such as the package manager. */
@@ -135,6 +146,11 @@ export interface CommandSpec<F extends FlagSpecs, R extends Result> {
   /** Positionals, in order. */
   readonly args?: readonly ArgSpec[];
   readonly flags: F;
+  /**
+   * Output formats besides text. The router gives the command --format
+   * with them, and only a command that declares one (ADR-0021 §7).
+   */
+  readonly formats?: readonly ExtraFormat[];
   run(ctx: Context<F>): Promise<Outcome<R>>;
 }
 
@@ -145,18 +161,23 @@ export interface Command {
   readonly summary: string;
   readonly args: readonly ArgSpec[];
   readonly flags: FlagSpecs;
+  readonly formats: readonly ExtraFormat[];
   run(ctx: Context<FlagSpecs>): Promise<Outcome<Result>>;
 }
 
 export function defineCommand<const F extends FlagSpecs, R extends Result>(
   spec: CommandSpec<F, R>,
 ): Command {
+  const args = spec.args ?? [];
+  if (args.slice(0, -1).some((arg) => arg.repeats === true))
+    throw new Error(`${spec.path.join(" ")}: only the last argument repeats`);
   return {
     path: spec.path,
     group: spec.group,
     summary: spec.summary,
-    args: spec.args ?? [],
+    args,
     flags: spec.flags,
+    formats: spec.formats ?? [],
     run: (ctx) => spec.run(ctx as Context<F>),
   };
 }

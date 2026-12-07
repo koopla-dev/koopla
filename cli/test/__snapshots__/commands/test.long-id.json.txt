@@ -1,0 +1,64 @@
+{
+  "ok": false,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "new",
+  "next_version": "4.0.0",
+  "rules": {
+    "using": 2,
+    "affected": [
+      {
+        "rule": "quarterly-bank-statements-to-budget-reconciliation",
+        "on": "bank.statement.imported",
+        "call": "budget.reconcile_quarterly_bank_statement_rows",
+        "map": {
+          "amount": "$.amount"
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/reconcile_quarterly_bank_statement_rows/input",
+      "path": [
+        "amount"
+      ],
+      "reason": "number → string",
+      "rules": [
+        {
+          "rule": "quarterly-bank-statements-to-budget-reconciliation",
+          "fields": [
+            "amount"
+          ]
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 14,
+        "column": 11
+      }
+    }
+  ],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "1 breaking change, 1 rule would break on hub.local",
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

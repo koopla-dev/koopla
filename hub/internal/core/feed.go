@@ -19,7 +19,7 @@ const (
 	// TopicRules means the active rule set changed (ADR-0010 §6).
 	TopicRules Topic = "rules"
 	// TopicRuleDrafts means a draft was saved or discarded, or an apply
-	// landed one (ADR-0023 §2).
+	// landed one (ADR-0026 §2).
 	TopicRuleDrafts Topic = "rule-drafts"
 	// TopicTraffic means the traffic may have changed: the Monitor publishes
 	// it every check while there were calls in the last hour (ADR-0012 §2).

@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-TOKEN-INVALID",
+    "message": "The hub at http://localhost:7400 doesn't accept this token",
+    "why": "It may have been revoked. KOOPLA_TOKEN comes from the environment.",
+    "try": [
+      {
+        "label": "create a new CI token for budget and update the secret",
+        "command": "https://koopla.dev/docs/contracts"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/token-invalid",
+    "hub": "http://localhost:7400",
+    "source": "env",
+    "token": "ci"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

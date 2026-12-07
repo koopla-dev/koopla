@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/token-request-invalid",
+  "title": "The token request is invalid",
+  "status": 422,
+  "detail": "The request breaks TokenRequest in hub-api.schema.json: it takes {\"kind\": \"ci\", \"app\": \"<app id>\"}. No token was created.",
+  "code": "token_request_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/kind",
+      "message": "value must be 'ci'"
+    }
+  ]
+}

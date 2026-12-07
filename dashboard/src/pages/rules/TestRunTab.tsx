@@ -27,7 +27,7 @@ const plural = (n: number, one: string) =>
 
 /**
  * The input in the map's order, as Mapping lists its rows: the hub sends
- * it in name order (ADR-0023 §6). Fields the map doesn't name go last.
+ * it in name order (ADR-0026 §6). Fields the map doesn't name go last.
  */
 export function inMapOrder(
   input: Record<string, unknown>,

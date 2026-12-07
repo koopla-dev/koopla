@@ -1,6 +1,12 @@
-import type { EventSummary } from "@koopla/spec/types";
+import type { DeliverySummary, EventSummary } from "@koopla/spec/types";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  LiveRegion,
+  useAnnouncer,
+  type Announce,
+} from "../../features/pairing/announce.js";
+import { ReplayButton } from "./ReplayButton.js";
 import { StatusPill } from "../../features/events/StatusPill.js";
 import {
   PANEL_HOLD,
@@ -27,6 +33,8 @@ import { hoursMinutesSeconds } from "../../ui/time.js";
 interface Line {
   key: string;
   row: EventSummary;
+  /** The line's delivery, when it has one. */
+  delivery: DeliverySummary | undefined;
   /** The called app and action, when the line is a delivery. */
   action: string | undefined;
   pill: Pill;
@@ -35,13 +43,15 @@ interface Line {
 /**
  * The lines of the newest rows (spec §8): one per delivery, in rule order,
  * each with its event's time. Under Problems only failed and retrying
- * deliveries show, and events that broke their contract.
+ * deliveries show, and events that broke their contract, and the calls in
+ * kept: those replayed from the panel (§12.7).
  */
 export function linesOf(
   rows: readonly EventSummary[],
   problems: boolean,
   offline: OfflineApps,
   max: number,
+  kept: ReadonlySet<string> = new Set(),
 ): Line[] {
   const lines: Line[] = [];
   for (const row of rows) {
@@ -49,19 +59,28 @@ export function linesOf(
       lines.push({
         key: row.id,
         row,
+        delivery: undefined,
         action: undefined,
         pill: BREAKS_CONTRACT,
       });
     } else if (row.deliveries.length === 0) {
       if (!problems)
-        lines.push({ key: row.id, row, action: undefined, pill: NO_RULE });
+        lines.push({
+          key: row.id,
+          row,
+          delivery: undefined,
+          action: undefined,
+          pill: NO_RULE,
+        });
     } else {
       for (const d of row.deliveries) {
         const phase = phaseOf(d, offline);
-        if (problems && phase !== "failed" && phase !== "retrying") continue;
+        const problem = phase === "failed" || phase === "retrying";
+        if (problems && !problem && !kept.has(d.call)) continue;
         lines.push({
           key: `${row.id}:${d.rule}`,
           row,
+          delivery: d,
           action: `${d.app}.${d.action}`,
           pill: deliveryPill(d, offline),
         });
@@ -83,16 +102,37 @@ const LIVE_LINES = 6;
 export function EventStream() {
   const [problems, setProblems] = useState(false);
   const [paused, setPaused] = useState(false);
+  // Calls replayed from the panel, by call id, with their event's id: under
+  // Problems they stay until 8 newer lines push them out (spec §12.7).
+  const [kept, setKept] = useState<ReadonlyMap<string, string>>(new Map());
   const feed = useEventFeed(
     problems ? { status: ["failed", "retrying"] } : {},
-    { hold: PANEL_HOLD, paused },
+    { hold: PANEL_HOLD, paused, keep: [...new Set(kept.values())] },
   );
   const connected = useHubStatus().phase === "online";
+  const [message, announce] = useAnnouncer();
+  const replay = useMemo<Replay>(
+    () => ({
+      announce,
+      kept: new Set(kept.keys()),
+      keep: (call, event) => {
+        setKept((k) => new Map(k).set(call, event));
+      },
+      shown: (calls) => {
+        setKept((k) => {
+          const left = [...k].filter(([call]) => calls.has(call));
+          return left.length === k.size ? k : new Map(left);
+        });
+      },
+    }),
+    [announce, kept],
+  );
   return (
     <section
       aria-labelledby="event-stream"
       className="overflow-hidden rounded-16 border border-border-default bg-bg-surface"
     >
+      <LiveRegion message={message} />
       <div className="flex flex-wrap items-center justify-between gap-12 border-b border-border-row px-18 py-14">
         <h2
           id="event-stream"
@@ -114,6 +154,7 @@ export function EventStream() {
                 aria-pressed={problems === p}
                 onClick={() => {
                   setProblems(p);
+                  setKept(new Map());
                 }}
                 className={`focus-ring h-24 rounded-6 px-10 text-12 transition-colors duration-200 ${problems === p ? "bg-bg-control text-text-primary" : "text-text-subtle hover:text-text-primary"}`}
               >
@@ -139,6 +180,7 @@ export function EventStream() {
         max={STREAM_LINES}
         pillSize="text-12"
         lineClass="py-11"
+        replay={replay}
       />
     </section>
   );
@@ -191,21 +233,50 @@ function LiveDot({ beating }: { beating: boolean }) {
   );
 }
 
+/** What the Event stream's lines need to offer Replay (spec §12.7). */
+interface Replay {
+  announce: Announce;
+  /** The calls replayed from the panel. */
+  kept: ReadonlySet<string>;
+  keep: (call: string, event: string) => void;
+  /** The calls the panel shows now: kept calls not among them leave. */
+  shown: (calls: ReadonlySet<string>) => void;
+}
+
+/** A failed line offers Replay, unless its map failed (spec §12.7). */
+function replayable(d: DeliverySummary | undefined): d is DeliverySummary {
+  return d?.state === "failed" && d.reason !== "mapping_error";
+}
+
 function Lines({
   feed,
   problems,
   max,
   pillSize,
   lineClass,
+  replay,
 }: {
   feed: EventFeedView;
   problems: boolean;
   max: number;
   pillSize: "text-11-5" | "text-12";
   lineClass: string;
+  replay?: Replay;
 }) {
   const offline = useOfflineApps();
   const now = useClock(60_000);
+  const lines =
+    feed.loaded && !feed.error
+      ? linesOf(feed.rows, problems, offline, max, replay?.kept)
+      : undefined;
+  const shownCalls = (lines ?? [])
+    .flatMap((l) => (l.delivery ? [l.delivery.call] : []))
+    .join("\n");
+  const shown = replay?.shown;
+  const loaded = lines !== undefined;
+  useEffect(() => {
+    if (loaded && shown) shown(new Set(shownCalls.split("\n")));
+  }, [loaded, shownCalls, shown]);
   if (feed.error) {
     return (
       <div className="flex flex-col items-start gap-8 px-18 py-16">
@@ -221,8 +292,7 @@ function Lines({
       </div>
     );
   }
-  if (!feed.loaded) return <SkeletonLines />;
-  const lines = linesOf(feed.rows, problems, offline, max);
+  if (lines === undefined) return <SkeletonLines />;
   if (lines.length === 0) {
     return (
       <p className="m-0 px-18 py-28 text-center text-13 text-text-subtle">
@@ -234,55 +304,113 @@ function Lines({
   }
   return (
     <ul className="m-0 list-none p-0">
-      {lines.map((line) => {
-        const at = Date.parse(line.row.receivedAt);
-        const time = hoursMinutesSeconds(at);
-        const ev = `${line.row.app}.${line.row.event}`;
-        // The name comes from the content, so it holds the visible text:
-        // "19:03:20, invoicer.invoice.paid to mailer.send_receipt,
-        // delivered in 64 ms" (spec §8).
-        return (
-          <li key={line.key}>
-            <Link
-              to="/events"
-              search={{
-                event: line.row.id,
-                ...(problems && { status: "problems" }),
-              }}
-              className={`focus-ring flex items-center gap-14 border-b border-border-divider px-18 text-text-secondary no-underline transition-colors duration-200 hover:bg-bg-hover ${lineClass} ${feed.batch.ids.has(line.row.id) ? "animate-row-in motion-reduce:animate-none" : ""}`}
-            >
-              <span
-                title={`${shortDate(at)}, ${time}`}
-                className="w-line-time shrink-0 font-mono text-12 text-text-subtle"
-              >
-                {sameDay(at, now) ? time : shortDate(at)}
-                <span className="name-comma">, </span>
-              </span>
-              <span
-                title={
-                  line.action === undefined ? ev : `${ev} → ${line.action}`
-                }
-                className="min-w-0 flex-1 truncate font-mono text-12-5"
-              >
-                <span className="text-text-primary">{ev}</span>
-                {line.action !== undefined && (
-                  <>
-                    <span aria-hidden="true" className="text-text-hint">
-                      {" → "}
-                    </span>
-                    <span className="sr-only"> to </span>
-                    <span className="text-text-muted">{line.action}</span>
-                  </>
-                )}
-                <span className="name-comma">, </span>
-              </span>
-              <span className="sr-only">{line.pill.spoken}</span>
-              <StatusPill pill={line.pill} size={pillSize} />
-            </Link>
-          </li>
-        );
-      })}
+      {lines.map((line) => (
+        <LineItem
+          key={line.key}
+          line={line}
+          problems={problems}
+          now={now}
+          pillSize={pillSize}
+          lineClass={lineClass}
+          animated={feed.batch.ids.has(line.row.id)}
+          replay={replay}
+        />
+      ))}
     </ul>
+  );
+}
+
+/**
+ * One line: a link to the event, and on the Event stream's failed lines
+ * Replay after it, outside the link (spec §12.7).
+ */
+function LineItem({
+  line,
+  problems,
+  now,
+  pillSize,
+  lineClass,
+  animated,
+  replay,
+}: {
+  line: Line;
+  problems: boolean;
+  now: number;
+  pillSize: "text-11-5" | "text-12";
+  lineClass: string;
+  animated: boolean;
+  replay: Replay | undefined;
+}) {
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const at = Date.parse(line.row.receivedAt);
+  const time = hoursMinutesSeconds(at);
+  const ev = `${line.row.app}.${line.row.event}`;
+  const d = line.delivery;
+  // While its request is out, Replay stays, even once the stream has
+  // moved the call on.
+  const [sending, setSending] = useState(false);
+  const offer =
+    replay !== undefined && d !== undefined && (sending || replayable(d));
+  // The name comes from the content, so it holds the visible text:
+  // "19:03:20, invoicer.invoice.paid to mailer.send_receipt,
+  // delivered in 64 ms" (spec §8).
+  return (
+    <li
+      className={`flex items-center border-b border-border-divider transition-colors duration-200 hover:bg-bg-hover ${animated ? "animate-row-in motion-reduce:animate-none" : ""}`}
+    >
+      <Link
+        ref={linkRef}
+        to="/events"
+        search={{
+          event: line.row.id,
+          ...(problems && { status: "problems" }),
+        }}
+        className={`focus-ring flex min-w-0 flex-1 items-center gap-14 pl-18 text-text-secondary no-underline ${offer ? "pr-14" : "pr-18"} ${lineClass}`}
+      >
+        <span
+          title={`${shortDate(at)}, ${time}`}
+          className="w-line-time shrink-0 font-mono text-12 text-text-subtle"
+        >
+          {sameDay(at, now) ? time : shortDate(at)}
+          <span className="name-comma">, </span>
+        </span>
+        <span
+          title={line.action === undefined ? ev : `${ev} → ${line.action}`}
+          className="min-w-0 flex-1 truncate font-mono text-12-5"
+        >
+          <span className="text-text-primary">{ev}</span>
+          {line.action !== undefined && (
+            <>
+              <span aria-hidden="true" className="text-text-hint">
+                {" → "}
+              </span>
+              <span className="sr-only"> to </span>
+              <span className="text-text-muted">{line.action}</span>
+            </>
+          )}
+          <span className="name-comma">, </span>
+        </span>
+        <span className="sr-only">{line.pill.spoken}</span>
+        <StatusPill pill={line.pill} size={pillSize} />
+      </Link>
+      {offer && (
+        <span className="flex shrink-0 pr-18">
+          <ReplayButton
+            event={ev}
+            delivery={d}
+            announce={replay.announce}
+            onSend={() => {
+              setSending(true);
+              replay.keep(d.call, line.row.id);
+            }}
+            onDone={(gone) => {
+              setSending(false);
+              if (gone) linkRef.current?.focus();
+            }}
+          />
+        </span>
+      )}
+    </li>
   );
 }
 

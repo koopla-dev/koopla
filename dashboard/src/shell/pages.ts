@@ -13,8 +13,11 @@ export interface ShellPage {
   to: LinkPath<keyof RegisteredRouter["routesByPath"]>;
   label: string;
   icon: IconName;
-  /** The list whose length the nav shows beside the page, if any. */
-  count?: "apps";
+  /**
+   * The number the nav shows beside the page, if any: every app, or the
+   * apps whose contract pauses rules (ADR-0023 §4).
+   */
+  count?: "apps" | "contracts";
 }
 
 /** The page a path belongs to: the one whose first segment it starts with. */

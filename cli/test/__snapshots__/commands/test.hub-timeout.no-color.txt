@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error Can't reach a hub at http://localhost:7400
+      why: localhost didn't answer in time.
+      try: run it again: npx koopla test
+      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
+
+[exit 3]

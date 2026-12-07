@@ -1,8 +1,8 @@
 # Dashboard: the Rules page (BORG-412)
 
-The Rules artboard (`source/Rules.dc.html`, `artboards/dashboard/rules.png`) is the target for layout, spacing, type and colour. This spec settles what the board leaves open, and what [ADR-0023](../../docs/adr/0023-rules-page-drafts-preview-and-read-model.md) leaves to the Designer:
+The Rules artboard (`source/Rules.dc.html`, `artboards/dashboard/rules.png`) is the target for layout, spacing, type and colour. This spec settles what the board leaves open, and what [ADR-0026](../../docs/adr/0026-rules-page-drafts-preview-and-read-model.md) leaves to the Designer:
 
-- what replaces the six things the board draws that v0.1 can't do (ADR-0023 §11)
+- what replaces the six things the board draws that v0.1 can't do (ADR-0026 §11)
 - the words for each rule status, and the pinned and draft marks
 - editing as a form, drafts, stale drafts and export
 - the preview's event picker and its fallback to a sample
@@ -11,7 +11,7 @@ The Rules artboard (`source/Rules.dc.html`, `artboards/dashboard/rules.png`) is 
 
 Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`. Sizes that aren't tokens go in `dashboard/src/styles/theme.css`, each naming this spec or its artboard. Everything else follows the BORG-403 shell spec, the BORG-404 Overview and Apps spec and [`dashboard-events.md`](dashboard-events.md): the Retry style, the 300 ms loading delay, the focus ring, ids instead of display names, tabular numerals, the JSON box, Copy and "Copied", and the listbox.
 
-**Contract:** ADR-0023 for drafts, the preview, revisions and the page's reads; ADR-0022 for pauses, pins and held events; ADR-0017 for how rules reach the hub. **The one rule the whole page follows:** only `koopla rules apply` changes what runs. Every edit is a draft, and the page says so wherever a person could think otherwise.
+**Contract:** ADR-0026 for drafts, the preview, revisions and the page's reads; ADR-0022 for pauses, pins and held events; ADR-0017 for how rules reach the hub. **The one rule the whole page follows:** only `koopla rules apply` changes what runs. Every edit is a draft, and the page says so wherever a person could think otherwise.
 
 **Sample data below** reuses the board's rules. Apps show by id (`shop`, `invoicer`), never display names, as everywhere else in the dashboard.
 
@@ -21,7 +21,7 @@ Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`.
 
 ### The four statuses
 
-One function, `features/rules/status.ts`'s `ruleStatus` (ADR-0023 §6), gives the status. One more, `features/rules/wording.ts`, gives every string in this section, and the Rules page, Overview's Rules panel and Rule lanes all use both.
+One function, `features/rules/status.ts`'s `ruleStatus` (ADR-0026 §6), gives the status. One more, `features/rules/wording.ts`, gives every string in this section, and the Rules page, Overview's Rules panel and Rule lanes all use both.
 
 | Status     | Dot                     | List meta (mono 11.5px)       | Detail pill                                  | Pill text and border                             |
 | ---------- | ----------------------- | ----------------------------- | -------------------------------------------- | ------------------------------------------------ |
@@ -57,7 +57,7 @@ Top to bottom, as on the board: the header, then two columns, the list (`340px`)
 - **Both columns run to the bottom of the viewport,** leaving `main`'s 32px bottom padding, and scroll on their own, as on Events. They are never shorter than 480px. Below that, the page scrolls.
 - **In the list,** the toolbar and the footer stay put, and the rows scroll. **In the detail,** the header, the panels above the tabs, and the tab bar stay put, and the tab's content scrolls. In edit mode the edit bar (§6.3) stays put at the bottom.
 - **Below the `wide` breakpoint,** the columns stack, as the board's `.cols` does: the list is `50vh` tall and the detail follows it. The WHEN / MAP / THEN strip stacks too: three cards, with the wires hidden.
-- **The URL** is `/rules?rule=&filter=&tab=&q=&version=`, as ADR-0023 §10 lists, plus `version=draft` (§4.2) and `new=1` (§6.5). Defaults are left out. Selecting a rule, a tab or a filter writes the URL with `replace`.
+- **The URL** is `/rules?rule=&filter=&tab=&q=&version=`, as ADR-0026 §10 lists, plus `version=draft` (§4.2) and `new=1` (§6.5). Defaults are left out. Selecting a rule, a tab or a filter writes the URL with `replace`.
 
 ### Header
 
@@ -75,7 +75,7 @@ Top to bottom, as on the board: the header, then two columns, the list (`340px`)
 
 ### 2.1 "Deploy from git"
 
-The hub can't reach the repository (ADR-0023 §11), so the button doesn't sync. It opens a panel that says how rules get to the hub, and which drafts haven't got there.
+The hub can't reach the repository (ADR-0026 §11), so the button doesn't sync. It opens a panel that says how rules get to the hub, and which drafts haven't got there.
 
 - **The button** has `aria-expanded` and `aria-controls`. When drafts exist, a count follows its label, in the nav's count style (mono 12px, `text.subtle`): "Deploy from git 2". Its accessible name is "Deploy from git, 2 drafts not in git yet".
 - **The panel** is a non-modal popover anchored under the button's right edge: width 400px, `bg.raised`, 1px `border.control`, radius `12`, padding `16`, the ⌘K palette's shadow. Escape or a click outside closes it, and focus goes back to the button.
@@ -101,7 +101,7 @@ The board has only the chips. A hub has up to 1,000 rules, so a search box comes
 
 As on the board: the dot, the rule id (mono 13px), the flow "`on` → `call`" (12px `text.subtle`, one line, ellipsis), and the meta on the right.
 
-- **Height:** fixed at 61px (`--height-rule-row`, the board's row pitch), because the list is virtualised (ADR-0023 §6).
+- **Height:** fixed at 61px (`--height-rule-row`, the board's row pitch), because the list is virtualised (ADR-0026 §6).
 - **Order:** new-rule drafts first, newest saved first, so a rule just started is easy to find. Then every rule busiest first, by `callsPerMinute`, then by id.
 - **States:** hover is `bg.hover`. Selected is `bg.hover` with a 2px `accent.fg` left edge, as on the board.
 - **Long ids** and flows: one line with an ellipsis, and the full text in `title`.
@@ -109,7 +109,7 @@ As on the board: the dot, the rule id (mono 13px), the flow "`on` → `call`" (1
 
 ### 3.3 Footer
 
-The board's "Showing the busiest 8 of 212" can't stay: the list hides nothing (ADR-0023 §11).
+The board's "Showing the busiest 8 of 212" can't stay: the list hides nothing (ADR-0026 §11).
 
 - "212 rules · busiest first", 12px `text.subtle`, as on the board.
 - With a filter or search: "3 of 212 rules".
@@ -136,13 +136,13 @@ As on the board: the h2 rule id (mono 18px, `overflow-wrap: anywhere`), the pill
 
 - "Defined in `rules/invoice-on-order.yaml` · deployed 2 h ago from main@4f2a91c"
 - **The source path** is mono `text.muted`, as on the board, followed by a 24px icon button that copies it, named "Copy file path". It shows "Copied" for 1.4 s, as Copy does on Events.
-- **"deployed 2 h ago from main@4f2a91c"** comes from the rule's newest revision (ADR-0023 §6), not the set's. The time has the full date in `title`. With no `commit`: "deployed 2 h ago". While revisions load, that part is left out rather than shown as a skeleton.
+- **"deployed 2 h ago from main@4f2a91c"** comes from the rule's newest revision (ADR-0026 §6), not the set's. The time has the full date in `title`. With no `commit`: "deployed 2 h ago". While revisions load, that part is left out rather than shown as a skeleton.
 - **A new-rule draft:** "Not in git yet · will be `rules/{id}.yaml`", from the draft's `source`.
 
 **Actions,** right-aligned as on the board:
 
 - **"❚❚ Pause rule"** / **"▶ Resume rule"**: the board's secondary button. Its glyph is `aria-hidden`. Hidden for a new-rule draft.
-- **"Open in git →" becomes "✎ Edit rule"**, in the same place and the same text-button style (34px, padding `0 12`, 13px `text.muted`, `text.primary` on hover). It reads "✎ Edit draft" when the rule has a draft. In edit mode it is hidden. The link into the repository is left out until an apply sends a repository URL (ADR-0023 §11), and the copyable path stands in for it.
+- **"Open in git →" becomes "✎ Edit rule"**, in the same place and the same text-button style (34px, padding `0 12`, 13px `text.muted`, `text.primary` on hover). It reads "✎ Edit draft" when the rule has a draft. In edit mode it is hidden. The link into the repository is left out until an apply sends a repository URL (ADR-0026 §11), and the copyable path stands in for it.
 
 ### 4.2 The draft bar
 
@@ -161,7 +161,7 @@ Shown when the selected rule has a draft and the page isn't in edit mode. It sit
 - **Out-of-date bars** use `status.warning` for the bold words and a `status.warning` at `opacity.55` border. Nothing is red: the draft is safe, it's just behind.
 - **The version switch** is a two-button segmented control, the Events range style, with `aria-pressed`: "Deployed" and "Draft". It sets `version=draft` in the URL. The strip and every tab then show that version. It starts on **Deployed**, because the page is about what runs. A link from the Deploy panel or a save lands on Draft.
 - **Export** shows the draft's YAML tab (§7).
-- **Keep my version** saves the draft again with the active digest as its new `base` (ADR-0023 §2), and the bar turns back to current. It's the same as §6.4's "Keep my version".
+- **Keep my version** saves the draft again with the active digest as its new `base` (ADR-0026 §2), and the bar turns back to current. It's the same as §6.4's "Keep my version".
 - **Save as a new rule** saves it again with `base` `null`, so `koopla rules apply` will add it back.
 - **Rename…** opens edit mode with the rule id field focused (§6.5).
 - **Discard draft** turns the bar into a confirmation, the Settings `ConfirmRow` pattern: "Discard this draft? It can't be brought back." with **Discard** (danger) and **Cancel**, focus on Cancel. Discard sends `DELETE`. A `404 draft_not_found` is treated as done.
@@ -204,13 +204,13 @@ As on the board, with padding `20`, the dashed WHEN card, the MAP card, the THEN
 
 ## 5. The Mapping tab
 
-As on the board: TARGET FIELD, FROM EVENT, SAMPLE and TYPE, the row grid, and the note at the bottom. The rows follow the map's order as written (ADR-0023 §6, "Key order").
+As on the board: TARGET FIELD, FROM EVENT, SAMPLE and TYPE, the row grid, and the note at the bottom. The rows follow the map's order as written (ADR-0026 §6, "Key order").
 
 ### 5.1 The columns
 
 - **TARGET FIELD:** the input field, mono, `text.primary`.
 - **FROM EVENT:** "← {expression}" in `accent.fg`, as on the board. The arrow is `aria-hidden`. A long expression is one line with an ellipsis, and the full text in `title`. A literal shows as written: `"support_ticket"`.
-- **SAMPLE:** from the preview's `run.input` (ADR-0023 §4), mono `text.muted`, one line with an ellipsis, the full JSON in `title` (cut at 2,000 characters):
+- **SAMPLE:** from the preview's `run.input` (ADR-0026 §4), mono `text.muted`, one line with an ellipsis, the full JSON in `title` (cut at 2,000 characters):
   - strings as JSON, with quotes: `"ana@example.com"`
   - numbers, booleans and `null` as JSON: `129.9`, `true`, `null`
   - arrays: "3 items", "1 item", "no items"
@@ -265,7 +265,7 @@ The values come from one event, so the tab says which one. A line sits above the
 
 ## 6. Editing
 
-Editing is a form, not a YAML editor (ADR-0023 §3). It keeps the board's layout: in edit mode the strip's cards and the Mapping rows become fields in place, so editing looks like the rule it changes. SAMPLE and TYPE update as the person types, which is the issue's "done when".
+Editing is a form, not a YAML editor (ADR-0026 §3). It keeps the board's layout: in edit mode the strip's cards and the Mapping rows become fields in place, so editing looks like the rule it changes. SAMPLE and TYPE update as the person types, which is the issue's "done when".
 
 ### 6.1 Entering edit mode
 
@@ -286,7 +286,7 @@ Editing is a form, not a YAML editor (ADR-0023 §3). It keeps the board's layout
 
 - **TARGET FIELD** becomes a combobox labelled "Target field, row 2", listing the action's input fields from the `call` app's manifest, with "required" in `text.subtle` beside the required ones. A name not in the list is allowed, and the check says `field_not_found`.
 - **FROM EVENT** becomes a text input labelled "Expression for billTo", mono 12.5px, with the "←" outside it, `spellcheck="false"`, `autocapitalize="off"` and `autocomplete="off"`. A long expression scrolls inside the input. Its full text stays in the input: nothing is cut.
-- **SAMPLE and TYPE** stay read-only and update from the preview, 300 ms after typing stops (ADR-0023 §4).
+- **SAMPLE and TYPE** stay read-only and update from the preview, 300 ms after typing stops (ADR-0026 §4).
 - **Each row** ends with a 24px "×" button named "Remove field billTo".
 - **"+ Add field"** is a text button under the rows. It adds an empty row and focuses its target field. With an action chosen, a new rule starts with one row per required input field, each with an empty expression.
 - **Empty rows** (no target field and no expression) are dropped on save. A row with only one of the two shows "Add a target field" or "Add an expression" under it on save, and isn't sent.
@@ -298,7 +298,7 @@ Editing is a form, not a YAML editor (ADR-0023 §3). It keeps the board's layout
 At the bottom of the detail, sticky, with padding `12 20`, a `border.row` top edge and `bg.surface`:
 
 - **Left:** 12.5px `text.muted`. "Not saved", "1 problem" or "3 problems" in `status.danger` (each a link to the first problem's field), or "Saving…".
-- **Right:** **Cancel** (secondary) and **Save draft** (the board's accent button, 34px). Save draft is disabled only while saving, or with nothing changed, or with a duplicate target field. It's allowed with problems: a draft can fail the check (ADR-0023 §2), and the bar says what `koopla rules apply` will refuse.
+- **Right:** **Cancel** (secondary) and **Save draft** (the board's accent button, 34px). Save draft is disabled only while saving, or with nothing changed, or with a duplicate target field. It's allowed with problems: a draft can fail the check (ADR-0026 §2), and the bar says what `koopla rules apply` will refuse.
 - **Below the buttons,** one line in 12px `text.subtle`: "Saving keeps a draft on this hub. It runs nothing until it's in git."
 - **⌘S / Ctrl+S** saves while a field in the form has focus. It's a modifier shortcut, so WCAG 2.1.4 doesn't apply.
 
@@ -341,7 +341,7 @@ Selecting another rule, changing the filter or search so the rule would leave, p
 
 - **An apply lands, and the rule changed:** nothing interrupts. The Save answers `409 draft_stale` (§6.4).
 - **The rule is removed or paused** by someone else: the header and pause panel update. The form keeps the person's edit.
-- **The apps change:** the comboboxes' lists update. The preview reruns, because its key holds the versions (ADR-0023 §4).
+- **The apps change:** the comboboxes' lists update. The preview reruns, because its key holds the versions (ADR-0026 §4).
 
 ## 7. The YAML tab and export
 
@@ -349,7 +349,7 @@ Selecting another rule, changing the filter or search so the rule would leave, p
 
 As on the board: line numbers in `text.disabled`, keys in `text.primary`, `:` in `text.subtle`, values in `accent.fg`, mono 13px, line height 1.8, on `bg.canvas` with 1px `border.row` and radius `12`.
 
-- **It's rendered** from the definition with `yaml`'s `stringify` (ADR-0023 §3), in the definition's key order. A string that needs quoting shows its quotes (`type: '"support_ticket"'`), so what's shown is exactly what Copy gives.
+- **It's rendered** from the definition with `yaml`'s `stringify` (ADR-0026 §3), in the definition's key order. A string that needs quoting shows its quotes (`type: '"support_ticket"'`), so what's shown is exactly what Copy gives.
 - **Long lines** scroll sideways inside the box, which has `tabindex="0"` and the name "invoice-on-order.yaml, YAML". Line numbers are `aria-hidden`.
 - **While `yaml` loads** (it's imported only here): the box shows 10 skeleton lines after 300 ms. If the import fails: "Couldn't load the YAML view." with Retry.
 - **In edit mode,** the tab shows the form's YAML, read-only, with "Edit in the Mapping tab. The YAML follows the form." above the box.
@@ -375,7 +375,7 @@ Then, for an edit: "Comments in the file in git aren't in this copy. Add back an
 
 ## 8. The Test run tab
 
-As on the board: two columns, with the event on the left and the result on the right. The preview has already run (ADR-0023 §4), so the tab shows its result at once. There is no "▶ Run test" button and no running state.
+As on the board: two columns, with the event on the left and the result on the right. The preview has already run (ADR-0026 §4), so the tab shows its result at once. There is no "▶ Run test" button and no running state.
 
 **Left:** "Event · shop.order.paid", or "Sample · shop.order.paid", in 12px `text.subtle`, over `against.payload` in the Events JSON box with Copy ("Copy event payload"). The event picker line (§5.2) sits above both columns, with the same Change.
 
@@ -396,7 +396,7 @@ As on the board: two columns, with the event on the left and the result on the r
 
 ## 9. The History tab
 
-Commit messages and authors live only in git (ADR-0023 §11). The tab shows what the hub knows, in two lists, each with an h3 (13px semibold, `text.muted`, margin-bottom `4`).
+Commit messages and authors live only in git (ADR-0026 §11). The tab shows what the hub knows, in two lists, each with an h3 (13px semibold, `text.muted`, margin-bottom `4`).
 
 ### Deploys
 
@@ -407,7 +407,7 @@ From `GET /api/v1/rules/revisions?rule=…`, newest first, in the board's row st
 - **Meta** (12px `text.subtle`): "the operator · 2 h ago · revision 14". The time has the full date in `title`. The operator wording follows ADR-0017 until members exist (BORG-427).
 - **Right:** the commit in mono 12px `accent.fg`, as on the board: "main@4f2a91c". With none: "–" in `text.subtle`. A `-dirty` commit shows as sent, and its `title` says "Applied with uncommitted changes".
 - **The first row** adds a "deployed" tag, as on the board's meta. A row after a rollback reads as its revision says.
-- **20 rows,** then "Show older deploys" loads the next 20 (`limit`, ADR-0023 §6). A new-rule draft shows "Not deployed yet."
+- **20 rows,** then "Show older deploys" loads the next 20 (`limit`, ADR-0026 §6). A new-rule draft shows "Not deployed yet."
 
 ### Recent runs
 
@@ -456,7 +456,7 @@ Shown while the rule is paused, between the header and the draft bar, with margi
 A disclosure under the panel's buttons (not a popover, so it can hold an error and a problem list), padding `12 0 0`, a `border.row` top edge:
 
 - **The app,** when both of the rule's apps have earlier versions: a segmented control, "Pin invoicer" / "Pin shop", defaulting to the app that broke it. Otherwise "Pin invoicer to" as text.
-- **Versions** as a radio group, legend "Version", highest version first, as the hub lists them, without the current one (ADR-0023 §7): "v3.0.2 · published Dec 1 · last worked with this rule" for `good`, then "v3.0.1 · published Nov 20". The `good` version is chosen by default. After 6, the group scrolls inside a 220px box.
+- **Versions** as a radio group, legend "Version", highest version first, as the hub lists them, without the current one (ADR-0026 §7): "v3.0.2 · published Dec 1 · last worked with this rule" for `good`, then "v3.0.1 · published Nov 20". The `good` version is chosen by default. After 6, the group scrolls inside a 220px box.
 - **The note** (12.5px `text.muted`): "The rule runs against v3.0.2 while invoicer stays on v3.1.0. Unpin it once the rule works with the current version."
 - **Buttons:** **Pin to v3.0.2** (accent, its label follows the choice) and **Cancel**.
 - **Loading:** "Loading invoicer's versions…". **None stored:** "invoicer has no earlier version on this hub to pin to." and the Pin button is hidden.
@@ -488,7 +488,7 @@ Pins are made from the pause panel. Pinning a running rule ahead of a break isn'
 | **Unknown `?rule=`**                                  | as usual, nothing selected                                                                                                                                                                                           | an h2 "No rule called invoice-on-order", then "It may have been removed in git, or never deployed." with **Show all rules**, which clears `rule` | —                                           |
 | **The selected rule is removed** while open, no draft | its row leaves                                                                                                                                                                                                       | the same, with "invoice-on-order was removed in git." and its last deploy from revisions                                                         | —                                           |
 | **Removed while editing, or with a draft**            | the row stays, as a new-rule draft                                                                                                                                                                                   | the edit or draft stays, with §4.2's or §6.4's "removed" wording                                                                                 | —                                           |
-| **Read-only token**                                   | —                                                                                                                                                                                                                    | not reachable in v0.1: every route is the operator's (ADR-0023 §8). If a write answers `403`, the shell's sign-in panel handles it               | —                                           |
+| **Read-only token**                                   | —                                                                                                                                                                                                                    | not reachable in v0.1: every route is the operator's (ADR-0026 §8). If a write answers `403`, the shell's sign-in panel handles it               | —                                           |
 
 ### Long and odd data
 
@@ -524,7 +524,7 @@ Pins are made from the pause panel. Pinning a running rule ahead of a break isn'
 
 ## 13. Overview's Rules panel and Apps › Rule lanes
 
-Both switch to `ruleStatus` and the words in §1 in this PR (ADR-0023 §6), so a paused rule reads paused everywhere.
+Both switch to `ruleStatus` and the words in §1 in this PR (ADR-0026 §6), so a paused rule reads paused everywhere.
 
 - **The Rules panel:**
   - **Order:** failing, then paused, then retrying, then the busiest.
@@ -561,7 +561,7 @@ Both switch to `ruleStatus` and the words in §1 in this PR (ADR-0023 §6), so a
 9. **Ids, not display names:** "from shop", "on invoicer".
 10. **The header's stats** leave out parts at 0 and add retrying and drafts.
 
-**Add to "Known issues in the canvas"** (with ADR-0023 §11's rows): the Rules board has no search, no editing, no drafts, export, event picker, pause panel or pin picker, and no empty, loading, error or removed states. BORG-412 builds them from `specs/dashboard-rules.md`. Replace the Overview Rules-panel known issue ("colours a rule by its last call") with: "BORG-412 gives the panel and Rule lanes the Rules page's statuses; add a paused row to both boards."
+**Add to "Known issues in the canvas"** (with ADR-0026 §11's rows): the Rules board has no search, no editing, no drafts, export, event picker, pause panel or pin picker, and no empty, loading, error or removed states. BORG-412 builds them from `specs/dashboard-rules.md`. Replace the Overview Rules-panel known issue ("colours a rule by its last call") with: "BORG-412 gives the panel and Rule lanes the Rules page's statuses; add a paused row to both boards."
 
 ## 16. What the PR needs for my review and QA
 

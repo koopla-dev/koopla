@@ -1,4 +1,4 @@
-// The Rules page's read model, joined in the browser (ADR-0023 §6): the
+// The Rules page's read model, joined in the browser (ADR-0026 §6): the
 // active set, each rule's state and traffic, and the drafts. Pure.
 import type {
   ActiveRule,
@@ -149,7 +149,7 @@ export interface MapRow {
   expr: string;
 }
 
-/** A definition's map, in the order its author wrote it (ADR-0023 §6). */
+/** A definition's map, in the order its author wrote it (ADR-0026 §6). */
 export function mapRows(def: Definition | undefined): MapRow[] {
   const map = def?.["map"];
   if (typeof map !== "object" || map === null) return [];

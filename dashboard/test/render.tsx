@@ -184,7 +184,8 @@ export async function renderDashboard({
   if (traffic) queryClient.setQueryData(queryKeys.traffic, traffic);
   if (tokens) queryClient.setQueryData(queryKeys.tokens, tokens);
   if (rules) queryClient.setQueryData(queryKeys.rules, rules);
-  if (ruleStates) queryClient.setQueryData(queryKeys.ruleStates, ruleStates);
+  if (ruleStates)
+    queryClient.setQueryData(queryKeys.ruleStates, ruleStates.rules);
   if (drafts) queryClient.setQueryData(queryKeys.ruleDrafts, drafts);
   const router = newRouter(createMemoryHistory({ initialEntries: [path] }));
   const view = render(

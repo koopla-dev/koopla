@@ -1,0 +1,98 @@
+{
+  "ok": true,
+  "hub": "http://localhost:7400",
+  "against": "original",
+  "select": {},
+  "replay": "rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S",
+  "replayed": 5,
+  "calls": [
+    {
+      "call": "call_4f2a91c07d3e0001",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0001",
+      "received_at": "2026-12-07T09:10:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0002",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0002",
+      "received_at": "2026-12-07T09:20:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "attempts_exhausted",
+      "attempts": 5,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0003",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0003",
+      "received_at": "2026-12-07T09:30:00.000Z",
+      "rule": "receipt",
+      "app": "mailer",
+      "action": "send_receipt",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0004",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0004",
+      "received_at": "2026-12-07T09:40:00.000Z",
+      "rule": "notes-to-crm",
+      "app": "crm",
+      "action": "add_note",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "expired",
+      "attempts": 0,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0005",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0005",
+      "received_at": "2026-12-07T09:50:00.000Z",
+      "rule": "refunds",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    }
+  ],
+  "missing": [],
+  "progress": {
+    "pending": 0,
+    "sending": 0,
+    "delivered": 5,
+    "failed": 0,
+    "untracked": 0
+  },
+  "failures": [],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

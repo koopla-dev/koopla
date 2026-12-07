@@ -1,0 +1,41 @@
+200 OK
+Content-Type: application/json
+
+{
+  "id": "rpl_01M95Z7QJKEZQ7SSJWGK9R8SDR",
+  "at": "2026-12-06T15:23:23.091Z",
+  "actor": "operator",
+  "token": "tok_7c9fa136d4413fa6",
+  "against": "original",
+  "select": {
+    "ids": [
+      "evt_01M95Z7KNKY4ZEDVAMX8NAX7Y4"
+    ]
+  },
+  "count": 1,
+  "progress": {
+    "pending": 0,
+    "sending": 0,
+    "delivered": 0,
+    "failed": 1,
+    "untracked": 0
+  },
+  "failures": [
+    {
+      "call": "call_23d7f42b1cdc1f0d492ebd756ed0fe80",
+      "event": "evt_01M95Z7KNKY4ZEDVAMX8NAX7Y4",
+      "app": "invoicer",
+      "action": "create_invoice",
+      "reason": "not_retryable",
+      "last": {
+        "attempt": 2,
+        "startedAt": "2026-12-06T15:23:24.091Z",
+        "durationMs": 38,
+        "outcome": "app_error",
+        "httpStatus": 200,
+        "errorCode": -32602,
+        "version": "1.2.0"
+      }
+    }
+  ]
+}

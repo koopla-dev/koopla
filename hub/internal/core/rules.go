@@ -101,7 +101,7 @@ func (r *Rules) Plan(ctx context.Context, who domain.Principal, req domain.RuleS
 // TopicAudit after the commit. A restored set keeps its revision's commit (ADR-0017 §4).
 //
 // In the same transaction, every draft whose rule and digest equal a rule
-// of the new set is deleted: the apply landed it (ADR-0023 §2). Apply then
+// of the new set is deleted: the apply landed it (ADR-0026 §2). Apply then
 // publishes TopicRuleDrafts too.
 //
 // In the same transaction, a changed rule loses its contract pauses and

@@ -159,7 +159,7 @@ export function RuleList({
     keys[0];
   const stopIndex = stop === undefined ? undefined : keys.indexOf(stop);
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- ADR-0023 §6 virtualises as Events does
+  // eslint-disable-next-line react-hooks/incompatible-library -- ADR-0026 §6 virtualises as Events does
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,

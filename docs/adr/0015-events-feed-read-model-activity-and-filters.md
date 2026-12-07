@@ -86,6 +86,8 @@ flowchart LR
 
 ### 2. One row per event, and its status
 
+> [ADR-0024 §2](0024-replay-runs-selection-rule-versions-and-audit.md#2-a-replay-starts-a-new-run-of-the-same-delivery) counts `retrying` and `pending` within a delivery's run, `attempts − base`, so a replayed delivery is `pending` again until its first attempt in the new run fails. `DeliverySummary` gains `replay`.
+
 **A row is an event with its deliveries.** The Events artboard lists events with their rule count. The Overview panels show one line per call, which is a row's deliveries laid out one per line. The other way round, rows per delivery, would lose "Matched 2 rules" and couldn't show an event that matched no rule or broke its contract.
 
 **Status.** `domain.StatusOf(valid bool, deliveries)` gives each row one status. The first line that matches wins:
@@ -108,7 +110,7 @@ flowchart LR
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `app`     | an app id                                                                                                                                |
 | `rule`    | a rule id                                                                                                                                |
-| `on`      | an event, as `<app>.<event>` ([ADR-0023 §5](0023-rules-page-drafts-preview-and-read-model.md#5-picking-the-event-on-in-the-events-feed)) |
+| `on`      | an event, as `<app>.<event>` ([ADR-0026 §5](0026-rules-page-drafts-preview-and-read-model.md#5-picking-the-event-on-in-the-events-feed)) |
 | `status`  | one or more statuses from §2, separated by commas: `failed,retrying`                                                                     |
 | `q`       | text, 1 to 100 characters (§4)                                                                                                           |
 | `before`  | an event id: only older events. Left out, the list starts at the newest                                                                  |
@@ -166,7 +168,7 @@ Filters combine with AND:
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app`     | it came from the app, or one of its deliveries calls the app                                                                                 |
 | `rule`    | one of its deliveries is for the rule                                                                                                        |
-| `on`      | its `<app>.<event>` is exactly `on` (ADR-0023 §5)                                                                                            |
+| `on`      | its `<app>.<event>` is exactly `on` (ADR-0026 §5)                                                                                            |
 | `status`  | its status (§2) is one of those listed                                                                                                       |
 | `q`       | `q` in lower case is part of `<app>.<event>` (`shop.order` finds `shop.order.paid`), or `q` is exactly the event's id or one of its call ids |
 
@@ -179,7 +181,7 @@ Filters combine with AND:
 1. `q` is an event or call id: that one event.
 2. `status` lists only `failed` and `retrying`: the partial indexes of failed and retrying deliveries, with invalid events. These sets are small.
 3. `rule`: the rule's deliveries.
-4. `on`: the app's events (`events_by_app`), checking the event name (ADR-0023 §5).
+4. `on`: the app's events (`events_by_app`), checking the event name (ADR-0026 §5).
 5. `app`: the app's events, merged with the deliveries that call it.
 6. Otherwise: every event.
 

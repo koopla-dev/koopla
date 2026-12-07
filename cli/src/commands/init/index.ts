@@ -16,6 +16,7 @@ import {
 import {
   appIdOf,
   appliesTo,
+  chosenOf,
   createScan,
   deepEqual,
   DEFAULT_FORMAT,
@@ -25,6 +26,7 @@ import {
   loadTypeScript,
   MANIFEST_FILE,
   merge,
+  offersOf,
   readManifest,
   readProject,
   ROUTE_FINDERS,
@@ -33,13 +35,13 @@ import {
   versionOfApp,
   writeAtomic,
   writeManifest,
-  type ActionCandidate,
-  type EventCandidate,
   type Format,
   type Found,
   type Gap,
   type Merged,
   type Change,
+  type Offer,
+  type Offered,
   type Origin,
   type Project,
 } from "../../manifest/index.js";
@@ -60,7 +62,6 @@ import {
 import {
   ACTIONS_QUESTION,
   changeCounts,
-  detailPlain,
   detected,
   EVENTS_QUESTION,
   EVENTS_TITLE,
@@ -70,15 +71,18 @@ import {
   markersWarning,
   mismatchWarnings,
   NO_EVENTS,
-  methodWidth,
-  originDetail,
-  planItem,
   staleFix,
   staleWarning,
   TAGLINE,
   versionWarning,
   type Stale,
 } from "./copy.js";
+import {
+  detailPlain,
+  methodWidth,
+  originDetail,
+  planItem,
+} from "../shared/plan.js";
 import {
   FrameworkUnsupportedError,
   InstallFailedError,
@@ -192,7 +196,7 @@ async function session(ctx: Context<Flags>) {
     },
   );
   const file = existing?.document;
-  const offered = offersOf(found, file, ctx.yes);
+  const offered = offersOf(found, file, { yes: ctx.yes });
   const stale = staleOf(offered);
   ui.line(
     "done",
@@ -603,71 +607,6 @@ async function appId(ui: Ui<keyof Flags>, project: Project): Promise<string> {
   });
 }
 
-interface Offer {
-  readonly name: string;
-  /** Undefined for an entry only in koopla.json. */
-  readonly origin: Origin | undefined;
-  readonly chosen: boolean;
-  /** In koopla.json, and no finder traces it to the code (spec §2.1). */
-  readonly stale: boolean;
-}
-
-interface Offered {
-  readonly actions: readonly Offer[];
-  readonly events: readonly Offer[];
-}
-
-/**
- * What the actions and events questions offer. A scan that finds nothing at
- * all can't read this app's code, so it calls nothing stale (spec §2.1).
- */
-function offersOf(
-  found: Found,
-  file: JsonObject | undefined,
-  yes: boolean,
-): Offered {
-  const read = found.actions.length + found.events.length > 0;
-  return {
-    actions: offers(found.actions, file, "actions", read, yes),
-    events: offers(found.events, file, "events", read, yes),
-  };
-}
-
-/**
- * Candidates and entries only in koopla.json, offered together. Chosen by
- * default: what koopla.json has, what the SDK declares, and on a first run
- * each candidate's suggestion (ADR-0014 §5). A stale entry is the exception:
- * not chosen, except under --yes, which never removes an entry.
- */
-function offers(
-  candidates: readonly (ActionCandidate | EventCandidate)[],
-  file: JsonObject | undefined,
-  section: "actions" | "events",
-  read: boolean,
-  yes: boolean,
-): Offer[] {
-  const inFile = Object.keys(asObject(file?.[section]));
-  return [
-    ...candidates.map((candidate) => ({
-      name: candidate.name,
-      origin: candidate.origin,
-      chosen:
-        inFile.includes(candidate.name) ||
-        candidate.origin.kind === "sdk" ||
-        (file === undefined && candidate.suggested),
-      stale: false,
-    })),
-    ...inFile
-      .filter((name) => !candidates.some((c) => c.name === name))
-      .map((name) => ({
-        name,
-        origin: undefined,
-        chosen: !read || yes,
-        stale: read,
-      })),
-  ];
-}
-
 function staleOf(offered: Offered): Stale[] {
   return [
     ...offered.actions
@@ -697,7 +636,7 @@ async function chooseActions(
       (file === undefined || offered.some((o) => !o.chosen)));
   if (!ask)
     return {
-      names: new Set(offered.filter((o) => o.chosen).map((o) => o.name)),
+      names: chosenOf(offered),
       shown: false,
     };
   ui.blank();
@@ -723,7 +662,7 @@ async function chooseEvents(
   flagGiven: boolean,
 ): Promise<Answer> {
   const all = {
-    names: new Set(offered.filter((o) => o.chosen).map((o) => o.name)),
+    names: chosenOf(offered),
     shown: false,
   };
   const choose = async (): Promise<Answer> => {

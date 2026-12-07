@@ -112,7 +112,7 @@ export function useAppsView(): AppsView {
     [views, ruleSet.data, traffic.data],
   );
   const ruleStates = useMemo(
-    () => states.data && new Map(states.data.rules.map((s) => [s.rule, s])),
+    () => states.data && new Map(states.data.map((s) => [s.rule, s])),
     [states.data],
   );
   return {

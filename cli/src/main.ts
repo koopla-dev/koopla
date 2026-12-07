@@ -2,7 +2,9 @@
 // The only file that touches process (ADR-0006 §4): it builds the Host,
 // turns signals into an aborted signal, and sets the exit code.
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { run } from "./cli.js";
 import type { Host } from "./host.js";
 import { ExitCode, type OutputStream } from "./kit/index.js";
@@ -85,9 +87,13 @@ const host: Host = {
   env: process.env,
   cwd: process.cwd(),
   now: () => Date.now(),
+  // A signal ends the wait early: the step around it reports the cancel.
+  sleep: (ms) =>
+    delay(ms, undefined, { signal: controller.signal }).catch(() => undefined),
   signal: controller.signal,
   exec,
   fetch: (url, init) => fetch(url, init),
+  randomToken: () => randomUUID(),
 };
 
 process.exitCode = await run(process.argv.slice(2), packageVersion(), host);

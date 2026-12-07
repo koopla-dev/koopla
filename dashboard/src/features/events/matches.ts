@@ -7,7 +7,7 @@ import type { EventsQuery } from "../../api/queries.js";
  *
  * - app: the event came from the app, or one of its deliveries calls it
  * - rule: one of its deliveries is for the rule
- * - on: its `<app>.<event>` is this one exactly (ADR-0023 §5)
+ * - on: its `<app>.<event>` is this one exactly (ADR-0026 §5)
  * - status: its status is one of those listed
  * - q: q in lower case is part of `<app>.<event>`, or q is exactly the
  *   event's id or one of its call ids

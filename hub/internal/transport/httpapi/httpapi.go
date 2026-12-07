@@ -1,13 +1,14 @@
 // Package httpapi is the hub's own HTTP API under /api/v1: publish a
 // manifest, send a heartbeat, read apps and their manifest versions
 // (ADR-0005 §7), pair apps, manage their tokens and sign the dashboard in
-// (ADR-0007 §9), read the hub's name and health, follow changes on a
+// (ADR-0007 §9), check a manifest against the live one and create CI tokens
+// (ADR-0021), read the hub's name and health, follow changes on a
 // Server-Sent Events stream (ADR-0008 §3, §4), read the keys the hub signs
 // its calls with (ADR-0009 §8), publish events, read, plan and apply the
 // rule set (ADR-0010 §9), read the apps' traffic (ADR-0012 §1), read the
 // Events feed, whose rows also stream as activity messages (ADR-0015),
 // preview rules, keep drafts of them and read one rule's revisions
-// (ADR-0023), and read, verify and export the audit log and set its webhook (ADR-0019).
+// (ADR-0026), and read, verify and export the audit log and set its webhook (ADR-0019).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -50,14 +51,16 @@ const defaultReauthenticate = 5 * time.Second
 
 // Config is what the API serves.
 type Config struct {
-	Registry *core.Registry
-	Access   *core.Access
-	Events   *core.Events
-	Rules    *core.Rules
-	Drafts   *core.Drafts
-	Traffic  *core.Traffic
-	EventLog *core.EventLog
-	Audit    *core.Audit
+	Registry  *core.Registry
+	Access    *core.Access
+	Contracts *core.Contracts
+	Events    *core.Events
+	Rules     *core.Rules
+	Drafts    *core.Drafts
+	Traffic   *core.Traffic
+	EventLog  *core.EventLog
+	Audit     *core.Audit
+	Replays   *core.Replays
 	// Now is the hub's clock, which names the audit export's file. Nil
 	// means time.Now.
 	Now func() time.Time
@@ -79,12 +82,14 @@ type Config struct {
 type api struct {
 	registry      *core.Registry
 	access        *core.Access
+	contracts     *core.Contracts
 	events        *core.Events
 	rules         *core.Rules
 	drafts        *core.Drafts
 	traffic       *core.Traffic
 	eventLog      *core.EventLog
 	audit         *core.Audit
+	replays       *core.Replays
 	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
@@ -105,12 +110,14 @@ func New(cfg Config) http.Handler {
 	a := &api{
 		registry:  cfg.Registry,
 		access:    cfg.Access,
+		contracts: cfg.Contracts,
 		events:    cfg.Events,
 		rules:     cfg.Rules,
 		drafts:    cfg.Drafts,
 		traffic:   cfg.Traffic,
 		eventLog:  cfg.EventLog,
 		audit:     cfg.Audit,
+		replays:   cfg.Replays,
 		now:       cfg.Now,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
@@ -133,6 +140,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/call-keys", a.authenticated(a.callKeys))
 	mux.Handle("GET /api/v1/stream", a.authenticated(a.stream))
 	mux.Handle("POST /api/v1/manifests", a.authenticated(a.publish))
+	mux.Handle("POST /api/v1/manifests/check", a.authenticated(a.checkManifest))
 	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
 	mux.Handle("POST /api/v1/apps/{app}/events", a.authenticated(a.publishEvent))
 	mux.Handle("GET /api/v1/rules", a.authenticated(a.activeRules))
@@ -152,12 +160,16 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/apps", a.authenticated(a.apps))
 	mux.Handle("GET /api/v1/apps/{app}", a.authenticated(a.app))
 	mux.Handle("GET /api/v1/apps/{app}/check", a.authenticated(a.appCheck))
+	mux.Handle("GET /api/v1/apps/{app}/compare", a.authenticated(a.compareApp))
 	mux.Handle("GET /api/v1/apps/{app}/manifests", a.authenticated(a.manifests))
 	mux.Handle("GET /api/v1/apps/{app}/manifests/{version}", a.authenticated(a.manifest))
 	mux.Handle("GET /api/v1/traffic", a.authenticated(a.readTraffic))
 	mux.Handle("GET /api/v1/events", a.authenticated(a.listEvents))
 	mux.Handle("GET /api/v1/events/{id}", a.authenticated(a.readEvent))
 	mux.Handle("GET /api/v1/event-stats", a.authenticated(a.eventStats))
+	mux.Handle("POST /api/v1/replays/plan", a.authenticated(a.planReplay))
+	mux.Handle("POST /api/v1/replays", a.authenticated(a.startReplay))
+	mux.Handle("GET /api/v1/replays/{id}", a.authenticated(a.readReplay))
 	mux.Handle("GET /api/v1/audit", a.authenticated(a.listAudit))
 	mux.Handle("GET /api/v1/audit/stats", a.authenticated(a.auditStats))
 	mux.Handle("GET /api/v1/audit/export", a.authenticated(a.exportAudit))
@@ -167,6 +179,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
 	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
 	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))
+	mux.Handle("POST /api/v1/tokens", a.authenticated(a.createToken))
 	mux.Handle("DELETE /api/v1/tokens/{id}", a.authenticated(a.revokeToken))
 	mux.Handle("POST /api/v1/session", a.authenticated(a.signIn))
 	mux.Handle("DELETE /api/v1/session", a.authenticated(a.signOut))
@@ -229,6 +242,21 @@ func (a *api) publish(w http.ResponseWriter, r *http.Request, who domain.Princip
 		w.Header().Set("Location", manifestPath(published.Record.App, published.Record.Version.String()))
 	}
 	writeJSON(w, status, summary(published.Record))
+}
+
+// checkManifest is the dry run of publish: what publishing the body would
+// do, with nothing stored (ADR-0021 §1).
+func (a *api) checkManifest(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	body, ok := a.readBody(w, r)
+	if !ok {
+		return
+	}
+	check, err := a.contracts.Check(r.Context(), who, body)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, contractCheck(check, a.name))
 }
 
 func (a *api) heartbeat(w http.ResponseWriter, r *http.Request, who domain.Principal) {
@@ -428,6 +456,26 @@ func (a *api) tokens(w http.ResponseWriter, r *http.Request, who domain.Principa
 		out.Tokens = append(out.Tokens, token(t))
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// createToken creates a CI token (ADR-0021 §3). Its secret is in this
+// answer only.
+func (a *api) createToken(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	body, ok := a.readBody(w, r)
+	if !ok {
+		return
+	}
+	req, err := domain.ParseTokenRequest(body)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	created, err := a.access.CreateToken(r.Context(), who, req)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, createdTokenBody{Secret: created.Secret, Token: token(created.Token)})
 }
 
 func (a *api) revokeToken(w http.ResponseWriter, r *http.Request, who domain.Principal) {

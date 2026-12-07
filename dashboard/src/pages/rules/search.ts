@@ -5,7 +5,7 @@ export type RuleFilter = "active" | "paused" | "failing" | "drafts";
 export type RuleTab = "yaml" | "test" | "history";
 
 /**
- * The Rules page's URL (ADR-0023 §10, spec §2):
+ * The Rules page's URL (ADR-0026 §10, spec §2):
  * /rules?rule=&filter=&tab=&q=&version=draft&new=1. Defaults are left out.
  */
 export interface RulesSearch {

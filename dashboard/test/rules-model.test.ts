@@ -1,4 +1,4 @@
-// The Rules page's pure parts: one status per rule (ADR-0023 §6), its words
+// The Rules page's pure parts: one status per rule (ADR-0026 §6), its words
 // (dashboard-rules.md §1), the list's order, filters and counts (§3), the
 // form's definition (§6.2), where problems go (§5.1), and the YAML export
 // read back with the CLI's own parse options (§7).
@@ -46,7 +46,7 @@ import {
   pausedState,
 } from "./rules-api.js";
 
-describe("ruleStatus (ADR-0023 §6)", () => {
+describe("ruleStatus (ADR-0026 §6)", () => {
   const failed = aCall({ outcome: "timeout" });
   const retrying = aCall({ outcome: "unreachable", retrying: true });
   it.each([
@@ -464,7 +464,7 @@ const validDir = join(
 );
 const fixtures = readdirSync(validDir).filter((f) => f.endsWith(".json"));
 
-describe("the YAML export (spec §7, ADR-0023 §3)", () => {
+describe("the YAML export (spec §7, ADR-0026 §3)", () => {
   it("has fixtures to read", () => {
     expect(fixtures.length).toBeGreaterThan(0);
   });

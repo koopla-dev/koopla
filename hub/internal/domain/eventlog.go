@@ -64,7 +64,8 @@ func StatusOf(valid bool, ds []Delivery) EventStatus {
 	return worst
 }
 
-// deliveryStatus is what one delivery makes its event, on its own.
+// deliveryStatus is what one delivery makes its event, on its own. It
+// counts the run, so a replay starts pending (ADR-0024 §2).
 func deliveryStatus(d Delivery) EventStatus {
 	switch d.State {
 	case DeliveryFailed:
@@ -72,12 +73,12 @@ func deliveryStatus(d Delivery) EventStatus {
 	case DeliveryPaused:
 		return EventPaused
 	case DeliveryPending:
-		if d.Attempts >= 1 {
+		if d.Run() >= 1 {
 			return EventRetrying
 		}
 		return EventPending
 	case DeliverySending:
-		if d.Attempts >= 2 {
+		if d.Run() >= 2 {
 			return EventRetrying
 		}
 		return EventPending
@@ -201,7 +202,7 @@ type EventFilter struct {
 	App AppID
 	// Rule matches events with a delivery for the rule.
 	Rule RuleID
-	// On matches events whose <app>.<event> is this one (ADR-0023 §5).
+	// On matches events whose <app>.<event> is this one (ADR-0026 §5).
 	On EventAddress
 	// Statuses matches events whose status is one of them.
 	Statuses []EventStatus

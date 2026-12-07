@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-TOKEN-OTHER-APP",
+    "message": "KOOPLA_TOKEN belongs to another app, not budget",
+    "why": "A token checks only its own app's contract. KOOPLA_TOKEN comes from the environment.",
+    "try": [
+      {
+        "label": "run it in budget's folder with budget's token"
+      },
+      {
+        "label": "in a monorepo, give each app its own CI token"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/token-other-app",
+    "source": "env",
+    "app": "invoicer"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

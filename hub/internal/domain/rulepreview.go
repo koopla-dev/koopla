@@ -13,7 +13,7 @@ import (
 )
 
 // RulePreviewRequest asks to run a rule document, saved or not, against a
-// recorded event or a sample of its event's schema (ADR-0023 §4). Exactly
+// recorded event or a sample of its event's schema (ADR-0026 §4). Exactly
 // one of Event and Sample is set.
 type RulePreviewRequest struct {
 	// Document is the rule as sent. ParseRule checks it, and its problems

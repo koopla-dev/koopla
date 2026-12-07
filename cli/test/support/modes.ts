@@ -32,6 +32,8 @@ export interface Invocation {
   readonly env?: Readonly<Record<string, string>>;
   /** The clock, read after fetch() is made, so a script can move it. */
   readonly now?: () => number;
+  /** Waits on the clock, as now: a script moves it. */
+  readonly sleep?: (ms: number) => Promise<void>;
   /** Called once the run has started, e.g. to abort it. */
   readonly during?: (host: FakeHost) => void;
 }
@@ -64,6 +66,7 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
     ...(invocation.exec === undefined ? {} : { exec: invocation.exec }),
     ...(invocation.fetch === undefined ? {} : { fetch: invocation.fetch() }),
     ...(invocation.now === undefined ? {} : { now: invocation.now }),
+    ...(invocation.sleep === undefined ? {} : { sleep: invocation.sleep }),
   };
   return fakeHost(options);
 }

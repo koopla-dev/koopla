@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error Can't reach a hub at http://localhost:7400
+      why: Nothing is listening on port 7400. KOOPLA_HUB isn't set, so test tried localhost.
+      try: set KOOPLA_HUB in the job's env to an address the runner can reach
+      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
+
+[exit 3]

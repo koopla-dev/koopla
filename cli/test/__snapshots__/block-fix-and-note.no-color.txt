@@ -1,0 +1,10 @@
+--- stdout
+fail  hub.local already has budget@3.1.0, and it's different
+      Set version to 4.0.0 in koopla.json, or the deploy gets version_conflict.
+
+ok    No breaking changes, 4 passed, 0.5s
+exit code 0, koopla.dev/docs/contracts
+--- stderr
+(nothing)
+
+[exit 0]

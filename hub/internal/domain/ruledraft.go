@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
-// The hub's own codes for drafts (ADR-0023 §8). Only a draft can break
+// The hub's own codes for drafts (ADR-0026 §8). Only a draft can break
 // them, and drafts exist only on the hub.
 const (
 	// CodeRuleMismatch means a draft's rule isn't the id in its path.
@@ -19,11 +19,11 @@ const (
 	CodeDraftUnchanged validate.Code = "draft_unchanged"
 )
 
-// MaxRuleDrafts is the most drafts a hub holds (ADR-0023 §2).
+// MaxRuleDrafts is the most drafts a hub holds (ADR-0026 §2).
 const MaxRuleDrafts = 1000
 
 // RuleDraft is one rule the operator saved from the dashboard: an edit of an
-// active rule, or a new rule (ADR-0023 §2). It runs nothing until it reaches
+// active rule, or a new rule (ADR-0026 §2). It runs nothing until it reaches
 // git and an apply lands it. There is at most one per rule id.
 type RuleDraft struct {
 	Rule RuleID

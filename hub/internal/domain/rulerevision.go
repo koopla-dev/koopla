@@ -13,7 +13,7 @@ type RuleAt struct {
 }
 
 // RuleRevision is a revision of the rule set that added, changed or removed
-// one rule (ADR-0023 §6). Source and Digest are empty when it was removed.
+// one rule (ADR-0026 §6). Source and Digest are empty when it was removed.
 type RuleRevision struct {
 	Revision  int
 	AppliedAt time.Time

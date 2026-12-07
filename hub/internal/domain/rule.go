@@ -33,7 +33,7 @@ type RuleRecord struct {
 	Document []byte
 	Digest   string
 	// Sent is the rule as the CLI sent it, compacted, with its key order
-	// kept (ADR-0023 §6), for people to read. Nil for a rule stored before
+	// kept (ADR-0026 §6), for people to read. Nil for a rule stored before
 	// the hub kept it.
 	Sent []byte
 }
@@ -55,6 +55,9 @@ type Rule struct {
 	Call  ActionAddress
 	Retry Retry
 	Map   *mapping.Mapping
+	// Expressions are the map's entries as the rule writes them, by the
+	// input field each sets.
+	Expressions map[string]string
 }
 
 // EventAddress is a rule's "on": an app's event.
@@ -150,11 +153,12 @@ func decodeRule(rec RuleRecord) (Rule, error) {
 	}
 	rec.ID = RuleID(d.Rule)
 	return Rule{
-		RuleRecord: rec,
-		On:         EventAddress{App: AppID(onApp), Event: event},
-		Call:       ActionAddress{App: AppID(callApp), Action: action},
-		Retry:      retry,
-		Map:        m,
+		RuleRecord:  rec,
+		On:          EventAddress{App: AppID(onApp), Event: event},
+		Call:        ActionAddress{App: AppID(callApp), Action: action},
+		Retry:       retry,
+		Map:         m,
+		Expressions: d.Map,
 	}, nil
 }
 

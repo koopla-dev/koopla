@@ -15,15 +15,31 @@ export function countWords(n: number): string {
   return `${String(n)} ${n === 1 ? "app" : "apps"}`;
 }
 
+/** The Contracts badge's words: "1 app pausing rules" (contracts spec §1). */
+export function pausingWords(n: number): string {
+  return `${countWords(n)} pausing rules`;
+}
+
 /**
  * The main nav (spec §2). The current item is the page whose first path
  * segment matches; Overview only on /. Counts show once their list loaded,
- * and nothing while loading, after an error or while signed out.
+ * and nothing while loading, after an error or while signed out. The
+ * Contracts badge counts the apps whose contract pauses rules, as Overview's
+ * Needs attention does, in status.danger, and hides at 0 (ADR-0023 §4).
  */
 export function Nav({ pages }: { pages: readonly ShellPage[] }) {
   const signedIn = useHubStatus().phase !== "signedOut";
   const apps = useQuery({ ...appsQuery, enabled: signedIn });
-  const counts = { apps: signedIn ? apps.data?.length : undefined };
+  const list = signedIn ? apps.data : undefined;
+  // The apps whose contract pauses rules: features/apps/health.ts's test
+  // for the health state contract (ADR-0023 §4); a test keeps them equal.
+  const pausing = list?.filter(
+    (a) => (a.contract?.paused.length ?? 0) > 0,
+  ).length;
+  const counts = {
+    apps: list?.length,
+    contracts: pausing === 0 ? undefined : pausing,
+  };
 
   return (
     <nav
@@ -56,11 +72,11 @@ export function Nav({ pages }: { pages: readonly ShellPage[] }) {
               <>
                 <span
                   aria-hidden
-                  className="font-mono text-12 text-text-subtle"
+                  className={`font-mono text-12 ${page.count === "contracts" ? "text-status-danger" : "text-text-subtle"}`}
                 >
                   {countText(count)}
                 </span>
-                <span className="sr-only">{`, ${countWords(count)}`}</span>
+                <span className="sr-only">{`, ${page.count === "contracts" ? pausingWords(count) : countWords(count)}`}</span>
               </>
             )}
           </Link>

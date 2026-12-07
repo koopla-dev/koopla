@@ -1,4 +1,4 @@
-// The YAML the dashboard shows and exports (ADR-0023 §3). The dashboard
+// The YAML the dashboard shows and exports (ADR-0026 §3). The dashboard
 // writes YAML and never reads it; `yaml` loads only when a YAML tab opens.
 import type { Definition } from "./model.js";
 

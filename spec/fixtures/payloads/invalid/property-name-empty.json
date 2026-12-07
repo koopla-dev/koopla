@@ -1,0 +1,15 @@
+{
+  "description": "A label's name must not be empty, so the empty name is the problem, at its member (ADR-0004 §1).",
+  "manifest": "manifests/valid/forms.json",
+  "schema": "/actions/submit_order/input",
+  "value": {
+    "quantity": 1,
+    "labels": { "": "gift" },
+    "nickname": "ana",
+    "tags": ["web"]
+  },
+  "error": {
+    "code": "schema",
+    "at": "/labels/"
+  }
+}

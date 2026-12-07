@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}http://localhost:7400 isn't a Koopla hub{/}
+    {d}It answered 200 where a hub asks for a token.{/}
+
+    {w}Try{/}
+    {d}·{/} check what runs on port 7400
+    {d}·{/} or use another hub:
+      {g}npx koopla replay --app budget --hub https://hub.acme.internal{/}
+
+  {d}E-NOT-A-HUB · koopla.dev/docs/errors/not-a-hub{/}
+
+[exit 1]

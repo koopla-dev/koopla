@@ -10,7 +10,31 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
+	"github.com/koopla-dev/koopla/spec/validate"
 )
+
+func TestParseTokenRequest(t *testing.T) {
+	t.Parallel()
+
+	got, err := domain.ParseTokenRequest([]byte(`{"kind": "ci", "app": "budget"}`))
+	if err != nil {
+		t.Fatalf("ParseTokenRequest: %v", err)
+	}
+	if want := (domain.TokenRequest{Kind: domain.TokenCI, App: "budget"}); got != want {
+		t.Errorf("ParseTokenRequest = %+v, want %+v", got, want)
+	}
+	for _, doc := range []string{
+		`{"kind": "app", "app": "budget"}`, `{"app": "budget"}`, `{"kind": "ci"}`, `{"kind": "ci", "app": "budget", "scopes": []}`,
+	} {
+		var invalid *domain.InvalidTokenRequestError
+		if _, err := domain.ParseTokenRequest([]byte(doc)); !errors.As(err, &invalid) || len(invalid.Problems) == 0 {
+			t.Errorf("ParseTokenRequest(%s) = %v, want an *InvalidTokenRequestError with problems", doc, err)
+		}
+	}
+	if _, err := domain.ParseTokenRequest([]byte(`{"kind":`)); !errors.Is(err, domain.ErrTokenRequestNotJSON) || !errors.Is(err, validate.ErrNotJSON) {
+		t.Errorf("not JSON: %v, want ErrTokenRequestNotJSON and validate.ErrNotJSON", err)
+	}
+}
 
 var t0 = time.Date(2026, 12, 6, 15, 20, 15, 91_000_000, time.UTC)
 
@@ -31,6 +55,7 @@ func TestNewSecret(t *testing.T) {
 		{domain.TokenApp, "kpl_live_" + hex, "kpl_live_0001"},
 		{domain.TokenOperator, "kpl_op_" + hex, "kpl_op_0001"},
 		{domain.TokenSession, "kpl_sess_" + hex, "kpl_sess_0001"},
+		{domain.TokenCI, "kpl_ci_" + hex, "kpl_ci_0001"},
 	}
 	for _, tt := range tests {
 		got := domain.NewSecret(tt.kind, random)
@@ -172,6 +197,10 @@ func TestTokenPrincipal(t *testing.T) {
 		{
 			domain.Token{ID: "tok_3", Kind: domain.TokenApp, App: "shop", Scopes: scopes},
 			domain.Principal{Kind: domain.PrincipalApp, App: "shop", Scopes: scopes, Token: "tok_3"},
+		},
+		{
+			domain.Token{ID: "tok_4", Kind: domain.TokenCI, App: "shop", Scopes: domain.CIScopes()},
+			domain.Principal{Kind: domain.PrincipalCI, App: "shop", Scopes: domain.CIScopes(), Token: "tok_4"},
 		},
 	}
 	for _, tt := range tests {

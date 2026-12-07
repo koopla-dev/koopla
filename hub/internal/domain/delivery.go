@@ -46,7 +46,18 @@ type Delivery struct {
 	// the one with more changes is newer (ADR-0015 §8). Stores keep it;
 	// NextState leaves it as it is.
 	Changes int
+	// Base is Attempts when the delivery was last replayed, and 0 before
+	// any replay. The attempts since are its run (ADR-0024 §2).
+	Base int
+	// Replay is the delivery's latest replay, or nil when it was never
+	// replayed.
+	Replay *DeliveryReplay
 }
+
+// Run is how many attempts the delivery's current run has claimed: all of
+// them before a replay, and those since its latest replay after one. Every
+// decision ADR-0013 makes from attempts reads the run (ADR-0024 §2).
+func (d Delivery) Run() int { return d.Attempts - d.Base }
 
 // Match makes the delivery of rule r for event e, which r matched, with the
 // call id drawn for it. Its map makes the call's input from the payload, and
@@ -143,8 +154,9 @@ const (
 	FailRuleRemoved FailReason = "rule_removed"
 )
 
-// DeliveryExpiry is how long after its event a delivery may stay pending
-// or paused before it fails as expired (ADR-0013 §5, ADR-0022 §7).
+// DeliveryExpiry is how long after its event, or after its latest replay,
+// a delivery may stay pending or paused before it fails as expired
+// (ADR-0013 §5, ADR-0024 §7, ADR-0022 §7).
 const DeliveryExpiry = 72 * time.Hour
 
 // RetryPolicy is what decides whether a failed attempt is retried: the
@@ -180,7 +192,8 @@ func Backoff(n int, r float64) time.Duration {
 }
 
 // NextState returns the delivery after its claimed attempt, number
-// d.Attempts, ended (ADR-0013 §3). rec is the attempt's record, or nil when
+// d.Attempts, ended (ADR-0013 §3). Its budget and backoff count the run, so
+// a replayed delivery gets p.Attempts new attempts (ADR-0024 §2). rec is the attempt's record, or nil when
 // the hub has none: an attempt it claimed but never recorded, whose outcome
 // is unknown. A retry is due Backoff after ended, with r drawing the
 // jitter.
@@ -194,10 +207,10 @@ func NextState(d Delivery, rec *CallRecord, p RetryPolicy, ended time.Time, r fl
 		if rec == nil {
 			d.Reason = FailOutcomeUnknown
 		}
-	case d.Attempts >= p.Attempts:
+	case d.Run() >= p.Attempts:
 		d.State, d.Reason = DeliveryFailed, FailAttemptsExhausted
 	default:
-		d.State, d.DueAt = DeliveryPending, ended.Add(Backoff(d.Attempts, r))
+		d.State, d.DueAt = DeliveryPending, ended.Add(Backoff(d.Run(), r))
 	}
 	return d
 }

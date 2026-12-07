@@ -137,7 +137,7 @@ type Result struct {
 }
 
 // Evaluate runs every expression on payload, a JSON value, and keeps the
-// fields that worked beside the ones that failed (ADR-0023 §4). A preview
+// fields that worked beside the ones that failed (ADR-0026 §4). A preview
 // shows the partial result; Apply refuses it. A payload that isn't JSON is
 // an error wrapping validate.ErrNotJSON.
 func (m *Mapping) Evaluate(ctx context.Context, payload []byte) (Result, error) {

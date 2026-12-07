@@ -1,0 +1,23 @@
+--- stdout
+budget@3.1.0 against hub.local, 2 rules use this app
+
+ok    Compared with v3.0.2, live on hub.local
+  Didn't compare with the code, no package.json beside koopla.json
+
+fail  reconcile_quarterly_bank_statement_rows  input.amount  number -> string    breaking
+ok    reconcile_quarterly_bank_statement_rows  output        matches
+
+Rules this would break
+fail  quarterly-bank-statements-to-budget-reconciliation
+      maps $.amount -> reconcile_quarterly_bank_statement_rows.amount
+
+Two ways to fix it
+1  Keep the old fields and add the new ones beside them (safe)
+2  Release 4.0.0 and update the rules  npx koopla rules apply
+
+fail  1 breaking change, 1 passed, 0.6s
+exit code 1, koopla.dev/docs/contracts
+--- stderr
+(nothing)
+
+[exit 1]

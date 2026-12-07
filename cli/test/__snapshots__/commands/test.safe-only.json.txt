@@ -1,0 +1,86 @@
+{
+  "ok": true,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "new",
+  "next_version": null,
+  "rules": {
+    "using": 2,
+    "affected": []
+  },
+  "findings": [
+    {
+      "code": "required_removed",
+      "effect": "safe",
+      "at": "/actions/add_row/input",
+      "path": [
+        "note"
+      ],
+      "reason": "no longer required",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 20,
+        "column": 11
+      }
+    },
+    {
+      "code": "action_added",
+      "effect": "safe",
+      "at": "/actions/export_csv",
+      "path": [],
+      "reason": "added",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 62,
+        "column": 5
+      }
+    },
+    {
+      "code": "field_added",
+      "effect": "safe",
+      "at": "/actions/sync_row/output",
+      "path": [
+        "at"
+      ],
+      "reason": "added",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 53,
+        "column": 11
+      }
+    },
+    {
+      "code": "field_added",
+      "effect": "safe",
+      "at": "/actions/sync_row/output",
+      "path": [
+        "by"
+      ],
+      "reason": "added",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 56,
+        "column": 11
+      }
+    }
+  ],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

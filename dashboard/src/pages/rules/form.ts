@@ -1,4 +1,4 @@
-// Editing as a form (ADR-0023 §3, spec §6): the rule's fields, and the
+// Editing as a form (ADR-0026 §3, spec §6): the rule's fields, and the
 // definition they make. Pure.
 import { mapRows, retryOf, type Definition } from "./model.js";
 

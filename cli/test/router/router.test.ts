@@ -117,6 +117,58 @@ describe("route", () => {
   });
 });
 
+describe("an optional argument that repeats: [id...]", () => {
+  const replay = defineCommand({
+    path: ["replay"],
+    group: "hub",
+    summary: "Run failed calls again",
+    args: [{ name: "id", help: "Event or call ids", repeats: true }],
+    flags: { app: { type: "string", value: "<app>", help: "An app" } },
+    run: () => Promise.resolve(done({})),
+  });
+
+  it.each([
+    [["replay"], []],
+    [["replay", "a"], ["a"]],
+    [
+      ["replay", "a", "b", "--app", "budget", "c"],
+      ["a", "b", "c"],
+    ],
+  ])("%j takes %j", (argv, args) => {
+    expect(route(argv, [replay])).toMatchObject({ kind: "run", args });
+  });
+
+  it("shows as [id...] in usage, and repeats in --json's help", async () => {
+    const { host } = await capture(["replay", "--help"], "no-color", {
+      commands: [replay],
+    });
+    expect(host.text("stdout")).toContain("koopla replay [id...] [flags]");
+    const json = await capture(["replay", "--help"], "json", {
+      commands: [replay],
+    });
+    expect(JSON.parse(json.host.text("stdout"))).toMatchObject({
+      usage: "koopla replay [id...] [flags]",
+      args: [{ name: "id", required: false, repeats: true }],
+    });
+  });
+
+  it("is only the last argument", () => {
+    expect(() =>
+      defineCommand({
+        path: ["x"],
+        group: "hub",
+        summary: "x",
+        args: [
+          { name: "id", help: "ids", repeats: true },
+          { name: "more", help: "more" },
+        ],
+        flags: {},
+        run: () => Promise.resolve(done({})),
+      }),
+    ).toThrow("only the last argument repeats");
+  });
+});
+
 describe("did you mean", () => {
   it.each([
     ["rule apply", "rules apply", 1],

@@ -1,0 +1,22 @@
+
+  {w}budget@3.1.0{/} {d}against hub.local · 2 rules use this app{/}
+
+{g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+  Didn't compare with the code{d} · no package.json beside koopla.json{/}
+
+  {r}✕{/} add_row     input   {d}too large to compare node by node{/}  {r}breaking{/}
+  {g}✓{/} add_row     output  {d}matches{/}
+  {g}✓{/} sync_row    input   {d}matches{/}
+  {g}✓{/} sync_row    output  {d}matches{/}
+
+  {w}Rules this would break{/}
+  {r}✕{/} invoice-to-budget   {d}calls add_row, whose input changed{/}
+
+  {w}Two ways to fix it{/}
+  {d}1{/}  Keep the old fields and add the new ones beside them {d}(safe){/}
+  {d}2{/}  Release {w}4.0.0{/} and update the rules  {g}npx koopla rules apply{/}
+
+{r}✕{/} {r}1 breaking change{/}{d} · 3 passed · 0.6s{/}
+{d}exit code 1 · koopla.dev/docs/contracts{/}
+
+[exit 1]

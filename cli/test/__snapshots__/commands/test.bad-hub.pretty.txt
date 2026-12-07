@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}--hub{/} {w}ftp://hub.local isn't a hub address{/}
+    {d}Use http:// or https://.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla test --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

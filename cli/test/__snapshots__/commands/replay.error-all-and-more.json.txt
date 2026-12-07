@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--all can't be combined with ids or filters",
+    "why": "--all already takes every failed call on the hub.",
+    "try": [
+      {
+        "label": "replay only what you named: drop --all"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--all"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

@@ -1,0 +1,11 @@
+--- stdout
+(nothing)
+--- stderr
+error More than 1000 failed calls match
+      why: A replay takes up to 1000 calls, so you can check what runs before it does.
+      try: narrow it by app: --app budget
+      try: by rule: --rule invoice-to-budget
+      try: by time: --since 3h --until 2h
+      code: E-REPLAY-TOO-LARGE  docs: https://koopla.dev/docs/errors/replay-too-large
+
+[exit 1]

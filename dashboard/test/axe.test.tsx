@@ -1,6 +1,7 @@
 // axe-core on the shell in both themes (ADR-0008 §10). jsdom computes no
 // styles, so colour contrast is checked by design/test/themes.test.ts here,
 // and in a real browser by the e2e script.
+import type { App } from "@koopla/spec/types";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -13,7 +14,13 @@ import {
   schemaMismatch,
   stats,
 } from "./events-data.js";
-import { FakeEventsApi, FakeHubApi, problem, token } from "./hub-api.js";
+import {
+  ciToken,
+  FakeEventsApi,
+  FakeHubApi,
+  problem,
+  token,
+} from "./hub-api.js";
 import { withViewport } from "./layout.js";
 import { app, renderDashboard, signedOut } from "./render.js";
 import { anApp, iso, MIN, NOW, someTraffic, trafficOf } from "./data.js";
@@ -194,6 +201,80 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
       await settings(hub);
       await screen.findByText("Couldn't load app tokens.");
       expect(await violations()).toEqual([]);
+    });
+
+    describe("with the CI token panel (BORG-482 spec §5)", () => {
+      const withPanel = async (
+        apps: App[] | Error | "loading",
+        hub = new FakeHubApi(),
+      ) => {
+        const user = userEvent.setup();
+        hub.apps = ["budget", "notes"];
+        hub.tokens = [token("budget", {}, 1), ciToken("notes", 0x1).token];
+        document.documentElement.dataset["theme"] = theme;
+        await renderDashboard({
+          path: "/settings/pairing",
+          api: hub.handle,
+          apps,
+        });
+        await user.click(
+          await screen.findByRole("button", { name: "Create CI token" }),
+        );
+        return user;
+      };
+      const panel = () => screen.getByRole("region", { name: /CI token/ });
+
+      it("has no violations choosing an app, and with its error", async () => {
+        const user = await withPanel([app("budget"), app("notes")]);
+        expect(await violations()).toEqual([]);
+        await user.click(
+          within(panel()).getByRole("button", { name: "Create token" }),
+        );
+        await within(panel()).findByText("Choose an app first.");
+        expect(await violations()).toEqual([]);
+      });
+
+      it("has no violations with the secret shown", async () => {
+        const user = await withPanel([app("budget"), app("notes")]);
+        await user.selectOptions(
+          within(panel()).getByRole("combobox", { name: "App" }),
+          "budget",
+        );
+        await user.click(
+          within(panel()).getByRole("button", { name: "Create token" }),
+        );
+        await within(panel()).findByRole("button", { name: "Copy secret" });
+        expect(await violations()).toEqual([]);
+      });
+
+      it("has no violations with a CI token's confirmation row", async () => {
+        const user = userEvent.setup();
+        const hub = new FakeHubApi();
+        hub.tokens = [ciToken("notes", 0x1).token];
+        await settings(hub);
+        await user.click(
+          await screen.findByRole("button", { name: /^Revoke CI token for/ }),
+        );
+        await screen.findByRole("button", { name: "Cancel" });
+        expect(await violations()).toEqual([]);
+      });
+
+      it("has no violations while the apps load, fail or are none", async () => {
+        await withPanel("loading");
+        expect(await violations()).toEqual([]);
+        cleanup();
+        await withPanel(new Error("down"));
+        await within(panel()).findByText(
+          "Couldn't load the apps.",
+          {},
+          { timeout: 3000 },
+        );
+        expect(await violations()).toEqual([]);
+        cleanup();
+        await withPanel([]);
+        await within(panel()).findByText(/^No apps yet/);
+        expect(await violations()).toEqual([]);
+      });
     });
   });
 

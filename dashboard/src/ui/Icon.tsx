@@ -18,6 +18,8 @@ const PATHS = {
   copy: "M9 9h10v10H9zM5 15V5h10",
   // Not on the canvas: "Deploy from git" and History's deploys (Rules spec §2, §9).
   commit: "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M3 12h6M15 12h6",
+  // Not on the canvas: the Contracts spec's inlining note (§6.4).
+  info: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5M12 8h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error This app has koopla.yaml, and test checks koopla.json
+      why: The SDK publishes koopla.json only.
+      try: convert it to koopla.json, then: npx koopla test
+      code: E-MANIFEST-YAML  docs: https://koopla.dev/docs/errors/manifest-yaml
+
+[exit 1]

@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}invoice-123 isn't an event or call id{/}
+    {d}Ids start with evt_ or call_. The Events page shows both.{/}
+
+    {w}Try{/}
+    {d}·{/} filter instead: {g}npx koopla replay --app budget{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

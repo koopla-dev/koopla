@@ -283,12 +283,11 @@ function PinPicker({
 }) {
   const [app, setApp] = useState(broke);
   // Each app's stored versions, in the hub's order (newest first), without
-  // the current one (ADR-0023 §7).
+  // the current one (ADR-0026 §7).
   const lists = useQueries({ queries: apps.map((a) => manifestsQuery(a)) });
   const listOf = (a: string) =>
-    lists[apps.indexOf(a)]?.data?.manifests.filter(
-      (m) => m.version !== current.get(a),
-    ) ?? [];
+    lists[apps.indexOf(a)]?.data?.filter((m) => m.version !== current.get(a)) ??
+    [];
   const versions = lists[apps.indexOf(app)] ?? lists[0];
   const list = listOf(app);
   // The app choice shows when both apps have an earlier version (§10.3).

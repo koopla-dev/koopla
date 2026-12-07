@@ -186,6 +186,7 @@ function build(
     });
     tokens.push({
       id: `tok_${tokens.length.toString(16).padStart(16, "0")}`,
+      kind: "app",
       app: s.id,
       prefix: `kpl_live_${tokens.length.toString(16).padStart(4, "0")}`,
       scopes: [...(s.scopes ?? DEFAULT_SCOPES)].sort(),
@@ -817,7 +818,7 @@ function eventOf(
     const id = callIdOf(n * 8 + i);
     const ms = took(rule);
     const startedAt = iso(at + 40);
-    const base = { rule, call: id, app, action, maxAttempts: 5 };
+    const base = { rule, call: id, app, action, maxAttempts: 5, replay: null };
     const ok: CallAttempt = {
       attempt: 1,
       startedAt,

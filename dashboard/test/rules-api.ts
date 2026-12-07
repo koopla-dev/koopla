@@ -1,4 +1,4 @@
-// Builders for the Rules page's bodies (ADR-0022 §9, ADR-0023), and a fake
+// Builders for the Rules page's bodies (ADR-0022 §9, ADR-0026), and a fake
 // of its endpoints. Each test sets the fake's state and answers, and reads
 // the requests it got.
 import type {

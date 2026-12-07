@@ -9,6 +9,7 @@ export {
   UnknownCommandError,
   UnknownFlagError,
   BadArgumentError,
+  FormatError,
   NeedsAnswerError,
   HubUnreachableError,
   InternalError,
@@ -28,6 +29,8 @@ export type {
 } from "./errors.js";
 export { detectModes } from "./mode.js";
 export type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";
+export { COLUMN_CAP } from "./blocks.js";
+export { cells } from "./render.js";
 export type {
   FieldValue,
   NextStep,
@@ -36,9 +39,12 @@ export type {
   SectionOptions,
 } from "./blocks.js";
 export type { Choice } from "./prompt.js";
+export { formatUses, outputFormats } from "./annotations.js";
+export type { Annotation, OutputFormat } from "./annotations.js";
 export { createUi } from "./ui.js";
 export type {
   AsideOptions,
+  NoteOptions,
   ChoosePrompt,
   ConfirmPrompt,
   InputPrompt,

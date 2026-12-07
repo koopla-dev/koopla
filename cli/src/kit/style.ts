@@ -23,12 +23,15 @@ export const sgr: Readonly<Record<Color, string>> = {
 export const roleColor: Readonly<Record<Role, Color | null>> = {
   subject: "bold-white",
   detail: "bright-black",
+  advice: null,
   command: "green",
   koopla: "green",
   path: "blue",
   link: "blue",
   type: "blue",
   bad: "red",
+  good: "green",
+  attention: "yellow",
 };
 
 export const ESC = "\u001b";

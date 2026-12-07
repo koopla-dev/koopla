@@ -9,7 +9,7 @@ import (
 )
 
 // Drafts lists, saves and discards the rules the operator edits in the
-// dashboard (ADR-0023 §2). A draft never changes the active set: only
+// dashboard (ADR-0026 §2). A draft never changes the active set: only
 // Rules.Apply does, and it deletes the drafts it lands. Drafts aren't
 // audited, since they change nothing the hub does. It is safe for
 // concurrent use.

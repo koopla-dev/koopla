@@ -1,7 +1,7 @@
-// One status per rule (ADR-0023 §6). The Rules page, Overview's Rules panel
+// One status per rule (ADR-0026 §6). The Rules page, Overview's Rules panel
 // and Apps › Rule lanes all read it, so a rule a contract paused reads
 // paused everywhere.
-import type { RuleCall, RuleState, RuleStates } from "@koopla/spec/types";
+import type { RuleCall, RuleState } from "@koopla/spec/types";
 
 /** A rule's status. Pinned and draft are marks beside it, not statuses. */
 export type RuleStatus = "paused" | "failing" | "retrying" | "active";
@@ -23,9 +23,9 @@ export function ruleStatus(
 
 /** GET /api/v1/rules/state by rule id. */
 export function statesById(
-  states: RuleStates | undefined,
+  states: readonly RuleState[] | undefined,
 ): ReadonlyMap<string, RuleState> {
-  return new Map(states?.rules.map((s) => [s.rule, s]));
+  return new Map(states?.map((s) => [s.rule, s]));
 }
 
 /**

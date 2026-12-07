@@ -40,6 +40,8 @@ export function operatorOf(
   env: Readonly<Record<string, string | undefined>>,
   envFile: EnvFile,
   command: string,
+  /** What only the operator can do, for E-OPERATOR-TOKEN-MISSING's why. */
+  job?: string,
 ): Operator {
   const read = candidateOf({
     flag,
@@ -56,7 +58,7 @@ export function operatorOf(
   const fromEnv = present(env[TOKEN_VARIABLE]);
   const fromFile = present(envFile.values[TOKEN_VARIABLE]);
   const token = fromEnv ?? fromFile;
-  if (token === undefined) throw new OperatorTokenMissingError();
+  if (token === undefined) throw new OperatorTokenMissingError(job);
   const tokenSource: TokenSource = fromEnv === undefined ? "env_file" : "env";
   if (!OPERATOR_TOKEN.test(token))
     throw new OperatorTokenInvalidError({
@@ -118,10 +120,10 @@ const RESET = {
 
 export class OperatorTokenMissingError extends CliError {
   readonly code = "E-OPERATOR-TOKEN-MISSING";
-  constructor() {
+  constructor(job = "change a hub's rules") {
     super({
       title: "No operator token",
-      why: "Only the operator can change a hub's rules. Set KOOPLA_OPERATOR_TOKEN in the environment or in .env.local.",
+      why: `Only the operator can ${job}. Set KOOPLA_OPERATOR_TOKEN in the environment or in .env.local.`,
       tries: [
         { label: "find it where the hub first started: it prints it once" },
         RESET,

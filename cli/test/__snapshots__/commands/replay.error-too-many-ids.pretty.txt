@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}Too many ids: 140{/}
+    {d}koopla replay takes up to 100 at a time.{/}
+
+    {w}Try{/}
+    {d}·{/} filter by app, rule or time instead: {g}--app, --rule, --since{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

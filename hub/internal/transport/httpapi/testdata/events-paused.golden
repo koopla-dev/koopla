@@ -20,7 +20,8 @@ Content-Type: application/json
           "state": "paused",
           "attempts": 0,
           "maxAttempts": 5,
-          "last": null
+          "last": null,
+          "replay": null
         }
       ]
     }

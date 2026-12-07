@@ -185,6 +185,45 @@ describe("result blocks", () => {
     });
   });
 
+  it("changes: a plan's rows right under their title, with no summary", async () => {
+    await show("changes", (ui) => {
+      ui.changes(t.subject("What koopla init would change"), [
+        {
+          change: "added",
+          name: "row.archived",
+          detail: [t.detail("event"), t.detail("src/events.ts:18")],
+        },
+        {
+          change: "changed",
+          name: "add_row",
+          detail: [
+            t.detail("input"),
+            " adds note",
+            t.detail("input.amount"),
+            " is now ",
+            t.type("string"),
+            ", was ",
+            t.type("number"),
+          ],
+        },
+        {
+          change: "removed",
+          name: "Category",
+          detail: [t.detail("schema"), t.detail("nothing uses it now")],
+        },
+      ]);
+    });
+  });
+
+  it("aside: advice follows a separator in the default foreground", async () => {
+    await show("aside-advice", (ui) => {
+      ui.aside([
+        "Didn't compare with the code",
+        t.advice("install the app's dependencies to compare"),
+      ]);
+    });
+  });
+
   it("plan-paused: ! rows with bullets under them, counted apart", async () => {
     await show("plan-paused", (ui) => {
       ui.plan(
@@ -357,6 +396,21 @@ describe("result blocks", () => {
     );
   });
 
+  it("next: said lists the step in --json only", async () => {
+    await show(
+      "next-json-only",
+      (ui) => {
+        ui.warn({
+          code: "W-MANIFEST-DRIFT",
+          message: "This checked koopla.json, which is behind the code",
+          fix: ["Update it with ", t.koopla("init"), "."],
+        });
+        ui.next([{ command: t.koopla("init") }], { said: true });
+      },
+      { env: { npm_command: "exec" } },
+    );
+  });
+
   it("next: numbered steps, then a closing note", async () => {
     await show(
       "next-many",
@@ -386,6 +440,32 @@ describe("result blocks", () => {
         t.koopla("dev"),
         " to watch traffic.",
       ]);
+    });
+  });
+
+  it("note with a link: one line when it fits", async () => {
+    await show("note-link", (ui) => {
+      ui.note(
+        [
+          t.detail("Logged in the audit log as"),
+          " ",
+          t.subject("the operator"),
+        ],
+        { link: "http://hub.local/audit?kind=replay" },
+      );
+    });
+  });
+
+  it("note with a link: the link on its own line when it doesn't", async () => {
+    await show("note-link-wraps", (ui) => {
+      ui.note(
+        [
+          t.detail("Logged in the audit log as"),
+          " ",
+          t.subject("the operator"),
+        ],
+        { link: "http://hub.acme.internal:7400/audit?kind=replay" },
+      );
     });
   });
 });
@@ -659,5 +739,87 @@ describe("cancelling", () => {
           .then(() => undefined),
       { answers: [CTRL_C] },
     );
+  });
+});
+
+describe("blocks koopla test uses (ADR-0021 §4.2)", () => {
+  it("results: per-column gaps, continuation rows, tags and details", async () => {
+    await show("columns", (ui) => {
+      ui.section(
+        null,
+        [
+          {
+            symbol: "failed",
+            cells: [
+              "add_row",
+              "input.amount",
+              t.detail("number → string"),
+              t.bad("breaking"),
+            ],
+          },
+          {
+            symbol: "attention",
+            cells: [
+              "sync_row",
+              "input.rowId",
+              t.detail("string → integer"),
+              t.attention("breaking"),
+            ],
+            details: ["no rule uses it"],
+          },
+          {
+            symbol: "done",
+            cells: ["sync_row", "output", t.detail("2 safe additions")],
+          },
+          { symbol: "done", cells: ["46 other parts match"] },
+        ],
+        { indent: 2, gaps: [4, 2, 4], flush: true },
+      );
+      ui.blank();
+      ui.line(null, t.subject("Rules this would break"), [], { indent: 2 });
+      ui.section(
+        null,
+        [
+          {
+            symbol: "failed",
+            cells: [
+              "invoice-to-budget",
+              t.detail("maps $.amount → add_row.amount"),
+            ],
+          },
+          {
+            symbol: null,
+            cells: ["", t.detail("doesn't set add_row.category, now required")],
+          },
+        ],
+        { indent: 2, gaps: [3], flush: true },
+      );
+    });
+  });
+
+  it("a line with its fix, and a note right under a line", async () => {
+    await show("fix-and-note", (ui) => {
+      ui.line(
+        "failed",
+        [
+          t.subject("hub.local"),
+          " already has ",
+          t.subject("budget@3.1.0"),
+          ", and it's different",
+        ],
+        [],
+        {
+          fix: "Set version to 4.0.0 in koopla.json, or the deploy gets version_conflict.",
+        },
+      );
+      ui.blank();
+      ui.line("done", [t.good("No breaking changes")], ["4 passed", "0.5s"]);
+      ui.note(
+        [t.detail("exit code 0"), t.detail("koopla.dev/docs/contracts")],
+        {
+          under: true,
+        },
+      );
+    });
   });
 });

@@ -9,7 +9,7 @@ import (
 )
 
 // Preview runs a rule document, saved or not, against a recorded event or a
-// sample of its event's schema (ADR-0023 §4). It checks the rule as Plan
+// sample of its event's schema (ADR-0026 §4). It checks the rule as Plan
 // does, maps the payload with the same function intake applies, and checks
 // the input against the action, so the preview is what routing would do.
 // It stores nothing and sends nothing. Only the operator previews.

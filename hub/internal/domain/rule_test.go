@@ -40,9 +40,10 @@ func TestParseRule(t *testing.T) {
 			Sent: []byte(`{"rule":"invoice-on-order","on":"shop.order.paid","call":"invoicer.create_invoice",` +
 				`"map":{"billTo":"$.customer.email","amount":"$.total","currency":"$.currency"},"retry":{"attempts":3}}`),
 		},
-		On:    domain.EventAddress{App: "shop", Event: "order.paid"},
-		Call:  domain.ActionAddress{App: "invoicer", Action: "create_invoice"},
-		Retry: domain.Retry{Attempts: 3, Backoff: "exponential"},
+		On:          domain.EventAddress{App: "shop", Event: "order.paid"},
+		Call:        domain.ActionAddress{App: "invoicer", Action: "create_invoice"},
+		Retry:       domain.Retry{Attempts: 3, Backoff: "exponential"},
+		Expressions: map[string]string{"amount": "$.total", "billTo": "$.customer.email", "currency": "$.currency"},
 	}
 	if diff := cmp.Diff(want, r, cmpopts.IgnoreFields(domain.Rule{}, "Map"), cmpopts.IgnoreFields(domain.RuleRecord{}, "Digest")); diff != "" {
 		t.Errorf("ParseRule (-want +got):\n%s", diff)

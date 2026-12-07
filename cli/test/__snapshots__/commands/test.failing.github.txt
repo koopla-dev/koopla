@@ -1,0 +1,36 @@
+--- stdout
+::stop-commands::6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b
+budget@3.1.0 against hub.local, 2 rules use this app
+
+ok    Compared with v3.0.2, live on hub.local
+  Didn't compare with the code, no package.json beside koopla.json
+
+fail  add_row     input.amount    number -> string     breaking
+fail  add_row     input.category  now required         breaking
+fail  add_row     input.currency  removed              breaking
+ok    add_row     output          matches
+warn  sync_row    input.rowId     string -> integer    breaking, no rule uses it
+ok    sync_row    output          2 safe additions
+
+Rules this would break
+fail  invoice-to-budget    maps $.amount -> add_row.amount
+                           doesn't set add_row.category, now required
+fail  expenses-to-budget   doesn't set add_row.category, now required
+                           maps $.currency -> add_row.currency
+
+Two ways to fix it
+1  Keep the old fields and add the new ones beside them (safe)
+2  Release 4.0.0 and update the rules  npx koopla rules apply
+
+fail  4 breaking changes, 2 passed, 0.6s
+exit code 1, koopla.dev/docs/contracts
+::6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b::
+::error file=koopla.json,line=14,col=11,title=add_row input.amount breaks 1 rule::number → string%0ARule invoice-to-budget maps $.amount → add_row.amount.%0AKeep the old fields and add the new ones beside them, or release 4.0.0 and update the rules.
+::error file=koopla.json,line=17,col=11,title=add_row input.category breaks 2 rules::now required%0ARule expenses-to-budget doesn't set add_row.category, now required.%0ARule invoice-to-budget doesn't set add_row.category, now required.%0AKeep the old fields and add the new ones beside them, or release 4.0.0 and update the rules.
+::error file=koopla.json,line=11,col=7,title=add_row input.currency breaks 1 rule::removed%0ARule expenses-to-budget maps $.currency → add_row.currency.%0AKeep the old fields and add the new ones beside them, or release 4.0.0 and update the rules.
+::warning file=koopla.json,line=42,col=11,title=sync_row input.rowId is a breaking change::string → integer%0ANo rule uses it, but other apps may.%0ARelease it as 4.0.0.
+::error title=E-RULES-INCOMPATIBLE::4 breaking changes · 2 rules would break on hub.local%0Ahttps://koopla.dev/docs/errors/rules-incompatible
+--- stderr
+(nothing)
+
+[exit 1]

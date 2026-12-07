@@ -9,6 +9,9 @@
     "card": "4242",
     "cvc": "123",
     "country": "NL",
-    "postcode": "1011 AB"
+    "postcode": "1011 AB",
+    "labels": {
+      "gift": "yes"
+    }
   }
 }

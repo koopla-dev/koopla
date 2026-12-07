@@ -9,10 +9,14 @@ export interface Host {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
   readonly now: () => number;
+  /** Waits ms milliseconds, or less when the signal aborts. */
+  readonly sleep: (ms: number) => Promise<void>;
   /** Aborted with "SIGINT" or "SIGTERM" as its reason. */
   readonly signal: AbortSignal;
   /** Runs a program, such as the package manager (ADR-0014 §7). */
   readonly exec: Exec;
   /** Sends an HTTP request: globalThis.fetch (ADR-0016 §1). */
   readonly fetch: Fetch;
+  /** A fresh random token, such as the github format's stop-commands token. */
+  readonly randomToken: () => string;
 }

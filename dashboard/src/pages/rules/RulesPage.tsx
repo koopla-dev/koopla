@@ -48,7 +48,7 @@ function clean(search: SearchPatch): RulesSearch {
 }
 
 /**
- * Rules (Rules.dc.html, design/specs/dashboard-rules.md, ADR-0023): the
+ * Rules (Rules.dc.html, design/specs/dashboard-rules.md, ADR-0026): the
  * header's numbers, the list of every rule and draft, and the selected
  * rule's detail, where it is edited as a draft.
  */
@@ -81,7 +81,7 @@ export function RulesPage() {
         ? []
         : itemsOf({
             rules: rules.data.rules,
-            states: states.data && statesById(states.data),
+            states: statesById(states.data),
             traffic: traffic.data,
             drafts: drafts.data,
           }),

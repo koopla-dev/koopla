@@ -42,6 +42,9 @@ export function whyFirst(view: AppView): Why {
 
 export const DOCS_URL = "https://koopla.dev/docs";
 
+const panelLink =
+  "focus-ring flex h-field items-center rounded-10 px-14 text-13 text-text-muted no-underline hover:text-text-primary";
+
 /**
  * The selected app (Dashboard.dc.html's right column, spec §2a): its facts,
  * its actions and events, and only the one thing that needs it most.
@@ -120,13 +123,19 @@ export function AppPanel({
       </Link>
       <ManifestNames app={app.app} version={app.current.version} />
       <OneThing view={view} rules={own?.length} now={now} />
-      <div className="mt-auto flex">
-        <Link
-          to="/apps/$id"
-          params={{ id: app.app }}
-          className="focus-ring flex h-field items-center rounded-10 px-14 text-13 text-text-muted no-underline hover:text-text-primary"
-        >
+      {/* Dashboard.dc.html's "Contract details →" (ADR-0023 §9). "Run
+          contract test" stays hidden: it tests a working tree's manifest,
+          which the dashboard doesn't have. */}
+      <div className="mt-auto flex flex-wrap">
+        <Link to="/apps/$id" params={{ id: app.app }} className={panelLink}>
           Open in Apps →
+        </Link>
+        <Link
+          to="/contracts/$app"
+          params={{ app: app.app }}
+          className={panelLink}
+        >
+          Contract details →
         </Link>
       </div>
     </section>
@@ -319,9 +328,8 @@ function OneThing({
 }
 
 /**
- * Dashboard.dc.html's contract box (ADR-0022 §10). Review opens the Audit
- * log for the app, where contract.published lists the changes, until the
- * Contracts page exists (BORG-413).
+ * Dashboard.dc.html's contract box (ADR-0022 §10): Review opens the app on
+ * the Contracts page (ADR-0023 §9).
  */
 function ContractBox({
   app,
@@ -337,8 +345,8 @@ function ContractBox({
       </Title>
       <Text>{contractWords.text(contract)}</Text>
       <Link
-        to="/audit"
-        search={{ app }}
+        to="/contracts/$app"
+        params={{ app }}
         className="focus-ring mt-12 inline-flex h-32 items-center gap-6 rounded-8 bg-status-danger-fill px-12 text-12-5 font-semibold text-text-on-accent no-underline"
       >
         {contractWords.review(contract)}

@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}The hub at http://localhost:7400 doesn't accept this token{/}
+    {d}It may have been revoked. KOOPLA_TOKEN comes from .env.local.{/}
+
+    {w}Try{/}
+    {d}·{/} pair again: {g}npx koopla pair{/}
+
+  {d}E-TOKEN-INVALID · koopla.dev/docs/errors/token-invalid{/}
+
+[exit 1]

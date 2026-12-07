@@ -296,7 +296,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid and webhook_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -517,7 +517,7 @@
           "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
         },
         "on": {
-          "description": "Events whose <app>.<event> is this one exactly (ADR-0023 §5).",
+          "description": "Events whose <app>.<event> is this one exactly (ADR-0026 §5).",
           "type": "string",
           "maxLength": 128,
           "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(_[a-z0-9]+)*\\.[a-z][a-z0-9]*(_[a-z0-9]+)*$"
@@ -607,7 +607,8 @@
         "state",
         "attempts",
         "maxAttempts",
-        "last"
+        "last",
+        "replay"
       ],
       "additionalProperties": false,
       "properties": {
@@ -631,7 +632,7 @@
           "enum": ["pending", "paused", "sending", "delivered", "failed"]
         },
         "attempts": {
-          "description": "How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight.",
+          "description": "How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.",
           "type": "integer",
           "minimum": 0
         },
@@ -660,6 +661,17 @@
           "oneOf": [
             {
               "$ref": "#/$defs/AttemptSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "replay": {
+          "description": "The delivery's latest replay, or null when it was never replayed (ADR-0024 §9).",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DeliveryReplay"
             },
             {
               "type": "null"
@@ -851,6 +863,7 @@
         "attempts",
         "maxAttempts",
         "last",
+        "replay",
         "calls"
       ],
       "additionalProperties": false,
@@ -884,6 +897,9 @@
         },
         "last": {
           "$ref": "#/$defs/DeliverySummary/properties/last"
+        },
+        "replay": {
+          "$ref": "#/$defs/DeliverySummary/properties/replay"
         },
         "input": {
           "description": "The input the rule's map made. Left out when the map failed, and while a paused or released delivery waits to be mapped again (ADR-0022 §6).",
@@ -1141,6 +1157,379 @@
         },
         "gap": {
           "const": true
+        }
+      }
+    },
+    "ReplayAgainst": {
+      "description": "Which rules a replay runs with: original, the revision each call was made by, with its stored input; current, the active rule with the same id, whose map runs again on the event's payload.",
+      "enum": ["original", "current"]
+    },
+    "ReplayID": {
+      "description": "rpl_ and a ULID.",
+      "type": "string",
+      "pattern": "^rpl_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "DeliveryReplay": {
+      "description": "A delivery's latest replay: who started it, when, with which rules, and its attempts before it.",
+      "type": "object",
+      "required": ["id", "at", "actor", "against", "base"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ReplayID"
+        },
+        "at": {
+          "description": "When the replay started.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "actor": {
+          "$ref": "#/$defs/AuditActor"
+        },
+        "against": {
+          "$ref": "#/$defs/ReplayAgainst"
+        },
+        "base": {
+          "description": "The delivery's attempts when it was replayed. Its run's attempts are attempts − base.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ReplaySelection": {
+      "description": "Which failed calls a replay takes. Its parts combine with AND, and only failed deliveries are ever taken. An empty selection takes every failed call.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "description": "Event or call ids: a failed delivery is taken when its event's id or its own call id is one of them.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(evt_[0-9A-HJKMNP-TV-Z]{26}|call_[0-9a-f]{16}([0-9a-f]{16})?)$"
+          }
+        },
+        "app": {
+          "description": "Failed calls whose event came from the app, or that call it.",
+          "$ref": "#/$defs/EventQuery/properties/app"
+        },
+        "rule": {
+          "description": "Failed calls for the rule.",
+          "$ref": "#/$defs/EventQuery/properties/rule"
+        },
+        "q": {
+          "description": "As EventQuery's q, per delivery: an id-shaped q is the event's id or the call's id; any other q is part of <app>.<event>.",
+          "$ref": "#/$defs/EventQuery/properties/q"
+        },
+        "since": {
+          "description": "Failed calls whose event was received at or after this time.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "until": {
+          "description": "Failed calls whose event was received before this time.",
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "ReplayRequest": {
+      "description": "The body of POST /api/v1/replays/plan and POST /api/v1/replays. against has no default.",
+      "type": "object",
+      "required": ["select", "against"],
+      "additionalProperties": false,
+      "properties": {
+        "select": {
+          "$ref": "#/$defs/ReplaySelection"
+        },
+        "against": {
+          "$ref": "#/$defs/ReplayAgainst"
+        }
+      }
+    },
+    "ReplaySkip": {
+      "description": "Why a failed call can't be replayed. The rest of the replay goes ahead.",
+      "type": "object",
+      "required": ["code"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "no_input: its map failed when it ran, so original has nothing to send. rule_not_active: the active set has no rule with its id. rule_not_matching: the active rule listens for another event. map_failed: the active rule's map fails on the payload. changed: it moved after it was read.",
+          "enum": [
+            "no_input",
+            "rule_not_active",
+            "rule_not_matching",
+            "map_failed",
+            "changed"
+          ]
+        },
+        "problems": {
+          "description": "The map's problems, for map_failed.",
+          "$ref": "#/$defs/Problem/properties/problems"
+        }
+      },
+      "if": {
+        "properties": {
+          "code": {
+            "const": "map_failed"
+          }
+        }
+      },
+      "then": {
+        "required": ["problems"]
+      },
+      "else": {
+        "not": {
+          "required": ["problems"]
+        }
+      }
+    },
+    "ReplayItem": {
+      "description": "One failed call a replay takes: what it would run, or why it is skipped.",
+      "type": "object",
+      "required": [
+        "call",
+        "event",
+        "receivedAt",
+        "rule",
+        "app",
+        "action",
+        "ruleSet",
+        "reason",
+        "attempts",
+        "last",
+        "skip"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/DeliverySummary/properties/call"
+        },
+        "event": {
+          "type": "string",
+          "pattern": "^evt_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "receivedAt": {
+          "description": "When its event was received.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "app": {
+          "description": "The app the replay calls: for current, the active rule's.",
+          "type": "string"
+        },
+        "action": {
+          "description": "The action the replay calls.",
+          "type": "string"
+        },
+        "ruleSet": {
+          "description": "The revision the call was made by, and the one the replay runs with. They differ only for current.",
+          "type": "object",
+          "required": ["from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "reason": {
+          "description": "Why the call failed.",
+          "$ref": "#/$defs/DeliverySummary/properties/reason"
+        },
+        "attempts": {
+          "$ref": "#/$defs/DeliverySummary/properties/attempts"
+        },
+        "last": {
+          "description": "The call's newest recorded attempt, or null when none was recorded. Its outcome words why the call failed.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AttemptSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skip": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReplaySkip"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ReplayPlan": {
+      "description": "POST /api/v1/replays/plan: every failed call the selection takes, oldest event first, with what would run. It stores nothing.",
+      "type": "object",
+      "required": ["at", "against", "calls", "missing"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "against": {
+          "$ref": "#/$defs/ReplayAgainst"
+        },
+        "calls": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/ReplayItem"
+          }
+        },
+        "missing": {
+          "description": "The ids of the selection that took no failed call.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReplaySelection/properties/ids/items"
+          }
+        }
+      }
+    },
+    "ReplayProgress": {
+      "description": "How a replay's deliveries stand now. untracked counts those replayed again since, or deleted with their event.",
+      "type": "object",
+      "required": ["pending", "sending", "delivered", "failed", "untracked"],
+      "additionalProperties": false,
+      "properties": {
+        "pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "delivered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "untracked": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ReplayFailure": {
+      "description": "A replayed call that failed again.",
+      "type": "object",
+      "required": ["call", "event", "app", "action", "reason", "last"],
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/DeliverySummary/properties/call"
+        },
+        "event": {
+          "type": "string",
+          "pattern": "^evt_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "app": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/DeliverySummary/properties/reason"
+        },
+        "last": {
+          "description": "Its newest recorded attempt, without the response body; null once the call log has deleted it.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CallAttempt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Replay": {
+      "description": "GET /api/v1/replays/{id}: a replay as it was started, and how its calls stand now.",
+      "type": "object",
+      "required": [
+        "id",
+        "at",
+        "actor",
+        "token",
+        "against",
+        "select",
+        "count",
+        "progress",
+        "failures"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ReplayID"
+        },
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "actor": {
+          "$ref": "#/$defs/AuditActor"
+        },
+        "token": {
+          "$ref": "#/$defs/AuditEntry/properties/token"
+        },
+        "against": {
+          "$ref": "#/$defs/ReplayAgainst"
+        },
+        "select": {
+          "description": "The selection as it was sent.",
+          "$ref": "#/$defs/ReplaySelection"
+        },
+        "count": {
+          "description": "How many calls it replayed.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "progress": {
+          "$ref": "#/$defs/ReplayProgress"
+        },
+        "failures": {
+          "description": "Up to 10 of its calls that failed again, the newest change first.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/ReplayFailure"
+          }
+        }
+      }
+    },
+    "ReplayStarted": {
+      "description": "POST /api/v1/replays: the replay, and every call the start took, skips included. The hub selects again, so these can differ from the plan's.",
+      "type": "object",
+      "required": ["replay", "calls"],
+      "additionalProperties": false,
+      "properties": {
+        "replay": {
+          "$ref": "#/$defs/Replay"
+        },
+        "calls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/ReplayItem"
+          }
         }
       }
     },
@@ -1564,6 +1953,53 @@
         }
       }
     },
+    "ContractComparison": {
+      "description": "GET /api/v1/apps/{app}/compare: two stored versions of an app compared with the active rules that use it now. Pins and pauses don't change it (ADR-0023 §2).",
+      "type": "object",
+      "required": ["app", "from", "to", "revision", "report"],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "from": {
+          "description": "The version compared from: the report's before.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The version compared to: the report's after.",
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision of the active rule set whose rules were compared; 0 when none was applied.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "report": {
+          "$ref": "#/$defs/CompatReport"
+        }
+      }
+    },
+    "ContractComparisonQuery": {
+      "description": "The query of GET /api/v1/apps/{app}/compare, as a JSON object with one member per parameter. Both versions are required; a parameter given twice is an array, which breaks the schema.",
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "A stored version of the app, compared from.",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+        },
+        "to": {
+          "description": "A stored version of the app, compared to.",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+        }
+      }
+    },
     "RulePause": {
       "description": "One reason a rule is paused (ADR-0022 §2). A rule has at most one contract pause per app it uses, and one manual pause.",
       "type": "object",
@@ -1720,7 +2156,7 @@
       }
     },
     "RulePreviewRequest": {
-      "description": "The body of POST /api/v1/rules/preview: a rule document, saved or not, and what to run it against: a recorded event of its on, or a sample built from the event's schema. Exactly one of event and sample (ADR-0023 §4).",
+      "description": "The body of POST /api/v1/rules/preview: a rule document, saved or not, and what to run it against: a recorded event of its on, or a sample built from the event's schema. Exactly one of event and sample (ADR-0026 §4).",
       "type": "object",
       "required": ["rule"],
       "additionalProperties": false,
@@ -1876,7 +2312,7 @@
       }
     },
     "RuleDraftRequest": {
-      "description": "The body of PUT /api/v1/rule-drafts/{rule}: the rule as the operator edited it in the dashboard, the file it exports to, and the active rule it was edited from (ADR-0023 §2).",
+      "description": "The body of PUT /api/v1/rule-drafts/{rule}: the rule as the operator edited it in the dashboard, the file it exports to, and the active rule it was edited from (ADR-0026 §2).",
       "type": "object",
       "required": ["source", "base", "rule"],
       "additionalProperties": false,
@@ -2081,21 +2517,33 @@
       }
     },
     "Token": {
-      "description": "An app's token, as GET /api/v1/tokens lists it. The secret itself is never shown again after pairing: prefix is its kind and first 4 hex characters.",
+      "description": "An app or CI token, as GET /api/v1/tokens lists it. The secret itself is never shown again after it is created: prefix is its kind and first 4 hex characters.",
       "type": "object",
-      "required": ["id", "app", "prefix", "scopes", "createdAt", "lastUsedAt"],
+      "required": [
+        "id",
+        "kind",
+        "app",
+        "prefix",
+        "scopes",
+        "createdAt",
+        "lastUsedAt"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
           "pattern": "^tok_[0-9a-f]{16}$"
         },
+        "kind": {
+          "description": "app acts for its app; ci only checks its app's contract (ADR-0021 §3).",
+          "enum": ["app", "ci"]
+        },
         "app": {
-          "description": "The app the token acts for.",
+          "description": "The app the token acts for, or a CI token checks.",
           "type": "string"
         },
         "prefix": {
-          "description": "The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a.",
+          "description": "The secret's kind prefix and its first 4 hex characters, such as kpl_live_3f9a or kpl_ci_55f1.",
           "type": "string",
           "pattern": "^kpl_[a-z]+_[0-9a-f]{4}$"
         },
@@ -2119,7 +2567,7 @@
       }
     },
     "TokenList": {
-      "description": "GET /api/v1/tokens: the active app tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.",
+      "description": "GET /api/v1/tokens: the active app and CI tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.",
       "type": "object",
       "required": ["tokens"],
       "additionalProperties": false,
@@ -2129,6 +2577,36 @@
           "items": {
             "$ref": "#/$defs/Token"
           }
+        }
+      }
+    },
+    "TokenRequest": {
+      "description": "The request of POST /api/v1/tokens (operator): a new CI token for one app (ADR-0021 §3). kind is required so another kind of token can come through the same route.",
+      "type": "object",
+      "required": ["kind", "app"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "ci"
+        },
+        "app": {
+          "description": "The app whose contract the token checks.",
+          "type": "string"
+        }
+      }
+    },
+    "CreatedToken": {
+      "description": "The 201 of POST /api/v1/tokens: the new CI token. The secret is shown only here.",
+      "type": "object",
+      "required": ["secret", "token"],
+      "additionalProperties": false,
+      "properties": {
+        "secret": {
+          "type": "string",
+          "pattern": "^kpl_ci_[0-9a-f]{64}$"
+        },
+        "token": {
+          "$ref": "#/$defs/Token"
         }
       }
     },
@@ -2397,6 +2875,107 @@
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/CompatFinding"
+          }
+        }
+      }
+    },
+    "ContractCheck": {
+      "description": "The 200 of POST /api/v1/manifests/check: what publishing the manifest in the body would do, without storing anything (ADR-0021 §2).",
+      "type": "object",
+      "required": [
+        "app",
+        "version",
+        "hub",
+        "live",
+        "publish",
+        "nextVersion",
+        "using",
+        "report",
+        "rules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "hub": {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/Hub/properties/name"
+            }
+          }
+        },
+        "live": {
+          "description": "The app's current manifest, or null when the app has none on this hub: then report is empty and using is 0.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ManifestSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "publish": {
+          "description": "What publishing would do with this version: new adds it, unchanged finds it stored with the same contract, conflict finds it stored with another (version_conflict). The contract is compared without transport.",
+          "enum": ["new", "unchanged", "conflict"]
+        },
+        "nextVersion": {
+          "description": "The next major version, when report.breaking is true and the manifest's major isn't above the live one's; otherwise null.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "using": {
+          "description": "How many active rules use the app in their on or call.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "report": {
+          "$ref": "#/$defs/CompatReport"
+        },
+        "rules": {
+          "description": "Every rule some finding names, sorted by id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContractCheckRule"
+          }
+        }
+      }
+    },
+    "ContractCheckRule": {
+      "description": "A rule that a finding of a ContractCheck names: its ends, and only the map entries the findings' fields name, each as written in the rule. A rule used as a whole has an empty map.",
+      "type": "object",
+      "required": ["rule", "on", "call", "map"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "description": "The rule's id.",
+          "type": "string"
+        },
+        "on": {
+          "description": "The event it waits for, as app.event.",
+          "type": "string"
+        },
+        "call": {
+          "description": "The action it calls, as app.action.",
+          "type": "string"
+        },
+        "map": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
           }
         }
       }

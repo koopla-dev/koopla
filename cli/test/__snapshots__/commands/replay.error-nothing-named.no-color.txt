@@ -1,0 +1,11 @@
+--- stdout
+(nothing)
+--- stderr
+error Name the calls to replay
+      why: koopla replay takes event or call ids, or a filter, so it never replays everything by accident.
+      try: one event: npx koopla replay evt_…
+      try: the failed calls to an app: npx koopla replay --app budget
+      try: every failed call: npx koopla replay --all
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

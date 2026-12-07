@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}This app has koopla.yaml, and test checks koopla.json{/}
+    {d}The SDK publishes koopla.json only.{/}
+
+    {w}Try{/}
+    {d}·{/} convert it to koopla.json, then: {g}npx koopla test{/}
+
+  {d}E-MANIFEST-YAML · koopla.dev/docs/errors/manifest-yaml{/}
+
+[exit 1]

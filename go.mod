@@ -28,3 +28,5 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+replace github.com/santhosh-tekuri/jsonschema/v6 => github.com/koopla-dev/jsonschema/v6 v6.0.0-20260628181842-80604bd040ad

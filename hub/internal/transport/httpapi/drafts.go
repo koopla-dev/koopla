@@ -10,10 +10,10 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The routes of ADR-0023 §8: the preview, one rule's revisions, and drafts.
+// The routes of ADR-0026 §8: the preview, one rule's revisions, and drafts.
 
 // maxRuleBody is the largest preview or draft the API reads. A rule is
-// about 1 KiB (ADR-0023 §2).
+// about 1 KiB (ADR-0026 §2).
 const maxRuleBody = 64 << 10
 
 func (a *api) previewRule(w http.ResponseWriter, r *http.Request, who domain.Principal) {

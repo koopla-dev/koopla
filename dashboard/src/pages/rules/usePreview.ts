@@ -1,4 +1,4 @@
-// The preview behind SAMPLE, TYPE and Test run (ADR-0023 §4, spec §5): which
+// The preview behind SAMPLE, TYPE and Test run (ADR-0026 §4, spec §5): which
 // event or sample it runs against, and the query.
 import type { EventSummary, RulePreview, RuleSample } from "@koopla/spec/types";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ export type Choice =
   | { kind: "event"; id: string }
   | { kind: "sample"; sample: RuleSample };
 
-/** The picker's default looks this far back (ADR-0023 §5). */
+/** The picker's default looks this far back (ADR-0026 §5). */
 const WEEK = 7 * 24 * 60 * 60_000;
 
 /** rule.schema.json's on: <app>.<event>. */

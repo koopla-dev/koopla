@@ -75,7 +75,7 @@ const TABS: readonly { tab: RuleTab | undefined; label: string }[] = [
   { tab: "history", label: "History" },
 ];
 
-/** The preview waits this long after typing stops (ADR-0023 §4). */
+/** The preview waits this long after typing stops (ADR-0026 §4). */
 const PREVIEW_DELAY_MS = 300;
 /** The problem count is announced this long after typing stops (§12). */
 const COUNT_DELAY_MS = 1_000;
@@ -263,7 +263,7 @@ function RuleDetail({
   const source =
     form?.source ?? (showsDraft ? draft?.source : active?.source) ?? "";
 
-  // The apps' current versions, which the preview's key holds (ADR-0023 §4).
+  // The apps' current versions, which the preview's key holds (ADR-0026 §4).
   const current = new Map(apps?.map((a) => [a.app, a.current.version]));
   const on = typeof def["on"] === "string" ? def["on"] : "";
   const call = typeof def["call"] === "string" ? def["call"] : "";

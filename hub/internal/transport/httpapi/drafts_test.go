@@ -11,7 +11,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The routes and problems of ADR-0023 §8. Requests act as the operator, on
+// The routes and problems of ADR-0026 §8. Requests act as the operator, on
 // a hub with the shop.json and invoicer.json fixtures.
 
 // misspelledRule is quickstartRule with billTo misspelled, as the

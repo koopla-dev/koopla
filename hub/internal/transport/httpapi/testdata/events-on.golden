@@ -21,7 +21,8 @@ Content-Type: application/json
           "attempts": 0,
           "maxAttempts": 5,
           "dueAt": "2026-12-06T15:23:15.091Z",
-          "last": null
+          "last": null,
+          "replay": null
         }
       ]
     }

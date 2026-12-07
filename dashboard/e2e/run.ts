@@ -8,12 +8,15 @@
 //   SKIP_BUILD=1 pnpm --filter @koopla/dashboard e2e
 //   ONLY=events pnpm --filter @koopla/dashboard e2e
 //   ONLY=audit pnpm --filter @koopla/dashboard e2e
+//   ONLY=contracts pnpm --filter @koopla/dashboard e2e
 //   ONLY=rules pnpm --filter @koopla/dashboard e2e
 //
 // Events, the Overview event panels, the smoothness check and the Audit page
 // run on a fake hub (e2e/fake-hub.ts) that serves the dashboard's build;
-// ONLY=events and ONLY=audit run just those, with no hub binary. ONLY=rules
-// runs the Rules page on the real hub, whose preview and drafts it tests.
+// ONLY=events and ONLY=audit run just those, with no hub binary.
+// ONLY=contracts runs the Contracts page on its own hub, seeded through the
+// API from e2e/contracts-fixtures.ts. ONLY=rules runs the Rules page on the
+// real hub, whose preview and drafts it tests, and on a seeded board.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -37,8 +40,13 @@ import {
   type Route,
 } from "playwright-core";
 import { isDeepStrictEqual } from "node:util";
+import type {
+  DeliveryDetail,
+  DeliverySummary,
+  RuleSet,
+} from "@koopla/spec/types";
 import { parse as parseYaml } from "yaml";
-import { FakeHub } from "./fake-hub.ts";
+import { FakeHub, noReplays } from "./fake-hub.ts";
 import {
   boardEvents,
   brokenContract,
@@ -56,10 +64,18 @@ import {
 import { LIMITS, smoothness, verdict } from "./smoothness.ts";
 import { FakeRules, noRules, rulesBoard } from "./rules-fixtures.ts";
 import {
+  AFTER_RULES,
+  BEFORE_RULES,
+  LONG_APP as LONG_CONTRACT_APP,
+  RULES as CONTRACT_RULES,
+} from "./contracts-fixtures.ts";
+import {
+  auditReplays,
   boardAudit,
   emptyAudit,
   LONG_AUDIT_APP,
   longAudit,
+  replayAudit,
   WEBHOOK_OFF,
   webhooks,
   type AuditFixture,
@@ -575,6 +591,193 @@ async function settings(
     note(`  Tab → ${await focused(page)}`);
   }
   return violations;
+}
+
+/**
+ * Create CI token (BORG-482 spec §7): the panel choosing an app, the secret
+ * shown once, the CI token's row and its confirmation row next to the
+ * artboard, the panel at 375px, axe on each, and the issue's "Done when":
+ * koopla test passes with the dashboard's token and is refused once it is
+ * revoked. Returns the number of axe violations and failed checks.
+ */
+async function ciToken(
+  page: Page,
+  context: BrowserContext,
+  hub: Hub,
+  theme: string,
+  manifest: unknown,
+): Promise<number> {
+  note(`\n### Settings, Create CI token, ${theme}`);
+  let bad = 0;
+  const table = page.getByRole("table", { name: "App tokens" });
+  const panel = page.getByRole("region", { name: /CI token/ });
+  const artboard = join(root, "design/artboards/dashboard/settings.png");
+  const app = "invoicer";
+
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto(`${hub.base}/settings/pairing`);
+  await table.getByText(app).first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.getByRole("button", { name: "Create CI token" }).click();
+  await panel.waitFor();
+  await page.waitForTimeout(400);
+  note(`  opened, focus ${await focused(page)}`);
+  await shot(page, `settings-ci-choose-${theme}`);
+  bad += await axe(page, `settings CI token choosing ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-choose-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, choosing an app`,
+      join(out, `settings-ci-choose-${theme}.png`),
+    ],
+    ["Artboard (dark only; no panel on the board)", artboard],
+  );
+
+  await panel.getByRole("button", { name: "Create token" }).click();
+  note(
+    `  Create token with no app: "${(await panel.getByRole("alert").first().textContent()) ?? ""}", focus ${await focused(page)}`,
+  );
+  await panel.getByRole("combobox", { name: "App" }).selectOption(app);
+  await panel.getByRole("button", { name: "Create token" }).click();
+  const secretBox = panel.locator("code").first();
+  await panel.getByRole("button", { name: "Copy secret" }).waitFor();
+  const secret = (await secretBox.textContent()) ?? "";
+  const prefix = secret.slice(0, "kpl_ci_".length + 4);
+  note(
+    `  created: ${/^kpl_ci_[0-9a-f]{64}$/.test(secret) ? "kpl_ci_ and 64 hex characters" : "✗ unexpected secret"}, focus ${await focused(page)}`,
+  );
+  if (!/^kpl_ci_[0-9a-f]{64}$/.test(secret)) bad++;
+  await page.keyboard.press("Escape");
+  const kept = await secretBox.isVisible();
+  if (!kept) bad++;
+  note(`  Esc while the secret shows: ${kept ? "still shown" : "✗ closed"}`);
+  await shot(page, `settings-ci-created-${theme}`);
+  bad += await axe(page, `settings CI token created ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-created-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, the secret shown once`,
+      join(out, `settings-ci-created-${theme}.png`),
+    ],
+    ["Artboard (dark only; no panel on the board)", artboard],
+  );
+  const stored = await page.evaluate(
+    (s) =>
+      [localStorage, sessionStorage].some((store) =>
+        Object.keys(store).some((k) => (store.getItem(k) ?? "").includes(s)),
+      ) || location.href.includes(s),
+    secret,
+  );
+  if (stored) bad++;
+  note(`  secret in storage or the URL: ${stored ? "✗ yes" : "no"}`);
+
+  note("\n#### Done when: koopla test in CI works with it");
+  const dir = mkdtempSync(join(tmpdir(), "koopla-ci-"));
+  writeFileSync(join(dir, "koopla.json"), JSON.stringify(manifest, null, 2));
+  const koopla = (token: string) =>
+    spawnSync(process.execPath, [join(root, "cli/dist/main.js"), "test"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        KOOPLA_HUB: hub.base,
+        KOOPLA_TOKEN: token,
+        NO_COLOR: "1",
+      },
+    });
+  const passed = koopla(secret);
+  note(
+    `  koopla test with the dashboard's CI token: exit ${String(passed.status)}${passed.status === 0 ? "" : ` ✗\n${passed.stdout}${passed.stderr}`}`,
+  );
+  if (passed.status !== 0) bad++;
+  const other = await hub.api("GET", "/api/v1/tokens", undefined, secret);
+  note(
+    `  the CI token on GET /api/v1/tokens: ${String(other.status)}${other.status === 403 ? "" : " ✗"}`,
+  );
+  if (other.status !== 403) bad++;
+
+  await panel.getByRole("button", { name: "Done" }).click();
+  note(`  Done, focus ${await focused(page)}`);
+  const row = table.getByRole("row").filter({ hasText: `${prefix}…` });
+  await row.waitFor();
+  await row.scrollIntoViewIfNeeded();
+  await shot(page, `settings-ci-row-${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-row-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, the CI token under ${app}`,
+      join(out, `settings-ci-row-${theme}.png`),
+    ],
+    ["Artboard (dark only)", artboard],
+  );
+  await row
+    .getByRole("button", { name: `Revoke CI token for ${app} (${prefix}…)` })
+    .click();
+  await page.getByRole("button", { name: "Cancel" }).waitFor();
+  await shot(page, `settings-ci-confirm-${theme}`);
+  bad += await axe(page, `settings CI token confirmation row ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-confirm-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, revoking a CI token`,
+      join(out, `settings-ci-confirm-${theme}.png`),
+    ],
+    ["Artboard (dark only)", artboard],
+  );
+  await page.getByRole("button", { name: "Revoke token", exact: true }).click();
+  await row.getByText("Revoked just now").waitFor();
+  note(
+    `  revoked, the live region says "${(await page.getByRole("status").last().textContent()) ?? ""}"`,
+  );
+  const refused = koopla(secret);
+  note(
+    `  koopla test with it after the revoke: exit ${String(refused.status)}${refused.status === 1 ? "" : " ✗"}`,
+  );
+  if (refused.status !== 1) bad++;
+  rmSync(dir, { recursive: true, force: true });
+
+  note("\n#### 375px wide");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${hub.base}/settings/pairing`);
+  await table.getByText(app).first().waitFor();
+  await page.getByRole("button", { name: "Create CI token" }).click();
+  await panel.waitFor();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.fonts.ready);
+  await panel.screenshot({
+    path: join(out, `settings-ci-375-choose-${theme}.png`),
+  });
+  note(`  screenshot settings-ci-375-choose-${theme}.png`);
+  bad += await axe(page, `settings CI token 375px ${theme}`);
+  await panel.getByRole("combobox", { name: "App" }).selectOption(app);
+  await panel.getByRole("button", { name: "Create token" }).click();
+  await panel.getByRole("button", { name: "Copy secret" }).waitFor();
+  await panel.screenshot({
+    path: join(out, `settings-ci-375-created-${theme}.png`),
+  });
+  note(`  screenshot settings-ci-375-created-${theme}.png`);
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    const scroll = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    if (scroll > width) bad++;
+    note(
+      `  reflow at ${String(width)}px: page is ${String(scroll)}px wide${scroll > width ? " ✗" : ""}`,
+    );
+  }
+  // Leave the hub as it was for the next theme.
+  const left = (await (await hub.api("GET", "/api/v1/tokens")).json()) as {
+    tokens: { id: string; kind: string }[];
+  };
+  for (const t of left.tokens.filter((t) => t.kind === "ci"))
+    await hub.api("DELETE", `/api/v1/tokens/${t.id}`);
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  return bad;
 }
 
 /** One element's screenshot, for the pairing panel's states. */
@@ -1243,6 +1446,9 @@ async function eventsPages(browser: Browser): Promise<number> {
         note(`  URL ${page.url().replace(fake.base, "")}`);
       }
 
+      bad += await replayShots(page, context, fake, board, now, theme);
+      reset();
+
       note("\n### Overview panels");
       await at("/", "overview-event-stream-all", true);
       await sideBySide(
@@ -1357,6 +1563,433 @@ async function eventsPages(browser: Browser): Promise<number> {
   return bad;
 }
 
+/** A detail's delivery without its bodies: the list's row of it. */
+function summaryOf(d: DeliveryDetail): DeliverySummary {
+  const s: Partial<DeliveryDetail> = { ...d };
+  delete s.input;
+  delete s.problems;
+  delete s.calls;
+  return s as DeliverySummary;
+}
+
+/** A delivery whose rule's map failed: nothing was sent. */
+function mapFailed(d: DeliveryDetail): DeliveryDetail {
+  const out: DeliveryDetail = {
+    ...d,
+    reason: "mapping_error",
+    attempts: 0,
+    last: null,
+    calls: [],
+    problems: [
+      { code: "type", at: "/map/amount", message: "amount must be a number" },
+    ],
+  };
+  delete out.input;
+  return out;
+}
+
+/** A rule id of 63 characters (spec §12.9). */
+const LONG_RULE = `invoice-to-budget-for-the-quarterly-planning-offsite-${"x".repeat(10)}`;
+
+/**
+ * Replay on the Events page and the Overview's Event stream, on the fake
+ * hub (BORG-405 spec §12.11): every state beside events.png and
+ * overview.png, axe on each, and the keyboard log in the dark theme.
+ */
+async function replayShots(
+  page: Page,
+  context: BrowserContext,
+  fake: FakeHub,
+  board: ReturnType<typeof boardEvents>,
+  now: number,
+  theme: (typeof themes)[number],
+): Promise<number> {
+  let bad = 0;
+  const failedId = board.ids.failed;
+  const first = board.events.find((e) => e.id === failedId)?.deliveries[0];
+  if (first === undefined) throw new Error("the board has no failed call");
+  const { call, rule } = first;
+  const active = eightApps(now).rules;
+  /** Revision 3, with the failed call's rule as it was before its fix. */
+  const before: RuleSet = {
+    ...active,
+    revision: 3,
+    rules: active.rules.map((r) =>
+      r.rule === rule ? { ...r, digest: `sha256:${"0".repeat(64)}` } : r,
+    ),
+  };
+  /** The board again, with the failed call edited. */
+  const fresh = (edit?: (d: DeliveryDetail) => DeliveryDetail) => {
+    fake.apps = eightApps(now);
+    fake.replay = noReplays();
+    fake.answers = { list: "fixture", detail: "fixture", stats: "fixture" };
+    const events = structuredClone(board);
+    const detail = events.details[failedId];
+    if (edit && detail) {
+      const deliveries = detail.deliveries.map((d) =>
+        d.call === call ? edit(d) : d,
+      );
+      events.details[failedId] = { ...detail, deliveries };
+      events.events = events.events.map((e) =>
+        e.id === failedId ? { ...e, deliveries: deliveries.map(summaryOf) } : e,
+      );
+    }
+    fake.events = events;
+  };
+  const detailPath = `/events?event=${failedId}`;
+  const name = (n: string) => `events-replay-${n}-${theme}`;
+  const snap = async (n: string) => {
+    await page.waitForTimeout(300);
+    await shot(page, name(n));
+    bad += await axe(page, `replay ${n} ${theme}`);
+  };
+  const open = async (path = detailPath) => {
+    await visit(page, `${fake.base}${path}`);
+  };
+  const button = (n: string | RegExp) =>
+    page.getByRole("button", { name: n, exact: typeof n === "string" });
+  const said = async () =>
+    (await page.locator('[role="status"].sr-only').allTextContents())
+      .filter((t) => t !== "")
+      .join(" | ");
+
+  note("\n### Replay in the detail (§12.3, §12.4)");
+  fresh();
+  await open();
+  await button("Replay now").waitFor();
+  await snap("board");
+  fresh();
+  fake.replay.revisions[3] = before;
+  await open();
+  await page.getByRole("radio", { name: "As it ran" }).waitFor();
+  await snap("run-with-as-it-ran");
+  await page.getByText("Current rule", { exact: true }).click();
+  await snap("run-with-current");
+
+  fresh(mapFailed);
+  await open();
+  await page.getByText(/hasn't changed since, so a replay/).waitFor();
+  await snap("map-unchanged");
+  fresh(mapFailed);
+  fake.apps = {
+    ...fake.apps,
+    rules: { ...active, rules: active.rules.filter((r) => r.rule !== rule) },
+  };
+  await open();
+  await page.getByText(/isn't active any more, so there's nothing/).waitFor();
+  await snap("map-inactive");
+  fresh(mapFailed);
+  fake.replay.revisions[3] = before;
+  await open();
+  await button("Replay with the current rule").waitFor();
+  await snap("map-changed");
+
+  fresh();
+  fake.replay.start = "loading";
+  await open();
+  await button("Replay now").click();
+  await page.getByText("Replaying…").first().waitFor();
+  await snap("sending");
+
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  note(`  after Replay now, the announcer says "${await said()}"`);
+  await snap("started");
+
+  for (const code of [
+    "no_input",
+    "rule_not_active",
+    "rule_not_matching",
+    "map_failed",
+    "changed",
+  ] as const) {
+    fresh();
+    fake.replay.skips[call] = {
+      code,
+      ...(code === "map_failed" && {
+        problems: [
+          {
+            code: "type",
+            at: "/map/total",
+            message: "total must be a number",
+          },
+        ],
+      }),
+    };
+    await open();
+    await button("Replay now").click();
+    await page
+      .getByText(/wasn't replayed:/)
+      .first()
+      .waitFor();
+    await snap(`skip-${code}`);
+  }
+
+  fresh();
+  fake.replay.start = {
+    status: 409,
+    code: "nothing_to_replay",
+    title: "Nothing to replay.",
+  };
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Nothing to replay: its calls were/).waitFor();
+  await snap("nothing");
+  fresh();
+  fake.replay.start = {
+    status: 409,
+    code: "rules_changed",
+    title: "The rules changed.",
+  };
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^The rules changed while this started/).waitFor();
+  await snap("rules-changed");
+  fresh();
+  fake.replay.start = {
+    status: 503,
+    code: "unavailable",
+    title: "The store is not answering.",
+  };
+  await open();
+  await button("Replay now").click();
+  await page.getByText("Couldn't start the replay.").waitFor();
+  await snap("error");
+
+  note("\n### The timeline after a replay (§12.4)");
+  fresh();
+  fake.apps = {
+    ...fake.apps,
+    apps: fake.apps.apps.map((a) =>
+      a.app === "budget"
+        ? {
+            ...a,
+            presence: {
+              status: "offline" as const,
+              lastSeenAt: new Date(now - 4 * 60_000).toISOString(),
+            },
+          }
+        : a,
+    ),
+  };
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/queued · started by you/).waitFor();
+  await snap("queued");
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  await snap("replaying");
+  fake.settle(call, "retrying");
+  await page
+    .getByText(/retry 2 of 5/)
+    .first()
+    .waitFor();
+  await snap("retrying");
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  fake.settle(call, "sending");
+  await page.getByText("sending · attempt 1 of 5").waitFor();
+  fake.settle(call, "delivered");
+  await page.getByText("Replayed by you", { exact: true }).waitFor();
+  await page.getByText("✓ 200 OK in 64 ms", { exact: true }).waitFor();
+  await snap("delivered");
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  fake.settle(call, "failed");
+  await page.getByText("Replay failed", { exact: true }).waitFor();
+  note(`  after it failed again, the announcer says "${await said()}"`);
+  await snap("failed-again");
+
+  fresh();
+  fake.replay.revisions[3] = before;
+  await open();
+  await page.getByText("Current rule", { exact: true }).click();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  fake.settle(call, "delivered");
+  await page.getByText(/^Mapped again by revision/).waitFor();
+  await page.getByText(/^Mapped again by revision/).scrollIntoViewIfNeeded();
+  await snap("input-sent-current");
+  await page
+    .getByText(/^Replayed by you at .* · with the current rule$/)
+    .scrollIntoViewIfNeeded();
+  await snap("attempts-divider");
+
+  fresh((d) => ({ ...d, rule: LONG_RULE }));
+  fake.replay.skips[call] = { code: "rule_not_matching" };
+  await open();
+  await button("Replay now").click();
+  await page
+    .getByText(/wasn't replayed:/)
+    .first()
+    .waitFor();
+  await snap("long-rule");
+
+  note("\n### The batch (§12.6)");
+  fresh();
+  fake.replay.revisions[3] = before;
+  fake.replay.skips[call] = { code: "rule_not_active" };
+  await open("/events?status=failed");
+  await button("Replay failed calls…").waitFor();
+  await snap("bar");
+  await button("Replay failed calls…").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  await snap("dialog");
+  await dialog.getByText("Current rules", { exact: true }).click();
+  await page.waitForTimeout(300);
+  await snap("dialog-current");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  fake.replay.skips = {};
+  fake.replay.plan = {
+    status: 422,
+    code: "replay_too_large",
+    title: "Too many calls to replay.",
+  };
+  await button("Replay failed calls…").click();
+  await page.getByText(/^More than 1,000 failed calls match\./).waitFor();
+  await snap("too-large");
+  fresh();
+  await open("/events?status=failed");
+  await button("Replay failed calls…").click();
+  await page.getByRole("dialog").waitFor();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Replay \d+ calls?$/ })
+    .click();
+  await page.getByText(/^Replaying \d+ calls?/).waitFor();
+  await snap("progress-running");
+  const replayed = fake.events.events.flatMap((e) =>
+    e.deliveries.filter((d) => d.replay !== null).map((d) => d.call),
+  );
+  replayed.forEach((c, i) => {
+    fake.settle(c, i === 0 ? "failed" : "delivered");
+  });
+  await page
+    .getByText(/^Replayed \d+ calls?/)
+    .first()
+    .waitFor({ timeout: 10_000 });
+  note(`  after the batch settled, the announcer says "${await said()}"`);
+  await snap("progress-settled");
+
+  note("\n### The Overview's Event stream (§12.7)");
+  const stream = page.getByRole("region", { name: "Event stream" });
+  const replayLine = stream.getByRole("button", {
+    name: /^Replay invoicer\.invoice\.created to budget\.add_row$/,
+  });
+  const overview = async (n: string) => {
+    await page.waitForTimeout(300);
+    await shot(page, `overview-replay-${n}-${theme}`, "full");
+    bad += await axe(page, `overview replay ${n} ${theme}`);
+  };
+  fresh();
+  await open("/");
+  await replayLine.first().waitFor();
+  await overview("button");
+  await sideBySide(
+    context,
+    `overview-replay-vs-artboard-${theme}`,
+    [`Build, ${theme}`, join(out, `overview-replay-button-${theme}.png`)],
+    [
+      "Artboard (dark only)",
+      join(root, "design/artboards/dashboard/overview.png"),
+    ],
+  );
+  fake.replay.start = "loading";
+  await replayLine.first().click();
+  await stream.getByText("Replaying…").waitFor();
+  await overview("sending");
+  fresh();
+  fake.replay.start = {
+    status: 503,
+    code: "unavailable",
+    title: "The store is not answering.",
+  };
+  await open("/");
+  await replayLine.first().click();
+  await stream.getByRole("button", { name: /^Retry: Replay / }).waitFor();
+  note(`  after a failed Replay, the announcer says "${await said()}"`);
+  await overview("retry");
+  fresh();
+  await open("/");
+  await stream.getByRole("button", { name: "Problems" }).click();
+  await replayLine.first().waitFor();
+  await replayLine.first().click();
+  await page.waitForTimeout(300);
+  note(
+    `  after the line's Replay: focus ${await focused(page)}; the announcer says "${await said()}"`,
+  );
+  const target = fake.events.events
+    .flatMap((e) => e.deliveries)
+    .find((d) => d.replay !== null);
+  if (target) fake.settle(target.call, "delivered");
+  await stream.getByText("✓ replayed", { exact: true }).first().waitFor();
+  await overview("replayed-problems");
+
+  if (theme === "dark") {
+    note("\n### Keyboard: replay (§12.8)");
+    const step = async (what: string) => {
+      await page.waitForTimeout(300);
+      const words = await said();
+      note(
+        `  ${what} → focus ${await focused(page)}${words === "" ? "" : `; the announcer says "${words}"`}`,
+      );
+    };
+    fresh();
+    fake.replay.revisions[3] = before;
+    await open("/events");
+    const failedOption = page
+      .getByRole("listbox", { name: "Events" })
+      .getByRole("option", { name: /invoicer\.invoice\.created/ })
+      .first();
+    await failedOption.click();
+    await step("select the failed event");
+    await page.getByRole("radio", { name: "As it ran" }).focus();
+    await step("Run with");
+    await page.keyboard.press("ArrowRight");
+    await step("→");
+    await page.keyboard.press("Tab");
+    await step("Tab");
+    await page.keyboard.press("Enter");
+    await page.getByText(/^Replay started by you at/).waitFor();
+    await step("Enter");
+    fresh();
+    await open("/events");
+    await page
+      .getByRole("group", { name: "Status" })
+      .getByRole("button", { name: "Failed" })
+      .focus();
+    await step("the Failed chip");
+    await page.keyboard.press("Enter");
+    await step("Enter");
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      if ((await focused(page)).includes("Replay failed calls…")) break;
+    }
+    await step("Tab to the bar");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").waitFor();
+    await step("Enter");
+    await page.keyboard.press("Tab");
+    await step("Tab");
+    await page.keyboard.press("Tab");
+    await step("Tab");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    await step("Enter on Cancel");
+    note(`  requests: ${fake.replay.sent.join("; ")}`);
+  }
+  return bad;
+}
+
 /**
  * The Audit page on the fake hub (BORG-411 spec §13): the board beside
  * audit-log.png, each action with Details open, the filter row, every §8
@@ -1369,6 +2002,7 @@ async function auditPages(browser: Browser): Promise<number> {
   const board = boardAudit(now);
   const hooks = webhooks(now);
   const fake = new FakeHub(eightApps(now), noEvents(now));
+  fake.replay.replays = auditReplays(now);
   await fake.start();
   const serveAudit = (fixture: AuditFixture, webhook = WEBHOOK_OFF) => {
     // A copy, so a PUT in one step doesn't leak into the next.
@@ -1442,6 +2076,44 @@ async function auditPages(browser: Browser): Promise<number> {
         await check(`audit-entry-${String(e.seq)} ${e.action}`);
         await row.getByRole("button", { name: "Hide details" }).click();
       }
+
+      note("\n### replay.started and its result (§3.14)");
+      serveAudit(replayAudit(now));
+      await open("/audit", "replayed");
+      const replayRows = page
+        .getByRole("listitem")
+        .filter({ hasText: /Operator replayed/ });
+      const replayNames = [
+        "failed-again",
+        "delivered",
+        "three-actions-current-mixed",
+        "running",
+      ];
+      for (const [i, n] of replayNames.entries()) {
+        const row = replayRows.nth(i);
+        await row.getByRole("button", { name: "Details" }).click();
+        await row
+          .getByText(/delivered|failed again|running/)
+          .first()
+          .waitFor();
+        await shotOf(row, `audit-replay-${n}-${theme}`);
+        await check(`audit-replay-${n}`);
+        await row.getByRole("button", { name: "Hide details" }).click();
+      }
+      for (const [read, n, text] of [
+        ["loading", "loading", "checking…"],
+        ["error", "couldnt-load", "couldn't load"],
+      ] as const) {
+        fake.replay.read = read;
+        await open("/audit", "replayed");
+        const row = replayRows.first();
+        await row.getByRole("button", { name: "Details" }).click();
+        await row.getByText(text).waitFor({ timeout: 5_000 });
+        await shotOf(row, `audit-replay-${n}-${theme}`);
+        await check(`audit-replay-${n}`);
+      }
+      fake.replay.read = "fixture";
+      serveAudit(board);
 
       note("\n### Filters from the URL");
       await at(
@@ -1583,10 +2255,300 @@ async function auditPages(browser: Browser): Promise<number> {
   return bad;
 }
 
+/** The Contracts page's screenshots are 1440×980 (contracts spec §13). */
+const CONTRACTS_HEIGHT = 980;
+
+/**
+ * The Contracts page on a real hub seeded through the API (ADR-0023 §11):
+ * the screenshots, axe and the keyboard log of contracts spec §13. Only
+ * the one failed pin, the loading and failure states, and an empty hub are
+ * answered by page.route, as nothing else makes them.
+ */
+async function contractsPages(browser: Browser): Promise<number> {
+  let bad = 0;
+  const dir = mkdtempSync(join(tmpdir(), "koopla-contracts-"));
+  const hub = new Hub(await freePort(), join(dir, "hub.db"));
+  await hub.start();
+  const send = async (method: string, path: string, body?: unknown) => {
+    const res = await hub.api(method, path, body);
+    if (res.status >= 300)
+      throw new Error(
+        `${method} ${path}: ${String(res.status)} ${await res.text()}`,
+      );
+  };
+  try {
+    for (const m of BEFORE_RULES) await send("POST", "/api/v1/manifests", m);
+    await send("PUT", "/api/v1/rules", {
+      commit: "main@4f2a91c",
+      rules: CONTRACT_RULES,
+    });
+    for (const m of AFTER_RULES) await send("POST", "/api/v1/manifests", m);
+
+    for (const theme of themes) {
+      note(`\n## Contracts, ${theme}`);
+      const { context, page } = await signedIn(browser, hub, theme);
+      await page.setViewportSize({ width: WIDTH, height: CONTRACTS_HEIGHT });
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const ready = async (path: string) => {
+        await visit(page, `${hub.base}${path}`);
+        await page
+          .locator('[aria-busy="true"]')
+          .first()
+          .waitFor({ state: "detached", timeout: 5_000 })
+          .catch(() => undefined);
+        await page.waitForTimeout(200);
+      };
+      const at = async (name: string) => {
+        // Let colour transitions (200 ms) finish before measuring.
+        await page.waitForTimeout(300);
+        await shot(page, `${name}-${theme}`);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const diff = (name: string | RegExp) => page.getByRole("table", { name });
+
+      note("\n### The board: Budget, add_row, v3.0.2 → v3.1.0");
+      await ready("/contracts/budget");
+      await diff("add_row input, v3.0.2 compared with v3.1.0").waitFor();
+      await at("contracts-board");
+      await sideBySide(
+        context,
+        `contracts-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `contracts-board-${theme}.png`)],
+        [
+          "Artboard (dark only)",
+          join(root, "design/artboards/dashboard/contracts.png"),
+        ],
+      );
+
+      note("\n### Pinned to v3.0.2, then undone");
+      await page.getByRole("button", { name: "Pin rules to v3.0.2" }).click();
+      const undo = page.getByRole("button", {
+        name: "✓ Pinned to v3.0.2 · undo",
+      });
+      await undo.waitFor();
+      await page.getByText("pinned to v3.0.2 · running").first().waitFor();
+      await at("contracts-pinned");
+      await undo.click();
+      await page.getByRole("button", { name: "Pin rules to v3.0.2" }).waitFor();
+
+      note("\n### Compared with v2.9.0");
+      await ready("/contracts/budget?from=2.9.0");
+      await diff("add_row input, v2.9.0 compared with v3.1.0").waitFor();
+      await at("contracts-from-2.9.0");
+
+      note("\n### The manifest");
+      await page.getByRole("button", { name: "Open manifest →" }).click();
+      await page
+        .getByRole("dialog")
+        .getByText(/"add_row"/)
+        .waitFor();
+      await at("contracts-manifest");
+      await page.keyboard.press("Escape");
+
+      note("\n### ledger: 40 changes");
+      await ready("/contracts/ledger");
+      await diff(/compared with v2\.0\.0$/).waitFor();
+      await at("contracts-ledger");
+      await page.getByRole("tab", { name: /^post_entry/ }).click();
+      await diff("post_entry input, v1.0.0 compared with v2.0.0").waitFor();
+      await shotOf(
+        diff("post_entry input, v1.0.0 compared with v2.0.0"),
+        `contracts-ledger-folds-${theme}`,
+      );
+      await page.getByRole("button", { name: "Breaking only" }).click();
+      await page.getByText(/^Showing 12 breaking changes/).waitFor();
+      await at("contracts-ledger-breaking-only");
+      await page.getByRole("button", { name: "Breaking only" }).click();
+      await page.getByRole("button", { name: /^\d+ safe changes$/ }).click();
+      await at("contracts-ledger-safe-open");
+
+      note("\n### One of three pins fails with rule_incompatible");
+      await page.route(
+        "**/api/v1/rules/invoice-to-ledger/pins/ledger",
+        (route) =>
+          route.fulfill({
+            status: 422,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://koopla.dev/docs/errors/rule-incompatible",
+              title: "The rule doesn't fit that version",
+              status: 422,
+              code: "rule_incompatible",
+              problems: [
+                {
+                  code: "type_mismatch",
+                  at: "/map/f1",
+                  message:
+                    "close_period's f1 takes a number; $.amount gives a string",
+                },
+              ],
+            }),
+          }),
+      );
+      await page.getByRole("button", { name: "Pin rules to v1.0.0" }).click();
+      await page
+        .getByRole("button", { name: "✓ Pinned 2 of 3 rules to v1.0.0 · undo" })
+        .waitFor();
+      await page
+        .getByRole("link", { name: "Open the rule →" })
+        .scrollIntoViewIfNeeded();
+      await at("contracts-pin-partial");
+      await page
+        .getByRole("button", { name: "✓ Pinned 2 of 3 rules to v1.0.0 · undo" })
+        .click();
+      await page.getByRole("button", { name: /^Pin .*v1\.0\.0$/ }).waitFor();
+      await page.unroute("**/api/v1/rules/invoice-to-ledger/pins/ledger");
+
+      note("\n### The other statuses");
+      await ready("/contracts/shop");
+      await at("contracts-breaking-nothing-paused");
+      await ready("/contracts/invoicer");
+      await at("contracts-passing-safe");
+      await page.getByRole("button", { name: /^Show \d+ unchanged$/ }).click();
+      await page.getByRole("tab", { name: /^void_invoice/ }).click();
+      await at("contracts-unchanged-group");
+      await ready("/contracts/notes");
+      await at("contracts-first");
+      await ready(`/contracts/${LONG_CONTRACT_APP}`);
+      await at("contracts-long-id-and-version");
+      await ready("/contracts/warehouse");
+      await page
+        .getByText(/inlining/i)
+        .first()
+        .waitFor({ timeout: 5_000 })
+        .catch(() => undefined);
+      await at("contracts-past-budget");
+      await ready("/contracts/old-crm");
+      await at("contracts-not-found");
+
+      note("\n### Loading, no apps, apps failed, comparison failed");
+      await page.route("**/api/v1/apps", () => undefined);
+      await page.goto(`${hub.base}/contracts/budget`);
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      await page.waitForTimeout(500);
+      await at("contracts-loading");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps", (route) =>
+        route.fulfill({ json: { apps: [] } }),
+      );
+      await ready("/contracts");
+      await at("contracts-no-apps");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps", (route) =>
+        route.fulfill(problem(503, "The hub is starting.")),
+      );
+      await page.goto(`${hub.base}/contracts`);
+      await page
+        .getByRole("heading", { name: "Couldn't load contracts." })
+        .waitFor({ timeout: 10_000 });
+      await at("contracts-apps-failed");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps/budget/compare?*", (route) =>
+        route.fulfill(problem(503, "The hub is starting.")),
+      );
+      await page.goto(`${hub.base}/contracts/budget`);
+      await page
+        .getByText("Couldn't compare v3.0.2 with v3.1.0.")
+        .waitFor({ timeout: 10_000 });
+      await at("contracts-comparison-failed");
+      await page.unroute("**/api/v1/apps/budget/compare?*");
+
+      note("\n### At 760 px");
+      await page.setViewportSize({ width: 760, height: CONTRACTS_HEIGHT });
+      await ready("/contracts/ledger");
+      await diff(/compared with v2\.0\.0$/).waitFor();
+      await at("contracts-760");
+      await shot(page, `contracts-760-full-${theme}`, "full");
+      await page.setViewportSize({ width: WIDTH, height: CONTRACTS_HEIGHT });
+
+      if (theme === "dark") await contractsKeyboard(page, hub);
+      if (errors.length > 0) {
+        bad += errors.length;
+        note(`  page errors: ${errors.join("; ")}`);
+      }
+      await context.close();
+    }
+  } finally {
+    await hub.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return bad;
+}
+
+/** The live region's words now. */
+const said = async (page: Page) =>
+  (await page.locator('main [role="status"]').last().textContent()) ?? "";
+
+/** Presses key until focus is on what matches, at most 40 times. */
+async function tabTo(page: Page, matches: RegExp, key = "Tab") {
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press(key);
+    if (matches.test(await focused(page))) return;
+  }
+  throw new Error(`Tab never reached ${String(matches)}`);
+}
+
+/** The keyboard log of contracts spec §13, on ledger then Budget. */
+async function contractsKeyboard(page: Page, hub: Hub) {
+  note("\n### Keyboard walkthrough");
+  const step = async (what: string) => {
+    await page.waitForTimeout(250);
+    const words = await said(page);
+    note(
+      `  ${what} → ${await focused(page)}${words === "" ? "" : `; said "${words}"`}`,
+    );
+  };
+  await visit(page, `${hub.base}/contracts/ledger`);
+  await tabTo(page, /^option/);
+  await step("Tab into the list");
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(200);
+  await step(`↑ to Budget (url ${page.url().replace(hub.base, "")})`);
+  await page.getByRole("table").first().waitFor();
+  await tabTo(page, /^radio/);
+  await step("Tab to the versions");
+  for (let i = 0; i < 3; i++) {
+    if ((await focused(page)).includes("v2.9.0")) break;
+    await page.keyboard.press("ArrowLeft");
+  }
+  await step(`← to v2.9.0 (url ${page.url().replace(hub.base, "")})`);
+  await tabTo(page, /Breaking only/);
+  await page.keyboard.press("Space");
+  await step("Breaking only, Space");
+  await tabTo(page, /^tab/);
+  await step("Tab to the tabs");
+  await page.keyboard.press("ArrowRight");
+  await step("→");
+  await tabTo(page, /^button "(input|output|payload)\./);
+  await page.keyboard.press("Enter");
+  await step("Enter on a Where button");
+  await tabTo(page, /unchanged lines/).then(
+    async () => {
+      await page.keyboard.press("Enter");
+      await step("Enter on a fold row");
+    },
+    () => {
+      note("  (no fold row in this part)");
+    },
+  );
+  await tabTo(page, /^button "Pin/);
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^✓ Pinned/ }).waitFor();
+  await step("Enter on Pin");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Pin / }).waitFor();
+  await step("Enter on undo");
+}
+
 async function main() {
   const only = process.env["ONLY"];
   if (only === "events" || only === "audit") {
     await fakeOnly(only === "events" ? eventsPages : auditPages);
+    return;
+  }
+  if (only === "contracts") {
+    await contractsOnly();
     return;
   }
   if (only === "rules") {
@@ -1752,6 +2714,13 @@ async function main() {
         later,
         shopToken.secret,
       );
+      violations += await ciToken(
+        page,
+        context,
+        hub,
+        theme,
+        fixture("invoicer.json"),
+      );
 
       note("\n### Palette");
       await page.keyboard.press(paletteKey);
@@ -1882,6 +2851,7 @@ async function main() {
     violations += await pages(browser, hub);
     violations += await eventsPages(browser);
     violations += await auditPages(browser);
+    violations += await contractsPages(browser);
   } finally {
     await browser.close();
     await hub.stop();
@@ -1896,6 +2866,29 @@ async function main() {
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (violations > 0 || mismatches > 0 || cspErrors.length > 0)
     process.exitCode = 1;
+}
+
+/**
+ * ONLY=contracts: the Contracts page alone, on its own seeded hub. It
+ * needs the hub's build, which embeds the dashboard's.
+ */
+async function contractsOnly() {
+  if (process.env["SKIP_BUILD"] === undefined) {
+    const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
+    if (build.status !== 0) throw new Error("make build failed");
+  }
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ executablePath: findChrome() });
+  let bad: number;
+  try {
+    bad = await contractsPages(browser);
+  } finally {
+    await browser.close();
+  }
+  note(`\naxe violations and page errors: ${String(bad)}`);
+  writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
+  if (bad > 0) process.exitCode = 1;
 }
 
 /**

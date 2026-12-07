@@ -1,5 +1,6 @@
 import type { Token } from "@koopla/spec/types";
 import { useEffect, useRef } from "react";
+import { tokenWording } from "./wording.js";
 
 interface ConfirmRowProps {
   token: Token;
@@ -44,6 +45,7 @@ export function ConfirmRow({
     };
   }, [onCancel, pending]);
 
+  const words = tokenWording(token);
   const button = "focus-ring h-compact rounded-7 px-12 text-12";
   return (
     <tr ref={row} className="grid">
@@ -51,12 +53,11 @@ export function ConfirmRow({
         <div className="flex flex-wrap items-center justify-between gap-12">
           <div className="min-w-0">
             <p className="m-0 text-13 text-text-primary">
-              Revoke {token.app}'s token{" "}
+              Revoke {words.subject}{" "}
               <code className="font-mono">{token.prefix}…</code>?
             </p>
             <p className="m-0 mt-4 text-12-5 text-text-muted">
-              The app can't reach the hub with it from its next request. To
-              reconnect, pair the app again.
+              {words.consequence}
             </p>
           </div>
           <div className="flex shrink-0 gap-8">

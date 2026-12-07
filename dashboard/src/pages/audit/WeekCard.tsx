@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { auditStatsQuery } from "../../api/queries.js";
 import { count } from "../../features/apps/format.js";
 import { useClock } from "../../ui/clock.js";
-import { RetryButton, useShownAfterDelay } from "./parts.js";
+import { RetryButton, useShownAfterDelay } from "../../ui/LoadStates.js";
 import { firstDayOfWeek, startOfWeek } from "./time.js";
 
 const PARTS = [

@@ -33,7 +33,7 @@ cli/src/
 ├── rules/               the rule files. No Ui, no prompts, no hub
 │   ├── index.ts         its public API
 │   ├── read.ts          finds, parses and checks the files of a folder (§3)
-│   ├── locate.ts        a problem's pointer → file, line and column (§3)
+│   ├── locate.ts        a problem's pointer → file, line and column (§3); moved to cli/src/locate.ts by ADR-0021 §4
 │   ├── commit.ts        asks git for the commit and whether the folder is clean (§3)
 │   └── diff.ts          what changed between two rule documents. Pure (§5)
 ├── hub/                 + hubInfo(), activeRules(), ruleRevision(n), rules(req, apply), and their problems
@@ -85,7 +85,7 @@ Nothing is asked. The artboard goes straight from the command to "Reading rule f
 
 **Checking.** Each document is checked with `@koopla/spec/validate`'s rule checker before any request. The hub then checks the set (ids unique, every mapping against the live contracts), and its `422 rules_invalid` problems point into the request, such as `/rules/3/rule/map/billTo`.
 
-- `rules/locate.ts` maps every problem, the CLI's and the hub's, to its file, line and column: the index picks the file, and the rest of the pointer finds the node through `yaml`'s source ranges. A pointer to something missing, such as a required key, lands on its closest parent.
+- `rules/locate.ts` (now `cli/src/locate.ts`, shared with `koopla test`, ADR-0021 §4) maps every problem, the CLI's and the hub's, to its file, line and column: the index picks the file, and the rest of the pointer finds the node through `yaml`'s source ranges. A pointer to something missing, such as a required key, lands on its closest parent.
 - Problems keep the checker's `{ code, at, message }`, with `file`, `line` and `column` added (ADR-0006 §5: the CLI never renames a spec code). They fail the run as `E-RULES-INVALID` through `failed()`, exit 1, before anything is asked.
 
 **The commit** comes from git through `ctx.exec`:
@@ -114,7 +114,7 @@ Nothing is asked. The artboard goes straight from the command to "Reading rule f
 - **The new revision copies the restored revision's `commit`,** since its rules came from that commit. The Rules page's "deployed from" stays true.
 - **`GET /api/v1/rules/revisions/{revision}`** (operator) returns that revision as a `RuleSet`, and revision 0 as the empty one. The CLI needs its documents to word the rollback's plan (§5), and the hub's problems index its `rules`.
 
-> [ADR-0023 §2](0023-rules-page-drafts-preview-and-read-model.md#2-a-dashboard-edit-is-a-draft-on-the-hub-never-a-live-rule): an apply or a rollback also deletes the dashboard drafts it lands, in the same `Update`. Neither ever reads a draft: the active set still comes only from what the CLI sends.
+> [ADR-0026 §2](0026-rules-page-drafts-preview-and-read-model.md#2-a-dashboard-edit-is-a-draft-on-the-hub-never-a-live-rule): an apply or a rollback also deletes the dashboard drafts it lands, in the same `Update`. Neither ever reads a draft: the active set still comes only from what the CLI sends.
 
 **When the contracts have changed since,** the restored rules are checked against today's manifests, like any apply. If one no longer matches, the rollback is refused as a whole: `422 rules_invalid`, `E-RULES-INVALID`, and nothing changes. Each problem names the rule, its file in that revision and the field. The way forward is to fix the rule in git and `apply`.
 

@@ -169,7 +169,7 @@ type HoldOutcome struct {
 ```
 
 - **It runs inside the `Update`,** as ADR-0020 §8 decided, so a pause commits with the version: an event received after the commit sees the pause. `Compare` doesn't run JSONata and reads at most 50,000 nodes. The compiled rules come from the `ruleSets` cache, read before the `Update`; if the active revision moved meanwhile, the step compiles the new one inside. Manifests are checked once per digest through a cache of `CheckedManifest`s.
-- **The report** is `compat.Compare(P, N)` with every active rule that uses the app. It is the app's check (§9, §11): what Overview and Contracts show and `contract.published` summarises. BORG-409's `koopla test` (PR #42) computes the same report in `domain.CheckContract`, its dry run of a publish. Whichever PR merges second calls the other's function, so a check and a publish never disagree on the report. The decisions use `HoldChanges`' per-baseline compares, so `koopla test` still lists a pinned rule that a change touches: it uses the changed field, and the pin is a bridge.
+- **The report** is `compat.Compare(P, N)` with every active rule that uses the app. It is the app's check (§9, §11): what Overview and Contracts show and `contract.published` summarises. BORG-409's `koopla test` (PR #42) computes the same report in `domain.CheckContract`, its dry run of a publish. Both call `domain.CompareContracts`, so a check and a publish never disagree on the report ([ADR-0021 §1](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#1-the-hub-compares-post-apiv1manifestscheck)). The decisions use `HoldChanges`' per-baseline compares, so `koopla test` still lists a pinned rule that a change touches: it uses the changed field, and the pin is a bridge.
 - **`Access.Pair`'s report comes from this step.** `AppRules` becomes `{ using, paused }`, where `paused` lists the rules this app has paused after the publish, each with its findings. `checkRules`, the `CheckRule` run outside the `Update` and `BrokenRule` go.
 - **The caller publishes after the commit:** `TopicApps` and `TopicAudit` as now, `TopicRules` when a pause or pin changed, and `wake` when a rule resumed.
 
@@ -315,7 +315,7 @@ The 404s are `rule_not_found` (the problem's `rule` names it), `app_not_found` a
 
 ### 10. The dashboard notification
 
-- **Overview.** An app whose `contract.paused` isn't empty is in health state `contract`, rank 0 (`features/apps/health.ts`). Needs attention counts it. The app card, the app panel and Needs attention show the boards' copy: "✕ Contract v{version} has {breaking} breaking changes", "Compared with v{against}. {n} rules are paused until it is fixed.", and the row "{App} contract v{version} is breaking" · "{n} rules paused" · "Review →". Until BORG-413 builds Contracts, "Review" opens the Audit log filtered to the app, where `contract.published` lists the changes and `rule.paused` the rules. The Designer confirms the target and wording on the PR.
+- **Overview.** An app whose `contract.paused` isn't empty is in health state `contract`, rank 0 (`features/apps/health.ts`). Needs attention counts it. The app card, the app panel and Needs attention show the boards' copy: "✕ Contract v{version} has {breaking} breaking changes", "Compared with v{against}. {n} rules are paused until it is fixed.", and the row "{App} contract v{version} is breaking" · "{n} rules paused" · "Review →". "Review" opened the Audit log filtered to the app until BORG-413 built Contracts; it now opens `/contracts/{app}`, where the page pins and unpins through §9's endpoints ([ADR-0023](0023-contracts-page-comparisons-diffs-and-rule-use.md)).
 - **Events.** The `paused` status and its filter. A paused delivery reads "rule paused · held", not the board's "skipped" (Context).
 - **Live.** The page updates on `apps`, `rules` and `audit`, which §9's writes publish.
 
@@ -365,10 +365,10 @@ CREATE TABLE rule_pins (
 // ReadTx
 RulePauses(ctx context.Context) ([]domain.RulePause, error) // every pause, by rule then app
 RulePins(ctx context.Context) ([]domain.RulePin, error)     // every pin, by rule then app
-AppCheck(ctx context.Context, app domain.AppID) (domain.ContractCheck, error)
+AppCheck(ctx context.Context, app domain.AppID) (domain.AppCheck, error)
 
 // Tx
-PutAppCheck(ctx context.Context, check domain.ContractCheck) error // only while check.Version is current
+PutAppCheck(ctx context.Context, check domain.AppCheck) error // only while check.Version is current
 PutRulePause(ctx context.Context, p domain.RulePause) error
 DeleteRulePause(ctx context.Context, rule domain.RuleID, app domain.AppID) error // app "" is the manual pause
 PutRulePin(ctx context.Context, p domain.RulePin) error
@@ -402,8 +402,8 @@ One PR, which this ADR opens. Its commits, in order: this ADR; the spec (README 
 
 **Two open PRs touch the same ground,** and whichever merges second adapts:
 
-- **BORG-409 (PR #42)** adds `CompatReport`, `CompatFinding`, `domain.CheckContract` and an API definition named `ContractCheck`, the check endpoint's answer. This ADR's app check is `AppCheck` so the two don't clash.
-- **BORG-410 (PR #43)** moves `failed` deliveries back to `pending` on a replay, and rebuilds `deliveries`' indexes with a `base` column. A replay keeps §6's invariant like every other write: a replayed delivery whose rule is paused is stored `paused`, and runs when the rule resumes. Deliveries a pause failed (`expired`, `rule_removed`) are replayable. The second of the two migrations rebuilds `deliveries` with both sets of columns and indexes.
+- **BORG-409 (PR #42)** adds `CompatReport`, `CompatFinding`, `domain.CheckContract` and an API definition named `ContractCheck`, the check endpoint's answer. This ADR's app check is `AppCheck`, in the API and as `domain.AppCheck`, so the two don't clash.
+- **BORG-410 (PR #43)** moves `failed` deliveries back to `pending` on a replay, and rebuilds `deliveries`' indexes with a `base` column. A replay keeps §6's invariant like every other write: a replayed delivery whose rule is paused is stored `paused`, and runs when the rule resumes. Deliveries a pause failed (`expired`, `rule_removed`) are replayable. BORG-410's migration, `0014_replays.sql`, runs after this one: it adds `base` and `replay` to the rebuilt `deliveries` and rebuilds `deliveries_first` and `deliveries_retrying` on `base`.
 - **Migration and ADR numbers** are mechanical conflicts, resolved by renumbering when the second PR merges.
 
 ## Options considered

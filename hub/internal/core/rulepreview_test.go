@@ -15,7 +15,7 @@ import (
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
-// The tests of the preview (ADR-0023 §12).
+// The tests of the preview (ADR-0026 §12).
 
 func (h *ruleHub) preview(t *testing.T, rule string, event domain.EventID, sample string) domain.RulePreview {
 	t.Helper()

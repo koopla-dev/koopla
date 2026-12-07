@@ -1,5 +1,6 @@
 // Errors are classes, one per code, and each builds its own copy from facts
 // (ADR-0006 §5). cli.ts is the one place that catches them.
+import { formatUses, type OutputFormat } from "./annotations.js";
 import { errorCodes, type ErrorCode, type ExitCode } from "./codes.js";
 import {
   itemsOf,
@@ -192,6 +193,56 @@ export class BadArgumentError extends CliError {
             ],
       details: { argument: name },
     });
+  }
+}
+
+/**
+ * --format with a value the command doesn't have, or a machine format
+ * beside --json (ADR-0021 §7). An E-BAD-ARGUMENT with its own copy.
+ */
+export class FormatError extends CliError {
+  readonly code = "E-BAD-ARGUMENT";
+  /**
+   * command: its path, "test"; formats: the ones it declares besides text;
+   * problem: the value it doesn't have, or the format given with --json.
+   */
+  constructor(
+    command: string,
+    formats: readonly Exclude<OutputFormat, "text">[],
+    problem:
+      | { readonly kind: "unknown"; readonly value: string }
+      | {
+          readonly kind: "with-json";
+          readonly format: Exclude<OutputFormat, "text">;
+        },
+  ) {
+    const path = command.split(" ");
+    const use = (format: Exclude<OutputFormat, "text">): Span =>
+      t.koopla(...path, "--format", format);
+    super(
+      problem.kind === "unknown"
+        ? {
+            title: `${command} has no format "${problem.value}"`,
+            why: `--format takes ${["text", ...formats].join(" or ")}.`,
+            tries: formats.map((format) => ({
+              label: `for ${formatUses[format].what}`,
+              command: use(format),
+            })),
+            details: { argument: "--format", value: problem.value },
+          }
+        : {
+            title: `--format ${problem.format} and --json can't be used together`,
+            why: "Each is a machine format, and a run prints one.",
+            tries: [
+              {
+                label: formatUses[problem.format].what,
+                command: use(problem.format),
+              },
+              { label: "or JSON", command: t.koopla(...path, "--json") },
+            ],
+            details: { argument: "--format", value: problem.format },
+          },
+    );
   }
 }
 

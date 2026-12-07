@@ -1,0 +1,28 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "Name the calls to replay",
+    "why": "koopla replay takes event or call ids, or a filter, so it never replays everything by accident.",
+    "try": [
+      {
+        "label": "one event",
+        "command": "koopla replay evt_…"
+      },
+      {
+        "label": "the failed calls to an app",
+        "command": "koopla replay --app budget"
+      },
+      {
+        "label": "every failed call",
+        "command": "koopla replay --all"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "<id>"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

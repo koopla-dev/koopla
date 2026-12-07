@@ -33,7 +33,11 @@ func TestTokenRoundTrip(t *testing.T) {
 		ID: "tok_0000000000000003", Kind: domain.TokenSession, Hash: "sha256:03",
 		Prefix: "kpl_sess_aa00", CreatedAt: t0, ExpiresAt: t0.Add(domain.SessionLifetime),
 	}
-	putTokens(t, store, app, operator, session)
+	ci := domain.Token{
+		ID: "tok_0000000000000004", Kind: domain.TokenCI, Hash: "sha256:04",
+		App: "shop", Scopes: domain.CIScopes(), Prefix: "kpl_ci_55f1", CreatedAt: t0,
+	}
+	putTokens(t, store, app, operator, session, ci)
 
 	// Put replaces.
 	revoked := app
@@ -59,7 +63,7 @@ func TestTokenRoundTrip(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if diff := cmp.Diff([]domain.Token{revoked, operator, session}, all, sortTokens); diff != "" {
+		if diff := cmp.Diff([]domain.Token{revoked, operator, session, ci}, all, sortTokens); diff != "" {
 			t.Errorf("Tokens mismatch (-want +got):\n%s", diff)
 		}
 		return nil
@@ -137,6 +141,12 @@ func TestAccessConstraints(t *testing.T) {
 		}},
 		{"an app token without an app", func(tx core.Tx) error {
 			return tx.PutToken(ctx, domain.Token{ID: "tok_2", Kind: domain.TokenApp, Hash: "sha256:2", CreatedAt: t0})
+		}},
+		{"a CI token without an app", func(tx core.Tx) error {
+			return tx.PutToken(ctx, domain.Token{ID: "tok_2", Kind: domain.TokenCI, Hash: "sha256:2", CreatedAt: t0})
+		}},
+		{"a CI token for an app the hub does not have", func(tx core.Tx) error {
+			return tx.PutToken(ctx, domain.Token{ID: "tok_2", Kind: domain.TokenCI, Hash: "sha256:2", App: "nope", CreatedAt: t0})
 		}},
 		{"an operator token with an app", func(tx core.Tx) error {
 			return tx.PutToken(ctx, domain.Token{ID: "tok_2", Kind: domain.TokenOperator, Hash: "sha256:2", App: "shop", CreatedAt: t0})

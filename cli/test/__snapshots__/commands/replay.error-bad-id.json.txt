@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "invoice-123 isn't an event or call id",
+    "why": "Ids start with evt_ or call_. The Events page shows both.",
+    "try": [
+      {
+        "label": "filter instead",
+        "command": "koopla replay --app budget"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "<id>",
+    "id": "invoice-123"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

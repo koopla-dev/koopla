@@ -1,4 +1,4 @@
-// The Rules page (Rules.dc.html, design/specs/dashboard-rules.md, ADR-0023):
+// The Rules page (Rules.dc.html, design/specs/dashboard-rules.md, ADR-0026):
 // the list and its filters, the detail and its states, pause, resume and
 // pin, edit mode and Save's answers, the preview's requests, a new rule,
 // leaving with unsaved edits, and axe on each state.

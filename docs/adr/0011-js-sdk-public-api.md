@@ -163,7 +163,7 @@ There are three jobs, and each has one home:
 | The contract other apps rely on   | `koopla.json`, in git                                  | always     |
 | Typing and parsing values in code | the schema passed to `app.action` and `app.event`      | run time   |
 
-**`koopla.json` is the contract.** `koopla pair` publishes it, and the SDK publishes the same document on connect (§4). The hub checks calls against it, and P2's `koopla test` diffs it in CI. The SDK never builds a manifest from code.
+**`koopla.json` is the contract.** `koopla pair` publishes it, and the SDK publishes the same document on connect (§4). The hub checks calls against it, and `koopla test` checks it against the live contract in CI ([ADR-0021](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md)). The SDK never builds a manifest from code.
 
 **Inferring schemas from TypeScript types is the CLI's job.** `koopla init` reads the app's types (its routes and server actions, and once the SDK is in, the input and return types of each handler and the type each event is published with) and writes JSON Schemas into `koopla.json`. That includes output schemas, which no run-time code can see. BORG-400 decides how. It warns about any type it can't infer, as its artboard shows. The SDK never runs the TypeScript compiler: types don't exist at run time, and the compiler is too large for server and edge bundles.
 
@@ -187,7 +187,7 @@ A value without `~standard` throws a `DeclarationError`.
 
 **Names must agree.** On connect, the action names declared in code must equal the actions in `koopla.json`, and the same for events. Otherwise `connect()` fails with a `ManifestMismatchError` that lists each missing or extra name. An action in `koopla.json` without a handler would answer every call with `-32601`. An action in code but not in `koopla.json` would never be called.
 
-**Schemas are not compared.** The code's schema and `koopla.json`'s schema for the same action are not checked for equality. Drift between them can't break another app silently, because the contract is checked on every value: a stricter code schema shows up as a `-32602` with a warning, and an event that breaks the contract is never sent. `koopla init`'s diff (BORG-400) and `koopla test` (P2) catch drift before a deploy.
+**Schemas are not compared.** The code's schema and `koopla.json`'s schema for the same action are not checked for equality. Drift between them can't break another app silently, because the contract is checked on every value: a stricter code schema shows up as a `-32602` with a warning, and an event that breaks the contract is never sent. `koopla init`'s diff (BORG-400) catches drift before a deploy, and `koopla test` reports it in CI as a warning ([ADR-0021 §11](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#11-drift-kooplajson-behind-the-code-borg-481)).
 
 ### 3. Configuration
 
@@ -386,7 +386,7 @@ Tests come first, as in ADR-0005 §9. Integration tests run against a fake hub i
 - **The SDK builds the manifest from code.** `koopla({ name })` has no version or transport, and `app.action` has no output schema. `koopla pair` publishes before the app runs, so it needs a file. Two documents for one version end in `version_conflict`. Rejected: `koopla.json` is the one contract.
 - **Inferring JSON Schema from TypeScript types at run time,** with the compiler API or a compiler plugin. Types are erased; the compiler would ship in every server and edge bundle; a plugin ties the SDK to one bundler. Rejected: the CLI does it at build time.
 - **Plain JSON Schema objects in code.** Typing the handler would need a large type-level JSON Schema parser, and code would hold a second copy of `koopla.json`'s schemas. Rejected for P1. Accepting them later is additive.
-- **Comparing the code's schema with `koopla.json`'s on connect,** through Standard JSON Schema. Different generators write equivalent schemas differently (`additionalProperties`, integer bounds, `anyOf` against type arrays), and no sound check for equivalence exists, so apps would refuse to start over harmless differences. Rejected: the contract is checked on every value, and BORG-400 and P2 catch drift before a deploy.
+- **Comparing the code's schema with `koopla.json`'s on connect,** through Standard JSON Schema. Different generators write equivalent schemas differently (`additionalProperties`, integer bounds, `anyOf` against type arrays), and no sound check for equivalence exists, so apps would refuse to start over harmless differences. Rejected: the contract is checked on every value, and BORG-400 and BORG-481 catch drift before a deploy.
 - **Depending on Zod.** It would tie every app to one library and its major version. Rejected for Standard Schema.
 
 **Serving**

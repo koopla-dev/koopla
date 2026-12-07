@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error invoice-123 isn't an event or call id
+      why: Ids start with evt_ or call_. The Events page shows both.
+      try: filter instead: npx koopla replay --app budget
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

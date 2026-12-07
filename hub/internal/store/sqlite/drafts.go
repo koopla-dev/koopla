@@ -8,7 +8,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Rule drafts and one rule's revisions (ADR-0023 §9,
+// Rule drafts and one rule's revisions (ADR-0026 §9,
 // migrations/0013_rule_drafts.sql).
 
 func (r readTx) RuleDrafts(ctx context.Context) ([]domain.RuleDraft, error) {

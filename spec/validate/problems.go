@@ -37,7 +37,8 @@ func schemaProblems(err error, plain *plainMessages) []Problem {
 }
 
 // findEmpty adds the location of every empty value that breaks minLength. It
-// skips names, whose locations the validator gets wrong (propertyNameAt).
+// skips names: a name's rules are checked on the name alone, so their
+// locations are not in the document.
 func findEmpty(e *jsonschema.ValidationError, empty map[string]bool) {
 	switch k := e.ErrorKind.(type) {
 	case *kind.PropertyNames:
@@ -89,7 +90,7 @@ func (c *collector) collect(e *jsonschema.ValidationError) {
 		if msg == "" {
 			msg = e.ErrorKind.LocalizedString(printer)
 		}
-		add(propertyNameAt(e.SchemaURL, k.Property), msg)
+		add(at+jsonpointer.New(k.Property), msg)
 	case *kind.Pattern, *kind.MinLength, *kind.MaxLength:
 		if _, ok := k.(*kind.Pattern); ok && c.empty[at] {
 			return // the value is empty, which its minLength problem says
@@ -155,21 +156,4 @@ func plainName(causes []*jsonschema.ValidationError, plain *plainMessages) strin
 	}
 	walk(causes)
 	return strings.Join(append(lengths, pattern...), "; ")
-}
-
-// propertyNameAt works out where a propertyNames failure is.
-//
-// TODO(BORG-435): the validator reports the wrong instance location for
-// propertyNames failures (santhosh-tekuri/jsonschema#276), so the location is
-// taken from the keyword instead. Every name rule in the manifest schema sits
-// on a top-level member, such as #/properties/actions/propertyNames for
-// /actions/<name>. Anywhere else the problem goes to the document root.
-// Use e.InstanceLocation once a release fixes the upstream bug.
-func propertyNameAt(schemaURL, name string) string {
-	base, fragment, _ := strings.Cut(schemaURL, "#")
-	tokens, _ := jsonpointer.Tokens(fragment)
-	if base != manifestSchemaID || len(tokens) != 3 || tokens[0] != "properties" || tokens[2] != "propertyNames" {
-		return ""
-	}
-	return jsonpointer.New(tokens[1], name)
 }

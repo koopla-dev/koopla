@@ -7,7 +7,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join, relative, sep } from "node:path";
 import { checkRule, type Problem } from "@koopla/spec/validate";
 import type { JsonObject } from "../kit/index.js";
-import { locate, type Position } from "./locate.js";
+import { locate, type Position } from "../locate.js";
 
 const EXTENSIONS = new Set([".yaml", ".yml", ".json"]);
 

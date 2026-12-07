@@ -12,7 +12,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The tests of drafts (ADR-0023 §12). Each starts from newRuleHub: shop
+// The tests of drafts (ADR-0026 §12). Each starts from newRuleHub: shop
 // 4.0.1 and invoicer 1.2.0, paired.
 
 // emialRule is quickstartRule with billTo misspelled, as the done-when

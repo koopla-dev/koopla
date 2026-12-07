@@ -1,0 +1,22 @@
+
+  {w}budget@3.1.0{/} {d}against hub.local · 6 rules use this app{/}
+
+{g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+  Didn't compare with the code{d} · no package.json beside koopla.json{/}
+
+  {r}✕{/} add_row        input.amount  {d}number {/}→{d} string{/}    {r}breaking{/}
+  {y}!{/} close_month    action        {d}removed{/}            {y}breaking{/}{d} · no rule uses it{/}
+  {g}✓{/} export_csv     output        {d}1 safe addition{/}
+  {g}✓{/} 46 other parts match
+
+  {w}Rules this would break{/}
+  {r}✕{/} invoice-to-budget   {d}maps $.amount {/}→{d} add_row.amount{/}
+
+  {w}Two ways to fix it{/}
+  {d}1{/}  Keep the old fields and add the new ones beside them {d}(safe){/}
+  {d}2{/}  Release {w}4.0.0{/} and update the rules  {g}npx koopla rules apply{/}
+
+{r}✕{/} {r}2 breaking changes{/}{d} · 47 passed · 0.6s{/}
+{d}exit code 1 · koopla.dev/docs/contracts{/}
+
+[exit 1]

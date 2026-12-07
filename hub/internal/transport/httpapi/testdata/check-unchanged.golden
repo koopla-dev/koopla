@@ -1,0 +1,27 @@
+200 OK
+Content-Type: application/json
+
+{
+  "app": "budget",
+  "version": "3.0.2",
+  "hub": {
+    "name": "hub.local"
+  },
+  "live": {
+    "app": "budget",
+    "version": "3.0.2",
+    "digest": "sha256:8312453244af0522398a7fe40d78c9bd50d6256fd43d1954d92df04e54ebddf0",
+    "publishedAt": "2026-12-06T15:20:15.091Z",
+    "actions": 2,
+    "events": 0
+  },
+  "publish": "unchanged",
+  "nextVersion": null,
+  "using": 2,
+  "report": {
+    "breaking": false,
+    "affected": [],
+    "findings": []
+  },
+  "rules": []
+}

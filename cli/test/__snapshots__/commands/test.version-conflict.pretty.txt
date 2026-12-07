@@ -1,0 +1,22 @@
+
+  {w}budget@3.0.2{/} {d}against hub.local · 2 rules use this app{/}
+
+{g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+  Didn't compare with the code{d} · no package.json beside koopla.json{/}
+
+  {g}✓{/} add_row     input   {d}matches{/}
+  {g}✓{/} add_row     output  {d}1 safe addition{/}
+  {g}✓{/} sync_row    input   {d}matches{/}
+  {g}✓{/} sync_row    output  {d}matches{/}
+
+{g}✓{/} {g}No breaking changes{/}{d} · 4 passed · 0.6s{/}
+
+  {r}✕{/} {w}hub.local already has budget@3.0.2, and it's different{/}
+    {d}A published version can't change: the deploy would get version_conflict.{/}
+
+    {w}Try{/}
+    {d}·{/} bump version in koopla.json, then: {g}npx koopla test{/}
+
+  {d}E-VERSION-CONFLICT · koopla.dev/docs/errors/version-conflict{/}
+
+[exit 1]

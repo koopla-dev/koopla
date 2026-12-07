@@ -386,15 +386,68 @@ func appStatus(ctx context.Context, tx ReadTx, app domain.App, pauses []domain.R
 // it was published (ADR-0022 §3). An app that never changed version has no
 // Against and an empty report. It fails with a *domain.NotFoundError for
 // an app that never published. Only the operator reads it.
-func (r *Registry) Check(ctx context.Context, who domain.Principal, id domain.AppID) (domain.ContractCheck, error) {
+func (r *Registry) Check(ctx context.Context, who domain.Principal, id domain.AppID) (domain.AppCheck, error) {
 	if err := who.RequireOperator(); err != nil {
-		return domain.ContractCheck{}, err
+		return domain.AppCheck{}, err
 	}
-	var out domain.ContractCheck
+	var out domain.AppCheck
 	err := r.store.View(ctx, func(tx ReadTx) error {
 		var err error
 		out, err = tx.AppCheck(ctx, id)
 		return err
 	})
 	return out, err
+}
+
+// Compare compares two stored versions of an app with the active rules that
+// use it (ADR-0020 §2, ADR-0023 §2): from is the report's before and to its
+// after, in either order, and from equal to to gives an empty report. Pins
+// and pauses don't change it. It fails with a *domain.NotFoundError for an
+// unknown app or version. Only the operator reads it.
+//
+// One View reads both versions and the active set; the compare runs after
+// it, so no read transaction is held while it computes.
+func (r *Registry) Compare(ctx context.Context, who domain.Principal, id domain.AppID, from, to string) (domain.ContractComparison, error) {
+	if err := who.RequireOperator(); err != nil {
+		return domain.ContractComparison{}, err
+	}
+	var (
+		before, after domain.ManifestRecord
+		set           *compiledSet
+	)
+	err := r.store.View(ctx, func(tx ReadTx) error {
+		if _, err := tx.App(ctx, id); err != nil {
+			return err
+		}
+		var err error
+		if before, err = tx.Manifest(ctx, id, from); err != nil {
+			return err
+		}
+		if after, err = tx.Manifest(ctx, id, to); err != nil {
+			return err
+		}
+		set, err = activeSet(ctx, tx, r.holds.ruleSets)
+		return err
+	})
+	if err != nil {
+		return domain.ContractComparison{}, err
+	}
+
+	out := domain.ContractComparison{App: id, From: before.Version, To: after.Version}
+	var using []domain.Rule
+	if set != nil {
+		out.Revision, using = set.revision, set.using(id)
+	}
+	b, err := r.holds.contracts.get(before.Manifest)
+	if err != nil {
+		return domain.ContractComparison{}, err
+	}
+	a, err := r.holds.contracts.get(after.Manifest)
+	if err != nil {
+		return domain.ContractComparison{}, err
+	}
+	if out.Report, err = domain.CompareContracts(b, a, using); err != nil {
+		return domain.ContractComparison{}, err
+	}
+	return out, nil
 }

@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-ERROR",
+    "message": "hub.local couldn't replay the calls",
+    "why": "The database is locked. (internal)",
+    "try": [
+      {
+        "label": "run it again",
+        "command": "koopla replay --app budget"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-error",
+    "problem": {
+      "code": "internal",
+      "detail": "The database is locked."
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

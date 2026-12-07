@@ -1,0 +1,64 @@
+{
+  "ok": false,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "new",
+  "next_version": "4.0.0",
+  "rules": {
+    "using": 2,
+    "affected": [
+      {
+        "rule": "invoice-to-budget",
+        "on": "invoicer.invoice.paid",
+        "call": "budget.add_row",
+        "map": {
+          "note": "concat($.customer.first_name, ' ',\n    $.customer.last_name, ' paid invoice ', $.invoice.number, ' on ', $.paid_at)"
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/add_row/input",
+      "path": [
+        "note"
+      ],
+      "reason": "string → object",
+      "rules": [
+        {
+          "rule": "invoice-to-budget",
+          "fields": [
+            "note"
+          ]
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 20,
+        "column": 11
+      }
+    }
+  ],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "1 breaking change, 1 rule would break on hub.local",
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

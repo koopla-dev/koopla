@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-UNREACHABLE",
+    "message": "Can't reach a hub at http://localhost:7400",
+    "why": "Nothing is listening on port 7400. KOOPLA_HUB isn't set, so test tried localhost.",
+    "try": [
+      {
+        "label": "set KOOPLA_HUB in the job's env to an address the runner can reach"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-unreachable",
+    "hub": "http://localhost:7400",
+    "reason": "refused",
+    "source": "default"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 3]
