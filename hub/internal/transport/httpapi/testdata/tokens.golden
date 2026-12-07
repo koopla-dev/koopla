@@ -4,9 +4,9 @@ Content-Type: application/json
 {
   "tokens": [
     {
-      "id": "tok_cbbd5f990c53684d",
+      "id": "tok_18d8d609947c6b82",
       "app": "invoicer",
-      "prefix": "kpl_live_a111",
+      "prefix": "kpl_live_a4bd",
       "scopes": [
         "actions:serve",
         "contracts:publish",
@@ -16,9 +16,9 @@ Content-Type: application/json
       "lastUsedAt": null
     },
     {
-      "id": "tok_f13ee6ed54ea2aae",
+      "id": "tok_aae89fc0f03e2959",
       "app": "notes",
-      "prefix": "kpl_live_23d7",
+      "prefix": "kpl_live_6cc1",
       "scopes": [
         "actions:serve",
         "contracts:publish",

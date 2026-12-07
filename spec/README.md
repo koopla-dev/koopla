@@ -443,6 +443,10 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `EventPage` (`EventSummary`, `DeliverySummary`)                              | `GET /api/v1/events`: events with their deliveries, newest first, filtered by `EventQuery`                                                               |
 | `EventDetail` (`DeliveryDetail`, `CallAttempt`)                              | `GET /api/v1/events/{id}`: one event's payload, each mapped input and every attempt's response                                                           |
 | `EventStats` (`EventBucket`)                                                 | `GET /api/v1/event-stats`: events, failures and first-try deliveries per bucket of `EventStatsQuery`'s range                                             |
+| `AuditPage` (`AuditEntry`)                                                   | `GET /api/v1/audit`: the audit log, newest first, filtered by `AuditQuery`                                                                               |
+| `AuditStats`                                                                 | `GET /api/v1/audit/stats`: entries made since `AuditStatsQuery`'s `since`, by actor                                                                      |
+| `AuditVerification` (`AuditHead`, `AuditBreak`)                              | `GET /api/v1/audit/verify`: the whole chain checked                                                                                                      |
+| `AuditWebhook`                                                               | `GET /api/v1/audit/webhook`, and `PUT` with an `AuditWebhookRequest`: where new entries stream to                                                        |
 | `StreamMessage` (`HubMessage`, `InvalidateMessage`, `ActivityMessage`)       | each `data:` line of `GET /api/v1/stream`                                                                                                                |
 | `Problem`                                                                    | every error                                                                                                                                              |
 
@@ -471,6 +475,28 @@ None of them spends the code. The first three each count as a failed attempt.
 | `404`  | `revision_not_found` | the hub has no revision `restore` names. The problem's `revision` names it                                      |
 
 Every other route needs a token as `Authorization: Bearer <token>`, or the dashboard's session cookie, and answers `401` `unauthenticated` without one. That `401` is all a client without a credential learns, so it is how a client knows that an address is a Koopla hub.
+
+**The audit log.** The hub records every change people, apps and the hub itself make to it, such as a pairing, a rule apply or a revoked token, as an `AuditEntry` that can't be edited or deleted. Only the operator reads it. Entries are numbered by `seq`, 1, 2, 3 and so on, and each one's `hash` is the lowercase hex SHA-256 of these lines, joined by a line feed (0x0A), with none after `detail`:
+
+```text
+koopla-audit/1
+<prev>      the hash of entry seq − 1, or 64 zeros for entry 1
+<seq>       in decimal
+<id>
+<at>        RFC 3339 in UTC with milliseconds
+<actor>
+<token>     empty for the hub
+<app>       empty unless the actor is an app
+<apps>      the app ids separated by one space; empty for none
+<action>
+<detail>    the stored JSON text, byte for byte
+```
+
+So a changed entry no longer matches its `hash`, an entry rewritten with its hash no longer matches the next entry's `prev`, and a missing entry leaves a gap in `seq`. `GET /api/v1/audit/verify` checks the whole chain and lists each break. Cutting the newest entries, or rewriting every hash after an edit, shows only against a copy of the head kept elsewhere, such as the webhook's receiver.
+
+`GET /api/v1/audit/export` takes `AuditQuery`'s filters and answers every matching entry, oldest first, as RFC 4180 CSV (`text/csv`, UTF-8, CRLF) with the columns `seq,id,at,actor,token,app,apps,action,kind,detail,prev,hash`. Every cell but `kind` holds exactly the text the hash covers, so each row's hash can be recomputed from its cells, and an export with no filter is a copy of the whole chain anyone can check.
+
+`PUT /api/v1/audit/webhook` with `{ "url": "https://logs.example.com/koopla", "enabled": true }` streams every new entry to that URL, one `POST` per entry, in `seq` order, at least once: a receiver deduplicates by the `webhook-id` header, which is the entry's id. The body is an `AuditWebhookMessage`, and the request is signed as calls are ([§7](#authentication)), with the endpoint id `koopla:audit`, so it verifies with the keys of `GET /api/v1/call-keys` and can never pass as a call to an app. Any `2xx` within 10 seconds is success. Otherwise the hub retries the same entry with backoff, up to an hour apart, for as long as the webhook is enabled, and sends nothing after it first. A request that breaks `AuditWebhookRequest`, such as one that enables the webhook without a `url`, answers `422` `webhook_invalid` with its `problems`.
 
 `GET /api/v1/stream` is a Server-Sent Events stream that says what changed. It never carries bodies: payloads, inputs and responses come only from their endpoints. It sends a `hub` message first on every connection and again whenever the hub's health changes. After a change that alters what a list endpoint returns, it sends `invalidate` with the changed collections, its `topics`. Besides saying what changed, it sends the rows of events that were recorded or whose deliveries changed in `activity` messages, which a client upserts by each row's `changes`; `gap` means rows were dropped and the client refetches. The stream keeps no backlog, so a client refetches what it shows on every `hub` message. Clients **MUST** ignore message types and topics they don't know: new ones are added without a new version.
 

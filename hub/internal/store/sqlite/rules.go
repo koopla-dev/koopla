@@ -250,17 +250,6 @@ func (w writeTx) AddEvent(ctx context.Context, e domain.EventRecord, ds []domain
 	return nil
 }
 
-func (w writeTx) AddAuditEntry(ctx context.Context, e domain.AuditEntry) error {
-	_, err := w.tx.ExecContext(ctx,
-		`INSERT INTO audit_log (id, at, actor, token, app, action, detail) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		string(e.ID), e.At.UnixMilli(), string(e.Actor), nullString(string(e.Token)), nullString(string(e.App)),
-		string(e.Action), string(e.Detail))
-	if err != nil {
-		return fmt.Errorf("sqlite: add audit entry %s: %w", e.ID, err)
-	}
-	return nil
-}
-
 func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error) {
 	// The hold and the one-probe rule of dueQuery hold here too, in the
 	// write: the caller's read of DueDeliveries may be older than another

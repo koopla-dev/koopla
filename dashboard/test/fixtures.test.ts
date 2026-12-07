@@ -13,6 +13,13 @@ import {
   sixtyApps,
   streamedEvent,
 } from "../e2e/fixtures.ts";
+import {
+  boardAudit,
+  emptyAudit,
+  LONG_AUDIT_APP,
+  longAudit,
+  webhooks,
+} from "../e2e/audit-fixtures.ts";
 
 const NOW = Date.UTC(2026, 11, 6, 15, 20, 0);
 
@@ -73,6 +80,35 @@ describe.each([
     for (const stats of Object.values(fixture.stats))
       expect(checkHubAPI("EventStats", stats)).toEqual([]);
   });
+});
+
+describe.each([
+  ["board", boardAudit(NOW), 11],
+  ["long data", longAudit(NOW), 3],
+  ["empty", emptyAudit(), 0],
+])("the %s audit log", (_, fixture, n) => {
+  it("has the entries it says, newest first, chained", () => {
+    expect(fixture.entries).toHaveLength(n);
+    const seqs = fixture.entries.map((e) => e.seq);
+    expect(seqs).toEqual(seqs.map((_, i) => n - i));
+    fixture.entries.slice(0, -1).forEach((e, i) => {
+      expect(e.prev).toBe(fixture.entries[i + 1]?.hash);
+    });
+  });
+
+  it("sends bodies hub-api.schema.json allows", () => {
+    expect(
+      checkHubAPI("AuditPage", { entries: fixture.entries, next: null }),
+    ).toEqual([]);
+    expect(checkHubAPI("AuditStats", fixture.stats)).toEqual([]);
+    expect(checkHubAPI("AuditWebhook", fixture.webhook)).toEqual([]);
+  });
+});
+
+it("has audit webhooks hub-api.schema.json allows", () => {
+  for (const w of Object.values(webhooks(NOW)))
+    expect(checkHubAPI("AuditWebhook", w)).toEqual([]);
+  expect(LONG_AUDIT_APP).toHaveLength(63);
 });
 
 it("streams activity messages hub-api.schema.json allows", () => {

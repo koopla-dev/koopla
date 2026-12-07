@@ -2,6 +2,10 @@
 // Settings tests, and of the Events endpoints. Each test sets its state, and
 // reads the requests it got.
 import type {
+  AuditEntry,
+  AuditPage,
+  AuditStats,
+  AuditWebhook,
   EventDetail,
   EventPage,
   EventStats,
@@ -13,6 +17,7 @@ import type {
 } from "@koopla/spec/types";
 import type { EventsQuery } from "../src/api/queries.js";
 import { matches } from "../src/features/events/matches.js";
+import { auditMatches } from "../e2e/audit-fixtures.ts";
 
 export function token(
   app: string,
@@ -213,6 +218,103 @@ export class FakeEventsApi {
     return {
       events: out,
       next: read < older.length && last !== undefined ? last.id : null,
+    };
+  }
+}
+
+/**
+ * A fake of the audit endpoints (ADR-0019 §6, §8). It filters entries as
+ * the hub does, pages them by seq, and keeps the webhook's settings.
+ */
+export class FakeAuditApi {
+  entries: AuditEntry[] = [];
+  stats: AuditStats = {
+    since: "2026-12-07T00:00:00.000Z",
+    total: 41,
+    byActor: { operator: 23, app: 11, hub: 7 },
+  };
+  webhook: AuditWebhook = {
+    url: null,
+    enabled: false,
+    state: "off",
+    sentSeq: 0,
+    behind: 0,
+    lastSentAt: null,
+    failingSince: null,
+    lastError: null,
+  };
+  /** Overrides GET /api/v1/audit for the first page. */
+  listAnswer: Answer | undefined;
+  /** Overrides GET /api/v1/audit with a before, for older pages. */
+  olderAnswer: Answer | undefined;
+  statsAnswer: Answer | undefined;
+  webhookAnswer: Answer | undefined;
+  /** What PUT /api/v1/audit/webhook answers next. */
+  saveAnswer: Answer | undefined;
+  /** The most entries a page reads, like the hub's 5,000-candidate cap. */
+  scan = Infinity;
+  limit = 50;
+  readonly requests: string[] = [];
+  readonly saved: unknown[] = [];
+
+  readonly handle = (url: string, init?: RequestInit): Promise<Response> => {
+    const method = init?.method ?? "GET";
+    this.requests.push(`${method} ${url}`);
+    const u = new URL(url, "http://hub");
+    const answer = (a: Answer | undefined, fallback: () => Response) => {
+      if (a === "never") return new Promise<Response>(() => undefined);
+      if (a instanceof Error) return Promise.reject(a);
+      return Promise.resolve(a?.clone() ?? fallback());
+    };
+    if (u.pathname === "/api/v1/audit/stats")
+      return answer(this.statsAnswer, () => Response.json(this.stats));
+    if (u.pathname === "/api/v1/audit/webhook" && method === "GET")
+      return answer(this.webhookAnswer, () => Response.json(this.webhook));
+    if (u.pathname === "/api/v1/audit/webhook" && method === "PUT") {
+      const body = JSON.parse(
+        typeof init?.body === "string" ? init.body : "{}",
+      ) as {
+        url?: string;
+        enabled: boolean;
+      };
+      this.saved.push(body);
+      const next = this.saveAnswer;
+      this.saveAnswer = undefined;
+      return answer(next, () => {
+        this.webhook = {
+          ...this.webhook,
+          url: body.url ?? this.webhook.url,
+          enabled: body.enabled,
+          state: body.enabled ? "live" : "off",
+        };
+        return Response.json(this.webhook);
+      });
+    }
+    if (u.pathname === "/api/v1/audit") {
+      const older = u.searchParams.has("before");
+      return answer(older ? this.olderAnswer : this.listAnswer, () =>
+        Response.json(this.page(u.searchParams)),
+      );
+    }
+    return Promise.resolve(problem(404, "not_found", `No ${method} ${url}.`));
+  };
+
+  private page(p: URLSearchParams): AuditPage {
+    const before = p.get("before");
+    const candidates = [...this.entries]
+      .sort((a, b) => b.seq - a.seq)
+      .filter((e) => before === null || e.seq < Number(before));
+    const out: AuditEntry[] = [];
+    let read = 0;
+    for (const e of candidates) {
+      if (read >= this.scan || out.length >= this.limit) break;
+      read += 1;
+      if (auditMatches(e, p)) out.push(e);
+    }
+    const last = candidates[read - 1];
+    return {
+      entries: out,
+      next: read < candidates.length && last !== undefined ? last.seq : null,
     };
   }
 }

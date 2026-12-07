@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-OPERATOR-TOKEN-INVALID",
+    "message": "KOOPLA_OPERATOR_TOKEN isn't an operator token",
+    "why": "The one in .env.local looks like an app's token (kpl_live_). Operator tokens start with kpl_op_.",
+    "try": [
+      {
+        "label": "set it to the token the hub printed when it first started"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/operator-token-invalid",
+    "source": "env_file",
+    "looks_like": "app-token"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

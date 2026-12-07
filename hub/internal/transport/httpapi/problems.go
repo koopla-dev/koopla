@@ -71,6 +71,14 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := eventLogProblem(err); ok {
 		return p, true
 	}
+	var webhook *domain.InvalidWebhookError
+	if errors.As(err, &webhook) {
+		p := newProblem(http.StatusUnprocessableEntity, "webhook_invalid",
+			"The webhook settings are invalid",
+			"The request breaks AuditWebhookRequest in hub-api.schema.json: url must be an absolute http or https URL, and enabling needs one. Nothing was changed.")
+		p.Problems = problemItems(webhook.Problems)
+		return p, true
+	}
 	var (
 		invalid  *domain.InvalidManifestError
 		conflict *domain.VersionConflictError
@@ -79,7 +87,8 @@ func problemFor(err error) (p problem, known bool) {
 	switch {
 	case errors.As(err, &invalid):
 		return problemManifestInvalid(invalid), true
-	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON):
+	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
+		errors.Is(err, domain.ErrWebhookNotJSON):
 		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",

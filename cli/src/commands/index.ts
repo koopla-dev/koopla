@@ -1,9 +1,16 @@
 // The registry: every command, in help order (ADR-0006 §9). Each command's
 // issue adds it here.
 import type { Command } from "../router/index.js";
+import { verify } from "./audit/verify.js";
 import { init } from "./init/index.js";
 import { pair } from "./pair/index.js";
 import { apply } from "./rules/apply.js";
 import { rollback } from "./rules/rollback.js";
 
-export const commands: readonly Command[] = [init, pair, apply, rollback];
+export const commands: readonly Command[] = [
+  init,
+  pair,
+  apply,
+  rollback,
+  verify,
+];

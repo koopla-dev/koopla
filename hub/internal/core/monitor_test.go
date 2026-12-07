@@ -59,7 +59,7 @@ func newMonitor(t *testing.T) monitorEnv {
 	feed := core.NewFeed()
 	var logs bytes.Buffer
 	return monitorEnv{
-		reg:     core.NewRegistry(store, feed, c.Now, func() {}),
+		reg:     core.NewRegistry(store, feed, c.Now, &counterRandom{}, func() {}),
 		monitor: core.NewMonitor(store, feed, c.Now, slog.New(slog.NewTextHandler(&logs, nil))),
 		store:   store,
 		clock:   c,
@@ -283,7 +283,7 @@ func health(t *testing.T, m *core.Monitor) core.Health {
 func TestHealthIsForTheOperator(t *testing.T) {
 	t.Parallel()
 	env := newMonitor(t)
-	app := domain.Principal{Kind: domain.PrincipalApp, App: "invoicer", Token: "tok_1"}
+	app := domain.Principal{Kind: domain.PrincipalApp, App: "invoicer", Token: "tok_0000000000000001"}
 	for _, who := range []domain.Principal{app, {}} {
 		var forbidden *domain.ForbiddenError
 		if _, err := env.monitor.Health(who); !errors.As(err, &forbidden) {

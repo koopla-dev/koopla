@@ -2,7 +2,7 @@
 Content-Type: application/json
 
 {
-  "id": "pc_35be322d094f9d15",
+  "id": "pc_f0a0278e4372459c",
   "scopes": [
     "actions:serve",
     "contracts:publish",
@@ -13,5 +13,5 @@ Content-Type: application/json
   "status": "used",
   "usedAt": "2026-12-06T15:21:15.091Z",
   "app": "notes",
-  "tokenId": "tok_f13ee6ed54ea2aae"
+  "tokenId": "tok_aae89fc0f03e2959"
 }

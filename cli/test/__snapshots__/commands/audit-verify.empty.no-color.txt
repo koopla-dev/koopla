@@ -1,0 +1,6 @@
+--- stdout
+ok    Nothing to verify  hub.local has no audit entries yet
+--- stderr
+(nothing)
+
+[exit 0]

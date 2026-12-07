@@ -26,6 +26,16 @@ export async function postJSON<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** PUTs a JSON body and returns the JSON answer. */
+export async function putJSON<T>(path: string, body: unknown): Promise<T> {
+  const response = await send(path, {
+    method: "PUT",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return (await response.json()) as T;
+}
+
 /** DELETEs a resource. The hub answers 204, with no body. */
 export async function deleteResource(path: string): Promise<void> {
   await send(path, {

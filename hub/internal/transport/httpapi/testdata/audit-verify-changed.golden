@@ -1,0 +1,23 @@
+200 OK
+Content-Type: application/json
+
+{
+  "intact": false,
+  "entries": 10,
+  "head": {
+    "seq": 10,
+    "id": "aud_01M95ZET4K1H0FS49BX8YG3D6V",
+    "at": "2026-12-06T15:27:15.091Z",
+    "hash": "3e1499deae8a121521f05f1399bd9ab98a36f43717f12b877360be8f6d5d6162"
+  },
+  "breaks": [
+    {
+      "problem": "entry_changed",
+      "seq": 4,
+      "id": "aud_01M95Z5N5K6KXNS0JXWZ54NTKE",
+      "at": "2026-12-06T15:22:15.091Z",
+      "action": "rule.applied"
+    }
+  ],
+  "more": 0
+}

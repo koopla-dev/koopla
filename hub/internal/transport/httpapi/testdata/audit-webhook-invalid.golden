@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/webhook-invalid",
+  "title": "The webhook settings are invalid",
+  "status": 422,
+  "detail": "The request breaks AuditWebhookRequest in hub-api.schema.json: url must be an absolute http or https URL, and enabling needs one. Nothing was changed.",
+  "code": "webhook_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/url",
+      "message": "'ftp://logs.acme.io' does not match pattern '^https?://[^/?#\\\\s]+([/?#]\\\\S*)?$'"
+    }
+  ]
+}

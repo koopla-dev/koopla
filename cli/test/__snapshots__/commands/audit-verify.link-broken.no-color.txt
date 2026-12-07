@@ -1,0 +1,13 @@
+--- stdout
+(nothing)
+--- stderr
+error The audit log on hub.local is broken in 1 place
+      why: 1204 entries checked. Something changed the hub's database outside the hub.
+      - Entry #58  aud_01KBXD9T2V4W6Y8Z0A1B2C3D4E
+        - the entry before it was rewritten, hash included
+        - 2026-12-07 10:31:47 · token.revoked
+      try: see the first one: http://localhost:7400/audit?q=aud_01KBXD9T2V4W6Y8Z0A1B2C3D4E
+      try: compare with a copy kept outside the hub: your webhook's log, or a CSV export
+      code: E-AUDIT-CHAIN-BROKEN  docs: https://koopla.dev/docs/errors/audit-chain-broken
+
+[exit 1]

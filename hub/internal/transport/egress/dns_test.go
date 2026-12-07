@@ -1,4 +1,4 @@
-package jsonrpc_test
+package egress_test
 
 import (
 	"context"

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
@@ -20,8 +19,7 @@ type Rules struct {
 	store     Store
 	feed      *Feed
 	now       func() time.Time
-	random    io.Reader
-	randomMu  sync.Mutex
+	random    randomSource
 	contracts *contracts
 }
 
@@ -29,7 +27,7 @@ type Rules struct {
 // apply that changed the set. now and random are as for NewAccess: random
 // draws audit entries' ids.
 func NewRules(store Store, feed *Feed, now func() time.Time, random io.Reader) *Rules {
-	return &Rules{store: store, feed: feed, now: now, random: random, contracts: newContracts()}
+	return &Rules{store: store, feed: feed, now: now, random: randomSource{random: random}, contracts: newContracts()}
 }
 
 // Active returns the active rule set: revision 0 with no rules when none
@@ -88,8 +86,8 @@ func (r *Rules) Plan(ctx context.Context, who domain.Principal, req domain.RuleS
 // one checked; otherwise it fails with domain.ErrContractsChanged. A set
 // that changes nothing stores nothing and returns the active revision. A
 // set that changes something is stored as the next revision, with one audit
-// entry in the same transaction, and Apply publishes TopicRules after the
-// commit. A restored set keeps its revision's commit (ADR-0017 §4).
+// entry in the same transaction, and Apply publishes TopicRules and
+// TopicAudit after the commit. A restored set keeps its revision's commit (ADR-0017 §4).
 func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.RuleSetRequest) (domain.RulePlan, error) {
 	if err := who.RequireOperator(); err != nil {
 		return domain.RulePlan{}, err
@@ -101,7 +99,7 @@ func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.Rule
 	now := r.now()
 	changed := p.Changed()
 	// Update may run its function again, so the id is drawn first.
-	auditID, err := r.auditID(now)
+	auditID, err := r.random.auditID(now)
 	if err != nil {
 		return domain.RulePlan{}, err
 	}
@@ -130,30 +128,20 @@ func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.Rule
 		if err != nil {
 			return err
 		}
-		entry, err := domain.NewRulesAuditEntry(auditID, who, out, p.commit, req.Restore)
+		entry, err := domain.NewRulesAuditEntry(auditID, who, out, p.commit, req.Restore, p.apps)
 		if err != nil {
 			return err
 		}
-		return tx.AddAuditEntry(ctx, entry)
+		return appendAudit(ctx, tx, entry)
 	})
 	if err != nil {
 		return domain.RulePlan{}, err
 	}
 	if changed {
 		r.feed.Publish(TopicRules)
+		r.feed.Publish(TopicAudit)
 	}
 	return out, nil
-}
-
-// auditID draws the id of an audit entry made at now.
-func (r *Rules) auditID(now time.Time) (domain.AuditID, error) {
-	r.randomMu.Lock()
-	defer r.randomMu.Unlock()
-	var b [domain.AuditRandomBytes]byte
-	if _, err := io.ReadFull(r.random, b[:]); err != nil {
-		return "", fmt.Errorf("read random bytes: %w", err)
-	}
-	return domain.NewAuditID(now, b), nil
 }
 
 // plan is a plan with what Apply needs to store it.
@@ -166,6 +154,9 @@ type plan struct {
 	// name. A plan without problems has every app.
 	checked map[domain.AppID]domain.Version
 	records []domain.RuleRecord // sorted by id
+	// apps are the apps of the rules the plan adds, changes or removes,
+	// for its audit entry.
+	apps []domain.AppID
 }
 
 func (r *Rules) plan(ctx context.Context, req domain.RuleSetRequest) (plan, error) {
@@ -244,6 +235,9 @@ func (r *Rules) plan(ctx context.Context, req domain.RuleSetRequest) (plan, erro
 		}
 	}
 	slices.SortFunc(out.records, func(a, b domain.RuleRecord) int { return cmp.Compare(a.ID, b.ID) })
+	if out.apps, err = domain.RuleSetApps(out.RulePlan, active.Rules, out.records); err != nil {
+		return plan{}, err
+	}
 	return out, nil
 }
 

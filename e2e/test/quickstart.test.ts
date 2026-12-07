@@ -152,8 +152,14 @@ describe("the quickstart", () => {
         },
       ],
     });
-    // TODO(BORG-411): also check the rules.applied audit entry, once the
-    // audit log has a read API.
+    // The apply's audit entry (ADR-0017 §7, ADR-0019 §2).
+    const { entries } = await hub.audit("?kind=rule");
+    expect(entries[0]).toMatchObject({
+      actor: "operator",
+      action: "rule.applied",
+      apps: ["invoicer", "shop"],
+      detail: { added: [RULE], changed: [], removed: [] },
+    });
   });
 
   it("5. starts both apps", async () => {
@@ -241,8 +247,7 @@ describe("the quickstart", () => {
       currency: payload.currency,
     });
 
-    // The hub's record of the event, which the Events page shows: the
-    // entry the test checks until the audit log has a read API (BORG-411).
+    // The hub's record of the event, which the Events page shows.
     expect(detail).toMatchObject<Partial<EventDetail>>({
       id: event,
       app: "shop",
@@ -273,5 +278,32 @@ describe("the quickstart", () => {
     // repeated.
     const res = await fetch(`${base.invoicer}/invoices`);
     expect(await res.json()).toEqual({ invoices: [invoice] });
+  });
+
+  it("8. (koopla audit verify) the audit log is intact and holds each step", async () => {
+    const verify = run.cli(
+      await koopla(["audit", "verify", "--hub", hub.url], {
+        cwd: run.dir,
+        env: { KOOPLA_OPERATOR_TOKEN: hub.operatorToken },
+      }),
+    );
+
+    expect(verify.result).toMatchObject({ ok: true, intact: true, breaks: [] });
+    // Oldest first: the operator token, a code and a pairing (its contract
+    // and app.paired) per app, then the rule.
+    const oldest = (await hub.audit()).entries.toReversed();
+    expect(oldest.map((e) => e.action)).toEqual([
+      "token.operator_created",
+      "token.code_created",
+      "token.code_created",
+      "contract.published",
+      "app.paired",
+      "contract.published",
+      "app.paired",
+      "rule.applied",
+    ]);
+    expect(
+      oldest.filter((e) => e.action === "app.paired").map((e) => e.app),
+    ).toEqual([...apps]);
   });
 });

@@ -315,10 +315,11 @@ func (h *runningHub) open(t *testing.T, path, token string) *http.Response {
 	return resp
 }
 
-// TestAllowHTTPAppsReachesTheAdapter sends a call to an http:// URL on
-// another host (TEST-NET-1, where nothing answers) through the caller each
-// setting of --allow-http-apps builds.
-func TestAllowHTTPAppsReachesTheAdapter(t *testing.T) {
+// TestAllowHTTPAppsReachesTheAdapters sends a call and an audit entry to an
+// http:// URL on another host (TEST-NET-1, where nothing answers) through
+// the caller and the webhook sender each setting of --allow-http-apps
+// builds.
+func TestAllowHTTPAppsReachesTheAdapters(t *testing.T) {
 	t.Parallel()
 
 	var stderr bytes.Buffer
@@ -329,12 +330,17 @@ func TestAllowHTTPAppsReachesTheAdapter(t *testing.T) {
 
 	to := domain.Transport{Kind: domain.TransportHTTP, URL: "http://192.0.2.1/koopla"}
 	req := domain.CallRequest{ID: "call_0000000000000001", App: "a", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
+	entry := domain.AuditEntry{Seq: 1, ID: "aud_01KBX8G7Q0R5T2V4W6Y8Z0A1B2", Action: domain.AuditTokenOperatorCreated, Detail: []byte(`{}`)}
 	for _, allow := range []bool{false, true} {
+		callers, sender := outbound(allow, testCallKey)
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-		_, err := callers(allow, testCallKey)[domain.TransportHTTP].Send(ctx, to, req)
+		_, callErr := callers[domain.TransportHTTP].Send(ctx, to, req)
+		sendErr := sender.Send(ctx, to.URL, entry)
 		cancel()
-		if refused := errors.Is(err, domain.ErrURLNotAllowed); refused == allow {
-			t.Errorf("--allow-http-apps=%t: refused = %t (%v), want %t", allow, refused, err, !allow)
+		for name, err := range map[string]error{"call": callErr, "audit entry": sendErr} {
+			if refused := errors.Is(err, domain.ErrURLNotAllowed); refused == allow {
+				t.Errorf("--allow-http-apps=%t, %s: refused = %t (%v), want %t", allow, name, refused, err, !allow)
+			}
 		}
 	}
 }
@@ -359,7 +365,8 @@ func TestCallersSign(t *testing.T) {
 
 	to := domain.Transport{Kind: domain.TransportHTTP, URL: app.URL}
 	req := domain.CallRequest{ID: "call_0000000000000001", App: "notes", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
-	if _, err := callers(false, testCallKey)[domain.TransportHTTP].Send(t.Context(), to, req); err != nil {
+	callers, _ := outbound(false, testCallKey)
+	if _, err := callers[domain.TransportHTTP].Send(t.Context(), to, req); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	keys := []callsig.PublicKey{testCallKey.Public().Key}
@@ -502,4 +509,69 @@ func (h *runningHub) call(t *testing.T, method, path, token, body string) (int, 
 		t.Fatal(err)
 	}
 	return resp.StatusCode, string(raw)
+}
+
+// TestAuditWebhookStreams: the running hub sends each new entry to the
+// webhook, in order and signed with its call key, starting from the entry
+// that enabled it, and its log verifies (ADR-0019 §5, §8).
+func TestAuditWebhookStreams(t *testing.T) {
+	t.Parallel()
+	h := start(t, filepath.Join(t.TempDir(), "hub.db"))
+	defer h.stop(t)
+
+	type received struct {
+		header http.Header
+		body   []byte
+	}
+	messages := make(chan received, 10)
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		messages <- received{header: r.Header.Clone(), body: body}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer receiver.Close()
+
+	_, _, keysBody := h.fetch(t, "/api/v1/call-keys", h.token)
+	var keys struct {
+		Keys []struct {
+			PublicKey string `json:"publicKey"`
+		} `json:"keys"`
+	}
+	if err := json.Unmarshal([]byte(keysBody), &keys); err != nil || len(keys.Keys) == 0 {
+		t.Fatalf("call keys: %v %s", err, keysBody)
+	}
+	public, err := callsig.ParsePublicKey(keys.Keys[0].PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if status, body := h.call(t, http.MethodPut, "/api/v1/audit/webhook", h.token, `{"url":"`+receiver.URL+`/koopla","enabled":true}`); status != http.StatusOK {
+		t.Fatalf("enable the webhook: %d %s", status, body)
+	}
+	if status, body := h.call(t, http.MethodPost, "/api/v1/pairing-codes", h.token, `{}`); status != http.StatusCreated {
+		t.Fatalf("create a pairing code: %d %s", status, body)
+	}
+	for i, want := range []string{"settings.changed", "token.code_created"} {
+		var m received
+		select {
+		case m = <-messages:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("message %d (%s) never arrived", i+1, want)
+		}
+		if err := callsig.Verify([]callsig.PublicKey{public}, domain.AuditWebhookEndpoint, m.header, m.body, time.Now()); err != nil {
+			t.Errorf("message %d: the signature doesn't verify: %v", i+1, err)
+		}
+		var msg struct {
+			Data struct {
+				Seq    int64  `json:"seq"`
+				Action string `json:"action"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(m.body, &msg); err != nil || msg.Data.Action != want || msg.Data.Seq != int64(i+2) {
+			t.Errorf("message %d = %s, want %s as entry %d (after the operator token's)", i+1, m.body, want, i+2)
+		}
+	}
+	if status, _, body := h.fetch(t, "/api/v1/audit/verify", h.token); status != http.StatusOK || !strings.Contains(body, `"intact":true`) {
+		t.Errorf("verify: %d %s, want an intact log", status, body)
+	}
 }

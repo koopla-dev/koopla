@@ -1,0 +1,13 @@
+200 OK
+Content-Type: application/json
+
+{
+  "url": null,
+  "enabled": false,
+  "state": "off",
+  "sentSeq": 0,
+  "behind": 0,
+  "lastSentAt": null,
+  "failingSince": null,
+  "lastError": null
+}

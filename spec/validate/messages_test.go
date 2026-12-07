@@ -499,3 +499,43 @@ func TestNameLengthMessages(t *testing.T) {
 		}
 	})
 }
+
+// An empty value that breaks minLength shows only the length message: its
+// pattern failure at the same place would only repeat that it is empty
+// (BORG-456). A value with characters that breaks both shows both.
+func TestEmptyValueHidesItsPattern(t *testing.T) {
+	t.Parallel()
+
+	t.Run("an empty group", func(t *testing.T) {
+		t.Parallel()
+
+		doc := []byte(`{"koopla": "0.1", "app": "forms", "version": "1.0.0", "group": "", "transport": {"kind": "websocket"}}`)
+		want := []validate.Problem{{Code: validate.CodeSchema, At: "/group", Message: "must be at least 1 character"}}
+		if diff := cmp.Diff(want, manifestProblems(t, doc)); diff != "" {
+			t.Errorf("problems (-want +got):\n%s", diff)
+		}
+	})
+
+	m, err := validate.Manifest(withInput(`{"type": "object", "properties": {"code": {"type": "string", "minLength": 3, "pattern": "^[a-z]+$"}}}`))
+	if err != nil {
+		t.Fatalf("Manifest: %v", err)
+	}
+	for value, want := range map[string][]string{
+		`""`:  {"minLength: "},
+		`"A"`: {"'A' does not match pattern ", "minLength: "},
+	} {
+		t.Run("a value of "+value+" in an app's own schema", func(t *testing.T) {
+			t.Parallel()
+
+			got := problems(t, m.Check(validate.ActionInput("submit"), []byte(`{"code": `+value+`}`)))
+			if len(got) != len(want) {
+				t.Fatalf("problems = %v, want %d at /code", got, len(want))
+			}
+			for i, p := range got {
+				if p.At != "/code" || !strings.HasPrefix(p.Message, want[i]) {
+					t.Errorf("problem %d = %v, want at /code starting %q", i, p, want[i])
+				}
+			}
+		})
+	}
+}

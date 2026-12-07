@@ -7,10 +7,11 @@
 //   pnpm --filter @koopla/dashboard e2e         builds the hub first
 //   SKIP_BUILD=1 pnpm --filter @koopla/dashboard e2e
 //   ONLY=events pnpm --filter @koopla/dashboard e2e
+//   ONLY=audit pnpm --filter @koopla/dashboard e2e
 //
-// Events, the Overview event panels and the smoothness check run on a fake
-// hub (e2e/fake-hub.ts) that serves the dashboard's build; ONLY=events runs
-// just those, with no hub binary.
+// Events, the Overview event panels, the smoothness check and the Audit page
+// run on a fake hub (e2e/fake-hub.ts) that serves the dashboard's build;
+// ONLY=events and ONLY=audit run just those, with no hub binary.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -48,6 +49,15 @@ import {
   type FixtureHub,
 } from "./fixtures.ts";
 import { LIMITS, smoothness, verdict } from "./smoothness.ts";
+import {
+  boardAudit,
+  emptyAudit,
+  LONG_AUDIT_APP,
+  longAudit,
+  WEBHOOK_OFF,
+  webhooks,
+  type AuditFixture,
+} from "./audit-fixtures.ts";
 
 const here = import.meta.dirname;
 const root = join(here, "../..");
@@ -1328,9 +1338,236 @@ async function eventsPages(browser: Browser): Promise<number> {
   return bad;
 }
 
+/**
+ * The Audit page on the fake hub (BORG-411 spec §13): the board beside
+ * audit-log.png, each action with Details open, the filter row, every §8
+ * state, the webhook's states, long and odd data, 760px wide, and the
+ * keyboard walkthrough, in both themes, with axe on each screenshot.
+ */
+async function auditPages(browser: Browser): Promise<number> {
+  let bad = 0;
+  const now = Date.now();
+  const board = boardAudit(now);
+  const hooks = webhooks(now);
+  const fake = new FakeHub(eightApps(now), noEvents(now));
+  await fake.start();
+  const serveAudit = (fixture: AuditFixture, webhook = WEBHOOK_OFF) => {
+    // A copy, so a PUT in one step doesn't leak into the next.
+    fake.audit = { ...fixture, webhook: { ...webhook } };
+    fake.auditAnswers = {
+      list: "fixture",
+      stats: "fixture",
+      webhook: "fixture",
+    };
+  };
+  try {
+    for (const theme of themes) {
+      note(`\n## Audit, ${theme}`);
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: HEIGHT },
+        colorScheme: theme,
+        // Entries rise in on the first load; screenshots want them settled.
+        reducedMotion: "reduce",
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const open = async (path: string, waitFor?: string) => {
+        await visit(page, `${fake.base}${path}`);
+        if (waitFor !== undefined)
+          await page.getByText(waitFor).first().waitFor({ timeout: 5_000 });
+      };
+      const check = async (name: string) => {
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const at = async (path: string, name: string, waitFor?: string) => {
+        await open(path, waitFor);
+        await shot(page, `${name}-${theme}`);
+        await check(name);
+      };
+      const entry = (text: string | RegExp) =>
+        page.getByRole("listitem").filter({ hasText: text });
+      const webhookCard = page.locator('[aria-labelledby="audit-webhook"]');
+      const BOARD_READY = "published contract v3.1.0";
+
+      note("\n### The board");
+      serveAudit(board);
+      await open("/audit", BOARD_READY);
+      await entry(BOARD_READY).getByRole("button", { name: "Details" }).click();
+      await shot(page, `audit-board-${theme}`);
+      await check("audit-board");
+      await sideBySide(
+        context,
+        `audit-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `audit-board-${theme}.png`)],
+        [
+          "Artboard (dark only)",
+          join(root, "design/artboards/dashboard/audit-log.png"),
+        ],
+      );
+      await page.getByRole("button", { name: "Hide details" }).click();
+
+      note("\n### Each action, with Details open");
+      for (const e of board.entries) {
+        const rows = page.locator("li", {
+          has: page.locator(`time[datetime="${e.at}"]`),
+        });
+        // Pairing and its first contract share a time: the pairing is on top.
+        const row =
+          e.action === "contract.published" && e.app === "scanner"
+            ? rows.nth(1)
+            : rows.first();
+        await row.getByRole("button", { name: "Details" }).click();
+        await page.waitForTimeout(50);
+        await shotOf(row, `audit-entry-${String(e.seq)}-${e.action}-${theme}`);
+        await check(`audit-entry-${String(e.seq)} ${e.action}`);
+        await row.getByRole("button", { name: "Hide details" }).click();
+      }
+
+      note("\n### Filters from the URL");
+      await at(
+        "/audit?actor=operator&kind=rule&app=shop",
+        "audit-filtered",
+        "Clear filters",
+      );
+
+      note("\n### States");
+      await at(
+        "/audit?q=nothing-like-this",
+        "audit-no-match",
+        'No changes match "nothing-like-this".',
+      );
+      await open("/audit", BOARD_READY);
+      await page
+        .getByText("That's every entry since the log began.")
+        .scrollIntoViewIfNeeded();
+      await page.waitForTimeout(200);
+      await shot(page, `audit-end-${theme}`);
+      await check("audit-end");
+      serveAudit(emptyAudit());
+      await at("/audit", "audit-empty", "No changes yet");
+      serveAudit(board);
+      fake.auditAnswers = {
+        list: "loading",
+        stats: "loading",
+        webhook: "fixture",
+      };
+      await visit(page, `${fake.base}/audit`);
+      await page.waitForTimeout(500);
+      await shot(page, `audit-loading-${theme}`);
+      await check("audit-loading");
+      fake.auditAnswers = { list: "error", stats: "error", webhook: "fixture" };
+      await at("/audit", "audit-error", "Couldn't load the audit log.");
+
+      note("\n### The webhook");
+      serveAudit(board);
+      await open("/audit", BOARD_READY);
+      await shotOf(webhookCard, `audit-webhook-off-${theme}`);
+      await page
+        .getByRole("switch", { name: "Stream audit entries to a webhook" })
+        .click();
+      await page.getByLabel("Endpoint").waitFor();
+      note(`  switch on, first time → focus ${await focused(page)}`);
+      await shotOf(webhookCard, `audit-webhook-first-time-${theme}`);
+      await check("audit-webhook-first-time");
+      await page.getByLabel("Endpoint").fill("logs.acme.io");
+      await page.getByRole("button", { name: "Start streaming" }).click();
+      await page
+        .getByText("Enter a full address that starts with https://.")
+        .waitFor();
+      await shotOf(webhookCard, `audit-webhook-invalid-${theme}`);
+      await check("audit-webhook-invalid");
+      for (const [name, hook] of Object.entries(hooks)) {
+        if (name === "off") continue;
+        serveAudit(board, hook);
+        await open("/audit", BOARD_READY);
+        await page.waitForTimeout(200);
+        await shotOf(webhookCard, `audit-webhook-${name}-${theme}`);
+        await check(`audit-webhook-${name}`);
+      }
+      serveAudit(board, hooks["failing-http-status"]);
+      await at("/audit", "audit-webhook-failing-page", BOARD_READY);
+
+      note("\n### Long and odd data");
+      serveAudit(longAudit(now));
+      await open("/audit", LONG_AUDIT_APP);
+      for (const b of await page.getByRole("button", { name: "Details" }).all())
+        await b.click();
+      await page.waitForTimeout(100);
+      await shot(page, `audit-long-${theme}`, "full");
+      await check("audit-long");
+      await page.getByRole("button", { name: /^Show all/ }).click();
+      await shot(page, `audit-long-show-all-${theme}`, "full");
+      await check("audit-long-show-all");
+      await shotOf(entry("can't be read"), `audit-unreadable-${theme}`);
+      await check("audit-unreadable");
+
+      note("\n### 760px wide");
+      serveAudit(board);
+      await page.setViewportSize({ width: 760, height: HEIGHT });
+      await open("/audit", BOARD_READY);
+      await shot(page, `audit-760-${theme}`);
+      await check("audit-760");
+      await shot(page, `audit-760-full-${theme}`, "full");
+      await check("audit-760-full");
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+
+      note("\n### Keyboard walkthrough");
+      serveAudit(board);
+      await open("/audit", BOARD_READY);
+      const tabTo = async (what: string, name: RegExp) => {
+        for (let i = 0; i < 80; i++) {
+          await page.keyboard.press("Tab");
+          const at = await focused(page);
+          note(`  Tab → ${at}`);
+          if (name.test(at)) return;
+        }
+        throw new Error(`Tab never reached ${what}`);
+      };
+      const press = async (key: string, what: string) => {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(350);
+        note(
+          `  ${key} on ${what} → focus ${await focused(page)}, URL ${page.url().replace(fake.base, "")}`,
+        );
+      };
+      await page.getByRole("searchbox").focus();
+      note(`  search → focus ${await focused(page)}`);
+      await page.keyboard.type("budget");
+      await page.waitForTimeout(400);
+      note(`  typed "budget" → URL ${page.url().replace(fake.base, "")}`);
+      await press("Escape", "the search box");
+      await tabTo("the switch", /^switch/);
+      await press("Space", "the switch");
+      await tabTo("a chip", /^button "People"/);
+      await press("Enter", "People");
+      await tabTo("a tag", /^button "Show only \w+ changes"/);
+      await press("Enter", "the tag");
+      await tabTo("Details", /^button "Details"/);
+      await press("Enter", "Details");
+      await tabTo("an app button", /^button "Show only changes that involve/);
+      await press("Enter", "the app button");
+      await shot(page, `audit-keyboard-${theme}`);
+      await check("audit-keyboard");
+      await tabTo("the filter chip's ×", /^'?button "Remove filter:/);
+      await press("Enter", "the filter chip's ×");
+
+      note(
+        `  page errors: ${errors.length === 0 ? "none" : errors.join("; ")}`,
+      );
+      bad += errors.length;
+      await context.close();
+    }
+  } finally {
+    await fake.stop();
+  }
+  return bad;
+}
+
 async function main() {
-  if (process.env["ONLY"] === "events") {
-    await eventsOnly();
+  const only = process.env["ONLY"];
+  if (only === "events" || only === "audit") {
+    await fakeOnly(only === "events" ? eventsPages : auditPages);
     return;
   }
   if (process.env["SKIP_BUILD"] === undefined) {
@@ -1621,6 +1858,7 @@ async function main() {
     }
     violations += await pages(browser, hub);
     violations += await eventsPages(browser);
+    violations += await auditPages(browser);
   } finally {
     await browser.close();
     await hub.stop();
@@ -1638,10 +1876,10 @@ async function main() {
 }
 
 /**
- * ONLY=events: the Events steps alone, on the fake hub. They need the
- * dashboard's build but not the hub's.
+ * ONLY=events or ONLY=audit: that page's steps alone, on the fake hub. They
+ * need the dashboard's build but not the hub's.
  */
-async function eventsOnly() {
+async function fakeOnly(run: (browser: Browser) => Promise<number>) {
   if (process.env["SKIP_BUILD"] === undefined) {
     const build = spawnSync(
       "pnpm",
@@ -1655,11 +1893,11 @@ async function eventsOnly() {
   const browser = await chromium.launch({ executablePath: findChrome() });
   let bad: number;
   try {
-    bad = await eventsPages(browser);
+    bad = await run(browser);
   } finally {
     await browser.close();
   }
-  note(`\naxe violations and smoothness failures: ${String(bad)}`);
+  note(`\naxe violations, smoothness failures and page errors: ${String(bad)}`);
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (bad > 0) process.exitCode = 1;
 }

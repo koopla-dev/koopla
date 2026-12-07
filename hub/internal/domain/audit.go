@@ -1,8 +1,11 @@
 package domain
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -30,35 +33,118 @@ const (
 	AuditByHub      AuditActor = "hub"
 )
 
-// AuditAction is what an audit entry records, as a dotted name. Each action
-// shapes its own Detail.
+// AuditActors are the actors, in the Audit page's order.
+var AuditActors = []AuditActor{AuditByOperator, AuditByApp, AuditByHub}
+
+// AuditAction is what an audit entry records, as <kind>.<verb>. Each action
+// shapes its own Detail (ADR-0019 §2).
 type AuditAction string
 
-// The actions. BORG-411 adds the others.
+// The actions BORG-411 writes. Later issues add theirs with the same
+// pattern: a constant here and a constructor below.
+//
+//nolint:gosec // G101: action names, not credentials
 const (
-	AuditRulesApplied    AuditAction = "rules.applied"
-	AuditRulesRolledBack AuditAction = "rules.rolled_back"
+	AuditRuleApplied          AuditAction = "rule.applied"
+	AuditRuleRolledBack       AuditAction = "rule.rolled_back"
+	AuditContractPublished    AuditAction = "contract.published"
+	AuditAppPaired            AuditAction = "app.paired"
+	AuditTokenCodeCreated     AuditAction = "token.code_created"
+	AuditTokenRevoked         AuditAction = "token.revoked"
+	AuditTokenOperatorCreated AuditAction = "token.operator_created"
+	AuditSettingsChanged      AuditAction = "settings.changed"
 )
 
+// Kind is the action's first segment: the Audit page's tag and its "kind
+// of change" filter. It is never stored apart from the action.
+func (a AuditAction) Kind() string {
+	kind, _, _ := strings.Cut(string(a), ".")
+	return kind
+}
+
 // AuditEntry is one entry of the audit log. Entries are only ever added
-// (ADR-0017 §7).
+// (ADR-0017 §7), and each one is chained to the one before (ADR-0019 §3).
+// A constructor below builds it unsealed; SealAuditEntry sets Seq, Prev
+// and Hash.
 type AuditEntry struct {
-	ID    AuditID
+	// Seq is its place in the chain: 1, 2, 3 and so on, with no gaps.
+	Seq int64
+	ID  AuditID
+	// At is when the change was made, in UTC to the millisecond.
 	At    time.Time
 	Actor AuditActor
 	// Token is the id of the credential the actor used; empty for the hub.
 	Token TokenID
-	// App is the app, for an app actor.
-	App    AppID
+	// App is the acting app, for an app actor.
+	App AppID
+	// Apps is every app the change involves, sorted and without repeats,
+	// the acting app included.
+	Apps   []AppID
 	Action AuditAction
-	// Detail is a JSON object shaped by the action.
+	// Detail is a JSON object shaped by the action: the bytes that are
+	// hashed, stored and served, never encoded again.
 	Detail []byte
+	// Prev is the hash of entry Seq − 1, or ZeroHash for entry 1.
+	Prev string
+	// Hash is AuditHash of the entry.
+	Hash string
+}
+
+// ReadableDetail returns the entry's detail when it is a JSON object, and
+// nil when the stored text no longer is one: the API and the webhook then
+// send null, and verify names the entry (ADR-0019 §6).
+func (e AuditEntry) ReadableDetail() json.RawMessage {
+	detail := bytes.TrimSpace(e.Detail)
+	if !json.Valid(detail) || !bytes.HasPrefix(detail, []byte("{")) {
+		return nil
+	}
+	return detail
+}
+
+// newAuditEntry starts an entry made by who at at, with its detail encoded
+// once. who is the operator or an app; the hub's own entries are built by
+// their constructor.
+func newAuditEntry(id AuditID, at time.Time, who Principal, action AuditAction, apps []AppID, detail any) (AuditEntry, error) {
+	e := AuditEntry{ID: id, At: auditTime(at), Token: who.Token, Action: action, Apps: sortedApps(apps)}
+	switch who.Kind {
+	case PrincipalOperator:
+		e.Actor = AuditByOperator
+	case PrincipalApp:
+		e.Actor, e.App = AuditByApp, who.App
+		e.Apps = sortedApps(append(e.Apps, who.App))
+	default:
+		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})
+	}
+	return withDetail(e, detail)
+}
+
+func withDetail(e AuditEntry, detail any) (AuditEntry, error) {
+	doc, err := json.Marshal(detail)
+	if err != nil {
+		return AuditEntry{}, fmt.Errorf("encode the audit detail: %w", err)
+	}
+	e.Detail = doc
+	return e, nil
+}
+
+// auditTime is t as entries keep it: UTC, to the millisecond.
+func auditTime(t time.Time) time.Time {
+	return t.UTC().Truncate(time.Millisecond)
+}
+
+// sortedApps sorts apps and drops repeats and empty ids. It never returns
+// nil, so an entry's Apps encodes as [].
+func sortedApps(apps []AppID) []AppID {
+	out := slices.DeleteFunc(slices.Clone(apps), func(a AppID) bool { return a == "" })
+	slices.Sort(out)
+	return append([]AppID{}, slices.Compact(out)...)
 }
 
 // NewRulesAuditEntry is the entry of an apply or a rollback that stored
 // plan's revision. restores is the revision a rollback restored, and nil
-// for an apply. who must be the operator or an app.
-func NewRulesAuditEntry(id AuditID, who Principal, plan RulePlan, commit string, restores *int) (AuditEntry, error) {
+// for an apply. apps are the apps of the rules the plan added, changed or
+// removed (RuleSetApps). who must be the operator or an app.
+func NewRulesAuditEntry(id AuditID, who Principal, plan RulePlan, commit string, restores *int, apps []AppID) (AuditEntry, error) {
 	detail := struct {
 		Revision  int      `json:"revision"`
 		BasedOn   int      `json:"basedOn"`
@@ -84,21 +170,146 @@ func NewRulesAuditEntry(id AuditID, who Principal, plan RulePlan, commit string,
 			detail.Unchanged++
 		}
 	}
-	doc, err := json.Marshal(detail)
-	if err != nil {
-		return AuditEntry{}, fmt.Errorf("encode the audit detail: %w", err)
-	}
-	e := AuditEntry{ID: id, At: plan.AppliedAt, Token: who.Token, Action: AuditRulesApplied, Detail: doc}
+	action := AuditRuleApplied
 	if restores != nil {
-		e.Action = AuditRulesRolledBack
+		action = AuditRuleRolledBack
 	}
-	switch who.Kind {
-	case PrincipalOperator:
-		e.Actor = AuditByOperator
-	case PrincipalApp:
-		e.Actor, e.App = AuditByApp, who.App
-	default:
-		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})
+	return newAuditEntry(id, plan.AppliedAt, who, action, apps, detail)
+}
+
+// RuleSetApps returns the apps a plan's changes involve: the on and call
+// apps of every rule it adds or changes, from next, and of every rule it
+// removes, from active.
+func RuleSetApps(plan RulePlan, active, next []RuleRecord) ([]AppID, error) {
+	byID := func(rules []RuleRecord) map[RuleID]RuleRecord {
+		out := make(map[RuleID]RuleRecord, len(rules))
+		for _, r := range rules {
+			out[r.ID] = r
+		}
+		return out
 	}
-	return e, nil
+	before, after := byID(active), byID(next)
+	var apps []AppID
+	for _, p := range plan.Rules {
+		var r RuleRecord
+		switch p.Change {
+		case RuleAdded, RuleChanged:
+			r = after[p.ID]
+		case RuleRemoved:
+			r = before[p.ID]
+		case RuleUnchanged:
+			continue
+		}
+		on, call, err := r.Apps()
+		if err != nil {
+			return nil, err
+		}
+		apps = append(apps, on, call)
+	}
+	return sortedApps(apps), nil
+}
+
+// NewContractPublishedAuditEntry is the entry of a publish that stored a
+// new version of app's manifest. previous is the version it had before,
+// or nil for its first. who is the operator or the app itself.
+func NewContractPublishedAuditEntry(id AuditID, at time.Time, who Principal, app AppID, version Version, previous *Version) (AuditEntry, error) {
+	detail := struct {
+		Version  string  `json:"version"`
+		Previous *string `json:"previous"`
+	}{Version: version.String()}
+	if previous != nil {
+		p := previous.String()
+		detail.Previous = &p
+	}
+	return newAuditEntry(id, at, who, AuditContractPublished, []AppID{app}, detail)
+}
+
+// NewAppPairedAuditEntry is the entry of a pairing: the app, acting with
+// the token it was just given, spent code.
+func NewAppPairedAuditEntry(id AuditID, at time.Time, token Token, code PairingCodeID) (AuditEntry, error) {
+	detail := struct {
+		Code   PairingCodeID `json:"code"`
+		Token  TokenID       `json:"token"`
+		Scopes []Scope       `json:"scopes"`
+	}{Code: code, Token: token.ID, Scopes: append([]Scope{}, token.Scopes...)}
+	return newAuditEntry(id, at, token.Principal(), AuditAppPaired, nil, detail)
+}
+
+// NewCodeCreatedAuditEntry is the entry of a new pairing code. It names
+// the code by id: its text is a secret.
+func NewCodeCreatedAuditEntry(id AuditID, who Principal, code PairingCode) (AuditEntry, error) {
+	detail := struct {
+		Code      PairingCodeID `json:"code"`
+		Scopes    []Scope       `json:"scopes"`
+		ExpiresAt string        `json:"expiresAt"`
+	}{Code: code.ID, Scopes: append([]Scope{}, code.Scopes...), ExpiresAt: FormatAuditTime(code.ExpiresAt)}
+	return newAuditEntry(id, code.CreatedAt, who, AuditTokenCodeCreated, nil, detail)
+}
+
+// NewTokenRevokedAuditEntry is the entry of revoking an app token, which
+// it names by id and prefix.
+func NewTokenRevokedAuditEntry(id AuditID, at time.Time, who Principal, token Token) (AuditEntry, error) {
+	detail := struct {
+		Token  TokenID `json:"token"`
+		Prefix string  `json:"prefix"`
+	}{Token: token.ID, Prefix: token.Prefix}
+	return newAuditEntry(id, at, who, AuditTokenRevoked, []AppID{token.App}, detail)
+}
+
+// OperatorTokenReason is why the hub created an operator token.
+type OperatorTokenReason string
+
+// The reasons.
+const (
+	OperatorTokenFirstStart OperatorTokenReason = "first_start"
+	OperatorTokenReset      OperatorTokenReason = "reset"
+)
+
+// NewOperatorCreatedAuditEntry is the hub's entry of a new operator token:
+// on its first start, or by --reset-operator-token, which revoked
+// sessionsRevoked sessions with the old token. Nobody holds a credential
+// then, so the hub is the actor.
+func NewOperatorCreatedAuditEntry(id AuditID, token Token, reason OperatorTokenReason, sessionsRevoked int) (AuditEntry, error) {
+	detail := struct {
+		Token           TokenID             `json:"token"`
+		Reason          OperatorTokenReason `json:"reason"`
+		SessionsRevoked int                 `json:"sessionsRevoked"`
+	}{Token: token.ID, Reason: reason, SessionsRevoked: sessionsRevoked}
+	return withDetail(AuditEntry{
+		ID: id, At: auditTime(token.CreatedAt), Actor: AuditByHub, Action: AuditTokenOperatorCreated, Apps: []AppID{},
+	}, detail)
+}
+
+// AuditWebhookSetting names the webhook's settings in a settings.changed
+// entry.
+const AuditWebhookSetting = "audit.webhook"
+
+// NewWebhookChangedAuditEntry is the entry of a change to the audit
+// webhook's settings. It records whether it was enabled and the URL's
+// origin only: a path or query often holds a key (ADR-0019 §8).
+func NewWebhookChangedAuditEntry(id AuditID, at time.Time, who Principal, before, after AuditWebhook) (AuditEntry, error) {
+	type side struct {
+		Enabled bool    `json:"enabled"`
+		URL     *string `json:"url"`
+	}
+	sideOf := func(w AuditWebhook) side {
+		s := side{Enabled: w.Enabled}
+		if w.URL != "" {
+			o := URLOrigin(w.URL)
+			s.URL = &o
+		}
+		return s
+	}
+	detail := struct {
+		Setting string `json:"setting"`
+		Before  side   `json:"before"`
+		After   side   `json:"after"`
+	}{Setting: AuditWebhookSetting, Before: sideOf(before), After: sideOf(after)}
+	return newAuditEntry(id, at, who, AuditSettingsChanged, nil, detail)
+}
+
+// FormatAuditTime formats t as the audit log does everywhere: RFC 3339 in
+// UTC with milliseconds, such as 2026-12-07T10:12:03.114Z.
+func FormatAuditTime(t time.Time) string {
+	return t.UTC().Format("2006-01-02T15:04:05.000Z")
 }

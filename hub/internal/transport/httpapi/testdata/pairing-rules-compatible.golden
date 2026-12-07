@@ -2,11 +2,11 @@
 Content-Type: application/json
 
 {
-  "secret": "kpl_live_23d7f42b1cdc1f0d492ebd756ed0fe8003995dda554d99418d47a81813650207",
+  "secret": "kpl_live_6cc16abd70eefb90dc0ba0d14fb088630873b2c6ad943f7442356735984c35a3",
   "token": {
-    "id": "tok_f13ee6ed54ea2aae",
+    "id": "tok_aae89fc0f03e2959",
     "app": "invoicer",
-    "prefix": "kpl_live_23d7",
+    "prefix": "kpl_live_6cc1",
     "scopes": [
       "actions:serve",
       "contracts:publish",

@@ -2,6 +2,7 @@
 // (ADR-0016 §3). The only code that turns a network failure into
 // HubUnreachableError. Nothing is retried.
 import type {
+  AuditVerification,
   Hub,
   Pairing,
   PairingRequest,
@@ -40,6 +41,8 @@ export const TIMEOUTS = {
   read: 10_000,
   /** POST /api/v1/rules/plan and PUT /api/v1/rules. */
   rules: 30_000,
+  /** GET /api/v1/audit/verify, which reads the whole log (ADR-0019 §5). */
+  audit: 60_000,
 } as const;
 
 export interface ClientOptions {
@@ -169,6 +172,22 @@ export class HubClient {
     )) as RuleSet;
   }
 
+  /**
+   * GET /api/v1/audit/verify: the hub checks its audit log's hash chain
+   * (ADR-0019 §5). failed titles a problem the hub answers with.
+   */
+  async auditVerify(
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<AuditVerification> {
+    return (await this.operatorGet(
+      "/api/v1/audit/verify",
+      "AuditVerification",
+      options,
+      false,
+      options.failed,
+    )) as AuditVerification;
+  }
+
   /** GET /api/v1/rules/revisions/{revision}: one revision, 0 the empty one. */
   async ruleRevision(
     revision: number,
@@ -215,9 +234,10 @@ export class HubClient {
 
   private async operatorGet(
     path: string,
-    def: "Hub" | "RuleSet",
+    def: "Hub" | "RuleSet" | "AuditVerification",
     options: RequestOptions,
     first = false,
+    failed = "The hub couldn't read its rules",
   ): Promise<unknown> {
     const response = await this.send(path, { method: "GET" }, options);
     this.refuseRedirect(response);
@@ -233,7 +253,7 @@ export class HubClient {
         { kind: "status", status: response.status },
         this.options.command,
       );
-    throw this.problemError(response, body, `The hub couldn't read its rules`);
+    throw this.problemError(response, body, failed);
   }
 
   private refuseRedirect(response: Response): void {

@@ -52,11 +52,24 @@ type Feed struct {
 	mu     sync.Mutex
 	subs   map[*Subscription]struct{}
 	closed bool
+	// notify holds each in-process worker's one-slot signal, by topic.
+	notify map[Topic][]chan struct{}
 }
 
 // NewFeed returns an open feed with no subscribers.
 func NewFeed() *Feed {
-	return &Feed{subs: map[*Subscription]struct{}{}}
+	return &Feed{subs: map[*Subscription]struct{}{}, notify: map[Topic][]chan struct{}{}}
+}
+
+// Notify returns a one-slot signal for an in-process worker that fires
+// whenever topic is published (ADR-0019 §8). It isn't a subscription: it
+// doesn't count in Watched, so Activity doesn't start reading for it.
+func (f *Feed) Notify(topic Topic) <-chan struct{} {
+	ch := make(chan struct{}, 1)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notify[topic] = append(f.notify[topic], ch)
+	return ch
 }
 
 // Subscription receives a feed's changes until its context ends or the feed
@@ -109,6 +122,12 @@ func (f *Feed) Publish(topic Topic) {
 	defer f.mu.Unlock()
 	for s := range f.subs {
 		s.add(topic)
+	}
+	for _, ch := range f.notify[topic] {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
 	}
 }
 

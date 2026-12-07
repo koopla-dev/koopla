@@ -1,0 +1,41 @@
+{
+  "ok": false,
+  "hub": "http://localhost:7400",
+  "intact": false,
+  "entries": 1204,
+  "head": {
+    "seq": 1204,
+    "id": "aud_01KBY4M8N9P0Q1R2S3T4V5W6X7",
+    "at": "2026-12-07T11:21:40.002Z",
+    "hash": "5e8848a1c0d2f3b4a5968778695a4b3c2d1e0f9e8d7c6b5a49382716f5e4d3c2"
+  },
+  "breaks": [
+    {
+      "problem": "entry_changed",
+      "seq": 42,
+      "id": "aud_01KBXC3M8N9P0Q1R2S3T4V5W6X",
+      "at": "2026-12-07T10:12:03.114Z",
+      "action": "rule.applied"
+    }
+  ],
+  "more": 0,
+  "error": {
+    "code": "E-AUDIT-CHAIN-BROKEN",
+    "message": "The audit log on hub.local is broken in 1 place",
+    "why": "1204 entries checked. Something changed the hub's database outside the hub.",
+    "try": [
+      {
+        "label": "see the first one",
+        "command": "http://localhost:7400/audit?q=aud_01KBXC3M8N9P0Q1R2S3T4V5W6X"
+      },
+      {
+        "label": "compare with a copy kept outside the hub: your webhook's log, or a CSV export"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/audit-chain-broken"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

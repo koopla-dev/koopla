@@ -10,11 +10,9 @@ import type {
 import { readEnvFile } from "../../env-file.js";
 import {
   HubClient,
-  isLoopback,
   RulesConflictError,
   RulesRefusedError,
   TIMEOUTS,
-  TokenRefusedError,
   unreachableContext,
   type Candidate,
   type RequestOptions,
@@ -39,18 +37,16 @@ import {
   type Detail,
   type DocsPage,
   flowOf,
-  plainHttpWarning,
   planTitle,
   removedDetail,
   resultDetail,
 } from "./copy.js";
 import {
-  ContractsChangedError,
-  OperatorTokenInvalidError,
-  RulesChangedError,
+  asOperator as asOperatorOf,
+  operatorOf,
   type TokenSource,
-} from "./errors.js";
-import { operatorOf } from "./operator.js";
+} from "../../operator.js";
+import { ContractsChangedError, RulesChangedError } from "./errors.js";
 
 /** How many times an apply is sent while apps keep publishing (§5). */
 export const ATTEMPTS = 3;
@@ -97,12 +93,6 @@ export async function connect<F extends FlagSpecs>(
   };
 }
 
-/** W-PLAIN-HTTP when the token would cross a network in the clear. */
-export function warnPlainHttp(ui: Ui, hub: string): void {
-  if (new URL(hub).protocol === "http:" && !isLoopback(hub))
-    ui.warn(plainHttpWarning(hub));
-}
-
 /** Request options for a read, with the copy for an address that's down. */
 export function readOptions(connection: Connection): RequestOptions {
   return {
@@ -120,17 +110,7 @@ export async function asOperator<T>(
   connection: Connection,
   work: () => Promise<T>,
 ): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof TokenRefusedError)
-      throw new OperatorTokenInvalidError({
-        kind: "refused",
-        source: connection.tokenSource,
-        hub: connection.hub,
-      });
-    throw error;
-  }
+  return asOperatorOf(connection, work);
 }
 
 /** The plan of a request and the active set it was made against. */

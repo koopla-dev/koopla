@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "hub": "http://localhost:7400",
+  "intact": true,
+  "entries": 0,
+  "head": null,
+  "breaks": [],
+  "more": 0,
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

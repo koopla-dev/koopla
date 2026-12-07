@@ -43,9 +43,9 @@ func newRuleHub(t *testing.T) *ruleHub {
 	t.Cleanup(h.feed.Close)
 	h.activity = core.NewActivity(h.store, h.feed, h.logger())
 	h.dispatcher = core.NewDispatcher(h.store, h.calls, h.clock.Now, zeros{}, h.logger(), 2, h.activity.Changed)
-	h.registry = core.NewRegistry(h.store, h.feed, h.clock.Now, h.dispatcher.Notify)
+	h.registry = core.NewRegistry(h.store, h.feed, h.clock.Now, streamRandom(1), h.dispatcher.Notify)
 	h.events = core.NewEvents(h.store, h.clock.Now, &counterRandom{}, h.dispatcher.Notify, h.activity.Changed)
-	h.rules = core.NewRules(h.store, h.feed, h.clock.Now, &counterRandom{})
+	h.rules = core.NewRules(h.store, h.feed, h.clock.Now, streamRandom(2))
 
 	shop, err := fs.ReadFile(spec.Fixtures, "manifests/valid/shop.json")
 	if err != nil {

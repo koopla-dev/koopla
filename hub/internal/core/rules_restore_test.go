@@ -180,7 +180,7 @@ func TestEveryStoredRevisionIsAudited(t *testing.T) {
 	t.Parallel()
 	h := newRuleHub(t)
 	audit := &auditRecorder{Store: h.store}
-	rules := core.NewRules(audit, h.feed, h.clock.Now, &counterRandom{})
+	rules := core.NewRules(audit, h.feed, h.clock.Now, streamRandom(3))
 	apply := func(req domain.RuleSetRequest) error {
 		_, err := rules.Apply(t.Context(), h.operator, req)
 		return err
@@ -225,15 +225,15 @@ func TestEveryStoredRevisionIsAudited(t *testing.T) {
 		action domain.AuditAction
 		detail detail
 	}{
-		{domain.AuditRulesApplied, detail{
+		{domain.AuditRuleApplied, detail{
 			Revision: 1, Commit: "main@4f2a91c",
 			Added: []string{"invoice-on-order", "notes-on-order"}, Changed: []string{}, Removed: []string{},
 		}},
-		{domain.AuditRulesApplied, detail{
+		{domain.AuditRuleApplied, detail{
 			Revision: 2, BasedOn: 1, Commit: "main@4f2a91c",
 			Added: []string{}, Changed: []string{}, Removed: []string{"notes-on-order"}, Unchanged: 1,
 		}},
-		{domain.AuditRulesRolledBack, detail{
+		{domain.AuditRuleRolledBack, detail{
 			Revision: 3, BasedOn: 2, Commit: "main@4f2a91c", Restores: &one,
 			Added: []string{"notes-on-order"}, Changed: []string{}, Removed: []string{}, Unchanged: 1,
 		}},

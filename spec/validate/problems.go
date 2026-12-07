@@ -19,7 +19,9 @@ var printer = message.NewPrinter(language.English)
 // of ADR-0004 §1. err is the result of (*jsonschema.Schema).Validate. A failed
 // pattern or length limit that plain has a message for gets it; plain may be
 // nil. A name that breaks a length limit gets the plain message in any
-// schema, since the validator's message for it doesn't say what is wrong.
+// schema, since the validator's message for it doesn't say what is wrong. An
+// empty value that breaks minLength gets no pattern problem, since it would
+// only repeat that the value is empty.
 func schemaProblems(err error, plain *plainMessages) []Problem {
 	if err == nil {
 		return nil
@@ -28,15 +30,40 @@ func schemaProblems(err error, plain *plainMessages) []Problem {
 	if !errors.As(err, &verr) {
 		return []Problem{{Code: CodeSchema, At: "", Message: err.Error()}}
 	}
-	var problems []Problem
-	collect(verr, plain, &problems)
-	return problems
+	c := collector{plain: plain, empty: make(map[string]bool)}
+	findEmpty(verr, c.empty)
+	c.collect(verr)
+	return c.problems
 }
 
-func collect(e *jsonschema.ValidationError, plain *plainMessages, problems *[]Problem) {
+// findEmpty adds the location of every empty value that breaks minLength. It
+// skips names, whose locations the validator gets wrong (propertyNameAt).
+func findEmpty(e *jsonschema.ValidationError, empty map[string]bool) {
+	switch k := e.ErrorKind.(type) {
+	case *kind.PropertyNames:
+		return
+	case *kind.MinLength:
+		if k.Got == 0 {
+			empty[jsonpointer.New(e.InstanceLocation...)] = true
+		}
+	}
+	for _, c := range e.Causes {
+		findEmpty(c, empty)
+	}
+}
+
+type collector struct {
+	plain *plainMessages
+	// empty holds the location of every empty value that breaks minLength.
+	empty    map[string]bool
+	problems []Problem
+}
+
+func (c *collector) collect(e *jsonschema.ValidationError) {
+	plain := c.plain
 	at := jsonpointer.New(e.InstanceLocation...)
 	add := func(at, msg string) {
-		*problems = append(*problems, Problem{Code: CodeSchema, At: at, Message: msg})
+		c.problems = append(c.problems, Problem{Code: CodeSchema, At: at, Message: msg})
 	}
 
 	switch k := e.ErrorKind.(type) {
@@ -47,8 +74,8 @@ func collect(e *jsonschema.ValidationError, plain *plainMessages, problems *[]Pr
 		if len(e.Causes) == 0 {
 			add(at, e.ErrorKind.LocalizedString(printer))
 		}
-		for _, c := range e.Causes {
-			collect(c, plain, problems)
+		for _, cause := range e.Causes {
+			c.collect(cause)
 		}
 	case *kind.AdditionalProperties:
 		for _, name := range k.Properties {
@@ -64,6 +91,9 @@ func collect(e *jsonschema.ValidationError, plain *plainMessages, problems *[]Pr
 		}
 		add(propertyNameAt(e.SchemaURL, k.Property), msg)
 	case *kind.Pattern, *kind.MinLength, *kind.MaxLength:
+		if _, ok := k.(*kind.Pattern); ok && c.empty[at] {
+			return // the value is empty, which its minLength problem says
+		}
 		msg := plainMessage(k, plain)
 		if msg == "" {
 			msg = e.ErrorKind.LocalizedString(printer)
@@ -74,8 +104,8 @@ func collect(e *jsonschema.ValidationError, plain *plainMessages, problems *[]Pr
 		// failures of the keyword inside them on each item, which are
 		// problems too.
 		add(at, e.ErrorKind.LocalizedString(printer))
-		for _, c := range e.Causes {
-			collect(c, plain, problems)
+		for _, cause := range e.Causes {
+			c.collect(cause)
 		}
 	}
 }

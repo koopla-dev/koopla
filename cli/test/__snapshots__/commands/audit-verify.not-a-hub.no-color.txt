@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error http://localhost:7400 isn't a Koopla hub
+      why: It answered 200 where a hub asks for a token.
+      try: check what runs on port 7400
+      try: or use another hub: npx koopla audit verify --hub https://hub.acme.internal
+      code: E-NOT-A-HUB  docs: https://koopla.dev/docs/errors/not-a-hub
+
+[exit 1]

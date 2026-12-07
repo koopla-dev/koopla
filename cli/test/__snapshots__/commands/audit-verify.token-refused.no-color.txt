@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error The hub at http://localhost:7400 doesn't accept this operator token
+      why: It may have been reset. KOOPLA_OPERATOR_TOKEN comes from the environment.
+      try: set it to the hub's current operator token
+      try: lost it? reset it: koopla-hub --reset-operator-token
+      code: E-OPERATOR-TOKEN-INVALID  docs: https://koopla.dev/docs/errors/operator-token-invalid
+
+[exit 1]

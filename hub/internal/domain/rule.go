@@ -140,6 +140,21 @@ func decodeRule(rec RuleRecord) (Rule, error) {
 	}, nil
 }
 
+// Apps returns the apps a stored rule's on and call name, without
+// compiling its map.
+func (rec RuleRecord) Apps() (on, call AppID, err error) {
+	var d struct {
+		On   string `json:"on"`
+		Call string `json:"call"`
+	}
+	if err := json.Unmarshal(rec.Document, &d); err != nil {
+		return "", "", fmt.Errorf("decode rule %s: %w", rec.ID, err)
+	}
+	onApp, _, _ := strings.Cut(d.On, ".")
+	callApp, _, _ := strings.Cut(d.Call, ".")
+	return AppID(onApp), AppID(callApp), nil
+}
+
 func digest(doc []byte) string {
 	sum := sha256.Sum256(doc)
 	return "sha256:" + hex.EncodeToString(sum[:])

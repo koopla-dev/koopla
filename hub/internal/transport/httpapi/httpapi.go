@@ -4,8 +4,9 @@
 // (ADR-0007 §9), read the hub's name and health, follow changes on a
 // Server-Sent Events stream (ADR-0008 §3, §4), read the keys the hub signs
 // its calls with (ADR-0009 §8), publish events, read, plan and apply the
-// rule set (ADR-0010 §9), read the apps' traffic (ADR-0012 §1), and read
-// the Events feed, whose rows also stream as activity messages (ADR-0015).
+// rule set (ADR-0010 §9), read the apps' traffic (ADR-0012 §1), read the
+// Events feed, whose rows also stream as activity messages (ADR-0015), and
+// read, verify and export the audit log and set its webhook (ADR-0019).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -54,6 +55,10 @@ type Config struct {
 	Rules    *core.Rules
 	Traffic  *core.Traffic
 	EventLog *core.EventLog
+	Audit    *core.Audit
+	// Now is the hub's clock, which names the audit export's file. Nil
+	// means time.Now.
+	Now func() time.Time
 	// Feed tells open streams what changed.
 	Feed *core.Feed
 	// Monitor holds the hub's health.
@@ -76,6 +81,8 @@ type api struct {
 	rules         *core.Rules
 	traffic       *core.Traffic
 	eventLog      *core.EventLog
+	audit         *core.Audit
+	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
 	name, version string
@@ -99,6 +106,8 @@ func New(cfg Config) http.Handler {
 		rules:     cfg.Rules,
 		traffic:   cfg.Traffic,
 		eventLog:  cfg.EventLog,
+		audit:     cfg.Audit,
+		now:       cfg.Now,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
 		name:      cfg.Name,
@@ -106,6 +115,9 @@ func New(cfg Config) http.Handler {
 		keepAlive: cmp.Or(cfg.KeepAlive, defaultKeepAlive),
 		reauth:    cmp.Or(cfg.Reauthenticate, defaultReauthenticate),
 		log:       cfg.Log,
+	}
+	if a.now == nil {
+		a.now = time.Now
 	}
 	mux := http.NewServeMux()
 
@@ -131,6 +143,12 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/events", a.authenticated(a.listEvents))
 	mux.Handle("GET /api/v1/events/{id}", a.authenticated(a.readEvent))
 	mux.Handle("GET /api/v1/event-stats", a.authenticated(a.eventStats))
+	mux.Handle("GET /api/v1/audit", a.authenticated(a.listAudit))
+	mux.Handle("GET /api/v1/audit/stats", a.authenticated(a.auditStats))
+	mux.Handle("GET /api/v1/audit/export", a.authenticated(a.exportAudit))
+	mux.Handle("GET /api/v1/audit/verify", a.authenticated(a.verifyAudit))
+	mux.Handle("GET /api/v1/audit/webhook", a.authenticated(a.auditWebhook))
+	mux.Handle("PUT /api/v1/audit/webhook", a.authenticated(a.setAuditWebhook))
 	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
 	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
 	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))

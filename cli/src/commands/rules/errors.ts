@@ -1,5 +1,6 @@
 // The rules commands' errors (ADR-0017 §9), one class per code, with the
-// copy of spec cli-rules §5 to §9. Each builds its copy from facts.
+// copy of spec cli-rules §5 to §9. Each builds its copy from facts. The
+// operator token's errors are in src/operator.ts, shared with audit verify.
 import {
   CliError,
   count,
@@ -9,83 +10,6 @@ import {
   type Text,
   type Try,
 } from "../../kit/index.js";
-
-/** Where the operator token came from. */
-export type TokenSource = "env" | "env_file";
-
-const WHERE: Readonly<Record<TokenSource, string>> = {
-  env: "the environment",
-  env_file: ".env.local",
-};
-
-const RESET = {
-  label: "lost it? reset it",
-  command: t.command("koopla-hub --reset-operator-token"),
-};
-
-export class OperatorTokenMissingError extends CliError {
-  readonly code = "E-OPERATOR-TOKEN-MISSING";
-  constructor() {
-    super({
-      title: "No operator token",
-      why: "Only the operator can change a hub's rules. Set KOOPLA_OPERATOR_TOKEN in the environment or in .env.local.",
-      tries: [
-        { label: "find it where the hub first started: it prints it once" },
-        RESET,
-        { label: "in CI, store it as a secret named KOOPLA_OPERATOR_TOKEN" },
-      ],
-    });
-  }
-}
-
-export class OperatorTokenInvalidError extends CliError {
-  readonly code = "E-OPERATOR-TOKEN-INVALID";
-  /**
-   * A token that isn't an operator token, by what it looks like, or one the
-   * hub refused. Neither prints more of the token than a known prefix.
-   */
-  constructor(
-    why:
-      | { readonly kind: "app-token" | "other"; readonly source: TokenSource }
-      | {
-          readonly kind: "refused";
-          readonly source: TokenSource;
-          readonly hub: string;
-        },
-  ) {
-    const where = WHERE[why.source];
-    super(
-      why.kind === "refused"
-        ? {
-            title: [
-              "The hub at ",
-              why.hub,
-              " doesn't accept this operator token",
-            ],
-            why: `It may have been reset. KOOPLA_OPERATOR_TOKEN comes from ${where}.`,
-            tries: [
-              { label: "set it to the hub's current operator token" },
-              RESET,
-            ],
-            details: { hub: why.hub, source: why.source },
-          }
-        : {
-            title: "KOOPLA_OPERATOR_TOKEN isn't an operator token",
-            why:
-              why.kind === "app-token"
-                ? `The one in ${where} looks like an app's token (kpl_live_). Operator tokens start with kpl_op_.`
-                : `The one in ${where} doesn't look like a Koopla token. Operator tokens start with kpl_op_.`,
-            tries: [
-              {
-                label:
-                  "set it to the token the hub printed when it first started",
-              },
-            ],
-            details: { source: why.source, looks_like: why.kind },
-          },
-    );
-  }
-}
 
 /** The folder argument: missing, or a file (spec cli-rules §9). */
 export class RulesFolderError extends CliError {
