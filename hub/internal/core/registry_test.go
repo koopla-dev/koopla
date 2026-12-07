@@ -326,7 +326,7 @@ func newRegistryWithFeed(t *testing.T) (*core.Registry, *clock, *core.Feed) {
 	})
 	c := &clock{now: t0}
 	feed := core.NewFeed()
-	return core.NewRegistry(store, feed, c.Now, &counterRandom{}, func() {}), c, feed
+	return core.NewRegistry(store, feed, c.Now, &counterRandom{}, core.Hooks{}), c, feed
 }
 
 // manifest returns a version of the invoicer app's manifest with the given
@@ -489,7 +489,7 @@ func TestRegistryWakesOnReconnect(t *testing.T) {
 	h := newCallsHub(t)
 	invoicer := h.pairInvoicer(t).Principal()
 	var wakes atomic.Int64
-	reg := core.NewRegistry(h.store, core.NewFeed(), h.clock.Now, &counterRandom{}, func() { wakes.Add(1) })
+	reg := core.NewRegistry(h.store, core.NewFeed(), h.clock.Now, &counterRandom{}, core.Hooks{Wake: func() { wakes.Add(1) }})
 	h.caller.reply(0, func(domain.CallRequest) (domain.Answer, error) {
 		return domain.Answer{}, &domain.UnreachableError{}
 	})

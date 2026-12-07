@@ -181,7 +181,7 @@ func TestEndToEndRestartLosesNothing(t *testing.T) {
 	sent, unsent := deliveries[3], deliveries[4]
 	err := h.store.Update(ctx, func(tx core.Tx) error {
 		for _, d := range []domain.Delivery{sent, unsent} {
-			if ok, err := tx.ClaimDelivery(ctx, d.Call, 1); err != nil || !ok {
+			if ok, err := tx.ClaimDelivery(ctx, d.Call, 1, nil); err != nil || !ok {
 				return errors.Join(err, errors.New("not claimed"))
 			}
 		}
