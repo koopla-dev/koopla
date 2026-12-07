@@ -650,7 +650,7 @@ func TestDispatcherBacksOffHubFailures(t *testing.T) {
 			t.Parallel()
 			h := newRuleHub(t)
 			store := &faultyStore{Store: h.store}
-			h.dispatcher = core.NewDispatcher(store, h.calls, h.clock.Now, zeros{}, h.logger(), 2)
+			h.dispatcher = core.NewDispatcher(store, h.calls, h.clock.Now, zeros{}, h.logger(), 2, h.activity.Changed)
 			h.apply(t, quickstartRule)
 			id := tt.event(t, h)
 			heal := tt.fail(t, h, store)
@@ -715,7 +715,7 @@ func TestDispatcherUndoesAClaimWhenNothingWasSent(t *testing.T) {
 	store := &faultyStore{Store: h.store}
 	calls := core.NewCalls(store, map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller},
 		h.clock.Now, &counterRandom{}, h.logger())
-	h.dispatcher = core.NewDispatcher(h.store, calls, h.clock.Now, zeros{}, h.logger(), 2)
+	h.dispatcher = core.NewDispatcher(h.store, calls, h.clock.Now, zeros{}, h.logger(), 2, h.activity.Changed)
 	h.apply(t, quickstartRule)
 	id := h.publishOrderPaid(t).ID
 	_, before := h.event(t, id)

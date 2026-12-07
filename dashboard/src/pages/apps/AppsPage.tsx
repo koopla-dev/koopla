@@ -18,7 +18,12 @@ import { AppsTable } from "./AppsTable.js";
 import { filterApps, hasStatus } from "./filter.js";
 import { FocusView } from "./FocusView.js";
 import { RuleLanes, type RulesError } from "./RuleLanes.js";
-import type { AppsSearch, AppsStatus, SearchPatch } from "./search.js";
+import {
+  appsSearch,
+  type AppsSearch,
+  type AppsStatus,
+  type SearchPatch,
+} from "./search.js";
 
 /** The Group select and headers show from this many apps (spec §3). */
 const GROUPED_FROM = 9;
@@ -55,7 +60,9 @@ export function AppsPage() {
     void navigate({
       to: id === undefined ? "/apps" : "/apps/$id",
       ...(id !== undefined && { params: { id } }),
-      search: (s: AppsSearch) => strip({ ...s, ...patch }),
+      // Other pages share parameter names, so the current search is read
+      // again as the Apps page's own (BORG-405).
+      search: (s) => strip({ ...appsSearch(s), ...patch }),
       replace,
     });
   };

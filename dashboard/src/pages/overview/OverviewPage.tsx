@@ -16,6 +16,7 @@ import { PageHeader } from "../../ui/PageHeader.js";
 import { SearchButton } from "../../ui/SearchButton.js";
 import { AppPanel, whyFirst, type Why } from "./AppPanel.js";
 import { Clusters, GroupPanel, NeedsAttention } from "./Clusters.js";
+import { EventStream, LiveEvents } from "./EventPanels.js";
 import { HubPill } from "./HubPill.js";
 import { RulesPanel } from "./RulesPanel.js";
 import { StatCards } from "./StatCards.js";
@@ -173,19 +174,22 @@ function SmallOverview({
         </section>
         <AppPanel view={view} rules={rules} why={why} now={now} id={panelId} />
       </div>
-      {/* The bottom row. Its Event stream waits for BORG-405, so until then
-          the Rules panel spans the row. */}
-      {rules ? (
-        <RulesPanel rules={rules} />
-      ) : ruleSet.isError ? (
-        <LoadError
-          title="Couldn't load rules."
-          detail={problemTitle(ruleSet.error)}
-          onRetry={() => void ruleSet.refetch()}
-        />
-      ) : (
-        <LoadingRows label="Loading rules" rows={5} />
-      )}
+      {/* The bottom row: the Event stream beside Rules, in the columns of
+          the row above, as on the board (BORG-405 spec §8). */}
+      <div className="grid grid-cols-1 gap-14 wide:grid-cols-overview">
+        <EventStream />
+        {rules ? (
+          <RulesPanel rules={rules} />
+        ) : ruleSet.isError ? (
+          <LoadError
+            title="Couldn't load rules."
+            detail={problemTitle(ruleSet.error)}
+            onRetry={() => void ruleSet.refetch()}
+          />
+        ) : (
+          <LoadingRows label="Loading rules" rows={5} />
+        )}
+      </div>
     </>
   );
 }
@@ -279,11 +283,14 @@ function LargeOverview({
         </section>
         <GroupPanel cluster={selected} by={grouping.by} id={panelId} />
       </div>
-      <NeedsAttention
-        views={views}
-        groupOf={(v) => groupKey(v, grouping.by)}
-        now={now}
-      />
+      <div className="grid grid-cols-1 gap-14 wide:grid-cols-live-events">
+        <NeedsAttention
+          views={views}
+          groupOf={(v) => groupKey(v, grouping.by)}
+          now={now}
+        />
+        <LiveEvents />
+      </div>
     </>
   );
 }

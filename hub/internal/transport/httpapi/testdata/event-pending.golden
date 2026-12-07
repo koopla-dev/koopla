@@ -1,0 +1,49 @@
+200 OK
+Content-Type: application/json
+
+{
+  "id": "evt_01M95Z7NM3NBM9ZG7G7RMNKBJD",
+  "app": "shop",
+  "event": "order.paid",
+  "receivedAt": "2026-12-06T15:23:21.091Z",
+  "valid": true,
+  "status": "pending",
+  "changes": 0,
+  "version": "4.0.1",
+  "payload": {
+    "order": {
+      "id": "ord_1",
+      "lines": [
+        {
+          "sku": "A",
+          "quantity": 1
+        }
+      ]
+    },
+    "customer": {
+      "email": "ana@example.com"
+    },
+    "total": 129.9,
+    "currency": "EUR"
+  },
+  "ruleSet": 1,
+  "deliveries": [
+    {
+      "rule": "invoice-on-order",
+      "call": "call_6cc16abd70eefb90dc0ba0d14fb08863",
+      "app": "invoicer",
+      "action": "create_invoice",
+      "state": "pending",
+      "attempts": 0,
+      "maxAttempts": 5,
+      "dueAt": "2026-12-06T15:23:21.091Z",
+      "last": null,
+      "input": {
+        "amount": 129.9,
+        "billTo": "ana@example.com",
+        "currency": "EUR"
+      },
+      "calls": []
+    }
+  ]
+}

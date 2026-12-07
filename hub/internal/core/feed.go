@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"sync"
+
+	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
 // Topic names what changed. Subscribers refetch what it names (ADR-0008 §3).
@@ -24,7 +26,15 @@ const (
 	TopicTokens Topic = "tokens"
 	// TopicPairingCodes means a pairing code was created or used.
 	TopicPairingCodes Topic = "pairing-codes"
+	// TopicEventStats means the Events page's stats may have changed: the
+	// Monitor publishes it with TopicTraffic, while there were calls or
+	// events in the last hour (ADR-0015 §6).
+	TopicEventStats Topic = "event-stats"
 )
+
+// maxPendingRows is how many activity rows a subscription holds before it
+// drops them and has a gap instead (ADR-0015 §7).
+const maxPendingRows = 1000
 
 // Feed fans changes out to subscribers, in memory. Use cases publish after
 // their transaction commits, never inside it.
@@ -32,6 +42,12 @@ const (
 // Publish never blocks: each subscription keeps a set of pending topics and a
 // one-slot signal, so a slow subscriber delays only itself, and repeated
 // changes to one topic reach it once.
+//
+// The feed also carries the Events feed's rows (ADR-0015 §7). Each
+// subscription keeps its pending rows by event id, a newer copy replacing an
+// older one, up to maxPendingRows. Past that it drops them and has a gap,
+// so a stuck subscriber never holds more, and PublishActivity never blocks
+// either.
 type Feed struct {
 	mu     sync.Mutex
 	subs   map[*Subscription]struct{}
@@ -51,6 +67,11 @@ type Subscription struct {
 
 	mu      sync.Mutex
 	pending map[Topic]struct{}
+	// rows are the pending activity rows by event id, in order, the first
+	// one published first.
+	rows  map[domain.EventID]int
+	order []domain.EventSummary
+	gap   bool
 }
 
 // Subscribe starts a subscription that ends when ctx ends or the feed
@@ -60,6 +81,7 @@ func (f *Feed) Subscribe(ctx context.Context) *Subscription {
 		ready:   make(chan struct{}, 1),
 		done:    make(chan struct{}),
 		pending: map[Topic]struct{}{},
+		rows:    map[domain.EventID]int{},
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -90,6 +112,34 @@ func (f *Feed) Publish(topic Topic) {
 	}
 }
 
+// PublishActivity hands the rows of changed events to every subscriber.
+func (f *Feed) PublishActivity(rows []domain.EventSummary) {
+	if len(rows) == 0 {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for s := range f.subs {
+		s.addRows(rows)
+	}
+}
+
+// PublishGap tells every subscriber that rows were dropped, so it refetches.
+func (f *Feed) PublishGap() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for s := range f.subs {
+		s.addGap()
+	}
+}
+
+// Watched reports whether the feed has a subscriber.
+func (f *Feed) Watched() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.subs) > 0
+}
+
 // Close ends every subscription. Later subscriptions are done at once, and
 // later publishes reach nobody. Closing twice is fine.
 func (f *Feed) Close() {
@@ -109,13 +159,46 @@ func (s *Subscription) add(topic Topic) {
 	s.mu.Lock()
 	s.pending[topic] = struct{}{}
 	s.mu.Unlock()
+	s.signal()
+}
+
+func (s *Subscription) addRows(rows []domain.EventSummary) {
+	s.mu.Lock()
+	for _, r := range rows {
+		i, ok := s.rows[r.ID]
+		switch {
+		case !ok:
+			s.rows[r.ID] = len(s.order)
+			s.order = append(s.order, r)
+		case r.Changes() >= s.order[i].Changes():
+			s.order[i] = r
+		}
+	}
+	if len(s.order) > maxPendingRows {
+		clear(s.rows)
+		s.order, s.gap = nil, true
+	}
+	s.mu.Unlock()
+	s.signal()
+}
+
+func (s *Subscription) addGap() {
+	s.mu.Lock()
+	clear(s.rows)
+	s.order, s.gap = nil, true
+	s.mu.Unlock()
+	s.signal()
+}
+
+func (s *Subscription) signal() {
 	select {
 	case s.ready <- struct{}{}:
 	default: // already signalled
 	}
 }
 
-// Ready receives a value when topics are pending. Take them after it fires.
+// Ready receives a value when topics or rows are pending. Take them, with
+// Take and TakeActivity, after it fires.
 func (s *Subscription) Ready() <-chan struct{} { return s.ready }
 
 // Done is closed when the subscription ends.
@@ -132,4 +215,16 @@ func (s *Subscription) Take() []Topic {
 	clear(s.pending)
 	slices.Sort(topics)
 	return topics
+}
+
+// TakeActivity returns the pending rows, the first published first, and
+// whether rows were dropped since the last take, and clears them. After a
+// gap, the rows are those published since it.
+func (s *Subscription) TakeActivity() (rows []domain.EventSummary, gap bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows, gap = s.order, s.gap
+	clear(s.rows)
+	s.order, s.gap = nil, false
+	return rows, gap
 }

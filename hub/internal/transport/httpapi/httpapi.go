@@ -4,7 +4,8 @@
 // (ADR-0007 §9), read the hub's name and health, follow changes on a
 // Server-Sent Events stream (ADR-0008 §3, §4), read the keys the hub signs
 // its calls with (ADR-0009 §8), publish events, read, plan and apply the
-// rule set (ADR-0010 §9), and read the apps' traffic (ADR-0012 §1).
+// rule set (ADR-0010 §9), read the apps' traffic (ADR-0012 §1), and read
+// the Events feed, whose rows also stream as activity messages (ADR-0015).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -51,6 +52,7 @@ type Config struct {
 	Events   *core.Events
 	Rules    *core.Rules
 	Traffic  *core.Traffic
+	EventLog *core.EventLog
 	// Feed tells open streams what changed.
 	Feed *core.Feed
 	// Monitor holds the hub's health.
@@ -72,6 +74,7 @@ type api struct {
 	events        *core.Events
 	rules         *core.Rules
 	traffic       *core.Traffic
+	eventLog      *core.EventLog
 	feed          *core.Feed
 	monitor       *core.Monitor
 	name, version string
@@ -94,6 +97,7 @@ func New(cfg Config) http.Handler {
 		events:    cfg.Events,
 		rules:     cfg.Rules,
 		traffic:   cfg.Traffic,
+		eventLog:  cfg.EventLog,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
 		name:      cfg.Name,
@@ -122,6 +126,9 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/apps/{app}/manifests", a.authenticated(a.manifests))
 	mux.Handle("GET /api/v1/apps/{app}/manifests/{version}", a.authenticated(a.manifest))
 	mux.Handle("GET /api/v1/traffic", a.authenticated(a.readTraffic))
+	mux.Handle("GET /api/v1/events", a.authenticated(a.listEvents))
+	mux.Handle("GET /api/v1/events/{id}", a.authenticated(a.readEvent))
+	mux.Handle("GET /api/v1/event-stats", a.authenticated(a.eventStats))
 	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
 	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
 	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))

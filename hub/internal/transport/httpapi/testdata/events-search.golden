@@ -1,0 +1,30 @@
+200 OK
+Content-Type: application/json
+
+{
+  "events": [
+    {
+      "id": "evt_01M95ZZZZZKFJFT2DPM84ZTC5S",
+      "app": "shop",
+      "event": "order.paid",
+      "receivedAt": "2026-12-06T15:23:23.091Z",
+      "valid": true,
+      "status": "failed",
+      "changes": 0,
+      "deliveries": [
+        {
+          "rule": "invoice-on-order",
+          "call": "call_00000000000000ff",
+          "app": "invoicer",
+          "action": "create_invoice",
+          "state": "failed",
+          "attempts": 0,
+          "maxAttempts": 5,
+          "reason": "mapping_error",
+          "last": null
+        }
+      ]
+    }
+  ],
+  "next": "evt_01M95ZZZZZKFJFT2DPM84ZTC5S"
+}

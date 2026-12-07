@@ -185,13 +185,36 @@ describe("messages", () => {
     conn.start();
     await connect();
     last().send('data: {"type":"invalidate","topics":["apps"]}\n\n');
-    last().send('data: {"type":"activity","x":1}\n\ndata: not json\n\n');
+    last().send('data: {"type":"replay","x":1}\n\ndata: not json\n\n');
     const degraded = { ...hub, health: { status: "degraded", checks: [] } };
     last().send(`data: ${JSON.stringify({ type: "hub", hub: degraded })}\n\n`);
     await tick(0);
     expect(onInvalidate).toHaveBeenCalledExactlyOnceWith(["apps"]);
     expect(onHub).toHaveBeenLastCalledWith(degraded, false);
     expect(status().hub).toEqual(degraded);
+  });
+
+  it("hands activity rows and gaps to every activity listener", async () => {
+    const a = vi.fn();
+    const b = vi.fn();
+    conn.subscribeActivity(a);
+    const stop = conn.subscribeActivity(b);
+    conn.start();
+    await connect();
+    const row = { id: "evt_1", changes: 2 };
+    last().send(
+      `data: ${JSON.stringify({ type: "activity", events: [row] })}\n\n`,
+    );
+    await tick(0);
+    stop();
+    last().send('data: {"type":"activity","gap":true,"events":[]}\n\n');
+    last().send('data: {"type":"activity"}\n\n');
+    await tick(0);
+    expect(a.mock.calls).toEqual([
+      [[row], false],
+      [[], true],
+    ]);
+    expect(b).toHaveBeenCalledExactlyOnceWith([row], false);
   });
 
   it("records the last time anything arrived, keep-alives included", async () => {

@@ -125,16 +125,16 @@ data: {"type":"invalidate","topics":["apps"]}
 
 **Messages.** `type` tells them apart. Each `data` object is validated against `StreamMessage` in `spec/hub-api.schema.json` (§5).
 
-| `type`       | When                                                                                             | Body                                                 |
-| ------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `hub`        | First on every connection, and again whenever the hub's health changes                           | `hub`: the same `Hub` body as `GET /api/v1/hub` (§4) |
-| `invalidate` | After a change commits that alters what a list endpoint returns                                  | `topics`: the collections that changed               |
-| `activity`   | Reserved for the Events page (BORG-405): each event and call as it happens. It defines the body. | —                                                    |
+| `type`       | When                                                                                                                                                                | Body                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `hub`        | First on every connection, and again whenever the hub's health changes                                                                                              | `hub`: the same `Hub` body as `GET /api/v1/hub` (§4)   |
+| `invalidate` | After a change commits that alters what a list endpoint returns                                                                                                     | `topics`: the collections that changed                 |
+| `activity`   | After events are recorded or their deliveries change, at most every 250 ms ([ADR-0015 §7](0015-events-feed-read-model-activity-and-filters.md#7-activity-messages)) | `events`: their rows, and `gap` when rows were dropped |
 
 - **Topics are collection names, and they equal the first segment of the client's query keys** (§6). P1 has `apps`. Each later issue that adds a collection adds its topic and publishes it after its commit: `rules` (BORG-396, [ADR-0010 §6](0010-events-and-rules.md#6-rule-sets-plan-and-apply)), `tokens` and `pairing-codes` (BORG-394, BORG-438), `contracts` (P2).
 - **Clients ignore types and topics they don't know.** New ones are additive, as ADR-0005 §7 requires.
 - **Keep-alive:** a comment line (`: keep-alive`) every 15 seconds. It keeps proxies from closing an idle connection and lets the client notice a dead one (§6).
-- **No replay.** Messages carry no `id:` and the hub keeps no backlog. The stream says _what_ changed, and the client refetches it. On every connection, the first `hub` message tells the client to refetch everything it shows. That covers anything that changed while it was away, and anything that changed between its first fetch and its subscription. BORG-405 can add ids and a cursor for the event feed if it needs to resume.
+- **No replay.** Messages carry no `id:` and the hub keeps no backlog. The stream says _what_ changed, and the client refetches it. On every connection, the first `hub` message tells the client to refetch everything it shows. That covers anything that changed while it was away, and anything that changed between its first fetch and its subscription. The event feed resumes the same way, from its list endpoint ([ADR-0015 §8](0015-events-feed-read-model-activity-and-filters.md#8-merging-and-resuming)).
 
 **Why invalidations and not the data itself.** The REST endpoints stay the one source of every body, the stream's contract stays two small messages, and a message lost at reconnect costs nothing because the client refetches anyway. The cost is one `GET` per change, which is nothing at the rate collections change. The Events feed is different: it streams records at up to 50 a second, so BORG-405 sends them in `activity` messages instead.
 
@@ -368,7 +368,7 @@ The second PR also adds the three gaps in the canvas the Designer listed to "Kno
 - **`EventSource` instead of `fetch`.** It hides its reconnects, so the banner's states, countdown and "Retry now" can't be built on it, and it can't send headers. Rejected.
 - **Polling.** Simple, but it either lags or keeps the hub busy, and the Events page needs a push anyway. Rejected.
 - **Streaming full resources instead of invalidations.** That makes a second copy of every body's contract, and each message has to be applied in the right order. Rejected for collections. The Events feed streams its records (`activity`).
-- **Replay with `Last-Event-ID`.** It needs a backlog in the hub. Refetching after a reconnect is simpler and always correct for collections. Deferred to BORG-405 if the feed needs it.
+- **Replay with `Last-Event-ID`.** It needs a backlog in the hub. Refetching after a reconnect is simpler and always correct for collections. The event feed didn't need it either ([ADR-0015 §8](0015-events-feed-read-model-activity-and-filters.md#8-merging-and-resuming)).
 - **Light values as `$extensions["dev.koopla.theme"].light` on each token** (the Designer's proposal). One file, with each light value next to its dark one, and ADR-0002's test unaffected. But canvas values and designed values then share one file, and a re-export from the canvas has to carry the extensions along. A separate override file keeps `tokens.json` exactly the canvas, needs no exception in ADR-0002, and has the shape token tools use for modes: a base file plus one file per mode. Rejected, narrowly.
 - **A `color.light.*` group in `tokens.json`.** It breaks ADR-0002's canvas test and doubles every colour name. Rejected.
 - **`[data-theme]` blocks that redefine every variable, plus a `prefers-color-scheme` media query.** Each light value is written twice, and the system default depends on a selector order. `light-dark()` states each colour once. Rejected.

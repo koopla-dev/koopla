@@ -643,7 +643,7 @@ A mapping case:
 - It decides which attempt number a send gets after a crash (§7).
 - Retention already keeps every event that has a pending delivery.
 
-**BORG-405 (the Events page)** reads three tables: events, their deliveries, and each delivery's call records. It adds:
+**BORG-405 (the Events page)** reads three tables: events, their deliveries, and each delivery's call records. [ADR-0015](0015-events-feed-read-model-activity-and-filters.md) decides how. It adds:
 
 - the read endpoints, with their bodies in `hub-api.schema.json`
 - the `activity` messages that ADR-0008 reserves. `Events.Publish` publishes them after its commit, and the dispatcher after a delivery's state changes, never inside a transaction.

@@ -66,6 +66,11 @@ describe("the list and filters", () => {
       screen.getByRole("heading", { level: 2, name: "Focus: crm" }),
     ).toBeTruthy();
     expect(screen.getByText("offline · 12 min")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "See its events →" })
+        .getAttribute("href"),
+    ).toBe("/events?app=crm");
   });
 
   it("filters by status with the subtitle's figures", async () => {

@@ -103,6 +103,28 @@ type ReadTx interface {
 	// Event returns an event with its deliveries, sorted by rule. It
 	// returns a *domain.EventNotFoundError for an event it doesn't have.
 	Event(ctx context.Context, id domain.EventID) (domain.EventRecord, []domain.Delivery, error)
+
+	// The reads of the Events feed (ADR-0015). They read no bodies, and
+	// share one rule for an event's status that agrees with
+	// domain.StatusOf.
+	//
+	// ListEvents answers a page of the feed. It reads candidates newest
+	// first from one index chosen by the filter (ADR-0015 §4), checks the
+	// rest of the filter on each, and stops at q.Limit matches or
+	// domain.EventCandidates candidates, so a page can be short and still
+	// have a Next.
+	ListEvents(ctx context.Context, q domain.EventQuery) (domain.EventPage, error)
+	// EventsByID returns the rows of the events it has among ids, newest
+	// first. Ids it doesn't have are left out.
+	EventsByID(ctx context.Context, ids []domain.EventID) ([]domain.EventSummary, error)
+	// EventCounts counts the events received in [since, until) by bucket
+	// and by what they are now, in any order. Bucket k covers
+	// [since + k × bucket, since + (k+1) × bucket); empty buckets are left
+	// out.
+	EventCounts(ctx context.Context, since, until time.Time, bucket time.Duration) ([]domain.EventBucketCount, error)
+	// LatestEventAt returns when the newest event was received, and false
+	// when there are none.
+	LatestEventAt(ctx context.Context) (time.Time, bool, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -158,8 +180,8 @@ type Tx interface {
 	SetDelivery(ctx context.Context, call domain.CallID, attempt int, next domain.Delivery) (bool, error)
 	// ExpireDeliveries fails up to limit pending deliveries whose event was
 	// received before a time, oldest event first, as expired. Sending ones
-	// never expire. It returns the calls it failed.
-	ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.CallID, error)
+	// never expire. It returns the deliveries it failed, as they are now.
+	ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.Delivery, error)
 	// DeleteEvents deletes up to limit events received before a time that
 	// have no pending or sending delivery, oldest first, with their
 	// deliveries.

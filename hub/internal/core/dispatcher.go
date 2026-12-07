@@ -48,6 +48,9 @@ type Dispatcher struct {
 	log      *slog.Logger
 	workers  int
 	wake     chan struct{}
+	// changed reports each event whose delivery moved, after the move
+	// commits (ADR-0015 §7).
+	changed func(domain.EventID)
 
 	mu sync.Mutex
 	// busy holds the deliveries a worker of this process is sending or
@@ -70,8 +73,12 @@ type hubFailure struct {
 // NewDispatcher returns a dispatcher that sends up to workers deliveries at
 // once. now and random are as for NewAccess: random draws the backoff's
 // jitter. log gets one line for each delivery the hub failed to send, never
-// with a body.
-func NewDispatcher(store Store, calls *Calls, now func() time.Time, random io.Reader, log *slog.Logger, workers int) *Dispatcher {
+// with a body. changed is called with a delivery's event after each commit
+// that moves it: a claim, an unclaim, a new state or an expiry; cmd passes
+// Activity.Changed. It must not block.
+func NewDispatcher(store Store, calls *Calls, now func() time.Time, random io.Reader, log *slog.Logger, workers int,
+	changed func(domain.EventID),
+) *Dispatcher {
 	return &Dispatcher{
 		store:    store,
 		calls:    calls,
@@ -80,6 +87,7 @@ func NewDispatcher(store Store, calls *Calls, now func() time.Time, random io.Re
 		log:      log,
 		workers:  max(workers, 1),
 		wake:     make(chan struct{}, 1),
+		changed:  changed,
 		busy:     map[domain.CallID]struct{}{},
 		failures: map[domain.CallID]hubFailure{},
 	}
@@ -227,7 +235,7 @@ func (d *Dispatcher) expire(ctx context.Context, now time.Time) {
 		return
 	}
 	d.expiredAt = now
-	var expired []domain.CallID
+	var expired []domain.Delivery
 	err := d.store.Update(ctx, func(tx Tx) error {
 		var err error
 		expired, err = tx.ExpireDeliveries(ctx, now.Add(-domain.DeliveryExpiry), expireLimit)
@@ -239,10 +247,13 @@ func (d *Dispatcher) expire(ctx context.Context, now time.Time) {
 		}
 		return
 	}
+	for _, del := range expired {
+		d.changed(del.Event)
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for _, call := range expired {
-		delete(d.failures, call)
+	for _, del := range expired {
+		delete(d.failures, del.Call)
 	}
 }
 
@@ -276,6 +287,7 @@ func (d *Dispatcher) send(ctx, work context.Context, p domain.Delivery) error {
 		// read. The next look reads it again.
 		return err
 	}
+	d.changed(p.Event)
 
 	rec, err := d.calls.Call(work, operator, domain.CallRequest{
 		ID:     p.Call,
@@ -286,10 +298,15 @@ func (d *Dispatcher) send(ctx, work context.Context, p domain.Delivery) error {
 	})
 	if errors.Is(err, domain.ErrNotSent) {
 		// The app saw nothing, so the attempt isn't spent.
+		var unclaimed bool
 		undo := d.store.Update(context.WithoutCancel(work), func(tx Tx) error {
-			_, err := tx.UnclaimDelivery(work, p.Call, n, p.DueAt)
+			var err error
+			unclaimed, err = tx.UnclaimDelivery(work, p.Call, n, p.DueAt)
 			return err
 		})
+		if unclaimed {
+			d.changed(p.Event)
+		}
 		return errors.Join(err, undo)
 	}
 	if err != nil {
@@ -370,10 +387,16 @@ func (d *Dispatcher) next(work context.Context, sending domain.Delivery, rec *do
 	}
 	next := domain.NextState(sending, rec, p, ended, r)
 	ctx := context.WithoutCancel(work)
-	return d.store.Update(ctx, func(tx Tx) error {
-		_, err := tx.SetDelivery(ctx, sending.Call, sending.Attempts, next)
+	var moved bool
+	err = d.store.Update(ctx, func(tx Tx) error {
+		var err error
+		moved, err = tx.SetDelivery(ctx, sending.Call, sending.Attempts, next)
 		return err
 	})
+	if moved {
+		d.changed(sending.Event)
+	}
+	return err
 }
 
 // jitter draws a number uniform in [0, 1) for Backoff.

@@ -12,8 +12,9 @@ import (
 
 // stream serves GET /api/v1/stream: Server-Sent Events that say what changed
 // (ADR-0008 §3). It sends a hub message first, then a hub message whenever
-// the health changes, an invalidate message for other changes, and a
-// keep-alive comment when idle. It keeps no backlog: a client refetches what
+// the health changes, an invalidate message for other changes, activity
+// messages with the rows of changed events (ADR-0015 §7), and a keep-alive
+// comment when idle. It keeps no backlog: a client refetches what
 // it shows on every hub message.
 //
 // Only the operator may follow it: reading the hub's health checks that,
@@ -62,6 +63,9 @@ func (a *api) stream(w http.ResponseWriter, r *http.Request, who domain.Principa
 			if !a.sendChanges(w, rc, who, sub.Take()) {
 				return
 			}
+			if rows, gap := sub.TakeActivity(); !a.sendActivity(w, rc, rows, gap) {
+				return
+			}
 		}
 	}
 }
@@ -85,6 +89,27 @@ func (a *api) sendChanges(w http.ResponseWriter, rc *http.ResponseController, wh
 		return true
 	}
 	return a.send(w, rc, invalidateMessage{Type: "invalidate", Topics: collections})
+}
+
+// maxActivityRows is the most rows one activity message carries.
+const maxActivityRows = 200
+
+// sendActivity sends rows in activity messages of at most maxActivityRows,
+// the first one with gap when rows were dropped. It sends nothing when
+// there is neither. It reports whether the client is still there.
+func (a *api) sendActivity(w http.ResponseWriter, rc *http.ResponseController, rows []domain.EventSummary, gap bool) bool {
+	for gap || len(rows) > 0 {
+		n := min(len(rows), maxActivityRows)
+		msg := activityMessage{Type: "activity", Gap: gap, Events: make([]eventSummaryBody, 0, n)}
+		for _, e := range rows[:n] {
+			msg.Events = append(msg.Events, eventSummary(e))
+		}
+		rows, gap = rows[n:], false
+		if !a.send(w, rc, msg) {
+			return false
+		}
+	}
+	return true
 }
 
 // send writes msg as one data: line. It reports whether the client is still

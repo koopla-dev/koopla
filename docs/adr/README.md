@@ -23,4 +23,5 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0012](0012-dashboard-read-model-traffic-groups-pairing.md)              | The dashboard's read model: app traffic, groups, scopes and pairing                              | Accepted |
 | [0013](0013-delivery-retries-idempotency-and-the-offline-queue.md)       | Delivery: the state machine, retries and backoff, idempotency keys and the offline queue         | Accepted |
 | [0014](0014-koopla-init-finders-schemas-and-re-runs.md)                  | koopla init: finders, schemas from TypeScript types and safe re-runs                             | Accepted |
+| [0015](0015-events-feed-read-model-activity-and-filters.md)              | The Events feed: the read model, filters, `activity` messages and 50 events a second             | Accepted |
 | [0016](0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md) | koopla pair: finding the hub, the contract check and saving the token                            | Accepted |

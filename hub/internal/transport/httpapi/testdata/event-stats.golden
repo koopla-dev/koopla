@@ -1,0 +1,313 @@
+200 OK
+Content-Type: application/json
+
+{
+  "at": "2026-12-06T15:23:23.091Z",
+  "range": "15m",
+  "bucketSeconds": 15,
+  "buckets": [
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 0,
+      "delivered": 0,
+      "failed": 0
+    },
+    {
+      "events": 5,
+      "delivered": 1,
+      "failed": 2
+    }
+  ],
+  "events": 5,
+  "failed": 2,
+  "deliveredFirstTry": 0.25
+}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -306,8 +307,9 @@ func TestExpireDeliveries(t *testing.T) {
 	sending := h.add(t, t0, domain.Delivery{App: "up", State: domain.DeliverySending, Attempts: 1})
 	young := h.add(t, cutoff, domain.Delivery{App: "down", State: domain.DeliveryPending, DueAt: cutoff})
 
-	expire := func(limit int) []domain.CallID {
-		var out []domain.CallID
+	// expire returns the deliveries it failed, as they are now.
+	expire := func(limit int) []domain.Delivery {
+		var out []domain.Delivery
 		err := h.store.Update(ctx, func(tx core.Tx) error {
 			var err error
 			out, err = tx.ExpireDeliveries(ctx, cutoff, limit)
@@ -320,7 +322,11 @@ func TestExpireDeliveries(t *testing.T) {
 	}
 	// Oldest event first: the last two old ones arrived first.
 	got := expire(2)
-	if diff := gocmp.Diff([]domain.CallID{old[3].Call, old[2].Call}, got, sortCalls); diff != "" {
+	want := []domain.Delivery{old[3], old[2]}
+	for i := range want {
+		want[i].State, want[i].Reason, want[i].DueAt, want[i].Changes = domain.DeliveryFailed, domain.FailExpired, time.Time{}, 1
+	}
+	if diff := gocmp.Diff(want, got, sortDeliveries); diff != "" {
 		t.Errorf("ExpireDeliveries(2) (-want +got):\n%s", diff)
 	}
 	if got := expire(10); len(got) != 2 {
@@ -339,7 +345,7 @@ func TestExpireDeliveries(t *testing.T) {
 	}
 }
 
-// sortCalls compares lists of calls in any order: RETURNING has none.
-var sortCalls = gocmp.Transformer("sort", func(in []domain.CallID) []domain.CallID {
-	return slices.Sorted(slices.Values(in))
+// sortDeliveries compares lists of deliveries in any order, by call.
+var sortDeliveries = gocmp.Transformer("sort", func(in []domain.Delivery) []domain.Delivery {
+	return slices.SortedFunc(slices.Values(in), func(a, b domain.Delivery) int { return strings.Compare(string(a.Call), string(b.Call)) })
 })

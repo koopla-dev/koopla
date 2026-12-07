@@ -6,6 +6,11 @@
 //
 //   pnpm --filter @koopla/dashboard e2e         builds the hub first
 //   SKIP_BUILD=1 pnpm --filter @koopla/dashboard e2e
+//   ONLY=events pnpm --filter @koopla/dashboard e2e
+//
+// Events, the Overview event panels and the smoothness check run on a fake
+// hub (e2e/fake-hub.ts) that serves the dashboard's build; ONLY=events runs
+// just those, with no hub binary.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -28,15 +33,21 @@ import {
   type Page,
   type Route,
 } from "playwright-core";
+import { FakeHub } from "./fake-hub.ts";
 import {
+  boardEvents,
   eightApps,
   emptyHub,
   longChips,
   longData,
+  longEvents,
   LONG_ID,
+  noEvents,
   sixtyApps,
+  streamedEvent,
   type FixtureHub,
 } from "./fixtures.ts";
+import { LIMITS, smoothness, verdict } from "./smoothness.ts";
 
 const here = import.meta.dirname;
 const root = join(here, "../..");
@@ -1071,7 +1082,257 @@ async function pages(browser: Browser, hub: Hub): Promise<number> {
   return bad;
 }
 
+/**
+ * Events and the Overview event panels on the fake hub (BORG-405 spec §11):
+ * every state's screenshot, axe on each, the keyboard log, and then the
+ * smoothness check (ADR-0015 §13). Returns the number of axe violations
+ * plus smoothness failures.
+ */
+async function eventsPages(browser: Browser): Promise<number> {
+  let bad = 0;
+  const art = (name: string) =>
+    join(root, `design/artboards/dashboard/${name}.png`);
+  const now = Date.now();
+  const board = boardEvents(now);
+  const long = longEvents(now);
+  const fake = new FakeHub(eightApps(now), board);
+  await fake.start();
+  try {
+    for (const theme of themes) {
+      note(`\n## Events, ${theme}`);
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: HEIGHT },
+        colorScheme: theme,
+      });
+      const page = await context.newPage();
+      const at = async (
+        path: string,
+        name: string,
+        full = false,
+        waitFor: readonly string[] = [],
+      ) => {
+        await visit(page, `${fake.base}${path}`);
+        // An error shows after the query's one retry, a second later.
+        for (const text of waitFor)
+          await page.getByText(text).waitFor({ timeout: 5_000 });
+        await shot(page, `${name}-${theme}`, full ? "full" : undefined);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const reset = () => {
+        fake.apps = eightApps(now);
+        fake.events = board;
+        fake.answers = { list: "fixture", detail: "fixture", stats: "fixture" };
+      };
+
+      note("\n### Rows");
+      reset();
+      await at(`/events?event=${board.ids.failed}`, "events-failed");
+      await sideBySide(
+        context,
+        `events-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `events-failed-${theme}.png`)],
+        ["Artboard (dark only)", art("events")],
+      );
+      await at(`/events?event=${board.ids.twoRules}`, "events-two-rules");
+      await at(`/events?event=${board.ids.retrying}`, "events-retrying");
+      await at(`/events?event=${board.ids.invalid}`, "events-invalid");
+      await at(`/events?event=${board.ids.unmatched}`, "events-unmatched");
+      await at("/events?app=budget&status=problems", "events-budget-problems");
+
+      note("\n### Paused");
+      await visit(page, `${fake.base}/events`);
+      await page.getByRole("button", { name: "Live, pause" }).click();
+      fake.activity(
+        Array.from({ length: 37 }, (_, i) =>
+          streamedEvent(Date.now() + i, 5_000 + i),
+        ),
+      );
+      await page
+        .getByRole("button", { name: "37 new events · Resume" })
+        .waitFor();
+      await shot(page, `events-paused-37-${theme}`);
+      bad += await axe(page, `events paused ${theme}`);
+
+      note("\n### States");
+      fake.events = noEvents(now);
+      await at("/events", "events-empty");
+      reset();
+      await at("/events?q=no-such-event", "events-no-match");
+      fake.answers.list = "loading";
+      await at("/events", "events-loading");
+      fake.answers.list = "error";
+      fake.answers.stats = "error";
+      await at("/events", "events-error", false, [
+        "Couldn't load events.",
+        "Couldn't load the chart.",
+      ]);
+      reset();
+      await at(`/events?event=evt_${"0".repeat(26)}`, "events-gone");
+
+      note("\n### Long data");
+      fake.events = long;
+      await at(`/events?event=${long.ids.longApp}`, "events-long-id");
+      await at(`/events?event=${long.ids.bigPayload}`, "events-1mb-payload");
+      reset();
+
+      note("\n### Keyboard");
+      {
+        await visit(page, `${fake.base}/events`);
+        const step = async (what: string) => {
+          await page.waitForTimeout(250);
+          note(`  ${what} → focus ${await focused(page)}`);
+        };
+        await page
+          .getByRole("group", { name: "Status" })
+          .getByRole("button", { name: "Failed" })
+          .focus();
+        await step("the Failed chip");
+        await page.keyboard.press("Enter");
+        await step("Enter");
+        await page.keyboard.press("Enter");
+        await step("Enter again, released");
+        for (let i = 0; i < 4; i++) {
+          await page.keyboard.press("Tab");
+          await step("Tab");
+          if ((await focused(page)).startsWith("option")) break;
+        }
+        await page.keyboard.press("ArrowDown");
+        await step("↓");
+        await page.keyboard.press("ArrowDown");
+        await step("↓");
+        await page.keyboard.press("ArrowUp");
+        await step("↑");
+        const detail = page.locator("main section h2").first();
+        note(`  detail after 150 ms: ${(await detail.textContent()) ?? ""}`);
+        await page
+          .getByRole("button", { name: /^Show only events that involve / })
+          .first()
+          .focus();
+        await step("the detail's app filter button");
+        await page.keyboard.press("Enter");
+        await step("Enter");
+        note(`  URL ${page.url().replace(fake.base, "")}`);
+        await page
+          .getByRole("button", { name: /^Remove filter: app / })
+          .focus();
+        await step("the app chip");
+        await page.keyboard.press("Enter");
+        await step("Enter, chip removed");
+        note(`  URL ${page.url().replace(fake.base, "")}`);
+      }
+
+      note("\n### Overview panels");
+      await at("/", "overview-event-stream-all", true);
+      await sideBySide(
+        context,
+        `overview-event-stream-vs-artboard-${theme}`,
+        [
+          `Build, ${theme}`,
+          join(out, `overview-event-stream-all-${theme}.png`),
+        ],
+        ["Artboard (dark only)", art("overview")],
+      );
+      const stream = page.getByRole("region", { name: "Event stream" });
+      // The bottom row shares the columns of the row above (spec §8): the
+      // Event stream under Live wiring, and Rules under the app panel.
+      if (theme === "dark") {
+        const edges = async (name: string) => {
+          const b = await page
+            .getByRole("region", { name, exact: true })
+            .boundingBox();
+          return b === null ? undefined : [b.x, b.width];
+        };
+        const pairs = [
+          ["Event stream", "Live wiring"],
+          ["Rules", "crm"],
+        ] as const;
+        for (const [below, above] of pairs) {
+          const [b, a] = [await edges(below), await edges(above)];
+          const ok =
+            b !== undefined &&
+            a !== undefined &&
+            Math.abs((b[0] ?? 0) - (a[0] ?? 0)) <= 1 &&
+            Math.abs((b[1] ?? 0) - (a[1] ?? 0)) <= 1;
+          if (!ok) bad++;
+          note(
+            `  ${below} under ${above}: x ${String(b?.[0])} / ${String(a?.[0])}, width ${String(b?.[1])} / ${String(a?.[1])}${ok ? "" : " ✗"}`,
+          );
+        }
+      }
+      await stream.getByRole("button", { name: "Problems" }).click();
+      await page.waitForTimeout(400);
+      await shot(page, `overview-event-stream-problems-${theme}`, "full");
+      bad += await axe(page, `overview problems ${theme}`);
+      await stream.getByRole("button", { name: "All" }).click();
+      await stream.getByRole("button", { name: "Pause" }).click();
+      fake.activity(
+        Array.from({ length: 5 }, (_, i) =>
+          streamedEvent(Date.now() + i, 6_000 + i),
+        ),
+      );
+      await page.waitForTimeout(400);
+      await shot(page, `overview-event-stream-paused-${theme}`, "full");
+      bad += await axe(page, `overview paused ${theme}`);
+      fake.events = noEvents(now);
+      await at("/", "overview-event-stream-empty", true);
+      fake.apps = sixtyApps(now);
+      fake.events = board;
+      await at("/", "overview-live-events", true);
+      await sideBySide(
+        context,
+        `overview-live-events-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `overview-live-events-${theme}.png`)],
+        ["Artboard (dark only)", art("overview-56-apps")],
+      );
+      fake.events = noEvents(now);
+      await at("/", "overview-live-events-empty", true);
+      await context.close();
+    }
+
+    note(
+      "\n## Smoothness: 50 events a second for 60 s live, then 30 s paused (ADR-0015 §13)",
+    );
+    fake.apps = eightApps(now);
+    fake.events = board;
+    const context = await browser.newContext({
+      viewport: { width: WIDTH, height: HEIGHT },
+      colorScheme: "dark",
+    });
+    const r = await smoothness(context, fake, {
+      seconds: 60,
+      rate: 50,
+      pausedSeconds: 30,
+    });
+    await context.close();
+    const longest = Math.round(Math.max(0, ...r.longTasks));
+    note(`  events sent: ${String(r.sent)}`);
+    note(
+      `  long tasks while loading, before the stream: ${r.loadLongTasks.map((d) => `${String(Math.round(d))} ms`).join(", ") || "none"}`,
+    );
+    note(
+      `  long tasks: ${String(r.longTasks.length)}, longest ${String(longest)} ms (limit ${String(LIMITS.longTaskMs)})`,
+    );
+    note(
+      `  row elements every 5 s: ${r.rows.join(", ")} (limit ${String(LIMITS.rows)})`,
+    );
+    note(`  heap every 5 s, MB: ${r.heapMB.join(", ")}`);
+    note(`  paused, row elements every 5 s: ${r.pausedRows.join(", ")}`);
+    note(`  paused, heap every 5 s, MB: ${r.pausedHeapMB.join(", ")}`);
+    note(`  paused, the button reads "${r.pausedButton}"`);
+    const failed = verdict(r);
+    note(`  ${failed.length === 0 ? "smooth" : `✗ ${failed.join("; ")}`}`);
+    bad += failed.length;
+  } finally {
+    await fake.stop();
+  }
+  return bad;
+}
+
 async function main() {
+  if (process.env["ONLY"] === "events") {
+    await eventsOnly();
+    return;
+  }
   if (process.env["SKIP_BUILD"] === undefined) {
     const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
     if (build.status !== 0) throw new Error("make build failed");
@@ -1359,6 +1620,7 @@ async function main() {
       await context.close();
     }
     violations += await pages(browser, hub);
+    violations += await eventsPages(browser);
   } finally {
     await browser.close();
     await hub.stop();
@@ -1373,6 +1635,33 @@ async function main() {
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (violations > 0 || mismatches > 0 || cspErrors.length > 0)
     process.exitCode = 1;
+}
+
+/**
+ * ONLY=events: the Events steps alone, on the fake hub. They need the
+ * dashboard's build but not the hub's.
+ */
+async function eventsOnly() {
+  if (process.env["SKIP_BUILD"] === undefined) {
+    const build = spawnSync(
+      "pnpm",
+      ["--filter", "@koopla/dashboard", "build"],
+      { cwd: root, stdio: "inherit" },
+    );
+    if (build.status !== 0) throw new Error("dashboard build failed");
+  }
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ executablePath: findChrome() });
+  let bad: number;
+  try {
+    bad = await eventsPages(browser);
+  } finally {
+    await browser.close();
+  }
+  note(`\naxe violations and smoothness failures: ${String(bad)}`);
+  writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
+  if (bad > 0) process.exitCode = 1;
 }
 
 await main();

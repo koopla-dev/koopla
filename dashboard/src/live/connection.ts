@@ -1,4 +1,9 @@
-import type { Hub, StreamMessage, Topic } from "@koopla/spec/types";
+import type {
+  EventSummary,
+  Hub,
+  StreamMessage,
+  Topic,
+} from "@koopla/spec/types";
 import { SseParser } from "./sse.js";
 
 /**
@@ -78,6 +83,16 @@ export interface ConnectionOptions {
   onInvalidate(topics: Topic[]): void;
 }
 
+/**
+ * Takes an activity message's rows: events that were recorded or whose
+ * deliveries changed. gap is true when the hub dropped rows for this
+ * connection, so the listener refetches what it shows (ADR-0015 §7).
+ */
+export type ActivityListener = (
+  rows: readonly EventSummary[],
+  gap: boolean,
+) => void;
+
 type Timer = ReturnType<typeof setTimeout>;
 
 const initial: HubStatus = {
@@ -101,6 +116,7 @@ const initial: HubStatus = {
 export class Connection {
   private status: HubStatus = initial;
   private readonly listeners = new Set<() => void>();
+  private readonly activityListeners = new Set<ActivityListener>();
   private readonly options: ConnectionOptions;
 
   /** The current attempt; a finished or abandoned one is ignored. */
@@ -122,6 +138,15 @@ export class Connection {
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  };
+
+  /**
+   * Hands every activity message to listener. Rows are not resources, so
+   * they never enter the query cache (ADR-0015 §11).
+   */
+  subscribeActivity = (listener: ActivityListener): (() => void) => {
+    this.activityListeners.add(listener);
+    return () => this.activityListeners.delete(listener);
   };
 
   start(): void {
@@ -293,6 +318,12 @@ export class Connection {
             connected = true;
           } else if (message?.type === "invalidate") {
             this.options.onInvalidate(message.topics);
+          } else if (
+            message?.type === "activity" &&
+            Array.isArray(message.events)
+          ) {
+            const gap = message.gap === true;
+            for (const l of this.activityListeners) l(message.events, gap);
           }
         }
       }

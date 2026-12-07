@@ -68,6 +68,12 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | `koopla init`: later runs, the plan, `--dry-run`, errors, warnings, AGENTS.md       | `specs/cli-init.md`          | BORG-400 |
 | `koopla pair`: where the hub was found, a broken rule, re-pairing, warnings, errors | `specs/cli-pair.md`          | BORG-401 |
 
+### Specs that extend a board
+
+| Screen                                                     | Spec                        | Built in |
+| ---------------------------------------------------------- | --------------------------- | -------- |
+| Events, and Overview's Event stream and Live events panels | `specs/dashboard-events.md` | BORG-405 |
+
 ### Reading an artboard
 
 - The PNG shows the artboard's first state. Most artboards are interactive: tabs, filters, toggles, expanded rows, empty and error states. To see the other states, open the `*.dc.html` in a browser, or read its markup and its `Component` script. The script lists every state and its copy.
@@ -143,6 +149,7 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: Overview: chip and cluster names don't truncate and overflow their boxes with long names. BORG-404 gives them one line with an ellipsis and the full name in `title`. Fix the canvas.
 - Dashboard: Apps (Focus, Rule lanes, Table): no way to pair an app and no empty-hub state. BORG-404 adds a "Pair an app" button with the Settings pairing panel, and "No apps yet" with that panel. Add both to the boards.
 - Dashboard: Apps, Table: the table stops at 14 rows ("Showing 14 of 56"). BORG-404 lists every app that passes the filter. Fix the canvas.
-- Dashboard: Overview: the Rules panel's rows have on/off toggles and count runs "today". P1 rules come from git and nothing pauses them yet, so BORG-446 leaves the toggles out and shows each rule's calls per minute, as the rest of the page does. Until BORG-405 adds the Event stream, the panel spans the bottom row. Its "View all" opens Apps › Rule lanes, which lists every rule, until the Rules page (BORG-412) replaces the placeholder. Fix the canvas when the Rules page (P2) designs pausing.
+- Dashboard: Events: the board has no empty, loading, error or "deleted after 7 days" states, no app or rule filter, no pending or unmatched rows, and no input or response per call. Its Live toggle's name changes with its state. BORG-405 builds them from `specs/dashboard-events.md`. Add them to the board.
+- Dashboard: Overview: the Rules panel's rows have on/off toggles and count runs "today". P1 rules come from git and nothing pauses them yet, so BORG-446 leaves the toggles out and shows each rule's calls per minute, as the rest of the page does. It shares the bottom row with BORG-405's Event stream, as on the board. Its "View all" opens Apps › Rule lanes, which lists every rule, until the Rules page (BORG-412) replaces the placeholder. Fix the canvas when the Rules page (P2) designs pausing.
 - Dashboard: Apps, Rule lanes: the board stops at 9 lanes ("Busiest 9 of 212 rules"). BORG-446 lists every rule that touches the filtered apps (spec §3), and colours a lane by its own last call rather than its apps'. Fix the canvas.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.

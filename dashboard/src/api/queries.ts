@@ -1,6 +1,11 @@
 import type {
   App,
   AppList,
+  EventDetail,
+  EventPage,
+  EventStats,
+  EventStatsQuery,
+  EventStatus,
   ManifestDetail,
   PairingCode,
   RuleSet,
@@ -25,6 +30,17 @@ export const queryKeys = {
   rules: ["rules"] satisfies [Topic],
   tokens: ["tokens"] satisfies [Topic],
   pairingCode: (id: string) => ["pairing-codes", id] satisfies [Topic, string],
+  /**
+   * The Events feed's first page and an event's detail. events is not a
+   * topic: activity messages keep the feed current, and a reconnect refetches
+   * every query (ADR-0015 §11).
+   */
+  eventsPage: (query: EventsQuery) => ["events", "page", query] as const,
+  /** Keyed by the row's changes, so a newer row fetches the detail again. */
+  eventDetail: (id: string, changes: number | undefined) =>
+    ["events", "detail", id, changes ?? "unknown"] as const,
+  eventStats: (range: EventRange) =>
+    ["event-stats", range] satisfies [Topic, EventRange],
 } as const;
 
 const segment = encodeURIComponent;
@@ -92,6 +108,76 @@ export const rulesQuery = queryOptions({
   queryKey: queryKeys.rules,
   queryFn: ({ signal }) => getJSON<RuleSet>("/api/v1/rules", signal),
 });
+
+/** A range of the Events header and chart (ADR-0015 §6). */
+export type EventRange = NonNullable<EventStatsQuery["range"]>;
+
+/**
+ * The filters of GET /api/v1/events, combined with AND (ADR-0015 §4). Unset
+ * members don't filter.
+ */
+export interface EventsQuery {
+  app?: string | undefined;
+  rule?: string | undefined;
+  /** The statuses to show; empty or unset shows every status. */
+  status?: readonly EventStatus[] | undefined;
+  q?: string | undefined;
+}
+
+/** The query string of GET /api/v1/events, with before and limit. */
+export function eventsPath(
+  query: EventsQuery,
+  before?: string,
+  limit?: number,
+): string {
+  const params = new URLSearchParams();
+  if (query.app !== undefined) params.set("app", query.app);
+  if (query.rule !== undefined) params.set("rule", query.rule);
+  if (query.status !== undefined && query.status.length > 0)
+    params.set("status", query.status.join(","));
+  if (query.q !== undefined && query.q !== "") params.set("q", query.q);
+  if (before !== undefined) params.set("before", before);
+  if (limit !== undefined) params.set("limit", String(limit));
+  const qs = params.toString();
+  return qs === "" ? "/api/v1/events" : `/api/v1/events?${qs}`;
+}
+
+/** One page of events, newest first, older than before when it is set. */
+export function fetchEventsPage(
+  query: EventsQuery,
+  before?: string,
+  signal?: AbortSignal,
+): Promise<EventPage> {
+  return getJSON<EventPage>(eventsPath(query, before), signal);
+}
+
+/**
+ * The feed's first page. It is dropped as soon as nothing shows it, so a
+ * filter the user returns to starts from a fresh page.
+ */
+export const eventsPageQuery = (query: EventsQuery) =>
+  queryOptions({
+    queryKey: queryKeys.eventsPage(query),
+    queryFn: ({ signal }) => fetchEventsPage(query, undefined, signal),
+    gcTime: 0,
+  });
+
+/** One event's payload, inputs and responses (ADR-0015 §5). */
+export const eventDetailQuery = (id: string, changes: number | undefined) =>
+  queryOptions({
+    queryKey: queryKeys.eventDetail(id, changes),
+    queryFn: ({ signal }) =>
+      getJSON<EventDetail>(`/api/v1/events/${segment(id)}`, signal),
+    gcTime: 30_000,
+  });
+
+/** The Events header's numbers and its chart (ADR-0015 §6). */
+export const eventStatsQuery = (range: EventRange) =>
+  queryOptions({
+    queryKey: queryKeys.eventStats(range),
+    queryFn: ({ signal }) =>
+      getJSON<EventStats>(`/api/v1/event-stats?range=${range}`, signal),
+  });
 
 /**
  * The dashboard's query client. Data stays fresh until the stream says it

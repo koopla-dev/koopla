@@ -1,0 +1,27 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/query-invalid",
+  "title": "The query is invalid",
+  "status": 400,
+  "detail": "The query has 3 problems. Each parameter is given once, with a value hub-api.schema.json allows.",
+  "code": "query_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/before",
+      "message": "'evt_1' does not match pattern '^evt_[0-9A-HJKMNP-TV-Z]{26}$'"
+    },
+    {
+      "code": "schema",
+      "at": "/limit",
+      "message": "minimum: got 0, want 1"
+    },
+    {
+      "code": "schema",
+      "at": "/status",
+      "message": "'failed,lost' does not match pattern '^(failed|retrying|pending|unmatched|delivered)(,(failed|retrying|pending|unmatched|delivered))*$'"
+    }
+  ]
+}

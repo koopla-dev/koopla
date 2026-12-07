@@ -22,6 +22,7 @@ type Events struct {
 	random    io.Reader
 	randomMu  sync.Mutex
 	wake      func()
+	changed   func(domain.EventID)
 	contracts *contracts
 	ruleSets  *ruleSets
 }
@@ -29,13 +30,16 @@ type Events struct {
 // NewEvents returns Events on store. now and random are as for NewAccess.
 // wake is called after an event with a pending delivery is stored, or one
 // that makes its unreachable app reachable again (ADR-0013 §5); cmd passes
-// Dispatcher.Notify. It must not block.
-func NewEvents(store Store, now func() time.Time, random io.Reader, wake func()) *Events {
+// Dispatcher.Notify. It must not block. changed is called with each event
+// Publish records, valid or not, after its commit; cmd passes
+// Activity.Changed (ADR-0015 §7). It must not block either.
+func NewEvents(store Store, now func() time.Time, random io.Reader, wake func(), changed func(domain.EventID)) *Events {
 	return &Events{
 		store:     store,
 		now:       now,
 		random:    random,
 		wake:      wake,
+		changed:   changed,
 		contracts: newContracts(),
 		ruleSets:  &ruleSets{},
 	}
@@ -122,6 +126,7 @@ func (e *Events) Publish(ctx context.Context, who domain.Principal, app domain.A
 	if err != nil {
 		return EventReceipt{}, err
 	}
+	e.changed(rec.ID)
 	if released || slices.ContainsFunc(deliveries, func(d domain.Delivery) bool { return d.State == domain.DeliveryPending }) {
 		e.wake()
 	}

@@ -1,6 +1,18 @@
-// A fake of the hub's pairing and token endpoints (ADR-0007 §9), for the
-// Settings tests. Each test sets its state, and reads the requests it got.
-import type { PairingCode, Problem, Token } from "@koopla/spec/types";
+// Fakes of the hub's pairing and token endpoints (ADR-0007 §9), for the
+// Settings tests, and of the Events endpoints. Each test sets its state, and
+// reads the requests it got.
+import type {
+  EventDetail,
+  EventPage,
+  EventStats,
+  EventStatus,
+  EventSummary,
+  PairingCode,
+  Problem,
+  Token,
+} from "@koopla/spec/types";
+import type { EventsQuery } from "../src/api/queries.js";
+import { matches } from "../src/features/events/matches.js";
 
 export function token(
   app: string,
@@ -128,3 +140,79 @@ export class FakeHubApi {
 }
 
 export { problem };
+
+/**
+ * A fake of the Events endpoints (ADR-0015 §3, §5, §6). It filters its
+ * events as the hub does, through the dashboard's own matches(), and pages
+ * them by id.
+ */
+export class FakeEventsApi {
+  events: EventSummary[] = [];
+  details = new Map<string, EventDetail>();
+  stats: EventStats | undefined;
+  /** Overrides GET /api/v1/events. */
+  listAnswer: Answer | undefined;
+  /** Overrides GET /api/v1/event-stats. */
+  statsAnswer: Answer | undefined;
+  /** Overrides GET /api/v1/events/{id}. */
+  detailAnswer: Answer | undefined;
+  /** The most rows a page reads, like the hub's 5,000-candidate cap. */
+  scan = Infinity;
+  readonly requests: string[] = [];
+
+  readonly handle = (url: string, init?: RequestInit): Promise<Response> => {
+    const method = init?.method ?? "GET";
+    this.requests.push(`${method} ${url}`);
+    const u = new URL(url, "http://hub");
+    const answer = (a: Answer | undefined, fallback: () => Response) => {
+      if (a === "never") return new Promise<Response>(() => undefined);
+      if (a instanceof Error) return Promise.reject(a);
+      return Promise.resolve(a?.clone() ?? fallback());
+    };
+    if (u.pathname === "/api/v1/event-stats")
+      return answer(this.statsAnswer, () =>
+        this.stats
+          ? Response.json(this.stats)
+          : problem(500, "internal", "No stats."),
+      );
+    if (u.pathname === "/api/v1/events")
+      return answer(this.listAnswer, () => Response.json(this.page(u)));
+    const id = /^\/api\/v1\/events\/(.+)$/.exec(u.pathname)?.[1];
+    if (id !== undefined)
+      return answer(this.detailAnswer, () => {
+        const d = this.details.get(decodeURIComponent(id));
+        return d
+          ? Response.json(d)
+          : problem(404, "event_not_found", "No such event.");
+      });
+    return Promise.resolve(problem(404, "not_found", `No ${method} ${url}.`));
+  };
+
+  private page(u: URL): EventPage {
+    const p = u.searchParams;
+    const status = p.get("status");
+    const filter: EventsQuery = {
+      ...(p.has("app") && { app: p.get("app") ?? "" }),
+      ...(p.has("rule") && { rule: p.get("rule") ?? "" }),
+      ...(status !== null && { status: status.split(",") as EventStatus[] }),
+      ...(p.has("q") && { q: p.get("q") ?? "" }),
+    };
+    const before = p.get("before");
+    const limit = Number(p.get("limit") ?? 50);
+    const older = [...this.events]
+      .sort((a, b) => (a.id < b.id ? 1 : -1))
+      .filter((e) => before === null || e.id < before);
+    const out: EventSummary[] = [];
+    let read = 0;
+    for (const e of older) {
+      if (read >= this.scan || out.length >= limit) break;
+      read += 1;
+      if (matches(e, filter)) out.push(e);
+    }
+    const last = older[read - 1];
+    return {
+      events: out,
+      next: read < older.length && last !== undefined ? last.id : null,
+    };
+  }
+}

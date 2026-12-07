@@ -6,7 +6,7 @@ import { MoreList } from "../../ui/MoreList.js";
 import { Sparkline } from "../../ui/Sparkline.js";
 import { StatusMark } from "../../ui/StatusMark.js";
 import { setScopesExpanded, useScopesExpanded } from "./expanded.js";
-import { filtersOf } from "./search.js";
+import { appsSearch, filtersOf } from "./search.js";
 
 const head =
   "px-0 py-10 text-left font-mono text-11 font-normal tracking-40 text-text-subtle";
@@ -130,7 +130,7 @@ function Row({ view, showGroup }: { view: AppView; showGroup: boolean }) {
           <Link
             to="/apps/$id"
             params={{ id: view.id }}
-            search={filtersOf}
+            search={(s) => filtersOf(appsSearch(s))}
             title={view.id}
             className="focus-ring truncate rounded-4 text-text-primary no-underline after:absolute after:inset-0"
           >

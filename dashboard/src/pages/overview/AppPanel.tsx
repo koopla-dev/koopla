@@ -107,6 +107,13 @@ export function AppPanel({
           <RuleChips rules={own} />
         </dd>
       </dl>
+      <Link
+        to="/events"
+        search={{ app: app.app }}
+        className="focus-ring -mt-8 self-start rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
+      >
+        See its events →
+      </Link>
       <ManifestNames app={app.app} version={app.current.version} />
       <OneThing view={view} rules={own?.length} now={now} />
       <div className="mt-auto flex">
@@ -249,8 +256,8 @@ function OneThing({
             </Text>
           )}
           <Link
-            to="/apps/$id"
-            params={{ id: app.app }}
+            to="/events"
+            search={{ app: app.app, status: "problems" }}
             className="focus-ring mt-12 inline-flex h-32 items-center gap-6 rounded-8 border border-status-danger bg-bg-danger-subtle px-12 text-12-5 font-semibold text-status-danger no-underline"
           >
             See the failing calls →

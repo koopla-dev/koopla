@@ -11,11 +11,12 @@ import (
 )
 
 // Rule sets, events and their deliveries (ADR-0010 §8, ADR-0013 §9,
-// migrations/0005_rules_events.sql and 0006_delivery_retries.sql).
+// migrations/0005_rules_events.sql and 0006_delivery_retries.sql). Every
+// statement that moves a delivery adds 1 to its changes (ADR-0015 §8).
 
 const (
 	eventColumns    = `id, app, event, version, received_at, payload, problems, rule_set`
-	deliveryColumns = `event, rule, rule_set, call, app, params, problems, state, attempts, due_at, reason`
+	deliveryColumns = `event, rule, rule_set, call, app, params, problems, state, attempts, due_at, reason, changes`
 )
 
 func (r readTx) ActiveRuleSet(ctx context.Context) (domain.RuleSetRecord, error) {
@@ -188,9 +189,9 @@ func (w writeTx) AddEvent(ctx context.Context, e domain.EventRecord, ds []domain
 			return fmt.Errorf("sqlite: add delivery of %s by %s: %w", d.Event, d.Rule, err)
 		}
 		_, err = w.tx.ExecContext(ctx,
-			`INSERT INTO deliveries (`+deliveryColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO deliveries (`+deliveryColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			string(d.Event), string(d.Rule), d.RuleSet, string(d.Call), string(d.App), nullBytes(d.Params), problems,
-			string(d.State), d.Attempts, nullMillis(d.DueAt), nullString(string(d.Reason)))
+			string(d.State), d.Attempts, nullMillis(d.DueAt), nullString(string(d.Reason)), d.Changes)
 		if err != nil {
 			return fmt.Errorf("sqlite: add delivery of %s by %s: %w", d.Event, d.Rule, err)
 		}
@@ -203,7 +204,7 @@ func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt 
 	// write: the caller's read of DueDeliveries may be older than another
 	// claim, or than its app becoming unreachable (ADR-0013 §7).
 	res, err := w.tx.ExecContext(ctx,
-		`UPDATE deliveries SET state = 'sending', attempts = :attempt, due_at = NULL
+		`UPDATE deliveries SET state = 'sending', attempts = :attempt, due_at = NULL, changes = changes + 1
 		 WHERE call = :call AND state = 'pending' AND attempts = :attempt - 1
 		   AND (
 		     EXISTS (SELECT 1 FROM apps a WHERE a.app = deliveries.app
@@ -219,7 +220,7 @@ func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt 
 
 func (w writeTx) UnclaimDelivery(ctx context.Context, call domain.CallID, attempt int, dueAt time.Time) (bool, error) {
 	res, err := w.tx.ExecContext(ctx,
-		`UPDATE deliveries SET state = 'pending', attempts = ?, due_at = ?
+		`UPDATE deliveries SET state = 'pending', attempts = ?, due_at = ?, changes = changes + 1
 		 WHERE call = ? AND state = 'sending' AND attempts = ?`,
 		attempt-1, dueAt.UnixMilli(), string(call), attempt)
 	if err != nil {
@@ -230,7 +231,7 @@ func (w writeTx) UnclaimDelivery(ctx context.Context, call domain.CallID, attemp
 
 func (w writeTx) SetDelivery(ctx context.Context, call domain.CallID, attempt int, next domain.Delivery) (bool, error) {
 	res, err := w.tx.ExecContext(ctx,
-		`UPDATE deliveries SET state = ?, attempts = ?, due_at = ?, reason = ?
+		`UPDATE deliveries SET state = ?, attempts = ?, due_at = ?, reason = ?, changes = changes + 1
 		 WHERE call = ? AND state = 'sending' AND attempts = ?`,
 		string(next.State), next.Attempts, nullMillis(next.DueAt), nullString(string(next.Reason)),
 		string(call), attempt)
@@ -240,30 +241,22 @@ func (w writeTx) SetDelivery(ctx context.Context, call domain.CallID, attempt in
 	return changed(res)
 }
 
-func (w writeTx) ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.CallID, error) {
+func (w writeTx) ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.Delivery, error) {
 	// The subquery walks events_by_received, and the primary key finds each
 	// event's deliveries.
 	rows, err := w.tx.QueryContext(ctx,
-		`UPDATE deliveries SET state = 'failed', reason = 'expired', due_at = NULL
+		`UPDATE deliveries SET state = 'failed', reason = 'expired', due_at = NULL, changes = changes + 1
 		 WHERE call IN (
 		   SELECT d.call FROM events e JOIN deliveries d ON d.event = e.id
 		   WHERE e.received_at < ? AND d.state = 'pending'
 		   ORDER BY e.received_at LIMIT ?)
-		 RETURNING call`,
+		 RETURNING `+deliveryColumns,
 		receivedBefore.UnixMilli(), limit)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: expire deliveries: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []domain.CallID
-	for rows.Next() {
-		var call string
-		if err := rows.Scan(&call); err != nil {
-			return nil, fmt.Errorf("sqlite: expire deliveries: %w", err)
-		}
-		out = append(out, domain.CallID(call))
-	}
-	if err := rows.Err(); err != nil {
+	out, err := scanDeliveries(rows)
+	if err != nil {
 		return nil, fmt.Errorf("sqlite: expire deliveries: %w", err)
 	}
 	return out, nil
@@ -341,7 +334,7 @@ func scanDelivery(s scanner) (domain.Delivery, error) {
 		params, problems, reason   sql.NullString
 		dueAt                      sql.NullInt64
 	)
-	if err := s.Scan(&event, &rule, &d.RuleSet, &call, &app, &params, &problems, &st, &d.Attempts, &dueAt, &reason); err != nil {
+	if err := s.Scan(&event, &rule, &d.RuleSet, &call, &app, &params, &problems, &st, &d.Attempts, &dueAt, &reason, &d.Changes); err != nil {
 		return domain.Delivery{}, err
 	}
 	d.Event, d.Rule, d.Call, d.App = domain.EventID(event), domain.RuleID(rule), domain.CallID(call), domain.AppID(app)

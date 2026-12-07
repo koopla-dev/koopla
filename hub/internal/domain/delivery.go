@@ -40,6 +40,11 @@ type Delivery struct {
 	// Reason says why the delivery failed. It is set exactly when it is
 	// failed.
 	Reason FailReason
+	// Changes counts the delivery's moves since it was stored: every claim,
+	// unclaim, new state and expiry adds 1. Of two copies of a delivery,
+	// the one with more changes is newer (ADR-0015 §8). Stores keep it;
+	// NextState leaves it as it is.
+	Changes int
 }
 
 // Match makes the delivery of rule r for event e, which r matched, with the

@@ -19,6 +19,7 @@ import {
 import type { AppView } from "../../features/apps/view.js";
 import { StatusMark } from "../../ui/StatusMark.js";
 import type { RulesError } from "./RuleLanes.js";
+import { appsSearch } from "./search.js";
 
 /** The rules the Focus view reads: undefined while they load. */
 export interface FocusRules {
@@ -62,7 +63,7 @@ export function FocusView({
           </h2>
           <Link
             to="/apps"
-            search={(s) => s}
+            search={(s) => appsSearch(s)}
             className="focus-ring rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
           >
             Show all apps
@@ -131,7 +132,16 @@ function Focus({
             )}
           </p>
         </div>
-        <span className="font-mono text-12 text-text-muted">{meta}</span>
+        <div className="flex flex-col items-end gap-4">
+          <span className="font-mono text-12 text-text-muted">{meta}</span>
+          <Link
+            to="/events"
+            search={{ app: view.id }}
+            className="focus-ring rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"
+          >
+            See its events →
+          </Link>
+        </div>
       </div>
       <div className="px-18 pb-18">
         <div className="wire-host">
@@ -349,7 +359,7 @@ function Peers({
     void navigate({
       to: "/apps/$id",
       params: { id: app },
-      search: (s) => s,
+      search: (s) => appsSearch(s),
     }).then(() => {
       headingRef.current?.focus();
     });
@@ -526,7 +536,7 @@ function ConnectionsTable({
                   <Link
                     to="/apps/$id"
                     params={{ id: c.app }}
-                    search={(s) => s}
+                    search={(s) => appsSearch(s)}
                     title={c.app}
                     className="focus-ring rounded-4 text-text-primary no-underline hover:text-accent-fg"
                   >

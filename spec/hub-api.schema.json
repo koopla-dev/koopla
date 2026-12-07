@@ -267,7 +267,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid and rules_invalid. Each code is in README §9's table or ADR-0004 §1.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid and query_invalid. Each code is in README §9's table or ADR-0004 §1.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -443,6 +443,633 @@
         },
         "receivedAt": {
           "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "EventStatus": {
+      "description": "An event's status, derived from whether it broke its contract and from its deliveries; the worst delivery decides. failed: it broke its contract or a delivery failed. retrying: a delivery waits for or is making a second or later attempt. pending: a delivery waits for or is making its first. unmatched: it matched no rule. delivered: every delivery was delivered.",
+      "enum": ["failed", "retrying", "pending", "unmatched", "delivered"]
+    },
+    "EventQuery": {
+      "description": "The query of GET /api/v1/events, as a JSON object with one member per parameter. Filters combine with AND. A parameter given twice is an array, which breaks the schema.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "description": "Events that came from the app or call it.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "rule": {
+          "description": "Events with a delivery for the rule.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "status": {
+          "description": "Events whose status is one of these, separated by commas.",
+          "type": "string",
+          "pattern": "^(failed|retrying|pending|unmatched|delivered)(,(failed|retrying|pending|unmatched|delivered))*$"
+        },
+        "q": {
+          "description": "Events whose <app>.<event> contains q in lower case, or whose id or one of whose call ids is q.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "before": {
+          "description": "Only events older than this one. Left out, the list starts at the newest.",
+          "type": "string",
+          "pattern": "^evt_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "limit": {
+          "description": "The most events in the page.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 50
+        }
+      }
+    },
+    "EventStatsQuery": {
+      "description": "The query of GET /api/v1/event-stats, as a JSON object.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "range": {
+          "description": "How far back the stats reach. 1h when left out.",
+          "enum": ["15m", "1h", "24h", "7d"],
+          "default": "1h"
+        }
+      }
+    },
+    "CallOutcome": {
+      "description": "How an attempt ended (README §7).",
+      "enum": [
+        "ok",
+        "app_error",
+        "output_invalid",
+        "bad_response",
+        "timeout",
+        "interrupted",
+        "unreachable",
+        "input_invalid",
+        "refused"
+      ]
+    },
+    "AttemptSummary": {
+      "description": "A delivery's newest recorded attempt, without bodies.",
+      "type": "object",
+      "required": ["attempt", "outcome", "startedAt", "durationMs"],
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "outcome": {
+          "$ref": "#/$defs/CallOutcome"
+        },
+        "startedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "durationMs": {
+          "description": "From sending to the answer or the failure. 0 when nothing was sent.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "DeliverySummary": {
+      "description": "One rule an event matched: the call the rule makes for it, with its attempts.",
+      "type": "object",
+      "required": [
+        "rule",
+        "call",
+        "app",
+        "action",
+        "state",
+        "attempts",
+        "maxAttempts",
+        "last"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "call": {
+          "description": "The call's id, the same on every attempt.",
+          "type": "string",
+          "pattern": "^call_[0-9a-f]{16}([0-9a-f]{16})?$"
+        },
+        "app": {
+          "description": "The called app.",
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "state": {
+          "description": "The stored state. Retrying is pending or sending past the first attempt (EventStatus).",
+          "enum": ["pending", "sending", "delivered", "failed"]
+        },
+        "attempts": {
+          "description": "How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxAttempts": {
+          "description": "The retry.attempts of the rule revision it came from, 5 when the rule leaves it out.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "dueAt": {
+          "description": "When the next attempt may start. Set exactly when the state is pending.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "reason": {
+          "description": "Why the delivery failed. Set exactly when the state is failed.",
+          "enum": [
+            "mapping_error",
+            "not_retryable",
+            "attempts_exhausted",
+            "outcome_unknown",
+            "expired"
+          ]
+        },
+        "last": {
+          "description": "The newest recorded attempt, or null before one is recorded.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AttemptSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "pending"
+              }
+            }
+          },
+          "then": {
+            "required": ["dueAt"]
+          },
+          "else": {
+            "not": {
+              "required": ["dueAt"]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "required": ["reason"]
+          },
+          "else": {
+            "not": {
+              "required": ["reason"]
+            }
+          }
+        }
+      ]
+    },
+    "EventSummary": {
+      "description": "One event with its deliveries: a row of the Events feed. It carries no bodies.",
+      "type": "object",
+      "required": [
+        "id",
+        "app",
+        "event",
+        "receivedAt",
+        "valid",
+        "status",
+        "changes",
+        "deliveries"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/EventReceipt/properties/id"
+        },
+        "app": {
+          "description": "The app that published it.",
+          "type": "string"
+        },
+        "event": {
+          "description": "The event's name, without the app id.",
+          "type": "string"
+        },
+        "receivedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "valid": {
+          "description": "false when the event broke its app's contract. Then it has no deliveries.",
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/EventStatus"
+        },
+        "changes": {
+          "description": "How many times its deliveries have moved, summed. Of two copies of a row, the one with more changes is newer.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "deliveries": {
+          "description": "Sorted by rule.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeliverySummary"
+          }
+        }
+      }
+    },
+    "EventPage": {
+      "description": "GET /api/v1/events: events newest first. A page can be shorter than limit and still have a next.",
+      "type": "object",
+      "required": ["events", "next"],
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventSummary"
+          }
+        },
+        "next": {
+          "description": "The before of the next page, or null when nothing older matches.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/EventReceipt/properties/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "CallAttempt": {
+      "description": "One recorded attempt of a delivery's call (ADR-0009 §6). Members that don't apply are left out.",
+      "type": "object",
+      "required": ["attempt", "startedAt", "durationMs", "outcome"],
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "startedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "durationMs": {
+          "$ref": "#/$defs/AttemptSummary/properties/durationMs"
+        },
+        "outcome": {
+          "$ref": "#/$defs/CallOutcome"
+        },
+        "reason": {
+          "description": "Why the hub refused the call. Set exactly when the outcome is refused.",
+          "enum": [
+            "app_not_found",
+            "not_serving",
+            "transport_unsupported",
+            "action_not_found",
+            "url_not_allowed"
+          ]
+        },
+        "httpStatus": {
+          "description": "The app's HTTP status, when there was one.",
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "errorCode": {
+          "description": "The JSON-RPC error code of an app_error.",
+          "type": "integer"
+        },
+        "version": {
+          "description": "The manifest version the call was checked against.",
+          "type": "string"
+        },
+        "response": {
+          "description": "The response body, when it was JSON.",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+        },
+        "problems": {
+          "$ref": "#/$defs/Problem/properties/problems"
+        },
+        "detail": {
+          "description": "For people: a transport error, or why a response was bad.",
+          "type": "string"
+        }
+      }
+    },
+    "DeliveryDetail": {
+      "description": "A DeliverySummary with the input it sends, or the map's problems when the map failed (reason mapping_error), and every recorded attempt.",
+      "type": "object",
+      "required": [
+        "rule",
+        "call",
+        "app",
+        "action",
+        "state",
+        "attempts",
+        "maxAttempts",
+        "last",
+        "calls"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/DeliverySummary/properties/rule"
+        },
+        "call": {
+          "$ref": "#/$defs/DeliverySummary/properties/call"
+        },
+        "app": {
+          "$ref": "#/$defs/DeliverySummary/properties/app"
+        },
+        "action": {
+          "$ref": "#/$defs/DeliverySummary/properties/action"
+        },
+        "state": {
+          "$ref": "#/$defs/DeliverySummary/properties/state"
+        },
+        "attempts": {
+          "$ref": "#/$defs/DeliverySummary/properties/attempts"
+        },
+        "maxAttempts": {
+          "$ref": "#/$defs/DeliverySummary/properties/maxAttempts"
+        },
+        "dueAt": {
+          "$ref": "#/$defs/DeliverySummary/properties/dueAt"
+        },
+        "reason": {
+          "$ref": "#/$defs/DeliverySummary/properties/reason"
+        },
+        "last": {
+          "$ref": "#/$defs/DeliverySummary/properties/last"
+        },
+        "input": {
+          "description": "The input the rule's map made. Left out exactly when the map failed.",
+          "type": "object"
+        },
+        "problems": {
+          "$ref": "#/$defs/Problem/properties/problems"
+        },
+        "calls": {
+          "description": "Every recorded attempt, oldest first. Empty once the records are past retention.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CallAttempt"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "pending"
+              }
+            }
+          },
+          "then": {
+            "required": ["dueAt"]
+          },
+          "else": {
+            "not": {
+              "required": ["dueAt"]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "required": ["reason"]
+          },
+          "else": {
+            "not": {
+              "required": ["reason"]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["problems"]
+          },
+          "then": {
+            "not": {
+              "required": ["input"]
+            }
+          },
+          "else": {
+            "required": ["input"]
+          }
+        }
+      ]
+    },
+    "EventDetail": {
+      "description": "GET /api/v1/events/{id}: the row with everything the detail panel shows. problems are the contract problems, set exactly when valid is false.",
+      "type": "object",
+      "required": [
+        "id",
+        "app",
+        "event",
+        "receivedAt",
+        "valid",
+        "status",
+        "changes",
+        "version",
+        "payload",
+        "ruleSet",
+        "deliveries"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/EventSummary/properties/id"
+        },
+        "app": {
+          "$ref": "#/$defs/EventSummary/properties/app"
+        },
+        "event": {
+          "$ref": "#/$defs/EventSummary/properties/event"
+        },
+        "receivedAt": {
+          "$ref": "#/$defs/EventSummary/properties/receivedAt"
+        },
+        "valid": {
+          "$ref": "#/$defs/EventSummary/properties/valid"
+        },
+        "status": {
+          "$ref": "#/$defs/EventSummary/properties/status"
+        },
+        "changes": {
+          "$ref": "#/$defs/EventSummary/properties/changes"
+        },
+        "version": {
+          "description": "The manifest version the event was checked against.",
+          "type": "string"
+        },
+        "payload": {
+          "description": "The event's data as the app sent it.",
+          "type": ["object", "array", "string", "number", "boolean", "null"]
+        },
+        "problems": {
+          "$ref": "#/$defs/Problem/properties/problems"
+        },
+        "ruleSet": {
+          "description": "The rule set revision the event was matched against, or null when none was active or it broke its contract.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deliveries": {
+          "description": "Sorted by rule.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeliveryDetail"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "valid": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "required": ["problems"]
+      },
+      "else": {
+        "not": {
+          "required": ["problems"]
+        }
+      }
+    },
+    "EventBucket": {
+      "description": "The events received in one bucket, and of those, how many are delivered and failed now.",
+      "type": "object",
+      "required": ["events", "delivered", "failed"],
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "delivered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "EventStats": {
+      "description": "GET /api/v1/event-stats: the Events page's header and chart, computed at at. The last bucket ends at at.",
+      "type": "object",
+      "required": [
+        "at",
+        "range",
+        "bucketSeconds",
+        "buckets",
+        "events",
+        "failed",
+        "deliveredFirstTry"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "The hub's clock when it computed the body.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "range": {
+          "$ref": "#/$defs/EventStatsQuery/properties/range"
+        },
+        "bucketSeconds": {
+          "description": "15 for 15m, 60 for 1h, 1440 for 24h, 10800 for 7d.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "buckets": {
+          "description": "Oldest first: 60, or 56 for 7d.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventBucket"
+          }
+        },
+        "events": {
+          "description": "Events received in the range.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "description": "Of those, how many are failed now.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "deliveredFirstTry": {
+          "description": "The share of the range's events that matched a rule and whose every delivery was delivered on its first attempt, or null when none matched a rule.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ActivityMessage": {
+      "description": "The rows of events that were recorded or whose deliveries changed. A client upserts them, keeping the copy with more changes. gap means the hub dropped rows for this connection, and the client refetches.",
+      "type": "object",
+      "required": ["type", "events"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "activity"
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/EventSummary"
+          }
+        },
+        "gap": {
+          "const": true
         }
       }
     },
@@ -973,7 +1600,14 @@
     },
     "Topic": {
       "description": "A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.",
-      "enum": ["apps", "rules", "tokens", "pairing-codes", "traffic"]
+      "enum": [
+        "apps",
+        "rules",
+        "tokens",
+        "pairing-codes",
+        "traffic",
+        "event-stats"
+      ]
     },
     "HubMessage": {
       "description": "Sent first on every connection, and again whenever the hub's health changes. A client refetches everything it shows when it arrives.",
@@ -1016,6 +1650,9 @@
         },
         {
           "$ref": "#/$defs/InvalidateMessage"
+        },
+        {
+          "$ref": "#/$defs/ActivityMessage"
         }
       ]
     }

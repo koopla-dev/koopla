@@ -183,7 +183,7 @@ func TestAnApplyDuringIntakeDoesNotChangeItsMatches(t *testing.T) {
 			t.Errorf("Apply: %v", err)
 		}
 	}}
-	events := core.NewEvents(wrapped, h.clock.Now, &counterRandom{}, func() {})
+	events := core.NewEvents(wrapped, h.clock.Now, &counterRandom{}, func() {}, func(domain.EventID) {})
 	receipt, err := events.Publish(t.Context(), h.shop, "shop", []byte(orderPaid))
 	if err != nil {
 		t.Fatalf("Publish: %v", err)

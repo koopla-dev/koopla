@@ -282,6 +282,7 @@ type env struct {
 	access   *core.Access
 	feed     *core.Feed
 	monitor  *core.Monitor
+	activity *core.Activity
 	// rulesStore is the store Rules uses, so a test can change the store
 	// during an apply.
 	rulesStore *hookStore
@@ -322,12 +323,14 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	monitor := core.NewMonitor(monitored, feed, c.Now, log)
 	monitor.Check(t.Context())
 	rulesStore := &hookStore{Store: store}
+	activity := core.NewActivity(store, feed, log)
 	handler := httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, c.Now, func() {}),
 		Access:    access,
-		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}),
+		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}, activity.Changed),
 		Rules:     core.NewRules(rulesStore, feed, c.Now),
 		Traffic:   core.NewTraffic(store, c.Now),
+		EventLog:  core.NewEventLog(store, c.Now),
 		Feed:      feed,
 		Monitor:   monitor,
 		Name:      "hub.local",
@@ -336,7 +339,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		Log:       log,
 	})
 	return &env{
-		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor,
+		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor, activity: activity,
 		rulesStore: rulesStore, store: store,
 	}
 }
