@@ -2,7 +2,7 @@
   {r}✕{/} {w}koopla.json isn't a valid manifest{/}
     {d}Nothing was sent to the hub.{/}
 
-    {d}·{/}           must have required property 'transport'
+    {d}·{/} /         must have required property 'transport'
     {d}·{/} /version  must be a semver version, such as 1.2.0
 
     {w}Try{/}

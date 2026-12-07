@@ -7,7 +7,8 @@ fail  reconcile_quarterly_bank_statement_rows  input.amount  number -> string   
 ok    reconcile_quarterly_bank_statement_rows  output        matches
 
 Rules this would break
-fail  quarterly-bank-statements-to-budget-reconciliation  maps $.amount -> reconcile_quarterly_bank_statement_rows.amount
+fail  quarterly-bank-statements-to-budget-reconciliation
+      maps $.amount -> reconcile_quarterly_bank_statement_rows.amount
 
 Two ways to fix it
 1  Keep the old fields and add the new ones beside them (safe)

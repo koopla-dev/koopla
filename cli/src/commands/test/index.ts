@@ -407,6 +407,7 @@ function annotate(
         check.version,
         check.nextVersion,
       ),
+      reports: "E-VERSION-CONFLICT",
     });
   }
 }

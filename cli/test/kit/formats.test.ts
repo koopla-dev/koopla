@@ -19,7 +19,11 @@ const checked = defineCommand({
   summary: "A check with annotations",
   formats: ["github"],
   flags: {
-    outcome: { type: "string", value: "<done|failed|thrown>", help: "How" },
+    outcome: {
+      type: "string",
+      value: "<done|failed|thrown|reported>",
+      help: "How",
+    },
   },
   run({ ui, flags }) {
     ui.line("done", ["Checked ", t.subject("::error::x")]);
@@ -32,7 +36,15 @@ const checked = defineCommand({
         "No rule uses it.",
       ],
     });
-    if (flags.outcome === "thrown")
+    if (flags.outcome === "reported")
+      ui.annotate({
+        level: "error",
+        location: { file: "koopla.json", line: 4 },
+        title: "The argument at line 4",
+        message: ["It is thrown."],
+        reports: "E-BAD-ARGUMENT",
+      });
+    if (flags.outcome === "thrown" || flags.outcome === "reported")
       throw new BadArgumentError("--outcome", "is thrown", "check");
     if (flags.outcome === "failed")
       return Promise.resolve(
@@ -159,6 +171,22 @@ describe("--format", () => {
       `::${RANDOM_TOKEN}::`,
       expect.stringMatching(/^::warning /u),
       "::error title=E-BAD-ARGUMENT::--outcome is thrown%0Ahttps://koopla.dev/docs/errors/bad-argument",
+    ]);
+  });
+
+  it("writes no second annotation for an error one already reports", async () => {
+    const { exit, out } = await stdout([
+      "check",
+      "--format",
+      "github",
+      "--outcome",
+      "reported",
+    ]);
+    expect(exit).toBe(2);
+    expect(out.trimEnd().split("\n").slice(-3)).toEqual([
+      `::${RANDOM_TOKEN}::`,
+      expect.stringMatching(/^::warning /u),
+      "::error file=koopla.json,line=4,title=The argument at line 4::It is thrown.",
     ]);
   });
 

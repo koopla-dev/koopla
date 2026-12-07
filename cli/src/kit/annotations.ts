@@ -36,6 +36,20 @@ export interface Annotation {
   readonly title: string;
   /** One item per line. */
   readonly message: readonly Text[];
+  /**
+   * The error this annotation already reports, such as E-VERSION-CONFLICT
+   * at /version. When the run ends in that error, the kit writes no second,
+   * file-less annotation for it: one annotation per problem.
+   */
+  readonly reports?: ErrorCode;
+}
+
+/** Whether an annotation already reports the run's error. */
+export function reported(
+  annotations: readonly Annotation[],
+  code: ErrorCode,
+): boolean {
+  return annotations.some((annotation) => annotation.reports === code);
 }
 
 /**

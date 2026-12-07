@@ -12,6 +12,7 @@ import {
   piecesOf,
   separator,
   symbolPiece,
+  widestWord,
   widthOf,
   type Look,
   type Piece,
@@ -624,17 +625,30 @@ function table(
       );
     });
     const last = row.cells.at(-1) ?? [];
+    const head: Piece[] = [indent(at), ...row.lead];
+    // When a word of the last cell can't fit after the padded columns, the
+    // whole row wraps at its spaces and continues under the first cell, so
+    // no word is left to the terminal's soft wrap (OUTPUT.md §8).
+    const under =
+      look.width !== null && widthOf(lead) + widestWord(last) > look.width;
     return fit(
       {
-        lead,
-        hang: widthOf(lead),
-        body: last,
+        lead: under ? head : lead,
+        hang: widthOf(under ? head : lead),
+        body: under
+          ? [...lead.slice(head.length).map(breakable), ...last]
+          : last,
         details: row.details ?? [],
         gap: [separator(look)],
       },
       look,
     );
   });
+}
+
+/** Padding as plain spaces, so a row that wraps can break there. */
+function breakable(p: Piece): Piece {
+  return p.text.trim() === "" ? { ...p, atomic: false } : p;
 }
 
 function escape(text: string): string {

@@ -3,14 +3,13 @@
 
 {g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
 
-  {r}✕{/} reconcile_quarterly_bank_statement_rows  input.amount  {d}number {/}→{d} string{/}    {r}br{/}
-{r}eaking{/}
+  {r}✕{/} reconcile_quarterly_bank_statement_rows  input.amount  {d}number{/} → {d}string{/}
+    {r}breaking{/}
   {g}✓{/} reconcile_quarterly_bank_statement_rows  output        {d}matches{/}
 
   {w}Rules this would break{/}
-  {r}✕{/} quarterly-bank-statements-to-budget-reconciliation  {d}maps $.amount{/} →
-                                                        {d}reconcile_quarterly_bank{/}
-{d}_statement_rows.amount{/}
+  {r}✕{/} quarterly-bank-statements-to-budget-reconciliation
+    {d}maps $.amount {/}→{d} reconcile_quarterly_bank_statement_rows.amount{/}
 
   {w}Two ways to fix it{/}
   {d}1{/}  Keep the old fields and add the new ones beside them {d}(safe){/}

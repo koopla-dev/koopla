@@ -3,6 +3,7 @@
 import {
   errorAnnotation,
   failureAnnotation,
+  reported,
   resumeCommands,
   stopCommands,
   workflowCommand,
@@ -656,10 +657,12 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     nextSteps: () => nextSteps,
     error(error) {
       if (err.look) err.print(errorLines(error, err.look), true);
-      github?.annotations.push(errorAnnotation(error));
+      if (github !== undefined && !reported(github.annotations, error.code))
+        github.annotations.push(errorAnnotation(error));
     },
     failed(failure) {
-      github?.annotations.push(failureAnnotation(failure));
+      if (github !== undefined && !reported(github.annotations, failure.code))
+        github.annotations.push(failureAnnotation(failure));
     },
     raw(text) {
       if (out.look) out.print([plainText(text)]);

@@ -2,6 +2,8 @@
 // index.ts decides when; this file decides the words.
 import type { CompatFinding } from "@koopla/spec/types";
 import {
+  cells,
+  COLUMN_CAP,
   count,
   duration,
   itemsOf,
@@ -145,8 +147,17 @@ function says(said: Extract<Line, { kind: "passed" }>["says"]): string {
   }
 }
 
-/** A rule's rows: its id and first use, then one row per other use (§1.4). */
+/**
+ * A rule's rows: its id and first use, then one row per other use (§1.4).
+ * An id over the column cap is alone on its row, with its uses under it at
+ * indent 4, so a long target has the line's width (§9).
+ */
 export function ruleRows(rule: BrokenRule): Row[] {
+  if (cells(rule.rule) > COLUMN_CAP)
+    return [
+      { symbol: "failed", cells: [rule.rule] },
+      ...rule.uses.map((use): Row => ({ symbol: null, cells: [useText(use)] })),
+    ];
   return rule.uses.map((use, i): Row =>
     i === 0
       ? { symbol: "failed", cells: [rule.rule, useText(use)] }

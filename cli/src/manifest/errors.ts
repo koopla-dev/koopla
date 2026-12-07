@@ -57,12 +57,16 @@ function invalidParts(
       details: { line, column, parse_error: message },
     };
   }
-  const width = Math.max(...unreadable.problems.map((p) => p.at.length));
+  // A problem at the document's root shows "/", never a blank column
+  // (OUTPUT.md §8), as rules apply shows it. JSON keeps the pointer as is.
+  const shown = unreadable.problems.map((p) => (p.at === "" ? "/" : p.at));
+  const width = Math.max(...shown.map((at) => at.length));
   return {
     title: recovery.title ?? "koopla.json isn't a valid manifest",
     why: recovery.why,
     list: unreadable.problems.map(
-      (problem): Text => `${problem.at.padEnd(width)}  ${problem.message}`,
+      (problem, i): Text =>
+        `${(shown[i] ?? problem.at).padEnd(width)}  ${problem.message}`,
     ),
     tries: recovery.tries,
     // The checker's problems, unchanged (ADR-0006 §5).

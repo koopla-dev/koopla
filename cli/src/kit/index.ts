@@ -29,6 +29,8 @@ export type {
 } from "./errors.js";
 export { detectModes } from "./mode.js";
 export type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";
+export { COLUMN_CAP } from "./blocks.js";
+export { cells } from "./render.js";
 export type {
   FieldValue,
   NextStep,

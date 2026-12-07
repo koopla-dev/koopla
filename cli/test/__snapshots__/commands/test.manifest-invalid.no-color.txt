@@ -3,7 +3,7 @@
 --- stderr
 error koopla.json isn't a valid manifest
       why: Nothing was sent to the hub.
-      -           must have required property 'transport'
+      - /         must have required property 'transport'
       - /version  must be a semver version, such as 1.2.0
       try: fix it, then: npx koopla test
       code: E-MANIFEST-INVALID  docs: https://koopla.dev/docs/errors/manifest-invalid
