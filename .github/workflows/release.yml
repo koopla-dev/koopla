@@ -209,9 +209,11 @@ jobs:
           - cell: Windows amd64
             runner: windows-latest
             checks: --check hub --check npm
+            arch: amd64
           - cell: Windows arm64
             runner: windows-11-arm
             checks: --check hub --check npm
+            arch: arm64
     name: smoke (${{ matrix.cell }})
     runs-on: ${{ matrix.runner }}
     defaults:
@@ -242,6 +244,8 @@ jobs:
       - name: Smoke test
         env:
           KOOPLA_SMOKE_CELL: ${{ matrix.cell }}
+          # Windows only: the zip this cell tests.
+          KOOPLA_SMOKE_ARCH: ${{ matrix.arch }}
           # A dry run's certificate names this workflow at the run's own ref.
           KOOPLA_CERT_IDENTITY: https://github.com/${{ github.workflow_ref }}
           CHECKS: ${{ matrix.checks }}
@@ -358,6 +362,7 @@ jobs:
           - cell: Windows amd64
             runner: windows-latest
             checks: --check hub
+            arch: amd64
     name: verify (${{ matrix.cell }})
     runs-on: ${{ matrix.runner }}
     defaults:
@@ -379,6 +384,7 @@ jobs:
       - name: Verify the release
         env:
           KOOPLA_SMOKE_CELL: ${{ matrix.cell }}, published
+          KOOPLA_SMOKE_ARCH: ${{ matrix.arch }}
           VERSION: ${{ needs.prepare.outputs.version }}
           CHECKS: ${{ matrix.checks }}${{ needs.publish.outputs.npm == 'published' && ' --check npm' || '' }}
         run: |

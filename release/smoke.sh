@@ -22,6 +22,8 @@
 #   signature  cosign verify-blob on checksums.txt. KOOPLA_CERT_IDENTITY names
 #              the expected signer in dist mode
 #
+# On Windows, KOOPLA_SMOKE_ARCH (amd64 or arm64) names the zip to test.
+#
 # POSIX sh: it runs under Git Bash on Windows. It never runs make, pnpm or go.
 # The results table goes to stdout, and to $GITHUB_STEP_SUMMARY when set.
 set -eu
@@ -141,14 +143,15 @@ check_hub() {
 	bin=$work/bin
 	mkdir -p "$bin"
 	if [ "$os" = windows ]; then
-		# Git Bash may itself run emulated, so ask Windows for its own
-		# architecture rather than trusting PROCESSOR_ARCHITECTURE.
-		os_arch=$(powershell.exe -NoProfile -Command '[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture' | tr -d '\r')
+		# Git Bash, and whatever it starts, may run emulated on arm64, where
+		# PROCESSOR_ARCHITECTURE and .NET both say AMD64. KOOPLA_SMOKE_ARCH
+		# names the zip; without it, the registry holds the native value.
+		os_arch=${KOOPLA_SMOKE_ARCH:-$(MSYS2_ARG_CONV_EXCL='*' reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' /v PROCESSOR_ARCHITECTURE | awk '/PROCESSOR_ARCHITECTURE/ { print $3 }')}
 		case $os_arch in
-		Arm64) arch=arm64 ;;
-		X64) arch=amd64 ;;
+		ARM64 | arm64) arch=arm64 ;;
+		AMD64 | amd64) arch=amd64 ;;
 		*)
-			record hub fail "no Windows build for $os_arch"
+			record hub fail "no Windows build for '$os_arch'"
 			return
 			;;
 		esac
