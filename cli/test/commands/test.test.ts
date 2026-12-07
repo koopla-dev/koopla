@@ -926,6 +926,8 @@ function noActions(): string {
 
 const NO_CHANGE = checked(contractCheck("3.0.2", { publish: "unchanged" }));
 
+// Each drift state scans a copy of the app with TypeScript once per mode,
+// which takes 4 to 5 s on a CI runner: the same limit as init's and drift's.
 describe("koopla test: drift, koopla.json behind the code (spec §10)", () => {
   let current: string;
   let behind: string;
@@ -1058,7 +1060,7 @@ describe("koopla test: drift, koopla.json behind the code (spec §10)", () => {
     expect(await runInit(app, ["--yes", "--no-install"])).toBe(0);
     expect((await json()).drift.status).toBe("current");
   });
-});
+}, 60_000);
 
 describe("koopla test --format github (§7)", () => {
   it("failing: the run between the stop and resume commands, then the annotations", async () => {
