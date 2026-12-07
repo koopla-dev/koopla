@@ -14,7 +14,7 @@ BORG-406 adds two small apps that prove the whole loop works and double as the q
 - **[ADR-0007](0007-hub-authentication-pairing-tokens-and-scopes.md)**: the hub prints the operator token once, on stderr, at its first start (§3). The operator creates pairing codes with `POST /api/v1/pairing-codes` (§4), which is what the dashboard's Settings button sends.
 - **[ADR-0011](0011-js-sdk-public-api.md)**: `export const POST = app.fetch` is the whole Next.js integration, Express uses `expressHandler(app)` before any body parser, and the SDK reads `KOOPLA_HUB`, `KOOPLA_TOKEN` and `KOOPLA_APP_URL`, environment first.
 - **[ADR-0016](0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md)**: `koopla pair --hub <url> --code <code>` asks nothing else, and writes `.env.local` and `.gitignore` beside `koopla.json`.
-- **[ADR-0017](0017-koopla-rules-apply-rollback-audit-and-last-ran.md)**: `koopla rules apply [folder] --yes` reads the operator token from `KOOPLA_OPERATOR_TOKEN`. It writes a `rules.applied` audit entry, which nothing can read until BORG-411 (P2) adds the audit log's API.
+- **[ADR-0017](0017-koopla-rules-apply-rollback-audit-and-last-ran.md)**: `koopla rules apply [folder] --yes` reads the operator token from `KOOPLA_OPERATOR_TOKEN`. It writes a `rules.applied` audit entry, which BORG-411 (P2) made readable through the audit log's API ([ADR-0019](0019-audit-log-hash-chain-verify-export-and-webhook.md)).
 - **`dashboard/e2e/run.ts`** already starts a real hub on a free port and reads the operator token from its stderr. It runs only locally, because it needs Chrome.
 
 This ADR decides how the examples sit in the workspace, how a test starts the hub and pairs both apps with no prompts, and where that test lives and how CI runs it.
@@ -113,7 +113,7 @@ e2e/
 
 - **Why pair a copy.** `pair` writes `.env.local` and `.gitignore` beside `koopla.json`. In the real folder it would replace a developer's own token. The copy goes through the same code: reading the file, applying `KOOPLA_APP_URL`, the exchange and both writes. The apps then get the token from the environment, as they would in production.
 - **The same `KOOPLA_APP_URL` for `pair` and the app,** so the app's own publish on connect sends the same document and gets `200`, not `version_conflict` (ADR-0011 §3).
-- **"The audit entry".** The audit log has no read API before BORG-411, and the test reads no store. So in P1, the entry the test checks is the hub's record of the event, which the Events page shows (step 7). The test carries a `TODO(BORG-411)` where it will also check step 4's `rules.applied` entry once BORG-411 adds the API.
+- **"The audit entry".** The audit log has no read API before BORG-411, and the test reads no store. So in P1, the entry the test checks is the hub's record of the event, which the Events page shows (step 7). BORG-411 added the API: step 4 now checks its `rules.applied` entry, and step 8 runs `koopla audit verify` and checks that the log holds each step (ADR-0019 §12).
 - **Waiting.** Every wait polls every 100 ms. The hub may take up to 10 s, each app 30 s, and the invoice and its delivery 15 s. A wait that runs out fails, naming the step and what it last saw.
 - **Stopping.** Each long-running child starts in its own process group and is stopped by `SIGTERM` to the group, then `SIGKILL` after 5 s. This happens in `afterAll`, whether the test passed or failed, and then the temporary folder is removed. pnpm's and Next.js's child processes stop with the group. Windows isn't supported (ADR-0001 §5).
 - **When a step fails,** the test prints the last 100 lines of each process's output (hub, shop, invoicer), each line prefixed with the process's name, and the `--json` result of the CLI step that failed. The CI log then holds everything, so no artifact upload is needed. The hub prints the operator token only to stderr. That token is for a throwaway database that is deleted when the run ends, so printing it is harmless. The hub never prints app tokens.
@@ -159,7 +159,7 @@ Until P3's docs site, the quickstart lives in `examples/README.md`, in the Docs 
 - **Clicking Pay in a browser with Playwright.** The button is a plain form, so its request is the click. A browser in CI adds minutes and flakiness for nothing more. The Designer reviews the shop from screenshots. Rejected.
 - **`next dev` in the test.** Rejected (§5).
 - **A Server Action for Pay.** Rejected (§3).
-- **The audit log read from SQLite.** That would tie the test to the hub's storage, which belongs to the hub. Rejected for the event record plus `TODO(BORG-411)` (§4).
+- **The audit log read from SQLite.** That would tie the test to the hub's storage, which belongs to the hub. Rejected for the event record, and since BORG-411 the audit log's API (§4).
 - **The shop on `@koopla/design` tokens.** Rejected (§2).
 
 ## Consequences
@@ -169,5 +169,5 @@ Until P3's docs site, the quickstart lives in `examples/README.md`, in the Docs 
 - `make check` takes about a minute longer, mostly `next build`.
 - The test depends on the shop's first order id, the shop's `303` locations, `GET /invoices`, and the CLI's `--json` results. Each of those is named in its package's `AGENTS.md`, so a change to one updates the test in the same PR.
 - `dashboard/e2e/run.ts` and `e2e/src/` both start a hub and read its token. If a third user appears, the harness moves into one place, through an update to this ADR.
-- BORG-411 adds the `rules.applied` check, at the test's `TODO(BORG-411)`.
+- BORG-411 added the `rules.applied` check and step 8, `koopla audit verify`.
 - P3's docs quickstart can take its files from `examples/` unchanged, because the names and the rule are the spec's (§1).

@@ -229,7 +229,7 @@ For each entry, in this order:
 | `prev` equals the previous entry's stored `hash` (64 zeros for entry 1) | `link_broken`     | this entry. The previous one was rewritten with its hash   |
 | `AuditHash` of the entry equals its stored `hash`                       | `entry_changed`   | this entry                                                 |
 
-- **One change gives one break.** After any problem the verifier carries on from the entry's stored `hash`. Editing entry 42 reports `entry_changed` at 42 and nothing at 43. A gap isn't reported again as `link_broken`.
+- **One change gives one break.** After any problem the verifier carries on from the entry's stored `hash`, and the next entry's `prev` also passes when it matches the changed entry's recomputed hash. Editing any one column of entry 42, `hash` included, reports `entry_changed` at 42 and nothing at 43. A gap isn't reported again as `link_broken`.
 - **Every break is listed,** up to 100, and `more` counts the rest.
 - **It takes well under a second** for a log of 100,000 entries: each entry is one SHA-256 of about 500 bytes.
 
@@ -412,6 +412,7 @@ The log is never pruned in v0.1.
 | `PUT /api/v1/audit/webhook` | operator | `AuditWebhook`, from an `AuditWebhookRequest` (§8) |
 
 - **One topic, `audit`,** published after every commit that appends an entry or changes the webhook's settings. The dashboard's audit queries all start with `"audit"`, so one invalidation refreshes the list, the stats and the webhook card. `MarkAuditSent` and `MarkAuditFailed` publish it too, at most once a second, so the card's status stays live.
+- **A webhook request the schema refuses,** such as one that enables the webhook without a URL, is `422 webhook_invalid` with its `problems`, as `rules_invalid` is for rule sets.
 - **Every body is a definition in `hub-api.schema.json`,** the README's §8 lists the endpoints and the CSV columns, and §8 gains §3's hash format and §8's message, so a receiver can verify without reading the hub's code. The TypeScript types are regenerated, and the `httpapi` golden tests check each body and the CSV. All of it is additive.
 
 ### 11. The dashboard
@@ -421,7 +422,7 @@ The Audit page replaces its placeholder. The Designer's spec (`design/specs/dash
 - **Queries:** `["audit", "list", filters]` as an infinite query over `next`, `["audit", "stats", since]` and `["audit", "webhook"]`. The `audit` topic invalidates all three.
 - **The chips** set `actor`: Everyone none, People `operator`, Apps `app`, Hub `hub`. Search sets `q`. The `app` and `kind` filters are in the API, and the spec decides how the page offers them, for example by clicking a tag.
 - **Sentences and Details** are worded in `pages/audit/describe.ts`, one entry per action, from `action` and `detail`. An action it doesn't know gets a plain sentence from its name.
-- **Who:** an app shows its manifest's name from the apps query, the hub shows "Hub", and the operator shows "Operator" until members exist, as ADR-0017's "as Alex N." does.
+- **Who:** an app shows its id (spec 0.1's manifest has no name), the hub shows "Hub", and the operator shows "Operator" until members exist, as ADR-0017's "as Alex N." does.
 - **Export CSV** is a link to `/api/v1/audit/export` with the page's filters, and **the webhook toggle and Endpoint** `PUT` the settings.
 
 ### 12. Tests
