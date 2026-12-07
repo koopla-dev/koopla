@@ -13,6 +13,12 @@ import type {
   EventSummary,
   PairingCode,
   Problem,
+  Replay,
+  ReplayItem,
+  ReplayPlan,
+  ReplayRequest,
+  ReplayStarted,
+  RuleSet,
   Token,
 } from "@koopla/spec/types";
 import type { EventsQuery } from "../src/api/queries.js";
@@ -163,6 +169,22 @@ export class FakeEventsApi {
   detailAnswer: Answer | undefined;
   /** The most rows a page reads, like the hub's 5,000-candidate cap. */
   scan = Infinity;
+  /** GET /api/v1/rules: the active set; undefined answers 500. */
+  rules: RuleSet | undefined;
+  /** GET /api/v1/rules/revisions/{n}. */
+  readonly revisions = new Map<number, RuleSet>();
+  /** What POST /api/v1/replays/plan answers next, once. */
+  planAnswer: Answer | undefined;
+  /** What POST /api/v1/replays answers next, once. */
+  startAnswer: Answer | undefined;
+  /** Overrides GET /api/v1/replays/{id}. */
+  replayAnswer: Answer | undefined;
+  /** The replays started, by id, as GET /api/v1/replays/{id} answers them. */
+  readonly replays = new Map<string, Replay>();
+  /** The bodies of POST /api/v1/replays/plan, in order. */
+  readonly plans: ReplayRequest[] = [];
+  /** The bodies of POST /api/v1/replays, in order. */
+  readonly starts: ReplayRequest[] = [];
   readonly requests: string[] = [];
 
   readonly handle = (url: string, init?: RequestInit): Promise<Response> => {
@@ -174,6 +196,51 @@ export class FakeEventsApi {
       if (a instanceof Error) return Promise.reject(a);
       return Promise.resolve(a?.clone() ?? fallback());
     };
+    const once = (key: "planAnswer" | "startAnswer") => {
+      const next = this[key];
+      this[key] = undefined;
+      return next;
+    };
+    const body = () =>
+      JSON.parse(
+        typeof init?.body === "string" ? init.body : "{}",
+      ) as ReplayRequest;
+    if (u.pathname === "/api/v1/rules")
+      return answer(undefined, () =>
+        this.rules
+          ? Response.json(this.rules)
+          : problem(500, "internal", "No rules."),
+      );
+    const revision = /^\/api\/v1\/rules\/revisions\/(\d+)$/.exec(
+      u.pathname,
+    )?.[1];
+    if (revision !== undefined)
+      return answer(undefined, () => {
+        const r = this.revisions.get(Number(revision));
+        return r
+          ? Response.json(r)
+          : problem(404, "revision_not_found", "No such revision.");
+      });
+    if (u.pathname === "/api/v1/replays/plan" && method === "POST") {
+      const request = body();
+      this.plans.push(request);
+      return answer(once("planAnswer"), () =>
+        Response.json(this.plan(request)),
+      );
+    }
+    if (u.pathname === "/api/v1/replays" && method === "POST") {
+      const request = body();
+      this.starts.push(request);
+      return answer(once("startAnswer"), () => this.start(request));
+    }
+    const replay = /^\/api\/v1\/replays\/(.+)$/.exec(u.pathname)?.[1];
+    if (replay !== undefined && method === "GET")
+      return answer(this.replayAnswer, () => {
+        const r = this.replays.get(decodeURIComponent(replay));
+        return r
+          ? Response.json(r)
+          : problem(404, "replay_not_found", "No such replay.");
+      });
     if (u.pathname === "/api/v1/event-stats")
       return answer(this.statsAnswer, () =>
         this.stats
@@ -192,6 +259,86 @@ export class FakeEventsApi {
       });
     return Promise.resolve(problem(404, "not_found", `No ${method} ${url}.`));
   };
+
+  /**
+   * The failed calls a selection takes, oldest event first, as the hub
+   * plans them: original skips a call whose map failed, and current runs
+   * with the active revision.
+   */
+  plan(request: ReplayRequest): ReplayPlan {
+    const { ids, app, rule, q } = request.select;
+    const filter: EventsQuery = {
+      ...(app !== undefined && { app }),
+      ...(rule !== undefined && { rule }),
+      ...(q !== undefined && { q }),
+    };
+    const calls: ReplayItem[] = [];
+    for (const e of [...this.events].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      if (!matches(e, filter)) continue;
+      const from = this.details.get(e.id)?.ruleSet ?? 1;
+      for (const d of e.deliveries) {
+        if (d.state !== "failed" || d.reason === undefined) continue;
+        if (ids && !ids.includes(e.id) && !ids.includes(d.call)) continue;
+        if (rule !== undefined && d.rule !== rule) continue;
+        const original = request.against === "original";
+        calls.push({
+          call: d.call,
+          event: e.id,
+          receivedAt: e.receivedAt,
+          rule: d.rule,
+          app: d.app,
+          action: d.action,
+          ruleSet: {
+            from,
+            to: original ? from : (this.rules?.revision ?? from),
+          },
+          reason: d.reason,
+          attempts: d.attempts,
+          skip:
+            original && d.reason === "mapping_error"
+              ? { code: "no_input" }
+              : null,
+        });
+      }
+    }
+    const missing = (ids ?? []).filter(
+      (id) => !calls.some((c) => c.event === id || c.call === id),
+    );
+    return {
+      at: new Date().toISOString(),
+      against: request.against,
+      calls,
+      missing,
+    };
+  }
+
+  private start(request: ReplayRequest): Response {
+    const { calls } = this.plan(request);
+    const count = calls.filter((c) => c.skip === null).length;
+    if (count === 0)
+      return problem(409, "nothing_to_replay", "Nothing to replay.");
+    const replay: Replay = {
+      id: `rpl_${String(this.replays.size + 1).padStart(26, "0")}`,
+      at: new Date().toISOString(),
+      actor: "operator",
+      token: "tok_9c1e4be27a10c9d3",
+      against: request.against,
+      select: request.select,
+      count,
+      progress: {
+        pending: count,
+        sending: 0,
+        delivered: 0,
+        failed: 0,
+        untracked: 0,
+      },
+      failures: [],
+    };
+    this.replays.set(replay.id, replay);
+    return Response.json({ replay, calls } satisfies ReplayStarted, {
+      status: 201,
+    });
+  }
 
   private page(u: URL): EventPage {
     const p = u.searchParams;
@@ -251,6 +398,10 @@ export class FakeAuditApi {
   webhookAnswer: Answer | undefined;
   /** What PUT /api/v1/audit/webhook answers next. */
   saveAnswer: Answer | undefined;
+  /** GET /api/v1/replays/{id}, for a replay.started entry's result. */
+  readonly replays = new Map<string, Replay>();
+  /** Overrides GET /api/v1/replays/{id}. */
+  replayAnswer: Answer | undefined;
   /** The most entries a page reads, like the hub's 5,000-candidate cap. */
   scan = Infinity;
   limit = 50;
@@ -266,6 +417,14 @@ export class FakeAuditApi {
       if (a instanceof Error) return Promise.reject(a);
       return Promise.resolve(a?.clone() ?? fallback());
     };
+    const replay = /^\/api\/v1\/replays\/(.+)$/.exec(u.pathname)?.[1];
+    if (replay !== undefined)
+      return answer(this.replayAnswer, () => {
+        const r = this.replays.get(decodeURIComponent(replay));
+        return r
+          ? Response.json(r)
+          : problem(404, "replay_not_found", "No such replay.");
+      });
     if (u.pathname === "/api/v1/audit/stats")
       return answer(this.statsAnswer, () => Response.json(this.stats));
     if (u.pathname === "/api/v1/audit/webhook" && method === "GET")

@@ -23,10 +23,13 @@ export function JsonBox({
   name = `${label}, JSON`,
   copyLabel,
   announce,
+  note,
 }: {
   value: unknown;
   /** "Payload", "Input sent" or "Response": the box's heading. */
   label: string;
+  /** A line under the heading, such as how a replay mapped the input. */
+  note?: ReactNode;
   /**
    * The box's accessible name, "Payload, JSON" unless set. A box the detail
    * can show more than once names its call, so each region's name is unique.
@@ -47,6 +50,9 @@ export function JsonBox({
         <p className="m-0 text-12 text-text-subtle">{label}</p>
         <CopyText text={text} label={copyLabel} announce={announce} />
       </div>
+      {note !== undefined && (
+        <p className="m-0 mb-8 text-12 text-text-subtle">{note}</p>
+      )}
       <div
         // A keyboard can scroll the box sideways (spec §5).
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be focusable (WCAG 2.1.1)

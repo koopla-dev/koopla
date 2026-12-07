@@ -89,7 +89,7 @@
   --grid-template-columns-event-row-narrow: 70px minmax(0, 1fr) 120px; /* spec §2: FROM and RULES drop */
   --grid-template-columns-events: minmax(0, 1.55fr) minmax(0, 1fr); /* Events.dc.html .cols */
   --grid-template-columns-live-events: minmax(0, 1fr) minmax(0, 1.4fr); /* OverviewScale.dc.html; spec §8 */
-
+  --max-height-replay-dialog: 80vh; /* spec §12.6: the dialog's body scrolls inside it */
   /* Animations from the canvas, with its own timings. */
   --animate-beat: beat 1.8s ease-out infinite; /* Dashboard.dc.html "Hub online" */
   --animate-spin: spin 0.7s linear infinite; /* Dashboard.dc.html "Run contract test" */

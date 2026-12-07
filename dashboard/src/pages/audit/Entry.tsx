@@ -1,13 +1,18 @@
 import type { AuditEntry } from "@koopla/spec/types";
+import { Link } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
+import { ApiError } from "../../api/errors.js";
 import { count } from "../../features/apps/format.js";
+import { useReplay } from "../../features/events/useReplay.js";
 import type { Announce } from "../../features/pairing/announce.js";
 import { hoursMinutes } from "../../ui/time.js";
 import {
   appFilterName,
   describe,
+  failedLines,
   initials,
   kindFilterName,
+  replayResult,
   type DetailLine,
   type Part,
   type TextLine,
@@ -131,6 +136,17 @@ function Parts({ parts }: { parts: readonly Part[] }) {
           ? "text-text-secondary"
           : undefined;
     const text: ReactNode = p.id ? <bdi>{p.text}</bdi> : p.text;
+    if (p.event !== undefined)
+      return (
+        <Link
+          key={i}
+          to="/events"
+          search={{ event: p.event }}
+          className="focus-ring rounded-4 text-text-secondary underline decoration-dotted underline-offset-2 hover:text-text-primary hover:decoration-solid"
+        >
+          {text}
+        </Link>
+      );
     return tone === undefined ? (
       <span key={i}>{text}</span>
     ) : (
@@ -187,6 +203,7 @@ function Lines({
           </span>
         </Line>
       );
+    if (g.kind === "replay") return <ReplayLines key={i} replay={g.replay} />;
     if (g.kind === "hash")
       return (
         <Line key={i} name="hash">
@@ -198,6 +215,58 @@ function Lines({
       );
     return <TextGroup key={i} lines={g.lines} />;
   });
+}
+
+const RESULT_TONE = {
+  accent: "text-accent-fg",
+  danger: "text-status-danger",
+  secondary: "text-text-secondary",
+} as const;
+
+/**
+ * A replay's result and the calls that failed again (spec §3.11), read when
+ * Details opens and again on activity while calls run.
+ */
+function ReplayLines({ replay }: { replay: string }) {
+  const query = useReplay(replay);
+  if (query.data === undefined) {
+    if (query.isError) {
+      const gone =
+        query.error instanceof ApiError &&
+        query.error.problem?.code === "replay_not_found";
+      return (
+        <Line name="result">
+          <span className="flex flex-wrap items-center gap-8 text-text-muted">
+            {gone ? "not on this hub" : "couldn't load"}
+            {!gone && (
+              <button
+                type="button"
+                onClick={() => void query.refetch()}
+                className="focus-ring min-h-24 rounded-4 font-sans text-12 text-text-muted underline decoration-dotted underline-offset-2 hover:text-text-primary hover:decoration-solid"
+              >
+                Retry
+              </button>
+            )}
+          </span>
+        </Line>
+      );
+    }
+    return (
+      <Line name="result">
+        <span className="text-text-subtle">checking…</span>
+      </Line>
+    );
+  }
+  const result = replayResult(query.data);
+  const failed = failedLines(query.data);
+  return (
+    <>
+      <Line name="result">
+        <span className={RESULT_TONE[result.tone]}>{result.text}</span>
+      </Line>
+      {failed.length > 0 && <TextGroup lines={failed} />}
+    </>
+  );
 }
 
 function TextGroup({ lines }: { lines: readonly TextLine[] }) {

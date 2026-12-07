@@ -1,13 +1,20 @@
 import type {
   CallAttempt,
   DeliveryDetail,
+  DeliveryReplay,
   EventDetail,
   EventSummary,
+  RuleSet,
 } from "@koopla/spec/types";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { ApiError } from "../../api/errors.js";
-import { eventDetailQuery } from "../../api/queries.js";
+import {
+  eventDetailQuery,
+  ruleRevisionQuery,
+  rulesQuery,
+} from "../../api/queries.js";
+import { byWhom, replayRun, ruleChange } from "../../features/events/replay.js";
 import { TONE_TEXT } from "../../features/events/StatusPill.js";
 import {
   attemptWords,
@@ -22,7 +29,9 @@ import {
 } from "../../features/events/wording.js";
 import type { Announce } from "../../features/pairing/announce.js";
 import { Icon } from "../../ui/Icon.js";
+import { hoursMinutesSeconds } from "../../ui/time.js";
 import { JsonBox } from "./JsonBox.js";
+import { ReplayArea } from "./ReplayArea.js";
 
 export interface DetailProps {
   /** The event shown, after the keyboard's 150 ms; undefined for none. */
@@ -276,7 +285,19 @@ function Body({
   onRule: (rule: string) => void;
   announce: Announce;
 }) {
-  const steps = timeline(detail, offline, onApp, onRule);
+  // The rules as they are now, and as they were when the event arrived,
+  // only for an event with a failed call (spec §12.3).
+  const failed = detail.deliveries.some((d) => d.state === "failed");
+  const active = useQuery({ ...rulesQuery, enabled: failed });
+  const then = useQuery({
+    ...ruleRevisionQuery(detail.ruleSet ?? 0),
+    enabled: failed && detail.ruleSet !== null,
+  });
+  const change = (rule: string) =>
+    ruleChange(rule, then.data, active.data, active.isError || then.isError);
+  const steps = timeline(detail, offline, onApp, onRule, active.data);
+  // Only the first steps rise in; those a refetch adds don't (spec §5).
+  const [first] = useState(() => new Set(steps.map((s) => s.key)));
   return (
     <>
       <div>
@@ -285,8 +306,12 @@ function Body({
           {steps.map((s, i) => (
             <li
               key={s.key}
-              className="flex animate-step gap-12 motion-reduce:animate-none"
-              style={{ animationDelay: `${String(i * 60)}ms` }}
+              className={`flex gap-12 ${first.has(s.key) ? "animate-step motion-reduce:animate-none" : ""}`}
+              style={
+                first.has(s.key)
+                  ? { animationDelay: `${String(i * 60)}ms` }
+                  : undefined
+              }
             >
               <div
                 aria-hidden="true"
@@ -318,6 +343,12 @@ function Body({
           ))}
         </ol>
       </div>
+      <ReplayArea
+        detail={detail}
+        change={change}
+        activeRevision={active.data?.revision}
+        announce={announce}
+      />
       <JsonBox
         value={detail.payload}
         label="Payload"
@@ -325,10 +356,103 @@ function Body({
         announce={announce}
       />
       {detail.deliveries.map((d) => (
-        <CallSection key={d.rule} delivery={d} announce={announce} />
+        <CallSection
+          key={d.rule}
+          delivery={d}
+          rules={active.data}
+          announce={announce}
+        />
       ))}
     </>
   );
+}
+
+/**
+ * The revision a replay with the current rules ran: the active one, when it
+ * was applied before the replay. A later apply hides it, since the replay
+ * then ran an older one.
+ */
+function revisionOf(
+  replay: DeliveryReplay,
+  rules: RuleSet | undefined,
+): number | undefined {
+  if (rules?.appliedAt == null) return undefined;
+  return Date.parse(rules.appliedAt) <= Date.parse(replay.at)
+    ? rules.revision
+    : undefined;
+}
+
+const clock = (iso: string) => hoursMinutesSeconds(Date.parse(iso));
+
+/** "1 attempt", "3 attempts". */
+const attemptsWord = (n: number) =>
+  `${String(n)} ${n === 1 ? "attempt" : "attempts"}`;
+
+/**
+ * A replayed call step's sub line: how the run before its latest replay
+ * ended (spec §12.4). Its reason isn't kept, so it says what happened.
+ */
+function beforeSub(d: DeliveryDetail, base: number): string {
+  if (base === 0) return "nothing was sent";
+  const last = d.calls.filter((c) => c.attempt <= base).at(-1);
+  return `${last ? attemptWords(last) : "no attempt recorded"} · ${attemptsWord(base)}`;
+}
+
+/** A replayed delivery's replay step (spec §12.4's table). */
+function replayStep(
+  d: DeliveryDetail,
+  replay: DeliveryReplay,
+  offline: OfflineApps,
+  rules: RuleSet | undefined,
+): Step {
+  const who = byWhom(replay.actor);
+  const at = clock(replay.at);
+  const revision = revisionOf(replay, rules);
+  const current =
+    replay.against === "current"
+      ? ` · current rule${revision === undefined ? "" : `, revision ${String(revision)}`}`
+      : "";
+  const waiting = (sub: string): Step => ({
+    key: `replay-${d.rule}`,
+    title: "Replaying…",
+    sub: `${sub}${current}`,
+    subClass: "text-text-subtle",
+    dot: "text-text-muted",
+    hollow: true,
+  });
+  switch (replayRun(d, offline)) {
+    case "waiting":
+      return waiting(`sent by ${who} at ${at}`);
+    case "queued":
+      return waiting(`target offline · queued · started by ${who} at ${at}`);
+    case "sending":
+    case "retrying":
+      return waiting(stepSub(d, offline, clock));
+    case "delivered":
+      return {
+        key: `replay-${d.rule}`,
+        title: `Replayed by ${who}`,
+        sub: (
+          <>
+            <span aria-hidden="true">✓ </span>
+            {stepSub(d, offline, clock)}
+            {current}
+          </>
+        ),
+        subClass: "text-text-subtle",
+        dot: "text-accent-fg",
+        hollow: false,
+      };
+    case "failed":
+      return {
+        key: `replay-${d.rule}`,
+        title: "Replay failed",
+        sub: `${stepSub(d, offline, clock)}${current}`,
+        subClass: "text-status-danger",
+        dot: "text-status-danger",
+        hollow: false,
+      };
+  }
 }
 
 /** The timeline's steps (spec §5's table). */
@@ -337,6 +461,7 @@ function timeline(
   offline: OfflineApps,
   onApp: (app: string) => void,
   onRule: (rule: string) => void,
+  rules: RuleSet | undefined,
 ): Step[] {
   const at = withMillis(Date.parse(detail.receivedAt));
   const steps: Step[] = [
@@ -397,21 +522,38 @@ function timeline(
   for (const d of detail.deliveries) {
     const phase = phaseOf(d, offline);
     const tone = deliveryPill(d, offline).tone;
+    const title = (
+      <>
+        <FilterButton
+          label={`Show only events that involve ${d.app}`}
+          onClick={() => {
+            onApp(d.app);
+          }}
+        >
+          {d.app}
+        </FilterButton>
+        .{d.action}
+      </>
+    );
+    if (d.replay !== null) {
+      // The call step tells how the run before the replay ended, and the
+      // replay step follows it (spec §12.4).
+      steps.push(
+        {
+          key: `call-${d.rule}`,
+          title,
+          sub: beforeSub(d, d.replay.base),
+          subClass: "text-status-danger",
+          dot: "text-status-danger",
+          hollow: false,
+        },
+        replayStep(d, d.replay, offline, rules),
+      );
+      continue;
+    }
     steps.push({
       key: `call-${d.rule}`,
-      title: (
-        <>
-          <FilterButton
-            label={`Show only events that involve ${d.app}`}
-            onClick={() => {
-              onApp(d.app);
-            }}
-          >
-            {d.app}
-          </FilterButton>
-          .{d.action}
-        </>
-      ),
+      title,
       sub: stepSub(d, offline),
       subClass: phase === "failed" ? "text-status-danger" : "text-text-subtle",
       dot: TONE_TEXT[tone],
@@ -424,11 +566,20 @@ function timeline(
 /** One call: the input it sent and every attempt (spec §5, item 4). */
 function CallSection({
   delivery,
+  rules,
   announce,
 }: {
   delivery: DeliveryDetail;
+  rules: RuleSet | undefined;
   announce: Announce;
 }) {
+  const replay = delivery.replay;
+  const revision = replay === null ? undefined : revisionOf(replay, rules);
+  // The first attempt of the latest replay gets a divider before it.
+  const firstReplayed =
+    replay === null
+      ? undefined
+      : delivery.calls.find((c) => c.attempt > replay.base)?.attempt;
   return (
     <section className="flex flex-col gap-12 border-t border-border-divider pt-16">
       <h3 className="m-0 flex flex-wrap items-baseline gap-8 text-13 font-semibold wrap-anywhere">
@@ -451,6 +602,11 @@ function CallSection({
           name={`Input sent, rule ${delivery.rule}, JSON`}
           copyLabel="Copy input"
           announce={announce}
+          note={
+            replay?.against === "current"
+              ? `Mapped again by ${revision === undefined ? "the current rule" : `revision ${String(revision)}`} when replayed at ${clock(replay.at)}.`
+              : undefined
+          }
         />
       )}
       <div>
@@ -464,13 +620,22 @@ function CallSection({
         ) : (
           <ul className="m-0 flex list-none flex-col gap-4 p-0">
             {delivery.calls.map((c, i) => (
-              <Attempt
-                key={c.attempt}
-                rule={delivery.rule}
-                call={c}
-                newest={i === delivery.calls.length - 1}
-                announce={announce}
-              />
+              <Fragment key={c.attempt}>
+                {replay !== null && c.attempt === firstReplayed && (
+                  <li className="py-4 font-mono text-11-5 text-text-subtle">
+                    Replayed by {byWhom(replay.actor)} at {clock(replay.at)} ·{" "}
+                    {replay.against === "current"
+                      ? "with the current rule"
+                      : "as it ran"}
+                  </li>
+                )}
+                <Attempt
+                  rule={delivery.rule}
+                  call={c}
+                  newest={i === delivery.calls.length - 1}
+                  announce={announce}
+                />
+              </Fragment>
             ))}
           </ul>
         )}

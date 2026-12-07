@@ -1,4 +1,7 @@
-import type { AuditEntry } from "@koopla/spec/types";
+import type { AuditEntry, Replay } from "@koopla/spec/types";
+import { whyOf } from "../../features/events/wording.js";
+import { hoursMinutes } from "../../ui/time.js";
+import { monthDay } from "./time.js";
 
 /**
  * The words of the Audit page (spec §3): who made each change, its sentence
@@ -14,6 +17,8 @@ export interface Part {
   text: string;
   id?: true;
   tone?: "accent" | "secondary";
+  /** An event id that links to the event on the Events page. */
+  event?: string;
 }
 
 /** A line of text: a value in text.secondary, or all in status.danger. */
@@ -30,7 +35,12 @@ export type DetailLine =
   /** Each app is a filter button (spec §4). */
   | { kind: "apps"; key: "apps"; apps: string[] }
   /** The first 12 hex characters, the full hash in title, and Copy. */
-  | { kind: "hash"; key: "hash"; hash: string };
+  | { kind: "hash"; key: "hash"; hash: string }
+  /**
+   * The replay's result and the calls that failed again, read from
+   * GET /api/v1/replays/{id} while Details is open (spec §3.11).
+   */
+  | { kind: "replay"; key: "result"; replay: string };
 
 export interface Described {
   /** "Operator", "Hub" or the app's id. */
@@ -351,6 +361,139 @@ const settingsChanged: Describer = (d) => {
   return { sentence, details };
 };
 
+/** A replay's actions, most calls first: [["budget.add_row", 3], …]. */
+function replayActions(d: Detail): [string, number][] | undefined {
+  const actions = object(d, "actions");
+  if (!actions) return undefined;
+  const out = Object.entries(actions).filter(
+    (e): e is [string, number] =>
+      typeof e[1] === "number" && Number.isFinite(e[1]),
+  );
+  return out.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/** "Dec 7, 10:00": a selection's since and until, local (spec §3.11). */
+function dayAndTime(stored: string): string {
+  const ms = Date.parse(stored);
+  return Number.isNaN(ms) ? stored : `${monthDay(ms)}, ${hoursMinutes(ms)}`;
+}
+
+/** What the person asked a replay for, one line per part (spec §3.11). */
+function selectedLines(select: Detail): DetailLine[] {
+  const out: DetailLine[] = [];
+  const app = str(select, "app");
+  const rule = str(select, "rule");
+  const q = str(select, "q");
+  const since = str(select, "since");
+  const until = str(select, "until");
+  if (app !== undefined) out.push(line("selected", t("app "), id(app)));
+  if (rule !== undefined) out.push(line("selected", t("rule "), id(rule)));
+  if (q !== undefined) out.push(line("selected", t("search "), id(q)));
+  if (since !== undefined)
+    out.push(line("selected", t(`since ${dayAndTime(since)}`)));
+  if (until !== undefined)
+    out.push(line("selected", t(`until ${dayAndTime(until)}`)));
+  for (const v of strings(select, "ids") ?? [])
+    out.push(line("selected", t("id "), id(v)));
+  if (out.length === 0) out.push(line("selected", t("every failed call")));
+  return out;
+}
+
+const replayStarted: Describer = (d) => {
+  const count = num(d, "count");
+  const actions = replayActions(d);
+  const replay = str(d, "replay");
+  const select = object(d, "select");
+  const skipped = num(d, "skipped");
+  const current = str(d, "against") === "current";
+
+  const sentence: Part[] = [
+    t(
+      count === undefined
+        ? "replayed failed calls"
+        : count === 1
+          ? "replayed a failed call"
+          : `replayed ${plural(count, "failed call")}`,
+    ),
+  ];
+  const [first, second, ...rest] = actions ?? [];
+  if (rest.length > 0 && actions)
+    sentence.push(t(` to ${plural(actions.length, "action")}`));
+  else if (first) {
+    sentence.push(t(" to "), id(first[0]));
+    if (second) sentence.push(t(" and "), id(second[0]));
+  }
+  if (current) sentence.push(t(" with the current rules"));
+
+  const details: DetailLine[] = [];
+  if (replay !== undefined)
+    details.push({ kind: "replay", key: "result", replay });
+  for (const [action, n] of actions ?? [])
+    details.push(line("actions", id(action), t(` · ${plural(n, "call")}`)));
+  const against = str(d, "against");
+  if (against === "original" || against === "current")
+    details.push(
+      line("with", t(current ? "the current rules" : "the rules as they ran")),
+    );
+  if (select) details.push(...selectedLines(select));
+  if (skipped !== undefined && skipped > 0)
+    details.push(line("skipped", t(plural(skipped, "call"))));
+  if (replay !== undefined) details.push(line("replay", id(replay)));
+  return { sentence, details };
+};
+
+/** How a replay's calls stand now: the result line (spec §3.11). */
+export interface ReplayResult {
+  text: string;
+  tone: "accent" | "danger" | "secondary";
+}
+
+/**
+ * The result line of a replay as read now: "1 delivered · 2 failed again:
+ * schema mismatch, timeout", parts at 0 left out.
+ */
+export function replayResult(replay: Replay): ReplayResult {
+  const p = replay.progress;
+  const parts: string[] = [];
+  if (p.delivered > 0) parts.push(`${integer.format(p.delivered)} delivered`);
+  if (p.failed > 0) {
+    const whys = [
+      ...new Set(replay.failures.map((f) => whyOf(f.reason, f.last?.outcome))),
+    ];
+    const listed =
+      whys.length > 2 ? `${whys.slice(0, 2).join(", ")}, …` : whys.join(", ");
+    parts.push(
+      `${integer.format(p.failed)} failed again${listed === "" ? "" : `: ${listed}`}`,
+    );
+  }
+  const runs = p.pending + p.sending;
+  if (runs > 0) parts.push(`${integer.format(runs)} running`);
+  if (p.untracked > 0)
+    parts.push(
+      `${integer.format(p.untracked)} replayed again or deleted since`,
+    );
+  return {
+    text: parts.length === 0 ? plural(replay.count, "call") : parts.join(" · "),
+    tone: p.failed > 0 ? "danger" : runs > 0 ? "secondary" : "accent",
+  };
+}
+
+/**
+ * The calls that failed again, up to 10: "budget.add_row · evt_01KC2D… ·
+ * schema mismatch", the event id a link (spec §3.11).
+ */
+export function failedLines(replay: Replay): TextLine[] {
+  return replay.failures.map((f) =>
+    line(
+      "failed",
+      id(`${f.app}.${f.action}`),
+      t(" · "),
+      { text: f.event, id: true, event: f.event },
+      t(` · ${whyOf(f.reason, f.last?.outcome)}`),
+    ),
+  );
+}
+
 /** An action this page doesn't know (spec §3.9). */
 const unknown = (entry: AuditEntry): Said => ({
   sentence: [t(`made a ${entry.kind} change`)],
@@ -369,6 +512,7 @@ const DESCRIBERS: Readonly<Record<string, Describer>> = {
   "token.revoked": tokenRevoked,
   "token.operator_created": operatorCreated,
   "settings.changed": settingsChanged,
+  "replay.started": replayStarted,
 };
 
 /** The sentence and Details of an entry (spec §3). */
