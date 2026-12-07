@@ -88,7 +88,14 @@ export async function mergedSinceLastTag(
     cwd,
   );
   const numbers = prNumbers(log.split("\n"));
+  return { since, prs: await readPRs(cwd, numbers) };
+}
 
+/** Each PR's title and body through `gh`, in the order given. */
+export async function readPRs(
+  cwd: string,
+  numbers: readonly number[],
+): Promise<MergedPR[]> {
   const prs: MergedPR[] = [];
   // A few at a time: one gh call per PR.
   for (let i = 0; i < numbers.length; i += 8) {
@@ -108,5 +115,5 @@ export async function mergedSinceLastTag(
     });
     prs.push(...(await Promise.all(batch)));
   }
-  return { since, prs };
+  return prs;
 }
