@@ -1,0 +1,305 @@
+{
+  "codes": {
+    "app_managed": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The app is an MCP server the hub runs from its MCP config, so it can't be paired."
+    },
+    "app_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "No app with this id has published a manifest to the hub."
+    },
+    "call_replayed": {
+      "status": {
+        "app": 409
+      },
+      "summary": "The app has already run this attempt of the call."
+    },
+    "contracts_changed": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "An app published a new manifest while the hub checked the rules, so nothing was applied."
+    },
+    "cross_origin": {
+      "status": {
+        "hub": 403
+      },
+      "summary": "A browser on another origin sent a write, and the hub takes writes from its own origin only."
+    },
+    "draft_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "The hub has no draft of this rule."
+    },
+    "draft_stale": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The rule changed in git after its edit began, so the draft wasn't saved."
+    },
+    "event_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The event breaks the event message schema or its app's contract."
+    },
+    "event_mismatch": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The event picked for a preview isn't one the rule runs on."
+    },
+    "event_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "No event has this id. Events are kept for 7 days."
+    },
+    "forbidden": {
+      "status": {
+        "hub": 403
+      },
+      "summary": "The token lacks a scope, acts for another app, or isn't the operator's."
+    },
+    "internal": {
+      "status": {
+        "hub": 500
+      },
+      "summary": "The hub failed while handling the request. Its log has the details."
+    },
+    "manifest_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The manifest fails the spec's checks."
+    },
+    "manifest_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "The app hasn't published this version to the hub."
+    },
+    "mcp_unreachable": {
+      "status": {
+        "hub": 502
+      },
+      "summary": "The hub couldn't reach the MCP server to list its tools, so nothing was published."
+    },
+    "method_not_allowed": {
+      "status": {
+        "app": 405
+      },
+      "summary": "The app takes the hub's calls as POST requests only."
+    },
+    "not_connected": {
+      "status": {
+        "app": 503
+      },
+      "summary": "The app isn't connected to its hub yet, so it can't take calls."
+    },
+    "not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "No API endpoint answers this method and path."
+    },
+    "not_json": {
+      "status": {
+        "hub": 400
+      },
+      "summary": "The request body isn't JSON."
+    },
+    "not_mcp": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "Only an MCP app's tools are synced, and this app's current manifest has another transport."
+    },
+    "not_serving": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The hub may not call the MCP app: its token was revoked, or the hub's MCP config no longer declares it."
+    },
+    "nothing_to_replay": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "No failed call matched that could be replayed, so nothing was replayed."
+    },
+    "pairing_code_expired": {
+      "status": {
+        "hub": 410
+      },
+      "summary": "The pairing code is older than 10 minutes."
+    },
+    "pairing_code_invalid": {
+      "status": {
+        "hub": 400
+      },
+      "summary": "The hub doesn't know the pairing code."
+    },
+    "pairing_code_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "No pairing code has this id. Codes are deleted a day after they expire."
+    },
+    "pairing_code_used": {
+      "status": {
+        "hub": 410
+      },
+      "summary": "The pairing code already paired an app."
+    },
+    "pairing_request_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The pairing request breaks PairingRequest in the hub API schema. The code was not spent."
+    },
+    "pin_app_unused": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The rule neither waits for an event of the app nor calls it, so it can't be pinned to it."
+    },
+    "pin_current": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The version is the app's current one, so pinning a rule to it changes nothing."
+    },
+    "query_invalid": {
+      "status": {
+        "hub": 400
+      },
+      "summary": "A query parameter is repeated, or has a value the endpoint doesn't take."
+    },
+    "replay_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The replay request breaks its schema, so nothing was replayed."
+    },
+    "replay_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "No replay has this id."
+    },
+    "replay_too_large": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "More than 1000 failed calls match the replay, so nothing was replayed."
+    },
+    "revision_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "The rule set has no revision with this number."
+    },
+    "rule_incompatible": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The rule doesn't work with the contracts it would be held to, so nothing was changed."
+    },
+    "rule_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "The active rule set has no rule with this id."
+    },
+    "rules_changed": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "Someone applied other rules after the plan, so nothing was applied."
+    },
+    "rules_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "A rule breaks the rule schema or doesn't match the live contracts, so nothing was applied."
+    },
+    "sample_too_large": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The event's schema is too large to make a sample from."
+    },
+    "scope_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The hub doesn't grant this scope."
+    },
+    "signature_invalid": {
+      "status": {
+        "app": 401
+      },
+      "summary": "The call's signature is missing, doesn't verify with the hub's keys, or is more than 5 minutes off the app's clock."
+    },
+    "token_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "No app or CI token has this id."
+    },
+    "token_request_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The token request breaks its schema, so no token was created."
+    },
+    "too_large": {
+      "status": {
+        "hub": 413,
+        "app": 413
+      },
+      "summary": "The request body is larger than the hub or the app takes."
+    },
+    "too_many_attempts": {
+      "status": {
+        "hub": 429
+      },
+      "summary": "The hub refuses pairing codes for now, after too many wrong ones."
+    },
+    "too_many_drafts": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The hub already holds 1000 drafts, so the draft wasn't saved."
+    },
+    "unauthenticated": {
+      "status": {
+        "hub": 401
+      },
+      "summary": "The request has no token, or one the hub doesn't accept."
+    },
+    "unsupported_media_type": {
+      "status": {
+        "hub": 415
+      },
+      "summary": "The request body isn't sent as application/json."
+    },
+    "version_conflict": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "This app version is already published with a different manifest."
+    },
+    "webhook_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The audit webhook's settings break their schema, so nothing was changed."
+    }
+  }
+}

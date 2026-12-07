@@ -50,6 +50,14 @@ var RuleSchema []byte
 //go:embed hub-api.schema.json
 var HubAPISchema []byte
 
+// ProblemCodes is problem-codes.json: every problem code a hub or an app's
+// SDK sends over HTTP. "codes" maps each code to its "status" by sender,
+// "hub" or "app" or both, and a one-line "summary". The hub's tests check
+// every code it can send against it (ADR-0028 §6).
+//
+//go:embed problem-codes.json
+var ProblemCodes []byte
+
 //go:embed fixtures
 var fixtures embed.FS
 

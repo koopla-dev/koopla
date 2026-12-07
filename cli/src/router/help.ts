@@ -18,7 +18,8 @@ const HELP_COLUMN = 17;
 /** The gap after the widest flag, as sections use. */
 const FLAG_GAP = 4;
 
-const titles: Readonly<Record<Group, string>> = {
+/** Each group's heading in koopla --help. */
+export const groupTitles: Readonly<Record<Group, string>> = {
   start: "Start",
   rules: "Rules",
   contracts: "Contracts",
@@ -33,7 +34,7 @@ export function rootHelp(ui: Ui, commands: readonly Command[]): Result {
     if (members.length === 0) continue;
     ui.blank();
     ui.section(
-      titles[group],
+      groupTitles[group],
       members.map((command) => ({
         cells: [nameOf(command), t.detail(command.summary)],
       })),
@@ -64,16 +65,8 @@ export function rootHelp(ui: Ui, commands: readonly Command[]): Result {
 export function commandHelp(ui: Ui, command: Command): Result {
   const name = nameOf(command);
   const flags = commandFlags(command);
-  const usage = [
-    "koopla",
-    ...command.path,
-    ...command.args.map((arg) => {
-      const name = arg.repeats === true ? `${arg.name}...` : arg.name;
-      return arg.required === true ? `<${name}>` : `[${name}]`;
-    }),
-    ...(Object.keys(flags).length > 0 ? ["[flags]"] : []),
-  ].join(" ");
-  const docs = `https://koopla.dev/docs/cli/${command.path.join("-")}`;
+  const usage = usageOf(command);
+  const docs = commandDocsUrl(command);
 
   ui.section([t.subject(`koopla ${name}`), t.detail(command.summary)], []);
   ui.blank();
@@ -91,12 +84,12 @@ export function commandHelp(ui: Ui, command: Command): Result {
   const flagColumn =
     Math.max(
       ...Object.entries({ ...flags, ...globalFlags }).map(
-        ([flag, spec]) => plainText(flagLabel(flag, spec)).length,
+        ([flag, spec]) => plainText(flagCell(flag, spec)).length,
       ),
     ) + FLAG_GAP;
   const flagRows = (specs: FlagSpecs): Row[] =>
     Object.entries(specs).map(([flag, spec]) => ({
-      cells: [flagLabel(flag, spec), t.detail(spec.help)],
+      cells: [flagCell(flag, spec), t.detail(spec.help)],
     }));
   if (Object.keys(flags).length > 0) {
     ui.blank();
@@ -125,9 +118,46 @@ export function commandHelp(ui: Ui, command: Command): Result {
   };
 }
 
-function flagLabel(flag: string, spec: FlagSpec): Text {
-  const value = spec.type === "string" ? ` ${spec.value ?? "<value>"}` : "";
-  return spec.short === undefined
-    ? `    --${flag}${value}`
-    : `-${spec.short}, --${flag}${value}`;
+/** The usage line: "koopla rules apply <dir> [flags]". */
+export function usageOf(command: Command): string {
+  return [
+    "koopla",
+    ...command.path,
+    ...command.args.map((arg) => {
+      const name = arg.repeats === true ? `${arg.name}...` : arg.name;
+      return arg.required === true ? `<${name}>` : `[${name}]`;
+    }),
+    ...(Object.keys(commandFlags(command)).length > 0 ? ["[flags]"] : []),
+  ].join(" ");
+}
+
+/** The command's docs page: its path joined with "-", as in rules-apply. */
+export function commandSlug(command: Pick<Command, "path">): string {
+  return command.path.join("-");
+}
+
+/** https://koopla.dev/docs/cli/rules-apply */
+export function commandDocsUrl(command: Pick<Command, "path">): string {
+  return `https://koopla.dev/docs/cli/${commandSlug(command)}`;
+}
+
+/** The placeholder help shows after a flag that takes a value. */
+export function flagValue(spec: FlagSpec): string | undefined {
+  return spec.type === "string" ? (spec.value ?? "<value>") : undefined;
+}
+
+/** A flag as help names it: "-y, --yes" or "--hub <url>". */
+export function flagLabel(flag: string, spec: FlagSpec): string {
+  const value = flagValue(spec);
+  const short = spec.short === undefined ? "" : `-${spec.short}, `;
+  return `${short}--${flag}${value === undefined ? "" : ` ${value}`}`;
+}
+
+/**
+ * The label in help's flag column. A flag with no short name is indented, so
+ * every long name lines up.
+ */
+function flagCell(flag: string, spec: FlagSpec): Text {
+  const label = flagLabel(flag, spec);
+  return spec.short === undefined ? `    ${label}` : label;
 }

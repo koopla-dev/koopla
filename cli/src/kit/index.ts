@@ -2,7 +2,13 @@
 // import.
 export { t, count, duration, itemsOf, shellQuote } from "./text.js";
 export type { Role, Span, SymbolName, Text } from "./text.js";
-export { ExitCode, errorCodes, warningCodes, docsUrl } from "./codes.js";
+export {
+  ExitCode,
+  codeSlug,
+  errorCodes,
+  warningCodes,
+  docsUrl,
+} from "./codes.js";
 export type { ErrorCode, WarningCode } from "./codes.js";
 export {
   CliError,
