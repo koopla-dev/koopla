@@ -1,0 +1,347 @@
+#!/bin/sh
+# Installs and runs every release artefact on this machine (ADR-0029 §8).
+#
+#   smoke.sh --from dist <dir>             what make dist wrote
+#   smoke.sh --from published <version>    what a release published
+#   ... [--check <name>]...                hub, npm, sdk, image, signature
+#
+# Without --check it runs hub and npm, plus image when docker runs and
+# signature when <dir> has checksums.txt.sigstore.json and cosign is installed.
+# The release workflow names its checks, so a missing tool fails a cell
+# instead of skipping it.
+#
+#   hub        installs koopla-hub (install.sh, or the zip on Windows), checks
+#              --version, starts it and checks / and /api/v1/hub
+#   npm        installs the three packages in a new project, checks
+#              npx koopla --version, imports every JS export and typechecks
+#              a consumer of @koopla/sdk
+#   sdk        installs @koopla/spec and @koopla/sdk and imports them: for an
+#              older Node the CLI doesn't support
+#   image      loads this platform's image, checks its size, --version, and
+#              the same HTTP checks with a named volume on /data
+#   signature  cosign verify-blob on checksums.txt. KOOPLA_CERT_IDENTITY names
+#              the expected signer in dist mode
+#
+# POSIX sh: it runs under Git Bash on Windows. It never runs make, pnpm or go.
+# The results table goes to stdout, and to $GITHUB_STEP_SUMMARY when set.
+set -eu
+
+usage() {
+	echo "usage: smoke.sh --from dist <dir> | --from published <version> [--check hub|npm|sdk|image|signature]..." >&2
+	exit 2
+}
+
+from='' source='' checks=''
+while [ $# -gt 0 ]; do
+	case $1 in
+	--from)
+		[ $# -ge 3 ] || usage
+		from=$2 source=$3
+		shift 3
+		;;
+	--check)
+		[ $# -ge 2 ] || usage
+		case $2 in hub | npm | sdk | image | signature) ;; *) usage ;; esac
+		checks="$checks $2"
+		shift 2
+		;;
+	*) usage ;;
+	esac
+done
+
+repo=koopla-dev/koopla
+issuer=https://token.actions.githubusercontent.com
+release_identity='^https://github\.com/koopla-dev/koopla/\.github/workflows/release\.yml@refs/tags/v'
+size_budget=40000000
+
+case $from in
+dist)
+	dir=$(cd "$source" && pwd)
+	spec_tgz=$(ls "$dir"/npm/koopla-spec-*.tgz)
+	version=${spec_tgz##*/koopla-spec-}
+	version=${version%.tgz}
+	;;
+published)
+	dir=''
+	version=${source#v}
+	;;
+*) usage ;;
+esac
+
+if [ -z "$checks" ]; then
+	checks='hub npm'
+	if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then checks="$checks image"; fi
+	if [ "$from" = published ] || { [ -f "$dir/checksums.txt.sigstore.json" ] && command -v cosign >/dev/null 2>&1; }; then
+		checks="$checks signature"
+	fi
+fi
+
+case $(uname -s) in
+Linux) os=linux ;;
+Darwin) os=darwin ;;
+MINGW* | MSYS* | CYGWIN*) os=windows ;;
+*)
+	echo "smoke.sh: no release build for $(uname -s)" >&2
+	exit 1
+	;;
+esac
+
+work=$(mktemp -d 2>/dev/null || mktemp -d -t koopla-smoke)
+hub_pid='' container=''
+# shellcheck disable=SC2329 # the traps below call it
+cleanup() {
+	if [ -n "$hub_pid" ]; then kill "$hub_pid" 2>/dev/null || true; fi
+	if [ -n "$container" ]; then
+		docker rm -f "$container" >/dev/null 2>&1 || true
+		docker volume rm koopla-smoke >/dev/null 2>&1 || true
+	fi
+	rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'cleanup; exit 1' HUP INT TERM
+
+results=$work/results
+: >"$results"
+failed=0
+# record <check> <ok|fail> <detail>
+record() {
+	printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$results"
+	printf '%s %s: %s\n' "$([ "$2" = ok ] && echo '✓' || echo '✕')" "$1" "$3"
+	if [ "$2" != ok ]; then failed=1; fi
+}
+# expect <check> <expected> <actual> <what>
+expect() {
+	if [ "$3" = "$2" ]; then
+		record "$1" ok "$4: $3"
+	else
+		record "$1" fail "$4: expected '$2', got '$3'"
+	fi
+}
+
+# http_checks <check> <base url>: the dashboard on / and 401 on the API.
+http_checks() {
+	tries=0
+	until curl -fsS -o "$work/index.html" "$2/" 2>/dev/null; do
+		tries=$((tries + 1))
+		if [ "$tries" -ge 30 ]; then
+			record "$1" fail "GET / didn't answer within 30 s"
+			return
+		fi
+		sleep 1
+	done
+	if grep -q '<title>Koopla</title>' "$work/index.html"; then
+		record "$1" ok "GET / serves the dashboard"
+	else
+		record "$1" fail "GET / didn't serve the dashboard: $(head -c 80 "$work/index.html")"
+	fi
+	expect "$1" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$2/api/v1/hub")" "GET /api/v1/hub without a token"
+}
+
+check_hub() {
+	bin=$work/bin
+	mkdir -p "$bin"
+	if [ "$os" = windows ]; then
+		case ${PROCESSOR_ARCHITECTURE:-} in ARM64) arch=arm64 ;; *) arch=amd64 ;; esac
+		zip=koopla-hub_windows_$arch.zip
+		if [ "$from" = dist ]; then
+			cp "$dir/$zip" "$dir/checksums.txt" "$work/"
+		else
+			curl -fsSL -o "$work/$zip" "https://github.com/$repo/releases/download/v$version/$zip"
+			curl -fsSL -o "$work/checksums.txt" "https://github.com/$repo/releases/download/v$version/checksums.txt"
+		fi
+		expected=$(awk -v name="$zip" '$2 == name { print $1 }' "$work/checksums.txt")
+		actual=$(sha256sum "$work/$zip" | cut -d' ' -f1)
+		if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
+			record hub fail "$zip: checksum $actual doesn't match '$expected'"
+			return
+		fi
+		record hub ok "$zip: checksum matches"
+		unzip -q -o "$work/$zip" -d "$bin"
+		hub=$bin/koopla-hub.exe
+	else
+		if [ "$from" = dist ]; then
+			KOOPLA_DOWNLOAD_URL="file://$dir" KOOPLA_INSTALL_DIR="$bin" NO_COLOR=1 sh "$dir/install.sh" >"$work/install.log" 2>&1 || {
+				record hub fail "install.sh failed: $(tr '\n' ' ' <"$work/install.log")"
+				return
+			}
+		else
+			curl -fsSL https://koopla.dev/install.sh | KOOPLA_VERSION=$version KOOPLA_INSTALL_DIR="$bin" NO_COLOR=1 sh >"$work/install.log" 2>&1 || {
+				record hub fail "install.sh failed: $(tr '\n' ' ' <"$work/install.log")"
+				return
+			}
+		fi
+		record hub ok "install.sh installed it"
+		hub=$bin/koopla-hub
+	fi
+	expect hub "koopla-hub $version" "$("$hub" --version 2>&1)" "koopla-hub --version"
+
+	"$hub" --listen 127.0.0.1:17400 --db "$work/hub.db" >"$work/hub.log" 2>&1 &
+	hub_pid=$!
+	http_checks hub http://127.0.0.1:17400
+	kill "$hub_pid" 2>/dev/null || true
+	wait "$hub_pid" 2>/dev/null || true
+	hub_pid=''
+}
+
+# new_project <name>: an empty npm project in $work/<name>, as the cwd.
+new_project() {
+	mkdir -p "$work/$1"
+	cd "$work/$1"
+	npm init -y >/dev/null
+	# ESM, like the packages
+	npm pkg set type=module
+}
+
+# import_exports <package>...: imports every JS entry in each package's
+# exports, by its public specifier.
+import_exports() {
+	# shellcheck disable=SC2016 # JavaScript, not shell
+	node --input-type=module -e '
+		import { readFileSync } from "node:fs";
+		const imported = [];
+		for (const name of process.argv.slice(1)) {
+			const pkg = JSON.parse(readFileSync(`node_modules/${name}/package.json`, "utf8"));
+			for (const [key, target] of Object.entries(pkg.exports ?? { ".": pkg.main })) {
+				const file = typeof target === "string" ? target : target?.default;
+				if (key.includes("*") || typeof file !== "string" || !file.endsWith(".js")) continue;
+				const specifier = key === "." ? name : `${name}/${key.slice(2)}`;
+				await import(specifier);
+				imported.push(specifier);
+			}
+		}
+		console.log(imported.join(" "));
+	' "$@"
+}
+
+check_npm() {
+	new_project npm
+	if [ "$from" = dist ]; then
+		npm install --no-audit --no-fund "$dir"/npm/koopla-spec-"$version".tgz "$dir"/npm/koopla-sdk-"$version".tgz "$dir"/npm/koopla-"$version".tgz >"$work/npm.log" 2>&1
+	else
+		npm install --no-audit --no-fund "@koopla/spec@$version" "@koopla/sdk@$version" "koopla@$version" >"$work/npm.log" 2>&1
+	fi || {
+		record npm fail "npm install failed: $(tail -n 5 "$work/npm.log" | tr '\n' ' ')"
+		return
+	}
+	record npm ok "installed on Node $(node --version)"
+	expect npm "$version" "$(npx --no-install koopla --version 2>&1)" "npx koopla --version"
+	if imported=$(import_exports @koopla/spec @koopla/sdk 2>&1); then
+		record npm ok "imported $imported"
+	else
+		record npm fail "import failed: $imported"
+	fi
+
+	# A two-line consumer, typechecked with the TypeScript the CLI depends on.
+	cat >consumer.ts <<'TS'
+import { koopla, VERSION, type KooplaOptions } from "@koopla/sdk";
+export const start: (options: KooplaOptions) => ReturnType<typeof koopla> = koopla; export const version: string = VERSION;
+TS
+	if out=$(node node_modules/typescript/bin/tsc --noEmit --strict --target es2023 --module nodenext --moduleResolution nodenext consumer.ts 2>&1); then
+		record npm ok "a consumer of @koopla/sdk typechecks"
+	else
+		record npm fail "the consumer doesn't typecheck: $(printf '%s' "$out" | head -n 5 | tr '\n' ' ')"
+	fi
+	cd "$work"
+}
+
+check_sdk() {
+	new_project sdk
+	if [ "$from" = dist ]; then
+		npm install --no-audit --no-fund "$dir"/npm/koopla-spec-"$version".tgz "$dir"/npm/koopla-sdk-"$version".tgz >"$work/sdk.log" 2>&1
+	else
+		npm install --no-audit --no-fund "@koopla/sdk@$version" >"$work/sdk.log" 2>&1
+	fi || {
+		record sdk fail "npm install failed: $(tail -n 5 "$work/sdk.log" | tr '\n' ' ')"
+		return
+	}
+	if imported=$(import_exports @koopla/spec @koopla/sdk 2>&1); then
+		record sdk ok "imported on Node $(node --version): $imported"
+	else
+		record sdk fail "import failed on Node $(node --version): $imported"
+	fi
+	cd "$work"
+}
+
+check_image() {
+	arch=$(docker version --format '{{.Server.Arch}}')
+	if [ "$from" = dist ]; then
+		image=koopla-hub-smoke:$version
+		# This platform's image from the archive publish.sh pushes.
+		skopeo copy --quiet --override-os linux --override-arch "$arch" \
+			"oci-archive:$dir/hub-image.oci.tar" "docker-daemon:$image" >"$work/image.log" 2>&1 || {
+			record image fail "couldn't load linux/$arch from hub-image.oci.tar: $(tail -n 3 "$work/image.log" | tr '\n' ' ')"
+			return
+		}
+	else
+		image=ghcr.io/$repo/hub:$version
+		docker pull --quiet "$image" >/dev/null
+		if cosign verify "$image" --certificate-identity-regexp "$release_identity" --certificate-oidc-issuer "$issuer" >/dev/null 2>&1; then
+			record image ok "cosign verified $image"
+		else
+			record image fail "cosign couldn't verify $image"
+		fi
+	fi
+	size=$(docker image inspect --format '{{.Size}}' "$image")
+	if [ "$size" -le "$size_budget" ]; then
+		record image ok "linux/$arch is $((size / 1000000)) MB, within 40 MB"
+	else
+		record image fail "linux/$arch is $((size / 1000000)) MB, over 40 MB"
+	fi
+	expect image "koopla-hub $version" "$(docker run --rm "$image" --version 2>&1)" "docker run --version"
+
+	container=koopla-smoke
+	# Published the way the docs say, on another host port so a hub already
+	# running here doesn't get in the way.
+	if ! out=$(docker run -d --name "$container" -v koopla-smoke:/data -p 127.0.0.1:17401:7400 "$image" 2>&1); then
+		record image fail "docker run failed: $out"
+		return
+	fi
+	http_checks image http://127.0.0.1:17401
+}
+
+check_signature() {
+	if [ "$from" = dist ]; then
+		identity=${KOOPLA_CERT_IDENTITY:?KOOPLA_CERT_IDENTITY names the expected signer in dist mode}
+		set -- --certificate-identity "$identity"
+		files=$dir
+	else
+		set -- --certificate-identity-regexp "$release_identity"
+		files=$work
+		for file in checksums.txt checksums.txt.sigstore.json; do
+			curl -fsSL -o "$work/$file" "https://github.com/$repo/releases/download/v$version/$file"
+		done
+	fi
+	if out=$(cosign verify-blob "$files/checksums.txt" --bundle "$files/checksums.txt.sigstore.json" \
+		"$@" --certificate-oidc-issuer "$issuer" 2>&1); then
+		record signature ok "cosign verified checksums.txt"
+	else
+		record signature fail "cosign couldn't verify checksums.txt: $(printf '%s' "$out" | tail -n 2 | tr '\n' ' ')"
+	fi
+}
+
+echo "Smoke test of $version from $from on $os:$checks"
+cd "$work"
+for check in $checks; do
+	case $check in
+	hub) check_hub ;;
+	npm) check_npm ;;
+	sdk) check_sdk ;;
+	image) check_image ;;
+	signature) check_signature ;;
+	esac
+done
+
+{
+	printf '\n| Check | Result | Detail |\n| --- | --- | --- |\n'
+	while IFS="$(printf '\t')" read -r check result detail; do
+		printf '| %s | %s | %s |\n' "$check" "$([ "$result" = ok ] && echo '✓' || echo '✕')" "$detail"
+	done <"$results"
+} >"$work/table.md"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+	{
+		printf '### Smoke test: %s\n' "${KOOPLA_SMOKE_CELL:-$os}"
+		cat "$work/table.md"
+	} >>"$GITHUB_STEP_SUMMARY"
+fi
+cat "$work/table.md"
+exit "$failed"

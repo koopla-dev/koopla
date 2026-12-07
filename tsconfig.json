@@ -28,6 +28,9 @@
     },
     {
       "path": "e2e"
+    },
+    {
+      "path": "release"
     }
   ]
 }

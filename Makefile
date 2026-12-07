@@ -2,6 +2,10 @@
 # CI runs these same targets. Keep this file compatible with GNU Make 3.81.
 
 GOLANGCI_LINT_VERSION := 2.15.0
+# GoReleaser builds the release archives (ADR-0029 §4).
+GORELEASER_VERSION := 2.20.5
+# The version make dist stamps into every artefact. The release workflow sets it.
+KOOPLA_VERSION ?= 0.0.0-dev
 # Older pnpm can't read the lockfile, nor switch to the version packageManager pins.
 PNPM_MIN_MAJOR := 10
 
@@ -10,7 +14,7 @@ GO_TEST_FLAGS := -race -shuffle=on
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install pnpm-version build build-spec build-sdk test conformance e2e readme-demo lint lint-go lint-ts fmt check clean
+.PHONY: all install pnpm-version build build-spec build-sdk test conformance e2e readme-demo dist smoke draft-notes lint lint-go lint-ts lint-sh fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
@@ -77,8 +81,27 @@ readme-demo: build-sdk
 	node --experimental-transform-types --no-warnings e2e/readme/capture.ts
 	pnpm --filter @koopla/design readme
 
-## lint: golangci-lint, tsc, ESLint, Prettier and check-todos.sh, with zero warnings.
-lint: lint-go lint-ts
+## dist: every release artefact in dist/ for KOOPLA_VERSION: hub archives, checksums, install.sh, the image (with docker buildx) and the npm tarballs (ADR-0029 §4).
+dist: build
+	@installed=$$(goreleaser --version 2>/dev/null | awk '/^GitVersion:/ { print $$2 }'); \
+	if [ "$$installed" != "$(GORELEASER_VERSION)" ]; then \
+		echo "make dist needs goreleaser $(GORELEASER_VERSION), found '$${installed:-none}'." >&2; \
+		echo "Install it: go install github.com/goreleaser/goreleaser/v2@v$(GORELEASER_VERSION)" >&2; \
+		exit 1; \
+	fi
+	KOOPLA_VERSION=$(KOOPLA_VERSION) release/dist.sh
+
+## smoke: install and run every artefact in dist/ on this machine (ADR-0029 §8).
+smoke:
+	release/smoke.sh --from dist dist
+
+## draft-notes: draft site/src/content/releases/<VERSION>.md from the PRs merged since the last tag (ADR-0029 §11).
+draft-notes:
+	@if [ -z "$(VERSION)" ]; then echo "usage: make draft-notes VERSION=0.1.0" >&2; exit 1; fi
+	node release/src/main.ts $(VERSION)
+
+## lint: golangci-lint, tsc, ESLint, Prettier, shellcheck and check-todos.sh, with zero warnings.
+lint: lint-go lint-ts lint-sh
 	scripts/check-todos.sh
 
 lint-go:
@@ -95,6 +118,10 @@ lint-ts:
 	pnpm exec eslint --max-warnings 0 .
 	pnpm exec prettier --check .
 
+lint-sh:
+	@command -v shellcheck >/dev/null 2>&1 || { echo "make lint needs shellcheck: https://github.com/koalaman/shellcheck#installing" >&2; exit 1; }
+	shellcheck release/*.sh
+
 ## fmt: rewrite Go, TS and other files in their canonical format.
 fmt:
 	golangci-lint fmt ./...
@@ -106,6 +133,6 @@ check: lint all e2e
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
+	rm -rf bin dist spec/dist sdk-js/dist cli/dist dashboard/dist examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
 	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

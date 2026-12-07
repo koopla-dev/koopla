@@ -2,9 +2,21 @@
   "name": "@koopla/spec",
   "version": "0.0.0",
   "description": "Koopla manifest and protocol schemas, the shared conformance fixtures, and the checker and runner that use them.",
-  "private": true,
   "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://koopla.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koopla-dev/koopla.git",
+    "directory": "spec"
+  },
+  "bugs": "https://github.com/koopla-dev/koopla/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     "./package.json": "./package.json",
     "./manifest.schema.json": "./manifest.schema.json",

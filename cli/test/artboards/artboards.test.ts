@@ -204,7 +204,10 @@ describe("koopla --help and errors", () => {
         message: "Can't reach a hub at http://localhost:7400",
         why: "Nothing is listening on port 7400.",
         try: [
-          { label: "start one", command: "docker run -p 127.0.0.1:7400:7400 koopla/hub" },
+          {
+            label: "start one",
+            command: "docker run -p 127.0.0.1:7400:7400 koopla/hub",
+          },
           {
             label: "or use another hub",
             command: "koopla pair --hub https://hub.acme.internal",

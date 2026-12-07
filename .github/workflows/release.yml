@@ -1,0 +1,386 @@
+# The release pipeline (ADR-0029 §3). One workflow, two modes:
+#
+#   publish  a v* tag: builds, smoke-tests and publishes every artefact.
+#            Only a human pushes v* tags.
+#   dry run  workflow_dispatch, or a PR that touches release files: the same
+#            jobs and scripts, but publish.sh runs with --dry-run.
+#
+# prepare -> build -> smoke (6 runners) -> publish | publish-dry-run -> verify
+# The bytes the smoke test ran are the bytes publish.sh pushes.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to dry-run, such as 0.1.0-rc.1. Default: 0.0.0-dryrun.<run number>"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - release/**
+      - .github/workflows/release.yml
+      - hub/cmd/koopla-hub/**
+      - site/src/content/releases/**
+      - spec/package.json
+      - sdk-js/package.json
+      - cli/package.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  # A new push to a PR cancels its older run. A tag run is never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The drafter reads each merged PR's ## Changelog section.
+      pull-requests: read
+    outputs:
+      mode: ${{ steps.version.outputs.mode }}
+      version: ${{ steps.version.outputs.version }}
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Work out the mode and the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            mode=publish
+            version=${REF_NAME#v}
+          else
+            mode=dry-run
+            version=${INPUT_VERSION:-0.0.0-dryrun.$RUN_NUMBER}
+            version=${version#v}
+          fi
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$version isn't SemVer, such as 0.1.0 or 0.1.0-rc.1"
+            exit 1
+          fi
+          if [ "$mode" = publish ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$REF_NAME isn't on main: a release is a tag on a commit in main"
+            exit 1
+          fi
+          {
+            echo "mode=$mode"
+            echo "version=$version"
+            echo "base=${version%%-*}"
+          } >>"$GITHUB_OUTPUT"
+          echo "$mode of $version" >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: ./.github/actions/setup
+
+      # A dry run drafts the notes into this throwaway checkout, so the
+      # release-notes step below renders them (ADR-0029 §11).
+      - name: Draft the release notes
+        if: steps.version.outputs.mode == 'dry-run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node release/src/main.ts "$VERSION" --title "Dry run" --summary "Dry run"
+
+      - name: Render the release notes
+        id: notes
+        env:
+          MODE: ${{ steps.version.outputs.mode }}
+          BASE: ${{ steps.version.outputs.base }}
+        run: |
+          notes="$RUNNER_TEMP/notes/notes.json"
+          mkdir -p "$(dirname "$notes")"
+          # ADR-0028 §5: @koopla/site owns the format and its rendering.
+          if [ -f site/package.json ]; then
+            pnpm --silent --filter @koopla/site release-notes "$BASE" --json >"$notes"
+          elif [ "$MODE" = publish ]; then
+            echo "::error::@koopla/site isn't in this commit, so the release has no notes"
+            exit 1
+          else
+            echo "::warning::Release notes skipped: @koopla/site (BORG-416) isn't on this branch yet"
+            echo "notes=" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "notes=notes" >>"$GITHUB_OUTPUT"
+          {
+            printf '\n### Release notes: %s\n\n' "$(jq -r .title "$notes")"
+            jq -r .body "$notes"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - if: steps.notes.outputs.notes == 'notes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes/notes.json
+          retention-days: 7
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Keyless signing of checksums.txt (ADR-0029 §6).
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.5
+          install-only: true
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+
+      - name: make dist
+        env:
+          KOOPLA_VERSION: ${{ needs.prepare.outputs.version }}
+          # PRs from forks get no OIDC token: they build unsigned.
+          KOOPLA_SIGN: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '' }}
+        run: |
+          make dist
+          if [ -z "$KOOPLA_SIGN" ]; then
+            echo "::warning::Not signed: this run has no OIDC token"
+            echo "Not signed: this run has no OIDC token" >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check that the build left the tree as it found it
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            echo "::error::make dist changed the working tree"
+            exit 1
+          fi
+
+      - name: List the artefacts
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          # shellcheck disable=SC2016 # Markdown backticks
+          {
+            printf '### Artefacts: %s\n\n| File | Size | SHA-256 |\n| --- | ---: | --- |\n' "$VERSION"
+            find dist -type f | sort | while read -r file; do
+              printf '| %s | %s | `%s` |\n' "${file#dist/}" "$(du -h "$file" | cut -f1)" "$(sha256sum "$file" | cut -d' ' -f1)"
+            done
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: ${{ needs.prepare.outputs.mode == 'dry-run' && 7 || 90 }}
+
+  # Every artefact on a clean machine: only smoke.sh is checked out, and
+  # nothing runs make, pnpm or go (ADR-0029 §8).
+  smoke:
+    needs: [prepare, build]
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cell: Linux amd64
+            runner: ubuntu-latest
+            checks: --check hub --check npm --check image --check signature
+          - cell: Linux arm64
+            runner: ubuntu-24.04-arm
+            checks: --check hub --check npm --check image
+          - cell: macOS arm64
+            runner: macos-latest
+            checks: --check hub --check npm
+          - cell: macOS amd64
+            runner: macos-15-intel
+            checks: --check hub --check npm
+          - cell: Windows amd64
+            runner: windows-latest
+            checks: --check hub --check npm
+          - cell: Windows arm64
+            runner: windows-11-arm
+            checks: --check hub --check npm
+    name: smoke (${{ matrix.cell }})
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            release/smoke.sh
+            .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - if: runner.os == 'Linux'
+        name: Make sure skopeo is installed
+        run: command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq skopeo; }
+      - if: contains(matrix.checks, 'signature')
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+
+      - name: Smoke test
+        env:
+          KOOPLA_SMOKE_CELL: ${{ matrix.cell }}
+          # A dry run's certificate names this workflow at the run's own ref.
+          KOOPLA_CERT_IDENTITY: https://github.com/${{ github.workflow_ref }}
+          CHECKS: ${{ matrix.checks }}
+        run: |
+          # shellcheck disable=SC2086 # $CHECKS is several words
+          sh release/smoke.sh --from dist dist $CHECKS
+
+      # ADR-0011 §8: the SDK supports Node 22 as well.
+      - if: matrix.cell == 'Linux amd64'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - if: matrix.cell == 'Linux amd64'
+        name: Smoke test the SDK on Node 22
+        env:
+          KOOPLA_SMOKE_CELL: Linux amd64, Node 22
+        run: sh release/smoke.sh --from dist dist --check sdk
+
+  publish:
+    needs: [prepare, smoke]
+    if: needs.prepare.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Accepts deployments from v* tags only. Its secrets come from BORG-473.
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    outputs:
+      npm: ${{ steps.publish.outputs.npm }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            release/publish.sh
+            .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes
+      - name: Publish
+        id: publish
+        env:
+          KOOPLA_VERSION: ${{ needs.prepare.outputs.version }}
+          KOOPLA_NOTES: ${{ runner.temp }}/notes/notes.json
+          GH_TOKEN: ${{ github.token }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: sh release/publish.sh
+
+  # The same script, printing what it would publish. No environment and no
+  # secrets; the OIDC token lets npm check the provenance flags.
+  publish-dry-run:
+    needs: [prepare, smoke]
+    if: needs.prepare.outputs.mode == 'dry-run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            release/publish.sh
+            .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - if: needs.prepare.outputs.notes == 'notes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes
+      - name: Publish, dry run
+        env:
+          KOOPLA_VERSION: ${{ needs.prepare.outputs.version }}
+          KOOPLA_NOTES: ${{ needs.prepare.outputs.notes == 'notes' && format('{0}/notes/notes.json', runner.temp) || '' }}
+        run: sh release/publish.sh --dry-run
+
+  # What people install, from where they install it. A failure undoes
+  # nothing: fix forward with a patch release (ADR-0029 §8).
+  verify:
+    needs: [prepare, publish]
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cell: Linux amd64
+            runner: ubuntu-latest
+            checks: --check hub --check image --check signature
+          - cell: macOS arm64
+            runner: macos-latest
+            checks: --check hub
+          - cell: Windows amd64
+            runner: windows-latest
+            checks: --check hub
+    name: verify (${{ matrix.cell }})
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            release/smoke.sh
+            .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Verify the release
+        env:
+          KOOPLA_SMOKE_CELL: ${{ matrix.cell }}, published
+          VERSION: ${{ needs.prepare.outputs.version }}
+          CHECKS: ${{ matrix.checks }}${{ needs.publish.outputs.npm == 'published' && ' --check npm' || '' }}
+        run: |
+          # shellcheck disable=SC2086 # $CHECKS is several words
+          sh release/smoke.sh --from published "$VERSION" $CHECKS
