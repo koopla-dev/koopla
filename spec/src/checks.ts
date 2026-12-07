@@ -1,4 +1,5 @@
 import { isObject, pointer, resolve } from "./jsonpointer.js";
+import { notPortable } from "./pattern.js";
 import { Code, type Problem } from "./problems.js";
 
 // Keywords whose values are subschemas in JSON Schema 2020-12. Other members
@@ -34,7 +35,7 @@ export interface Located {
 }
 
 /**
- * Runs the two checks of README §5 that JSON Schema can't express. The
+ * Runs the three checks of README §5 that JSON Schema can't express. The
  * manifest has already passed manifest.schema.json.
  */
 export function manifestChecks(manifest: Record<string, unknown>): Problem[] {
@@ -50,6 +51,7 @@ export function manifestChecks(manifest: Record<string, unknown>): Problem[] {
           message: `"${ref}" names no schema in the manifest`,
         });
       }
+      problems.push(...patternProblems(sub, subAt));
     });
   }
 
@@ -73,6 +75,31 @@ export function manifestChecks(manifest: Record<string, unknown>): Problem[] {
     }
   }
 
+  return problems;
+}
+
+/**
+ * Runs check 3 on one schema: its pattern and the names under its
+ * patternProperties.
+ */
+function patternProblems(
+  schema: Record<string, unknown>,
+  at: string,
+): Problem[] {
+  const problems: Problem[] = [];
+  const check = (pattern: string, patternAt: string): void => {
+    const message = notPortable(pattern);
+    if (message !== undefined) {
+      problems.push({ code: Code.PatternNotPortable, at: patternAt, message });
+    }
+  };
+  const pattern = schema["pattern"];
+  if (typeof pattern === "string") {
+    check(pattern, at + "/pattern");
+  }
+  for (const [name] of sortedEntries(schema["patternProperties"])) {
+    check(name, at + pointer("patternProperties", name));
+  }
   return problems;
 }
 

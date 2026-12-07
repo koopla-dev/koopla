@@ -1,0 +1,12 @@
+{
+  "description": "$ matches only at the very end, not before a final line feed (§5).",
+  "manifest": "manifests/valid/patterns.json",
+  "schema": "/actions/register/input",
+  "value": {
+    "currency": "EUR\n"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/currency"
+  }
+}

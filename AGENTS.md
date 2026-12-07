@@ -73,7 +73,7 @@ make check        # everything CI enforces: run it before you push
 make fmt          # rewrite Go, TS, JSON and Markdown in their canonical format
 ```
 
-- `ERR_PNPM_BROKEN_LOCKFILE` means your pnpm is older than 10, which cannot switch to the version that `package.json` pins. Install pnpm 10 or later.
+- `make install` stops unless pnpm is 10 or later, and prints how to upgrade. Older pnpm can't switch to the version that `package.json` pins, and fails on the lockfile with `ERR_PNPM_BROKEN_LOCKFILE`.
 - `make lint` stops unless `golangci-lint version --short` is exactly the version pinned in the `Makefile`, and prints the install command.
 - The SDK and CLI conformance tests import `@koopla/spec` from its `dist/`. Run `make build-spec` before running them on their own, and again after changing `spec/src/`. Otherwise they fail with `Cannot find package '@koopla/spec/conformance'` or test the old checker. The CLI's `koopla init` tests also read `@koopla/sdk`'s types from `sdk-js/dist/`: `make build-sdk` builds it, and `make test` runs both.
 

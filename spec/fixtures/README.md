@@ -49,23 +49,25 @@ A file in `manifests/invalid/`, `calls/invalid/`, `events/invalid/` or `rules/in
 - `document`: a valid document with exactly one thing changed.
 - `error.code`: what kind of rule it breaks.
 
-  | Code               | The document breaks                                               |
-  | ------------------ | ----------------------------------------------------------------- |
-  | `schema`           | its kind's JSON Schema                                            |
-  | `unresolved_ref`   | §5 check 1: a `$ref` names nothing in the manifest                |
-  | `input_not_object` | §5 check 2: an action's input does not declare `"type": "object"` |
+  | Code                   | The document breaks                                                               |
+  | ---------------------- | --------------------------------------------------------------------------------- |
+  | `schema`               | its kind's JSON Schema                                                            |
+  | `unresolved_ref`       | §5 check 1: a `$ref` names nothing in the manifest                                |
+  | `input_not_object`     | §5 check 2: an action's input does not declare `"type": "object"`                 |
+  | `pattern_not_portable` | §5 check 3: a `pattern` or a `patternProperties` name outside the portable syntax |
 
 - `error.at`: an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON Pointer into `document`:
 
-  | The problem is                                                                             | `at` points at                 | Example                             |
-  | ------------------------------------------------------------------------------------------ | ------------------------------ | ----------------------------------- |
-  | a value that breaks a rule: type, `const`, `enum`, `pattern`, a bound, a forbidden keyword | the value                      | `/actions/void_invoice/timeoutMs`   |
-  | a member that is not allowed: an unknown field, or a name that breaks a naming rule        | the member                     | `/actions/voidInvoice`              |
-  | a required member that is missing                                                          | the object that should hold it | `/actions/void_invoice`             |
-  | `unresolved_ref`                                                                           | the `$ref` member              | `/actions/void_invoice/output/$ref` |
-  | `input_not_object`                                                                         | the action's `input`           | `/actions/void_invoice/input`       |
+  | The problem is                                                                             | `at` points at                                         | Example                                         |
+  | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ----------------------------------------------- |
+  | a value that breaks a rule: type, `const`, `enum`, `pattern`, a bound, a forbidden keyword | the value                                              | `/actions/void_invoice/timeoutMs`               |
+  | a member that is not allowed: an unknown field, or a name that breaks a naming rule        | the member                                             | `/actions/voidInvoice`                          |
+  | a required member that is missing                                                          | the object that should hold it                         | `/actions/void_invoice`                         |
+  | `unresolved_ref`                                                                           | the `$ref` member                                      | `/actions/void_invoice/output/$ref`             |
+  | `input_not_object`                                                                         | the action's `input`                                   | `/actions/void_invoice/input`                   |
+  | `pattern_not_portable`                                                                     | the `pattern` value, or the `patternProperties` member | `/actions/submit/input/properties/code/pattern` |
 
-A fixture for `unresolved_ref` or `input_not_object` must pass the JSON Schema, so it tests the code check and nothing else.
+A fixture for `unresolved_ref`, `input_not_object` or `pattern_not_portable` must pass the JSON Schema, so it tests the code check and nothing else.
 
 ## Payloads
 

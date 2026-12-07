@@ -2,20 +2,32 @@
 # CI runs these same targets. Keep this file compatible with GNU Make 3.81.
 
 GOLANGCI_LINT_VERSION := 2.15.0
+# Older pnpm can't read the lockfile, nor switch to the version packageManager pins.
+PNPM_MIN_MAJOR := 10
 
 GO_TEST_FLAGS := -race -shuffle=on
 # The Go conformance suites (ADR-0004 §5): the spec checker itself, and the hub.
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install build build-spec build-sdk test conformance e2e lint lint-go lint-ts fmt check clean
+.PHONY: all install pnpm-version build build-spec build-sdk test conformance e2e lint lint-go lint-ts fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
 
 ## install: install JS dependencies from the lockfile. Go modules download on demand.
-install:
+install: pnpm-version
 	pnpm install --frozen-lockfile
+
+pnpm-version:
+	@installed=$$(pnpm --version 2>/dev/null || true); \
+	major=$${installed%%.*}; \
+	case "$$major" in ''|*[!0-9]*) major=0 ;; esac; \
+	if [ "$$major" -lt $(PNPM_MIN_MAJOR) ]; then \
+		echo "make install needs pnpm $(PNPM_MIN_MAJOR) or later, found '$${installed:-none}'." >&2; \
+		echo "Install it: corepack enable, or npm i -g pnpm@$(PNPM_MIN_MAJOR). Either way, pnpm then switches to the version package.json pins." >&2; \
+		exit 1; \
+	fi
 
 # The hub embeds the dashboard's build from here (ADR-0001 §6).
 DASHBOARD_EMBED := hub/internal/dashboard/dist

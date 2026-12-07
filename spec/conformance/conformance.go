@@ -129,7 +129,7 @@ type runner struct{ s Subject }
 
 func (r runner) invalidManifest(t *testing.T, raw []byte) {
 	t.Helper()
-	invalidDocument(t, raw, r.s.Manifest, validate.CodeSchema, validate.CodeUnresolvedRef, validate.CodeInputNotObject)
+	invalidDocument(t, raw, r.s.Manifest, validate.CodeSchema, validate.CodeUnresolvedRef, validate.CodeInputNotObject, validate.CodePatternNotPortable)
 }
 
 func (r runner) invalidCall(t *testing.T, raw []byte) {

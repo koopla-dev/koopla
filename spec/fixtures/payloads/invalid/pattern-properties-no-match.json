@@ -1,0 +1,12 @@
+{
+  "description": "A name that no patternProperties pattern matches falls to additionalProperties (§5).",
+  "manifest": "manifests/valid/patterns.json",
+  "schema": "/actions/register/input",
+  "value": {
+    "x-Upper": "a"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/x-Upper"
+  }
+}

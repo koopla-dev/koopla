@@ -2,13 +2,13 @@
 
 ## Prerequisites
 
-| Tool          | Version                                     | Notes                                                                                     |
-| ------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Go            | 1.27 or later                               | `go.mod` pins the toolchain, and Go downloads it on demand.                               |
-| Node          | 24 (`.nvmrc`)                               | `nvm use` or `fnm use` picks it up.                                                       |
-| pnpm          | 10 or later                                 | The `packageManager` field pins 12.26.0, and pnpm switches to that version automatically. |
-| golangci-lint | 2.15.0                                      | Only for `make lint`. The target prints an install command if the version differs.        |
-| GNU Make      | 3.81 or later (the one macOS ships is fine) |                                                                                           |
+| Tool          | Version                                     | Notes                                                                                                 |
+| ------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Go            | 1.27 or later                               | `go.mod` pins the toolchain, and Go downloads it on demand.                                           |
+| Node          | 24 (`.nvmrc`)                               | `nvm use` or `fnm use` picks it up.                                                                   |
+| pnpm          | 10 or later                                 | The `packageManager` field pins 12.26.0, and pnpm switches to it. `make install` stops on older pnpm. |
+| golangci-lint | 2.15.0                                      | Only for `make lint`. The target prints an install command if the version differs.                    |
+| GNU Make      | 3.81 or later (the one macOS ships is fine) |                                                                                                       |
 
 On Windows, use WSL.
 

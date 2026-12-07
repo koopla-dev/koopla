@@ -1,0 +1,32 @@
+{
+  "description": "\\A and \\z are not portable: Go reads them and JavaScript refuses them. Use ^ and $ (§5).",
+  "error": {
+    "code": "pattern_not_portable",
+    "at": "/actions/submit/input/properties/code/pattern"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "signup",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://signup.example/koopla"
+    },
+    "actions": {
+      "submit": {
+        "input": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "\\A[a-z]+\\z"
+            }
+          }
+        },
+        "output": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

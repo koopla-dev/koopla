@@ -1,0 +1,32 @@
+{
+  "description": "A backreference is not portable: JavaScript reads it and Go's regexp refuses it (§5).",
+  "error": {
+    "code": "pattern_not_portable",
+    "at": "/actions/submit/input/properties/code/pattern"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "signup",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://signup.example/koopla"
+    },
+    "actions": {
+      "submit": {
+        "input": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^([a-z])\\1+$"
+            }
+          }
+        },
+        "output": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

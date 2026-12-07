@@ -1,0 +1,12 @@
+{
+  "description": "[^\\s@] doesn't match U+00A0 (§5). Go's does, so the Go checker rewrites \\s inside a set too.",
+  "manifest": "manifests/valid/patterns.json",
+  "schema": "/actions/register/input",
+  "value": {
+    "email": "zoë @example.org"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/email"
+  }
+}

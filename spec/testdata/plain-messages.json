@@ -99,6 +99,174 @@
       "message": "must have no control characters and no white space at either end"
     }
   ],
+  "pattern-backreference.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\1\" at character 9 is a backreference"
+    }
+  ],
+  "pattern-class-in-range.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\w-.\" at character 3 is a range with a class at one end"
+    }
+  ],
+  "pattern-count-leading-zero.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"{04}\" at character 7 is a count with a leading zero"
+    }
+  ],
+  "pattern-count-over-1000.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"{1001}\" at character 7 is a count over 1000"
+    }
+  ],
+  "pattern-empty-set.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"[^]\" at character 2 is an empty set"
+    }
+  ],
+  "pattern-flag-group.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"(?i\" at character 2 is a flag"
+    }
+  ],
+  "pattern-hex-escape.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\x\" at character 5 is a hex escape"
+    }
+  ],
+  "pattern-identity-escape.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\@\" at character 8 is not a portable escape"
+    }
+  ],
+  "pattern-in-unused-schema.json": [
+    {
+      "at": "/schemas/Code/pattern",
+      "message": "must be a portable pattern: \"(?i\" at character 1 is a flag"
+    }
+  ],
+  "pattern-inline-flags.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"(?i\" at character 1 is a flag"
+    }
+  ],
+  "pattern-lone-brace.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"{\" at character 7 is a brace outside a count"
+    }
+  ],
+  "pattern-lone-bracket.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"]\" at character 8 is a bracket outside a set"
+    }
+  ],
+  "pattern-long-property-name.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\p{Letter}\" at character 2 is not a General_Category short name"
+    }
+  ],
+  "pattern-lookahead.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
+    }
+  ],
+  "pattern-lookbehind.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"(?\u003c!\" at character 9 is a lookbehind"
+    }
+  ],
+  "pattern-named-group.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"(?\u003c\" at character 2 is a named group"
+    }
+  ],
+  "pattern-nested-counts-over-1000.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"{11}\" at character 14 nests counts that multiply to more than 1000"
+    }
+  ],
+  "pattern-one-letter-property.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\pL\" at character 2 is a property without braces"
+    }
+  ],
+  "pattern-posix-class.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"[:\" at character 3 is a POSIX class"
+    }
+  ],
+  "pattern-properties-lookahead.json": [
+    {
+      "at": "/actions/submit/input/patternProperties/^(?!_)",
+      "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
+    }
+  ],
+  "pattern-repeated-anchor.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"*\" at character 2 repeats an anchor"
+    }
+  ],
+  "pattern-script-property.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\p{Greek}\" at character 2 is not a General_Category short name"
+    }
+  ],
+  "pattern-surrogate-category.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\P{Cs}\" at character 2 is the surrogate category"
+    }
+  ],
+  "pattern-text-anchors.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\A\" at character 1 is a text anchor"
+    }
+  ],
+  "pattern-too-long.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: at most 1000 characters"
+    }
+  ],
+  "pattern-unclosed-group.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"(\" at character 2 is never closed"
+    }
+  ],
+  "pattern-unicode-escape.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\u\" at character 5 is a Unicode escape"
+    }
+  ],
+  "pattern-word-boundary.json": [
+    {
+      "at": "/actions/submit/input/properties/code/pattern",
+      "message": "must be a portable pattern: \"\\b\" at character 1 is a word boundary"
+    }
+  ],
   "ref-outside-schemas.json": [
     {
       "at": "/actions/void_invoice/output/$ref",

@@ -21,24 +21,23 @@ var (
 	}
 )
 
-// manifestChecks runs the two checks of README §5 that JSON Schema can't
+// manifestChecks runs the three checks of README §5 that JSON Schema can't
 // express. The manifest has already passed manifest.schema.json.
 func manifestChecks(manifest map[string]any) []Problem {
 	var problems []Problem
 
 	for _, s := range manifestSchemas(manifest) {
 		walkSchema(s.schema, s.at, func(schema map[string]any, at string) {
-			ref, ok := schema["$ref"].(string)
-			if !ok {
-				return
+			if ref, ok := schema["$ref"].(string); ok {
+				if _, ok := resolveRef(manifest, ref); !ok {
+					problems = append(problems, Problem{
+						Code:    CodeUnresolvedRef,
+						At:      at + "/$ref",
+						Message: fmt.Sprintf("%q names no schema in the manifest", ref),
+					})
+				}
 			}
-			if _, ok := resolveRef(manifest, ref); !ok {
-				problems = append(problems, Problem{
-					Code:    CodeUnresolvedRef,
-					At:      at + "/$ref",
-					Message: fmt.Sprintf("%q names no schema in the manifest", ref),
-				})
-			}
+			problems = append(problems, patternProblems(schema, at)...)
 		})
 	}
 
@@ -62,6 +61,25 @@ func manifestChecks(manifest map[string]any) []Problem {
 		}
 	}
 
+	return problems
+}
+
+// patternProblems runs check 3 on one schema: its pattern and the names
+// under its patternProperties.
+func patternProblems(schema map[string]any, at string) []Problem {
+	var problems []Problem
+	check := func(pattern, at string) {
+		if _, err := translatePattern(pattern); err != nil {
+			problems = append(problems, Problem{Code: CodePatternNotPortable, At: at, Message: err.Error()})
+		}
+	}
+	if pattern, ok := schema["pattern"].(string); ok {
+		check(pattern, at+"/pattern")
+	}
+	patterns, _ := schema["patternProperties"].(map[string]any)
+	for _, name := range sortedKeys(patterns) {
+		check(name, at+jsonpointer.New("patternProperties", name))
+	}
 	return problems
 }
 

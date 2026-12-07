@@ -34,7 +34,7 @@ const (
 // specSchemas compiles the embedded spec schemas once. They are fixed at
 // build time, so a failure is a bug in spec/, not in the caller's input.
 var specSchemas = sync.OnceValue(func() compiledSpec {
-	c := jsonschema.NewCompiler()
+	c := newCompiler()
 	for id, raw := range map[string][]byte{
 		manifestSchemaID: spec.ManifestSchema,
 		callSchemaID:     spec.CallSchema,
@@ -66,7 +66,7 @@ var hubAPISchemas = sync.OnceValue(func() map[string]*jsonschema.Schema {
 	if err != nil {
 		panic(fmt.Sprintf("validate: embedded %s: %v", hubAPISchemaID, err))
 	}
-	c := jsonschema.NewCompiler()
+	c := newCompiler()
 	if err := c.AddResource(hubAPISchemaID, doc); err != nil {
 		panic(fmt.Sprintf("validate: embedded %s: %v", hubAPISchemaID, err))
 	}
@@ -79,8 +79,8 @@ var hubAPISchemas = sync.OnceValue(func() map[string]*jsonschema.Schema {
 	return out
 })
 
-// Manifest checks a manifest against manifest.schema.json and the two checks
-// of README §5. It returns an *InvalidError listing every problem, an error
+// Manifest checks a manifest against manifest.schema.json and the three
+// checks of README §5. It returns an *InvalidError listing every problem, an error
 // wrapping ErrNotJSON, or the manifest with its schemas compiled.
 //
 // The §5 checks run only on a manifest that passes the JSON Schema.
@@ -208,7 +208,7 @@ func compileManifest(manifest map[string]any) (*CheckedManifest, error) {
 		}
 	}
 
-	c := jsonschema.NewCompiler()
+	c := newCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
 	if err := c.AddResource(manifestResource, resource); err != nil {
 		return nil, fmt.Errorf("validate: add the manifest's schemas: %w", err)
@@ -226,8 +226,9 @@ func compileManifest(manifest map[string]any) (*CheckedManifest, error) {
 		}
 		sch, err := c.Compile(manifestResource + "#" + s.at)
 		if err != nil {
-			// The schema passed the meta-schema but this validator can't
-			// use it, such as a pattern Go's regexp does not support.
+			// The schema passed the meta-schema and the §5 checks but this
+			// validator still can't use it. Patterns never get here: check 3
+			// refuses every pattern compilePattern can't compile.
 			problems = append(problems, Problem{Code: CodeSchema, At: s.at, Message: err.Error()})
 			continue
 		}
