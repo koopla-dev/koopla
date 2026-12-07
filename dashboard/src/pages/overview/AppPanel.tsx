@@ -118,7 +118,11 @@ export function AppPanel({
       >
         See its events →
       </Link>
-      <ManifestNames app={app.app} version={app.current.version} />
+      <ManifestNames
+        app={app.app}
+        version={app.current.version}
+        mcp={app.transport.kind === "mcp"}
+      />
       <OneThing view={view} rules={own?.length} now={now} />
       <div className="mt-auto flex">
         <Link
@@ -156,8 +160,19 @@ function RuleChips({ rules }: { rules: readonly RuleView[] | undefined }) {
   );
 }
 
-/** Actions and events from the current manifest's document. */
-function ManifestNames({ app, version }: { app: string; version: string }) {
+/**
+ * Actions and events from the current manifest's document. mcp: the app is
+ * an MCP server, which publishes no events (spec §2).
+ */
+function ManifestNames({
+  app,
+  version,
+  mcp,
+}: {
+  app: string;
+  version: string;
+  mcp: boolean;
+}) {
   const manifest = useQuery(manifestQuery(app, version));
   const doc = manifest.data?.manifest;
   const actions = Object.keys(asRecord(doc?.["actions"]));
@@ -192,7 +207,9 @@ function ManifestNames({ app, version }: { app: string; version: string }) {
         {pending ? (
           <Note>Loading…</Note>
         ) : events.length === 0 ? (
-          <Note>None published</Note>
+          <Note>
+            {mcp ? "MCP servers don't publish events" : "None published"}
+          </Note>
         ) : (
           <MoreList
             items={events}

@@ -272,7 +272,10 @@ describe("format", () => {
       connectedVia(
         anApp("m", { transport: { kind: "mcp", url: "https://m.example" } }),
       ),
-    ).toBe("MCP tools, read-only wiring");
+    ).toBe("MCP · m.example");
+    expect(connectedVia(anApp("mailer", { transport: { kind: "mcp" } }))).toBe(
+      "MCP · stdio, run by the hub",
+    );
   });
 });
 

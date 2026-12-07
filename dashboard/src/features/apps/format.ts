@@ -64,7 +64,11 @@ export function connectedVia(app: App): string {
     case "websocket":
       return "WebSocket, dials out";
     case "mcp":
-      return "MCP tools, read-only wiring";
+      // A paired server is called at its URL; a stdio one runs on the hub's
+      // host, from its MCP config (ADR-0025 §2).
+      return app.transport.url === undefined
+        ? "MCP · stdio, run by the hub"
+        : `MCP · ${host(app.transport.url)}`;
   }
 }
 

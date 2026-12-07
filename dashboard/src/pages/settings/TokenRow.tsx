@@ -5,6 +5,8 @@ import { shownScopes } from "./tokens.js";
 
 interface TokenRowProps {
   token: Token;
+  /** The token's app is an MCP server: labelled "(MCP)", as on the board. */
+  mcp: boolean;
   /** Revoked on this visit: struck through, subtle, with no button. */
   revoked: boolean;
   now: number;
@@ -17,6 +19,7 @@ interface TokenRowProps {
 /** One app token (Settings.dc.html; spec §3's columns). */
 export function TokenRowView({
   token,
+  mcp,
   revoked,
   now,
   expanded,
@@ -32,10 +35,11 @@ export function TokenRowView({
     <tr className="grid grid-cols-tokens items-center gap-12 border-t border-border-divider px-20 py-11">
       <td className="flex min-w-0 flex-col gap-2">
         <span
-          title={token.app}
+          title={mcp ? `${token.app} (MCP)` : token.app}
           className={`truncate text-13-5 ${revoked ? "text-text-subtle line-through" : "text-text-primary"}`}
         >
           {token.app}
+          {mcp && <span className="text-text-muted"> (MCP)</span>}
         </span>
         <span className="truncate font-mono text-11-5 text-text-subtle">
           {prefix}
