@@ -105,6 +105,29 @@
   --animate-row-in: row-in var(--duration-500) var(--ease-out) both; /* Events.dc.html riseA, no slide; spec §3 */
   --animate-grow: grow 0.6s var(--ease-out) both; /* Events.dc.html chart bars; spec §2 */
   --animate-step: rise 0.35s var(--ease-out) both; /* Events.dc.html timeline steps; spec §5 */
+  --animate-entry: rise 0.35s var(--ease-out) both; /* Audit.dc.html entries; audit spec §2 */
+  --animate-details: rise var(--duration-250) var(--ease-out) both; /* Audit.dc.html Details; audit spec §2 */
+
+  /* The Audit log (Audit.dc.html; BORG-411 audit spec). */
+  --grid-template-columns-audit: minmax(0, 1fr) 300px; /* Audit.dc.html .cols; spec §1 */
+  --width-audit-search: 200px; /* Audit.dc.html search input; spec §1 */
+  --min-width-detail-key: 110px; /* Audit.dc.html Details keys; spec §2 */
+  --width-switch: 38px; /* Audit.dc.html webhook toggle; spec §6 */
+  --height-switch: 22px; /* Audit.dc.html webhook toggle; spec §6 */
+  --height-endpoint: 34px; /* Audit.dc.html Endpoint input; spec §6 */
+  --height-week-skeleton: 30px; /* spec §5: the total's loading bar */
+  --size-status-dot: 6px; /* spec §6: the webhook status dot */
+  --width-skeleton-long: 60%; /* spec §8: a skeleton entry's first text bar */
+  --width-skeleton-short: 20%; /* spec §8: its second */
+}
+
+/* The switch's knob moves with the canvas's spring (Audit.dc.html; audit
+ * spec §6), never under reduced motion. */
+@utility switch-ease {
+  transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 /* A batch of new rows fades in from an accent tint, with no slide (spec §3). */

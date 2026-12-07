@@ -44,7 +44,6 @@ describe("the nav", () => {
     ["/rules", "Rules"],
     ["/events", "Events"],
     ["/contracts", "Contracts"],
-    ["/audit", "Audit log"],
     ["/settings", "Settings"],
   ])("marks %s's page current", async (path, label) => {
     await renderDashboard({ path });
@@ -98,18 +97,18 @@ describe("the nav", () => {
 });
 
 describe("each page", () => {
-  it.each([
-    ["/rules", "Rules"],
-    ["/audit", "Audit log"],
-  ])("%s is a placeholder titled for the hub", async (path, title) => {
-    await renderDashboard({ path });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
-    expect(screen.getByText(`${title} for hub.local.`)).toBeTruthy();
-    expect(
-      screen.getByRole("heading", { name: "Nothing here yet" }),
-    ).toBeTruthy();
-    expect(document.title).toBe(`${title} · hub.local · Koopla`);
-  });
+  it.each([["/rules", "Rules"]])(
+    "%s is a placeholder titled for the hub",
+    async (path, title) => {
+      await renderDashboard({ path });
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
+      expect(screen.getByText(`${title} for hub.local.`)).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { name: "Nothing here yet" }),
+      ).toBeTruthy();
+      expect(document.title).toBe(`${title} · hub.local · Koopla`);
+    },
+  );
 
   it("has exactly one h1 and the landmarks", async () => {
     await renderDashboard();

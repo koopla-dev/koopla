@@ -1,6 +1,11 @@
 import type {
   App,
   AppList,
+  AuditActor,
+  AuditPage,
+  AuditStats,
+  AuditWebhook,
+  AuditWebhookRequest,
   EventDetail,
   EventPage,
   EventStats,
@@ -14,8 +19,12 @@ import type {
   Topic,
   Traffic,
 } from "@koopla/spec/types";
-import { QueryClient, queryOptions } from "@tanstack/react-query";
-import { deleteResource, getJSON, postJSON } from "./client.js";
+import {
+  infiniteQueryOptions,
+  QueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
+import { deleteResource, getJSON, postJSON, putJSON } from "./client.js";
 import { ApiError } from "./errors.js";
 
 /**
@@ -41,6 +50,11 @@ export const queryKeys = {
     ["events", "detail", id, changes ?? "unknown"] as const,
   eventStats: (range: EventRange) =>
     ["event-stats", range] satisfies [Topic, EventRange],
+  /** The audit log's list, this week's numbers and the webhook (ADR-0019 §11). */
+  audit: ["audit"] satisfies [Topic],
+  auditList: (filters: AuditFilters) => ["audit", "list", filters] as const,
+  auditStats: (since: string) => ["audit", "stats", since] as const,
+  auditWebhook: ["audit", "webhook"] satisfies [Topic, string],
 } as const;
 
 const segment = encodeURIComponent;
@@ -178,6 +192,80 @@ export const eventStatsQuery = (range: EventRange) =>
     queryFn: ({ signal }) =>
       getJSON<EventStats>(`/api/v1/event-stats?range=${range}`, signal),
   });
+
+/**
+ * The filters of GET /api/v1/audit and its export, combined with AND
+ * (ADR-0019 §6). Unset members don't filter.
+ */
+export interface AuditFilters {
+  actor?: AuditActor | undefined;
+  kind?: string | undefined;
+  app?: string | undefined;
+  q?: string | undefined;
+}
+
+/** The query string of the filters, with before when it is set. */
+function auditParams(filters: AuditFilters, before?: number): string {
+  const params = new URLSearchParams();
+  if (filters.actor !== undefined) params.set("actor", filters.actor);
+  if (filters.kind !== undefined) params.set("kind", filters.kind);
+  if (filters.app !== undefined) params.set("app", filters.app);
+  if (filters.q !== undefined && filters.q !== "") params.set("q", filters.q);
+  if (before !== undefined) params.set("before", String(before));
+  return params.toString();
+}
+
+/** GET /api/v1/audit with the filters and before. */
+export function auditPath(filters: AuditFilters, before?: number): string {
+  const qs = auditParams(filters, before);
+  return qs === "" ? "/api/v1/audit" : `/api/v1/audit?${qs}`;
+}
+
+/** The CSV export of the entries that match (ADR-0019 §7). */
+export function auditExportPath(filters: AuditFilters): string {
+  const qs = auditParams(filters);
+  return qs === "" ? "/api/v1/audit/export" : `/api/v1/audit/export?${qs}`;
+}
+
+/**
+ * The audit log, newest first, a page at a time: each page's next is the
+ * before of the one after it. The audit topic refetches the loaded pages
+ * from the first, so new entries arrive at the top.
+ */
+export const auditListQuery = (filters: AuditFilters) =>
+  infiniteQueryOptions({
+    queryKey: queryKeys.auditList(filters),
+    queryFn: ({ pageParam, signal }) =>
+      getJSON<AuditPage>(auditPath(filters, pageParam), signal),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => page.next ?? undefined,
+    gcTime: 0,
+  });
+
+/** How many entries were made since a time, by actor (ADR-0019 §6). */
+export const auditStatsQuery = (since: string) =>
+  queryOptions({
+    queryKey: queryKeys.auditStats(since),
+    queryFn: ({ signal }) =>
+      getJSON<AuditStats>(
+        `/api/v1/audit/stats?since=${encodeURIComponent(since)}`,
+        signal,
+      ),
+  });
+
+/** Where the audit log streams to, and how far it got (ADR-0019 §8). */
+export const auditWebhookQuery = queryOptions({
+  queryKey: queryKeys.auditWebhook,
+  queryFn: ({ signal }) =>
+    getJSON<AuditWebhook>("/api/v1/audit/webhook", signal),
+});
+
+/** Saves the webhook's settings and answers them with its progress. */
+export function saveAuditWebhook(
+  request: AuditWebhookRequest,
+): Promise<AuditWebhook> {
+  return putJSON<AuditWebhook>("/api/v1/audit/webhook", request);
+}
 
 /**
  * The dashboard's query client. Data stays fresh until the stream says it

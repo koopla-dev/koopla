@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { AppsPage } from "./pages/apps/AppsPage.js";
 import { appsSearch } from "./pages/apps/search.js";
 import { AuditPage } from "./pages/audit/AuditPage.js";
+import { auditSearch } from "./pages/audit/search.js";
 import { ContractsPage } from "./pages/contracts/ContractsPage.js";
 import { EventsPage } from "./pages/events/EventsPage.js";
 import { eventsSearch } from "./pages/events/search.js";
@@ -89,6 +90,13 @@ const eventsRoute = createRoute({
   validateSearch: eventsSearch,
 });
 
+const auditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/audit",
+  component: AuditPage,
+  validateSearch: auditSearch,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
@@ -117,7 +125,7 @@ const routeTree = rootRoute.addChildren([
   page("/rules", RulesPage),
   eventsRoute,
   page("/contracts", ContractsPage),
-  page("/audit", AuditPage),
+  auditRoute,
   settingsRoute.addChildren([settingsIndexRoute, pairingRoute]),
 ]);
 

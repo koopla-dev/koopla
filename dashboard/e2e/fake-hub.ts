@@ -1,7 +1,8 @@
-// A fake hub for the Events screenshots and the smoothness check (ADR-0015
-// §13): a node:http server that serves the dashboard's build, the fixture
-// bodies and a stream whose messages the script sends. The real hub can't
-// be told to publish 50 events a second, or to hold 37 rows for a paused tab.
+// A fake hub for the Events and Audit screenshots and the smoothness check
+// (ADR-0015 §13, ADR-0019 §13): a node:http server that serves the
+// dashboard's build, the fixture bodies and a stream whose messages the
+// script sends. The real hub can't be told to publish 50 events a second, to
+// hold 37 rows for a paused tab, or to fail its audit webhook on cue.
 import { readFileSync, existsSync, statSync } from "node:fs";
 import {
   createServer,
@@ -12,6 +13,9 @@ import {
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize } from "node:path";
 import type {
+  AuditEntry,
+  AuditPage,
+  AuditWebhookRequest,
   EventPage,
   EventStatus,
   EventSummary,
@@ -19,6 +23,11 @@ import type {
   Problem,
 } from "@koopla/spec/types";
 import { matches } from "../src/features/events/matches.ts";
+import {
+  auditMatches,
+  emptyAudit,
+  type AuditFixture,
+} from "./audit-fixtures.ts";
 import type { EventsFixture, FixtureHub, FixtureRange } from "./fixtures.ts";
 
 const dist = join(import.meta.dirname, "../dist");
@@ -55,6 +64,12 @@ export class FakeHub {
     list: "fixture",
     detail: "fixture",
     stats: "fixture",
+  };
+  audit: AuditFixture = emptyAudit();
+  auditAnswers: { list: Answer; stats: Answer; webhook: Answer } = {
+    list: "fixture",
+    stats: "fixture",
+    webhook: "fixture",
   };
   private server: Server | undefined;
   private readonly streams = new Set<ServerResponse>();
@@ -128,6 +143,10 @@ export class FakeHub {
       res.writeHead(204).end();
       return;
     }
+    if (path === "/api/v1/audit/webhook" && req.method === "PUT") {
+      this.saveWebhook(req, res);
+      return;
+    }
     if (path.startsWith("/api/")) {
       this.api(url, res);
       return;
@@ -174,6 +193,23 @@ export class FakeHub {
     } else if (path === "/api/v1/event-stats") {
       const range = (url.searchParams.get("range") ?? "1h") as FixtureRange;
       answer(this.answers.stats, () => this.events.stats[range]);
+    } else if (path === "/api/v1/audit") {
+      answer(this.auditAnswers.list, () => this.auditPage(url.searchParams));
+    } else if (path === "/api/v1/audit/stats") {
+      answer(this.auditAnswers.stats, () => this.audit.stats);
+    } else if (path === "/api/v1/audit/webhook") {
+      answer(this.auditAnswers.webhook, () => this.audit.webhook);
+    } else if (path === "/api/v1/audit/export") {
+      const rows = this.audit.entries.filter((e) =>
+        auditMatches(e, url.searchParams),
+      );
+      res.writeHead(200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="audit.csv"',
+      });
+      res.end(
+        ["seq,id,at,actor,action", ...rows.map(csvRow)].join("\r\n") + "\r\n",
+      );
     } else if (path === "/api/v1/events") {
       answer(this.answers.list, () => this.page(url.searchParams));
     } else if (id !== undefined) {
@@ -219,6 +255,51 @@ export class FakeHub {
     };
   }
 
+  /** GET /api/v1/audit: filtered as the hub does, paged by seq. */
+  private auditPage(p: URLSearchParams): AuditPage {
+    const before = p.get("before");
+    const limit = Number(p.get("limit") ?? 50);
+    const older = this.audit.entries.filter(
+      (e) => before === null || e.seq < Number(before),
+    );
+    const out: AuditEntry[] = [];
+    let read = 0;
+    for (const e of older) {
+      if (read >= SCAN || out.length >= limit) break;
+      read += 1;
+      if (auditMatches(e, p)) out.push(e);
+    }
+    const last = older[read - 1];
+    return {
+      entries: out,
+      next: read < older.length && last !== undefined ? last.seq : null,
+    };
+  }
+
+  /** PUT /api/v1/audit/webhook: kept, and live from the head when on. */
+  private saveWebhook(req: IncomingMessage, res: ServerResponse): void {
+    let body = "";
+    req.on("data", (chunk: Buffer) => {
+      body += chunk.toString();
+    });
+    req.on("end", () => {
+      const r = JSON.parse(body) as AuditWebhookRequest;
+      const head = this.audit.entries[0]?.seq ?? 0;
+      this.audit.webhook = {
+        ...this.audit.webhook,
+        url: r.url ?? this.audit.webhook.url,
+        enabled: r.enabled,
+        state: r.enabled ? "live" : "off",
+        sentSeq: head,
+        behind: 0,
+        failingSince: null,
+        lastError: null,
+      };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(this.audit.webhook));
+    });
+  }
+
   /** The build's files; every other path is the app's index.html. */
   private file(path: string, res: ServerResponse): void {
     const file = normalize(join(dist, path));
@@ -230,4 +311,9 @@ export class FakeHub {
     });
     res.end(readFileSync(served));
   }
+}
+
+/** One CSV row of an entry, enough for the download to be a real file. */
+function csvRow(e: AuditEntry): string {
+  return [String(e.seq), e.id, e.at, e.actor, e.action].join(",");
 }
