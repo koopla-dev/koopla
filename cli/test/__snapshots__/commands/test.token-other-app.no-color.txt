@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error KOOPLA_TOKEN belongs to another app, not budget
+      why: A token checks only its own app's contract. KOOPLA_TOKEN comes from the environment.
+      try: run it in budget's folder with budget's token
+      try: in a monorepo, give each app its own CI token
+      code: E-TOKEN-OTHER-APP  docs: https://koopla.dev/docs/errors/token-other-app
+
+[exit 1]

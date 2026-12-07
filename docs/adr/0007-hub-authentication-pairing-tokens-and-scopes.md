@@ -37,12 +37,13 @@ It does not decide how the hub authenticates the calls it sends to apps. Spec §
 
 ### 1. Principals and credentials
 
-A request acts for one **principal**. There are two kinds:
+A request acts for one **principal**. There are three kinds:
 
-| Principal | Credential                                                                                        | Comes from                                                            | May                                                  |
-| --------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
-| operator  | the operator token (CLI, `curl`), or a session cookie that the operator token created (dashboard) | printed once when the hub first starts; `--reset-operator-token` (§3) | everything                                           |
-| app       | an app token                                                                                      | exchanging a pairing code (§4)                                        | what its scopes allow, and only for its own app (§5) |
+| Principal | Credential                                                                                        | Comes from                                                                                                                                     | May                                                  |
+| --------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| operator  | the operator token (CLI, `curl`), or a session cookie that the operator token created (dashboard) | printed once when the hub first starts; `--reset-operator-token` (§3)                                                                          | everything                                           |
+| app       | an app token                                                                                      | exchanging a pairing code (§4)                                                                                                                 | what its scopes allow, and only for its own app (§5) |
+| CI        | a CI token                                                                                        | the operator creates one for an app ([ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens)) | check its own app's contracts, and nothing else      |
 
 Every credential is a bearer secret. Only one request needs no credential: the pairing exchange, where the code in the body is the credential.
 
@@ -53,10 +54,11 @@ Every credential is a bearer secret. Only one request needs no credential: the p
 | Pairing code   | `KPL-`, 3 characters, `-`, 3 characters, from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` | `KPL-7Q4-M2X`                  | 10 minutes, single use                                      |
 | App token      | `kpl_live_` + 64 lowercase hex characters (32 random bytes)                     | `kpl_live_3f9a…`               | until revoked                                               |
 | Operator token | `kpl_op_` + 64 lowercase hex characters                                         | `kpl_op_9c1e…`                 | until reset                                                 |
+| CI token       | `kpl_ci_` + 64 lowercase hex characters                                         | `kpl_ci_55f1…`                 | until revoked; a reset of the operator token keeps it       |
 | Session        | `kpl_sess_` + 64 lowercase hex characters                                       | in the `koopla_session` cookie | 30 days, or until sign-out or a reset of the operator token |
 
 - **Code and token formats.** The code format and the `kpl_live_` prefix are the ones the Settings, CLI and Docs artboards show. The code alphabet drops `0`, `O`, `1`, `I` and `L`, so a code read aloud or copied by hand stays unambiguous. The hub reads a code case-insensitively, ignores spaces and hyphens, and accepts it with or without `KPL`.
-- **Prefixes.** Each kind of secret has its own prefix, so a leaked secret is easy to recognise and secret scanners can match it. `kpl_ci_` is kept for P2's CI tokens (`contracts:check`, as on the Settings artboard), which BORG-409 adds.
+- **Prefixes.** Each kind of secret has its own prefix, so a leaked secret is easy to recognise and secret scanners can match it. `kpl_ci_` marks CI tokens (`contracts:check`, as on the Settings artboard), which [ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens) adds.
 - **Randomness.** All secrets come from `crypto/rand`. `cmd` passes it to `core` as an `io.Reader`, so tests can use fixed bytes.
 - **Hashed at rest.** The hub never stores a secret. It stores `sha256:` followed by the hex SHA-256 of the secret. For a code, that is the hash of its 6 characters after normalising. Lookups go by this hash, which has a `UNIQUE` index.
   - For tokens, a fast hash is the right choice. 256 random bits can't be guessed, so bcrypt or argon2 would only add cost to every request.
@@ -209,17 +211,16 @@ scope = area ":" verb [ ":" app-id ]
 
 A scope names one thing an app may do. The token's app is the resource: a token for `shop` acts only for `shop`, whatever its scopes. A scope's third part names another app. P1 accepts exactly these:
 
-| Scope                | Lets the token's app                                                   | Checked                                                                                                  |
-| -------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `contracts:publish`  | publish its manifest                                                   | `POST /api/v1/manifests` (BORG-394)                                                                      |
-| `actions:serve`      | offer actions: publish a manifest that declares any, and be sent calls | publishing and pairing (BORG-394); before each call the hub sends (BORG-395); WebSocket connect (P4)     |
-| `events:publish`     | publish events: publish a manifest that declares any, and send them    | publishing and pairing (BORG-394); taking in events (BORG-396)                                           |
-| `actions:call:<app>` | call `<app>`'s actions directly                                        | by the first endpoint that lets an app call another app. Spec 0.1 has none: every call comes from a rule |
+| Scope                | Lets the token's app                                                   | Checked                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts:publish`  | publish its manifest                                                   | `POST /api/v1/manifests` (BORG-394)                                                                                                                                                 |
+| `actions:serve`      | offer actions: publish a manifest that declares any, and be sent calls | publishing and pairing (BORG-394); before each call the hub sends (BORG-395); WebSocket connect (P4)                                                                                |
+| `events:publish`     | publish events: publish a manifest that declares any, and send them    | publishing and pairing (BORG-394); taking in events (BORG-396)                                                                                                                      |
+| `actions:call:<app>` | call `<app>`'s actions directly                                        | by the first endpoint that lets an app call another app. Spec 0.1 has none: every call comes from a rule                                                                            |
+| `contracts:check`    | check its manifest against the live one and the rules that use it      | `POST /api/v1/manifests/check`, where `contracts:publish` is also enough ([ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens)) |
 
 - **Granting.** The operator grants scopes when creating a code. The dashboard button sends none, so it grants the default set (§4). The "koopla pair" artboard lists two scopes, but that is sample data: the CLI prints what the response says.
-- **Unknown scopes are refused** with `422 scope_invalid`, and so are these two, which their own issues will add:
-  - `contracts:check`, for CI tokens (BORG-409)
-  - `events:subscribe:<app>`, which appears on the Settings artboard but has no issue yet
+- **Unknown scopes are refused** with `422 scope_invalid`, and so is `events:subscribe:<app>`, which appears on the Settings artboard but has no issue yet. `contracts:check` is accepted since [ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens); a CI token always has it, and an operator may grant it on a code too.
 - **The `<app>` part** must name an app the hub already has, the same rule BORG-396 applies to rules. That also keeps the app id pattern in the spec only.
 - **Storage.** Scopes are sorted and deduplicated. They are a JSON array in the API and space-separated text in the database.
 - **Changing a token's scopes.** A token keeps its scopes for life. To change them, create a code with the new scopes, pair again and revoke the old token.
@@ -289,25 +290,27 @@ The table extends ADR-0005 §6. Callers branch on these errors with `errors.Is` 
 
 The new endpoints follow ADR-0005 §7's conventions: camelCase, RFC 3339 times with milliseconds, lists wrapped in an object, RFC 9457 problems and the 1 MiB limit. `null` marks a time that hasn't happened yet.
 
-| Method and path                  | Who                            | Does                                                             | Success                           |
-| -------------------------------- | ------------------------------ | ---------------------------------------------------------------- | --------------------------------- |
-| `POST /api/v1/pairing-codes`     | operator                       | Create a code (§4)                                               | 201 with `Location`               |
-| `GET /api/v1/pairing-codes/{id}` | operator                       | A code's status (§4)                                             | 200                               |
-| `POST /api/v1/pairings`          | no credential: the code is one | Exchange a code and publish the manifest (§4)                    | 201 `{ secret, token, manifest }` |
-| `GET /api/v1/tokens`             | operator                       | Active app tokens, ordered by app id, newest first within an app | 200 `{ "tokens": [Token] }`       |
-| `DELETE /api/v1/tokens/{id}`     | operator                       | Revoke a token (§7)                                              | 204                               |
-| `POST /api/v1/session`           | operator token as bearer       | Sign the dashboard in (§3)                                       | 204 with `Set-Cookie`             |
-| `DELETE /api/v1/session`         | a session                      | Sign out (§3)                                                    | 204                               |
+| Method and path                  | Who                            | Does                                                                                                                                    | Success                           |
+| -------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `POST /api/v1/pairing-codes`     | operator                       | Create a code (§4)                                                                                                                      | 201 with `Location`               |
+| `GET /api/v1/pairing-codes/{id}` | operator                       | A code's status (§4)                                                                                                                    | 200                               |
+| `POST /api/v1/pairings`          | no credential: the code is one | Exchange a code and publish the manifest (§4)                                                                                           | 201 `{ secret, token, manifest }` |
+| `GET /api/v1/tokens`             | operator                       | Active app and CI tokens, ordered by app id, newest first within an app                                                                 | 200 `{ "tokens": [Token] }`       |
+| `POST /api/v1/tokens`            | operator                       | Create a CI token for an app ([ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens)) | 201 `{ secret, token }`           |
+| `DELETE /api/v1/tokens/{id}`     | operator                       | Revoke a token (§7)                                                                                                                     | 204                               |
+| `POST /api/v1/session`           | operator token as bearer       | Sign the dashboard in (§3)                                                                                                              | 204 with `Set-Cookie`             |
+| `DELETE /api/v1/session`         | a session                      | Sign out (§3)                                                                                                                           | 204                               |
 
 The existing endpoints after this ADR:
 
-| Method and path                                                                               | Who                                                                                                                                                             |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/v1/manifests`                                                                      | the app's own token with `contracts:publish`, plus `actions:serve` if the manifest declares actions and `events:publish` if it declares events; or the operator |
-| `POST /api/v1/apps/{app}/heartbeat`                                                           | a token for `{app}`, or the operator                                                                                                                            |
-| `GET /api/v1/apps`, `/apps/{app}`, `/apps/{app}/manifests`, `/apps/{app}/manifests/{version}` | the operator                                                                                                                                                    |
+| Method and path                                                                               | Who                                                                                                                                                                                                              |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/manifests`                                                                      | the app's own token with `contracts:publish`, plus `actions:serve` if the manifest declares actions and `events:publish` if it declares events; or the operator                                                  |
+| `POST /api/v1/manifests/check`                                                                | the app's own token with `contracts:check` or `contracts:publish`, a CI token for the app, or the operator ([ADR-0021 §2](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#2-what-the-check-answers)) |
+| `POST /api/v1/apps/{app}/heartbeat`                                                           | an app token for `{app}`, or the operator                                                                                                                                                                        |
+| `GET /api/v1/apps`, `/apps/{app}`, `/apps/{app}/manifests`, `/apps/{app}/manifests/{version}` | the operator                                                                                                                                                                                                     |
 
-- Nothing else needs reads yet. When an app or a CI token does, a scope for it arrives with that issue. For example, `contracts:check` lets `koopla test` read the live manifest.
+- Nothing else needs reads yet. When an app or a CI token does, a scope for it arrives with that issue. `koopla test` reads no manifest: it sends its own to `POST /api/v1/manifests/check`, and the hub compares ([ADR-0021 §2](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#2-what-the-check-answers)).
 - ADR-0005's rule that writes require `Content-Type: application/json` applies to writes that have a body. `DELETE` has none, and browsers always preflight it.
 - Behind the 401 every response is the same for a hub with no apps and a hub with many, so an unauthenticated client learns nothing but that a Koopla hub is there. If `koopla pair` needs more to find a hub on `localhost` (BORG-401), it adds a public endpoint through an update to this ADR.
 
@@ -331,6 +334,7 @@ func (a *Access) PairingCode(ctx context.Context, who domain.Principal, id domai
 func (a *Access) Pair(ctx context.Context, code string, doc []byte) (Paired, error)
 func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Token, error)
 func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error
+func (a *Access) CreateToken(ctx context.Context, who domain.Principal, req domain.TokenRequest) (CreatedToken, error) // CI tokens, ADR-0021 §3
 ```
 
 `Pair` and `Registry.Publish` share one unexported publish step that runs inside a `Tx`. `CodeStatus` pairs a code with its `status` on the hub's clock, as `AppStatus` does for presence, so the transport needs no clock.
@@ -380,6 +384,8 @@ CREATE TABLE pairing_codes (
   CHECK ((used_at IS NULL) = (token IS NULL))
 ) STRICT;
 ```
+
+- **`migrations/0013_ci_tokens.sql`** ([ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens)) rebuilds `tokens` with SQLite's table-rebuild steps, because SQLite can't alter a `CHECK`: `kind` also accepts `ci`, and `CHECK ((kind IN ('app', 'ci')) = (app IS NOT NULL))`. It rebuilds `pairing_codes` in the same transaction, since its `token` column references `tokens`, and every row is kept.
 
 - **`transport/httpapi`**:
   - `New` takes the `Access` alongside the `Registry`.

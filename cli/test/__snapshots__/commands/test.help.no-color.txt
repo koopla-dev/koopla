@@ -1,0 +1,21 @@
+--- stdout
+  koopla test, Check this app against its live contract
+
+  Usage
+    koopla test [flags]
+
+  Options
+        --hub <url>               The hub to check against, instead of KOOPLA_HUB or localhost
+        --format <text|github>    github adds annotations to pull requests
+
+  Global options
+        --json                    Print one JSON object on stdout
+        --no-color                Print words instead of symbols and colour
+    -y, --yes                     Answer yes, or the default, to every question
+    -h, --help                    Show this help
+
+  Docs https://koopla.dev/docs/cli/test
+--- stderr
+(nothing)
+
+[exit 0]

@@ -1,0 +1,32 @@
+--- stdout
+budget@3.1.0 against hub.local, 2 rules use this app
+
+ok    Compared with v3.0.2, live on hub.local
+  Didn't compare with the code, no package.json beside koopla.json
+
+fail  add_row     input.amount    number -> string     breaking
+fail  add_row     input.category  now required         breaking
+fail  add_row     input.currency  removed              breaking
+ok    add_row     output          matches
+warn  sync_row    input.rowId     string -> integer    breaking, no rule uses it
+ok    sync_row    output          2 safe additions
+
+Rules this would break
+fail  invoice-to-budget    maps $.amount -> add_row.amount
+                           doesn't set add_row.category, now required
+fail  expenses-to-budget   doesn't set add_row.category, now required
+                           maps $.currency -> add_row.currency
+
+Two ways to fix it
+1  Keep the old fields and add the new ones beside them (safe)
+2  Release 4.0.0 and update the rules  npx koopla rules apply
+
+fail  hub.local already has budget@3.1.0, and it's different
+      Set version to 4.0.0 in koopla.json, or the deploy gets version_conflict.
+
+fail  4 breaking changes, 2 passed, 0.6s
+exit code 1, koopla.dev/docs/contracts
+--- stderr
+(nothing)
+
+[exit 1]

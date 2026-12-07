@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}--all can't be combined with ids or filters{/}
+    {d}--all already takes every failed call on the hub.{/}
+
+    {w}Try{/}
+    {d}·{/} replay only what you named: drop --all
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

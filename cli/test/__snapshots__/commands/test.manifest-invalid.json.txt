@@ -1,0 +1,31 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-INVALID",
+    "message": "koopla.json isn't a valid manifest",
+    "why": "Nothing was sent to the hub.",
+    "try": [
+      {
+        "label": "fix it, then",
+        "command": "koopla test"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-invalid",
+    "problems": [
+      {
+        "code": "schema",
+        "at": "",
+        "message": "must have required property 'transport'"
+      },
+      {
+        "code": "schema",
+        "at": "/version",
+        "message": "must be a semver version, such as 1.2.0"
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

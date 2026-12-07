@@ -1,0 +1,25 @@
+--- stdout
+budget@3.1.0 against hub.local, 2 rules use this app
+
+ok    Compared with v3.0.2, live on hub.local
+  Didn't compare with the code, no package.json beside koopla.json
+
+ok    add_row        input          matches
+ok    add_row        output         matches
+fail  row.added      payload.total  number -> string | null    breaking
+fail  row.deleted    event          removed                    breaking
+
+Rules this would break
+fail  budget-to-ledger   maps $.total -> ledger.add_entry.amount
+fail  purge-ledger       runs on row.deleted, which is removed
+
+Two ways to fix it
+1  Keep the old fields and add the new ones beside them (safe)
+2  Release 4.0.0 and update the rules  npx koopla rules apply
+
+fail  2 breaking changes, 2 passed, 0.6s
+exit code 1, koopla.dev/docs/contracts
+--- stderr
+(nothing)
+
+[exit 1]

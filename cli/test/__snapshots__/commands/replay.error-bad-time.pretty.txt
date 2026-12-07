@@ -1,0 +1,8 @@
+
+  {r}✕{/} {w}2days isn't a time{/}
+    {d}--since takes a time like 2026-12-07T10:00:00Z, or a duration back from now:{/}
+    {d}30m, 2h or 3d.{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

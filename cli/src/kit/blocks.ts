@@ -12,17 +12,27 @@ import {
   piecesOf,
   separator,
   symbolPiece,
+  widestWord,
   widthOf,
   type Look,
   type Piece,
 } from "./render.js";
 import { ERROR_WORD, WORD_COLUMN } from "./symbols.js";
-import { itemsOf, type Span, type SymbolName, type Text } from "./text.js";
+import { itemsOf, t, type Span, type SymbolName, type Text } from "./text.js";
 
 export interface Row {
-  readonly symbol?: SymbolName;
+  /**
+   * The symbol that starts the row. null leaves a symbol's width blank, so a
+   * row that continues the one above lines up with it.
+   */
+  readonly symbol?: SymbolName | null;
   /** All but the last are padded to the block's widest, up to 32 cells. */
   readonly cells: readonly [Text, ...Text[]];
+  /**
+   * Dim details after the last cell, behind a separator, dropped from the
+   * end with … when the row is too wide.
+   */
+  readonly details?: readonly Text[];
   /** Facts under the row, as bullets, such as a paused rule's problems. */
   readonly notes?: readonly Text[];
 }
@@ -51,12 +61,24 @@ export interface SectionOptions {
    * a title and 2 without. Step results that line up use 0.
    */
   readonly indent?: number;
+  /**
+   * The gap after each padded column, in cells; 4 for any not given. A
+   * column's width is its widest cell plus its gap.
+   */
+  readonly gaps?: readonly number[];
+  /**
+   * Plain mode starts the title and the rows at column 0, as result lines
+   * do, so their word column lines up with the steps around them.
+   */
+  readonly flush?: boolean;
 }
 /** What a warning line shows (OUTPUT.md §9.3). */
 export interface WarningLine {
   readonly message: Text;
   /** Dim details after two spaces, such as where it was found. */
   readonly context?: readonly Text[];
+  /** Dim lines under it, before the fix, such as the ids it is about. */
+  readonly items?: readonly Text[];
 }
 
 /** A name column never grows past this; longer names break alignment. */
@@ -174,22 +196,34 @@ export function sectionLines(
   options: SectionOptions = {},
 ): string[] {
   const lines: string[] = [];
-  const at = options.indent ?? (title === null ? 2 : 4);
-  if (title !== null) lines.push(...titleLines(title, look, at - 2));
+  const flush = options.flush === true && !look.pretty;
+  const at = flush ? 0 : (options.indent ?? (title === null ? 2 : 4));
+  if (title !== null)
+    lines.push(...titleLines(title, look, Math.max(0, at - 2)));
   lines.push(
     ...table(
       rows.map((row) => ({
-        lead: row.symbol === undefined ? [] : leadPiece(row.symbol, look),
+        lead: rowLead(row.symbol, look),
         cells: row.cells.map((cell) => piecesOf(cell, look)),
+        details: (row.details ?? []).map((detail) =>
+          piecesOf(detail, look, dim(look)),
+        ),
         notes: (row.notes ?? []).map((note) => piecesOf(note, look)),
       })),
       at,
-      SECTION_GAP,
+      options.gaps ?? [],
       options.column ?? 0,
       look,
     ),
   );
   return lines;
+}
+
+/** A row's symbol, or for null a symbol's width of spaces. */
+function rowLead(symbol: SymbolName | null | undefined, look: Look): Piece[] {
+  if (symbol === undefined) return [];
+  if (symbol !== null) return leadPiece(symbol, look);
+  return [indent(widthOf(leadPiece("done", look)))];
 }
 
 function titleLines(title: Text, look: Look, at = 2): string[] {
@@ -217,8 +251,8 @@ export function warningLines(
   const at = look.pretty && under ? 2 : 0;
   const fixAt = look.pretty ? 4 : WORD_COLUMN;
   return [
-    ...warnings.flatMap((warning) =>
-      lineLines(
+    ...warnings.flatMap((warning) => [
+      ...lineLines(
         "attention",
         warning.message,
         warning.context ?? [],
@@ -226,14 +260,28 @@ export function warningLines(
         at,
         (warning.context ?? []).length > 0,
       ),
-    ),
-    ...(fix === undefined
-      ? []
-      : fit(
-          { lead: [indent(fixAt)], hang: fixAt, body: piecesOf(fix, look) },
+      ...(warning.items ?? []).flatMap((item) =>
+        fit(
+          {
+            lead: [indent(fixAt)],
+            hang: fixAt,
+            body: piecesOf(item, look, dim(look)),
+          },
           look,
-        )),
+        ),
+      ),
+    ]),
+    ...(fix === undefined ? [] : fixLines(fix, look)),
   ];
+}
+
+/**
+ * How to fix what the line above says: indent 4 in the default foreground,
+ * or under the word column in plain mode (OUTPUT.md §9.3).
+ */
+export function fixLines(fix: Text, look: Look): string[] {
+  const at = look.pretty ? 4 : WORD_COLUMN;
+  return fit({ lead: [indent(at)], hang: at, body: piecesOf(fix, look) }, look);
 }
 
 /** A paragraph at indent 2: a note under a result, or a dim aside. */
@@ -277,26 +325,7 @@ export function planLines(
   return [
     ...titleLines(title, look),
     "",
-    ...table(
-      items.map((item) => ({
-        lead: leadPiece(
-          item.change === "paused" ? "attention" : item.change,
-          look,
-        ),
-        cells: [
-          [piece(item.name, bold(look))],
-          piecesOf(item.detail, look, dim(look)),
-        ],
-        details: (item.more ?? []).map((more) =>
-          piecesOf(more, look, dim(look)),
-        ),
-        notes: (item.notes ?? []).map((note) => piecesOf(note, look)),
-      })),
-      2,
-      SECTION_GAP,
-      0,
-      look,
-    ),
+    ...planRows(items, 2, look),
     "",
     ...fit(
       {
@@ -310,6 +339,45 @@ export function planLines(
       look,
     ),
   ];
+}
+
+/**
+ * A plan's rows right under their title, with no summary: what another
+ * command would change, which nobody confirms here, such as koopla test's
+ * "What koopla init would change". Plain mode starts both at column 0.
+ */
+export function changesLines(
+  title: Text,
+  items: readonly PlanItem[],
+  look: Look,
+): string[] {
+  const at = look.pretty ? 2 : 0;
+  return [...titleLines(title, look, at), ...planRows(items, at, look)];
+}
+
+function planRows(
+  items: readonly PlanItem[],
+  at: number,
+  look: Look,
+): string[] {
+  return table(
+    items.map((item) => ({
+      lead: leadPiece(
+        item.change === "paused" ? "attention" : item.change,
+        look,
+      ),
+      cells: [
+        [piece(item.name, bold(look))],
+        piecesOf(item.detail, look, dim(look)),
+      ],
+      details: (item.more ?? []).map((more) => piecesOf(more, look, dim(look))),
+      notes: (item.notes ?? []).map((note) => piecesOf(note, look)),
+    })),
+    at,
+    [],
+    0,
+    look,
+  );
 }
 
 /** A field's value: text, or a list joined by the kit's separator. */
@@ -329,7 +397,7 @@ export function fieldsLines(
       cells: [[piece(escape(key), dim(look))], fieldPieces(value, look)],
     })),
     look.pretty ? 4 : WORD_COLUMN,
-    FIELDS_GAP,
+    [FIELDS_GAP],
     0,
     look,
   );
@@ -361,11 +429,21 @@ function valuePieces(value: Text, look: Look): Piece[] {
 }
 
 /** The closing hint: detail style, with commands in green. */
-export function noteLines(text: Text, look: Look): string[] {
-  return fit(
-    { lead: [], hang: 0, body: piecesOf(text, look, dim(look)) },
-    look,
-  );
+export function noteLines(text: Text, look: Look, link?: string): string[] {
+  const body = (more: Text = []): Piece[] =>
+    piecesOf([...itemsOf(text), ...itemsOf(more)], look, dim(look));
+  if (link === undefined) return fit({ lead: [], hang: 0, body: body() }, look);
+  // An empty detail puts the separator before the link.
+  const whole = body([t.detail(""), t.link(link)]);
+  if (look.width === null || widthOf(whole) <= look.width)
+    return [paintPieces(whole, look)];
+  return [
+    ...fit({ lead: [], hang: 0, body: body() }, look),
+    ...fit(
+      { lead: [piece("  ")], hang: 2, body: piecesOf(t.link(link), look) },
+      look,
+    ),
+  ];
 }
 
 /** ┃ Next  npx koopla dev, or a numbered list. */
@@ -576,7 +654,7 @@ interface TableRow {
 function table(
   rows: readonly TableRow[],
   at: number,
-  gap: number,
+  gaps: readonly number[],
   minColumn: number,
   look: Look,
 ): string[] {
@@ -595,6 +673,7 @@ function table(
   return rows.flatMap((row) => {
     const lead: Piece[] = [indent(at), ...row.lead];
     row.cells.slice(0, -1).forEach((cell, c) => {
+      const gap = gaps[c] ?? SECTION_GAP;
       const width = Math.max((widths[c] ?? 0) + gap, c === 0 ? minColumn : 0);
       lead.push(
         ...(widthOf(cell) > width - gap
@@ -603,15 +682,23 @@ function table(
       );
     });
     const last = row.cells.at(-1) ?? [];
+    const head: Piece[] = [indent(at), ...row.lead];
+    // When a word of the last cell can't fit after the padded columns, the
+    // whole row wraps at its spaces and continues under the first cell, so
+    // no word is left to the terminal's soft wrap (OUTPUT.md §8).
+    const under =
+      look.width !== null && widthOf(lead) + widestWord(last) > look.width;
     const bullet = look.pretty
       ? [indent(at + 2), piece(look.glyphs ? "·" : "-", dim(look)), piece(" ")]
       : [indent(at + WORD_COLUMN), piece("- ")];
     return [
       ...fit(
         {
-          lead,
-          hang: widthOf(lead),
-          body: last,
+          lead: under ? head : lead,
+          hang: widthOf(under ? head : lead),
+          body: under
+            ? [...lead.slice(head.length).map(breakable), ...last]
+            : last,
           details: row.details ?? [],
           gap: [separator(look)],
         },
@@ -622,6 +709,11 @@ function table(
       ),
     ];
   });
+}
+
+/** Padding as plain spaces, so a row that wraps can break there. */
+function breakable(p: Piece): Piece {
+  return p.text.trim() === "" ? { ...p, atomic: false } : p;
 }
 
 function escape(text: string): string {

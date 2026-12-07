@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error --all can't be combined with ids or filters
+      why: --all already takes every failed call on the hub.
+      try: replay only what you named: drop --all
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

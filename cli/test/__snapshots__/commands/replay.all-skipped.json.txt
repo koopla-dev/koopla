@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "hub": "http://localhost:7400",
+  "against": "original",
+  "select": {
+    "app": "budget"
+  },
+  "replay": null,
+  "replayed": 0,
+  "calls": [
+    {
+      "call": "call_4f2a91c07d3e0001",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0001",
+      "received_at": "2026-12-07T09:10:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "mapping_error",
+      "attempts": 0,
+      "skip": {
+        "code": "no_input",
+        "problems": []
+      }
+    }
+  ],
+  "missing": [],
+  "progress": null,
+  "failures": null,
+  "warnings": [
+    {
+      "code": "W-REPLAY-SKIPPED",
+      "message": "1 call can't be replayed with the rules as they ran. Its rule's map failed, so nothing was ever sent. Replay it with the current rules: koopla replay --app budget --against current",
+      "skip": "no_input",
+      "rule": null,
+      "calls": [
+        "call_4f2a91c07d3e0001"
+      ]
+    }
+  ],
+  "next": [
+    "koopla replay --app budget --against current"
+  ]
+}
+
+[exit 0]

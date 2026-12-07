@@ -1,350 +1,356 @@
 {
-  "action-name-camel-case.json": [
+  "manifests/invalid/action-name-camel-case.json": [
     {
       "at": "/actions/voidInvoice",
       "message": "must be snake_case, starting with a letter, such as void_invoice"
     }
   ],
-  "action-name-too-long.json": [
+  "manifests/invalid/action-name-too-long.json": [
     {
       "at": "/actions/void_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
       "message": "must be at most 64 characters"
     }
   ],
-  "action-name-with-app-id.json": [
+  "manifests/invalid/action-name-with-app-id.json": [
     {
       "at": "/actions/invoicer.void_invoice",
       "message": "must be snake_case, starting with a letter, such as void_invoice"
     }
   ],
-  "app-starts-with-digit.json": [
+  "manifests/invalid/app-starts-with-digit.json": [
     {
       "at": "/app",
       "message": "must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync"
     }
   ],
-  "app-too-long.json": [
+  "manifests/invalid/app-too-long.json": [
     {
       "at": "/app",
       "message": "must be at most 63 characters"
     }
   ],
-  "app-trailing-hyphen.json": [
+  "manifests/invalid/app-trailing-hyphen.json": [
     {
       "at": "/app",
       "message": "must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync"
     }
   ],
-  "app-uppercase.json": [
+  "manifests/invalid/app-uppercase.json": [
     {
       "at": "/app",
       "message": "must be lowercase letters and digits joined by single hyphens, starting with a letter, such as crm-sync"
     }
   ],
-  "event-name-camel-case.json": [
+  "manifests/invalid/event-name-camel-case.json": [
     {
       "at": "/events/invoice.Paid",
       "message": "must be two snake_case parts joined by a dot, such as invoice.paid"
     }
   ],
-  "event-name-three-parts.json": [
+  "manifests/invalid/event-name-three-parts.json": [
     {
       "at": "/events/invoice.line.added",
       "message": "must be two snake_case parts joined by a dot, such as invoice.paid"
     }
   ],
-  "event-name-too-long.json": [
+  "manifests/invalid/event-name-too-long.json": [
     {
       "at": "/events/invoice.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
       "message": "must be at most 64 characters"
     }
   ],
-  "event-name-without-dot.json": [
+  "manifests/invalid/event-name-without-dot.json": [
     {
       "at": "/events/invoice_paid",
       "message": "must be two snake_case parts joined by a dot, such as invoice.paid"
     }
   ],
-  "group-empty.json": [
+  "manifests/invalid/group-empty.json": [
     {
       "at": "/group",
       "message": "must be at least 1 character"
     }
   ],
-  "group-leading-space.json": [
+  "manifests/invalid/group-leading-space.json": [
     {
       "at": "/group",
       "message": "must have no control characters and no white space at either end"
     }
   ],
-  "group-too-long.json": [
+  "manifests/invalid/group-too-long.json": [
     {
       "at": "/group",
       "message": "must be at most 40 characters"
     }
   ],
-  "group-trailing-space.json": [
+  "manifests/invalid/group-trailing-space.json": [
     {
       "at": "/group",
       "message": "must have no control characters and no white space at either end"
     }
   ],
-  "group-with-newline.json": [
+  "manifests/invalid/group-with-newline.json": [
     {
       "at": "/group",
       "message": "must have no control characters and no white space at either end"
     }
   ],
-  "pattern-backreference.json": [
+  "manifests/invalid/pattern-backreference.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\1\" at character 9 is a backreference"
     }
   ],
-  "pattern-class-in-range.json": [
+  "manifests/invalid/pattern-class-in-range.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\w-.\" at character 3 is a range with a class at one end"
     }
   ],
-  "pattern-count-leading-zero.json": [
+  "manifests/invalid/pattern-count-leading-zero.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"{04}\" at character 7 is a count with a leading zero"
     }
   ],
-  "pattern-count-over-1000.json": [
+  "manifests/invalid/pattern-count-over-1000.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"{1001}\" at character 7 is a count over 1000"
     }
   ],
-  "pattern-empty-set.json": [
+  "manifests/invalid/pattern-empty-set.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"[^]\" at character 2 is an empty set"
     }
   ],
-  "pattern-flag-group.json": [
+  "manifests/invalid/pattern-flag-group.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"(?i\" at character 2 is a flag"
     }
   ],
-  "pattern-hex-escape.json": [
+  "manifests/invalid/pattern-hex-escape.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\x\" at character 5 is a hex escape"
     }
   ],
-  "pattern-identity-escape.json": [
+  "manifests/invalid/pattern-identity-escape.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\@\" at character 8 is not a portable escape"
     }
   ],
-  "pattern-in-unused-schema.json": [
+  "manifests/invalid/pattern-in-unused-schema.json": [
     {
       "at": "/schemas/Code/pattern",
       "message": "must be a portable pattern: \"(?i\" at character 1 is a flag"
     }
   ],
-  "pattern-inline-flags.json": [
+  "manifests/invalid/pattern-inline-flags.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"(?i\" at character 1 is a flag"
     }
   ],
-  "pattern-lone-brace.json": [
+  "manifests/invalid/pattern-lone-brace.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"{\" at character 7 is a brace outside a count"
     }
   ],
-  "pattern-lone-bracket.json": [
+  "manifests/invalid/pattern-lone-bracket.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"]\" at character 8 is a bracket outside a set"
     }
   ],
-  "pattern-long-property-name.json": [
+  "manifests/invalid/pattern-long-property-name.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\p{Letter}\" at character 2 is not a General_Category short name"
     }
   ],
-  "pattern-lookahead.json": [
+  "manifests/invalid/pattern-lookahead.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
     }
   ],
-  "pattern-lookbehind.json": [
+  "manifests/invalid/pattern-lookbehind.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"(?\u003c!\" at character 9 is a lookbehind"
     }
   ],
-  "pattern-named-group.json": [
+  "manifests/invalid/pattern-named-group.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"(?\u003c\" at character 2 is a named group"
     }
   ],
-  "pattern-nested-counts-over-1000.json": [
+  "manifests/invalid/pattern-nested-counts-over-1000.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"{11}\" at character 14 nests counts that multiply to more than 1000"
     }
   ],
-  "pattern-one-letter-property.json": [
+  "manifests/invalid/pattern-one-letter-property.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\pL\" at character 2 is a property without braces"
     }
   ],
-  "pattern-posix-class.json": [
+  "manifests/invalid/pattern-posix-class.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"[:\" at character 3 is a POSIX class"
     }
   ],
-  "pattern-properties-lookahead.json": [
+  "manifests/invalid/pattern-properties-lookahead.json": [
     {
       "at": "/actions/submit/input/patternProperties/^(?!_)",
       "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
     }
   ],
-  "pattern-repeated-anchor.json": [
+  "manifests/invalid/pattern-repeated-anchor.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"*\" at character 2 repeats an anchor"
     }
   ],
-  "pattern-script-property.json": [
+  "manifests/invalid/pattern-script-property.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\p{Greek}\" at character 2 is not a General_Category short name"
     }
   ],
-  "pattern-surrogate-category.json": [
+  "manifests/invalid/pattern-surrogate-category.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\P{Cs}\" at character 2 is the surrogate category"
     }
   ],
-  "pattern-text-anchors.json": [
+  "manifests/invalid/pattern-text-anchors.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\A\" at character 1 is a text anchor"
     }
   ],
-  "pattern-too-long.json": [
+  "manifests/invalid/pattern-too-long.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: at most 1000 characters"
     }
   ],
-  "pattern-unclosed-group.json": [
+  "manifests/invalid/pattern-unclosed-group.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"(\" at character 2 is never closed"
     }
   ],
-  "pattern-unicode-escape.json": [
+  "manifests/invalid/pattern-unicode-escape.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\u\" at character 5 is a Unicode escape"
     }
   ],
-  "pattern-word-boundary.json": [
+  "manifests/invalid/pattern-word-boundary.json": [
     {
       "at": "/actions/submit/input/properties/code/pattern",
       "message": "must be a portable pattern: \"\\b\" at character 1 is a word boundary"
     }
   ],
-  "ref-outside-schemas.json": [
+  "manifests/invalid/ref-outside-schemas.json": [
     {
       "at": "/actions/void_invoice/output/$ref",
       "message": "must point into this manifest's schemas, such as #/schemas/Invoice"
     }
   ],
-  "ref-relative-file.json": [
+  "manifests/invalid/ref-relative-file.json": [
     {
       "at": "/actions/void_invoice/output/$ref",
       "message": "must point into this manifest's schemas, such as #/schemas/Invoice"
     }
   ],
-  "ref-remote-nested.json": [
+  "manifests/invalid/ref-remote-nested.json": [
     {
       "at": "/schemas/Invoice/properties/lines/items/$ref",
       "message": "must point into this manifest's schemas, such as #/schemas/Invoice"
     }
   ],
-  "ref-remote.json": [
+  "manifests/invalid/ref-remote.json": [
     {
       "at": "/actions/void_invoice/output/$ref",
       "message": "must point into this manifest's schemas, such as #/schemas/Invoice"
     }
   ],
-  "schema-name-starts-with-digit.json": [
+  "manifests/invalid/schema-name-starts-with-digit.json": [
     {
       "at": "/schemas/2Invoice",
       "message": "must be letters, digits and underscores, starting with a letter, such as Invoice"
     }
   ],
-  "schema-name-too-long.json": [
+  "manifests/invalid/schema-name-too-long.json": [
     {
       "at": "/schemas/InvoiceXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
       "message": "must be at most 64 characters"
     }
   ],
-  "schema-name-with-hyphen.json": [
+  "manifests/invalid/schema-name-with-hyphen.json": [
     {
       "at": "/schemas/Invoice-Input",
       "message": "must be letters, digits and underscores, starting with a letter, such as Invoice"
     }
   ],
-  "transport-url-not-http.json": [
+  "manifests/invalid/transport-url-not-http.json": [
     {
       "at": "/transport/url",
       "message": "must be an http or https URL without spaces, such as https://invoicer.example/koopla"
     }
   ],
-  "transport-url-too-long.json": [
+  "manifests/invalid/transport-url-too-long.json": [
     {
       "at": "/transport/url",
       "message": "must be at most 2048 characters"
     }
   ],
-  "transport-url-with-space.json": [
+  "manifests/invalid/transport-url-with-space.json": [
     {
       "at": "/transport/url",
       "message": "must be an http or https URL without spaces, such as https://invoicer.example/koopla"
     }
   ],
-  "transport-websocket-with-url.json": [
+  "manifests/invalid/transport-websocket-with-url.json": [
     {
       "at": "/transport/url",
       "message": "must be an http or https URL without spaces, such as https://invoicer.example/koopla"
     }
   ],
-  "version-leading-zero.json": [
+  "manifests/invalid/version-leading-zero.json": [
     {
       "at": "/version",
       "message": "must be a semver version, such as 1.2.0"
     }
   ],
-  "version-not-semver.json": [
+  "manifests/invalid/version-not-semver.json": [
     {
       "at": "/version",
       "message": "must be a semver version, such as 1.2.0"
     }
   ],
-  "version-too-long.json": [
+  "manifests/invalid/version-too-long.json": [
     {
       "at": "/version",
       "message": "must be at most 128 characters"
+    }
+  ],
+  "payloads/invalid/property-name-empty.json": [
+    {
+      "at": "/labels/",
+      "message": "must be at least 1 character"
     }
   ]
 }

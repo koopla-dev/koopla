@@ -1,0 +1,23 @@
+
+  {w}budget@3.1.0{/} {d}against hub.local · 2 rules use this app{/}
+
+{g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+  Didn't compare with the code{d} · no package.json beside koopla.json{/}
+
+  {g}✓{/} add_row        input          {d}matches{/}
+  {g}✓{/} add_row        output         {d}matches{/}
+  {r}✕{/} row.added      payload.total  {d}number {/}→{d} string | null{/}    {r}breaking{/}
+  {r}✕{/} row.deleted    event          {d}removed{/}                   {r}breaking{/}
+
+  {w}Rules this would break{/}
+  {r}✕{/} budget-to-ledger   {d}maps $.total {/}→{d} ledger.add_entry.amount{/}
+  {r}✕{/} purge-ledger       {d}runs on row.deleted, which is removed{/}
+
+  {w}Two ways to fix it{/}
+  {d}1{/}  Keep the old fields and add the new ones beside them {d}(safe){/}
+  {d}2{/}  Release {w}4.0.0{/} and update the rules  {g}npx koopla rules apply{/}
+
+{r}✕{/} {r}2 breaking changes{/}{d} · 2 passed · 0.6s{/}
+{d}exit code 1 · koopla.dev/docs/contracts{/}
+
+[exit 1]

@@ -1,5 +1,5 @@
-// A problem's pointer → the file's line and column (ADR-0017 §3), through
-// the source ranges of the parsed YAML or JSON. Pure.
+// A pointer → its line and column in a file (ADR-0017 §3, ADR-0021 §7),
+// through the source ranges of the parsed YAML or JSON. Pure.
 import type { Document, LineCounter, Node } from "yaml";
 
 export interface Position {

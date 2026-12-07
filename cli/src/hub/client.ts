@@ -2,11 +2,18 @@
 // (ADR-0016 §3). The only code that turns a network failure into
 // HubUnreachableError. Nothing is retried.
 import type {
+  App,
   AuditVerification,
+  ContractCheck,
+  EventDetail,
   Hub,
   Pairing,
   PairingRequest,
   Problem,
+  Replay,
+  ReplayPlan,
+  ReplayRequest,
+  ReplayStarted,
   RulePlan,
   RuleSet,
   RuleSetRequest,
@@ -16,15 +23,19 @@ import {
   CancelledError,
   HubUnreachableError,
   type CliError,
+  type JsonObject,
   type Unreachable,
   type UnreachableContext,
 } from "../kit/index.js";
 import type { Fetch } from "../router/index.js";
 import {
   type CommandLine,
+  ForbiddenError,
   HubError,
+  ManifestRefusedError,
   NotAHubError,
   pairingError,
+  replayError,
   rulesError,
   TokenRefusedError,
 } from "./errors.js";
@@ -43,6 +54,10 @@ export const TIMEOUTS = {
   rules: 30_000,
   /** GET /api/v1/audit/verify, which reads the whole log (ADR-0019 §5). */
   audit: 60_000,
+  /** POST /api/v1/manifests/check (ADR-0021 §4.1). */
+  check: 30_000,
+  /** POST /api/v1/replays/plan and POST /api/v1/replays (ADR-0024 §10). */
+  replay: 30_000,
 } as const;
 
 export interface ClientOptions {
@@ -51,7 +66,7 @@ export interface ClientOptions {
   readonly signal: AbortSignal;
   /** The koopla command using the client, for errors' copy: "pair". */
   readonly command: CommandLine;
-  /** The operator token, sent as a bearer token on every request. */
+  /** The operator's or app's token, sent as a bearer token on every request. */
   readonly token?: string;
 }
 
@@ -188,6 +203,55 @@ export class HubClient {
     )) as AuditVerification;
   }
 
+  /**
+   * POST /api/v1/manifests/check: what publishing the manifest would do,
+   * with nothing stored (ADR-0021 §1). The first and only request of
+   * koopla test, so it also tells a hub from anything else. Fails with
+   * TokenRefusedError, ForbiddenError or ManifestRefusedError for the
+   * problems the command words itself, NotAHubError for an answer no hub
+   * gives, and HubError for any other problem, titled failed.
+   */
+  async check(
+    manifest: JsonObject,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<ContractCheck> {
+    const response = await this.send(
+      "/api/v1/manifests/check",
+      { method: "POST", body: JSON.stringify(manifest) },
+      options,
+    );
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    if (response.status === 200 && body !== undefined) {
+      if (checkHubAPI("ContractCheck", body).length > 0)
+        throw new HubError(
+          options.failed,
+          {
+            code: "response_invalid",
+            detail: "Its answer isn't a check koopla can read.",
+          },
+          this.options.command,
+        );
+      return body as ContractCheck;
+    }
+    const problem = problemOf(body);
+    if (problem === undefined)
+      throw new NotAHubError(
+        this.hub,
+        { kind: "status", status: response.status },
+        this.options.command,
+      );
+    switch (problem.code) {
+      case "unauthenticated":
+        throw new TokenRefusedError(this.hub);
+      case "forbidden":
+        throw new ForbiddenError(problem.scope, problem.app);
+      case "manifest_invalid":
+        throw new ManifestRefusedError(problem.problems ?? []);
+    }
+    throw new HubError(options.failed, problem, this.options.command);
+  }
+
   /** GET /api/v1/rules/revisions/{revision}: one revision, 0 the empty one. */
   async ruleRevision(
     revision: number,
@@ -232,9 +296,128 @@ export class HubClient {
     throw this.problemError(response, body, options.failed);
   }
 
+  /** GET /api/v1/events/{id}: one event with its deliveries. */
+  async event(id: string, options: RequestOptions): Promise<EventDetail> {
+    return (await this.operatorGet(
+      `/api/v1/events/${encodeURIComponent(id)}`,
+      "EventDetail",
+      options,
+      false,
+      "The hub couldn't read the event",
+    )) as EventDetail;
+  }
+
+  /** GET /api/v1/apps/{app}: one app, with its presence. */
+  async app(id: string, options: RequestOptions): Promise<App> {
+    return (await this.operatorGet(
+      `/api/v1/apps/${encodeURIComponent(id)}`,
+      "App",
+      options,
+      false,
+      "The hub couldn't read the app",
+    )) as App;
+  }
+
+  /**
+   * POST /api/v1/replays/plan: what a replay would take (ADR-0024 §9). Fails
+   * with ReplayRefusedError or TokenRefusedError for the problems a command
+   * words itself, and HubError for any other.
+   */
+  async replayPlan(
+    request: ReplayRequest,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<ReplayPlan> {
+    return (await this.replayPost(
+      "/api/v1/replays/plan",
+      200,
+      "ReplayPlan",
+      request,
+      options,
+    )) as ReplayPlan;
+  }
+
+  /** POST /api/v1/replays: starts the replay, failing as replayPlan does. */
+  async startReplay(
+    request: ReplayRequest,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<ReplayStarted> {
+    return (await this.replayPost(
+      "/api/v1/replays",
+      201,
+      "ReplayStarted",
+      request,
+      options,
+    )) as ReplayStarted;
+  }
+
+  /** GET /api/v1/replays/{id}: the replay and how its calls stand now. */
+  async replay(
+    id: string,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<Replay> {
+    const response = await this.send(
+      `/api/v1/replays/${encodeURIComponent(id)}`,
+      { method: "GET" },
+      options,
+    );
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    if (response.status === 200 && checkHubAPI("Replay", body).length === 0)
+      return body as Replay;
+    throw this.replayProblem(response, body, options.failed);
+  }
+
+  private async replayPost(
+    path: string,
+    status: 200 | 201,
+    def: "ReplayPlan" | "ReplayStarted",
+    request: ReplayRequest,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<unknown> {
+    const response = await this.send(
+      path,
+      { method: "POST", body: JSON.stringify(request) },
+      options,
+    );
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    if (response.status === status) {
+      if (checkHubAPI(def, body).length > 0)
+        throw new HubError(
+          options.failed,
+          {
+            code: "response_invalid",
+            detail: "Its answer isn't a replay koopla can read.",
+          },
+          this.options.command,
+        );
+      return body;
+    }
+    throw this.replayProblem(response, body, options.failed);
+  }
+
+  /** The error for a replay request's problem, or an answer that isn't one. */
+  private replayProblem(
+    response: Response,
+    body: unknown,
+    failed: string,
+  ): Error {
+    const problem = problemOf(body);
+    if (problem === undefined)
+      return new HubError(
+        failed,
+        {
+          code: `http_${String(response.status)}`,
+          detail: `It answered ${String(response.status)} without a problem.`,
+        },
+        this.options.command,
+      );
+    return replayError(problem, this.hub, failed, this.options.command);
+  }
+
   private async operatorGet(
     path: string,
-    def: "Hub" | "RuleSet" | "AuditVerification",
+    def: "Hub" | "RuleSet" | "AuditVerification" | "App" | "EventDetail",
     options: RequestOptions,
     first = false,
     failed = "The hub couldn't read its rules",

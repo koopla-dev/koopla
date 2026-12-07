@@ -13,6 +13,9 @@ export type { ClientOptions, Exchange, RequestOptions } from "./client.js";
 export { candidateOf, probe, unreachableContext } from "./discover.js";
 export type { Candidate, CandidateRead, Source } from "./discover.js";
 export {
+  addressAdvice,
+  badAddress,
+  ForbiddenError,
   HubError,
   ManifestRefusedError,
   NotAHubError,
@@ -23,9 +26,11 @@ export {
   TooManyAttemptsError,
   VersionConflictError,
   pairingError,
+  replayError,
+  ReplayRefusedError,
   rulesError,
   RulesConflictError,
   RulesRefusedError,
   TokenRefusedError,
 } from "./errors.js";
-export type { CommandLine, PairingFacts } from "./errors.js";
+export type { CommandLine, PairingFacts, ReplayConflict } from "./errors.js";

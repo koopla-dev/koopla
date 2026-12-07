@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}test has no format "xml"{/}
+    {d}--format takes text or github.{/}
+
+    {w}Try{/}
+    {d}·{/} for pull-request annotations: {g}npx koopla test --format github{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error test has no format "xml"
+      why: --format takes text or github.
+      try: for pull-request annotations: npx koopla test --format github
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

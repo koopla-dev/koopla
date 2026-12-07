@@ -65,7 +65,8 @@ describe("checkManifest", () => {
   });
 
   it("reports a propertyNames failure in an app's schema at the member", () => {
-    // Go reports it at the root until BORG-435.
+    // Go reports it at the same place
+    // (TestPropertyNamesInAnAppSchemaAreReportedAtTheMember).
     const manifest = checked(
       withInput({ type: "object", propertyNames: { pattern: "^[a-z]+$" } }),
     );
@@ -147,6 +148,7 @@ describe("checkHubAPI", () => {
       secret: `kpl_live_${"0".repeat(64)}`,
       token: {
         id: "tok_5d1c0b7e9a2f4c11",
+        kind: "app",
         app: "budget",
         prefix: "kpl_live_0000",
         scopes: ["actions:serve"],

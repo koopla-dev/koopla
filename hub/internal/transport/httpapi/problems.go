@@ -73,6 +73,17 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := eventLogProblem(err); ok {
 		return p, true
 	}
+	if p, ok := replayProblem(err); ok {
+		return p, true
+	}
+	var tokenRequest *domain.InvalidTokenRequestError
+	if errors.As(err, &tokenRequest) {
+		p := newProblem(http.StatusUnprocessableEntity, "token_request_invalid",
+			"The token request is invalid",
+			`The request breaks TokenRequest in hub-api.schema.json: it takes {"kind": "ci", "app": "<app id>"}. No token was created.`)
+		p.Problems = problemItems(tokenRequest.Problems)
+		return p, true
+	}
 	if p, ok := holdProblem(err); ok {
 		return p, true
 	}
@@ -93,7 +104,8 @@ func problemFor(err error) (p problem, known bool) {
 	case errors.As(err, &invalid):
 		return problemManifestInvalid(invalid), true
 	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
-		errors.Is(err, domain.ErrWebhookNotJSON):
+		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
+		errors.Is(err, domain.ErrReplayNotJSON):
 		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",
@@ -159,13 +171,13 @@ func accessProblem(err error) (problem, bool) {
 	case errors.As(err, &badScope):
 		p := newProblem(http.StatusUnprocessableEntity, "scope_invalid",
 			"The scope is not valid",
-			fmt.Sprintf("This hub does not grant %q. It grants contracts:publish, actions:serve, events:publish, and actions:call:<app> for an app it has.", badScope.Scope))
+			fmt.Sprintf("This hub does not grant %q. It grants contracts:publish, contracts:check, actions:serve, events:publish, and actions:call:<app> for an app it has.", badScope.Scope))
 		p.Scope = badScope.Scope
 		return p, true
 	case errors.As(err, &noToken):
 		return newProblem(http.StatusNotFound, "token_not_found",
 			"Token not found",
-			fmt.Sprintf("No app token has the id %q.", noToken.ID)), true
+			fmt.Sprintf("No app or CI token has the id %q.", noToken.ID)), true
 	case errors.As(err, &noCode):
 		return newProblem(http.StatusNotFound, "pairing_code_not_found",
 			"Pairing code not found",

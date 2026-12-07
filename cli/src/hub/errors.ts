@@ -2,8 +2,8 @@
 // §6. Each class builds its copy from facts. Every problem the client can
 // meet maps here, so a later command adds its own beside these.
 import type { CheckProblem, Problem } from "@koopla/spec/types";
-import { CliError, t, type Try } from "../kit/index.js";
-import { DEFAULT_HUB, portOf } from "./address.js";
+import { BadArgumentError, CliError, t, type Try } from "../kit/index.js";
+import { DEFAULT_HUB, portOf, type AddressProblem } from "./address.js";
 
 const SETTINGS = "Settings › Pairing";
 
@@ -25,6 +25,38 @@ const newCode = (label: string) => ({
   label: `${label} in ${SETTINGS}, then`,
   command: t.koopla("pair"),
 });
+
+const ADDRESS_ADVICE: Readonly<Record<AddressProblem, string>> = {
+  malformed: "use http:// or https://",
+  scheme: "use http:// or https://",
+  credentials: "use http:// or https://, with no user name or password",
+  query: "use http:// or https://, with no query",
+  fragment: "use http:// or https://, with no fragment",
+};
+
+/** What a good address looks like, for a problem: "use http:// or https://". */
+export const addressAdvice = (problem: AddressProblem): string =>
+  ADDRESS_ADVICE[problem];
+
+/**
+ * An address given by --hub or KOOPLA_HUB that isn't one (spec cli-pair
+ * §5): the value in the headline, the advice as the why. command: the
+ * command whose help to suggest.
+ */
+export function badAddress(
+  name: string,
+  value: string,
+  problem: AddressProblem,
+  command: string,
+): BadArgumentError {
+  const advice = ADDRESS_ADVICE[problem];
+  return new BadArgumentError(
+    name,
+    [value, " isn't a hub address"],
+    command,
+    `${advice.charAt(0).toUpperCase()}${advice.slice(1)}.`,
+  );
+}
 
 /** Something answered at the address, but not as a Koopla hub. */
 export class NotAHubError extends CliError {
@@ -241,15 +273,33 @@ function retryAfterOf(detail: string): number | undefined {
 }
 
 /**
- * The hub refused the operator token: 401 unauthenticated. Not a CliError:
- * the command knows where the token came from (ADR-0017 §2).
+ * The hub refused the token: 401 unauthenticated. Not a CliError: the
+ * command knows which token it sent and where it came from (ADR-0017 §2).
  */
 export class TokenRefusedError extends Error {
   readonly hub: string;
   constructor(hub: string) {
-    super("the hub refused the operator token");
+    super("the hub refused the token");
     this.name = "TokenRefusedError";
     this.hub = hub;
+  }
+}
+
+/**
+ * The hub accepted the token but not for this request: 403 forbidden, for
+ * a scope it lacks or another app than the one it is for (ADR-0021 §2).
+ * Not a CliError: the command knows the token.
+ */
+export class ForbiddenError extends Error {
+  /** The scope the token lacks. */
+  readonly scope: string | undefined;
+  /** The app the token is for, when it isn't the one asked about. */
+  readonly app: string | undefined;
+  constructor(scope: string | undefined, app: string | undefined) {
+    super("the hub refused the token for this request");
+    this.name = "ForbiddenError";
+    this.scope = scope;
+    this.app = app;
   }
 }
 
@@ -306,6 +356,46 @@ export function rulesError(
       return new RulesConflictError("rules_changed", problem.revision);
     case "contracts_changed":
       return new RulesConflictError("contracts_changed");
+  }
+  return new HubError(failed, problem, command);
+}
+
+/** The problems a replay command words itself (ADR-0024 §10). */
+export type ReplayConflict =
+  "replay_too_large" | "nothing_to_replay" | "rules_changed";
+
+/**
+ * The hub refused a replay for a reason the command words: more than 1,000
+ * calls match, nothing was left to replay at the start, or rules kept
+ * changing while it mapped. Not a CliError: the command knows the flags to
+ * suggest (ADR-0024 §10).
+ */
+export class ReplayRefusedError extends Error {
+  readonly conflict: ReplayConflict;
+  constructor(conflict: ReplayConflict) {
+    super(conflict.replaceAll("_", " "));
+    this.name = "ReplayRefusedError";
+    this.conflict = conflict;
+  }
+}
+
+/**
+ * The error for a problem a replay endpoint answered with. failed is the
+ * headline for any other: "hub.local couldn't replay the calls".
+ */
+export function replayError(
+  problem: Problem,
+  hub: string,
+  failed: string,
+  command: CommandLine,
+): Error {
+  switch (problem.code) {
+    case "unauthenticated":
+      return new TokenRefusedError(hub);
+    case "replay_too_large":
+    case "nothing_to_replay":
+    case "rules_changed":
+      return new ReplayRefusedError(problem.code);
   }
   return new HubError(failed, problem, command);
 }

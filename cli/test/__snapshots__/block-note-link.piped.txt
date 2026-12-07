@@ -1,0 +1,6 @@
+--- stdout
+Logged in the audit log as the operator, http://hub.local/audit?kind=replay
+--- stderr
+(nothing)
+
+[exit 0]

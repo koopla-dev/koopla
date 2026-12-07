@@ -1,0 +1,17 @@
+
+{g}✓{/} Found {w}3{/} failed calls on hub.local  {d}from 3 events · oldest 1 hour ago{/}
+
+  {w}Replay on hub.local{/}{d} · with the rules as they ran{/}
+
+  budget.add_row    {d}3 calls · rule invoice-to-budget · schema mismatch{/}
+
+  {d}3 to replay{/}
+
+{g}›{/} Replay 3 calls on hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Started replay {w}rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S{/}  {d}2 calls · 1 was replayed by someone else{/}
+{g}✓{/} Delivered {w}2{/} of 2 calls in {w}0.5s{/}
+
+{d}Logged in the audit log as{/} {w}the operator{/}{d} · {/}{b}http://localhost:7400/audit?kind=replay{/}
+
+[exit 0]

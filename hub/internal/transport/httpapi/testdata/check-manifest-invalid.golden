@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/manifest-invalid",
+  "title": "The manifest is invalid",
+  "status": 422,
+  "detail": "The manifest breaks 1 rule of the Koopla spec.",
+  "code": "manifest_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "",
+      "message": "missing properties 'version', 'transport'"
+    }
+  ]
+}

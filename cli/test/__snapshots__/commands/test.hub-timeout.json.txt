@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-UNREACHABLE",
+    "message": "Can't reach a hub at http://localhost:7400",
+    "why": "localhost didn't answer in time.",
+    "try": [
+      {
+        "label": "run it again",
+        "command": "koopla test"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-unreachable",
+    "hub": "http://localhost:7400",
+    "reason": "timeout",
+    "source": "default"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 3]

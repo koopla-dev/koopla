@@ -10,10 +10,14 @@ import (
 // another app.
 type Scope string
 
-// The scopes P1 grants without an app part.
+// The scopes the hub grants without an app part.
 const (
-	// ScopeContractsPublish lets an app publish its manifest.
+	// ScopeContractsPublish lets an app publish its manifest, and check it
+	// (ADR-0021 §3).
 	ScopeContractsPublish Scope = "contracts:publish"
+	// ScopeContractsCheck lets a token check its app's manifest against
+	// the live one, and nothing else. A CI token has only this scope.
+	ScopeContractsCheck Scope = "contracts:check"
 	// ScopeActionsServe lets an app offer actions and be sent calls.
 	ScopeActionsServe Scope = "actions:serve"
 	// ScopeEventsPublish lets an app publish events.
@@ -33,15 +37,19 @@ func DefaultScopes() []Scope {
 	return []Scope{ScopeActionsServe, ScopeContractsPublish, ScopeEventsPublish}
 }
 
+// CIScopes returns the scopes of every CI token. Each call returns a new
+// slice.
+func CIScopes() []Scope { return []Scope{ScopeContractsCheck} }
+
 // ParseScope checks that s is a scope this hub grants. It fails with an
-// *InvalidScopeError for anything else, including the scopes later issues
-// reserve (contracts:check, events:subscribe:<app>).
+// *InvalidScopeError for anything else, including the scope a later issue
+// reserves (events:subscribe:<app>).
 //
 // It does not check that the app of actions:call:<app> exists: that needs
 // the store, so core does it.
 func ParseScope(s string) (Scope, error) {
 	switch scope := Scope(s); scope {
-	case ScopeContractsPublish, ScopeActionsServe, ScopeEventsPublish:
+	case ScopeContractsPublish, ScopeContractsCheck, ScopeActionsServe, ScopeEventsPublish:
 		return scope, nil
 	default:
 		app, ok := strings.CutPrefix(s, actionsCallPrefix)

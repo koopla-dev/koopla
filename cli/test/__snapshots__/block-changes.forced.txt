@@ -1,0 +1,10 @@
+--- stdout
+
+  {w}What koopla init would change{/}
+  {g}+{/} {w}row.archived{/}    {d}event · src/events.ts:18{/}
+  {y}~{/} {w}add_row{/}         {d}input adds note · input.amount is now {/}{b}string{/}{d}, was {/}{b}number{/}
+  {r}-{/} {w}Category{/}        {d}schema · nothing uses it now{/}
+--- stderr
+(nothing)
+
+[exit 0]

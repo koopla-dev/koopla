@@ -1,0 +1,6 @@
+
+{g}✓{/} Nothing to replay{d} · no failed calls on hub.local match{/}
+
+{d}Docs koopla.dev/docs/cli/replay · add --json for machine-readable output{/}
+
+[exit 0]

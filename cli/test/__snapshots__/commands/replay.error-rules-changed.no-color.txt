@@ -1,0 +1,16 @@
+--- stdout
+ok    Found 3 failed calls on hub.local  from 3 events, oldest 1 hour ago
+
+  Replay on hub.local, with the current rules, revision 9
+
+  budget.add_row    3 calls, rule invoice-to-budget, revision 8 -> 9, schema mismatch
+
+  3 to replay
+--- stderr
+ask   Replay 3 calls on hub.local? (y/N) yes
+error The rules on hub.local kept changing during the replay
+      why: It mapped the calls 3 times, and someone applied rules each time. Nothing was replayed.
+      try: run it again: npx koopla replay --app budget --against current
+      code: E-RULES-CHANGED  docs: https://koopla.dev/docs/errors/rules-changed
+
+[exit 1]

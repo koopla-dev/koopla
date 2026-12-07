@@ -1,0 +1,13 @@
+--- stdout
+fail  add_row     input.amount  number → string     breaking
+warn  sync_row    input.rowId   string → integer    breaking, no rule uses it
+ok    sync_row    output        2 safe additions
+ok    46 other parts match
+
+Rules this would break
+fail  invoice-to-budget   maps $.amount → add_row.amount
+                          doesn't set add_row.category, now required
+--- stderr
+(nothing)
+
+[exit 0]

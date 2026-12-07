@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}Can't reach a hub at http://localhost:7400{/}
+    {d}Nothing is listening on port 7400. KOOPLA_HUB isn't set, so test tried{/}
+    {d}localhost.{/}
+
+    {w}Try{/}
+    {d}·{/} set KOOPLA_HUB in the job's env to an address the runner can reach
+
+  {d}E-HUB-UNREACHABLE · koopla.dev/docs/errors/hub-unreachable{/}
+
+[exit 3]

@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "unchanged",
+  "next_version": null,
+  "rules": {
+    "using": 2,
+    "affected": []
+  },
+  "findings": [],
+  "drift": {
+    "status": "skipped",
+    "reason": "not_installed",
+    "message": null,
+    "changes": []
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

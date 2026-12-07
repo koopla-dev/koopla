@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "app": "budget",
+  "version": "3.0.2",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub\u001b[31m.local\u001b]8;;https://evil.example\u0007"
+  },
+  "live": "3.0.2",
+  "publish": "unchanged",
+  "next_version": null,
+  "rules": {
+    "using": 2,
+    "affected": []
+  },
+  "findings": [],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-MISSING",
+    "message": "No koopla.json in this folder",
+    "why": "test checks this app's koopla.json, so it runs in the app's root.",
+    "try": [
+      {
+        "label": "describe this app first",
+        "command": "koopla init"
+      },
+      {
+        "label": "in CI, set the step's working-directory to the app's folder"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-missing"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

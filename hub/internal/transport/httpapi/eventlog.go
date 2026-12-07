@@ -130,6 +130,8 @@ type deliverySummaryBody struct {
 	Reason string `json:"reason,omitempty"`
 	// Last is null before an attempt is recorded.
 	Last *attemptSummaryBody `json:"last"`
+	// Replay is null before a replay.
+	Replay *deliveryReplayBody `json:"replay"`
 }
 
 type attemptSummaryBody struct {
@@ -226,16 +228,23 @@ func deliverySummary(d domain.DeliverySummary) deliverySummaryBody {
 	out := deliverySummaryBody{
 		Rule: string(d.Rule), Call: string(d.Call), App: string(d.App), Action: d.Action,
 		State: string(d.State), Attempts: d.Attempts, MaxAttempts: d.MaxAttempts, Reason: string(d.Reason),
+		Replay: deliveryReplay(d.Delivery),
 	}
 	if d.State == domain.DeliveryPending {
 		out.DueAt = timestamp(d.DueAt)
 	}
-	if l := d.Last; l != nil {
-		out.Last = &attemptSummaryBody{
-			Attempt: l.Attempt, Outcome: string(l.Outcome), StartedAt: timestamp(l.StartedAt), DurationMs: l.Duration.Milliseconds(),
-		}
-	}
+	out.Last = attemptSummary(d.Last)
 	return out
+}
+
+// attemptSummary is l's body, or nil before an attempt is recorded.
+func attemptSummary(l *domain.AttemptSummary) *attemptSummaryBody {
+	if l == nil {
+		return nil
+	}
+	return &attemptSummaryBody{
+		Attempt: l.Attempt, Outcome: string(l.Outcome), StartedAt: timestamp(l.StartedAt), DurationMs: l.Duration.Milliseconds(),
+	}
 }
 
 func eventDetail(d domain.EventDetail) eventDetailBody {

@@ -1,0 +1,4 @@
+
+  Didn't compare with the code{d} · {/}install the app's dependencies to compare
+
+[exit 0]

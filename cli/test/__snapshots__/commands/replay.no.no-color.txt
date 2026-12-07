@@ -1,0 +1,17 @@
+--- stdout
+ok    Found 3 failed calls on hub.local  from 3 events, oldest 1 hour ago
+
+  Replay on hub.local, with the rules as they ran
+
+  budget.add_row    3 calls, rule invoice-to-budget, schema mismatch
+
+  3 to replay
+
+
+  Nothing replayed
+
+Docs koopla.dev/docs/cli/replay, add --json for machine-readable output
+--- stderr
+ask   Replay 3 calls on hub.local? (y/N) no
+
+[exit 0]

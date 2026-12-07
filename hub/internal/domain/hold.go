@@ -308,10 +308,10 @@ type PausedRule struct {
 	Findings []CompatFinding
 }
 
-// ContractCheck is an app's current version compared with the version that
+// AppCheck is an app's current version compared with the version that
 // was current before it (ADR-0022 §11). Against is zero, and Report empty,
 // while the app has had one current version.
-type ContractCheck struct {
+type AppCheck struct {
 	App     AppID
 	Version Version
 	Against Version
@@ -320,7 +320,7 @@ type ContractCheck struct {
 
 // Checked reports whether the app's current version was compared with
 // another.
-func (c ContractCheck) Checked() bool { return c.Against.String() != "" }
+func (c AppCheck) Checked() bool { return c.Against.String() != "" }
 
 // The errors of pausing, resuming and pinning a rule.
 

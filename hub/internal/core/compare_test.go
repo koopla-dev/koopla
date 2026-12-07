@@ -32,7 +32,7 @@ func (h *ruleHub) compare(t *testing.T, from, to string) domain.ContractComparis
 }
 
 // check returns invoicer's stored check.
-func (h *ruleHub) check(t *testing.T) domain.ContractCheck {
+func (h *ruleHub) check(t *testing.T) domain.AppCheck {
 	t.Helper()
 	c, err := h.registry.Check(t.Context(), h.operator, "invoicer")
 	if err != nil {

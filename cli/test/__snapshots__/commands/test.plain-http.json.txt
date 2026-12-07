@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "app": "budget",
+  "version": "3.0.2",
+  "hub": {
+    "url": "http://hub.lan:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "unchanged",
+  "next_version": null,
+  "rules": {
+    "using": 2,
+    "affected": []
+  },
+  "findings": [],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
+  "warnings": [
+    {
+      "code": "W-PLAIN-HTTP",
+      "message": "The CI token will cross the network unencrypted. Fine on a network you trust. Otherwise serve the hub over HTTPS first.",
+      "hub": "http://hub.lan:7400"
+    }
+  ],
+  "next": []
+}
+
+[exit 0]

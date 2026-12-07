@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "hub": "http://localhost:7400",
+  "against": "original",
+  "select": {
+    "ids": [
+      "evt_01KC2D4F6H8J0K2M4N6P8Q0001",
+      "evt_01KC2D4F6H8J0K2M4N6P8Q0002",
+      "call_4f2a91c07d3e0003"
+    ]
+  },
+  "replay": null,
+  "replayed": 0,
+  "calls": [],
+  "missing": [
+    "evt_01KC2D4F6H8J0K2M4N6P8Q0001",
+    "evt_01KC2D4F6H8J0K2M4N6P8Q0002",
+    "call_4f2a91c07d3e0003"
+  ],
+  "progress": null,
+  "failures": null,
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

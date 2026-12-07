@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MANIFEST-YAML",
+    "message": "This app has koopla.yaml, and test checks koopla.json",
+    "why": "The SDK publishes koopla.json only.",
+    "try": [
+      {
+        "label": "convert it to koopla.json, then",
+        "command": "koopla test"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/manifest-yaml",
+    "file": "koopla.yaml"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

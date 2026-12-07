@@ -13,8 +13,9 @@
 
   {g}✓{/} {w}shop{/} is paired with {w}hub.local{/}
     {d}scopes{/}      actions:serve · contracts:publish · events:publish
-    {d}dashboard{/}   {b}https://koopla-hub.internal.platform.acme-corporation.example/eu{/}
-{b}-west-1/koopla/apps/shop{/}
+    {d}dashboard{/}
+    {b}https://koopla-hub.internal.platform.acme-corporation.example/eu-west-1/koop{/}
+{b}la/apps/shop{/}
 
 {d}The SDK connects when your app starts, so restart it if it's running.{/}
 

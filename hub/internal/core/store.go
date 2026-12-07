@@ -154,6 +154,17 @@ type ReadTx interface {
 	// value when they were never set.
 	AuditWebhook(ctx context.Context) (domain.AuditWebhook, error)
 
+	// Replays (ADR-0024 §8). Delivery reads return each delivery's Base and
+	// its latest Replay.
+	//
+	// Replay returns a stored replay, or a *domain.ReplayNotFoundError.
+	Replay(ctx context.Context, id domain.ReplayID) (domain.ReplayRecord, error)
+	// ReplayProgress counts the replay's deliveries by state, those that
+	// name it no more as untracked, and returns up to
+	// domain.MaxReplayFailures of them that failed again, newest attempt
+	// first, each with that attempt. It returns a
+	// *domain.ReplayNotFoundError for a replay it doesn't have.
+	ReplayProgress(ctx context.Context, id domain.ReplayID) (domain.ReplayProgress, []domain.ReplayFailure, error)
 	// Pauses, pins and each app's check (ADR-0022 §11).
 	//
 	// RulePauses returns every pause, by rule then app, and RulePins every
@@ -164,7 +175,7 @@ type ReadTx interface {
 	// was compared with and the report, or no Against when it never
 	// changed version. It returns a *domain.NotFoundError for an app the
 	// hub doesn't have.
-	AppCheck(ctx context.Context, app domain.AppID) (domain.ContractCheck, error)
+	AppCheck(ctx context.Context, app domain.AppID) (domain.AppCheck, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -236,25 +247,34 @@ type Tx interface {
 	// SetDelivery moves the delivery from sending at attempt to next's
 	// State, Attempts, DueAt and Reason.
 	SetDelivery(ctx context.Context, call domain.CallID, attempt int, next domain.Delivery) (bool, error)
-	// AddEvent, UnclaimDelivery and SetDelivery keep the paused queue's
-	// invariant: a delivery that would be pending while its rule has a
-	// pause is stored paused, with no DueAt (ADR-0022 §6).
+	// AddEvent, UnclaimDelivery, SetDelivery and ReplayDelivery keep the
+	// paused queue's invariant: a delivery that would be pending while its
+	// rule has a pause is stored paused, with no DueAt (ADR-0022 §6).
 	//
 	// ExpireDeliveries fails up to limit pending or paused deliveries
-	// whose event was received before a time, oldest event first, as
-	// expired. Sending ones never expire. It returns the deliveries it
-	// failed, as they are now.
+	// whose event was received before a time, and whose latest replay, if
+	// any, started before it too, oldest event first, as expired. Sending
+	// ones never expire. It returns the deliveries it failed, as they are
+	// now.
 	ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.Delivery, error)
 	// DeleteEvents deletes up to limit events received before a time that
-	// have no pending, paused or sending delivery, oldest first, with their
-	// deliveries.
+	// have no pending, paused or sending delivery and no delivery replayed
+	// since it, oldest first, with their deliveries.
 	DeleteEvents(ctx context.Context, receivedBefore time.Time, limit int) error
+	// AddReplay stores a new replay. Its ID must be new.
+	AddReplay(ctx context.Context, r domain.ReplayRecord) error
+	// ReplayDelivery moves the delivery that makes call from failed at
+	// changes to next: its RuleSet, App, Params, DueAt and Replay, pending,
+	// or paused while its rule has a pause, with base set to its attempts.
+	// It reports false, changing nothing, when the delivery isn't failed at
+	// changes.
+	ReplayDelivery(ctx context.Context, call domain.CallID, changes int, next domain.Delivery) (bool, error)
 
 	// Pauses, pins and the paused queue (ADR-0022 §11).
 	//
 	// PutAppCheck stores the check of the app's current version, which
 	// must be check.Version.
-	PutAppCheck(ctx context.Context, check domain.ContractCheck) error
+	PutAppCheck(ctx context.Context, check domain.AppCheck) error
 	// PutRulePause inserts the pause or replaces the rule's one at its
 	// app. It doesn't move deliveries: HoldDeliveries does.
 	PutRulePause(ctx context.Context, p domain.RulePause) error

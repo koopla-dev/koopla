@@ -153,10 +153,10 @@ describe("koopla audit verify (§9.2)", () => {
     await state("help", { argv: ["--help"] });
   });
 
-  it("is in koopla --help's Hub group (§9.1)", async () => {
+  it("is in koopla --help's Hub group, after replay (§9.1)", async () => {
     const { host } = await capture(["--help"], "no-color", { commands });
     expect(host.text("stdout")).toContain(
-      "  Hub\n    audit verify     Check that no audit entry was changed or removed\n",
+      "  Hub\n    replay           Run failed calls again\n    audit verify     Check that no audit entry was changed or removed\n",
     );
   });
 });

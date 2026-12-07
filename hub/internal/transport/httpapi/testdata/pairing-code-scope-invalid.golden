@@ -5,7 +5,7 @@ Content-Type: application/problem+json
   "type": "https://koopla.dev/docs/errors/scope-invalid",
   "title": "The scope is not valid",
   "status": 422,
-  "detail": "This hub does not grant \"contracts:check\". It grants contracts:publish, actions:serve, events:publish, and actions:call:<app> for an app it has.",
+  "detail": "This hub does not grant \"events:subscribe:shop\". It grants contracts:publish, contracts:check, actions:serve, events:publish, and actions:call:<app> for an app it has.",
   "code": "scope_invalid",
-  "scope": "contracts:check"
+  "scope": "events:subscribe:shop"
 }

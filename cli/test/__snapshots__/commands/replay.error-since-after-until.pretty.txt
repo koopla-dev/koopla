@@ -1,0 +1,7 @@
+
+  {r}✕{/} {w}--since is later than --until{/}
+    {d}Nothing can arrive after 10:00 and before 08:00.{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

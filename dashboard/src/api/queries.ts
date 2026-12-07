@@ -16,6 +16,10 @@ import type {
   ManifestList,
   ManifestSummary,
   PairingCode,
+  Replay,
+  ReplayPlan,
+  ReplayRequest,
+  ReplayStarted,
   RuleSet,
   RuleState,
   RuleStates,
@@ -75,6 +79,13 @@ export const queryKeys = {
   auditList: (filters: AuditFilters) => ["audit", "list", filters] as const,
   auditStats: (since: string) => ["audit", "stats", since] as const,
   auditWebhook: ["audit", "webhook"] satisfies [Topic, string],
+  /**
+   * One revision of the rule set. Revisions never change, so it sits
+   * outside the rules topic and is never refetched (ADR-0017 §4).
+   */
+  ruleRevision: (revision: number) => ["rule-revisions", revision] as const,
+  /** A replay and how its calls stand now (ADR-0024 §9, §11). */
+  replay: (id: string) => ["replays", id] as const,
 } as const;
 
 const segment = encodeURIComponent;
@@ -201,6 +212,39 @@ export const rulesQuery = queryOptions({
   queryKey: queryKeys.rules,
   queryFn: ({ signal }) => getJSON<RuleSet>("/api/v1/rules", signal),
 });
+
+/**
+ * One revision of the rule set, 0 being the empty one. Kept for good: the
+ * Events page compares a call's revision with the active one (spec §12.3).
+ */
+export const ruleRevisionQuery = (revision: number) =>
+  queryOptions({
+    queryKey: queryKeys.ruleRevision(revision),
+    queryFn: ({ signal }) =>
+      getJSON<RuleSet>(`/api/v1/rules/revisions/${String(revision)}`, signal),
+    gcTime: Infinity,
+  });
+
+/** What a replay would take, and why any call would be skipped. */
+export function replayPlan(request: ReplayRequest): Promise<ReplayPlan> {
+  return postJSON<ReplayPlan>("/api/v1/replays/plan", request);
+}
+
+/** Starts a replay. The hub selects again, so its calls can differ. */
+export function startReplay(request: ReplayRequest): Promise<ReplayStarted> {
+  return postJSON<ReplayStarted>("/api/v1/replays", request);
+}
+
+/**
+ * A replay and its progress. Nothing publishes replays: the page reads it
+ * again as activity arrives (ADR-0024 §5).
+ */
+export const replayQuery = (id: string) =>
+  queryOptions({
+    queryKey: queryKeys.replay(id),
+    queryFn: ({ signal }) =>
+      getJSON<Replay>(`/api/v1/replays/${segment(id)}`, signal),
+  });
 
 /** A range of the Events header and chart (ADR-0015 §6). */
 export type EventRange = NonNullable<EventStatsQuery["range"]>;

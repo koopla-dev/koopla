@@ -1,0 +1,10 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/nothing-to-replay",
+  "title": "Nothing to replay",
+  "status": 409,
+  "detail": "No failed call matched that could be replayed: none matched, each was skipped, or each changed first. Nothing was replayed.",
+  "code": "nothing_to_replay"
+}

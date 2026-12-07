@@ -13,7 +13,7 @@ import {
   manifestMessages,
   patternMessages,
 } from "../src/messages.js";
-import { schemaProblems } from "../src/problems.js";
+import { schemaProblems, type Problem } from "../src/problems.js";
 import { actionInput, checkManifest, Code } from "../src/validate.js";
 
 interface Case {
@@ -25,6 +25,27 @@ const invalid = new URL("../fixtures/manifests/invalid/", import.meta.url);
 
 function fixture(name: string): Case {
   return JSON.parse(readFileSync(new URL(name, invalid), "utf8")) as Case;
+}
+
+const fixtures = new URL("../fixtures/", import.meta.url);
+const invalidPayloads = new URL("payloads/invalid/", fixtures);
+
+function jsonFiles(dir: URL): string[] {
+  return readdirSync(dir).filter((n) => n.endsWith(".json"));
+}
+
+/** Checks a payloads/invalid fixture's value against its manifest's schema. */
+function payloadProblems(name: string): readonly Problem[] {
+  const c = JSON.parse(
+    readFileSync(new URL(name, invalidPayloads), "utf8"),
+  ) as { manifest: string; schema: string; value: unknown };
+  const result = checkManifest(
+    JSON.parse(readFileSync(new URL(c.manifest, fixtures), "utf8")),
+  );
+  if (!result.ok) {
+    throw new Error(`${c.manifest} is invalid`);
+  }
+  return result.manifest.check(c.schema, c.value);
 }
 
 function problemsOf(doc: unknown): readonly { at: string; message: string }[] {
@@ -159,13 +180,14 @@ describe("manifest patterns", () => {
   });
 });
 
-// spec/testdata/plain-messages.json lists, for every invalid manifest
-// fixture, the problems that carry a plain message (a pattern's, a length
-// limit's, or several joined by "; "), as the Go checker reports them:
+// spec/testdata/plain-messages.json lists, for every invalid manifest and
+// payload fixture by its path in spec/fixtures, the problems that carry a
+// plain message (a pattern's, a length limit's, or several joined by "; "),
+// as the Go checker reports them:
 // spec/validate/messages_test.go writes it with -update and checks it too. So
 // the build fails when the two checkers disagree.
 describe("agrees with the Go checker", () => {
-  it("gives the same plain messages, at the same places, for every invalid manifest", () => {
+  it("gives the same plain messages, at the same places, for every invalid manifest and payload", () => {
     const golden = JSON.parse(
       readFileSync(
         new URL("../testdata/plain-messages.json", import.meta.url),
@@ -197,17 +219,21 @@ describe("agrees with the Go checker", () => {
             lengthWords.some((words) => words.test(part)),
         );
     const got: Record<string, { at: string; message: string }[]> = {};
-
-    for (const name of readdirSync(invalid).filter((n) =>
-      n.endsWith(".json"),
-    )) {
-      const result = checkManifest(fixture(name).document);
-      const problems = (result.ok ? [] : result.problems)
+    const add = (path: string, problems: readonly Problem[]): void => {
+      const plain = problems
         .filter((p) => p.code === Code.PatternNotPortable || isPlain(p.message))
         .map(({ at, message }) => ({ at, message }));
-      if (problems.length > 0) {
-        got[name] = problems;
+      if (plain.length > 0) {
+        got[path] = plain;
       }
+    };
+
+    for (const name of jsonFiles(invalid)) {
+      const result = checkManifest(fixture(name).document);
+      add(`manifests/invalid/${name}`, result.ok ? [] : result.problems);
+    }
+    for (const name of jsonFiles(invalidPayloads)) {
+      add(`payloads/invalid/${name}`, payloadProblems(name));
     }
 
     expect(got).toEqual(golden);
@@ -365,8 +391,7 @@ describe("name length limits", () => {
     ]);
   });
 
-  // The Go checker says it too (TestNameLengthMessages), at the root until
-  // BORG-435.
+  // The Go checker says it too, at the same place (TestNameLengthMessages).
   it("says the limit for a name in an app's own schema", () => {
     const result = checkManifest({
       koopla: "0.1",

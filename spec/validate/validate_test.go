@@ -134,19 +134,70 @@ func TestProblemsAreStable(t *testing.T) {
 	}
 }
 
-// TODO(BORG-435): once the upstream fix for santhosh-tekuri/jsonschema#276 is
-// released, this problem is at "/Bad", as it is in TypeScript.
-func TestPropertyNamesInAnAppSchemaAreReportedAtTheRoot(t *testing.T) {
+// A name that breaks propertyNames in an app's own schema is at the member,
+// as in TypeScript, wherever the object is (BORG-478). The validator's own
+// location for it can name a member it checked later (#276), so each case
+// has other members after the object, and runs often enough for Go's map
+// order to visit them in every order.
+func TestPropertyNamesInAnAppSchemaAreReportedAtTheMember(t *testing.T) {
 	t.Parallel()
 
-	m, err := validate.Manifest(withInput(`{"type": "object", "propertyNames": {"pattern": "^[a-z]+$"}}`))
-	if err != nil {
-		t.Fatalf("Manifest: %v", err)
+	names := `{"type": "object", "propertyNames": {"pattern": "^[a-z]+$"}}`
+	tree := `{"type": "object", "additionalProperties": {"$ref": "#/schemas/Tree"}, "propertyNames": {"pattern": "^[a-z]+$"}}`
+	tests := []struct {
+		name, input, value string
+		want               []string
+	}{
+		{"at the top", names, `{"ok": 1, "Bad": 2}`, []string{"/Bad"}},
+		{"an empty name at the top", `{"type": "object", "propertyNames": {"minLength": 1}}`, `{"": 1}`, []string{"/"}},
+		{
+			"in a member, with members after it",
+			`{"type": "object", "properties": {"a": ` + names + `, "b": {"type": "object"}, "c": {"type": "object"}}}`,
+			`{"a": {"Bad": 1}, "b": {"x": 1}, "c": {"y": 1}}`,
+			[]string{"/a/Bad"},
+		},
+		{
+			"in two objects at the same depth",
+			`{"type": "object", "additionalProperties": ` + names + `}`,
+			`{"a": {"Bad": 1}, "b": {"ok": 1}, "c": {"Bad": 1}}`,
+			[]string{"/a/Bad", "/c/Bad"},
+		},
+		{
+			"through a $ref and an array",
+			`{"type": "object", "properties": {"list": {"type": "array", "items": {"$ref": "#/schemas/Names"}}}}`,
+			`{"list": [{"ok": 1}, {"Bad": 1}, {"ok": 2}]}`,
+			[]string{"/list/1/Bad"},
+		},
+		{
+			"deeper than the validator's first slice",
+			`{"type": "object", "properties": {"tree": {"$ref": "#/schemas/Tree"}}}`,
+			`{"tree": {"a": {"b": {"c": {"d": {"e": {"f": {"g": {"h": {"Bad": {}}, "i": {}}}}}}}}}}`,
+			[]string{"/tree/a/b/c/d/e/f/g/h/Bad"},
+		},
 	}
-	got := problems(t, m.Check(validate.ActionInput("submit"), []byte(`{"ok": 1, "Bad": 2}`)))
-	want := []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "invalid propertyName 'Bad'"}}
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("problems (-want +got):\n%s", diff)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m, err := validate.Manifest([]byte(`{
+				"koopla": "0.1", "app": "forms", "version": "1.0.0",
+				"transport": {"kind": "websocket"},
+				"actions": {"submit": {"input": ` + tt.input + `, "output": true}},
+				"schemas": {"Names": ` + names + `, "Tree": ` + tree + `}
+			}`))
+			if err != nil {
+				t.Fatalf("Manifest: %v", err)
+			}
+			for range 20 {
+				var got []string
+				for _, p := range problems(t, m.Check(validate.ActionInput("submit"), []byte(tt.value))) {
+					got = append(got, p.At)
+				}
+				if diff := cmp.Diff(tt.want, got); diff != "" {
+					t.Fatalf("locations (-want +got):\n%s", diff)
+				}
+			}
+		})
 	}
 }
 

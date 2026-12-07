@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "2days isn't a time",
+    "why": "--since takes a time like 2026-12-07T10:00:00Z, or a duration back from now: 30m, 2h or 3d.",
+    "try": [],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--since",
+    "value": "2days"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

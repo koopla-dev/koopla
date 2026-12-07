@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-TOKEN-INVALID",
+    "message": "KOOPLA_TOKEN isn't an app or CI token",
+    "why": "The one in the environment doesn't look like a Koopla token. test takes the app's token (kpl_live_) or a CI token (kpl_ci_).",
+    "try": [
+      {
+        "label": "on your laptop, pair this app",
+        "command": "koopla pair"
+      },
+      {
+        "label": "in CI, set it to budget's CI token"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/token-invalid",
+    "source": "env",
+    "looks_like": "other"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

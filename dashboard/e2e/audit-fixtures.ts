@@ -2,7 +2,12 @@
 // with this log would send. test/fixtures.test.ts checks each against
 // hub-api.schema.json. All sample data is made up, after Audit.dc.html.
 import { createHash } from "node:crypto";
-import type { AuditEntry, AuditStats, AuditWebhook } from "@koopla/spec/types";
+import type {
+  AuditEntry,
+  AuditStats,
+  AuditWebhook,
+  Replay,
+} from "@koopla/spec/types";
 
 export interface AuditFixture {
   /** Newest first, by seq. */
@@ -293,8 +298,8 @@ export function boardAudit(now: number): AuditFixture & { contract: string } {
       at: today(now, 23),
       actor: "operator",
       apps: ["budget"],
-      action: "replay.calls",
-      detail: { calls: 3, action: "budget.add_row", result: "3 failed again" },
+      action: "replay.started",
+      detail: replayDetail(BOARD_REPLAY, { "budget.add_row": 3 }),
     },
     {
       at: today(now, 1),
@@ -334,6 +339,160 @@ export function boardAudit(now: number): AuditFixture & { contract: string } {
     webhook: WEBHOOK_OFF,
     contract: contract?.id ?? "",
   };
+}
+
+/** The board's replay: its 3 calls to budget.add_row failed again. */
+export const BOARD_REPLAY = "rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S";
+
+/** A replay.started detail (ADR-0024 §6). */
+function replayDetail(
+  replay: string,
+  actions: Record<string, number>,
+  patch: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    replay,
+    against: "original",
+    select: { app: "budget" },
+    count: Object.values(actions).reduce((a, b) => a + b, 0),
+    skipped: 0,
+    actions,
+    ...patch,
+  };
+}
+
+/** A replay as GET /api/v1/replays/{id} answers it. */
+function replayOf(
+  id: string,
+  at: number,
+  count: number,
+  progress: Partial<Replay["progress"]>,
+  failures: Replay["failures"] = [],
+  against: Replay["against"] = "original",
+): Replay {
+  return {
+    id,
+    at: new Date(at).toISOString(),
+    actor: "operator",
+    token: OPERATOR,
+    against,
+    select: { app: "budget" },
+    count,
+    progress: {
+      pending: 0,
+      sending: 0,
+      delivered: 0,
+      failed: 0,
+      untracked: 0,
+      ...progress,
+    },
+    failures,
+  };
+}
+
+/** A call that failed again, as a replay lists it. */
+function failedAgain(
+  n: number,
+  at: number,
+  outcome: "output_invalid" | "timeout",
+): Replay["failures"][number] {
+  return {
+    call: `call_${n.toString(16).padStart(32, "0")}`,
+    event: `evt_01KC2D${String(n).padStart(20, "0")}`,
+    app: "budget",
+    action: "add_row",
+    reason: "not_retryable",
+    last: {
+      attempt: 2,
+      startedAt: new Date(at + 2_000).toISOString(),
+      durationMs: outcome === "timeout" ? 10_000 : 38,
+      outcome,
+    },
+  };
+}
+
+/** The replays the board's entry and replayAudit's entries name, by id. */
+export function auditReplays(now: number): Record<string, Replay> {
+  const at = now - 30 * MIN;
+  const id = (n: number) =>
+    `rpl_01KC2D4F6H8J0K2M4N6P8Q${String(n).padStart(4, "0")}`;
+  return {
+    [BOARD_REPLAY]: replayOf(BOARD_REPLAY, today(now, 23), 3, { failed: 3 }, [
+      failedAgain(1, at, "output_invalid"),
+      failedAgain(2, at, "output_invalid"),
+      failedAgain(3, at, "output_invalid"),
+    ]),
+    [id(1)]: replayOf(id(1), at, 3, { delivered: 3 }),
+    [id(2)]: replayOf(
+      id(2),
+      at,
+      12,
+      { delivered: 9, failed: 2, untracked: 1 },
+      [failedAgain(4, at, "output_invalid"), failedAgain(5, at, "timeout")],
+      "current",
+    ),
+    [id(3)]: replayOf(id(3), at, 3, { delivered: 2, pending: 1 }),
+  };
+}
+
+/**
+ * The replay.started entries (spec §3.14, §13): one action, three actions,
+ * with the current rules, and the results they read: delivered, mixed and
+ * running. The board's entry reads failed again.
+ */
+export function replayAudit(now: number): AuditFixture {
+  const id = (n: number) =>
+    `rpl_01KC2D4F6H8J0K2M4N6P8Q${String(n).padStart(4, "0")}`;
+  const entries = chain([
+    {
+      at: now - 40 * MIN,
+      actor: "operator",
+      apps: ["budget"],
+      action: "replay.started",
+      detail: replayDetail(id(3), { "budget.add_row": 3 }),
+    },
+    {
+      at: now - 30 * MIN,
+      actor: "operator",
+      apps: ["budget", "crm", "mailer"],
+      action: "replay.started",
+      detail: replayDetail(
+        id(2),
+        {
+          "budget.add_row": 7,
+          "mailer.send_receipt": 3,
+          "crm.log_activity": 2,
+        },
+        { against: "current", select: {}, skipped: 1 },
+      ),
+    },
+    {
+      at: now - 20 * MIN,
+      actor: "operator",
+      apps: ["budget"],
+      action: "replay.started",
+      detail: replayDetail(
+        id(1),
+        { "budget.add_row": 3 },
+        {
+          select: {
+            app: "budget",
+            rule: "invoice-to-budget",
+            since: new Date(now - 2 * HOUR).toISOString(),
+            until: new Date(now - HOUR).toISOString(),
+          },
+        },
+      ),
+    },
+    {
+      at: now - 10 * MIN,
+      actor: "operator",
+      apps: ["budget"],
+      action: "replay.started",
+      detail: replayDetail(BOARD_REPLAY, { "budget.add_row": 3 }),
+    },
+  ]);
+  return { entries, stats: STATS, webhook: WEBHOOK_OFF };
 }
 
 /** A 63-character app id (spec §13). */

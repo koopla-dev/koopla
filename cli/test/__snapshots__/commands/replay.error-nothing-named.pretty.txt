@@ -1,0 +1,13 @@
+
+  {r}✕{/} {w}Name the calls to replay{/}
+    {d}koopla replay takes event or call ids, or a filter, so it never replays{/}
+    {d}everything by accident.{/}
+
+    {w}Try{/}
+    {d}·{/} one event: {g}npx koopla replay evt_…{/}
+    {d}·{/} the failed calls to an app: {g}npx koopla replay --app budget{/}
+    {d}·{/} every failed call: {g}npx koopla replay --all{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

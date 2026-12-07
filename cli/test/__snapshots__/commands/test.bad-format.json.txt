@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "test has no format \"xml\"",
+    "why": "--format takes text or github.",
+    "try": [
+      {
+        "label": "for pull-request annotations",
+        "command": "koopla test --format github"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--format",
+    "value": "xml"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}The hub refused koopla.json{/}
+    {d}It doesn't pass the hub's manifest check.{/}
+
+    {d}·{/} /actions/add_row/input  must be an object schema
+
+    {w}Try{/}
+    {d}·{/} fix it, then: {g}npx koopla test{/}
+
+  {d}E-MANIFEST-INVALID · koopla.dev/docs/errors/manifest-invalid{/}
+
+[exit 1]

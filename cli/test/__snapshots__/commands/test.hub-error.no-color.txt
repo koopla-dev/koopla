@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error The hub couldn't check koopla.json
+      why: The store is read-only. (internal)
+      try: run it again: npx koopla test
+      code: E-HUB-ERROR  docs: https://koopla.dev/docs/errors/hub-error
+
+[exit 1]

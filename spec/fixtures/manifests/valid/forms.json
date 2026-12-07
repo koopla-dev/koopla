@@ -44,6 +44,15 @@
           },
           "country": {
             "type": "string"
+          },
+          "labels": {
+            "type": "object",
+            "propertyNames": {
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "dependentRequired": {

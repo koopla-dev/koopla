@@ -1,0 +1,8 @@
+--- stdout
+ok    Nothing to replay, no failed calls on hub.local match
+
+Docs koopla.dev/docs/cli/replay, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]

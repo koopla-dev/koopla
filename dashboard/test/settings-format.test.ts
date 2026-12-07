@@ -81,6 +81,7 @@ describe("spelled and copyShortcut", () => {
 
 const token = (id: string, app: string, createdAt: string): Token => ({
   id,
+  kind: "app",
   app,
   prefix: "kpl_live_0000",
   scopes: ["actions:serve"],

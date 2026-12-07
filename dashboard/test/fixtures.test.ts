@@ -15,10 +15,12 @@ import {
   streamedEvent,
 } from "../e2e/fixtures.ts";
 import {
+  auditReplays,
   boardAudit,
   emptyAudit,
   LONG_AUDIT_APP,
   longAudit,
+  replayAudit,
   webhooks,
 } from "../e2e/audit-fixtures.ts";
 import { AFTER_RULES, BEFORE_RULES, RULES } from "../e2e/contracts-fixtures.ts";
@@ -88,6 +90,7 @@ describe.each([
 describe.each([
   ["board", boardAudit(NOW), 11],
   ["long data", longAudit(NOW), 3],
+  ["replay", replayAudit(NOW), 4],
   ["empty", emptyAudit(), 0],
 ])("the %s audit log", (_, fixture, n) => {
   it("has the entries it says, newest first, chained", () => {
@@ -112,6 +115,15 @@ it("has audit webhooks hub-api.schema.json allows", () => {
   for (const w of Object.values(webhooks(NOW)))
     expect(checkHubAPI("AuditWebhook", w)).toEqual([]);
   expect(LONG_AUDIT_APP).toHaveLength(63);
+});
+
+it("has replays hub-api.schema.json allows, one for each replay entry", () => {
+  const replays = auditReplays(NOW);
+  for (const r of Object.values(replays))
+    expect(checkHubAPI("Replay", r)).toEqual([]);
+  for (const e of [...boardAudit(NOW).entries, ...replayAudit(NOW).entries])
+    if (e.action === "replay.started")
+      expect(replays[String(e.detail?.["replay"])]).toBeDefined();
 });
 
 it("streams activity messages hub-api.schema.json allows", () => {

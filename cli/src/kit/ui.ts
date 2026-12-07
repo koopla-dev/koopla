@@ -1,9 +1,21 @@
 // The Ui every command prints and asks through (ADR-0006 §3.2). Commands
 // never see the mode: every mode comes from the same calls.
 import {
+  errorAnnotation,
+  failureAnnotation,
+  reported,
+  resumeCommands,
+  stopCommands,
+  workflowCommand,
+  type Annotation,
+  type OutputFormat,
+} from "./annotations.js";
+import {
   asideLines,
+  changesLines,
   errorLines,
   fieldsLines,
+  fixLines,
   headerLines,
   lineLines,
   nextLines,
@@ -17,7 +29,7 @@ import {
   type Row,
   type SectionOptions,
 } from "./blocks.js";
-import type { WarningCode } from "./codes.js";
+import type { ErrorCode, WarningCode } from "./codes.js";
 import {
   BadArgumentError,
   CancelledError,
@@ -51,6 +63,12 @@ export interface Warning {
    */
   readonly context?: readonly Text[];
   /**
+   * What it is about, one dim line each at indent 4 before the fix, such as
+   * the ids of the calls a replay skipped. JSON leaves them out: details
+   * carries the facts.
+   */
+  readonly items?: readonly Text[];
+  /**
    * How to fix it: a line of its own at indent 4 in the default foreground,
    * and the end of the message in JSON.
    */
@@ -83,6 +101,22 @@ export interface LineOptions {
    * pair's fields. Plain lines start at column 0, so their word column holds.
    */
   readonly indent?: number;
+  /**
+   * What to do about it, on a line of its own under it at indent 4 in the
+   * default foreground: "Set version to 4.0.0 in koopla.json, or …".
+   */
+  readonly fix?: Text;
+}
+
+export interface NoteOptions {
+  /** Right under the line before it, with no blank line between. */
+  readonly under?: boolean;
+  /**
+   * A link after the words, behind a separator when the line fits.
+   * Otherwise the words stay whole and the link goes on its own line at
+   * indent 2, with no separator (cli-replay.md §1).
+   */
+  readonly link?: string;
 }
 
 export interface AsideOptions {
@@ -93,6 +127,11 @@ export interface AsideOptions {
 export interface Step {
   /** ↻ Can't reach the hub, trying again in 2s (2 of 5) */
   retrying(message: Text): void;
+  /**
+   * Rewrites the spinner's label in place: "Waiting for 3 calls  1
+   * delivered". Only the animation shows it, so nothing needed is only here.
+   */
+  progress(label: string): void;
 }
 
 export interface ConfirmPrompt {
@@ -146,8 +185,13 @@ export interface Ui<FlagName extends string = string> {
     unchanged: number,
     ending?: string,
   ): void;
+  /**
+   * A plan's rows under a title, with no summary line: what another command
+   * would change, such as koopla test's "What koopla init would change".
+   */
+  changes(title: Text, items: readonly PlanItem[]): void;
   fields(entries: readonly (readonly [key: string, value: FieldValue])[]): void;
-  note(text: Text): void;
+  note(text: Text, options?: NoteOptions): void;
   /** A paragraph at indent 2, under the line before it. */
   aside(text: Text, options?: AsideOptions): void;
   blank(): void;
@@ -164,7 +208,16 @@ export interface Ui<FlagName extends string = string> {
    * all of them. Each warning's own fix is still in its JSON message.
    */
   warnAll(warnings: readonly Warning[], fix: Text): void;
-  next(steps: readonly NextStep[]): void;
+  /**
+   * The Next block. said: the output already gave these commands, such as
+   * an error's tries, so only --json's next gets them.
+   */
+  next(steps: readonly NextStep[], options?: { readonly said?: boolean }): void;
+  /**
+   * Something at a file and line, such as a breaking change in koopla.json.
+   * Collected, and written only in the github format (ADR-0021 §7).
+   */
+  annotate(annotation: Annotation): void;
 
   // Progress, on stderr.
   step<T>(label: string, work: (step: Step) => Promise<T>): Promise<T>;
@@ -188,6 +241,13 @@ export interface UiOptions {
   /** The command's parsed flags, which answer its prompts. */
   readonly flags: Readonly<Record<string, unknown>>;
   readonly signal: AbortSignal;
+  /**
+   * The github format frames the run in stop and resume commands with this
+   * token, then writes the annotations. Text by default.
+   */
+  readonly format?:
+    | { readonly kind: "text" }
+    | { readonly kind: Exclude<OutputFormat, "text">; readonly token: string };
 }
 
 /** What cli.ts needs besides the Ui: the collected JSON parts, errors, cleanup. */
@@ -195,11 +255,22 @@ export interface UiSession<F extends string = string> {
   readonly ui: Ui<F>;
   warnings(): readonly Warning[];
   nextSteps(): readonly NextStep[];
-  /** Prints an error block on stderr (nothing in JSON mode). */
+  /**
+   * Prints an error block on stderr (nothing in JSON mode), and annotates
+   * the run with it in the github format.
+   */
   error(error: CliError): void;
+  /**
+   * A check that failed with a code and a summary line: prints nothing, as
+   * the command said it, and annotates the run in the github format.
+   */
+  failed(failure: { readonly code: ErrorCode; readonly message: Text }): void;
   /** Prints a raw line on stdout, such as --version. */
   raw(text: string): void;
-  /** Clears any spinner and shows the cursor again. */
+  /**
+   * Clears any spinner and shows the cursor again. In the github format it
+   * then resumes workflow commands and writes the annotations, once.
+   */
   close(): void;
 }
 
@@ -281,6 +352,15 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
   const warnings: Warning[] = [];
   let nextSteps: readonly NextStep[] = [];
   let busy = false;
+  // The github format: GitHub reads no workflow command until the resume
+  // command, so data in the run can't inject one (ADR-0021 §7).
+  const github =
+    options.format?.kind === "github" && modes.stdout.kind !== "json"
+      ? { token: options.format.token, annotations: [] as Annotation[] }
+      : undefined;
+  if (github !== undefined)
+    options.stdout.write(`${stopCommands(github.token)}\n`);
+  let closed = false;
 
   const terminal = (): Terminal => {
     if (err.look === null) throw new Error("no terminal to prompt on");
@@ -323,8 +403,8 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     },
     line(symbol, text, details = [], lineOptions = {}) {
       if (out.look)
-        out.print(
-          lineLines(
+        out.print([
+          ...lineLines(
             symbol,
             text,
             details,
@@ -336,7 +416,10 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
                 ? "separated"
                 : lineOptions.spaced === true,
           ),
-        );
+          ...(lineOptions.fix === undefined
+            ? []
+            : fixLines(lineOptions.fix, out.look)),
+        ]);
     },
     section(title, rows, sectionOptions) {
       if (out.look)
@@ -346,11 +429,18 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       if (out.look)
         out.print(planLines(title, items, unchanged, out.look, ending));
     },
+    changes(title, items) {
+      if (out.look) out.print(changesLines(title, items, out.look));
+    },
     fields(entries) {
       if (out.look) out.print(fieldsLines(entries, out.look));
     },
-    note(text) {
-      if (out.look) out.print(noteLines(text, out.look), true);
+    note(text, noteOptions = {}) {
+      if (out.look)
+        out.print(
+          noteLines(text, out.look, noteOptions.link),
+          noteOptions.under !== true,
+        );
     },
     aside(text, asideOptions = {}) {
       if (out.look)
@@ -373,11 +463,14 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       if (out.look && list.length > 0)
         out.print(warningLines(list, fix, out.look));
     },
-    next(steps) {
+    next(steps, nextOptions = {}) {
       if (nextSteps.length > 0) throw new Error("next() called twice");
       nextSteps = steps;
-      if (out.look && steps.length > 0)
+      if (out.look && steps.length > 0 && nextOptions.said !== true)
         out.print(nextLines(steps, out.look), true);
+    },
+    annotate(annotation) {
+      github?.annotations.push(annotation);
     },
 
     async step(label, work) {
@@ -403,6 +496,9 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
               retrying(message) {
                 if (err.look)
                   err.print(lineLines("retrying", message, [], err.look));
+              },
+              progress(text) {
+                spinner?.relabel(text);
               },
             }),
             abortion(options.signal),
@@ -597,6 +693,12 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     nextSteps: () => nextSteps,
     error(error) {
       if (err.look) err.print(errorLines(error, err.look), true);
+      if (github !== undefined && !reported(github.annotations, error.code))
+        github.annotations.push(errorAnnotation(error));
+    },
+    failed(failure) {
+      if (github !== undefined && !reported(github.annotations, failure.code))
+        github.annotations.push(failureAnnotation(failure));
     },
     raw(text) {
       if (out.look) out.print([plainText(text)]);
@@ -604,6 +706,16 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     close() {
       spinner?.stop();
       spinner = undefined;
+      if (github === undefined || closed) return;
+      closed = true;
+      options.stdout.write(
+        [
+          resumeCommands(github.token),
+          ...github.annotations.map((a) => workflowCommand(a, options.runner)),
+        ]
+          .map((line) => `${line}\n`)
+          .join(""),
+      );
     },
   };
 }

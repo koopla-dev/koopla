@@ -44,7 +44,7 @@
           "minLength": 1
         },
         "attempt": {
-          "description": "1 on the first try, then one more on each retry. The hub never sends the same id and attempt twice.",
+          "description": "1 on the first try, then one more on each retry. It keeps growing when a person replays the call, so it can pass the rule's retry.attempts. The hub never sends the same id and attempt twice.",
           "type": "integer",
           "minimum": 1
         }
