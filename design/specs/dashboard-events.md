@@ -390,13 +390,13 @@ Its order follows the board, with the parts it doesn't draw added below the payl
 
 ## 12. Replay (BORG-410)
 
-[ADR-0021](../../docs/adr/0021-replay-runs-selection-rule-versions-and-audit.md) decides what a replay does: a failed delivery runs again under the same call id, as a new run with a fresh budget, against the rules as they ran (`original`) or the active ones (`current`). Its §11 lists what this section settles. The board draws three things: "↻ Replay now" in the detail, the "Replaying…" and "Replayed by you" steps with the row's "✓ replayed", and a Replay button on the Overview's failed lines. Everything else here is new.
+[ADR-0024](../../docs/adr/0024-replay-runs-selection-rule-versions-and-audit.md) decides what a replay does: a failed delivery runs again under the same call id, as a new run with a fresh budget, against the rules as they ran (`original`) or the active ones (`current`). Its §11 lists what this section settles. The board draws three things: "↻ Replay now" in the detail, the "Replaying…" and "Replayed by you" steps with the row's "✓ replayed", and a Replay button on the Overview's failed lines. Everything else here is new.
 
 `features/events/replay.ts` holds the decisions below that both pages share (what can be replayed, whether a rule changed, the skip words). `features/events/wording.ts` gains the strings.
 
 ### 12.1 Counts read the run
 
-After a replay, every attempt count in §1 and §5 counts the current run, `attempts − replay.base` (ADR-0021 §9): "↻ retrying 2/5" and "attempt 2 of 5" mean the second attempt of this replay. A delivery with `replay: null` has `base` 0, so nothing changes for it.
+After a replay, every attempt count in §1 and §5 counts the current run, `attempts − replay.base` (ADR-0024 §9): "↻ retrying 2/5" and "attempt 2 of 5" mean the second attempt of this replay. A delivery with `replay: null` has `base` 0, so nothing changes for it.
 
 ### 12.2 Words
 
@@ -421,7 +421,7 @@ The page offers `against` only when it matters: **when a failed delivery's rule 
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | its rule hasn't changed                  | replays with `original`, no choice shown                                                                                |
 | its rule has changed                     | shows the choice, **"As it ran" selected**                                                                              |
-| `mapping_error`, its rule has changed    | no choice: `original` has no input to send (ADR-0021 §3, `no_input`). The button reads "↻ Replay with the current rule" |
+| `mapping_error`, its rule has changed    | no choice: `original` has no input to send (ADR-0024 §3, `no_input`). The button reads "↻ Replay with the current rule" |
 | `mapping_error`, its rule hasn't changed | **no button.** The map would fail the same way. The note says what to do (below)                                        |
 | its rule is no longer active             | replays with `original`, no choice shown: `current` would skip it                                                       |
 
@@ -449,7 +449,7 @@ An event with several failed deliveries sends one request, so it gets one choice
 
 - **It shows** when any delivery is `failed`, whatever the event's status. A row that is still retrying another call can have one failed call.
 - **Its words:** "↻ Replay now" for one failed call, as on the board. "↻ Replay 2 failed calls" for more, so the person knows a click replays all of them. The glyph is `aria-hidden`.
-- **It sends** `{ "select": { "ids": [<event id>] }, "against": <choice> }` (ADR-0021 §11).
+- **It sends** `{ "select": { "ids": [<event id>] }, "against": <choice> }` (ADR-0024 §11).
 - **"View contract"** stays hidden until the Contracts page is built (§10).
 
 | State                                           | The replay area                                                                                                                                                                                                                                                                        |
@@ -488,7 +488,7 @@ The replay step:
 
 - **With the current rule,** the sub line ends "· current rule, revision 9".
 - **"10:58:00"** is the replay's `at`, a clock time, for §5's reason: no timers.
-- **Only the latest replay** is a step (ADR-0021 §2 keeps one per delivery). Earlier replays show in the attempts (below) and in the audit log.
+- **Only the latest replay** is a step (ADR-0024 §2 keeps one per delivery). Earlier replays show in the attempts (below) and in the audit log.
 - The ✓ is `aria-hidden`. The step reads "Replayed by you, 200 OK in 44 ms".
 
 **Input sent,** for a delivery replayed with the current rule: under the heading, in 12px `text.subtle`, "Mapped again by revision 9 when replayed at 10:58:00." The box shows the new input, the one now sent. The input from before isn't kept.
@@ -497,7 +497,7 @@ The replay step:
 
 ### 12.5 Skips on the page
 
-When the hub skips a call (ADR-0021 §3), the replay area lists it under the started line, one note per call, 12.5px `text.secondary`, the action in mono:
+When the hub skips a call (ADR-0024 §3), the replay area lists it under the started line, one note per call, 12.5px `text.secondary`, the action in mono:
 
 | Code                | Note                                                                                                                                                | Action, a text button                                   |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -517,7 +517,7 @@ When the hub skips a call (ADR-0021 §3), the replay area lists it under the sta
 - 44px tall, padding `8 12`, a `border.divider` bottom edge, as the filter row.
 - On the left, 12.5px `text.muted`: "Fixed the cause? Replay the failed calls in this list."
 - On the right, a button in the Retry style (BORG-404), 28px tall: "↻ Replay failed calls…". The ellipsis says a dialog follows.
-- It sends the list's own filter: `{ "select": { "app", "rule", "q" } }`, each only when set (ADR-0021 §4). The list has no time window, so neither does the batch. The CLI's `--since` covers that.
+- It sends the list's own filter: `{ "select": { "app", "rule", "q" } }`, each only when set (ADR-0024 §4). The list has no time window, so neither does the batch. The CLI's `--since` covers that.
 - **Not on the Overview,** and not while Retrying alone is pressed: it would replay nothing the list shows.
 
 **Clicking it** plans first (`POST /api/v1/replays/plan`, `against: original`). The button reads "Checking…", `aria-disabled`, while it waits.

@@ -13,10 +13,10 @@ import (
 )
 
 // startTries is how many times Start maps calls against current before it
-// gives up on rules that keep being applied (ADR-0021 §5).
+// gives up on rules that keep being applied (ADR-0024 §5).
 const startTries = 3
 
-// Replays plans, starts and reads replays of failed calls (ADR-0021 §5).
+// Replays plans, starts and reads replays of failed calls (ADR-0024 §5).
 // Only the operator uses it. It is safe for concurrent use.
 type Replays struct {
 	store   Store
@@ -279,7 +279,7 @@ func rerunAll(ctx context.Context, sel selection, against domain.Against, replay
 	return items, nexts, nil
 }
 
-// read selects req's candidates in one View (ADR-0021 §4): the failed
+// read selects req's candidates in one View (ADR-0024 §4): the failed
 // deliveries the Events feed's filter finds, page after page, or each id's,
 // that req.Select takes. Against current it also reads the active
 // revision.

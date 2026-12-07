@@ -310,7 +310,7 @@ export function rulesError(
   return new HubError(failed, problem, command);
 }
 
-/** The problems a replay command words itself (ADR-0021 §10). */
+/** The problems a replay command words itself (ADR-0024 §10). */
 export type ReplayConflict =
   "replay_too_large" | "nothing_to_replay" | "rules_changed";
 
@@ -318,7 +318,7 @@ export type ReplayConflict =
  * The hub refused a replay for a reason the command words: more than 1,000
  * calls match, nothing was left to replay at the start, or rules kept
  * changing while it mapped. Not a CliError: the command knows the flags to
- * suggest (ADR-0021 §10).
+ * suggest (ADR-0024 §10).
  */
 export class ReplayRefusedError extends Error {
   readonly conflict: ReplayConflict;

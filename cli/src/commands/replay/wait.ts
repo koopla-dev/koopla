@@ -1,12 +1,12 @@
 // Asks the hub for a replay until its calls settle or the wait ends
-// (ADR-0021 §10 step 6, spec cli-replay §4). Waiting on the client means a
+// (ADR-0024 §10 step 6, spec cli-replay §4). Waiting on the client means a
 // call held for an offline app never ties up a request on the hub.
 import type { Replay } from "@koopla/spec/types";
 import { HubError } from "../../hub/index.js";
 import { HubUnreachableError, type Step } from "../../kit/index.js";
 import { readRetry, waitingLabel } from "./copy.js";
 
-/** How often the replay is read, and for how long (ADR-0021 §10). */
+/** How often the replay is read, and for how long (ADR-0024 §10). */
 export const WAIT = {
   every: 500,
   for: 30_000,

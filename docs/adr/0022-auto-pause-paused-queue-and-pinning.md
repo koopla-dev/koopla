@@ -403,7 +403,7 @@ One PR, which this ADR opens. Its commits, in order: this ADR; the spec (README 
 **Two open PRs touch the same ground,** and whichever merges second adapts:
 
 - **BORG-409 (PR #42)** adds `CompatReport`, `CompatFinding`, `domain.CheckContract` and an API definition named `ContractCheck`, the check endpoint's answer. This ADR's app check is `AppCheck` so the two don't clash.
-- **BORG-410 (PR #43)** moves `failed` deliveries back to `pending` on a replay, and rebuilds `deliveries`' indexes with a `base` column. A replay keeps §6's invariant like every other write: a replayed delivery whose rule is paused is stored `paused`, and runs when the rule resumes. Deliveries a pause failed (`expired`, `rule_removed`) are replayable. BORG-410's migration, `0013_replays.sql`, runs after this one: it adds `base` and `replay` to the rebuilt `deliveries` and rebuilds `deliveries_first` and `deliveries_retrying` on `base`.
+- **BORG-410 (PR #43)** moves `failed` deliveries back to `pending` on a replay, and rebuilds `deliveries`' indexes with a `base` column. A replay keeps §6's invariant like every other write: a replayed delivery whose rule is paused is stored `paused`, and runs when the rule resumes. Deliveries a pause failed (`expired`, `rule_removed`) are replayable. BORG-410's migration, `0014_replays.sql`, runs after this one: it adds `base` and `replay` to the rebuilt `deliveries` and rebuilds `deliveries_first` and `deliveries_retrying` on `base`.
 - **Migration and ADR numbers** are mechanical conflicts, resolved by renumbering when the second PR merges.
 
 ## Options considered

@@ -154,7 +154,7 @@ type ReadTx interface {
 	// value when they were never set.
 	AuditWebhook(ctx context.Context) (domain.AuditWebhook, error)
 
-	// Replays (ADR-0021 §8). Delivery reads return each delivery's Base and
+	// Replays (ADR-0024 §8). Delivery reads return each delivery's Base and
 	// its latest Replay.
 	//
 	// Replay returns a stored replay, or a *domain.ReplayNotFoundError.

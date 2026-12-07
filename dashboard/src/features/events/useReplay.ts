@@ -11,7 +11,7 @@ export const REPLAY_READ_MS = 2_000;
 /**
  * A replay and its progress, read each time it is shown, then again on each
  * activity message, at most every 2 s, while its calls still run. Nothing
- * publishes replays: rows move through activity (ADR-0021 §5). initial is
+ * publishes replays: rows move through activity (ADR-0024 §5). initial is
  * what the start answered, shown until the first read.
  */
 export function useReplay(id: string | undefined, initial?: Replay) {

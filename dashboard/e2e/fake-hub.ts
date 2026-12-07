@@ -61,7 +61,7 @@ export type Answer = "fixture" | "loading" | "error";
 export type ReplayAnswer =
   "fixture" | "loading" | { status: number; code: string; title: string };
 
-/** The replay endpoints (ADR-0021 §9), for the replay screenshots. */
+/** The replay endpoints (ADR-0024 §9), for the replay screenshots. */
 export interface ReplayState {
   /** GET /api/v1/rules/revisions/{n}; a revision left out is the active set. */
   revisions: Record<number, RuleSet>;

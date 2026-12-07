@@ -1,6 +1,6 @@
 # CLI: `koopla replay`, every state (BORG-410)
 
-`koopla replay` has no artboard. This spec is its target: the help row, the plan, skips, the confirmation, the wait, the result, each error and the JSON. It follows [`cli/OUTPUT.md`](../../cli/OUTPUT.md) and reuses the shapes of [`cli-rules.md`](cli-rules.md) (plan, confirm, "No", `E-NEEDS-ANSWER`, the audit line), so a person who has run `rules apply` already knows how it reads. [ADR-0021 §10](../../docs/adr/0021-replay-runs-selection-rule-versions-and-audit.md#10-koopla-replay) decides the flags, the session and the codes.
+`koopla replay` has no artboard. This spec is its target: the help row, the plan, skips, the confirmation, the wait, the result, each error and the JSON. It follows [`cli/OUTPUT.md`](../../cli/OUTPUT.md) and reuses the shapes of [`cli-rules.md`](cli-rules.md) (plan, confirm, "No", `E-NEEDS-ANSWER`, the audit line), so a person who has run `rules apply` already knows how it reads. [ADR-0024 §10](../../docs/adr/0024-replay-runs-selection-rule-versions-and-audit.md#10-koopla-replay) decides the flags, the session and the codes.
 
 Samples are pretty mode shown without ANSI. Styles are named by role: **bold** subject, _dim_ (bright black) detail, green commands, blue URLs. Every sample fits 80 columns, except where an id or a URL is printed whole (OUTPUT.md §8). Sample data is made up. `cli/src/commands/replay/copy.ts` holds every string here.
 
@@ -38,11 +38,11 @@ Line by line:
 
 - **No header,** as `rules apply`: the command names the job.
 - **The find line:** spinner `Finding failed calls`, then `✓ Found 3 failed calls on hub.local`, the count bold. Detail, dim: `from 3 events · oldest 2 hours ago`. "Oldest" is the oldest `receivedAt` in the plan, in `cli-rules.md` §2.3's relative words (`just now`, `4 minutes ago`, `3 hours ago`, `5 days ago`). `1 failed call`, `from 1 event`. When every call comes from one event, the detail is the event id: `from evt_01KC2D4F6H8J0K2M4N6P8Q0R2S`.
-- **The plan** is a section (OUTPUT.md §9.4), not the `+ ~ -` plan block: nothing is added or removed. Title `Replay on hub.local` bold, then `· with the rules as they ran` dim, or `· with the current rules, revision 9`. Then one item per target action, the name in default fg padded to the longest plus 4 (capped at 32), then the detail, dim: the count, the rule (`rule invoice-to-budget`, or `rules a, b` for several), and the distinct whys joined by `, ` (`app error, timeout`). For `not_retryable` and `attempts_exhausted` the why comes from the call's `last.outcome` (`ReplayItem.last`, added to ADR-0021 §9 in this PR), as the dashboard's lines do. Items are sorted by count, most first, then by name. **Every action is listed,** however many: this is what the person confirms. Calls are counted, not listed: up to 1,000 lines would bury the question. `--json` lists each call.
+- **The plan** is a section (OUTPUT.md §9.4), not the `+ ~ -` plan block: nothing is added or removed. Title `Replay on hub.local` bold, then `· with the rules as they ran` dim, or `· with the current rules, revision 9`. Then one item per target action, the name in default fg padded to the longest plus 4 (capped at 32), then the detail, dim: the count, the rule (`rule invoice-to-budget`, or `rules a, b` for several), and the distinct whys joined by `, ` (`app error, timeout`). For `not_retryable` and `attempts_exhausted` the why comes from the call's `last.outcome` (`ReplayItem.last`, added to ADR-0024 §9 in this PR), as the dashboard's lines do. Items are sorted by count, most first, then by name. **Every action is listed,** however many: this is what the person confirms. Calls are counted, not listed: up to 1,000 lines would bury the question. `--json` lists each call.
 - **With `--against current`,** an item whose calls ran under an older revision adds `· revision 8 → 9` after the rule (the `→` that reads "becomes", OUTPUT.md §1). An item whose rule now calls another action is listed under the new action, with `· was budget.append` after the count.
 - **The summary,** dim at indent 2: `3 to replay`, then `· 1 skipped` when §3 skipped some.
 - **The confirm:** `Replay 3 calls on hub.local? (y/N)`, default No, because it sends calls to apps (OUTPUT.md §7). `1 call`.
-- **The start line:** spinner `Starting the replay`, then `✓ Started replay rpl_…`, the id bold and whole, and `3 calls` dim. The hub selects again (ADR-0021 §5), so when its count differs from the plan the detail says so: `4 calls · 1 failed after the plan` or `2 calls · 1 was replayed by someone else`. Calls the start skipped as `changed` are the second case.
+- **The start line:** spinner `Starting the replay`, then `✓ Started replay rpl_…`, the id bold and whole, and `3 calls` dim. The hub selects again (ADR-0024 §5), so when its count differs from the plan the detail says so: `4 calls · 1 failed after the plan` or `2 calls · 1 was replayed by someone else`. Calls the start skipped as `changed` are the second case.
 - **The wait** (§4), then its result line.
 - **The audit line** is a closing hint, as `rules apply`'s: `Logged in the audit log as` dim, `the operator` bold, then `·` and the Audit page filtered to replays, blue. "The operator" until members exist (BORG-427), as in `cli-rules.md` §1.
 - **When the audit line is wider than the terminal,** it never breaks inside `Logged in the audit log as the operator`. The URL moves to its own line at indent 2, and the `·` is dropped:
@@ -65,13 +65,13 @@ Line by line:
 | `--since 2h`, `--until 30m`       | failed calls whose event arrived in that window            |
 | `--all`                           | every failed call on the hub                               |
 
-- Ids and filters combine with AND (ADR-0021 §4).
+- Ids and filters combine with AND (ADR-0024 §4).
 - **`--against`** is `original` by default. In the plan's title it reads `with the rules as they ran` or `with the current rules, revision 9`. Those are the words the dashboard uses too.
 - **`--since` and `--until`** take an RFC 3339 time (`2026-12-07T10:00:00Z`) or a duration back from now: a whole number and `m`, `h` or `d` (`30m`, `2h`, `3d`). Nothing else: no `1h30m`, no `w`.
 
 ## 3. Skips
 
-A call the hub can't replay is skipped, and the rest go ahead (ADR-0021 §3). Skips print after the find line and before the plan, so they're read before the question. One warning per code (OUTPUT.md §9.3: warnings of one kind share one fix line), then up to 5 event ids, dim at indent 4, then the fix in default fg at indent 4:
+A call the hub can't replay is skipped, and the rest go ahead (ADR-0024 §3). Skips print after the find line and before the plan, so they're read before the question. One warning per code (OUTPUT.md §9.3: warnings of one kind share one fix line), then up to 5 event ids, dim at indent 4, then the fix in default fg at indent 4:
 
 ```text
 ✓ Found 4 failed calls on hub.local  from 4 events · oldest 3 hours ago
@@ -93,7 +93,7 @@ A call the hub can't replay is skipped, and the rest go ahead (ADR-0021 §3). Sk
 | `rule_not_active`   | `{n} calls can't be replayed: rule {rule} isn't active any more`               | `Replay them with the rules as they ran:` and the same command without `--against current`                                             |
 | `rule_not_matching` | `{n} calls can't be replayed: rule {rule} no longer listens for {app}.{event}` | as `rule_not_active`                                                                                                                   |
 | `map_failed`        | `{n} calls can't be replayed: the current map of {rule} fails on their events` | the first call's first problem, `$.total: must be a number`, then `Fix the map and apply it, then replay again.`                       |
-| `changed`           | `{n} calls changed after the plan, so they weren't replayed`                   | `Someone may have replayed them first. Nothing more to do.` Printed after the start line, not before the plan (ADR-0021 §5)            |
+| `changed`           | `{n} calls changed after the plan, so they weren't replayed`                   | `Someone may have replayed them first. Nothing more to do.` Printed after the start line, not before the plan (ADR-0024 §5)            |
 
 - **The code** is `W-REPLAY-SKIPPED` for every skip, with `code` and `calls` in JSON's `warnings`. Catalogue summary: `Failed calls the replay takes can't be replayed with the rules it was asked for, or changed before it started.`
 - **One warning per code and rule.** Two rules no longer active are two warnings, so each names its rule.
@@ -103,7 +103,7 @@ A call the hub can't replay is skipped, and the rest go ahead (ADR-0021 §3). Sk
 
 ## 4. The wait
 
-After the start line, the CLI asks for the replay every 500 ms for up to 30 seconds (ADR-0021 §10). A spinner shows how far it has got, its label rewritten in place:
+After the start line, the CLI asks for the replay every 500 ms for up to 30 seconds (ADR-0024 §10). A spinner shows how far it has got, its label rewritten in place:
 
 ```text
 ⠹ Waiting for 3 calls  1 delivered · 2 sending
@@ -190,7 +190,7 @@ Docs koopla.dev/docs/cli/replay · add --json for machine-readable output
 ```
 
 - With ids: `· evt_01KC2D4F6H8J0K2M4N6P8Q0R2S has no failed calls`. With several ids, `· none of these 3 ids has a failed call`, and `--json`'s `missing` lists them.
-- **At the start** (`409 nothing_to_replay`, ADR-0021 §10 step 5): `✓ Nothing to replay · these calls stopped failing after the plan`. Someone else replayed them, or they were deleted.
+- **At the start** (`409 nothing_to_replay`, ADR-0024 §10 step 5): `✓ Nothing to replay · these calls stopped failing after the plan`. Someone else replayed them, or they were deleted.
 - Nothing is asked. Exit 0, as `rules apply`'s "No changes".
 
 ### 5.2 "No"
@@ -227,7 +227,7 @@ The confirm prints answered: `› Replay 3 calls on hub.local? (y/N) yes`.
 
 ## 6. Errors
 
-Every error has the layout of OUTPUT.md §5. Codes and exits are ADR-0021 §10's. `{command}` in a try is the command as the person ran it, shell-quoted.
+Every error has the layout of OUTPUT.md §5. Codes and exits are ADR-0024 §10's. `{command}` in a try is the command as the person ran it, shell-quoted.
 
 | Code                 | Headline                                                  | Why                                                                                                             | Try                                                                                                                                          |
 | -------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -292,7 +292,7 @@ Every error has the layout of OUTPUT.md §5. Codes and exits are ADR-0021 §10's
 
 ## 8. `--json`
 
-One object, as ADR-0021 §10 lists, snake_case:
+One object, as ADR-0024 §10 lists, snake_case:
 
 ```json
 {

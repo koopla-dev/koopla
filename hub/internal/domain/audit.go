@@ -56,7 +56,7 @@ const (
 	AuditTokenOperatorCreated AuditAction = "token.operator_created"
 	AuditSettingsChanged      AuditAction = "settings.changed"
 	// AuditReplayStarted is a replay that started. How it turns out is
-	// traffic, not a change, so it has no entry (ADR-0021 §6).
+	// traffic, not a change, so it has no entry (ADR-0024 §6).
 	AuditReplayStarted AuditAction = "replay.started"
 )
 

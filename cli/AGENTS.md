@@ -1,6 +1,6 @@
 # cli/: guide for coding agents
 
-`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help, `koopla init` ([ADR-0014](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md)), `koopla pair` ([ADR-0016](../docs/adr/0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md)), `koopla rules apply` and `rules rollback` ([ADR-0017](../docs/adr/0017-koopla-rules-apply-rollback-audit-and-last-ran.md)), `koopla audit verify`, which asks the hub to check its audit log's hash chain and names every broken entry ([ADR-0019 §5](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#5-verifying-get-apiv1auditverify-and-koopla-audit-verify)), and `koopla replay`, which plans a replay of failed calls, asks, starts it and waits for the result ([ADR-0021 §10](../docs/adr/0021-replay-runs-selection-rule-versions-and-audit.md#10-koopla-replay)).
+`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help, `koopla init` ([ADR-0014](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md)), `koopla pair` ([ADR-0016](../docs/adr/0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md)), `koopla rules apply` and `rules rollback` ([ADR-0017](../docs/adr/0017-koopla-rules-apply-rollback-audit-and-last-ran.md)), `koopla audit verify`, which asks the hub to check its audit log's hash chain and names every broken entry ([ADR-0019 §5](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#5-verifying-get-apiv1auditverify-and-koopla-audit-verify)), and `koopla replay`, which plans a replay of failed calls, asks, starts it and waits for the result ([ADR-0024 §10](../docs/adr/0024-replay-runs-selection-rule-versions-and-audit.md#10-koopla-replay)).
 
 ## Commands
 
@@ -30,7 +30,7 @@ src/kit/         the output kit; other folders import only kit/index.ts
 src/router/      defineCommand, routing, did-you-mean and generated help; the last argument may repeat, shown as [id...]
 src/commands/    one defineCommand per file or folder, listed in commands/index.ts
 src/manifest/    turns an app's code into koopla.json: finders, schemas, merge (ADR-0014 §1)
-src/hub/         the hub client: addresses, the probe, requests and the hub's problems as errors (ADR-0016 §1, ADR-0017 §1, ADR-0021 §10)
+src/hub/         the hub client: addresses, the probe, requests and the hub's problems as errors (ADR-0016 §1, ADR-0017 §1, ADR-0024 §10)
 src/rules/       the rules folder: reads, parses and checks rule files, locates problems, asks git, diffs rules (ADR-0017 §1)
 src/env-file.ts  reads .env.local, for pair and the operator's commands
 src/operator.ts  the hub and the operator token for the rules, audit and replay commands: operatorOf, its errors, W-PLAIN-HTTP (ADR-0017 §2)

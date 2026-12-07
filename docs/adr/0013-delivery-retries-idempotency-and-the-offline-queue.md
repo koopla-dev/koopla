@@ -376,7 +376,7 @@ ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]do
 
 **What BORG-410 can build on:** a replay could move a `failed` delivery back to `pending` with a fresh budget, keeping its call id and continuing its attempt numbers. The app's de-duplication would then still apply. BORG-410 decides.
 
-> [ADR-0021](0021-replay-runs-selection-rule-versions-and-audit.md) builds replay on this seam. A replay starts a new run of the delivery: `base` holds the attempts before it, and the budget, the backoff, the hold and the probe count from it. ADR-0021 §7 also starts expiry from the latest replay.
+> [ADR-0024](0024-replay-runs-selection-rule-versions-and-audit.md) builds replay on this seam. A replay starts a new run of the delivery: `base` holds the attempts before it, and the budget, the backoff, the hold and the probe count from it. ADR-0024 §7 also starts expiry from the latest replay.
 
 ### 10. Tests
 

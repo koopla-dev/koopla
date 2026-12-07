@@ -1,5 +1,5 @@
 // The replay decisions the Events page and the Overview stream share
-// (ADR-0021, BORG-405 spec §12): what a click replays, whether a rule
+// (ADR-0024, BORG-405 spec §12): what a click replays, whether a rule
 // changed since a call ran, which rules a replay runs with, and the words of
 // skips, plans and progress.
 import type {

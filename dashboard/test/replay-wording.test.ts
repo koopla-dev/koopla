@@ -1,4 +1,4 @@
-// The replay decisions and words (BORG-405 spec §12, ADR-0021): what a click
+// The replay decisions and words (BORG-405 spec §12, ADR-0024): what a click
 // replays, whether a rule changed, skips, plans and progress.
 import { describe, expect, it } from "vitest";
 import {

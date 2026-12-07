@@ -18,7 +18,7 @@ import (
 
 // The replays' end-to-end test runs the rule engine and core.Replays on
 // SQLite with the real adapter and an httptest invoicer that keeps one
-// invoice per call id (ADR-0021 §12). It is BORG-410's proof that a replay
+// invoice per call id (ADR-0024 §12). It is BORG-410's proof that a replay
 // of an action that already ran makes no second invoice.
 
 // invoiceBook is an invoicer whose create_invoice isn't idempotent in the

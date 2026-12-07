@@ -10,7 +10,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// TestGoldenReplays pins the replay routes and their problems (ADR-0021
+// TestGoldenReplays pins the replay routes and their problems (ADR-0024
 // §9), in order: each step changes what the next one reads.
 func TestGoldenReplays(t *testing.T) {
 	t.Parallel()

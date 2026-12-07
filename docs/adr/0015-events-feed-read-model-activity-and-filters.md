@@ -86,7 +86,7 @@ flowchart LR
 
 ### 2. One row per event, and its status
 
-> [ADR-0021 §2](0021-replay-runs-selection-rule-versions-and-audit.md#2-a-replay-starts-a-new-run-of-the-same-delivery) counts `retrying` and `pending` within a delivery's run, `attempts − base`, so a replayed delivery is `pending` again until its first attempt in the new run fails. `DeliverySummary` gains `replay`.
+> [ADR-0024 §2](0024-replay-runs-selection-rule-versions-and-audit.md#2-a-replay-starts-a-new-run-of-the-same-delivery) counts `retrying` and `pending` within a delivery's run, `attempts − base`, so a replayed delivery is `pending` again until its first attempt in the new run fails. `DeliverySummary` gains `replay`.
 
 **A row is an event with its deliveries.** The Events artboard lists events with their rule count. The Overview panels show one line per call, which is a row's deliveries laid out one per line. The other way round, rows per delivery, would lose "Matched 2 rules" and couldn't show an event that matched no rule or broke its contract.
 

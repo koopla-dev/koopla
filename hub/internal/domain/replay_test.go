@@ -130,7 +130,7 @@ func TestRerunCurrent(t *testing.T) {
 	}
 }
 
-// TestReplaySelectionTakes runs every row of ADR-0021 §4's table, per
+// TestReplaySelectionTakes runs every row of ADR-0024 §4's table, per
 // delivery: two deliveries of one row are taken apart.
 func TestReplaySelectionTakes(t *testing.T) {
 	t.Parallel()
@@ -235,7 +235,7 @@ func TestParseReplayRequest(t *testing.T) {
 	}
 }
 
-// TestRunCountsFromBase checks ADR-0021 §2's table: after a replay, the
+// TestRunCountsFromBase checks ADR-0024 §2's table: after a replay, the
 // budget, the backoff and the status count the run.
 func TestRunCountsFromBase(t *testing.T) {
 	t.Parallel()

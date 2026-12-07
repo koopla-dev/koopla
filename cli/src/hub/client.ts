@@ -50,7 +50,7 @@ export const TIMEOUTS = {
   rules: 30_000,
   /** GET /api/v1/audit/verify, which reads the whole log (ADR-0019 §5). */
   audit: 60_000,
-  /** POST /api/v1/replays/plan and POST /api/v1/replays (ADR-0021 §10). */
+  /** POST /api/v1/replays/plan and POST /api/v1/replays (ADR-0024 §10). */
   replay: 30_000,
 } as const;
 
@@ -264,7 +264,7 @@ export class HubClient {
   }
 
   /**
-   * POST /api/v1/replays/plan: what a replay would take (ADR-0021 §9). Fails
+   * POST /api/v1/replays/plan: what a replay would take (ADR-0024 §9). Fails
    * with ReplayRefusedError or TokenRefusedError for the problems a command
    * words itself, and HubError for any other.
    */

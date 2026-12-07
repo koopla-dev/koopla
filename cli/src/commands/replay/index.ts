@@ -1,4 +1,4 @@
-// koopla replay: runs failed calls again (ADR-0021 §10, spec cli-replay). It
+// koopla replay: runs failed calls again (ADR-0024 §10, spec cli-replay). It
 // follows rules apply's session: find the hub and the token, plan, show the
 // plan, ask, start, then wait for the result. Nothing is replayed before
 // the yes.

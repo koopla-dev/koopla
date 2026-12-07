@@ -1,5 +1,5 @@
 // koopla replay's arguments and flags → the ReplayRequest it sends
-// (ADR-0021 §4, §10, spec cli-replay §2 and §6). Pure: the clock and the
+// (ADR-0024 §4, §10, spec cli-replay §2 and §6). Pure: the clock and the
 // time zone are passed in.
 import type {
   ReplayAgainst,
@@ -9,7 +9,7 @@ import type {
 import { localTime } from "../audit/copy.js";
 import { ReplayArgumentError } from "./errors.js";
 
-/** The most ids one replay takes (ADR-0021 §4). */
+/** The most ids one replay takes (ADR-0024 §4). */
 export const MAX_IDS = 100;
 
 const ID =

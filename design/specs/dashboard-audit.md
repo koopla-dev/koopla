@@ -229,7 +229,7 @@ An unknown `cause` leaves the line out.
 
 ### 3.14 `replay.started` (BORG-410)
 
-Written when a replay starts ([ADR-0021 §6](../../docs/adr/0021-replay-runs-selection-rule-versions-and-audit.md#6-the-audit-entry)). How it turned out isn't a change, so it has no entry of its own: the `result` line reads it from `GET /api/v1/replays/{id}` when Details opens.
+Written when a replay starts ([ADR-0024 §6](../../docs/adr/0024-replay-runs-selection-rule-versions-and-audit.md#6-the-audit-entry)). How it turned out isn't a change, so it has no entry of its own: the `result` line reads it from `GET /api/v1/replays/{id}` when Details opens.
 
 **Sentence,** from `count` and `actions`:
 

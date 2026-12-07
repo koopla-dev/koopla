@@ -651,7 +651,7 @@
           ]
         },
         "replay": {
-          "description": "The delivery's latest replay, or null when it was never replayed (ADR-0021 §9).",
+          "description": "The delivery's latest replay, or null when it was never replayed (ADR-0024 §9).",
           "oneOf": [
             {
               "$ref": "#/$defs/DeliveryReplay"

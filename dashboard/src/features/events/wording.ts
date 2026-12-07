@@ -42,7 +42,7 @@ export type DeliveryPhase =
 
 /**
  * The attempts of a delivery's current run: all of them before a replay,
- * and those since its latest replay after one (ADR-0021 §2, spec §12.1).
+ * and those since its latest replay after one (ADR-0024 §2, spec §12.1).
  */
 export function runAttempts(d: DeliverySummary): number {
   return d.attempts - (d.replay?.base ?? 0);

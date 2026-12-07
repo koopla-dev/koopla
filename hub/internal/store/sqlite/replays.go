@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Replays (ADR-0021 §8, migrations/0013_replays.sql): the replays table,
+// Replays (ADR-0024 §8, migrations/0014_replays.sql): the replays table,
 // and the move that starts a delivery's new run.
 
 // replayRow is a delivery's replay columns: its id, and the replay's at,

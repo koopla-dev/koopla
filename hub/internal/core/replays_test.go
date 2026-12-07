@@ -11,7 +11,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The replays' tests (ADR-0021 §12) run on SQLite with a fake clock and a
+// The replays' tests (ADR-0024 §12) run on SQLite with a fake clock and a
 // fake caller, as the dispatcher's do.
 
 // bigOrdersRule's map fails at runtime on orderPaid's total of 129.9, so

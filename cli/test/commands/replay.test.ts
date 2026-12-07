@@ -1,5 +1,5 @@
 // koopla replay in every state of spec cli-replay §10, each in pretty,
-// no-color and json (ADR-0006 §9, ADR-0021 §10). The Designer reviews the
+// no-color and json (ADR-0006 §9, ADR-0024 §10). The Designer reviews the
 // pretty snapshots against the spec's samples.
 import type { RuleSet } from "@koopla/spec/types";
 import { afterAll, describe, expect, it } from "vitest";

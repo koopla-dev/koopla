@@ -246,7 +246,7 @@ describe("the quickstart", () => {
 
   it("8. (koopla replay) a call failed by a stopped invoicer succeeds on replay", async () => {
     // With the example's 5 attempts, a stopped app's call is held until it
-    // comes back and never fails (ADR-0021 §12). The rule with 1 goes in the
+    // comes back and never fails (ADR-0024 §12). The rule with 1 goes in the
     // run's folder, so examples/rules/ doesn't change.
     const rules = join(run.dir, "rules");
     await mkdir(rules);

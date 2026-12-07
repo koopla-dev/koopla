@@ -344,7 +344,7 @@ export function boardAudit(now: number): AuditFixture & { contract: string } {
 /** The board's replay: its 3 calls to budget.add_row failed again. */
 export const BOARD_REPLAY = "rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S";
 
-/** A replay.started detail (ADR-0021 §6). */
+/** A replay.started detail (ADR-0024 §6). */
 function replayDetail(
   replay: string,
   actions: Record<string, number>,

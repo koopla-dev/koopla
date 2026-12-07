@@ -1,4 +1,4 @@
-// A scripted hub for koopla replay's tests (ADR-0021 §10): the plan, the
+// A scripted hub for koopla replay's tests (ADR-0024 §10): the plan, the
 // start and each read of the replay, on a clock that sleep moves. Its
 // bodies are checked against hub-api.schema.json by scriptedHub, and so are
 // the requests the command sends.

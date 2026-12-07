@@ -126,7 +126,7 @@ func (h *feedHub) statusCases(t *testing.T) {
 	h.event(t, "invoicer", "invoice.created", false, del("budget-row", domain.DeliveryDelivered, 1))
 	h.event(t, "invoicer", "invoice.created", false, del("budget-row", domain.DeliveryDelivered, 1))
 	h.event(t, "budget", "row.added", false)
-	// Replayed: the run is attempts − base (ADR-0021 §2).
+	// Replayed: the run is attempts − base (ADR-0024 §2).
 	h.event(t, "shop", paid, false, rerun(del("invoice-on-order", domain.DeliveryPending, 3)))
 	h.event(t, "shop", paid, false, rerun(del("invoice-on-order", domain.DeliveryPending, 4)))
 	h.event(t, "shop", paid, false, rerun(del("invoice-on-order", domain.DeliverySending, 4)))

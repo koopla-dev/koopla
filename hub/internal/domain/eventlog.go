@@ -65,7 +65,7 @@ func StatusOf(valid bool, ds []Delivery) EventStatus {
 }
 
 // deliveryStatus is what one delivery makes its event, on its own. It
-// counts the run, so a replay starts pending (ADR-0021 §2).
+// counts the run, so a replay starts pending (ADR-0024 §2).
 func deliveryStatus(d Delivery) EventStatus {
 	switch d.State {
 	case DeliveryFailed:

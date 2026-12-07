@@ -1,4 +1,4 @@
-# ADR-0021: Replaying failed calls: the run, the selection, rule versions and the audit entry
+# ADR-0024: Replaying failed calls: the run, the selection, rule versions and the audit entry
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
@@ -43,7 +43,7 @@ It is done when a call that failed because `examples/invoicer` was stopped succe
 | `spec`                           | the replay bodies in `hub-api.schema.json` and `DeliverySummary.replay` (§9); README §7 "Retries" and §8; the description of `meta.attempt` in `call.schema.json`                    |
 | `hub/internal/domain`            | `Delivery.Replay` and `Delivery.Base`, with `Run()`; `NextState`, `StatusOf` and the hold read the run (§2); `ReplaySelection`, `Against`, `ReplaySkip`, `Rerun` and the audit entry |
 | `hub/internal/core`              | `Replays`: `Plan`, `Start` and `Read` (§5)                                                                                                                                           |
-| `hub/internal/store/sqlite`      | migration `0013_replays.sql` (§8): the `replays` table, two columns, two rebuilt indexes; expiry and retention from the replay (§7)                                                  |
+| `hub/internal/store/sqlite`      | migration `0014_replays.sql` (§8): the `replays` table, two columns, two rebuilt indexes; expiry and retention from the replay (§7)                                                  |
 | `hub/internal/transport/httpapi` | three routes (§9)                                                                                                                                                                    |
 | `cli`                            | `koopla replay` (§10)                                                                                                                                                                |
 | `dashboard`                      | Replay on the Events page and the Overview stream, `replay.started` on the Audit page (§11)                                                                                          |
@@ -188,7 +188,7 @@ Apps learn this in the spec (§9): a hub may send an id again as long as it keep
 
 ### 8. Storage
 
-`migrations/0013_replays.sql`, after `0012_rule_pauses_and_pins.sql` (ADR-0022):
+`migrations/0014_replays.sql`, after `0012_rule_pauses_and_pins.sql` (ADR-0022) and `0013_ci_tokens.sql` (ADR-0021, `koopla test`):
 
 ```sql
 CREATE TABLE replays (

@@ -13,7 +13,7 @@ import (
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
-// Replays (ADR-0021): a person runs failed calls again once they have fixed
+// Replays (ADR-0024): a person runs failed calls again once they have fixed
 // the cause. A replay moves a failed delivery back to pending as a new run
 // of the same call, with the same id.
 
@@ -28,7 +28,7 @@ func NewReplayID(at time.Time, random [ReplayRandomBytes]byte) ReplayID {
 	return ReplayID("rpl_" + ulid(at, random))
 }
 
-// The bounds of a replay (ADR-0021 §4).
+// The bounds of a replay (ADR-0024 §4).
 const (
 	// MaxReplayCalls is the most failed calls one replay takes. A selection
 	// that takes more is refused, so a person can check what runs first.
@@ -37,7 +37,7 @@ const (
 	MaxReplayIDs = 100
 )
 
-// Against says which rules a replay runs a delivery with (ADR-0021 §3).
+// Against says which rules a replay runs a delivery with (ADR-0024 §3).
 type Against string
 
 // The rules a replay runs with.
@@ -59,7 +59,7 @@ type DeliveryReplay struct {
 }
 
 // ReplaySelection says which failed deliveries a replay takes. Its parts
-// combine with AND, and a zero part takes everything (ADR-0021 §4).
+// combine with AND, and a zero part takes everything (ADR-0024 §4).
 type ReplaySelection struct {
 	// IDs are event or call ids: a delivery is taken when its event's id or
 	// its own call id is one of them.
@@ -218,7 +218,7 @@ func ParseReplayRequest(doc []byte) (ReplayRequest, error) {
 }
 
 // ReplaySkipCode says why a failed delivery can't be replayed. The list is
-// closed (ADR-0021 §3).
+// closed (ADR-0024 §3).
 type ReplaySkipCode string
 
 // The reasons a delivery is skipped.
@@ -251,7 +251,7 @@ type ReplayRule struct {
 }
 
 // Rerun returns delivery d of event e as a replay starts it, or why it is
-// skipped (ADR-0021 §2, §3). The delivery keeps its call id, its attempts
+// skipped (ADR-0024 §2, §3). The delivery keeps its call id, its attempts
 // become its Base, and it is pending, due at the replay's time. Against
 // current, active is the rule it runs, mapped again on e's payload; against
 // original it is ignored. Any error means the hub failed.

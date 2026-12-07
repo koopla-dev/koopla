@@ -1,4 +1,4 @@
-// Builders for replays (ADR-0021 §9) and rule sets, for the replay tests.
+// Builders for replays (ADR-0024 §9) and rule sets, for the replay tests.
 import type {
   ActiveRule,
   DeliveryReplay,

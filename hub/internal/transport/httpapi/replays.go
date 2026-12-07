@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Replays (ADR-0021 §9): a plan and a start, as rules have, and a read of
+// Replays (ADR-0024 §9): a plan and a start, as rules have, and a read of
 // a replay's progress.
 
 func (a *api) planReplay(w http.ResponseWriter, r *http.Request, who domain.Principal) {
@@ -210,7 +210,7 @@ func replay(r domain.Replay) (replayBody, error) {
 	return out, nil
 }
 
-// replayProblem maps the errors of replays (ADR-0021 §9).
+// replayProblem maps the errors of replays (ADR-0024 §9).
 func replayProblem(err error) (problem, bool) {
 	var (
 		invalid  *domain.InvalidReplayError

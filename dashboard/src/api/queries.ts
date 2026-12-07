@@ -64,7 +64,7 @@ export const queryKeys = {
    * outside the rules topic and is never refetched (ADR-0017 §4).
    */
   ruleRevision: (revision: number) => ["rule-revisions", revision] as const,
-  /** A replay and how its calls stand now (ADR-0021 §9, §11). */
+  /** A replay and how its calls stand now (ADR-0024 §9, §11). */
   replay: (id: string) => ["replays", id] as const,
 } as const;
 
@@ -158,7 +158,7 @@ export function startReplay(request: ReplayRequest): Promise<ReplayStarted> {
 
 /**
  * A replay and its progress. Nothing publishes replays: the page reads it
- * again as activity arrives (ADR-0021 §5).
+ * again as activity arrives (ADR-0024 §5).
  */
 export const replayQuery = (id: string) =>
   queryOptions({

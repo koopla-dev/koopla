@@ -74,7 +74,7 @@ export type DeliverySummary = {
    */
   last: AttemptSummary | null;
   /**
-   * The delivery's latest replay, or null when it was never replayed (ADR-0021 §9).
+   * The delivery's latest replay, or null when it was never replayed (ADR-0024 §9).
    */
   replay: DeliveryReplay | null;
 };
@@ -135,7 +135,7 @@ export type DeliveryDetail = {
    */
   last: AttemptSummary | null;
   /**
-   * The delivery's latest replay, or null when it was never replayed (ADR-0021 §9).
+   * The delivery's latest replay, or null when it was never replayed (ADR-0024 §9).
    */
   replay: DeliveryReplay | null;
   /**

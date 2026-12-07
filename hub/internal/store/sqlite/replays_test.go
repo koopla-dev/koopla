@@ -110,7 +110,7 @@ func TestReplayDelivery(t *testing.T) {
 
 // TestReplayRunsAsProbe: an unreachable app's held retries stay held, and
 // a replayed delivery is the first attempt of a run, so it goes out as the
-// app's one probe (ADR-0021 §2).
+// app's one probe (ADR-0024 §2).
 func TestReplayRunsAsProbe(t *testing.T) {
 	t.Parallel()
 	h := newDeliveriesHub(t)
@@ -315,13 +315,13 @@ func TestReplayProgress(t *testing.T) {
 	}
 }
 
-// TestMigrateFrom0012: a delivery made before replays has base 0 and no
+// TestMigrateFrom0013: a delivery made before replays has base 0 and no
 // replay, and can be replayed.
-func TestMigrateFrom0012(t *testing.T) {
+func TestMigrateFrom0013(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "hub.db")
-	if err := sqlite.MigrateForTest(ctx, path, 12); err != nil {
+	if err := sqlite.MigrateForTest(ctx, path, 13); err != nil {
 		t.Fatal(err)
 	}
 	const id = "evt_01M95W1M3YKGZ538QGFD6HHSN1"

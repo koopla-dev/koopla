@@ -1,4 +1,4 @@
--- Replaying failed calls (ADR-0021 §8).
+-- Replaying failed calls (ADR-0024 §8).
 --
 -- A replay moves failed deliveries back to pending as a new run of the same
 -- call: the call id stays, attempts keep counting, and base is the attempts

@@ -140,7 +140,7 @@ func (r readTx) Rule(ctx context.Context, revision int, id domain.RuleID) (domai
 //   - every due delivery of a reachable app, through deliveries_due
 //   - for each unreachable app with no attempt in flight, the first
 //     attempt of a run due earliest, through deliveries_first: its probe.
-//     A replay starts a run, so it goes out as a probe (ADR-0021 §2)
+//     A replay starts a run, so it goes out as a probe (ADR-0024 §2)
 //
 // CROSS JOIN keeps apps as the outer loop (ADR-0013 §9).
 const dueQuery = `
@@ -323,7 +323,7 @@ func (w writeTx) SetDelivery(ctx context.Context, call domain.CallID, attempt in
 func (w writeTx) ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.Delivery, error) {
 	// The subquery walks events_by_received, and the primary key finds each
 	// event's deliveries. A replayed delivery counts from its latest replay
-	// when that is later (ADR-0021 §7).
+	// when that is later (ADR-0024 §7).
 	rows, err := w.tx.QueryContext(ctx,
 		`UPDATE deliveries SET state = 'failed', reason = 'expired', due_at = NULL, changes = changes + 1
 		 WHERE call IN (
@@ -355,7 +355,7 @@ func changed(res sql.Result) (bool, error) {
 func (w writeTx) DeleteEvents(ctx context.Context, receivedBefore time.Time, limit int) error {
 	// The subquery walks events_by_received; ON DELETE CASCADE takes the
 	// deliveries. An event with a delivery replayed since is kept 7 days
-	// after that replay (ADR-0021 §7).
+	// after that replay (ADR-0024 §7).
 	_, err := w.tx.ExecContext(ctx,
 		`DELETE FROM events WHERE id IN (
 		   SELECT id FROM events
