@@ -419,7 +419,7 @@ describe("result blocks", () => {
         ui.next([
           {
             label: "Run a hub",
-            command: t.command("docker run -p 7400:7400 koopla/hub"),
+            command: t.command("docker run -p 127.0.0.1:7400:7400 koopla/hub"),
           },
           { label: "Pair this app", command: t.koopla("pair") },
           { label: "Watch it live", command: t.koopla("dev") },

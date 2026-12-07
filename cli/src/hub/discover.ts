@@ -94,7 +94,7 @@ export function unreachableContext(
         tries: [
           {
             label: "start one",
-            command: t.command("docker run -p 7400:7400 koopla/hub"),
+            command: t.command("docker run -p 127.0.0.1:7400:7400 koopla/hub"),
           },
           {
             label: "or use another hub",
@@ -123,7 +123,7 @@ export function unreachableContext(
               {
                 label: "start one",
                 command: t.command(
-                  `docker run -p ${portOf(hub)}:7400 koopla/hub`,
+                  `docker run -p 127.0.0.1:${portOf(hub)}:7400 koopla/hub`,
                 ),
               },
             ]

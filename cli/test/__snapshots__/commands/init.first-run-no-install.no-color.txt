@@ -19,7 +19,7 @@ ok    wrote AGENTS.md         tells your coding tool to keep the manifest curren
   Your code doesn't serve these yet. AGENTS.md tells your coding tool how.
 
 next  1  Add the SDK       pnpm add @koopla/sdk
-next  2  Run a hub         docker run -p 7400:7400 koopla/hub
+next  2  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
 next  3  Pair this app     npx koopla pair
 
 Docs koopla.dev/docs/quickstart, add --json for machine-readable output

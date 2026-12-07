@@ -216,8 +216,8 @@ describe("the probe", () => {
   });
 
   it.each([
-    ["http://localhost:7500", "docker run -p 7500:7400 koopla/hub"],
-    ["http://localhost", "docker run -p 80:7400 koopla/hub"],
+    ["http://localhost:7500", "docker run -p 127.0.0.1:7500:7400 koopla/hub"],
+    ["http://localhost", "docker run -p 127.0.0.1:80:7400 koopla/hub"],
   ])(
     "nothing at %s given by --hub: start one on its port",
     async (hub, command) => {

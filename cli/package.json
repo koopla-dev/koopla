@@ -1,5 +1,5 @@
 {
-  "name": "@koopla/cli",
+  "name": "koopla",
   "version": "0.0.0",
   "description": "The koopla command-line tool.",
   "private": true,

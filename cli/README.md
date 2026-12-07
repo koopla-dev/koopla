@@ -1,9 +1,9 @@
-# @koopla/cli
+# koopla
 
 `koopla`, the command line for [Koopla](https://koopla.dev): describe an app in `koopla.json`, pair it with a hub, apply rules from git, and test contracts before you deploy.
 
 ```sh
-npx @koopla/cli --help
+npx koopla --help
 ```
 
 | Command                 | What it does                                     |
@@ -58,7 +58,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: npx --yes @koopla/cli test --format github
+      - run: npx --yes koopla test --format github
         env:
           KOOPLA_HUB: ${{ vars.KOOPLA_HUB }}
           KOOPLA_TOKEN: ${{ secrets.KOOPLA_CI_TOKEN }}

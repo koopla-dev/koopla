@@ -3,7 +3,7 @@
 --- stderr
 error Can't reach a hub at http://localhost:7400
       why: Nothing is listening on port 7400.
-      try: start one: docker run -p 7400:7400 koopla/hub
+      try: start one: docker run -p 127.0.0.1:7400:7400 koopla/hub
       try: or use another hub: npx koopla test --hub https://hub.acme.internal
       code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
 

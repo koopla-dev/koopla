@@ -40,7 +40,7 @@ describe("cli/README.md: contract tests in CI", () => {
   });
 
   it("installs the app's dependencies once, then runs koopla test --format github (ADR-0021 §11.7)", () => {
-    expect(test?.run).toBe("npx --yes @koopla/cli test --format github");
+    expect(test?.run).toBe("npx --yes koopla test --format github");
     const runs = steps.filter((step) => step.run !== undefined);
     expect(runs).toHaveLength(2);
     expect(runs[0]?.run).toMatch(/^(npm ci|pnpm install|yarn install)\b/u);

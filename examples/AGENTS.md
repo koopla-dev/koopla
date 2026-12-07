@@ -26,7 +26,7 @@ make check                               # before you push
 ## Adding an example
 
 - Create `examples/<name>/` as a workspace package named `@koopla-examples/<name>`: `"private": true`, `"license": "MIT"`, `"type": "module"`, and a `test` script so `make test` runs it. `pnpm-workspace.yaml` already includes `examples/*`.
-- Depend on `@koopla/sdk` and, as a dev dependency, `@koopla/cli`, both `workspace:*`, so `pnpm koopla` works in its folder. Pin the versions other packages already use, so the lockfile gains no second copy.
+- Depend on `@koopla/sdk` and, as a dev dependency, `koopla` (the CLI), both `workspace:*`, so `pnpm koopla` works in its folder. Pin the versions other packages already use, so the lockfile gains no second copy.
 - Add its `tsconfig.json` to the references in the root `tsconfig.json`, so `tsc -b` and `make lint` check it.
 - Write its `koopla.json` with `pnpm koopla init`, commit it, and list `.env.local` in its own `.gitignore`.
 - Give it an `AGENTS.md` with its commands, and a `CLAUDE.md` that holds only `@AGENTS.md`.

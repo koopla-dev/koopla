@@ -1,5 +1,5 @@
 {
-  "name": "koopla",
+  "name": "koopla-monorepo",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",

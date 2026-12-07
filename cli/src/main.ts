@@ -21,7 +21,7 @@ function packageVersion(): string {
   ) {
     return pkg.version;
   }
-  throw new Error("@koopla/cli: package.json has no version");
+  throw new Error("koopla: package.json has no version");
 }
 
 /** A stream that stops writing quietly once its reader has gone (EPIPE). */

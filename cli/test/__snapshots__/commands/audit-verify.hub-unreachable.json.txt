@@ -7,7 +7,7 @@
     "try": [
       {
         "label": "start one",
-        "command": "docker run -p 7400:7400 koopla/hub"
+        "command": "docker run -p 127.0.0.1:7400:7400 koopla/hub"
       },
       {
         "label": "or use another hub",
