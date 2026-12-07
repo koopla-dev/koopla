@@ -487,65 +487,16 @@ export class FakeHub {
 
   /** Moves a replayed call's run on, as the hub's delivery would. */
   settle(call: string, how: Settle): void {
-    const startedAt = new Date().toISOString();
-    const attempt = (d: DeliverySummary): CallAttempt => ({
-      attempt: d.attempts,
-      startedAt,
-      durationMs: how === "delivered" ? 64 : how === "failed" ? 38 : 0,
-      outcome:
-        how === "delivered"
-          ? "ok"
-          : how === "failed"
-            ? "output_invalid"
-            : "unreachable",
-      ...(how === "delivered" && {
-        httpStatus: 200,
-        version: "3.1.1",
-        response: { jsonrpc: "2.0", id: call, result: { row: 41 } },
-      }),
-      ...(how === "failed" && {
-        httpStatus: 200,
-        version: "3.1.0",
-        problems: [
-          {
-            code: "type",
-            at: "/result/row",
-            message: "row must be an integer",
-          },
-        ],
-      }),
-      ...(how === "retrying" && {
-        detail: "dial tcp 10.0.4.7:443: connect: connection refused",
-      }),
-    });
+    const at = new Date().toISOString();
+    let added: CallAttempt[] = [];
     this.change(
       new Set([call]),
       (d) => {
-        const base = d.replay?.base ?? 0;
-        const attempts = Math.max(d.attempts, base) + 1;
-        const next: DeliverySummary = { ...d, attempts };
-        delete next.reason;
-        delete next.dueAt;
-        const a = attempt(next);
-        const last = {
-          attempt: a.attempt,
-          outcome: a.outcome,
-          startedAt: a.startedAt,
-          durationMs: a.durationMs,
-        };
-        if (how === "sending")
-          return { ...next, state: "sending", attempts: base + 1 };
-        if (how === "retrying")
-          return {
-            ...next,
-            state: "pending",
-            dueAt: new Date(Date.now() + 30_000).toISOString(),
-            last,
-          };
-        if (how === "delivered") return { ...next, state: "delivered", last };
-        return { ...next, state: "failed", reason: "not_retryable", last };
+        const settled = settleDelivery(d, how, at);
+        added = settled.added;
+        return settled.delivery;
       },
-      (d) => (how === "sending" ? [] : [attempt(d)]),
+      () => added,
     );
     this.recount();
   }
@@ -652,6 +603,84 @@ export class FakeHub {
     });
     res.end(readFileSync(served));
   }
+}
+
+/**
+ * A replayed call's delivery moved on by settle(), with the attempt it
+ * records (none while sending). Sending starts the run's next attempt, and
+ * the outcome that follows ends that same attempt; an outcome with no
+ * sending before it is a whole attempt of its own.
+ */
+export function settleDelivery(
+  d: DeliverySummary,
+  how: Settle,
+  at: string,
+): { delivery: DeliverySummary; added: CallAttempt[] } {
+  const base = d.replay?.base ?? 0;
+  const attempts =
+    d.state === "sending" ? d.attempts : Math.max(d.attempts, base) + 1;
+  const next: DeliverySummary = { ...d, attempts };
+  delete next.reason;
+  delete next.dueAt;
+  if (how === "sending")
+    return { delivery: { ...next, state: "sending" }, added: [] };
+  const a = attemptOf(next, how, at);
+  const last = {
+    attempt: a.attempt,
+    outcome: a.outcome,
+    startedAt: a.startedAt,
+    durationMs: a.durationMs,
+  };
+  const delivery: DeliverySummary =
+    how === "retrying"
+      ? {
+          ...next,
+          state: "pending",
+          dueAt: new Date(Date.parse(at) + 30_000).toISOString(),
+          last,
+        }
+      : how === "delivered"
+        ? { ...next, state: "delivered", last }
+        : { ...next, state: "failed", reason: "not_retryable", last };
+  return { delivery, added: [a] };
+}
+
+/** The attempt an outcome records, numbered as the delivery's newest. */
+function attemptOf(
+  d: DeliverySummary,
+  how: Exclude<Settle, "sending">,
+  startedAt: string,
+): CallAttempt {
+  return {
+    attempt: d.attempts,
+    startedAt,
+    durationMs: how === "delivered" ? 64 : how === "failed" ? 38 : 0,
+    outcome:
+      how === "delivered"
+        ? "ok"
+        : how === "failed"
+          ? "output_invalid"
+          : "unreachable",
+    ...(how === "delivered" && {
+      httpStatus: 200,
+      version: "3.1.1",
+      response: { jsonrpc: "2.0", id: d.call, result: { row: 41 } },
+    }),
+    ...(how === "failed" && {
+      httpStatus: 200,
+      version: "3.1.0",
+      problems: [
+        {
+          code: "type",
+          at: "/result/row",
+          message: "row must be an integer",
+        },
+      ],
+    }),
+    ...(how === "retrying" && {
+      detail: "dial tcp 10.0.4.7:443: connect: connection refused",
+    }),
+  };
 }
 
 /** An event's status from its deliveries (ADR-0015 §2). */

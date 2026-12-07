@@ -1588,8 +1588,15 @@ async function replayShots(
     .first()
     .waitFor();
   await snap("retrying");
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  fake.settle(call, "sending");
+  await page.getByText("sending · attempt 1 of 5").waitFor();
   fake.settle(call, "delivered");
   await page.getByText("Replayed by you", { exact: true }).waitFor();
+  await page.getByText("✓ 200 OK in 64 ms", { exact: true }).waitFor();
   await snap("delivered");
   fresh();
   await open();
