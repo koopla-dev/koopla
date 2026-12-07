@@ -490,14 +490,14 @@ A section, after everything the contract prints (the part lines, "Rules this wou
 
 ```text
   What koopla init would change
-  + row.archived    event · src/events.ts:18
+  + row.archived    event · app.event · src/events.ts:18
   ~ add_row         input adds note · input.amount is now string, was number
   ~ Category        schema · adds icon
 ```
 
 - **The title** is the kit's section title, bold at indent 2, as `Rules this would break` is.
 - **The items are `koopla init`'s plan items, word for word** (`specs/cli-init.md` §6.1, `commands/shared/plan.ts`): the same markers and colours (`+` green, `~` yellow, `-` red), the same order (added, changed, removed; in each, actions, events, then schemas), the same name column and the same details, at most two then `+3 more`. A person who runs `koopla init` next sees these lines again in its plan.
-- **What can appear,** given `--yes` (ADR-0021 §11.1): `~` for an action, event or schema whose shape changed; `+` for an action or event declared with the SDK that `koopla.json` lacks, with its origin (`event · src/events.ts:18`); `-` for a schema nothing uses now (`schema · nothing uses it now`). No `- … not chosen` or `no code found` line: `--yes` never removes an action or event.
+- **What can appear,** given `--yes` (ADR-0021 §11.1): `~` for an action, event or schema whose shape changed; `+` for an action or event declared with the SDK that `koopla.json` lacks, with init's origin (`event · app.event · src/events.ts:18`, as `specs/cli-init.md` §1 labels a declaration); `-` for a schema nothing uses now (`schema · nothing uses it now`). No `- … not chosen` or `no code found` line: `--yes` never removes an action or event.
 - **No plan summary** (`2 to change · 6 unchanged`): the step line has the count, and this isn't a plan anyone confirms.
 - **No cap.** Every change prints, as in init's plan: a reader acts on each.
 
@@ -518,11 +518,12 @@ Right after the section, one blank line between, in the kit's two-line warning s
   ```json
   {
     "code": "W-MANIFEST-DRIFT",
-    "message": "This checked koopla.json, which is behind the code: koopla init would make 2 changes. Update it with koopla init, then run koopla test again."
+    "message": "This checked koopla.json, which is behind the code. Update it with koopla init, then run koopla test again.",
+    "changes": 2
   }
   ```
 
-  `1 change`. `next` gains `koopla init` (ADR-0021 §11.6).
+  The message is the line and its fix, as the kit builds every warning's, so it carries no count. `changes` counts `drift.changes`. `next` gains `koopla init` (ADR-0021 §11.6).
 
 - **Catalogue summary:** `koopla.json is behind the code, so koopla test checked an older contract than the one the app serves.`
 
@@ -539,7 +540,7 @@ An aside at indent 2 (OUTPUT.md §9.3), in the code step's place under the contr
 
 - **Styles:** `Didn't compare with the code` default fg, the reason dim. `not_installed`'s reason is an instruction, so it is default fg, not dim: nothing someone needs in order to act is only dim (OUTPUT.md §2). It names no command, since `drift` doesn't carry the package manager and `npm ci`, `pnpm install` and `yarn install` are all right (ADR-0021 §11.7).
 - **No symbol.** It isn't done (`✓`), and it isn't a warning (`!`): a run without the install step is a choice the README offers for a faster job, and a hand-written manifest has no code to compare. It is a fact about this run, so it is an aside. It stays one line every run, so a log always says whether the code was compared.
-- **`scan_failed`'s message** is the error's, cleaned as untrusted text (OUTPUT.md §8). It is a detail, so a long one drops to `…` at the line's width in pretty. Plain and `--json` (`drift.message`) keep it whole.
+- **`scan_failed`'s message** is the error's, cleaned as untrusted text (OUTPUT.md §8). It is never dropped: it's the one clue for a bug report. A long one wraps under the aside, at its indent, as advice does (OUTPUT.md §8). `--json` keeps it in `drift.message`.
 - **Plain:** the same words at indent 2, as init's `  Dry run, nothing written`.
 
 ### 10.5 The summary doesn't mention drift
@@ -568,7 +569,7 @@ $ npx koopla test
   ✓ sync_row    output  matches
 
   What koopla init would change
-  + row.archived    event · src/events.ts:18
+  + row.archived    event · app.event · src/events.ts:18
   ~ add_row         input adds note · input.amount is now string, was number
 
 ! This checked koopla.json, which is behind the code
@@ -619,7 +620,7 @@ ok    Compared with the code  koopla.json is behind, 2 changes
 …
 
 What koopla init would change
-add   row.archived    event, src/events.ts:18
+add   row.archived    event, app.event, src/events.ts:18
 edit  add_row         input adds note, input.amount is now string, was number
 
 warn  This checked koopla.json, which is behind the code
