@@ -1,0 +1,62 @@
+/* Markdown output: the elements Markdown writes without classes, styled with
+ * token utilities only. Docs pages are .prose (spec §1.3), the spec page adds
+ * .prose-spec (spec §4.3). Components the renderer draws itself (code blocks,
+ * callouts, steps, cards, events, tables) carry their own classes, so the
+ * rules that could reach into them match only elements without a class. */
+
+@utility prose {
+  & > p,
+  & li > p:not([class]) {
+    @apply text-16 leading-170 text-text-muted;
+    overflow-wrap: anywhere;
+  }
+  & > * + p {
+    @apply mt-14;
+  }
+  & > :is(h2, h3) + p {
+    @apply mt-12;
+  }
+  & h2 {
+    @apply mt-48 text-24 font-semibold tracking--20 text-text-primary;
+  }
+  & > h2:last-of-type:has(+ [data-cards]) {
+    @apply mt-56;
+  }
+  & h3 {
+    @apply mt-32 text-18 font-semibold tracking--10 text-text-primary;
+  }
+  & :is(p, li, td, th) > code,
+  & :is(h2, h3, strong, a) > code {
+    @apply font-mono text-text-primary;
+    font-size: inherit;
+  }
+  & :is(p, li, td) a:not([class]) {
+    @apply text-accent-default underline hover:text-accent-hover;
+  }
+  & strong:not([class]) {
+    @apply font-semibold text-text-primary;
+  }
+  & > :is(ul, ol):not([class]) {
+    @apply mt-14 flex flex-col gap-6 pl-22 text-16 leading-170 text-text-muted;
+    overflow-wrap: anywhere;
+  }
+  & > ul:not([class]) {
+    @apply list-disc;
+  }
+  & > ol:not([class]) {
+    @apply list-decimal;
+  }
+  & > :is(ul, ol):not([class]) > li::marker {
+    @apply text-text-subtle;
+  }
+}
+
+@utility prose-spec {
+  /* The spec page (Spec.dc.html; spec §4.3). */
+  & h2 {
+    @apply mt-56 text-28 tracking--25;
+  }
+  & h3 {
+    @apply mt-36 text-20 tracking--20;
+  }
+}

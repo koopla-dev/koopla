@@ -62,18 +62,18 @@ One renderer draws every code block, in Markdown and in `CodeBlock` (ADR §3). E
 
 **Terminal blocks** (`console`). The page hides `$ `, as the board does. A command line's first word is `accent.fg`, its flags `text.muted` and the rest `text.primary`. Output lines are `text.muted`, with a leading `✓` in `accent.fg`, `✕` in `status.danger` and `!` in `status.warning`, as `cli/OUTPUT.md` colours them. Each command line is announced as one: the hidden `$ ` stays in the DOM as visually hidden text so a screen reader still hears which lines are commands.
 
-**Copy** (ADR-0027's `copy.ts`, copy text from `data-copy`, ADR §3):
+**Copy** (ADR-0027's `copy.ts`, copy text from `data-copy`, ADR §3). The states are the landing page's (landing spec §4.1), so Copy behaves the same everywhere on the site:
 
-| State   | Visible text | Colour          | Announced (polite live region)                     | Lasts             |
-| ------- | ------------ | --------------- | -------------------------------------------------- | ----------------- |
-| Ready   | Copy         | `text.subtle`   | nothing                                            |                   |
-| Hover   | Copy         | `text.primary`  | nothing                                            |                   |
-| Copied  | Copied       | `accent.fg`     | "Copied"                                           | 1400ms, the board |
-| Refused | Can't copy   | `status.danger` | "Can't copy. Select the code and copy it by hand." | 2400ms            |
+| State   | Visible text | Colour           | Announced (polite live region)                                       | Lasts  |
+| ------- | ------------ | ---------------- | -------------------------------------------------------------------- | ------ |
+| Ready   | Copy         | `text.subtle`    | nothing                                                              |        |
+| Hover   | Copy         | `text.primary`   | nothing                                                              |        |
+| Copied  | Copied       | `accent.fg`      | "Copied"                                                             | 1600ms |
+| Refused | Select it    | `status.warning` | "Couldn't copy. The code is selected: press Ctrl+C, or ⌘C on a Mac." | 3000ms |
 
 - The accessible name starts with the visible word (WCAG 2.5.3): "Copy code: rules/invoice-on-order.yaml". For a `console` block it says what it copies: "Copy command" or "Copy 2 commands". A `console` block with no command line has no Copy button.
-- The button keeps its width when the word changes (`min-width` in theme.css, sized for "Can't copy"), so the bar doesn't jump.
-- Without JS, or without `navigator.clipboard`, the button isn't shown.
+- The button keeps its width when the word changes (`min-width` in theme.css, sized for "Can't copy", the longest word), so the bar doesn't jump. When the clipboard refuses, the block's code is selected. A "Copy link" on a schema page has nothing on the page to select: it reads "Can't copy" and announces "Couldn't copy the link."
+- Without JS the button isn't shown. Without `navigator.clipboard` it shows and takes the Refused state, as on the landing page.
 - A **Usage** block on a CLI page (§8) has no Copy: its `<folder>` placeholders aren't something to paste.
 
 ### 1.3 Prose

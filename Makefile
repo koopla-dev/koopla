@@ -42,6 +42,7 @@ build:
 	touch $(DASHBOARD_EMBED)/.gitkeep
 	go build ./...
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
+	pnpm --filter @koopla/site build
 
 ## build-spec: build @koopla/spec, whose checker and runner the TS tests import.
 build-spec:
@@ -79,7 +80,9 @@ readme-demo: build-sdk
 	pnpm --filter @koopla/design readme
 
 ## site: build koopla.dev into site/dist/, then check the built pages (ADR-0027 §10).
-site:
+## The docs import @koopla/cli/reference and @koopla/spec/validate from their dist/ (ADR-0028 §6).
+site: build-sdk
+	pnpm exec tsc -b cli
 	pnpm --filter @koopla/site build
 	pnpm --filter @koopla/site test:dist
 
@@ -125,6 +128,6 @@ check: lint all e2e lighthouse
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.lighthouseci examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
+	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.astro site/.lighthouseci examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
 	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

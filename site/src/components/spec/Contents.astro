@@ -1,0 +1,37 @@
+---
+// The spec's contents: one item per h2, generated (spec §4.6).
+import type { Heading } from "../../markdown/types.ts";
+
+interface Props {
+  headings: readonly Heading[];
+  /** Marks the current section; the small-screen copy doesn't. */
+  live?: boolean | undefined;
+}
+
+const { headings, live = true } = Astro.props;
+---
+
+<nav
+  aria-label="Specification contents"
+  data-toc={live ? "" : undefined}
+  class:list={["text-13-5", live && "max-h-toc overflow-y-auto py-40"]}
+>
+  <p class="mb-10 font-mono text-11 tracking-60 text-text-subtle">CONTENTS</p>
+  <ul class="flex flex-col gap-2">
+    {headings
+      .filter((h) => h.depth === 2)
+      .map((heading) => (
+        <li>
+          <a
+            href={`#${heading.id}`}
+            class="group flex gap-10 rounded-8 px-10 py-6 text-text-muted hover:text-text-primary data-current:bg-bg-hover data-current:text-text-primary"
+          >
+            <span class="w-section-number flex-none font-mono text-text-subtle group-data-current:text-accent-fg">
+              {heading.number}
+            </span>
+            <span>{heading.text}</span>
+          </a>
+        </li>
+      ))}
+  </ul>
+</nav>

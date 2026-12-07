@@ -1,26 +1,44 @@
 ---
-// The 404 page (spec §13): the same header and footer, and a section like
-// the closing one.
-import Button from "../components/Button.astro";
+// 404.html, for every missing URL (docs spec §10, which replaces landing
+// spec §13's): the docs header, a search button, and the footer.
+import SearchTrigger from "../components/SearchTrigger.astro";
 import { links } from "../links.ts";
 import Base from "../layouts/Base.astro";
+
+const nav = [
+  { label: "Docs", href: links.docs },
+  { label: "Quickstart", href: links.quickstart },
+  { label: "Spec", href: links.spec },
+  { label: "Changelog", href: links.changelog },
+];
 ---
 
-<Base title="Page not found · Koopla" description="This page doesn't exist.">
-  <section class="mx-auto box-content max-w-page px-20 pt-160 pb-120 text-center md:px-32">
-    <h1 class="text-display-m leading-105 font-semibold tracking--35">
+<Base title="Page not found · Koopla" header="docs" noindex>
+  <main id="content" class="mx-auto max-w-not-found px-28 py-100">
+    <p class="font-mono text-12 tracking-60 text-accent-fg">404</p>
+    <h1 class="mt-12 text-44 leading-105 font-semibold tracking--35">
       This page doesn't exist
     </h1>
-    <p class="mx-auto mt-22 max-w-closing text-18 leading-155 text-text-muted">
-      Check the address, or start from the home page.
+    <p class="mt-16 text-18 text-text-muted">
+      The link may be old, or the address mistyped.
     </p>
-    <div class="mt-36 flex flex-wrap justify-center gap-12">
-      <Button href={links.home} variant="primary" size="l">
-        Go to the home page
-      </Button>
-      <Button href={links.quickstart} variant="ghost" size="l">
-        Read the quickstart
-      </Button>
-    </div>
-  </section>
+    <SearchTrigger variant="page" class="mt-28" />
+    <p class="mt-20 flex flex-wrap gap-8 text-14">
+      {nav.map((link, i) => (
+        <>
+          {i > 0 && (
+            <span aria-hidden="true" class="text-text-subtle">
+              ·
+            </span>
+          )}
+          <a
+            href={link.href}
+            class="focus-ring rounded-4 text-accent-default underline"
+          >
+            {link.label}
+          </a>
+        </>
+      ))}
+    </p>
+  </main>
 </Base>

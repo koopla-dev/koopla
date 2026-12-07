@@ -1,0 +1,46 @@
+---
+// "On this page" (spec §2.5). toc.ts marks the current section.
+import type { Heading } from "../markdown/types.ts";
+
+interface Props {
+  headings: readonly Heading[];
+}
+
+/** Past this many entries, only the h2s are listed (spec §2.5). */
+const MAX_ENTRIES = 16;
+
+const { headings } = Astro.props;
+const listed =
+  headings.length > MAX_ENTRIES
+    ? headings.filter((h) => h.depth === 2)
+    : headings;
+---
+
+<aside class="max-xl:hidden">
+  {listed.length > 0 && (
+    <nav
+      aria-label="On this page"
+      data-toc
+      class="sticky top-sticky max-h-toc overflow-y-auto py-32 text-13"
+    >
+      <p class="mb-10 font-mono text-11 tracking-60 text-text-subtle">
+        ON THIS PAGE
+      </p>
+      <ul class="border-l border-border-default">
+        {listed.map((heading) => (
+          <li>
+            <a
+              href={`#${heading.id}`}
+              class:list={[
+                "-ml-1 block border-l-2 border-transparent py-5 pr-12 text-text-subtle hover:text-text-primary data-current:border-accent-default data-current:text-text-primary",
+                heading.depth === 3 ? "pl-24" : "pl-12",
+              ]}
+            >
+              {heading.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )}
+</aside>

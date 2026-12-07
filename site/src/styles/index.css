@@ -1,8 +1,10 @@
 /* Tailwind, then the design tokens, which remove Tailwind's own scales
- * (ADR-0002 §4), then the site's theme layer (ADR-0027 §4). */
+ * (ADR-0002 §4), then the site's theme layer (ADR-0027 §4) and the docs'
+ * Markdown prose (ADR-0028 §3). */
 @import "tailwindcss";
 @import "@koopla/design/tailwind.css";
 @import "./theme.css";
+@import "./prose.css";
 
 /* Geist and Geist Mono at the weights the pages use, bundled with the build:
  * the site never calls a font service (ADR-0027 §4, §6). */
@@ -11,3 +13,14 @@
 @import "@fontsource/geist/600.css";
 @import "@fontsource/geist-mono/400.css";
 @import "@fontsource/geist-mono/500.css";
+@import "@fontsource/geist-mono/600.css";
+
+/* The focus ring on everything focusable, as focus-ring draws it (spec §14;
+ * site-docs.md, rules for every page): the docs' Markdown and behaviours
+ * create controls that can't carry a utility. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: 2px;
+  }
+}

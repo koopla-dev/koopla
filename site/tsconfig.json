@@ -7,8 +7,16 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "types": ["astro/client", "node"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true
   },
-  "include": ["astro.config.ts", "src", "test", "e2e", ".astro/types.d.ts"],
+  "include": [
+    "astro.config.ts",
+    "src",
+    "test",
+    "e2e",
+    "scripts",
+    ".astro/types.d.ts"
+  ],
   "exclude": ["dist"]
 }

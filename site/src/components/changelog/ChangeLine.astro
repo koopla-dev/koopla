@@ -1,0 +1,45 @@
+---
+// One change: its area, its text and, in a group, the breaking badge and the
+// pull request (spec §6.2, §6.3).
+import { pullUrl } from "../../links.ts";
+import { renderInline } from "../../markdown/pipeline.ts";
+import type { Change } from "../../releases/format.ts";
+import AreaTag from "./AreaTag.astro";
+
+interface Props {
+  change: Change;
+  /** In the breaking box: no badge, and the migrate line under it. */
+  inBox?: boolean | undefined;
+}
+
+const { change, inBox = false } = Astro.props;
+---
+
+<li data-filter-item={change.area} class="flex flex-col gap-4">
+  <div class="flex items-baseline gap-12 text-15 leading-155 text-text-secondary">
+    <AreaTag label={change.area} />
+    <span class="min-w-0 wrap-anywhere">
+      <span set:html={renderInline(change.text)} />
+      {change.breaking && !inBox && (
+        <span class="ml-8 rounded-5 bg-status-danger/22 px-6 py-1 font-mono text-11-5 text-status-danger">
+          breaking
+        </span>
+      )}
+      {change.pr !== undefined && (
+        <a
+          href={pullUrl(change.pr)}
+          aria-label={`Pull request ${String(change.pr)}`}
+          class="ml-8 text-13 text-text-subtle hover:text-text-primary"
+        >
+          #{change.pr}
+        </a>
+      )}
+    </span>
+  </div>
+  {inBox && change.migrate !== undefined && (
+    <p class="pl-migrate text-14 leading-155 text-text-muted">
+      <span class="font-semibold text-text-primary">Migrate:</span>{" "}
+      <span set:html={renderInline(change.migrate)} />
+    </p>
+  )}
+</li>

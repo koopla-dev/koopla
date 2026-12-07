@@ -1,0 +1,69 @@
+---
+// /docs/errors/: every code the CLI prints and the hub and SDK send (spec §9.2).
+import KindPill from "../../../components/reference/KindPill.astro";
+import Table from "../../../components/reference/Table.astro";
+import { docsTitle, navLabels } from "../../../docs.ts";
+import Docs from "../../../layouts/Docs.astro";
+import { renderInline } from "../../../markdown/pipeline.ts";
+import { cli, problems } from "../../../reference.ts";
+
+const byCode = <T extends { code: string }>(list: readonly T[]): T[] =>
+  [...list].sort((a, b) => a.code.localeCompare(b.code));
+const sections = [
+  {
+    id: "cli",
+    title: "CLI",
+    rows: byCode(cli.codes).map((c) => ({ ...c, kind: c.kind })),
+  },
+  {
+    id: "hub-and-sdk",
+    title: "Hub and SDK",
+    rows: byCode(problems).map((p) => ({ ...p, kind: "error" as const })),
+  },
+];
+const h2 = "mt-48 text-24 font-semibold tracking--20";
+---
+
+<Docs
+  title="Error and warning codes"
+  docTitle={docsTitle("Errors")}
+  leadHtml="Every code the CLI prints and the hub and SDK send. Each one links here."
+  current="errors"
+  crumbs={[{ label: "Reference" }, { label: "Errors" }]}
+  headings={sections.map((s) => ({ depth: 2, id: s.id, text: s.title }))}
+  source="cli/src/kit/codes.ts"
+  twin="/docs/errors.md"
+  labels={navLabels()}
+>
+  {sections.map((section) => (
+    <>
+      <h2 id={section.id} class={h2}>
+        {section.title}
+      </h2>
+      <Table
+        label={`${section.title}, table`}
+        headers={["Code", "Kind", "Summary"]}
+      >
+        {section.rows.map((row) => (
+          <tr class="align-baseline">
+            <td class="px-16 py-11 font-mono text-13">
+              <a
+                href={`/docs/errors/${row.slug}/#${row.code}`}
+                class="text-text-primary underline hover:text-accent-hover"
+              >
+                {row.code}
+              </a>
+            </td>
+            <td class="px-16 py-11">
+              <KindPill kind={row.kind} small />
+            </td>
+            <td
+              class="px-16 py-11 leading-150 text-text-muted"
+              set:html={renderInline(row.summary)}
+            />
+          </tr>
+        ))}
+      </Table>
+    </>
+  ))}
+</Docs>

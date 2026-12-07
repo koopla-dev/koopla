@@ -1,0 +1,46 @@
+---
+// "Coming next" (Changelog.dc.html; spec §6.5). The percentages are stated
+// estimates, so they're text, never a progressbar.
+import type { Next } from "../../releases/next.ts";
+import { shortVersion } from "../../releases/next.ts";
+
+interface Props {
+  next: Next;
+}
+
+const { next } = Astro.props;
+---
+
+<div class="mt-36 flex flex-wrap items-center gap-24 rounded-16 border border-dashed border-border-tag px-24 py-22">
+  <div class="min-w-next-text flex-1">
+    <p class="font-mono text-12 tracking-50 text-text-subtle">
+      COMING NEXT · {shortVersion(next.version)}
+    </p>
+    <h2 class="mt-8 text-20 font-semibold tracking--20">{next.title}</h2>
+    <p class="mt-6 text-14-5 leading-160 text-text-muted">{next.summary}</p>
+  </div>
+  <ul class="flex min-w-next-items flex-col gap-10 max-md:w-full">
+    {next.items.map((item) => (
+      <li>
+        <p class="flex justify-between gap-12 text-12-5">
+          <span class="text-text-secondary">
+            {item.label}
+            <span class="sr-only">, about {item.progress}% done</span>
+          </span>
+          <span aria-hidden="true" class="font-mono text-text-subtle">
+            {item.progress}%
+          </span>
+        </p>
+        <div
+          aria-hidden="true"
+          class="mt-5 h-progress overflow-hidden rounded-2 bg-bg-control"
+        >
+          <div
+            class="progress-fill h-full origin-left bg-accent-default motion-safe:animate-grow-x"
+            style={`--progress: ${String(item.progress)}%`}
+          />
+        </div>
+      </li>
+    ))}
+  </ul>
+</div>

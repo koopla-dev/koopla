@@ -31,14 +31,22 @@ The docs, spec and changelog are routes in the **same Astro project as the landi
 
 If ADR-0027 changes any of these, it wins, and this ADR is updated in the PR that notices the difference.
 
-**Markdown uses the `unified` processor.** Astro 7's default Markdown processor is Sätteri, which takes no remark or rehype plugins. Every plugin below needs `@astrojs/markdown-remark` and `markdown.processor: unified({ remarkPlugins, rehypePlugins })`. This was checked while writing this ADR. A spike built `spec/README.md` and a docs page with Astro 7.4.14, Tailwind 4.3.5 and `@koopla/design/tailwind.css`, then indexed the output with Pagefind 1.6.0. Heading ids matched GitHub's (`1-overview`, `8-the-hubs-api`), so the README's own links work on the site unchanged.
+**How the docs sit on ADR-0027's package** _(amended when this PR was rebased onto #57)_. There is one of each shared piece, and the docs extend it rather than adding a second:
+
+- **One frame.** `Base.astro` takes the docs pages' props (`twin`, `canonical`, `noindex`, `feed`, `section`, `exact`) and a `header` prop. `Header.astro` has two variants, as the Designer's spec §1.1 says: `landing` (Main.dc.html) and `docs`, the sticky header with the search trigger. The landing page keeps Base's `<main id="main">`; the docs, spec, changelog and 404 draw their own `<main id="content">` beside their sidebars, and the skip link targets it. Every page has ADR-0027's footer. The docs spec's 404 (§10) replaces the landing spec's (§13).
+- **One code theme.** `src/code-theme.ts` gains the roles the docs boards use (`keyword` in `status.info`, `muted` in `text.muted`), the TypeScript, JavaScript, shell and HTTP grammars, and the JavaScript regex engine, so it runs the same in Node and the tests. As on all three boards, a JSON string is coloured whole, quotes included, and a YAML key is a key even where YAML 1.1 reads it as a boolean (`on`). Terminal blocks, usage lines and the schema JSON, which aren't a grammar, take the same roles through `codeClass`.
+- **One `copy.ts` and one `tabs.ts`**, ADR-0027's markup contracts, extended compatibly. A `[data-copy-box]`'s value names what it copies ("code", "link", "$id"; empty is "command") for the failure message, its label's own text is the idle word ("Copy link"), and a box without `[data-copy-source]` says it couldn't copy instead of selecting. Tab groups with the same non-empty `data-tabs` value switch together. A docs tab group is ADR-0027's markup: a hidden tablist, then a panel per block under its own label bar (`[data-tab-heading]`), so without JS every block shows under its label. Copy states and timings are ADR-0027's ("Copied" for 1.6 s; "Select it" for 3 s, with the code selected).
+- **One script entry.** `search.ts`, `toc.ts` and `filter.ts` are wired in `site.ts` beside ADR-0027's behaviours; each is a no-op without its markup. The bundle is 6 KB gzipped; Pagefind loads only when someone searches.
+- **One set of breakpoints**, ADR-0027's: `md` is 760 px and `xl` 1200 px. The docs' "760px and below" layouts apply below 760 px, and their 1200 px three-column layout is `xl:`.
+
+**Markdown uses our own `unified` pipeline, not Astro's processor.** Astro 7's default Markdown processor is Sätteri, which takes no remark or rehype plugins. Rather than configure `markdown.processor: unified(…)`, the site renders every Markdown source through one module, `src/markdown/pipeline.ts` (remark-parse, remark-gfm, remark-directive, our plugins, remark-rehype, rehype-stringify). Pages pass a file's body to it and insert the HTML. The same module renders the Markdown twins (§9) and runs in plain Node for `release-notes` (§5) and the tests, so the HTML, the twin and the release body can't come from different processors. _(Amended in the build: the first draft configured Astro's processor.)_ This was checked while writing this ADR. A spike built `spec/README.md` and a docs page with Astro 7.4.14, Tailwind 4.3.5 and `@koopla/design/tailwind.css`, then indexed the output with Pagefind 1.6.0. Heading ids matched GitHub's (`1-overview`, `8-the-hubs-api`), so the README's own links work on the site unchanged.
 
 What this ADR adds to `site/`:
 
 ```text
 site/
 ├── src/
-│   ├── content.config.ts   the collections: docs, errors, releases, and spec (read from @koopla/spec, §4)
+│   ├── sources/            reads the content (import.meta.glob) and the spec (from @koopla/spec, §4), checked with Zod
 │   ├── content/
 │   │   ├── docs/           one .md per docs page; cli/<command>.md for the CLI's prose (§6)
 │   │   ├── errors/         one .md per error page (§6)
@@ -48,7 +56,7 @@ site/
 │   ├── nav.ts              the docs sidebar: groups and pages, in order
 │   ├── markdown/           the remark and rehype plugins (§3, §4) and the Markdown twin (§9)
 │   ├── pages/              docs/, spec/, changelog/, llms.txt, llms-full.txt
-│   └── scripts/            new behaviours: search.ts, toc.ts, filter.ts (ADR-0027 already has copy.ts and tabs.ts)
+│   └── scripts/            new behaviours: search.ts, toc.ts, filter.ts, wired in ADR-0027's site.ts
 ├── scripts/release-notes.ts  prints one release's GitHub Release body (§5)
 └── test/                   unit and content tests, and more checks in test:dist (§12)
 ```
@@ -68,11 +76,11 @@ site/
 | `/changelog/`, `/changelog/rss.xml`        | The changelog and its feed                                 | `content/releases/` (§5)                                                       |
 | `/llms.txt`, `/llms-full.txt`, `<page>.md` | For coding agents                                          | the same sources (§9)                                                          |
 
-`/docs/<command>` is the command path joined with `-` (`rules-apply`), as `cli/src/router/help.ts` prints it. `/docs/errors/<code>` drops the CLI's `E-` or `W-` prefix, lower-cases the code and turns `_` into `-`, as `docsUrl` and the hub's `newProblem` print it. The site imports `docsUrl` instead of repeating the rule (§6). `/install.sh` is BORG-418's path. The site keeps it free.
+`/docs/cli/<command>` is the command path joined with `-` (`rules-apply`), as `cli/src/router/help.ts` prints it. `/docs/errors/<code>` drops the CLI's `E-` or `W-` prefix, lower-cases the code and turns `_` into `-`, as `docsUrl` and the hub's `newProblem` print it. The site imports `docsUrl` instead of repeating the rule (§6). `/install.sh` is BORG-418's path. The site keeps it free.
 
 ### 3. Docs content: Markdown with a closed set of directives
 
-- **Docs pages are Markdown (`.md`), not MDX.** Each page's front matter holds `title` and `description`, checked by a Zod schema in `content.config.ts`. Markdown stays readable on GitHub, Prettier formats it safely, and it turns back into clean Markdown for agents (§9). MDX would bring imports and JSX into content, and neither of those has a Markdown form.
+- **Docs pages are Markdown (`.md`), not MDX.** Each page's front matter holds `title` and `description`, checked by a Zod schema in `src/sources/schema.ts`. Markdown stays readable on GitHub, Prettier formats it safely, and it turns back into clean Markdown for agents (§9). MDX would bring imports and JSX into content, and neither of those has a Markdown form.
 - **Components are directives** ([remark-directive](https://github.com/remarkjs/remark-directive)): container `:::name` and leaf `::name{…}`. The set is closed. It is defined in one module, and each directive has an HTML rendering and a Markdown rendering. An unknown directive fails the build. The Designer's spec fixes the set. The artboards need a callout (`note` and `tip`), numbered `steps`, the `cards` under "Next steps", and the quickstart's sample `event` row.
 - **The sidebar is one ordered list in `src/nav.ts`.** Each entry is a group or a page id. A test fails when a docs page is missing from the nav, appears twice, or the nav names a page that doesn't exist. The CLI and error pages have their own indexes (§6) and are not listed in the nav one by one.
 
@@ -139,7 +147,7 @@ The first release we recommend trying with real apps. …
 ```
 
 - **The body is the summary** in Markdown. It may use the docs' directives (§3), for example the artboard's event rows that show a breaking change being caught.
-- **The schema is plain Zod in `site/src/releases/format.ts`**, the format's only definition. Both `content.config.ts` and `scripts/release-notes.ts` import it, so it runs outside Astro too. It fails on a wrong `kind` or `area`, a missing `migrate`, a file name that differs from `version`, an empty `title` or an empty body. BORG-418's drafter leaves the title and summary empty on purpose, so nobody can tag a draft nobody edited.
+- **The schema is plain Zod in `site/src/releases/format.ts`**, the format's only definition. The changelog page (through `src/releases/load.ts`) and `scripts/release-notes.ts` import it, so it runs outside Astro too. It fails on a wrong `kind` or `area`, a missing `migrate`, a file name that differs from `version`, an empty `title` or an empty body. BORG-418's drafter leaves the title and summary empty on purpose, so nobody can tag a draft nobody edited.
 - **Content tests** check that versions are unique, that newer versions have later dates, and that a release with a breaking change bumps the major version, or the minor version while the major is 0.
 
 **Breaking changes are called out.**
@@ -177,9 +185,9 @@ If ADR-0029 needs a field this format lacks, it adds the field here and to `form
 Both are generated from the catalogue that the code itself uses. Prose is added beside the catalogue, never instead of it. Two exports make the catalogues readable to the site:
 
 - **`@koopla/cli/reference`.** This is a new subpath export of `@koopla/cli`. It returns plain data built from the registry in `cli/src/commands/index.ts` and from `cli/src/kit/codes.ts`. For each command: the path, group, summary, arguments, flags with their help lines, and formats. For each code: the code, summary, exit code and `docsUrl`. `koopla --help` and the docs then come from one registry ([ADR-0006 §4](0006-cli-structure-output-kit-and-errors.md#4-commands-the-router-and-the-host)). The export is for the docs build. It is not a stable API, and the CLI's `AGENTS.md` says so.
-- **`spec/problem-codes.json`.** This is new: every problem `code` a hub or an app's SDK sends over HTTP, with its HTTP status, who sends it (`hub`, `app` or both) and a one-line summary. It follows ADR-0003 §4's pattern for data that more than one package reads. Go reads it through `go:embed` (`spec.ProblemCodes`), and TypeScript through a JSON import. Today the codes are string literals in `hub/internal/transport/httpapi` and `sdk-js/src/serve.ts`, and the spec says only that every error has "a stable `code`". The list of codes is part of that contract.
+- **`spec/problem-codes.json`.** This is new: every problem `code` a hub or an app's SDK sends over HTTP, with a one-line summary and a `status` object whose keys say who sends it (`hub`, `app` or both) and whose values are the HTTP status each sends. It follows ADR-0003 §4's pattern for data that more than one package reads. Go reads it through `go:embed` (`spec.ProblemCodes`), and TypeScript through a JSON import. Today the codes are string literals in `hub/internal/transport/httpapi` and `sdk-js/src/serve.ts`, and the spec says only that every error has "a stable `code`". The list of codes is part of that contract.
   - A hub test fails when the hub can send a code that isn't in the catalogue. A suggested check: scan the package's `newProblem` calls with `go/ast`.
-  - The SDK's `problem()` takes a `ProblemCode` type generated from the file, so the compiler checks the SDK.
+  - The SDK's `problem()` takes a `ProblemCode` type derived from the file's own type (a type-only JSON import, keeping the codes whose `status` has `app`), so the compiler checks the SDK and nothing reads the file at run time.
   - [ADR-0005 §6](0005-hub-core-storage-and-registry-api.md#6-errors) now points here.
   - `@koopla/spec` exports `./problem-codes.json`. That is the only new spec export, because the README and schemas are read from the package root (§4).
 
@@ -200,7 +208,7 @@ Both are generated from the catalogue that the code itself uses. Prose is added 
 Each page works without JavaScript. Then the search field is hidden, Copy buttons are hidden, tab groups show every block under its title, and the changelog shows every change. The docs reuse ADR-0027's `copy.ts` and `tabs.ts` and add three behaviours, each a plain module in `src/scripts/` with a jsdom test:
 
 - `search.ts`: the dialog (§7)
-- `toc.ts`: the "On this page" highlight, using `IntersectionObserver`
+- `toc.ts`: the "On this page" highlight, from heading positions read once per animation frame on scroll. The "last heading past 96px" and "at the bottom" rules need positions, which `IntersectionObserver` reports only at crossings
 - `filter.ts`: the changelog's area chips, `aria-pressed` buttons that hide the changes in other areas
 
 Lighthouse (ADR-0027 §9) checks the cost. `site/lighthouserc.json` gains `/docs/quickstart/`, `/spec/0.1/`, `/spec/0.1/schemas/hub-api/` (the largest page) and `/changelog/`.
@@ -258,7 +266,7 @@ One PR, [#59](https://github.com/koopla-dev/koopla/pull/59), in this order:
 1. **This ADR**, with the small updates it makes to ADR-0003 (§1, §2, §4) and ADR-0005 (§6).
 2. **The Designer's spec, `design/specs/site-docs.md`.** It covers the states, keyboard use and WCAG 2.1 AA for Docs, Spec and Changelog, and for the pages without a board: schema reference, CLI command, error page, search dialog and 404. It also fixes the directive set (§3).
 3. **The build**, by the Software Engineer:
-   - ADR-0027 defines the `site/` scaffold. If #57 hasn't merged yet when the build starts, the build creates the scaffold exactly as ADR-0027 says, and whichever PR merges second rebases. That conflict is mechanical.
+   - ADR-0027 defines the `site/` scaffold. #57 merged first, so the build sits on its package, as §1 describes.
    - Then `spec/problem-codes.json` with the hub and SDK checks, `@koopla/cli/reference`, the plugins and pages, and the content. The quickstart, manifest, rules and JSONata, contracts, CLI reference, self-hosting and every error page are written last, against the real catalogues.
    - The MCP apps page comes last of all, to match what #51 merges.
    - The landing page's interim links to GitHub (ADR-0027 §3) now point at the docs, the spec page and the changelog.

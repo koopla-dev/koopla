@@ -1,0 +1,36 @@
+---
+// The Spec board's field table, for generated tables (spec §4.3): a box that
+// scrolls sideways, named after its section.
+interface Props {
+  /** "Flags, table" */
+  label: string;
+  headers: readonly string[];
+}
+
+const { label, headers } = Astro.props;
+---
+
+<div
+  role="region"
+  aria-label={label}
+  tabindex="0"
+  class="mt-18 overflow-x-auto rounded-12 border border-border-default"
+>
+  <table class="w-full min-w-table border-collapse text-left text-14">
+    <thead class="bg-bg-surface" data-pagefind-ignore>
+      <tr>
+        {headers.map((header) => (
+          <th
+            scope="col"
+            class="px-16 py-10 font-mono text-11 font-regular tracking-50 text-text-subtle uppercase"
+          >
+            {header}
+          </th>
+        ))}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-border-divider border-t border-border-divider">
+      <slot />
+    </tbody>
+  </table>
+</div>

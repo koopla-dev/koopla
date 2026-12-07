@@ -1,0 +1,43 @@
+---
+// /docs/ and /docs/<page>/: one Markdown file each (ADR-0028 §2, §3).
+import type { GetStaticPaths } from "astro";
+import { docsTitle, navLabels } from "../../docs.ts";
+import Docs from "../../layouts/Docs.astro";
+import { renderHtml, renderInline } from "../../markdown/pipeline.ts";
+import { groupLabel, groupOf } from "../../nav.ts";
+import { docsPages } from "../../sources/load.ts";
+import type { DocsPage } from "../../sources/schema.ts";
+
+export const getStaticPaths = (() =>
+  docsPages().map((page) => ({
+    params: { page: page.id === "index" ? undefined : page.id },
+    props: { page },
+  }))) satisfies GetStaticPaths;
+
+interface Props {
+  page: DocsPage;
+}
+
+const { page } = Astro.props;
+const rendered = await renderHtml(page.body, { kind: "docs", path: page.path });
+const group = groupOf(page.id);
+const crumbs = [
+  ...(group === undefined ? [] : [{ label: groupLabel(group) }]),
+  { label: page.front.title },
+];
+---
+
+<Docs
+  title={page.front.title}
+  docTitle={docsTitle(page.front.title)}
+  leadHtml={renderInline(page.front.description)}
+  current={page.id}
+  crumbs={crumbs}
+  headings={rendered.headings}
+  source={page.path}
+  twin={page.id === "index" ? "/docs.md" : `/docs/${page.id}.md`}
+  labels={navLabels()}
+  exact={page.id === "index"}
+>
+  <div class="prose" set:html={rendered.html} />
+</Docs>

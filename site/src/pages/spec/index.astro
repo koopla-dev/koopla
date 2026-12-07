@@ -1,0 +1,10 @@
+---
+// /spec/: the current version, with a canonical link to its own URL
+// (ADR-0028 §4).
+import SpecPage from "../../components/spec/SpecPage.astro";
+import { currentSpec, specVersions } from "../../spec.ts";
+
+const current = currentSpec(specVersions());
+---
+
+<SpecPage spec={current} current={current} root />

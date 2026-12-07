@@ -1,0 +1,239 @@
+---
+// /spec/<version>/schemas/<name>/: a schema's root and every definition, each
+// at its JSON Pointer (ADR-0028 §4, spec §5).
+import type { GetStaticPaths } from "astro";
+import VersionBanner from "../../../../components/spec/VersionBanner.astro";
+import Layout from "../../../../layouts/Spec.astro";
+import { renderSchemaJson } from "../../../../markdown/json.ts";
+import {
+  definitions,
+  describedIn,
+  refHref,
+  schemaPage,
+  usersOf,
+} from "../../../../schemas.ts";
+import type { SpecSchema } from "../../../../sources/spec.ts";
+import {
+  currentSpec,
+  specVersions,
+  type SpecVersion,
+} from "../../../../spec.ts";
+
+export const getStaticPaths = (() => {
+  const versions = specVersions();
+  const current = currentSpec(versions);
+  return versions.flatMap((spec) =>
+    spec.source.schemas.map((schema) => ({
+      params: { version: spec.version, schema: schema.name },
+      props: { spec, schema, current },
+    })),
+  );
+}) satisfies GetStaticPaths;
+
+interface Props {
+  spec: SpecVersion;
+  schema: SpecSchema;
+  current: SpecVersion;
+}
+
+const { spec, schema, current } = Astro.props;
+const { version } = spec;
+const defs = definitions(schema);
+const users = usersOf(spec.source.schemas, version);
+const section = describedIn(spec.source.readme, schema.file);
+const published = `/spec/${version}/${schema.file}`;
+const id = `https://koopla.dev${published}`;
+const refLink = (ref: string): string | undefined =>
+  refHref(ref, schema.name, version);
+const title = schema.json["title"];
+const description = schema.json["description"];
+const link = "text-text-muted hover:text-text-primary";
+const sideItem =
+  "block rounded-8 px-10 py-6 text-text-muted hover:text-text-primary data-current:bg-bg-hover data-current:text-text-primary";
+const usedBy = (anchor: string) => users.get(`${schema.name}#${anchor}`) ?? [];
+---
+
+<Layout
+  docTitle={`${schema.file} · Spec ${version} · Koopla`}
+  description={typeof description === "string" ? description : undefined}
+  menu="Definitions"
+  indexed={spec === current}
+>
+  {[true, false].map((live) => (
+    <nav
+      slot={live ? "nav" : "nav-small"}
+      aria-label="Schema reference"
+      data-toc={live ? "" : undefined}
+      class:list={["text-13-5", live && "max-h-toc overflow-y-auto py-40"]}
+    >
+      <p class="mb-10 font-mono text-11 tracking-60 text-text-subtle">
+        SCHEMAS
+      </p>
+      <ul class="flex flex-col gap-2">
+        {spec.source.schemas.map((s) => (
+          <li>
+            <a
+              href={schemaPage(version, s.name)}
+              aria-current={s.name === schema.name ? "page" : undefined}
+              class="block rounded-8 px-10 py-6 text-text-muted hover:text-text-primary current:bg-bg-hover current:text-text-primary"
+            >
+              {s.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="mt-22 mb-10 font-mono text-11 tracking-60 text-text-subtle">
+        DEFINITIONS
+      </p>
+      <ul class="flex flex-col gap-2 font-mono text-13 wrap-anywhere">
+        <li>
+          <a href="#/" class={sideItem}>
+            Root
+          </a>
+        </li>
+        {defs.map((d) => (
+          <li>
+            <a href={`#${d.pointer}`} class={sideItem}>
+              {d.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  ))}
+  {spec !== current && (
+    <VersionBanner
+      slot="banner"
+      label={spec.header.status === "Draft" ? "Draft" : "Older version"}
+      text={
+        spec.header.status === "Draft"
+          ? `This draft can still change. The current version is ${current.version}.`
+          : `This is spec ${version}. The current version is ${current.version}.`
+      }
+    />
+  )}
+  <p class="font-mono text-12 tracking-60 text-accent-fg">
+    <a href={`/spec/${version}/`} class="hover:underline">
+      SPECIFICATION {version}
+    </a>{" "}
+    · SCHEMA
+  </p>
+  <h1 class="mt-12 font-mono text-34 font-semibold tracking--20 text-text-primary wrap-anywhere">
+    {schema.file}
+  </h1>
+  <div class="mt-16 text-16 leading-165 text-text-muted">
+    {typeof title === "string" && <p>{title}</p>}
+    {typeof description === "string" && <p>{description}</p>}
+    {section !== undefined && (
+      <p>
+        Described in{" "}
+        <a
+          href={`/spec/${version}/#${section.id}`}
+          class="text-accent-default underline hover:text-accent-hover"
+        >
+          §{section.number} of the spec
+        </a>
+        .
+      </p>
+    )}
+  </div>
+  <p
+    data-copy-box="$id"
+    class="mt-16 flex flex-wrap items-center gap-8 text-13"
+  >
+    <code class="text-text-subtle">$id</code>
+    <span data-copy-source class="font-mono text-text-secondary wrap-anywhere">
+      {id}
+    </span>
+    <button
+      type="button"
+      hidden
+      data-copy={id}
+      aria-label="Copy $id"
+      class="min-w-copy rounded-7 px-8 py-5 font-mono text-12 text-text-subtle hover:text-text-primary data-copied:text-accent-fg data-failed:text-status-warning"
+    >
+      <span data-copy-label>Copy</span>
+    </button>
+    <span data-copy-status role="status" class="sr-only"></span>
+  </p>
+  <p class="mt-12 flex gap-14 text-13">
+    <a
+      href={published}
+      download
+      aria-label={`Download ${schema.file}`}
+      class={link}
+    >
+      Download ↓
+    </a>
+    <a href={`/spec/${version}/#a-json-schema-for-manifests`} class={link}>
+      Back to the spec
+    </a>
+  </p>
+
+  <section id="/" class="mt-48">
+    <h2 class="font-mono text-20 font-semibold">Root</h2>
+    <Fragment
+      set:html={renderSchemaJson({
+        value: schema.json,
+        collapseDefs: true,
+        copy: { text: schema.text, label: "Copy the whole schema" },
+        refHref: refLink,
+      })}
+    />
+  </section>
+  {defs.map((d) => {
+    const by = usedBy(d.pointer);
+    return (
+      <section id={d.pointer} class="group mt-48">
+        <h2 class="flex flex-wrap items-baseline gap-x-12 gap-y-4 font-mono text-20 font-semibold group-target:border-l-2 group-target:border-accent-default group-target:pl-12">
+          <span class="min-w-0 flex-1 wrap-anywhere">{d.name}</span>
+          <span class="text-12 font-regular text-text-subtle">
+            #{d.pointer}
+          </span>
+          <span data-copy-box="link" class="contents">
+            <button
+              type="button"
+              hidden
+              data-copy={`https://koopla.dev/spec/${version}/schemas/${schema.name}/#${d.pointer}`}
+              aria-label={`Copy link to ${d.name}`}
+              class="min-w-copy font-sans text-12 font-regular text-text-subtle hover:text-text-primary data-copied:text-accent-fg data-failed:text-status-warning"
+            >
+              <span data-copy-label>Copy link</span>
+            </button>
+            <span data-copy-status role="status" class="sr-only"></span>
+          </span>
+        </h2>
+        {d.description !== undefined && (
+          <p class="mt-8 text-15 leading-165 text-text-muted">
+            {d.description}
+          </p>
+        )}
+        {by.length > 0 && (
+          <p class="mt-8 text-13 text-text-muted">
+            <span class="text-text-subtle">Used by</span>{" "}
+            {by.map((u, i) => (
+              <>
+                {i > 0 && ", "}
+                <a
+                  href={u.href}
+                  class="text-accent-default underline hover:text-accent-hover"
+                >
+                  {u.schema === schema.name
+                    ? u.label
+                    : `${u.schema}.schema.json › ${u.label}`}
+                </a>
+              </>
+            ))}
+          </p>
+        )}
+        <Fragment
+          set:html={renderSchemaJson({
+            value: d.value,
+            copy: { label: `Copy ${d.name}` },
+            refHref: refLink,
+          })}
+        />
+      </section>
+    );
+  })}
+</Layout>

@@ -1,0 +1,66 @@
+---
+// The spec page's head: eyebrow, title, badges, links, lead and the RFC 2119
+// paragraph, all parsed from the README (Spec.dc.html; spec §4.2).
+import { blobUrl, editUrl } from "../../links.ts";
+import { longDate } from "../../releases/format.ts";
+import type { SpecVersion } from "../../spec.ts";
+
+interface Props {
+  spec: SpecVersion;
+}
+
+const { spec } = Astro.props;
+const { header, source } = spec;
+const pill =
+  "rounded-pill border border-border-tag px-10 py-4 text-text-secondary";
+---
+
+<p class="font-mono text-12 tracking-60 text-accent-fg">SPECIFICATION</p>
+<h1 class="mt-12 text-52 leading-100 font-semibold tracking--40">
+  {header.title}
+</h1>
+<div class="mt-20 flex flex-wrap items-center gap-8 text-12-5">
+  <span
+    class:list={[
+      "rounded-pill px-10 py-4 font-medium",
+      header.status === "Draft"
+        ? "bg-status-warning/22 text-status-warning"
+        : "border border-border-tag text-text-secondary",
+    ]}
+  >
+    {header.status}
+  </span>
+  <span class:list={[pill, "font-mono"]}>version {header.version}</span>
+  <span class={pill}>{header.licence}</span>
+  <span class="text-text-subtle">
+    Last updated <time datetime={header.date}>{longDate(header.date)}</time>
+  </span>
+  <span class="ml-auto flex gap-14 max-md:ml-0 max-md:w-full">
+    <a
+      href={
+        source.frozen
+          ? blobUrl(source.readmePath, spec.gitRef)
+          : editUrl(source.readmePath)
+      }
+      class="text-text-muted hover:text-text-primary"
+    >
+      {source.frozen ? "View on GitHub" : "Edit on GitHub"}
+    </a>
+    <a
+      href={`/spec/${spec.version}/manifest.schema.json`}
+      download
+      aria-label="Download manifest.schema.json"
+      class="text-text-muted hover:text-text-primary"
+    >
+      JSON Schema ↓
+    </a>
+  </span>
+</div>
+<div
+  class="mt-28 text-18 leading-165 text-text-secondary"
+  set:html={header.leadHtml}
+/>
+<div
+  class="mt-16 border-l-2 border-border-tag px-16 py-14 text-14 leading-160 text-text-muted"
+  set:html={header.keywordsHtml}
+/>
