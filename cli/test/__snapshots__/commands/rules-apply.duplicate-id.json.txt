@@ -1,0 +1,35 @@
+{
+  "ok": false,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": null
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "error": {
+    "code": "E-RULES-INVALID",
+    "message": "2 rules don't match the live contracts",
+    "why": "Nothing was applied.",
+    "try": [
+      {
+        "label": "fix them, then",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-invalid",
+    "problems": [
+      {
+        "code": "rule_duplicate",
+        "at": "/rules/13/rule/rule",
+        "message": "another rule in the set is \"notify-on-refund\" too",
+        "file": "rules/zz-copy.yaml",
+        "line": 1,
+        "column": 7
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

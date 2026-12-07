@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error rules/invoice-on-order.yaml isn't valid YAML
+      why: Nothing was sent to the hub.
+      - rules/invoice-on-order.yaml:6:11  nested mappings are not allowed in compact mappings
+      try: fix it, then: npx koopla rules apply rules/
+      code: E-RULE-SYNTAX  docs: https://koopla.dev/docs/errors/rule-syntax
+
+[exit 1]

@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}KOOPLA_OPERATOR_TOKEN isn't an operator token{/}
+    {d}The{/} {d}one{/} {d}in{/} {d}.env.local{/} {d}looks{/} {d}like{/} {d}an{/} {d}app's{/} {d}token{/} {d}(kpl_live_).{/} {d}Operator{/} {d}tokens{/}
+    {d}start{/} {d}with{/} {d}kpl_op_.{/}
+
+    {w}Try{/}
+    {d}·{/} set it to the token the hub printed when it first started
+
+  {d}E-OPERATOR-TOKEN-INVALID · koopla.dev/docs/errors/operator-token-invalid{/}
+
+[exit 1]

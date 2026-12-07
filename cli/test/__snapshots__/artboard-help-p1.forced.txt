@@ -7,7 +7,8 @@
     pair             {d}Connect this app to a hub{/}
 
   {w}Rules{/}
-    rules apply      {d}Apply rule files to the hub{/}
+    rules apply       {d}Apply rule files to the hub{/}
+    rules rollback    {d}Restore the rules from before the last apply{/}
 
   {d}koopla <command> --help for options · koopla.dev/docs{/}
 --- stderr

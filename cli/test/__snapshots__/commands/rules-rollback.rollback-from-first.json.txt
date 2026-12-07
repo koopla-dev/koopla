@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "restores": 0,
+  "commit": null,
+  "based_on": 1,
+  "revision": 2,
+  "applied": true,
+  "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 3,
+    "unchanged": 0
+  },
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "change": "removed",
+      "changes": [],
+      "last_ran_at": "2026-12-06T14:58:00.000Z",
+      "queued": 0
+    },
+    {
+      "rule": "notes-to-crm",
+      "change": "removed",
+      "changes": [],
+      "last_ran_at": null,
+      "queued": 0
+    },
+    {
+      "rule": "old-weekly-digest",
+      "change": "removed",
+      "changes": [],
+      "last_ran_at": null,
+      "queued": 0
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

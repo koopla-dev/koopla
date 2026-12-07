@@ -1,0 +1,14 @@
+--- stdout
+ok    Read 14 rule files from rules/
+--- stderr
+
+error 2 rules don't match the live contracts
+      why: Nothing was applied.
+      - rules/notify-on-refund.yaml  shop.refund.created -> mailer.send_email
+        - 1:7  /rule  another rule in the set is "notify-on-refund" too
+      - rules/zz-copy.yaml  shop.refund.created -> mailer.send_email
+        - 1:7  /rule  another rule in the set is "notify-on-refund" too
+      try: fix them, then: npx koopla rules apply rules/
+      code: E-RULES-INVALID  docs: https://koopla.dev/docs/errors/rules-invalid
+
+[exit 1]

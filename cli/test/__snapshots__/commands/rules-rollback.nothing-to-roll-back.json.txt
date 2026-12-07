@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-NOTHING-TO-ROLL-BACK",
+    "message": "No rules have been applied to hub.local yet",
+    "why": "There's no earlier set to go back to.",
+    "try": [
+      {
+        "label": "apply your rules",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/nothing-to-roll-back"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

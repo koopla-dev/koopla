@@ -1,0 +1,43 @@
+--- stdout
+ok    Read 0 rule files from rules/
+ok    No mappings to check
+
+  Plan for hub.local, main@4f2a91c
+
+  del   bill-on-paid         no longer in rules/, never ran
+  del   crm-on-signup        no longer in rules/, never ran
+  del   invoice-on-order     no longer in rules/, last ran 2 minutes ago
+  del   invoice-on-refund    no longer in rules/, never ran
+  del   mail-on-shipped      no longer in rules/, never ran
+  del   notes-on-refund      no longer in rules/, never ran
+  del   notes-to-crm         no longer in rules/, last ran 9 minutes ago
+  del   old-weekly-digest    no longer in rules/, last ran 41 days ago
+  del   refund-on-return     no longer in rules/, never ran
+  del   restock-on-refund    no longer in rules/, never ran
+  del   ship-on-paid         no longer in rules/, never ran
+  del   slack-on-paid        no longer in rules/, never ran
+  del   slack-on-shipped     no longer in rules/, never ran
+
+  13 to remove, no rules left
+
+
+ok    Applied in 0.3s, no events dropped
+  ok    bill-on-paid         removed, no queued calls
+  ok    crm-on-signup        removed, no queued calls
+  ok    invoice-on-order     removed, no queued calls
+  ok    invoice-on-refund    removed, no queued calls
+  ok    mail-on-shipped      removed, no queued calls
+  ok    notes-on-refund      removed, no queued calls
+  ok    notes-to-crm         removed, no queued calls
+  ok    old-weekly-digest    removed, no queued calls
+  ok    refund-on-return     removed, no queued calls
+  ok    restock-on-refund    removed, no queued calls
+  ok    ship-on-paid         removed, no queued calls
+  ok    slack-on-paid        removed, no queued calls
+  ok    slack-on-shipped     removed, no queued calls
+
+Logged in the audit log as the operator, undo with npx koopla rules rollback
+--- stderr
+ask   Apply to hub.local? (y/N) yes
+
+[exit 0]

@@ -1,0 +1,20 @@
+--- stdout
+ok    Found the previous set on hub.local  main@1d0e9aa, applied 2 days ago
+ok    Every mapping matches, 8 apps checked
+
+  Plan for hub.local, back to main@1d0e9aa
+
+  add   old-weekly-digest    shop.week.closed -> mailer.send_digest
+  edit  invoice-on-order     drops map.lines
+  edit  notes-to-crm         retry.attempts 5 -> 3
+  del   notify-on-refund     not in the previous set, last ran 3 minutes ago
+
+  1 to add, 2 to change, 1 to remove, 10 unchanged
+--- stderr
+ask   Roll back hub.local? (y/N) yes
+error hub.local didn't answer in time
+      why: The rules may have been rolled back.
+      try: see where it stands: npx koopla rules apply rules/
+      code: E-HUB-UNREACHABLE  docs: https://koopla.dev/docs/errors/hub-unreachable
+
+[exit 3]

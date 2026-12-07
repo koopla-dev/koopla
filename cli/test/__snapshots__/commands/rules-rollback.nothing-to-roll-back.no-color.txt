@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error No rules have been applied to hub.local yet
+      why: There's no earlier set to go back to.
+      try: apply your rules: npx koopla rules apply rules/
+      code: E-NOTHING-TO-ROLL-BACK  docs: https://koopla.dev/docs/errors/nothing-to-roll-back
+
+[exit 1]

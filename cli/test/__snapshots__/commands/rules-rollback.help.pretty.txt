@@ -1,0 +1,18 @@
+
+  {w}koopla rules rollback{/}{d} · Restore the rules from before the last apply{/}
+
+  {w}Usage{/}
+    koopla rules rollback [flags]
+
+  {w}Options{/}
+        --hub <url>    {d}The hub to roll back, instead of KOOPLA_HUB or localhost{/}
+
+  {w}Global options{/}
+        --json         {d}Print one JSON object on stdout{/}
+        --no-color     {d}Print words instead of symbols and colour{/}
+    -y, --yes          {d}Answer yes, or the default, to every question{/}
+    -h, --help         {d}Show this help{/}
+
+  Docs {b}koopla.dev/docs/cli/rules-rollback{/}
+
+[exit 0]

@@ -1,0 +1,13 @@
+
+  {r}✕{/} {w}No operator token{/}
+    {d}Only{/} {d}the{/} {d}operator{/} {d}can{/} {d}change{/} {d}a{/} {d}hub's{/} {d}rules.{/} {d}Set{/} {d}KOOPLA_OPERATOR_TOKEN{/} {d}in{/} {d}the{/}
+    {d}environment{/} {d}or{/} {d}in{/} {d}.env.local.{/}
+
+    {w}Try{/}
+    {d}·{/} find it where the hub first started: it prints it once
+    {d}·{/} lost it? reset it: {g}koopla-hub --reset-operator-token{/}
+    {d}·{/} in CI, store it as a secret named KOOPLA_OPERATOR_TOKEN
+
+  {d}E-OPERATOR-TOKEN-MISSING · koopla.dev/docs/errors/operator-token-missing{/}
+
+[exit 1]

@@ -1,0 +1,11 @@
+--- stdout
+(nothing)
+--- stderr
+error 2 rule files can't be read
+      why: Nothing was sent to the hub.
+      - rules/invoice-on-order.yaml:3:1  flow sequence in block collection must be sufficiently indented and end with a ]
+      - rules/notes-to-crm.json:2:9  flow map must end with a }
+      try: fix them, then: npx koopla rules apply rules/
+      code: E-RULE-SYNTAX  docs: https://koopla.dev/docs/errors/rule-syntax
+
+[exit 1]

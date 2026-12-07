@@ -74,6 +74,11 @@ export interface LineOptions {
    */
   readonly joined?: boolean;
   /**
+   * Details follow a separator even when the text ends with its subject:
+   * "Applied in 0.3s · no events dropped".
+   */
+  readonly separated?: boolean;
+  /**
    * Where the line starts in pretty mode, such as 2 for the status line over
    * pair's fields. Plain lines start at column 0, so their word column holds.
    */
@@ -135,7 +140,12 @@ export interface Ui<FlagName extends string = string> {
     rows: readonly Row[],
     options?: SectionOptions,
   ): void;
-  plan(title: Text, items: readonly PlanItem[], unchanged: number): void;
+  plan(
+    title: Text,
+    items: readonly PlanItem[],
+    unchanged: number,
+    ending?: string,
+  ): void;
   fields(entries: readonly (readonly [key: string, value: FieldValue])[]): void;
   note(text: Text): void;
   /** A paragraph at indent 2, under the line before it. */
@@ -322,7 +332,9 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
             out.look.pretty ? (lineOptions.indent ?? 0) : 0,
             lineOptions.joined === true
               ? "joined"
-              : lineOptions.spaced === true,
+              : lineOptions.separated === true
+                ? "separated"
+                : lineOptions.spaced === true,
           ),
         );
     },
@@ -330,8 +342,9 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       if (out.look)
         out.print(sectionLines(title, rows, out.look, sectionOptions));
     },
-    plan(title, items, unchanged) {
-      if (out.look) out.print(planLines(title, items, unchanged, out.look));
+    plan(title, items, unchanged, ending) {
+      if (out.look)
+        out.print(planLines(title, items, unchanged, out.look, ending));
     },
     fields(entries) {
       if (out.look) out.print(fieldsLines(entries, out.look));

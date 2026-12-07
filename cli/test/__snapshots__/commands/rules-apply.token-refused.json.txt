@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-OPERATOR-TOKEN-INVALID",
+    "message": "The hub at http://localhost:7400 doesn't accept this operator token",
+    "why": "It may have been reset. KOOPLA_OPERATOR_TOKEN comes from the environment.",
+    "try": [
+      {
+        "label": "set it to the hub's current operator token"
+      },
+      {
+        "label": "lost it? reset it",
+        "command": "koopla-hub --reset-operator-token"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/operator-token-invalid",
+    "hub": "http://localhost:7400",
+    "source": "env"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

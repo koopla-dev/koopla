@@ -133,8 +133,12 @@ export function piecesOf(
         (typeof previous === "string" && /[\p{L}\p{N}]$/u.test(previous));
       if (item.role === "detail" && follows) pieces.push(separator(look));
       const rendered = spanPiece(item, look);
-      // A symbol with no colour of its own, like →, takes the text's colour.
-      const inherits = item.role === "symbol" && rendered.color === null;
+      // A symbol with no colour of its own, like ↻, takes the text's
+      // colour. → is never dim (OUTPUT.md §1), so it keeps the default.
+      const inherits =
+        item.role === "symbol" &&
+        rendered.color === null &&
+        !(item.text === "flowsTo" && base === "bright-black");
       pieces.push(
         inherits ? { ...rendered, color: look.color ? base : null } : rendered,
       );

@@ -1,0 +1,20 @@
+--- stdout
+  koopla rules rollback, Restore the rules from before the last apply
+
+  Usage
+    koopla rules rollback [flags]
+
+  Options
+        --hub <url>    The hub to roll back, instead of KOOPLA_HUB or localhost
+
+  Global options
+        --json         Print one JSON object on stdout
+        --no-color     Print words instead of symbols and colour
+    -y, --yes          Answer yes, or the default, to every question
+    -h, --help         Show this help
+
+  Docs https://koopla.dev/docs/cli/rules-rollback
+--- stderr
+(nothing)
+
+[exit 0]

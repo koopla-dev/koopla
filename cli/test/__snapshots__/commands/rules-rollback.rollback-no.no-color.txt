@@ -1,0 +1,21 @@
+--- stdout
+ok    Found the previous set on hub.local  main@1d0e9aa, applied 2 days ago
+ok    Every mapping matches, 8 apps checked
+
+  Plan for hub.local, back to main@1d0e9aa
+
+  add   old-weekly-digest    shop.week.closed -> mailer.send_digest
+  edit  invoice-on-order     drops map.lines
+  edit  notes-to-crm         retry.attempts 5 -> 3
+  del   notify-on-refund     not in the previous set, last ran 3 minutes ago
+
+  1 to add, 2 to change, 1 to remove, 10 unchanged
+
+
+  Nothing rolled back
+
+Docs koopla.dev/docs/cli/rules, add --json for machine-readable output
+--- stderr
+ask   Roll back hub.local? (y/N) no
+
+[exit 0]

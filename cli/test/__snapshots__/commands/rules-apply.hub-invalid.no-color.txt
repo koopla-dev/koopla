@@ -1,0 +1,15 @@
+--- stdout
+ok    Read 13 rule files from rules/
+--- stderr
+
+error 2 rules don't match the live contracts
+      why: Nothing was applied.
+      - rules/invoice-on-order.yaml  shop.order.paid -> invoicer.create_invoice
+        - 5:11  /map/billTo  reads customer.emial, which order.paid doesn't declare
+        - 6:11  /map/amount  total is a string, and create_invoice wants a number
+      - rules/notes-to-crm.yaml  notes.note.created -> crm.add_notes
+        - 3:7   /call        crm has no action add_notes
+      try: fix them, then: npx koopla rules apply rules/
+      code: E-RULES-INVALID  docs: https://koopla.dev/docs/errors/rules-invalid
+
+[exit 1]

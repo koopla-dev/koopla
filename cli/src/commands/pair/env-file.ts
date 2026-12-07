@@ -1,9 +1,8 @@
-// .env.local: reading it, and planning the change pair makes (ADR-0016 §5).
-// Planning is pure; files.ts writes.
-import { parseEnv } from "node:util";
+// .env.local: planning the change pair makes (ADR-0016 §5). Planning is
+// pure; files.ts writes, and src/env-file.ts reads.
+import type { EnvFile } from "../../env-file.js";
 import { DEFAULT_HUB } from "../../hub/index.js";
 
-export const ENV_FILE = ".env.local";
 /** A new .env.local is readable by its owner only. */
 export const ENV_FILE_MODE = 0o600;
 
@@ -11,20 +10,6 @@ export type Variable = "KOOPLA_TOKEN" | "KOOPLA_HUB";
 
 /** An app token's secret: kpl_live_ and 64 hex characters. */
 const APP_TOKEN = /^kpl_live_[0-9a-f]{64}$/u;
-
-/** The file's text and values; both empty when it doesn't exist. */
-export interface EnvFile {
-  readonly text: string | undefined;
-  readonly values: Readonly<Record<string, string>>;
-}
-
-export function parseEnvFile(text: string | undefined): EnvFile {
-  if (text === undefined) return { text, values: {} };
-  const values: Record<string, string> = {};
-  for (const [key, value] of Object.entries(parseEnv(text)))
-    if (value !== undefined) values[key] = value;
-  return { text, values };
-}
 
 /** What replacing KOOPLA_TOKEN replaced. */
 export type Replaced =

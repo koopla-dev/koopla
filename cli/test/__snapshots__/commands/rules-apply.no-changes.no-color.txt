@@ -1,0 +1,11 @@
+--- stdout
+ok    Read 13 rule files from rules/
+ok    Every mapping matches, 8 apps checked
+
+ok    No changes, hub.local already runs these 13 rules
+
+Docs koopla.dev/docs/cli/rules, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]

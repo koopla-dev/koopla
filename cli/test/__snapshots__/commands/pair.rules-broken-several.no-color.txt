@@ -23,7 +23,8 @@ error shop@2.4.1 breaks 3 of the 5 rules that use it
         - /on          the app declares no event "refund.created"
       - restock   warehouse.item.returned -> shop.restock
         - /call        the app declares no action "restock"
-      try: make shop's contract fit the rules again, and bump its version
+      try: change them, then: npx koopla rules apply
+      try: or make shop's contract fit the rules again, and bump its version
       code: E-RULES-INCOMPATIBLE  docs: https://koopla.dev/docs/errors/rules-incompatible
 
 [exit 1]

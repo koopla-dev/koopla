@@ -9,6 +9,7 @@ import {
   type AddressProblem,
 } from "./address.js";
 import { HubClient, TIMEOUTS, type ClientOptions } from "./client.js";
+import { commandArgv, type CommandLine } from "./errors.js";
 
 /**
  * Where an address came from: --hub, KOOPLA_HUB in the environment or in
@@ -74,8 +75,9 @@ export async function probe(
 /** spec cli-pair §2.2: the why and the tries, per source. */
 export function unreachableContext(
   { hub, source }: Candidate,
-  command: string,
+  command: CommandLine,
 ): UnreachableContext {
+  const argv = commandArgv(command);
   const details = { source };
   const local: Try[] =
     hub === DEFAULT_HUB
@@ -83,12 +85,24 @@ export function unreachableContext(
       : [
           {
             label: "or use the local hub",
-            command: t.koopla(command, "--hub", DEFAULT_HUB),
+            command: t.koopla(...argv, "--hub", DEFAULT_HUB),
           },
         ];
   switch (source) {
     case "default":
-      return { details };
+      return {
+        tries: [
+          {
+            label: "start one",
+            command: t.command("docker run -p 7400:7400 koopla/hub"),
+          },
+          {
+            label: "or use another hub",
+            command: t.koopla(...argv, "--hub", "https://hub.acme.internal"),
+          },
+        ],
+        details,
+      };
     case "env":
       return {
         why: "KOOPLA_HUB points here.",

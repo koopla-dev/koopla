@@ -1,0 +1,43 @@
+{
+  "ok": false,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": null
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "error": {
+    "code": "E-RULES-INVALID",
+    "message": "rules/digest.yaml isn't a valid rule",
+    "why": "Nothing was sent to the hub.",
+    "try": [
+      {
+        "label": "fix it, then",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-invalid",
+    "problems": [
+      {
+        "code": "schema",
+        "at": "",
+        "message": "must have required property 'on'",
+        "file": "rules/digest.yaml",
+        "line": 1,
+        "column": 1
+      },
+      {
+        "code": "schema",
+        "at": "/retry/delay",
+        "message": "must NOT have additional properties",
+        "file": "rules/digest.yaml",
+        "line": 7,
+        "column": 10
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

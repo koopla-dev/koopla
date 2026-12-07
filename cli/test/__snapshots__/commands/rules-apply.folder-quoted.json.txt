@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-RULES-CHANGED",
+    "message": "Someone applied other rules to hub.local after this plan",
+    "why": "It now runs revision 2. Nothing was applied, so this run can't undo it.",
+    "try": [
+      {
+        "label": "see the new plan",
+        "command": "koopla rules apply \"my rules\""
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-changed",
+    "revision": 2
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

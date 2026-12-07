@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}rules/notes-to-crm.yaml is a file, and rules apply takes a folder{/}
+    {d}The{/} {d}folder{/} {d}is{/} {d}the{/} {d}whole{/} {d}set:{/} {d}a{/} {d}rule{/} {d}that{/} {d}isn't{/} {d}in{/} {d}it{/} {d}is{/} {d}removed{/} {d}from{/} {d}the{/}
+    {d}hub.{/}
+
+    {w}Try{/}
+    {d}·{/} apply its folder: {g}npx koopla rules apply rules/{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

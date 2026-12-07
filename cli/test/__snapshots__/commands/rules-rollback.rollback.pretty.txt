@@ -1,0 +1,27 @@
+
+{g}✓{/} Found the previous set on {w}hub.local{/}  {d}main@1d0e9aa · applied 2 days ago{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+  {w}Plan{/} {d}for hub.local · back to main@1d0e9aa{/}
+
+  {g}+{/} {w}old-weekly-digest{/}    {d}shop.week.closed{/} → {d}mailer.send_digest{/}
+  {y}~{/} {w}invoice-on-order{/}     {d}drops map.lines{/}
+  {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 5{/} → {d}3{/}
+  {r}-{/} {w}notify-on-refund{/}     {d}not in the previous set · last ran 3 minutes ago{/}
+
+  {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
+
+{g}›{/} Roll back hub.local? {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Rolled back in {w}0.3s{/}{d} · no events dropped{/}
+  {g}✓{/} old-weekly-digest    {d}live{/}
+  {g}✓{/} invoice-on-order     {d}updated · the next event uses the new mapping{/}
+  {g}✓{/} notes-to-crm         {d}updated{/}
+  {g}✓{/} notify-on-refund     {d}removed · no queued calls{/}
+
+  hub.local now runs main@1d0e9aa's rules, and git still has the newer ones.
+  Revert them in git, or the next rules apply brings them back.
+
+{d}Logged in the audit log as{/} {w}the operator{/}{d} · undo with{/} {g}npx koopla rules rollback{/}
+
+[exit 0]

@@ -1,0 +1,24 @@
+
+{g}✓{/} Found the previous set on {w}hub.local{/}  {d}main@1d0e9aa · applied 2 days ago{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+  {w}Plan{/} {d}for hub.local · back to main@1d0e9aa{/}
+
+  {g}+{/} {w}old-weekly-digest{/}    {d}shop.week.closed{/} → {d}mailer.send_digest{/}
+  {y}~{/} {w}invoice-on-order{/}     {d}drops map.lines{/}
+  {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 5{/} → {d}3{/}
+  {r}-{/} {w}notify-on-refund{/}     {d}not in the previous set · last ran 3 minutes ago{/}
+
+  {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
+
+{g}›{/} Roll back hub.local? {d}(y/N){/} {g}yes{/}
+
+  {r}✕{/} {w}Someone applied other rules to hub.local after this plan{/}
+    {d}It now runs revision 3. Nothing was applied, so this run can't undo it.{/}
+
+    {w}Try{/}
+    {d}·{/} check what runs now, then if you still want to: {g}npx koopla rules rollback{/}
+
+  {d}E-RULES-CHANGED · koopla.dev/docs/errors/rules-changed{/}
+
+[exit 1]

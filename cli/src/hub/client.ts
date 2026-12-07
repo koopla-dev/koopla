@@ -1,7 +1,15 @@
 // HubClient: one fetch per call, with a timeout over the whole request
 // (ADR-0016 §3). The only code that turns a network failure into
 // HubUnreachableError. Nothing is retried.
-import type { Pairing, PairingRequest, Problem } from "@koopla/spec/types";
+import type {
+  Hub,
+  Pairing,
+  PairingRequest,
+  Problem,
+  RulePlan,
+  RuleSet,
+  RuleSetRequest,
+} from "@koopla/spec/types";
 import { checkHubAPI } from "@koopla/spec/validate";
 import {
   CancelledError,
@@ -11,7 +19,14 @@ import {
   type UnreachableContext,
 } from "../kit/index.js";
 import type { Fetch } from "../router/index.js";
-import { HubError, NotAHubError, pairingError } from "./errors.js";
+import {
+  type CommandLine,
+  HubError,
+  NotAHubError,
+  pairingError,
+  rulesError,
+  TokenRefusedError,
+} from "./errors.js";
 
 /** The timeouts of ADR-0016 §3, in milliseconds. */
 export const TIMEOUTS = {
@@ -21,6 +36,10 @@ export const TIMEOUTS = {
   probe: 5000,
   /** POST /api/v1/pairings. */
   exchange: 30_000,
+  /** An operator's GET, such as GET /api/v1/rules (ADR-0017 §2). */
+  read: 10_000,
+  /** POST /api/v1/rules/plan and PUT /api/v1/rules. */
+  rules: 30_000,
 } as const;
 
 export interface ClientOptions {
@@ -28,7 +47,9 @@ export interface ClientOptions {
   /** The run's signal: Ctrl-C aborts the request and ends in CancelledError. */
   readonly signal: AbortSignal;
   /** The koopla command using the client, for errors' copy: "pair". */
-  readonly command: string;
+  readonly command: CommandLine;
+  /** The operator token, sent as a bearer token on every request. */
+  readonly token?: string;
 }
 
 export interface RequestOptions {
@@ -128,9 +149,125 @@ export class HubClient {
     });
   }
 
+  /**
+   * GET /api/v1/hub as the operator: the hub's name. The first request of a
+   * rules command, so it also tells a hub from anything else (ADR-0017 §2).
+   * Fails with TokenRefusedError on 401 unauthenticated, and NotAHubError
+   * for any other answer that isn't a Hub.
+   */
+  async hubInfo(options: RequestOptions): Promise<Hub> {
+    const body = await this.operatorGet("/api/v1/hub", "Hub", options, true);
+    return body as Hub;
+  }
+
+  /** GET /api/v1/rules: the active rule set. */
+  async activeRules(options: RequestOptions): Promise<RuleSet> {
+    return (await this.operatorGet(
+      "/api/v1/rules",
+      "RuleSet",
+      options,
+    )) as RuleSet;
+  }
+
+  /** GET /api/v1/rules/revisions/{revision}: one revision, 0 the empty one. */
+  async ruleRevision(
+    revision: number,
+    options: RequestOptions,
+  ): Promise<RuleSet> {
+    return (await this.operatorGet(
+      `/api/v1/rules/revisions/${String(revision)}`,
+      "RuleSet",
+      options,
+    )) as RuleSet;
+  }
+
+  /**
+   * POST /api/v1/rules/plan, or PUT /api/v1/rules when apply is set. Fails
+   * with RulesRefusedError, RulesConflictError or TokenRefusedError for the
+   * problems a command words itself, and HubError for any other.
+   */
+  async rules(
+    request: RuleSetRequest,
+    apply: boolean,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<RulePlan> {
+    const response = await this.send(
+      apply ? "/api/v1/rules" : "/api/v1/rules/plan",
+      { method: apply ? "PUT" : "POST", body: JSON.stringify(request) },
+      options,
+    );
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    if (response.status === 200) {
+      if (checkHubAPI("RulePlan", body).length > 0)
+        throw new HubError(
+          options.failed,
+          {
+            code: "response_invalid",
+            detail: "Its answer isn't a plan koopla can read.",
+          },
+          this.options.command,
+        );
+      return body as RulePlan;
+    }
+    throw this.problemError(response, body, options.failed);
+  }
+
+  private async operatorGet(
+    path: string,
+    def: "Hub" | "RuleSet",
+    options: RequestOptions,
+    first = false,
+  ): Promise<unknown> {
+    const response = await this.send(path, { method: "GET" }, options);
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    if (response.status === 200 && checkHubAPI(def, body).length === 0)
+      return body;
+    const problem = problemOf(body);
+    if (problem?.code === "unauthenticated")
+      throw new TokenRefusedError(this.hub);
+    if (first || problem === undefined)
+      throw new NotAHubError(
+        this.hub,
+        { kind: "status", status: response.status },
+        this.options.command,
+      );
+    throw this.problemError(response, body, `The hub couldn't read its rules`);
+  }
+
+  private refuseRedirect(response: Response): void {
+    const redirect = redirectOf(response, this.hub);
+    if (redirect !== undefined)
+      throw new NotAHubError(
+        this.hub,
+        { kind: "redirect", to: redirect },
+        this.options.command,
+      );
+  }
+
+  /** The error for a rules request's problem, or an answer that isn't one. */
+  private problemError(
+    response: Response,
+    body: unknown,
+    failed: string,
+  ): Error {
+    const problem = problemOf(body);
+    if (problem === undefined)
+      return new HubError(
+        failed,
+        {
+          code: `http_${String(response.status)}`,
+          detail: `It answered ${String(response.status)} without a problem.`,
+        },
+        this.options.command,
+      );
+    return rulesError(problem, this.hub, failed, this.options.command);
+  }
+
   private async send(
     path: string,
-    init: { readonly method: "GET" | "POST"; readonly body?: string },
+    init: { readonly method: "GET" | "POST" | "PUT"; readonly body?: string },
     options: RequestOptions,
   ): Promise<Response> {
     const signal = AbortSignal.any([
@@ -142,6 +279,9 @@ export class HubClient {
         method: init.method,
         headers: {
           accept: "application/json",
+          ...(this.options.token === undefined
+            ? {}
+            : { authorization: `Bearer ${this.options.token}` }),
           ...(init.body === undefined
             ? {}
             : { "content-type": "application/json" }),

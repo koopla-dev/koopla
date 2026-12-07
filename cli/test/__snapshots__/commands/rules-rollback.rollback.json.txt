@@ -1,0 +1,67 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "restores": 1,
+  "commit": "main@1d0e9aa",
+  "based_on": 2,
+  "revision": 3,
+  "applied": true,
+  "counts": {
+    "added": 1,
+    "changed": 2,
+    "removed": 1,
+    "unchanged": 10
+  },
+  "rules": [
+    {
+      "rule": "old-weekly-digest",
+      "change": "added",
+      "from": "shop@1.0.0",
+      "to": "mailer@1.0.0",
+      "changes": []
+    },
+    {
+      "rule": "invoice-on-order",
+      "change": "changed",
+      "from": "shop@1.0.0",
+      "to": "invoicer@1.0.0",
+      "changes": [
+        {
+          "at": "/map/lines",
+          "before": "items.{ 'sku': sku, 'qty': qty }"
+        }
+      ],
+      "last_ran_at": "2026-12-06T14:58:00.000Z",
+      "queued": 0
+    },
+    {
+      "rule": "notes-to-crm",
+      "change": "changed",
+      "from": "notes@1.0.0",
+      "to": "crm@1.0.0",
+      "changes": [
+        {
+          "at": "/retry/attempts",
+          "before": 5,
+          "after": 3
+        }
+      ],
+      "last_ran_at": null,
+      "queued": 0
+    },
+    {
+      "rule": "notify-on-refund",
+      "change": "removed",
+      "changes": [],
+      "last_ran_at": "2026-12-06T14:57:00.000Z",
+      "queued": 0
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

@@ -1,4 +1,4 @@
-// A scripted hub for pair's tests (ADR-0016 §9): a fetch that answers by
+// A scripted hub for the hub commands' tests (ADR-0016 §9): a fetch that answers by
 // URL, or fails as fetch fails. Every body it answers with is checked against
 // hub-api.schema.json, so the script can't drift from the spec.
 import type { BrokenRule, Pairing, Problem } from "@koopla/spec/types";
@@ -127,7 +127,7 @@ export function scriptedHub(
       });
     }
     if ("fail" in answer) throw failure(answer.fail);
-    checked(url, answer);
+    checked(request, answer);
     const body =
       answer.body === undefined
         ? ""
@@ -150,16 +150,13 @@ export function scriptedHub(
 
 /** Checks a scripted body against the schema, as the hub's tests do. */
 function checked(
-  url: string,
+  request: Request,
   answer: { status: number; body?: unknown },
 ): void {
   if (typeof answer.body !== "object") return;
+  const { url } = request;
   const def =
-    url.endsWith("/api/v1/pairings") && answer.status === 201
-      ? "Pairing"
-      : answer.status >= 400
-        ? "Problem"
-        : undefined;
+    answer.status >= 400 ? "Problem" : success(request, answer.status);
   if (def === undefined) return;
   const problems = checkHubAPI(def, answer.body);
   if (problems.length > 0)
@@ -167,6 +164,22 @@ function checked(
       `scripted ${def} for ${url} breaks the schema: ${JSON.stringify(problems)}`,
     );
 }
+
+/** The definition a route's success answers with, if the script checks it. */
+function success(request: Request, status: number): HubAPIDef | undefined {
+  const path = new URL(request.url).pathname;
+  if (path === "/api/v1/pairings")
+    return status === 201 ? "Pairing" : undefined;
+  if (status !== 200) return undefined;
+  if (path === "/api/v1/hub") return "Hub";
+  if (path === "/api/v1/rules/plan") return "RulePlan";
+  if (path === "/api/v1/rules")
+    return request.method === "PUT" ? "RulePlan" : "RuleSet";
+  if (path.startsWith("/api/v1/rules/revisions/")) return "RuleSet";
+  return undefined;
+}
+
+type HubAPIDef = Parameters<typeof checkHubAPI>[0];
 
 /** What fetch rejects with when nothing answers. */
 export function failure(reason: Unreachable): Error {

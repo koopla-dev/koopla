@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}rules/digests.yaml holds 2 rules{/}
+    {d}A rule file holds one rule.{/}
+
+    {d}·{/} {w}rules/digests.yaml:6:1{/}  a second document starts here
+
+    {w}Try{/}
+    {d}·{/} split it, one rule per file, then: {g}npx koopla rules apply rules/{/}
+
+  {d}E-RULE-SYNTAX · koopla.dev/docs/errors/rule-syntax{/}
+
+[exit 1]

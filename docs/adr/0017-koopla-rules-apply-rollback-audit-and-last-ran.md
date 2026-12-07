@@ -29,22 +29,25 @@ This ADR decides what those leave open: how the CLI finds the hub and the operat
 
 ```text
 cli/src/
+├── env-file.ts          reads .env.local, for pair and the rules commands
 ├── rules/               the rule files. No Ui, no prompts, no hub
 │   ├── index.ts         its public API
 │   ├── read.ts          finds, parses and checks the files of a folder (§3)
 │   ├── locate.ts        a problem's pointer → file, line and column (§3)
 │   ├── commit.ts        asks git for the commit and whether the folder is clean (§3)
-│   ├── diff.ts          what changed between two rule documents. Pure (§5)
-│   └── errors.ts
-├── hub/                 + hub(), rules(), revision(n), plan(req), apply(req), and their problems
+│   └── diff.ts          what changed between two rule documents. Pure (§5)
+├── hub/                 + hubInfo(), activeRules(), ruleRevision(n), rules(req, apply), and their problems
 └── commands/rules/
     ├── apply.ts         defineCommand ["rules", "apply"]
     ├── rollback.ts      defineCommand ["rules", "rollback"]
     ├── session.ts       plan → show → confirm → apply, shared by both (§5)
     ├── operator.ts      the hub address and the operator token (§2)
     ├── copy.ts          what the commands say (the Designer's spec)
+    ├── invalid.ts       E-RULES-INVALID's groups: problems → files, lines and columns (§3, §4)
     └── errors.ts
 ```
+
+- **`rules/` has no errors.** It returns what it found as a discriminated result (`read`, `unreadable`, `invalid`; `commit` or `not-in-git`), and `commands/rules` words each one as an error, because only the command knows the folder as typed and the command to run again.
 
 - **Imports point inward:** `commands/rules` → `rules`, `hub` and the kit. `rules` → the kit, `@koopla/spec/validate` and `yaml`. `hub` imports neither.
 - **`.env.local` reading** moves out of `commands/pair/env-file.ts` into `src/env-file.ts`, so `pair` and the rules commands read it the same way. `pair` keeps its writer.
@@ -249,11 +252,12 @@ The `--json` result of `apply`:
     }
   ],
   "warnings": [],
-  "next": ["koopla rules rollback"]
+  "next": []
 }
 ```
 
 - `applied` is `false` after a "no" or when nothing changed, and `revision` is then `based_on`.
+- `next` is empty. The undo hint is the audit line, a closing note (spec cli-rules §1), not a Next step, and the kit's `next` comes only from `ui.next`, which would print a second block.
 - `rollback`'s result has `restores` in place of `folder`, and its rules have no `source` change.
 
 | Code                       | Exit | When                                                                                      |
@@ -320,6 +324,13 @@ Tests come first.
 - **The hub changes in a CLI issue:** `restore`, the revision endpoint, two `PlannedRule` fields, `rule_runs` and `audit_log`. All of it is additive. [ADR-0010 §11](0010-events-and-rules.md#11-what-later-issues-add) now points here.
 - **BORG-411 inherits `audit_log`** and its one writer. It adds the reads, the other writers, retention and the hash chain.
 - **The CLI depends on `yaml`** and reads `KOOPLA_OPERATOR_TOKEN`.
+- **The kit gains what the spec's lines need**, and no command-specific code:
+  - a plan item's `more`: details after the first, dropped from the end with `…` when the line is too wide (OUTPUT.md §8)
+  - `ui.plan`'s `ending` ("no rules left")
+  - the line option `separated`: "Applied in 0.3s · no events dropped"
+  - `→` never inherits dim (OUTPUT.md §1)
+  - an `UnreachableContext` `title`, for "hub.local didn't answer in time"
+- **Every hub command's unreachable tries name that command:** `koopla rules apply rules/ --hub …`, where pair's said `koopla pair --hub …`.
 - **Accepted risks:**
   - Two `--yes` runs that race make one of them stop; CI should run applies one at a time, with a concurrency group.
   - The operator token may sit in a `.env.local`, like an app's token.

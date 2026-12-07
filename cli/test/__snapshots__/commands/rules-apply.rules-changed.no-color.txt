@@ -1,0 +1,20 @@
+--- stdout
+ok    Read 13 rule files from rules/
+ok    Every mapping matches, 8 apps checked
+
+  Plan for hub.local, main@4f2a91c
+
+  add   notify-on-refund     shop.refund.created -> mailer.send_email
+  edit  invoice-on-order     adds map.lines
+  edit  notes-to-crm         retry.attempts 3 -> 5
+  del   old-weekly-digest    no longer in rules/, last ran 41 days ago
+
+  1 to add, 2 to change, 1 to remove, 10 unchanged
+--- stderr
+ask   Apply to hub.local? (y/N) yes
+error Someone applied other rules to hub.local after this plan
+      why: It now runs revision 2. Nothing was applied, so this run can't undo it.
+      try: see the new plan: npx koopla rules apply rules/
+      code: E-RULES-CHANGED  docs: https://koopla.dev/docs/errors/rules-changed
+
+[exit 1]

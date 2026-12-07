@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-CONTRACTS-CHANGED",
+    "message": "Apps kept publishing while hub.local checked the rules",
+    "why": "It checked 3 times and an app changed its contract each time. Nothing was applied.",
+    "try": [
+      {
+        "label": "run it again in a moment",
+        "command": "koopla rules apply rules/"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/contracts-changed",
+    "attempts": 3
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

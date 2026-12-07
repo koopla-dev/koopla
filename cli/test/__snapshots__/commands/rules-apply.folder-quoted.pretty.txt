@@ -1,0 +1,24 @@
+
+{g}✓{/} Read {w}13{/} rule files {d}from my rules/{/}
+{g}✓{/} Every mapping matches{d} · 8 apps checked{/}
+
+  {w}Plan{/} {d}for hub.local · main@4f2a91c{/}
+
+  {g}+{/} {w}notify-on-refund{/}     {d}shop.refund.created{/} → {d}mailer.send_email{/}
+  {y}~{/} {w}invoice-on-order{/}     {d}adds map.lines{/}
+  {y}~{/} {w}notes-to-crm{/}         {d}retry.attempts 3{/} → {d}5{/}
+  {r}-{/} {w}old-weekly-digest{/}    {d}no longer in my rules/ · last ran 41 days ago{/}
+
+  {d}1 to add · 2 to change · 1 to remove · 10 unchanged{/}
+
+{g}›{/} Apply to hub.local? {d}(y/N){/} {g}yes{/}
+
+  {r}✕{/} {w}Someone applied other rules to hub.local after this plan{/}
+    {d}It now runs revision 2. Nothing was applied, so this run can't undo it.{/}
+
+    {w}Try{/}
+    {d}·{/} see the new plan: {g}npx koopla rules apply "my rules"{/}
+
+  {d}E-RULES-CHANGED · koopla.dev/docs/errors/rules-changed{/}
+
+[exit 1]

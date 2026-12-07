@@ -1,0 +1,18 @@
+
+{g}✓{/} Read {w}14{/} rule files {d}from rules/{/}
+
+  {r}✕{/} {w}2 rules don't match the live contracts{/}
+    {d}Nothing was applied.{/}
+
+    {w}rules/notify-on-refund.yaml{/}  {d}shop.refund.created{/} → {d}mailer.send_email{/}
+    {d}·{/} {d}1:7  {/}/rule  another rule in the set is "notify-on-refund" too
+
+    {w}rules/zz-copy.yaml{/}  {d}shop.refund.created{/} → {d}mailer.send_email{/}
+    {d}·{/} {d}1:7  {/}/rule  another rule in the set is "notify-on-refund" too
+
+    {w}Try{/}
+    {d}·{/} fix them, then: {g}npx koopla rules apply rules/{/}
+
+  {d}E-RULES-INVALID · koopla.dev/docs/errors/rules-invalid{/}
+
+[exit 1]

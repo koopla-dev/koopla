@@ -47,13 +47,8 @@ import {
   tokenLine,
   tokenShadowed,
 } from "./copy.js";
-import {
-  ENV_FILE,
-  ENV_FILE_MODE,
-  parseEnvFile,
-  planEnvFile,
-  type EnvPlan,
-} from "./env-file.js";
+import { ENV_FILE, parseEnvFile } from "../../env-file.js";
+import { ENV_FILE_MODE, planEnvFile, type EnvPlan } from "./env-file.js";
 import {
   EnvFileTrackedError,
   FileUnwritableError,

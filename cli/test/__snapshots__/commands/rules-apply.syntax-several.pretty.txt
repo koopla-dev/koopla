@@ -1,0 +1,14 @@
+
+  {r}✕{/} {w}2 rule files can't be read{/}
+    {d}Nothing was sent to the hub.{/}
+
+    {d}·{/} {w}rules/invoice-on-order.yaml:3:1{/}  flow sequence in block collection must be
+      sufficiently indented and end with a ]
+    {d}·{/} {w}rules/notes-to-crm.json:2:9{/}  flow map must end with a }
+
+    {w}Try{/}
+    {d}·{/} fix them, then: {g}npx koopla rules apply rules/{/}
+
+  {d}E-RULE-SYNTAX · koopla.dev/docs/errors/rule-syntax{/}
+
+[exit 1]

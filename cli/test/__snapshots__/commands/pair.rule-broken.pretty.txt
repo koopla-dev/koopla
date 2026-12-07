@@ -21,7 +21,8 @@
     {d}·{/} /map/total   total is a string, and create_invoice wants a number
 
     {w}Try{/}
-    {d}·{/} make shop's contract fit the rule again, and bump its version
+    {d}·{/} change the rule, then: {g}npx koopla rules apply{/}
+    {d}·{/} or make shop's contract fit the rule again, and bump its version
 
   {d}E-RULES-INCOMPATIBLE · koopla.dev/docs/errors/rules-incompatible{/}
 

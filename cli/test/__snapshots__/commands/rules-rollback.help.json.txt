@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "command": "rules rollback",
+  "summary": "Restore the rules from before the last apply",
+  "usage": "koopla rules rollback [flags]",
+  "args": [],
+  "flags": [
+    {
+      "flag": "--hub",
+      "type": "string",
+      "help": "The hub to roll back, instead of KOOPLA_HUB or localhost"
+    }
+  ],
+  "docs": "https://koopla.dev/docs/cli/rules-rollback",
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

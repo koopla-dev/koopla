@@ -1,0 +1,12 @@
+--- stdout
+(nothing)
+--- stderr
+error rules/digest.yaml isn't a valid rule
+      why: Nothing was sent to the hub.
+      - rules/digest.yaml
+        - 1:1   /             must have required property 'on'
+        - 7:10  /retry/delay  must NOT have additional properties
+      try: fix it, then: npx koopla rules apply rules/
+      code: E-RULES-INVALID  docs: https://koopla.dev/docs/errors/rules-invalid
+
+[exit 1]

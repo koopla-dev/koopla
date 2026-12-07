@@ -1,0 +1,19 @@
+
+{g}✓{/} Read {w}13{/} rule files {d}from rules/{/}
+
+  {r}✕{/} {w}2 rules don't match the live contracts{/}
+    {d}Nothing was applied.{/}
+
+    {w}rules/invoice-on-order.yaml{/}  {d}shop.order.paid{/} → {d}invoicer.create_invoice{/}
+    {d}·{/} {d}5:11  {/}/map/billTo  reads customer.emial, which order.paid doesn't declare
+    {d}·{/} {d}6:11  {/}/map/amount  total is a string, and create_invoice wants a number
+
+    {w}rules/notes-to-crm.yaml{/}  {d}notes.note.created{/} → {d}crm.add_notes{/}
+    {d}·{/} {d}3:7   {/}/call        crm has no action add_notes
+
+    {w}Try{/}
+    {d}·{/} fix them, then: {g}npx koopla rules apply rules/{/}
+
+  {d}E-RULES-INVALID · koopla.dev/docs/errors/rules-invalid{/}
+
+[exit 1]

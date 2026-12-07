@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}rule/ isn't a folder{/}
+    {d}Nothing is there. rules apply reads every rule file in a folder.{/}
+
+    {w}Try{/}
+    {d}·{/} apply your rules folder: {g}npx koopla rules apply rules/{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]
