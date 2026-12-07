@@ -624,3 +624,85 @@ describe("cancelling", () => {
     );
   });
 });
+
+describe("blocks koopla test uses (ADR-0021 §4.2)", () => {
+  it("results: per-column gaps, continuation rows, tags and details", async () => {
+    await show("columns", (ui) => {
+      ui.section(
+        null,
+        [
+          {
+            symbol: "failed",
+            cells: [
+              "add_row",
+              "input.amount",
+              t.detail("number → string"),
+              t.bad("breaking"),
+            ],
+          },
+          {
+            symbol: "attention",
+            cells: [
+              "sync_row",
+              "input.rowId",
+              t.detail("string → integer"),
+              t.attention("breaking"),
+            ],
+            details: ["no rule uses it"],
+          },
+          {
+            symbol: "done",
+            cells: ["sync_row", "output", t.detail("2 safe additions")],
+          },
+          { symbol: "done", cells: ["46 other parts match"] },
+        ],
+        { indent: 2, gaps: [4, 2, 4], flush: true },
+      );
+      ui.blank();
+      ui.line(null, t.subject("Rules this would break"), [], { indent: 2 });
+      ui.section(
+        null,
+        [
+          {
+            symbol: "failed",
+            cells: [
+              "invoice-to-budget",
+              t.detail("maps $.amount → add_row.amount"),
+            ],
+          },
+          {
+            symbol: null,
+            cells: ["", t.detail("doesn't set add_row.category, now required")],
+          },
+        ],
+        { indent: 2, gaps: [3], flush: true },
+      );
+    });
+  });
+
+  it("a line with its fix, and a note right under a line", async () => {
+    await show("fix-and-note", (ui) => {
+      ui.line(
+        "failed",
+        [
+          t.subject("hub.local"),
+          " already has ",
+          t.subject("budget@3.1.0"),
+          ", and it's different",
+        ],
+        [],
+        {
+          fix: "Set version to 4.0.0 in koopla.json, or the deploy gets version_conflict.",
+        },
+      );
+      ui.blank();
+      ui.line("done", [t.good("No breaking changes")], ["4 passed", "0.5s"]);
+      ui.note(
+        [t.detail("exit code 0"), t.detail("koopla.dev/docs/contracts")],
+        {
+          under: true,
+        },
+      );
+    });
+  });
+});

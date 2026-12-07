@@ -249,6 +249,8 @@ describe("colour", () => {
       link: "blue",
       type: "blue",
       bad: "red",
+      good: "green",
+      attention: "yellow",
     });
   });
 

@@ -29,6 +29,8 @@ export const roleColor: Readonly<Record<Role, Color | null>> = {
   link: "blue",
   type: "blue",
   bad: "red",
+  good: "green",
+  attention: "yellow",
 };
 
 export const ESC = "\u001b";

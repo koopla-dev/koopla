@@ -10,7 +10,7 @@ import {
   type Group,
   type Result,
 } from "./command.js";
-import { globalFlags } from "./route.js";
+import { commandFlags, globalFlags } from "./route.js";
 
 export const TAGLINE = "wire your apps together";
 /** The command column of koopla --help, as on the artboard. */
@@ -63,13 +63,14 @@ export function rootHelp(ui: Ui, commands: readonly Command[]): Result {
 /** koopla <command> --help: usage, arguments and flags. */
 export function commandHelp(ui: Ui, command: Command): Result {
   const name = nameOf(command);
+  const flags = commandFlags(command);
   const usage = [
     "koopla",
     ...command.path,
     ...command.args.map((arg) =>
       arg.required === true ? `<${arg.name}>` : `[${arg.name}]`,
     ),
-    ...(Object.keys(command.flags).length > 0 ? ["[flags]"] : []),
+    ...(Object.keys(flags).length > 0 ? ["[flags]"] : []),
   ].join(" ");
   const docs = `https://koopla.dev/docs/cli/${command.path.join("-")}`;
 
@@ -88,7 +89,7 @@ export function commandHelp(ui: Ui, command: Command): Result {
   // Options and Global options share one description column.
   const flagColumn =
     Math.max(
-      ...Object.entries({ ...command.flags, ...globalFlags }).map(
+      ...Object.entries({ ...flags, ...globalFlags }).map(
         ([flag, spec]) => plainText(flagLabel(flag, spec)).length,
       ),
     ) + FLAG_GAP;
@@ -96,9 +97,9 @@ export function commandHelp(ui: Ui, command: Command): Result {
     Object.entries(specs).map(([flag, spec]) => ({
       cells: [flagLabel(flag, spec), t.detail(spec.help)],
     }));
-  if (Object.keys(command.flags).length > 0) {
+  if (Object.keys(flags).length > 0) {
     ui.blank();
-    ui.section("Options", flagRows(command.flags), { column: flagColumn });
+    ui.section("Options", flagRows(flags), { column: flagColumn });
   }
   ui.blank();
   ui.section("Global options", flagRows(globalFlags), { column: flagColumn });
@@ -113,7 +114,7 @@ export function commandHelp(ui: Ui, command: Command): Result {
       help: arg.help,
       required: arg.required === true,
     })),
-    flags: Object.entries(command.flags).map(([flag, spec]) => ({
+    flags: Object.entries(flags).map(([flag, spec]) => ({
       flag: `--${flag}`,
       type: spec.type,
       help: spec.help,

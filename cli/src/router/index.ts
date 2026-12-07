@@ -6,6 +6,7 @@ export type {
   CommandSpec,
   Context,
   Exec,
+  ExtraFormat,
   ExecResult,
   Failure,
   Fetch,
@@ -17,6 +18,12 @@ export type {
   Result,
 } from "./command.js";
 export { commandHelp, rootHelp, TAGLINE } from "./help.js";
-export { globalFlags, globalsOf, rootFlags, route } from "./route.js";
+export {
+  commandFlags,
+  globalFlags,
+  globalsOf,
+  rootFlags,
+  route,
+} from "./route.js";
 export type { Globals, Route } from "./route.js";
 export { closest, distance } from "./suggest.js";

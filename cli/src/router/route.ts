@@ -3,13 +3,17 @@
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 import {
   BadArgumentError,
+  FormatError,
+  formatUses,
   UnknownCommandError,
   UnknownFlagError,
   t,
+  type OutputFormat,
 } from "../kit/index.js";
 import {
   nameOf,
   type Command,
+  type FlagSpec,
   type FlagSpecs,
   type FlagValues,
 } from "./command.js";
@@ -49,7 +53,25 @@ export type Route =
       readonly command: Command;
       readonly args: readonly string[];
       readonly flags: FlagValues<FlagSpecs>;
+      /** --format's value, for the kit: text unless the command declares more. */
+      readonly format: OutputFormat;
     };
+
+const FORMAT = "format";
+
+/**
+ * A command's own flags, with --format when it declares formats besides
+ * text (ADR-0021 §7). Help lists the same.
+ */
+export function commandFlags(command: Command): FlagSpecs {
+  if (command.formats.length === 0) return command.flags;
+  const format: FlagSpec = {
+    type: "string",
+    value: `<${["text", ...command.formats].join("|")}>`,
+    help: command.formats.map((f) => formatUses[f].help).join("; "),
+  };
+  return { ...command.flags, [FORMAT]: format };
+}
 
 /**
  * The global flags, read leniently, so even a usage error can be printed in
@@ -100,12 +122,13 @@ export function route(
   const name = nameOf(command);
   const { values, positionals } = parse(
     rest,
-    { ...globalFlags, ...command.flags },
+    { ...globalFlags, ...commandFlags(command) },
     name,
     true,
     argv,
   );
   if (values["help"] === true) return { kind: "help", command };
+  const format = formatOf(command, values[FORMAT], values["json"] === true);
 
   const extra = positionals[command.args.length];
   if (extra !== undefined) {
@@ -122,10 +145,33 @@ export function route(
     throw new BadArgumentError(`<${missing.name}>`, "is missing", name);
   }
   // parseArgs typed each value from the same specs (FlagValues mirrors it).
+  // The command's own flags only: the globals and --format are run()'s.
   const flags = Object.fromEntries(
-    Object.entries(values).filter(([key]) => !(key in globalFlags)),
+    Object.entries(values).filter(([key]) => key in command.flags),
   ) as FlagValues<FlagSpecs>;
-  return { kind: "run", command, args: positionals, flags };
+  return { kind: "run", command, args: positionals, flags, format };
+}
+
+/** --format's value, checked against the command's formats and --json. */
+function formatOf(
+  command: Command,
+  value: unknown,
+  json: boolean,
+): OutputFormat {
+  if (command.formats.length === 0 || typeof value !== "string") return "text";
+  if (value === "text") return "text";
+  const format = command.formats.find((f) => f === value);
+  if (format === undefined)
+    throw new FormatError(nameOf(command), command.formats, {
+      kind: "unknown",
+      value,
+    });
+  if (json)
+    throw new FormatError(nameOf(command), command.formats, {
+      kind: "with-json",
+      format,
+    });
+  return format;
 }
 
 function longestMatch(
