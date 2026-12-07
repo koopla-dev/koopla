@@ -1,0 +1,22 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/pairing-request-invalid",
+  "title": "The pairing request is invalid",
+  "status": 422,
+  "detail": "The request breaks PairingRequest in hub-api.schema.json: it takes {\"code\", \"manifest\"} or {\"code\", \"mcp\": {\"app\", \"url\"}}. The code was not spent.",
+  "code": "pairing_request_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "",
+      "message": "missing property 'manifest'"
+    },
+    {
+      "code": "schema",
+      "at": "",
+      "message": "missing property 'mcp'"
+    }
+  ]
+}

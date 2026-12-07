@@ -440,12 +440,15 @@ type tokenBody struct {
 }
 
 type pairedBody struct {
-	// Secret is the app token, shown only here.
-	Secret   string          `json:"secret"`
+	// Secret is the app token, shown only here, and only for a manifest:
+	// nothing presents an MCP server's (ADR-0025 §7).
+	Secret   string          `json:"secret,omitempty"`
 	Token    tokenBody       `json:"token"`
 	Manifest manifestSummary `json:"manifest"`
 	Hub      pairedHub       `json:"hub"`
 	Rules    appRules        `json:"rules"`
+	// MCP is the sync that published an MCP server's tools.
+	MCP *mcpSyncBody `json:"mcp,omitempty"`
 }
 
 // pairedHub names the hub, which an app token can't read otherwise.
@@ -466,19 +469,28 @@ type pausedRule struct {
 }
 
 func pairedResponse(p core.Paired, hubName string) pairedBody {
-	rules := appRules{Using: p.Rules.Using, Paused: make([]pausedRule, len(p.Rules.Paused))}
-	for i, b := range p.Rules.Paused {
-		rules.Paused[i] = pausedRule{
-			Rule: string(b.Rule), On: b.On.String(), Call: b.Call.String(), Findings: findings(b.Findings),
-		}
-	}
-	return pairedBody{
+	out := pairedBody{
 		Secret:   p.Secret,
 		Token:    token(p.Token),
 		Manifest: summary(p.Published.Record),
 		Hub:      pairedHub{Name: hubName},
-		Rules:    rules,
+		Rules:    appRulesBody(p.Rules),
 	}
+	if p.MCP != nil {
+		s := mcpSync(*p.MCP)
+		out.MCP = &s
+	}
+	return out
+}
+
+func appRulesBody(r domain.AppRules) appRules {
+	out := appRules{Using: r.Using, Paused: make([]pausedRule, len(r.Paused))}
+	for i, b := range r.Paused {
+		out.Paused[i] = pausedRule{
+			Rule: string(b.Rule), On: b.On.String(), Call: b.Call.String(), Findings: findings(b.Findings),
+		}
+	}
+	return out
 }
 
 // createdTokenBody is CreatedToken: a new CI token, its secret shown only

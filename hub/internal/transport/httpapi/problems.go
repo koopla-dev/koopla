@@ -87,6 +87,9 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := holdProblem(err); ok {
 		return p, true
 	}
+	if p, ok := mcpProblem(err); ok {
+		return p, true
+	}
 	var webhook *domain.InvalidWebhookError
 	if errors.As(err, &webhook) {
 		p := newProblem(http.StatusUnprocessableEntity, "webhook_invalid",
@@ -105,7 +108,7 @@ func problemFor(err error) (p problem, known bool) {
 		return problemManifestInvalid(invalid), true
 	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
 		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
-		errors.Is(err, domain.ErrReplayNotJSON):
+		errors.Is(err, domain.ErrReplayNotJSON), errors.Is(err, domain.ErrPairingRequestNotJSON):
 		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",

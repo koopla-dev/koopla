@@ -1,0 +1,10 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/pairing-code-invalid",
+  "title": "The pairing code is not valid",
+  "status": 400,
+  "detail": "Check the code, which looks like KPL-7Q4-M2X, or create a new one in the hub's Settings.",
+  "code": "pairing_code_invalid"
+}

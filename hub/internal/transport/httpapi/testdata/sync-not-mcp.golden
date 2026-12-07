@@ -1,0 +1,11 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/not-mcp",
+  "title": "Not an MCP app",
+  "status": 409,
+  "detail": "invoicer's current manifest has the http transport. Only an MCP app's tools are synced.",
+  "code": "not_mcp",
+  "app": "invoicer"
+}

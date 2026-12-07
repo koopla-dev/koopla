@@ -1,0 +1,28 @@
+200 OK
+Content-Type: application/json
+
+{
+  "app": "mailer-local",
+  "outcome": "unchanged",
+  "version": "1.0.0",
+  "previous": "1.0.0",
+  "tools": 3,
+  "skipped": [
+    {
+      "tool": "9lives",
+      "code": "name_invalid",
+      "message": "\"9lives\" becomes \"9lives\", which starts with a digit"
+    }
+  ],
+  "relaxed": [
+    {
+      "tool": "send_email",
+      "at": "/actions/send_email/input/properties/to/pattern",
+      "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
+    }
+  ],
+  "rules": {
+    "using": 0,
+    "paused": []
+  }
+}

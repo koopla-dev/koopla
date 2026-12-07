@@ -1,0 +1,10 @@
+502 Bad Gateway
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/mcp-unreachable",
+  "title": "The MCP server can't be reached",
+  "status": 502,
+  "detail": "The MCP server the hub runs for this app is not running. Nothing was published.",
+  "code": "mcp_unreachable"
+}
