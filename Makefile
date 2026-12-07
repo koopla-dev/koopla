@@ -8,7 +8,7 @@ GO_TEST_FLAGS := -race -shuffle=on
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install build build-spec build-sdk test conformance lint lint-go lint-ts fmt check clean
+.PHONY: all install build build-spec build-sdk test conformance e2e lint lint-go lint-ts fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
@@ -48,6 +48,14 @@ conformance: build-spec
 	go test $(GO_TEST_FLAGS) -v $(CONFORMANCE_PKGS)
 	pnpm -r --if-present conformance
 
+## e2e: the quickstart end to end, on real processes: the hub, the CLI and both examples (ADR-0018).
+# The hub is built without the dashboard: the test uses only /api/.
+e2e: build-sdk
+	pnpm exec tsc -b cli
+	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
+	pnpm --filter @koopla-examples/shop build
+	pnpm --filter @koopla/e2e e2e
+
 ## lint: golangci-lint, tsc, ESLint, Prettier and check-todos.sh, with zero warnings.
 lint: lint-go lint-ts
 	scripts/check-todos.sh
@@ -73,10 +81,10 @@ fmt:
 	pnpm exec eslint --fix .
 
 ## check: everything CI enforces.
-check: lint all
+check: lint all e2e
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist $(DASHBOARD_EMBED)
+	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist examples/shop/.next $(DASHBOARD_EMBED)
 	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

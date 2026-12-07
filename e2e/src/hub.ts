@@ -1,0 +1,112 @@
+// A koopla-hub process on a free port and a throwaway database, and the
+// parts of its API the quickstart uses.
+import { join } from "node:path";
+import type { EventDetail, PairingCode, Problem } from "@koopla/spec/types";
+import { Child } from "./child.ts";
+import { childEnv } from "./env.ts";
+import { hubBinary } from "./paths.ts";
+import { freePort } from "./ports.ts";
+import { until } from "./wait.ts";
+
+/** How the hub prints its operator token on stderr (ADR-0007 §3). */
+const operatorTokenLine = /^ {2}(kpl_op_[0-9a-f]{64})$/;
+
+const startMs = 10_000;
+
+export class Hub {
+  private constructor(
+    readonly child: Child,
+    readonly url: string,
+    readonly operatorToken: string,
+  ) {}
+
+  /**
+   * Starts the hub, reads the operator token it prints at its first start,
+   * and waits until it answers GET /api/v1/hub without a credential with
+   * 401, the probe koopla pair uses.
+   */
+  static async start(dir: string): Promise<Hub> {
+    const port = await freePort();
+    const url = `http://127.0.0.1:${String(port)}`;
+    const child = Child.start(
+      "hub",
+      hubBinary,
+      [
+        "--listen",
+        `127.0.0.1:${String(port)}`,
+        "--db",
+        join(dir, "hub.db"),
+        "--name",
+        "e2e",
+      ],
+      { cwd: dir, env: childEnv() },
+    );
+    let token: string | undefined;
+    void child.firstMatch(operatorTokenLine).then((match) => {
+      token = match[1];
+    });
+    await until(
+      "run the hub",
+      startMs,
+      async () => {
+        const res = await fetch(`${url}/api/v1/hub`);
+        const body = (await res.json()) as Partial<Problem>;
+        if (res.status !== 401 || body.code !== "unauthenticated") {
+          return {
+            done: false,
+            seen: `GET /api/v1/hub: ${String(res.status)} ${String(body.code)}`,
+          };
+        }
+        if (token === undefined) {
+          return { done: false, seen: "no operator token on stderr" };
+        }
+        return { done: true, value: token };
+      },
+      [child],
+    );
+    return new Hub(child, url, token ?? "");
+  }
+
+  /** POST /api/v1/pairing-codes {}: what the Settings button sends. */
+  async createPairingCode(): Promise<string> {
+    const created = await this.api<PairingCode>(
+      "POST",
+      "/api/v1/pairing-codes",
+      {},
+    );
+    if (created.code === undefined) {
+      throw new Error("The hub created a pairing code without its code.");
+    }
+    return created.code;
+  }
+
+  /** GET /api/v1/events/{id}: the event, its deliveries and their attempts. */
+  event(id: string): Promise<EventDetail> {
+    return this.api<EventDetail>(
+      "GET",
+      `/api/v1/events/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /** Calls the API with the operator token, and fails unless it's a 2xx. */
+  private async api<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
+    const res = await fetch(`${this.url}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${this.operatorToken}`,
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+    if (!res.ok) {
+      throw new Error(
+        `${method} ${path}: ${String(res.status)} ${await res.text()}`,
+      );
+    }
+    return (await res.json()) as T;
+  }
+}

@@ -1,0 +1,22 @@
+// Where the test finds what it runs. It imports no package's code: it runs
+// the hub binary, the CLI's bin and the examples' scripts (ADR-0018 §4).
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+
+export const root = join(import.meta.dirname, "../..");
+export const examples = join(root, "examples");
+
+/** Built by make e2e, without the dashboard. */
+export const hubBinary = join(root, "bin/koopla-hub");
+
+/** The koopla bin, found through @koopla/cli's package.json. */
+export const kooplaBin = ((): string => {
+  const manifest = createRequire(import.meta.url).resolve(
+    "@koopla/cli/package.json",
+  );
+  const { bin } = JSON.parse(readFileSync(manifest, "utf8")) as {
+    bin: { koopla: string };
+  };
+  return join(dirname(manifest), bin.koopla);
+})();

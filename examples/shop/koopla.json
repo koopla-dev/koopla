@@ -1,0 +1,49 @@
+{
+  "koopla": "0.1",
+  "app": "shop",
+  "version": "2.4.1",
+  "transport": {
+    "kind": "http",
+    "url": "http://localhost:3000/api/koopla"
+  },
+  "actions": {},
+  "events": {
+    "order.paid": {
+      "description": "An order was paid",
+      "payload": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": ["id"]
+          },
+          "customer": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email"
+              }
+            },
+            "required": ["email"]
+          },
+          "total": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "An ISO 4217 code, such as EUR"
+          }
+        },
+        "required": ["order", "customer", "total", "currency"]
+      }
+    }
+  }
+}

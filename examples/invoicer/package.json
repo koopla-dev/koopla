@@ -1,0 +1,27 @@
+{
+  "name": "@koopla-examples/invoicer",
+  "version": "1.2.0",
+  "description": "An example app that creates invoices when another app calls it through Koopla.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env.local src/server.ts",
+    "start": "node --env-file-if-exists=.env.local src/server.ts",
+    "test": "vitest run --dir test"
+  },
+  "dependencies": {
+    "@koopla/sdk": "workspace:*",
+    "express": "5.3.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@koopla/cli": "workspace:*",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.4",
+    "vitest": "5.1.2"
+  }
+}

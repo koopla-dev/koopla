@@ -41,7 +41,8 @@ koopla/
 ├── sdk-js/                 @koopla/sdk
 ├── cli/                    @koopla/cli, bin `koopla`
 ├── dashboard/              @koopla/dashboard (React, Vite, Tailwind), embedded in the hub
-└── examples/               example apps, one folder each
+├── examples/               example apps, one folder each, and the quickstart (ADR-0018)
+└── e2e/                    the end-to-end test: the hub, the CLI and the examples as processes (ADR-0018)
 ```
 
 Product folders sit at the top level, without `packages/` or `apps/` grouping. With five packages, grouping adds path depth and nothing else, and one folder per licence keeps §7 easy to read. `adapters/` is reserved for MIT adapters. Adding any other top-level folder needs an update to this ADR.
@@ -92,7 +93,7 @@ Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for dif
 
 ### 3. TypeScript: one pnpm workspace
 
-`pnpm-workspace.yaml` lists `spec`, `design`, `sdk-js`, `cli`, `dashboard` and `examples/*`.
+`pnpm-workspace.yaml` lists `spec`, `design`, `sdk-js`, `cli`, `dashboard`, `examples/*` and `e2e` ([ADR-0018](0018-example-apps-and-the-end-to-end-test.md)).
 
 | Folder       | Package                      | Build                              | Published?                  |
 | ------------ | ---------------------------- | ---------------------------------- | --------------------------- |
@@ -102,6 +103,7 @@ Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for dif
 | `cli`        | `@koopla/cli` (bin `koopla`) | `tsc -b` → `dist/`                 | from P3                     |
 | `dashboard`  | `@koopla/dashboard`          | `vite build` → `dashboard/dist/`   | never (embedded in the hub) |
 | `examples/*` | `@koopla-examples/<name>`    | its own                            | never                       |
+| `e2e`        | `@koopla/e2e`                | none (Vitest runs it)              | never                       |
 
 - Every package is `"private": true` until the P3 release pipeline turns on publishing for the ones that ship. The `@koopla` npm scope has to be claimed before then; if it is taken, only the package names change.
 - Every package is `"type": "module"` and ESM-only. Workspace dependencies use `workspace:*`.
@@ -140,7 +142,8 @@ CI runs the same targets, so local runs match CI.
 | `make conformance` | Only the conformance suites (§9)                                                                                                              |
 | `make lint`        | golangci-lint, ESLint, `prettier --check`, `tsc -b` and `check-todos.sh`                                                                      |
 | `make fmt`         | `golangci-lint fmt`, `prettier --write` and `eslint --fix`                                                                                    |
-| `make check`       | `lint` plus `all`: everything CI enforces                                                                                                     |
+| `make e2e`         | Builds what it needs, then the end-to-end test ([ADR-0018 §5](0018-example-apps-and-the-end-to-end-test.md#5-make-and-ci))                    |
+| `make check`       | `lint`, `all` and `e2e`: everything CI enforces                                                                                               |
 | `make clean`       | Removes build outputs                                                                                                                         |
 
 - The Makefile pins `GOLANGCI_LINT_VERSION`. `make lint` checks it against the installed `golangci-lint version` and stops with an install hint if they differ. CI installs the same version, so a mismatch fails CI.
@@ -157,13 +160,13 @@ CI runs the same targets, so local runs match CI.
 
 ### 7. Licence per folder
 
-| Path                                                           | Licence       | Why                                                                       |
-| -------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
-| `hub/`, `dashboard/`                                           | AGPL-3.0-only | The dashboard ships inside the hub binary, so it takes the hub's licence. |
-| `spec/`                                                        | Apache-2.0    | Owner decision.                                                           |
-| `sdk-js/`, `cli/`, `adapters/` (later), `examples/`            | MIT           | Owner decision. Examples use MIT because they are meant to be copied.     |
-| `design/`                                                      | MIT           | Every package, including the MIT CLI, may use the tokens (ADR-0002).      |
-| Everything else (root config, `scripts/`, `docs/`, `.github/`) | AGPL-3.0-only | Covered by the root `LICENSE`.                                            |
+| Path                                                                   | Licence       | Why                                                                       |
+| ---------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| `hub/`, `dashboard/`                                                   | AGPL-3.0-only | The dashboard ships inside the hub binary, so it takes the hub's licence. |
+| `spec/`                                                                | Apache-2.0    | Owner decision.                                                           |
+| `sdk-js/`, `cli/`, `adapters/` (later), `examples/`                    | MIT           | Owner decision. Examples use MIT because they are meant to be copied.     |
+| `design/`                                                              | MIT           | Every package, including the MIT CLI, may use the tokens (ADR-0002).      |
+| Everything else (root config, `scripts/`, `docs/`, `.github/`, `e2e/`) | AGPL-3.0-only | Covered by the root `LICENSE`.                                            |
 
 - The root `LICENSE` holds the AGPL-3.0 text, so GitHub labels the repo by its main product. `LICENSING.md` lists this table, following the pattern Grafana uses.
 - Every folder named in the table carries its own full `LICENSE` file, because each published artefact must include its licence.
@@ -183,13 +186,14 @@ The workflow is `.github/workflows/ci.yml`.
 
 Each job starts with the local composite action `.github/actions/setup`. It runs `setup-go` (version from `go.mod`, with module cache), `pnpm/action-setup`, `setup-node` (version from `.nvmrc`, with pnpm cache) and `make install`. The jobs run in parallel:
 
-| Job           | Runs                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `lint`        | `golangci/golangci-lint-action` with `install-only: true` and the pinned version, then `make lint`            |
-| `test`        | `make test`                                                                                                   |
-| `conformance` | `make conformance`                                                                                            |
-| `build`       | `make build`                                                                                                  |
-| `ci`          | Needs all four, runs with `if: always()`, and fails unless all four passed. This is the one check to require. |
+| Job           | Runs                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `lint`        | `golangci/golangci-lint-action` with `install-only: true` and the pinned version, then `make lint`              |
+| `test`        | `make test`                                                                                                     |
+| `conformance` | `make conformance`                                                                                              |
+| `build`       | `make build`                                                                                                    |
+| `e2e`         | `make e2e` ([ADR-0018 §5](0018-example-apps-and-the-end-to-end-test.md#5-make-and-ci))                          |
+| `ci`          | Needs every job above, runs with `if: always()`, and fails unless all passed. This is the one check to require. |
 
 - First-party `actions/*` are referenced by major tag. Third-party actions (pnpm, golangci) are pinned to a full commit SHA with a version comment.
 - **Enforcement:** GitHub Free offers neither branch protection nor rulesets on private organisation repos. Until the repo goes public at P3, the QA merge gate (`gh pr checks --watch`) is the only enforcement. At P3, add a ruleset that requires `ci`. The repo is already set to squash-merge only, with branches deleted on merge.

@@ -1,0 +1,151 @@
+/* The shop stands in for someone else's app, so it doesn't use Koopla's
+   design tokens (ADR-0018 §2). These few values are all its styles use. */
+:root {
+  color-scheme: light dark;
+  --shop-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shop-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --shop-text: light-dark(#1d1f23, #eceef1);
+  --shop-muted: light-dark(#5c6370, #a3a9b4);
+  --shop-bg: light-dark(#ffffff, #121417);
+  --shop-line: light-dark(#e3e5e8, #2a2e35);
+  --shop-accent: light-dark(#1f5fd1, #8ab4ff);
+  --shop-accent-text: light-dark(#ffffff, #0d1420);
+  --shop-ok-bg: light-dark(#e7f6ec, #13281b);
+  --shop-ok-text: light-dark(#14532d, #a7e3b9);
+  --shop-failed-bg: light-dark(#fdecec, #321617);
+  --shop-failed-text: light-dark(#8a1c1c, #f5b5b5);
+  --shop-radius: 6px;
+  --shop-space: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--shop-bg);
+  color: var(--shop-text);
+  font: 15px/1.5 var(--shop-font);
+}
+
+main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: calc(var(--shop-space) * 3) var(--shop-space);
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.lead {
+  margin: calc(var(--shop-space) / 2) 0 calc(var(--shop-space) * 2);
+  color: var(--shop-muted);
+}
+
+code {
+  font-family: var(--shop-mono);
+  font-size: 0.9em;
+}
+
+a {
+  color: var(--shop-accent);
+}
+
+.outcome {
+  margin: 0 0 var(--shop-space);
+  padding: 12px var(--shop-space);
+  border-radius: var(--shop-radius);
+}
+
+.outcome.ok {
+  background: var(--shop-ok-bg);
+  color: var(--shop-ok-text);
+}
+
+.outcome.failed {
+  background: var(--shop-failed-bg);
+  color: var(--shop-failed-text);
+}
+
+.outcome a {
+  color: inherit;
+}
+
+/* On a narrow screen only the table scrolls sideways, never the page
+   (WCAG 1.4.10). position keeps the visually hidden labels inside it. */
+.orders {
+  position: relative;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--shop-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--shop-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wide enough for "Paid · view event", so paying an order doesn't shift
+   the other columns. */
+.action {
+  width: 9em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.detail {
+  display: block;
+  color: var(--shop-muted);
+  font-size: 13px;
+}
+
+form {
+  margin: 0;
+}
+
+button {
+  min-height: 32px;
+  padding: 0 var(--shop-space);
+  border: 0;
+  border-radius: var(--shop-radius);
+  background: var(--shop-accent);
+  color: var(--shop-accent-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--shop-accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

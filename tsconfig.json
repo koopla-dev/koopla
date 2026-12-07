@@ -16,6 +16,15 @@
     },
     {
       "path": "design"
+    },
+    {
+      "path": "examples/shop"
+    },
+    {
+      "path": "examples/invoicer"
+    },
+    {
+      "path": "e2e"
     }
   ]
 }
