@@ -18,14 +18,12 @@ import {
   type SignInput,
   type VerifyResult,
 } from "./callsig.js";
+import { compatCaseErrors } from "./compat.js";
 import { isObject, resolve } from "./jsonpointer.js";
 import { Code, type Problem } from "./problems.js";
 import { checkCall, checkEvent, checkManifest, checkRule } from "./validate.js";
 
 export type Awaitable<T> = T | PromiseLike<T>;
-
-/** Classifies a manifest change by README §6. */
-export type Verdict = "safe" | "breaking";
 
 /** A signed call as an app receives it, with the app's clock (README §7). */
 export interface SignedRequest {
@@ -59,8 +57,6 @@ export interface Subject {
     schema: string,
     value: unknown,
   ) => Awaitable<readonly Problem[]>;
-  /** Classifies the change from one manifest version to the next. */
-  readonly compare?: (before: unknown, after: unknown) => Awaitable<Verdict>;
   /** Checks the parsed message an app sends to publish an event. */
   readonly event?: (doc: unknown) => Awaitable<readonly Problem[]>;
   /**
@@ -129,8 +125,9 @@ export const callSig = {
 
 /**
  * Returns one case per fixture of the kinds the subject handles. Compat cases
- * run when the subject has manifest or compare: manifest checks that both
- * sides are valid, and compare that the verdict matches the folder. Payload
+ * run when the subject has manifest, to check that each is well formed
+ * (ADR-0020 §6–7) and that manifest accepts both sides: only Go compares
+ * manifests (ADR-0020 §1). Payload
  * cases also check their manifest with manifest, when the subject has it.
  * Mapping cases run when the subject has rule, to check that each is well
  * formed. Valid signature cases run when the subject has sign or verify, and
@@ -140,12 +137,11 @@ export const callSig = {
  *   tree breaks the layout of ADR-0004 §3.
  */
 export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
-  const { manifest, call, payload, compare, event, rule } = subject;
+  const { manifest, call, payload, event, rule } = subject;
   if (
     !manifest &&
     !call &&
     !payload &&
-    !compare &&
     !event &&
     !rule &&
     !subject.sign &&
@@ -203,23 +199,25 @@ export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
       refuses(await payload(target.manifest, target.schema, c["value"]), want);
     });
   }
-  if (manifest || compare) {
+  if (manifest) {
     for (const label of ["breaking", "safe"] as const) {
       add(`compat/${label}`, async (raw) => {
-        const c = fields(raw, "description", "before", "after");
-        checkBump(label, c["before"], c["after"]);
-        if (manifest) {
-          for (const side of ["before", "after"] as const) {
-            const problems = await manifest(c[side]);
-            if (problems.length > 0) {
-              fail(`the subject refuses "${side}":\n${describe(problems)}`);
-            }
-          }
+        const c = fields(
+          raw,
+          "description",
+          "rules",
+          "findings",
+          "before",
+          "after",
+        );
+        const errors = compatCaseErrors(label, c);
+        if (errors.length > 0) {
+          fixture(errors.join("\n"));
         }
-        if (compare) {
-          const got = await compare(c["before"], c["after"]);
-          if (got !== label) {
-            fail(`compare returns "${got}", want "${label}"`);
+        for (const side of ["before", "after"] as const) {
+          const problems = await manifest(c[side]);
+          if (problems.length > 0) {
+            fail(`the subject refuses "${side}":\n${describe(problems)}`);
           }
         }
       });
@@ -493,38 +491,6 @@ async function payloadTarget(
     }
   }
   return { manifest: doc, schema };
-}
-
-/**
- * Checks that a pair is also an example of §6 versioning: a breaking change
- * bumps the major version and a safe one the minor version.
- */
-function checkBump(label: Verdict, before: unknown, after: unknown): void {
-  const [beforeMajor, beforeMinor] = majorMinor(before);
-  const [afterMajor, afterMinor] = majorMinor(after);
-  if (label === "breaking" && afterMajor <= beforeMajor) {
-    fixture(
-      `a breaking change bumps the major version, got ${String(beforeMajor)} → ${String(afterMajor)}`,
-    );
-  }
-  if (
-    label === "safe" &&
-    (afterMajor !== beforeMajor || afterMinor <= beforeMinor)
-  ) {
-    fixture(
-      `a safe change bumps the minor version, got ${String(beforeMajor)}.${String(beforeMinor)} → ${String(afterMajor)}.${String(afterMinor)}`,
-    );
-  }
-}
-
-function majorMinor(manifest: unknown): [number, number] {
-  const version = isObject(manifest) ? manifest["version"] : undefined;
-  const match =
-    typeof version === "string" ? /^(\d+)\.(\d+)\.\d+/.exec(version) : null;
-  if (!match) {
-    fixture(`version ${JSON.stringify(version)} is not MAJOR.MINOR.PATCH`);
-  }
-  return [Number(match[1]), Number(match[2])];
 }
 
 /** Reads a signature case, with the members every case has and more. */

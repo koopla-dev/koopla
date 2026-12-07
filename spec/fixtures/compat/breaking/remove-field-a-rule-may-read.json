@@ -1,0 +1,239 @@
+{
+  "description": "Remove a field (§6): Invoice loses currency. ledger-on-paid maps $string($), which may read any field of invoice.paid's payload, so it uses the change.",
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "on": "shop.order.paid",
+      "call": "invoicer.create_invoice",
+      "map": {
+        "billTo": "$.customer.email",
+        "amount": "$.total",
+        "currency": "$.currency"
+      }
+    },
+    {
+      "rule": "ledger-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "ledger.record",
+      "map": {
+        "entry": "$string($)"
+      }
+    },
+    {
+      "rule": "receipt-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "mailer.send_receipt",
+      "map": {
+        "invoice": "$.id",
+        "total": "$.amount"
+      }
+    },
+    {
+      "rule": "void-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.id"
+      }
+    },
+    {
+      "rule": "void-on-refund",
+      "on": "shop.order.refunded",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.invoiceId"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "field_removed",
+      "effect": "breaking",
+      "at": "/actions/create_invoice/output",
+      "path": ["currency"],
+      "rules": []
+    },
+    {
+      "code": "field_removed",
+      "effect": "breaking",
+      "at": "/actions/void_invoice/output",
+      "path": ["currency"],
+      "rules": []
+    },
+    {
+      "code": "field_removed",
+      "effect": "breaking",
+      "at": "/events/invoice.paid/payload",
+      "path": ["currency"],
+      "rules": [
+        {
+          "rule": "ledger-on-paid",
+          "fields": ["entry"]
+        }
+      ]
+    }
+  ],
+  "before": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "1.2.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.acme.internal/koopla"
+    },
+    "actions": {
+      "create_invoice": {
+        "description": "Create and send an invoice",
+        "input": {
+          "$ref": "#/schemas/InvoiceInput"
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        },
+        "idempotent": true
+      },
+      "void_invoice": {
+        "description": "Void an invoice that has not been paid",
+        "input": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        },
+        "idempotent": true,
+        "timeoutMs": 5000
+      }
+    },
+    "events": {
+      "invoice.paid": {
+        "payload": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    },
+    "schemas": {
+      "InvoiceInput": {
+        "type": "object",
+        "required": ["billTo", "amount", "currency"],
+        "properties": {
+          "billTo": {
+            "type": "string",
+            "format": "email"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "after": {
+    "koopla": "0.1",
+    "app": "invoicer",
+    "version": "2.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://invoicer.acme.internal/koopla"
+    },
+    "actions": {
+      "create_invoice": {
+        "description": "Create and send an invoice",
+        "input": {
+          "$ref": "#/schemas/InvoiceInput"
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        },
+        "idempotent": true
+      },
+      "void_invoice": {
+        "description": "Void an invoice that has not been paid",
+        "input": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        },
+        "output": {
+          "$ref": "#/schemas/Invoice"
+        },
+        "idempotent": true,
+        "timeoutMs": 5000
+      }
+    },
+    "events": {
+      "invoice.paid": {
+        "payload": {
+          "$ref": "#/schemas/Invoice"
+        }
+      }
+    },
+    "schemas": {
+      "InvoiceInput": {
+        "type": "object",
+        "required": ["billTo", "amount", "currency"],
+        "properties": {
+          "billTo": {
+            "type": "string",
+            "format": "email"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["draft", "sent", "paid", "void"]
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}

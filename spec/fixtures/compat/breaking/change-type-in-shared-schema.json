@@ -1,5 +1,70 @@
 {
-  "description": "Change the type of a field (§6), inside the shared schema Invoice that create_invoice's output and invoice.paid's payload reach through $ref: amount becomes a string.",
+  "description": "Change the type of a field (§6), inside the shared schema Invoice that create_invoice's and void_invoice's outputs and invoice.paid's payload reach through $ref: amount becomes a string.",
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "on": "shop.order.paid",
+      "call": "invoicer.create_invoice",
+      "map": {
+        "billTo": "$.customer.email",
+        "amount": "$.total",
+        "currency": "$.currency"
+      }
+    },
+    {
+      "rule": "receipt-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "mailer.send_receipt",
+      "map": {
+        "invoice": "$.id",
+        "total": "$.amount"
+      }
+    },
+    {
+      "rule": "void-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.id"
+      }
+    },
+    {
+      "rule": "void-on-refund",
+      "on": "shop.order.refunded",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.invoiceId"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/create_invoice/output",
+      "path": ["amount"],
+      "rules": []
+    },
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/void_invoice/output",
+      "path": ["amount"],
+      "rules": []
+    },
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/events/invoice.paid/payload",
+      "path": ["amount"],
+      "rules": [
+        {
+          "rule": "receipt-on-paid",
+          "fields": ["total"]
+        }
+      ]
+    }
+  ],
   "before": {
     "koopla": "0.1",
     "app": "invoicer",

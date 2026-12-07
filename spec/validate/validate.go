@@ -10,6 +10,7 @@ package validate
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -95,7 +96,12 @@ func Manifest(data []byte) (*CheckedManifest, error) {
 	if err := invalid(manifestChecks(manifest)); err != nil {
 		return nil, err
 	}
-	return compileManifest(manifest)
+	m, err := compileManifest(manifest)
+	if err != nil {
+		return nil, err
+	}
+	m.document = slices.Clone(data)
+	return m, nil
 }
 
 // Call checks one JSON-RPC message of an action call against call.schema.json.
@@ -150,7 +156,8 @@ func HubAPI(def string, doc []byte) error {
 // CheckedManifest is a manifest that passed every check, with the schemas of
 // its actions and events compiled. It is safe for concurrent use.
 type CheckedManifest struct {
-	schemas map[string]*jsonschema.Schema // by JSON Pointer into the manifest
+	document []byte                        // as Manifest checked it
+	schemas  map[string]*jsonschema.Schema // by JSON Pointer into the manifest
 	// resource holds the manifest's schemas, actions and events, as they
 	// were compiled. Lookup, Samples and CheckShape read it.
 	resource map[string]any
@@ -159,6 +166,10 @@ type CheckedManifest struct {
 	shapeCompiler *jsonschema.Compiler
 	shapes        map[string]*jsonschema.Schema // by JSON Pointer, compiled when first used
 }
+
+// Document returns the manifest as Manifest checked it, byte for byte. The
+// caller owns the slice.
+func (m *CheckedManifest) Document() []byte { return slices.Clone(m.document) }
 
 // Check checks a value against one of the manifest's schemas, named by its
 // JSON Pointer: see ActionInput, ActionOutput and EventPayload. It returns

@@ -1,6 +1,8 @@
 // Package conformance runs the hub against the shared fixtures in spec/fixtures
 // (ADR-0004 §5). Until the hub has its own code for a kind, the spec checker
-// stands in for it, marked with the issue that replaces it.
+// stands in for it, marked with the issue that replaces it: compat cases
+// compare through spec/compat until BORG-408's publish step does
+// (ADR-0020 §7).
 //
 // Calls and action payloads go through the hub's own code (ADR-0009 §9):
 // responses through the JSON-RPC adapter's real Send, and payloads through
@@ -52,7 +54,9 @@ func TestHub(t *testing.T) {
 		Manifest: hub.publish,
 		Call:     receiveCall(checker.Call),
 		Payload:  checkPayload(hub.publishEvent),
-		// BORG-407 adds Compare with the compatibility checker.
+		// TODO(BORG-408): compare in the hub's publish step, which pauses
+		// the rules a new version breaks (ADR-0020 §8).
+		Compare: checker.Compare,
 		Event: func(doc []byte) error {
 			_, err := domain.ParseEventMessage(doc)
 			return err

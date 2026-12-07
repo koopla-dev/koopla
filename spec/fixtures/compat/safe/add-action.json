@@ -1,5 +1,51 @@
 {
   "description": "Add a new action or event (§6): send_reminder is added.",
+  "rules": [
+    {
+      "rule": "invoice-on-order",
+      "on": "shop.order.paid",
+      "call": "invoicer.create_invoice",
+      "map": {
+        "billTo": "$.customer.email",
+        "amount": "$.total",
+        "currency": "$.currency"
+      }
+    },
+    {
+      "rule": "receipt-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "mailer.send_receipt",
+      "map": {
+        "invoice": "$.id",
+        "total": "$.amount"
+      }
+    },
+    {
+      "rule": "void-on-paid",
+      "on": "invoicer.invoice.paid",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.id"
+      }
+    },
+    {
+      "rule": "void-on-refund",
+      "on": "shop.order.refunded",
+      "call": "invoicer.void_invoice",
+      "map": {
+        "id": "$.invoiceId"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "action_added",
+      "effect": "safe",
+      "at": "/actions/send_reminder",
+      "path": [],
+      "rules": []
+    }
+  ],
   "before": {
     "koopla": "0.1",
     "app": "invoicer",

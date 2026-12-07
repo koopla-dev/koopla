@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/koopla-dev/koopla/spec"
+	"github.com/koopla-dev/koopla/spec/compat"
 	"github.com/koopla-dev/koopla/spec/internal/jsonpointer"
 	"github.com/koopla-dev/koopla/spec/validate"
 )
@@ -41,8 +42,9 @@ type Subject struct {
 	// Payload checks value against the schema at a JSON Pointer into the
 	// manifest: an action's input or output, or an event's payload.
 	Payload func(manifest []byte, schema string, value []byte) error
-	// Compare classifies the change from one manifest version to the next.
-	Compare func(before, after []byte) (Verdict, error)
+	// Compare compares two versions of a manifest and checks the change
+	// against rules, each a rule document (README §6).
+	Compare func(before, after []byte, rules [][]byte) (compat.Report, error)
 	// Event checks the message an app sends to publish an event.
 	Event func(doc []byte) error
 	// Rule checks a rule's document.
@@ -59,21 +61,13 @@ type Subject struct {
 	Verify func(publicKeys []string, endpoint string, headers http.Header, body []byte, now time.Time) error
 }
 
-// Verdict classifies a manifest change by README §6.
-type Verdict string
-
-const (
-	// Safe means every call and event that worked before still works.
-	Safe Verdict = "safe"
-	// Breaking means a call or event that worked before can fail.
-	Breaking Verdict = "breaking"
-)
-
 // Run checks s against every fixture of the kinds it handles, one subtest per
 // fixture, named after the fixture's path under spec/fixtures.
 //
-// Compat cases run when s has Manifest or Compare: Manifest checks that both
-// sides are valid, and Compare that the verdict matches the folder. Payload
+// Compat cases run when s has Manifest or Compare, and check that each case
+// is well formed (ADR-0020 §6–7). Manifest checks that both sides are valid,
+// and Compare must report exactly the case's findings, in order, each with
+// a one-line reason, and the folder's verdict. Payload
 // cases also check their manifest with Manifest, when s has it, and so do
 // mapping cases. Mapping cases also check their rule with Rule. Valid
 // signature cases run when s has Sign or Verify, and invalid ones when it has
@@ -102,8 +96,8 @@ func Run(t *testing.T, s Subject) {
 		{"calls/invalid", s.Call != nil, r.invalidCall},
 		{"payloads/valid", s.Payload != nil, r.validPayload},
 		{"payloads/invalid", s.Payload != nil, r.invalidPayload},
-		{"compat/breaking", s.Manifest != nil || s.Compare != nil, r.compat(Breaking)},
-		{"compat/safe", s.Manifest != nil || s.Compare != nil, r.compat(Safe)},
+		{"compat/breaking", s.Manifest != nil || s.Compare != nil, r.compat(breaking)},
+		{"compat/safe", s.Manifest != nil || s.Compare != nil, r.compat(safe)},
 		{"events/valid", s.Event != nil, func(t *testing.T, raw []byte) { accepts(t, s.Event(raw)) }},
 		{"events/invalid", s.Event != nil, r.invalidEvent},
 		{"rules/valid", s.Rule != nil, func(t *testing.T, raw []byte) { accepts(t, s.Rule(raw)) }},
@@ -214,60 +208,6 @@ func (r runner) payloadTarget(t *testing.T, c map[string]json.RawMessage) (manif
 	return manifest, schema
 }
 
-func (r runner) compat(label Verdict) func(t *testing.T, raw []byte) {
-	return func(t *testing.T, raw []byte) {
-		t.Helper()
-
-		c, err := fields(raw, "description", "before", "after")
-		if err != nil {
-			t.Fatalf("fixture: %v", err)
-		}
-		checkBump(t, label, c["before"], c["after"])
-
-		if r.s.Manifest != nil {
-			for _, side := range []string{"before", "after"} {
-				if err := r.s.Manifest(c[side]); err != nil {
-					t.Errorf("the subject refuses %q: %v", side, err)
-				}
-			}
-		}
-		if r.s.Compare != nil {
-			got, err := r.s.Compare(c["before"], c["after"])
-			if err != nil {
-				t.Fatalf("Compare: %v", err)
-			}
-			if got != label {
-				t.Errorf("Compare = %q, want %q", got, label)
-			}
-		}
-	}
-}
-
-// checkBump checks that a pair is also an example of §6 versioning: a breaking
-// change bumps the major version and a safe one the minor version.
-func checkBump(t *testing.T, label Verdict, before, after json.RawMessage) {
-	t.Helper()
-
-	beforeMajor, beforeMinor, err := semver(before)
-	if err != nil {
-		t.Fatalf("fixture: before: %v", err)
-	}
-	afterMajor, afterMinor, err := semver(after)
-	if err != nil {
-		t.Fatalf("fixture: after: %v", err)
-	}
-	switch label {
-	case Breaking:
-		if afterMajor <= beforeMajor {
-			t.Errorf("fixture: a breaking change bumps the major version, got %d → %d", beforeMajor, afterMajor)
-		}
-	case Safe:
-		if afterMajor != beforeMajor || afterMinor <= beforeMinor {
-			t.Errorf("fixture: a safe change bumps the minor version, got %d.%d → %d.%d", beforeMajor, beforeMinor, afterMajor, afterMinor)
-		}
-	}
-}
-
 // accepts fails the test unless the subject accepted its input.
 func accepts(t *testing.T, err error) {
 	t.Helper()
@@ -321,6 +261,7 @@ func Checker() Subject {
 		Event:   validate.Event,
 		Rule:    validate.Rule,
 		Mapping: checkMapping,
+		Compare: compareVersions,
 		Payload: func(manifest []byte, schema string, value []byte) error {
 			m, err := validate.Manifest(manifest)
 			if err != nil {

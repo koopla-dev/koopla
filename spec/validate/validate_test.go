@@ -4,6 +4,7 @@
 package validate_test
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"testing"
@@ -146,5 +147,25 @@ func TestPropertyNamesInAnAppSchemaAreReportedAtTheRoot(t *testing.T) {
 	want := []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "invalid propertyName 'Bad'"}}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("problems (-want +got):\n%s", diff)
+	}
+}
+
+func TestDocumentIsTheCheckedBytes(t *testing.T) {
+	t.Parallel()
+
+	raw := invoicer(t)
+	m, err := validate.Manifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := m.Document()
+	if !bytes.Equal(got, raw) {
+		t.Fatalf("Document() = %s, want the bytes Manifest checked", got)
+	}
+
+	got[0] = 'x'
+	raw[1] = 'x'
+	if doc := m.Document(); doc[0] != '{' || doc[1] == 'x' {
+		t.Error("the document shares memory with its caller")
 	}
 }

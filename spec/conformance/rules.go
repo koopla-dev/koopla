@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/koopla-dev/koopla/spec"
+	"github.com/koopla-dev/koopla/spec/compat"
 	"github.com/koopla-dev/koopla/spec/mapping"
 	"github.com/koopla-dev/koopla/spec/validate"
 )
@@ -134,4 +135,44 @@ func checkMapping(rule []byte, manifests [][]byte) error {
 	}
 	_, err = m.Check(context.Background(), from, event, to, action)
 	return err
+}
+
+// compareVersions is the checker's Compare: it checks both manifests and
+// each rule, compiles the rules' maps, and compares (ADR-0020 §7).
+func compareVersions(before, after []byte, rules [][]byte) (compat.Report, error) {
+	b, err := validate.Manifest(before)
+	if err != nil {
+		return compat.Report{}, fmt.Errorf("before: %w", err)
+	}
+	a, err := validate.Manifest(after)
+	if err != nil {
+		return compat.Report{}, fmt.Errorf("after: %w", err)
+	}
+	compiled := make([]compat.Rule, 0, len(rules))
+	for _, doc := range rules {
+		if err := validate.Rule(doc); err != nil {
+			return compat.Report{}, fmt.Errorf("a rule: %w", err)
+		}
+		var r struct {
+			Rule string            `json:"rule"`
+			On   string            `json:"on"`
+			Call string            `json:"call"`
+			Map  map[string]string `json:"map"`
+		}
+		if err := json.Unmarshal(doc, &r); err != nil {
+			return compat.Report{}, fmt.Errorf("decode a rule: %w", err)
+		}
+		m, err := mapping.Compile(r.Map)
+		if err != nil {
+			return compat.Report{}, fmt.Errorf("rule %q: %w", r.Rule, err)
+		}
+		compiled = append(compiled, compat.Rule{ID: r.Rule, On: ref(r.On), Call: ref(r.Call), Map: m})
+	}
+	return compat.Compare(b, a, compiled)
+}
+
+// ref splits "app.name". The rule schema's patterns guarantee the dot.
+func ref(s string) compat.Ref {
+	app, name, _ := strings.Cut(s, ".")
+	return compat.Ref{App: app, Name: name}
 }

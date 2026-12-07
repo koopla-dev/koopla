@@ -36,6 +36,21 @@ type Mapping struct {
 type field struct {
 	name string
 	expr *gnata.Expression
+	read Read
+}
+
+// Read is what one map entry's expression reads of the payload.
+type Read struct {
+	// Field is the map entry: the action's input field it sets.
+	Field string
+	// Paths are the payload paths the expression reads, as ReferencedPaths
+	// lists them (ADR-0010 §5), sorted and unique: member names from the payload's root, where
+	// a path ends at a value read as a whole. An empty path is the whole
+	// payload.
+	Paths [][]string
+	// Complete reports whether Paths is all the expression may read. An
+	// expression such as $keys($), $string($) or ** may read anything.
+	Complete bool
 }
 
 // Compile compiles a rule's map. An expression that doesn't parse is a
@@ -52,7 +67,10 @@ func Compile(fields map[string]string) (*Mapping, error) {
 			})
 			continue
 		}
-		m.fields = append(m.fields, field{name: name, expr: expr})
+		paths, complete := expr.ReferencedPaths()
+		slices.SortFunc(paths, slices.Compare)
+		paths = slices.CompactFunc(paths, slices.Equal)
+		m.fields = append(m.fields, field{name: name, expr: expr, read: Read{Field: name, Paths: paths, Complete: complete}})
 	}
 	if len(problems) > 0 {
 		return nil, invalid(problems)
@@ -66,6 +84,21 @@ func (m *Mapping) Fields() []string {
 	out := make([]string, len(m.fields))
 	for i, f := range m.fields {
 		out[i] = f.name
+	}
+	return out
+}
+
+// Reads returns what each map entry's expression reads of the payload,
+// sorted by field. It is computed once, at Compile, and the caller owns the
+// slices.
+func (m *Mapping) Reads() []Read {
+	out := make([]Read, len(m.fields))
+	for i, f := range m.fields {
+		paths := make([][]string, len(f.read.Paths))
+		for j, p := range f.read.Paths {
+			paths[j] = slices.Clone(p)
+		}
+		out[i] = Read{Field: f.read.Field, Paths: paths, Complete: f.read.Complete}
 	}
 	return out
 }
@@ -234,19 +267,18 @@ func (c *checker) targets(input validate.Field) {
 // path an expression reads is declared by the payload.
 func (c *checker) sources() {
 	c.unchecked = map[string]bool{}
-	for _, f := range c.m.fields {
-		paths, complete := f.expr.ReferencedPaths()
-		if !complete {
-			c.unchecked[f.name] = true
+	for _, read := range c.m.Reads() {
+		if !read.Complete {
+			c.unchecked[read.Field] = true
 		}
-		for _, path := range paths {
+		for _, path := range read.Paths {
 			got, ok := c.from.Lookup(c.payload, path)
 			switch {
 			case !ok:
-				c.problem(validate.CodeSourceNotFound, f.name,
+				c.problem(validate.CodeSourceNotFound, read.Field,
 					fmt.Sprintf("the event's payload declares no field %s", strings.Join(path, ".")))
 			case !got.Typed:
-				c.unchecked[f.name] = true
+				c.unchecked[read.Field] = true
 			}
 		}
 	}

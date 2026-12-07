@@ -34,8 +34,9 @@ describe("the CLI", () => {
   it.each(
     conformanceCases({
       manifest: checkDocument,
+      // Compat cases check their form only: the CLI never compares
+      // manifests, koopla test asks the hub (ADR-0020 §1).
       rule: readRule,
-      // BORG-409 adds compare if the CLI compares manifests itself.
     }),
   )("$name", ({ check }) => check());
 });

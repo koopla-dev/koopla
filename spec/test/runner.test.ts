@@ -9,6 +9,7 @@ import {
   type ConformanceCase,
   type Subject,
 } from "../src/conformance.js";
+import { Code } from "../src/problems.js";
 import type { Problem } from "../src/validate.js";
 
 async function outcomes(
@@ -105,16 +106,15 @@ describe("conformanceCases", () => {
     }
   });
 
-  it("fails a compare that gets the verdict wrong", async () => {
-    const results = await outcomes(conformanceCases({ compare: () => "safe" }));
+  it("fails a compat case whose manifests the subject refuses", async () => {
+    const refuse = (): readonly Problem[] => [
+      { code: Code.Schema, at: "", message: "refused" },
+    ];
+    const results = await outcomes(conformanceCases({ manifest: refuse }));
 
     for (const [name, failure] of results) {
-      if (name.startsWith("compat/breaking/")) {
-        expect(failure, name).toMatch(
-          /compare returns "safe", want "breaking"/,
-        );
-      } else {
-        expect(failure, name).toBeUndefined();
+      if (name.startsWith("compat/")) {
+        expect(failure, name).toMatch(/the subject refuses "before"/);
       }
     }
   });
