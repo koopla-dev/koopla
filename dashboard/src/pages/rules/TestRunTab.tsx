@@ -25,6 +25,22 @@ const MARK: Record<Mark, { glyph: string; tone: string }> = {
 const plural = (n: number, one: string) =>
   `${String(n)} ${n === 1 ? one : `${one}s`}`;
 
+/**
+ * The input in the map's order, as Mapping lists its rows: the hub sends
+ * it in name order (ADR-0023 §6). Fields the map doesn't name go last.
+ */
+export function inMapOrder(
+  input: Record<string, unknown>,
+  def: Definition,
+): Record<string, unknown> {
+  const fields = Object.keys((def["map"] as object | undefined) ?? {});
+  const ordered = [
+    ...fields.filter((f) => Object.hasOwn(input, f)),
+    ...Object.keys(input).filter((f) => !fields.includes(f)),
+  ];
+  return Object.fromEntries(ordered.map((f) => [f, input[f]]));
+}
+
 /** The steps of a preview (spec §8). Pure. */
 export function stepsOf(def: Definition, preview: RulePreview): Step[] {
   const on = typeof def["on"] === "string" ? def["on"] : "";
@@ -199,7 +215,7 @@ export function TestRunTab({
           <div className="mt-14">
             {answer?.run ? (
               <JsonBox
-                value={answer.run.input}
+                value={inMapOrder(answer.run.input, def)}
                 label="Input"
                 copyLabel="Copy input"
                 announce={announce}

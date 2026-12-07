@@ -177,6 +177,17 @@ export function RuleList({
     ),
   });
 
+  // The selected row scrolls into view on first load and when the rule
+  // changes from outside the list, such as a link; focus stays put.
+  const shownKey = useRef<string | undefined>(undefined);
+  const selectedIndex =
+    selectedKey === undefined ? -1 : keys.indexOf(selectedKey);
+  useEffect(() => {
+    if (selectedIndex < 0 || shownKey.current === selectedKey) return;
+    shownKey.current = selectedKey;
+    virtualizer.scrollToIndex(selectedIndex, { align: "auto" });
+  }, [selectedIndex, selectedKey, virtualizer]);
+
   const wantFocus = useRef<string | undefined>(undefined);
   useEffect(() => {
     const key = wantFocus.current;

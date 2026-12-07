@@ -75,14 +75,35 @@ export function PausePanel({
     if (resume.incompatible !== undefined) message.current?.focus();
   }, [resume.incompatible]);
   const otherPin = state.pins[0];
+  // Once, at the end of the panel's first block (spec §10.1).
+  const held = (
+    <p className="m-0 mt-10 text-12-5 text-text-muted">
+      {state.held === 0 ? (
+        "No events are waiting."
+      ) : (
+        <>
+          <span className="text-text-primary">{count(state.held)}</span>{" "}
+          <Link
+            to="/events"
+            search={{ rule, status: "paused" }}
+            className="focus-ring rounded-4 text-text-muted underline underline-offset-3 hover:text-text-primary"
+          >
+            {state.held === 1 ? "event is waiting" : "events are waiting"}
+          </Link>
+          . Each is dropped 72 hours after it arrived. Resume sends them.
+        </>
+      )}
+    </p>
+  );
   return (
     <div className="mx-20 mt-16 flex flex-col gap-10">
-      {contract.map((p) => (
+      {contract.map((p, i) => (
         <div
           key={p.app}
           className="rounded-12 border border-status-danger/40 bg-bg-danger-subtle px-16 py-14"
         >
           <ContractPause pause={p} now={now} />
+          {i === 0 && held}
           {resume.incompatible !== undefined && (
             <p
               ref={message}
@@ -160,6 +181,7 @@ export function PausePanel({
             </span>
             .
           </p>
+          {contract.length === 0 && held}
           {contract.length === 0 && resume.error !== undefined && (
             <p className="m-0 mt-8 text-12-5 text-status-danger">
               Couldn't resume the rule. {resume.error}
@@ -167,23 +189,6 @@ export function PausePanel({
           )}
         </div>
       )}
-      <p className="m-0 text-12-5 text-text-muted">
-        {state.held === 0 ? (
-          "No events are waiting."
-        ) : (
-          <>
-            <span className="text-text-primary">{count(state.held)}</span>{" "}
-            <Link
-              to="/events"
-              search={{ rule, status: "paused" }}
-              className="focus-ring rounded-4 text-text-muted underline underline-offset-3 hover:text-text-primary"
-            >
-              {state.held === 1 ? "event is waiting" : "events are waiting"}
-            </Link>
-            . Each is dropped 72 hours after it arrived. Resume sends them.
-          </>
-        )}
-      </p>
       {otherPin && (
         <p className="m-0 text-12-5 text-text-muted">
           Pinned to {otherPin.app} v{otherPin.version} since{" "}

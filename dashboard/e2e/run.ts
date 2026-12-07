@@ -2069,6 +2069,33 @@ async function rulesOnly() {
         errors.length === 0,
         `page errors: ${errors.length === 0 ? "none" : errors.join("; ")}`,
       );
+      note("\n### Overview's Rules panel with a paused rule");
+      const paused = await hub.api(
+        "POST",
+        "/api/v1/rules/invoice-on-order/pause",
+      );
+      if (paused.status !== 200)
+        throw new Error(`pause: ${String(paused.status)}`);
+      await visit(page, `${hub.base}/`);
+      await at("rules-overview-paused");
+      // The 2-app Overview is taller than the viewport: the whole page, and
+      // the Rules panel on its own.
+      await shot(page, `rules-overview-paused-full-${theme}`, "full");
+      await shotOf(
+        page.locator('section[aria-labelledby="rules-panel"]'),
+        `rules-overview-rules-panel-${theme}`,
+      );
+      await sideBySide(
+        context,
+        `rules-overview-vs-artboard-${theme}`,
+        ["overview.png", join(root, "design/artboards/dashboard/overview.png")],
+        [
+          `2 apps, ${theme}`,
+          join(out, `rules-overview-paused-full-${theme}.png`),
+        ],
+      );
+      await hub.api("POST", "/api/v1/rules/invoice-on-order/resume");
+
       // The next theme starts from the deployed rule again.
       await hub.api("DELETE", "/api/v1/rule-drafts/invoice-on-order");
       await context.close();

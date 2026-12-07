@@ -32,6 +32,7 @@ import {
   passesSearch,
 } from "../src/pages/rules/model.js";
 import { fieldOf, place } from "../src/pages/rules/problems.js";
+import { inMapOrder } from "../src/pages/rules/TestRunTab.js";
 import { rulesSearch } from "../src/pages/rules/search.js";
 import { toYaml } from "../src/pages/rules/yaml.js";
 import { ApiError } from "../src/api/errors.js";
@@ -425,6 +426,22 @@ describe("problems (spec §5.1)", () => {
     );
     expect(alone.count).toBe(1);
     expect(alone.general).toEqual([required]);
+  });
+});
+
+describe("Test run's input", () => {
+  it("follows the map's order, with fields it doesn't name last", () => {
+    const def = { map: { billTo: "$.a", amount: "$.b", currency: "$.c" } };
+    const input = { amount: 1, billTo: "a", currency: "EUR", extra: true };
+    expect(Object.keys(inMapOrder(input, def))).toEqual([
+      "billTo",
+      "amount",
+      "currency",
+      "extra",
+    ]);
+    expect(Object.keys(inMapOrder({ currency: "EUR" }, def))).toEqual([
+      "currency",
+    ]);
   });
 });
 

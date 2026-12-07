@@ -114,12 +114,16 @@ function versionsOf(
  * Rules.dc.html on the 60 apps: invoice-on-order active with traffic,
  * notes-to-crm retrying, refund-to-invoicer failing, invoice-to-budget
  * paused by budget v3.1.0, start-onboarding paused by hand, receipt-on-paid
- * pinned to mailer v1.4.0, a 63-character id, a draft and a stale draft.
+ * pinned to mailer v1.3.0, a 63-character id, a draft and a stale draft.
  */
 export function rulesBoard(now: number): RulesFixture {
   const hub = sixtyApps(now);
   withVersion(hub, "shop", specFixture("manifests", "shop.json"));
   withVersion(hub, "invoicer", specFixture("manifests", "invoicer.json"));
+  // A pin goes to an earlier version: mailer is on v1.4.0, pinned to v1.3.0.
+  const mailer = hub.manifests["mailer"];
+  if (mailer === undefined) throw new Error("no app mailer");
+  withVersion(hub, "mailer", { ...mailer.manifest, version: "1.4.0" });
   const budget = hub.manifests["budget"];
   if (budget === undefined) throw new Error("no app budget");
   withVersion(hub, "budget", {
@@ -271,7 +275,7 @@ export function rulesBoard(now: number): RulesFixture {
         pins: [
           {
             app: "mailer",
-            version: "1.4.0",
+            version: "1.3.0",
             at: iso(now - 2 * DAY),
             by: token,
           },
@@ -343,7 +347,7 @@ export function rulesBoard(now: number): RulesFixture {
 
   const versions = {
     budget: versionsOf(hub, "budget", ["3.1.0", "3.0.2", "3.0.1"], now),
-    mailer: versionsOf(hub, "mailer", ["1.5.0", "1.4.0"], now),
+    mailer: versionsOf(hub, "mailer", ["1.4.0", "1.3.0"], now),
   };
   const events = [2, 9, 31].map((minutes, i): EventSummary => ({
     id: `evt_${String(i + 1).padStart(26, "0")}`,

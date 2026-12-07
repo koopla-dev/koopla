@@ -23,6 +23,7 @@ import {
   aManifest,
   aPreview,
   aRevision,
+  aState,
   FakeRulesApi,
   pausedState,
   problem,
@@ -180,6 +181,44 @@ describe("the list and the header", () => {
   it("says when a filter has nothing", async () => {
     await open("/rules?filter=paused");
     expect(await screen.findByText("No paused rules.")).toBeTruthy();
+  });
+
+  it("scrolls a rule opened by link into view, without moving focus", async () => {
+    // jsdom lays nothing out and has no Element.scrollTo: give the list a
+    // height to scroll in, and record where the virtualiser scrolls to.
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+      configurable: true,
+      get: () => 5_000,
+    });
+    const scrolled: number[] = [];
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+      configurable: true,
+      value: (options?: ScrollToOptions) => {
+        scrolled.push(options?.top ?? 0);
+      },
+    });
+    const many = Array.from({ length: 40 }, (_, i) =>
+      aRule(
+        `rule-${String(i).padStart(2, "0")}`,
+        "shop.order.paid",
+        "crm.sync",
+      ),
+    );
+    await renderDashboard({
+      path: "/rules?rule=rule-39",
+      apps,
+      traffic,
+      tokens: [],
+      rules: ruleSetOf(many),
+      api: new FakeRulesApi().handle,
+    });
+    await screen.findByRole("heading", { level: 2, name: "rule-39" });
+    await waitFor(() => {
+      expect(Math.max(0, ...scrolled)).toBeGreaterThan(0);
+    });
+    expect(document.activeElement?.getAttribute("role")).not.toBe("option");
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
   });
 
   it("shows the empty hub", async () => {
@@ -392,6 +431,61 @@ describe("pause, resume and pin (spec §10)", () => {
         .getAttribute("href"),
     ).toBe("/events?rule=invoice-on-order&status=paused");
     expect(screen.getByText("Paused by a contract")).toBeTruthy();
+    // The held line ends the panel, after "How it ends", before the buttons.
+    const panel = screen.getByText("Paused automatically").parentElement;
+    const held = screen.getByText(/Each is dropped 72 hours/);
+    expect(held.parentElement).toBe(panel);
+    expect(
+      screen.getByText(/It resumes on its own/).compareDocumentPosition(held) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      held.compareDocumentPosition(
+        screen.getByRole("button", { name: "Pin to v3.0.2…" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("ends a manual pause's panel with the held line", async () => {
+    const api = new FakeRulesApi();
+    api.states = [
+      aState("invoice-on-order", {
+        state: "paused",
+        held: 1,
+        pauses: [
+          { cause: "manual", at: new Date(NOW).toISOString(), by: null },
+        ],
+      }),
+    ];
+    await open("/rules?rule=invoice-on-order", api);
+    const title = await screen.findByText("Paused by the operator");
+    const panel = title.closest("p")?.parentElement;
+    expect(
+      screen.getByRole("link", { name: "event is waiting" }).closest("p")
+        ?.parentElement,
+    ).toBe(panel);
+  });
+
+  it("shows Test run's input in the map's order, not the hub's", async () => {
+    const api = new FakeRulesApi();
+    api.preview = () =>
+      Response.json(
+        aPreview({
+          run: {
+            input: { amount: 129, billTo: "ada@example.com", currency: "EUR" },
+            missing: [],
+            problems: [],
+          },
+        }),
+      );
+    await open("/rules?rule=invoice-on-order&tab=test", api);
+    const box = await screen.findByRole("region", { name: "Input, JSON" });
+    await waitFor(() => {
+      expect(box.textContent).toContain("billTo");
+    });
+    const text = box.textContent;
+    expect(text.indexOf("billTo")).toBeLessThan(text.indexOf("amount"));
+    expect(text.indexOf("amount")).toBeLessThan(text.indexOf("currency"));
   });
 
   it("opens the pin picker on the good version and pins it", async () => {
