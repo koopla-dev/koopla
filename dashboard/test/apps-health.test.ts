@@ -85,7 +85,7 @@ describe("appHealth: one state, the first that matches (spec §1)", () => {
     );
     expect(contractWords.paused(two)).toBe("2 rules paused");
     expect(contractWords.review(two)).toBe(
-      "Review the 4 changes in the Audit log →",
+      "Review the 4 changes in Contracts →",
     );
     const one = { ...two, breaking: 1, paused: ["a"] };
     expect(contractWords.title(one)).toBe(
@@ -95,9 +95,7 @@ describe("appHealth: one state, the first that matches (spec §1)", () => {
       "Compared with v3.0.2. 1 rule is paused until it is fixed.",
     );
     expect(contractWords.paused(one)).toBe("1 rule paused");
-    expect(contractWords.review(one)).toBe(
-      "Review the change in the Audit log →",
-    );
+    expect(contractWords.review(one)).toBe("Review the change in Contracts →");
     expect(contractWords.title({ ...two, breaking: 1204 })).toBe(
       "✕ Contract v3.1.0 has 1,204 breaking changes",
     );

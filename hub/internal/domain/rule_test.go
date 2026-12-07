@@ -37,6 +37,8 @@ func TestParseRule(t *testing.T) {
 			Source: "rules/invoice-on-order.yaml",
 			Document: []byte(`{"call":"invoicer.create_invoice","map":{"amount":"$.total","billTo":"$.customer.email","currency":"$.currency"},` +
 				`"on":"shop.order.paid","retry":{"attempts":3},"rule":"invoice-on-order"}`),
+			Sent: []byte(`{"rule":"invoice-on-order","on":"shop.order.paid","call":"invoicer.create_invoice",` +
+				`"map":{"billTo":"$.customer.email","amount":"$.total","currency":"$.currency"},"retry":{"attempts":3}}`),
 		},
 		On:          domain.EventAddress{App: "shop", Event: "order.paid"},
 		Call:        domain.ActionAddress{App: "invoicer", Action: "create_invoice"},
@@ -60,6 +62,12 @@ func TestParseRule(t *testing.T) {
 		"call":"invoicer.create_invoice","map":{"currency":"$.currency","amount":"$.total","billTo":"$.customer.email"}}`)
 	if same.Digest != r.Digest {
 		t.Error("the digest depends on the order of members or whitespace")
+	}
+	if string(r.Definition()) != string(r.Sent) {
+		t.Error("Definition isn't the rule as sent")
+	}
+	if old := (domain.RuleRecord{Document: r.Document}); string(old.Definition()) != string(r.Document) {
+		t.Error("Definition of a rule stored without Sent isn't its canonical document")
 	}
 
 	minimal := parseRule(t, "r.yaml", `{"rule": "ping", "on": "shop.order.paid", "call": "monitor.record_ping"}`)

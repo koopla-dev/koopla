@@ -214,7 +214,7 @@ func ruleSet(s domain.RuleSetRecord) (ruleSetBody, error) {
 		}
 		out.Rules = append(out.Rules, activeRuleBody{
 			Rule: string(r.ID), On: addresses.On, Call: addresses.Call,
-			Source: r.Source, Digest: r.Digest, Definition: r.Document,
+			Source: r.Source, Digest: r.Digest, Definition: r.Definition(),
 		})
 	}
 	return out, nil

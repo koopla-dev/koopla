@@ -1,0 +1,10 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/too-many-drafts",
+  "title": "Too many drafts",
+  "status": 409,
+  "detail": "The hub already holds 1000 drafts. Discard some, then save.",
+  "code": "too_many_drafts"
+}

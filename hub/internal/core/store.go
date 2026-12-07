@@ -176,6 +176,14 @@ type ReadTx interface {
 	// changed version. It returns a *domain.NotFoundError for an app the
 	// hub doesn't have.
 	AppCheck(ctx context.Context, app domain.AppID) (domain.AppCheck, error)
+
+	// Drafts and one rule's revisions (ADR-0026 §9).
+	//
+	// RuleDrafts returns every draft, by rule id. RuleRevisions returns, newest
+	// first, at most limit revisions that added, changed (its digest or
+	// source) or removed the rule.
+	RuleDrafts(ctx context.Context) ([]domain.RuleDraft, error)
+	RuleRevisions(ctx context.Context, rule domain.RuleID, limit int) ([]domain.RuleRevision, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -295,4 +303,11 @@ type Tx interface {
 	// failed.Attempts, as mapping_error with failed.Problems: what
 	// domain.MapReleased made of it.
 	FailUnmapped(ctx context.Context, failed domain.Delivery) (bool, error)
+	// PutRuleDraft inserts the draft or replaces the one with its rule id.
+	// DeleteRuleDraft reports whether there was one to delete.
+	// DeleteLandedDrafts deletes each draft whose rule id is in rules with
+	// the digest rules maps it to, and returns how many it deleted.
+	PutRuleDraft(ctx context.Context, d domain.RuleDraft) error
+	DeleteRuleDraft(ctx context.Context, rule domain.RuleID) (bool, error)
+	DeleteLandedDrafts(ctx context.Context, rules map[domain.RuleID]string) (int, error)
 }

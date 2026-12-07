@@ -1,0 +1,30 @@
+--- stdout
+::stop-commands::6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b
+budget@3.0.2 against hub.local, 2 rules use this app
+
+ok    Compared with v3.0.2, live on hub.local
+ok    Compared with the code  koopla.json is behind, 3 changes
+
+ok    add_row     input   matches
+ok    add_row     output  matches
+ok    sync_row    input   matches
+ok    sync_row    output  matches
+
+What koopla init would change
+add   row.archived    event, app.event, src/events.ts:5
+edit  add_row         input adds note, input.amount is now string, was number
+del   Tag             schema, nothing uses it now
+
+warn  This checked koopla.json, which is behind the code
+      Update it with npx koopla init, then run npx koopla test again.
+
+ok    No changes, 4 passed, 0.6s
+exit code 0, koopla.dev/docs/contracts
+::6f0e3b6a-5c1d-4f2e-9a7b-3c8d1e0f2a4b::
+::warning file=koopla.json,line=57,col=3,title=row.archived is missing from koopla.json::The code declares this event with @koopla/sdk at src/events.ts:5.%0AThis check used koopla.json as it is. Update it with koopla init, then run koopla test again.
+::warning file=koopla.json,line=10,col=5,title=add_row is behind the code::input adds note%0Ainput.amount is now string, was number%0AThis check used koopla.json as it is. Update it with koopla init, then run koopla test again.
+::warning file=koopla.json,line=90,col=5,title=Tag is no longer used::Nothing in koopla.json uses this schema now.%0AThis check used koopla.json as it is. Update it with koopla init, then run koopla test again.
+--- stderr
+(nothing)
+
+[exit 0]

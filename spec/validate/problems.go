@@ -41,7 +41,7 @@ func schemaProblems(err error, plain *plainMessages) []Problem {
 // locations are not in the document.
 func findEmpty(e *jsonschema.ValidationError, empty map[string]bool) {
 	switch k := e.ErrorKind.(type) {
-	case *kind.PropertyNames, *badName:
+	case *kind.PropertyNames:
 		return
 	case *kind.MinLength:
 		if k.Got == 0 {
@@ -83,9 +83,6 @@ func (c *collector) collect(e *jsonschema.ValidationError) {
 			add(at+jsonpointer.New(name), fmt.Sprintf("%q is not allowed", name))
 		}
 	case *kind.PropertyNames:
-		// The validator's own report, at the wrong location: its *badName
-		// twin is the problem (namesVocabulary).
-	case *badName:
 		// A name that breaks propertyNames is one problem, at the member. When
 		// the name breaks rules with plain messages, such as a length limit or
 		// a pattern, those messages are the problem's.
@@ -93,7 +90,7 @@ func (c *collector) collect(e *jsonschema.ValidationError) {
 		if msg == "" {
 			msg = e.ErrorKind.LocalizedString(printer)
 		}
-		add(at+jsonpointer.New(k.property), msg)
+		add(at+jsonpointer.New(k.Property), msg)
 	case *kind.Pattern, *kind.MinLength, *kind.MaxLength:
 		if _, ok := k.(*kind.Pattern); ok && c.empty[at] {
 			return // the value is empty, which its minLength problem says

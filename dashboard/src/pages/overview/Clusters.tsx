@@ -440,8 +440,8 @@ function RowText({
 /**
  * One app that needs attention. A failing contract reads "budget contract
  * v3.1.0 is breaking" · "Finance · 2 rules paused" · "Review →", and
- * Review opens the Audit log for the app until Contracts exists
- * (ADR-0022 §10, BORG-413). The rest open the app in Apps.
+ * Review opens the app on the Contracts page (ADR-0022 §10, ADR-0023 §9).
+ * The rest open the app in Apps.
  */
 function AttentionRow({
   view: v,
@@ -455,7 +455,7 @@ function AttentionRow({
   const { contract, lastFailure: last } = v.health;
   if (contract) {
     return (
-      <Link to="/audit" search={{ app: v.id }} className={rowClass}>
+      <Link to="/contracts/$app" params={{ app: v.id }} className={rowClass}>
         <RowText
           danger
           title={contractWords.attention(v.id, contract)}

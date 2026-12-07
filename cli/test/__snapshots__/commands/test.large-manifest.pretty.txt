@@ -2,6 +2,7 @@
   {w}budget@3.1.0{/} {d}against hub.local · 6 rules use this app{/}
 
 {g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+  Didn't compare with the code{d} · no package.json beside koopla.json{/}
 
   {r}✕{/} add_row        input.amount  {d}number {/}→{d} string{/}    {r}breaking{/}
   {y}!{/} close_month    action        {d}removed{/}            {y}breaking{/}{d} · no rule uses it{/}

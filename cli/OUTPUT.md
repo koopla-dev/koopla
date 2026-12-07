@@ -52,7 +52,7 @@ Which text gets which colour, as on the boards:
 
 - Subject (file, app@version, field path, rule name, the error's "what happened"): bold.
 - Verb and body text: default fg. Verbs are past tense in results ("wrote", "Published", "Applied") and present participle in spinners ("Publishing manifest").
-- Detail after the subject (counts, timings, sources): bright black, separated by `·`. **Nothing you need in order to act is only in bright black.**
+- Detail after the subject (counts, timings, sources): bright black, separated by `·`. **Nothing you need in order to act is only in bright black.** Advice that follows like a detail (`t.advice`) keeps the separator and the default fg: `Didn't compare with the code · install the app's dependencies to compare`.
 - Commands to copy: green. URLs, and paths and types outside the dim detail: blue (`http://localhost:7400/apps/shop`, `any`). A path that is the subject is bold, not blue.
 - A verdict in words takes its symbol's colour: `t.bad` red (`breaking`, `4 breaking changes`), `t.good` green (`No breaking changes`), `t.attention` yellow (a breaking change no rule uses). They sit beside a symbol of the same colour, so the meaning never rests on colour alone.
 
@@ -280,7 +280,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
 2. **Step**: spinner, then a result line (§3, §6).
 3. **Result, warning and status lines**: `✓`, `✕`, `!`, `●`, `○` with subject and detail. The gap before the detail is two spaces when the text ends with its subject (`✓ Detected Next.js 15  app router`), or when the command asks for it. A warning whose fix isn't in its line gets a fix line under it, in default fg at indent 4 (plain: under the word column). Warnings under a result (`✓ Built 5 schemas`) sit at indent 2 and share one fix line. Several warnings of one kind (`W-MANIFEST-STALE`) sit at indent 0, one line each, and share one fix line too. In JSON every warning keeps its own fix. An **aside** is a line at indent 2 in default fg, or bright black when quiet (`Dry run · nothing written`).
 4. **Section**: a bold title and aligned items (help groups, `Plan`, `Rules this would break`). Items may have several columns, each padded to its widest cell plus its own gap (`koopla test`'s parts use 4, 2 and 4), and a last cell that wraps. A row with no symbol leaves the symbol's width blank, so it continues the row above (a rule's second use). A `flush` section starts its title and rows at column 0 in plain, under the word column of the result lines around it. A line can carry a fix line under it, as a warning does (`✕ hub.local already has budget@3.1.0, and it's different`), and a closing hint can sit right under a line with no blank (`exit code 1 · koopla.dev/docs/contracts`).
-5. **Plan items**: `+`, `~`, `-` and `!` with a name and detail, then a summary line in bright black (`1 to add · 2 to change · 1 to remove · 10 unchanged`). Facts about one item, such as a paused rule's problems, are dim `·` bullets 2 to the right of its row.
+5. **Plan items**: `+`, `~`, `-` and `!` with a name and detail, then a summary line in bright black (`1 to add · 2 to change · 1 to remove · 10 unchanged`). Facts about one item, such as a paused rule's problems, are dim `·` bullets 2 to the right of its row. **Changes** are plan items under a bold title at indent 2, right under it, with no summary: what another command would change, which nobody confirms here (`koopla test`'s "What koopla init would change"). Plain starts both at column 0.
 6. **Key-value block**: as in pair, `scopes      actions:serve · events:publish` with keys in bright black, at indent 4 (plain: under the word column). A list value is joined by the separator (`, ` in plain). The status line over it may sit at indent 2 in pretty; in plain it starts at column 0 with its word.
 7. **Next block**, on stdout, after one blank line. Single: `┃ Next  npx koopla dev`. Several:
    ```
@@ -288,7 +288,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
    ┃ 1  Run a hub         docker run -p 7400:7400 koopla/hub
    ┃ 2  Pair this app     npx koopla pair
    ```
-   Green `┃`, bold `Next`, bright black numbers, default fg labels, green commands. Every successful command ends with a Next block or a closing hint line (bright black, with green commands, such as `Docs koopla.dev/docs/quickstart · add --json for machine-readable output`).
+   Green `┃`, bold `Next`, bright black numbers, default fg labels, green commands. Steps the output already gave, such as an error's tries or a warning's fix line, are `said`: JSON's `next` lists them, with no block (`koopla test`'s `koopla init`). Every successful command ends with a Next block or a closing hint line (bright black, with green commands, such as `Docs koopla.dev/docs/quickstart · add --json for machine-readable output`).
 8. **Error block** (§5) and **prompts** (§7).
 9. **Help page**, on stdout, exit 0. `koopla` with no arguments prints it too:
    ```

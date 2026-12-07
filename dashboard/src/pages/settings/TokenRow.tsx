@@ -2,6 +2,7 @@ import type { Token } from "@koopla/spec/types";
 import type { Ref } from "react";
 import { fullDateTime, lastUsed, shortDate } from "./format.js";
 import { shownScopes } from "./tokens.js";
+import { tokenWording } from "./wording.js";
 
 interface TokenRowProps {
   token: Token;
@@ -16,7 +17,10 @@ interface TokenRowProps {
   buttonRef: Ref<HTMLButtonElement>;
 }
 
-/** One app token (Settings.dc.html; spec §3's columns). */
+/**
+ * One app or CI token (Settings.dc.html; BORG-438 spec §3's columns). A CI
+ * token is an ordinary row: only its words differ (BORG-482 spec §3).
+ */
 export function TokenRowView({
   token,
   mcp,
@@ -94,7 +98,7 @@ export function TokenRowView({
             ref={buttonRef}
             type="button"
             onClick={onRevoke}
-            aria-label={`Revoke token for ${token.app} (${prefix})`}
+            aria-label={tokenWording(token).revokeLabel}
             className="focus-ring h-compact rounded-7 border border-status-danger/55 px-10 text-12 text-status-danger transition duration-200 hover:brightness-110"
           >
             Revoke

@@ -9,10 +9,20 @@ import type {
 } from "@koopla/spec/types";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { commands } from "../../src/commands/index.js";
 import { test as command } from "../../src/commands/test/index.js";
-import { cleanApps, tempDir, write } from "../support/apps.js";
+import {
+  cleanApps,
+  copyApp,
+  edit,
+  editPackage,
+  read,
+  remove,
+  runInit,
+  tempDir,
+  write,
+} from "../support/apps.js";
 import { RANDOM_TOKEN } from "../support/host.js";
 import {
   HUB,
@@ -28,6 +38,20 @@ import {
   type Invocation,
   type ModeName,
 } from "../support/modes.js";
+
+// A scan that throws, for drift's scan_failed: a parse error's own words
+// change between Node versions, so the snapshot's come from here.
+const scan = vi.hoisted(() => ({ fails: undefined as string | undefined }));
+vi.mock("../../src/manifest/program.js", async (original) => {
+  const real = await original<typeof import("../../src/manifest/program.js")>();
+  return {
+    ...real,
+    createScan: (...args: Parameters<typeof real.createScan>) => {
+      if (scan.fails !== undefined) throw new SyntaxError(scan.fails);
+      return real.createScan(...args);
+    },
+  };
+});
 
 const LOCAL = "http://localhost:7400";
 const CHECK = "/api/v1/manifests/check";
@@ -184,6 +208,8 @@ const FAILING = contractCheck("3.1.0", {
 });
 
 interface State {
+  /** The app's folder, with its koopla.json: a fresh copy per run. */
+  readonly app?: () => string;
   readonly manifest?: Schema | string | null;
   readonly yaml?: boolean;
   readonly envFile?: string;
@@ -205,6 +231,7 @@ function invocation(s: State): Invocation {
     env: s.env ?? ENV,
     ...(s.columns === undefined ? {} : { columns: s.columns }),
     cwd: () => {
+      if (s.app !== undefined) return s.app();
       const dir = tempDir();
       if (s.manifest !== null) {
         const m = s.manifest ?? manifest("3.1.0");
@@ -838,6 +865,202 @@ describe("koopla test: errors (§6)", () => {
     );
   });
 });
+
+/** The add_row input type in the budget fixture's src/rows.ts. */
+const ADD_ROW_TYPE =
+  "typed<{ amount: string; category: Category; note?: string }>()";
+
+/**
+ * The budget fixture after koopla init --yes, so koopla.json matches its
+ * code. An SDK-only app needs a koopla.json to start from: a first run asks
+ * for a framework (ADR-0014 §2). before changes the code first, as if
+ * koopla.json had been written from an older version of it.
+ */
+async function budget(
+  version: string,
+  before?: (app: string) => void,
+): Promise<string> {
+  const app = copyApp("budget");
+  editPackage(app, (pkg) => {
+    pkg["version"] = version;
+  });
+  write(
+    app,
+    "koopla.json",
+    `${JSON.stringify({ ...manifest(version, {}), events: {} }, null, 2)}\n`,
+  );
+  const code = read(app, "src/rows.ts");
+  before?.(app);
+  expect(await runInit(app, ["--yes", "--no-install"])).toBe(0);
+  write(app, "src/rows.ts", code);
+  return app;
+}
+
+/** Adds a shared schema to koopla.json that nothing uses. */
+function unusedSchema(app: string, name: string): void {
+  const document = JSON.parse(read(app, "koopla.json")) as {
+    schemas: Record<string, unknown>;
+  };
+  document.schemas[name] = { type: "object", properties: {} };
+  write(app, "koopla.json", `${JSON.stringify(document, null, 2)}\n`);
+}
+
+/** The event the code declares after koopla.json was written (§10.6). */
+const EVENTS_TS = [
+  'import { app } from "./koopla.js";',
+  'import { typed } from "./typed.js";',
+  "",
+  "/** A row was archived at the end of its month. */",
+  'export const archived = app.event("row.archived", typed<{ id: string }>());',
+  "",
+].join("\n");
+
+/** A folder with a package.json and no actions or events, and koopla.json. */
+function noActions(): string {
+  const dir = tempDir();
+  write(dir, "package.json", '{ "name": "budget", "version": "3.0.2" }\n');
+  write(dir, "index.js", "export const rows = [];\n");
+  write(dir, "koopla.json", `${JSON.stringify(manifest("3.0.2"), null, 2)}\n`);
+  return dir;
+}
+
+const NO_CHANGE = checked(contractCheck("3.0.2", { publish: "unchanged" }));
+
+// Each drift state scans a copy of the app with TypeScript once per mode,
+// which takes 4 to 5 s on a CI runner: the same limit as init's and drift's.
+describe("koopla test: drift, koopla.json behind the code (spec §10)", () => {
+  let current: string;
+  let behind: string;
+  let behindFailing: string;
+  let behindMany: string;
+
+  beforeAll(async () => {
+    current = await budget("3.1.0");
+    // §10.6: add_row took a number and no note, and row.archived is new.
+    behind = await budget("3.0.2", (app) => {
+      edit(
+        app,
+        "src/rows.ts",
+        ADD_ROW_TYPE,
+        "typed<{ amount: number; category: Category }>()",
+      );
+    });
+    write(behind, "src/events.ts", EVENTS_TS);
+    // §10.7: the board's contract, and Category gained icon.
+    behindFailing = copyApp(current);
+    edit(
+      behindFailing,
+      "src/rows.ts",
+      "  name: string;\n",
+      "  name: string;\n  icon?: string;\n",
+    );
+    // Five details on add_row, and a schema nothing uses.
+    behindMany = copyApp(current);
+    edit(
+      behindMany,
+      "src/rows.ts",
+      ADD_ROW_TYPE,
+      "typed<{ amount: number; category: Category; note?: string; currency: string; memo?: string; paidAt: string; tags: string[] }>()",
+    );
+    unusedSchema(behindMany, "Tag");
+  }, 120_000);
+
+  it("drift-current: the board's failing contract, koopla.json up to date", async () => {
+    await state("drift-current", { app: () => copyApp(current) });
+  });
+
+  it("drift-behind: a passing contract hides a change (§10.6)", async () => {
+    await state("drift-behind", {
+      app: () => copyApp(behind),
+      check: NO_CHANGE,
+    });
+  });
+
+  it("drift-behind-failing: the board's failing contract, one schema behind (§10.7)", async () => {
+    await state("drift-behind-failing", { app: () => copyApp(behindFailing) });
+  });
+
+  it("drift-behind-many: +3 more, and a schema nothing uses", async () => {
+    await state("drift-behind-many", {
+      app: () => copyApp(behindMany),
+      check: checked(contractCheck("3.1.0", { publish: "unchanged" })),
+    });
+  });
+
+  it("drift-skipped-no-project: koopla.json and no package.json", async () => {
+    await state("drift-skipped-no-project", {
+      manifest: manifest("3.0.2"),
+      check: NO_CHANGE,
+    });
+  });
+
+  it("drift-skipped-not-installed: the dependencies aren't installed", async () => {
+    await state("drift-skipped-not-installed", {
+      app: () => {
+        const app = copyApp(current);
+        remove(app, "node_modules");
+        return app;
+      },
+      check: checked(contractCheck("3.1.0", { publish: "unchanged" })),
+    });
+  });
+
+  it("drift-skipped-nothing-found: init finds no actions or events", async () => {
+    await state("drift-skipped-nothing-found", {
+      app: noActions,
+      check: NO_CHANGE,
+    });
+  });
+
+  it("drift-skipped-scan-failed: the scan throws, and the run goes on", async () => {
+    scan.fails = "Unexpected token (3:14)";
+    try {
+      await state("drift-skipped-scan-failed", {
+        app: () => {
+          const dir = noActions();
+          write(
+            dir,
+            "package.json",
+            '{ "name": "budget", "version": "3.0.2" }\n',
+          );
+          return dir;
+        },
+        check: NO_CHANGE,
+      });
+    } finally {
+      scan.fails = undefined;
+    }
+  });
+
+  it("github drift-behind: one warning per change, after the contract's (§10.8)", async () => {
+    const stdout = await github("drift-behind", {
+      app: () => {
+        const app = copyApp(behind);
+        unusedSchema(app, "Tag");
+        return app;
+      },
+      check: NO_CHANGE,
+    });
+    const warnings = stdout
+      .split("\n")
+      .filter((line) => line.startsWith("::warning "));
+    expect(warnings).toHaveLength(3);
+  });
+
+  it("re-running koopla init clears it", async () => {
+    const app = copyApp(behind);
+    const json = async (): Promise<{ drift: { status: string } }> => {
+      const { host } = await capture(["test", "--json"], "json", {
+        ...invocation({ check: NO_CHANGE }),
+        cwd: () => app,
+      });
+      return JSON.parse(host.text("stdout")) as { drift: { status: string } };
+    };
+    expect((await json()).drift.status).toBe("behind");
+    expect(await runInit(app, ["--yes", "--no-install"])).toBe(0);
+    expect((await json()).drift.status).toBe("current");
+  });
+}, 60_000);
 
 describe("koopla test --format github (§7)", () => {
   it("failing: the run between the stop and resume commands, then the annotations", async () => {

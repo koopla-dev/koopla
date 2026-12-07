@@ -106,14 +106,15 @@ flowchart LR
 
 ### 3. The list: `GET /api/v1/events`
 
-| Parameter | Value                                                                   |
-| --------- | ----------------------------------------------------------------------- |
-| `app`     | an app id                                                               |
-| `rule`    | a rule id                                                               |
-| `status`  | one or more statuses from §2, separated by commas: `failed,retrying`    |
-| `q`       | text, 1 to 100 characters (§4)                                          |
-| `before`  | an event id: only older events. Left out, the list starts at the newest |
-| `limit`   | 1 to 200, 50 by default                                                 |
+| Parameter | Value                                                                                                                                    |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`     | an app id                                                                                                                                |
+| `rule`    | a rule id                                                                                                                                |
+| `on`      | an event, as `<app>.<event>` ([ADR-0026 §5](0026-rules-page-drafts-preview-and-read-model.md#5-picking-the-event-on-in-the-events-feed)) |
+| `status`  | one or more statuses from §2, separated by commas: `failed,retrying`                                                                     |
+| `q`       | text, 1 to 100 characters (§4)                                                                                                           |
+| `before`  | an event id: only older events. Left out, the list starts at the newest                                                                  |
+| `limit`   | 1 to 200, 50 by default                                                                                                                  |
 
 The answer is an `EventPage`:
 
@@ -167,6 +168,7 @@ Filters combine with AND:
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app`     | it came from the app, or one of its deliveries calls the app                                                                                 |
 | `rule`    | one of its deliveries is for the rule                                                                                                        |
+| `on`      | its `<app>.<event>` is exactly `on` (ADR-0026 §5)                                                                                            |
 | `status`  | its status (§2) is one of those listed                                                                                                       |
 | `q`       | `q` in lower case is part of `<app>.<event>` (`shop.order` finds `shop.order.paid`), or `q` is exactly the event's id or one of its call ids |
 
@@ -179,8 +181,9 @@ Filters combine with AND:
 1. `q` is an event or call id: that one event.
 2. `status` lists only `failed` and `retrying`: the partial indexes of failed and retrying deliveries, with invalid events. These sets are small.
 3. `rule`: the rule's deliveries.
-4. `app`: the app's events, merged with the deliveries that call it.
-5. Otherwise: every event.
+4. `on`: the app's events (`events_by_app`), checking the event name (ADR-0026 §5).
+5. `app`: the app's events, merged with the deliveries that call it.
+6. Otherwise: every event.
 
 Each of these is an index whose order is the event id, so it yields events newest first:
 

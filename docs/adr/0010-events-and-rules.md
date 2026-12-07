@@ -76,7 +76,7 @@ flowchart LR
 
 - **`spec/mapping` is the only package that imports gnata.** The implementation PR adds a depguard rule for it, like the rules that confine the JSON Schema validator and the SQLite driver. `domain` may import it, because the `domain` rule already allows `github.com/koopla-dev/koopla/spec`.
 - **Why `spec/` and not the hub.** What an expression reads, what it gives and when a rule is refused are part of the contract. README §9 writes them down, and the `mappings/` fixtures test them. ADR-0004 §4 keeps rules like these next to the schemas, and ADR-0009 §8 did the same for call signatures.
-- **Go only, for now.** In P1 only the hub reads maps, so `spec/mapping` has no TypeScript twin. The first TypeScript reader, such as the Rules page's "Test run" (P2), ports it with the `mappings/` fixtures as its test.
+- **Go only, for now.** In P1 only the hub reads maps, so `spec/mapping` has no TypeScript twin. The first TypeScript reader, such as the Rules page's "Test run" (P2), ports it with the `mappings/` fixtures as its test. [ADR-0026 §4](0026-rules-page-drafts-preview-and-read-model.md#4-the-preview-runs-on-the-hub) runs the Rules page's preview on the hub instead, so no port is planned.
 - **`spec/validate` is still the only package that compiles JSON Schemas.** Its three new `CheckedManifest` methods are the parts of the check that read a manifest's schemas (§5). They are Go only for the same reason.
 
 ### 2. Publishing an event

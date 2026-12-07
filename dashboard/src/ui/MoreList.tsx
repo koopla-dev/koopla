@@ -11,6 +11,8 @@ interface MoreListProps<T> {
   className?: string;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  /** Text between items, such as ", ", in text.subtle outside each item. */
+  separator?: string;
 }
 
 /**
@@ -25,6 +27,7 @@ export function MoreList<T>({
   className = "",
   expanded: controlled,
   onExpandedChange,
+  separator,
 }: MoreListProps<T>) {
   const [own, setOwn] = useState(false);
   const expanded = controlled ?? own;
@@ -37,7 +40,16 @@ export function MoreList<T>({
   };
   return (
     <span id={id} className={`flex flex-wrap items-center gap-6 ${className}`}>
-      {visible.map(render)}
+      {separator === undefined
+        ? visible.map(render)
+        : visible.map((item, i) => (
+            <span key={label(item)} className="inline-flex">
+              {render(item)}
+              {i < visible.length - 1 && (
+                <span className="text-text-subtle">{separator}</span>
+              )}
+            </span>
+          ))}
       {hidden > 0 && (
         <button
           type="button"

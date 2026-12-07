@@ -297,9 +297,9 @@ describe("a failing contract (ADR-0022 §10)", () => {
     ).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Review the 4 changes in the Audit log →" })
+        .getByRole("link", { name: "Review the 4 changes in Contracts →" })
         .getAttribute("href"),
-    ).toBe("/audit?app=budget");
+    ).toBe("/contracts/budget");
   });
 
   it("counts it in Needs attention", async () => {
@@ -331,7 +331,7 @@ describe("a failing contract (ADR-0022 §10)", () => {
     ).toBeTruthy();
     expect(
       screen.getByRole("link", {
-        name: "Review the change in the Audit log →",
+        name: "Review the change in Contracts →",
       }),
     ).toBeTruthy();
   });
@@ -421,7 +421,7 @@ describe("a failing contract (ADR-0022 §10)", () => {
         "✕app-00 contract v3.1.0 is breakingFinance · 2 rules pausedReview →",
         expect.stringContaining("app-04 is offline"),
       ]);
-      expect(rows[0]?.getAttribute("href")).toBe("/audit?app=app-00");
+      expect(rows[0]?.getAttribute("href")).toBe("/contracts/app-00");
       // The cluster says it fails, as the board's "budget failing".
       expect(
         screen.getByRole("button", {
@@ -431,7 +431,7 @@ describe("a failing contract (ADR-0022 §10)", () => {
       expect(screen.getByTitle("app-00 · contract failing")).toBeTruthy();
     });
 
-    it("reaches Review with the keyboard and opens the Audit log for the app", async () => {
+    it("reaches Review with the keyboard and opens the app in Contracts", async () => {
       const user = userEvent.setup();
       const { router } = await renderDashboard({
         apps: apps((i) => (i === 3 ? breaking(["invoice-to-budget"], 1) : {})),
@@ -444,9 +444,8 @@ describe("a failing contract (ADR-0022 §10)", () => {
       expect(document.activeElement).toBe(review);
       await user.keyboard("{Enter}");
       await waitFor(() => {
-        expect(router.state.location.pathname).toBe("/audit");
+        expect(router.state.location.pathname).toBe("/contracts/app-03");
       });
-      expect(router.state.location.search).toEqual({ app: "app-03" });
     });
 
     it("keeps long ids and many paused rules on one line each", async () => {

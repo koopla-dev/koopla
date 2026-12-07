@@ -1,0 +1,54 @@
+200 OK
+Content-Type: application/json
+
+{
+  "against": {
+    "sample": "one",
+    "version": "4.0.1",
+    "payload": {
+      "currency": "text",
+      "customer": {
+        "email": "text",
+        "name": "text"
+      },
+      "order": {
+        "id": "text",
+        "lines": [
+          {
+            "quantity": 1,
+            "sku": "text"
+          }
+        ]
+      },
+      "paidAt": "text",
+      "total": 1.5
+    }
+  },
+  "check": {
+    "change": "unchanged",
+    "from": "shop@4.0.1",
+    "to": "invoicer@1.2.0",
+    "fields": [
+      "amount",
+      "billTo",
+      "currency"
+    ],
+    "unchecked": [],
+    "problems": []
+  },
+  "run": {
+    "input": {
+      "amount": 1.5,
+      "billTo": "text",
+      "currency": "text"
+    },
+    "missing": [],
+    "problems": [
+      {
+        "code": "schema",
+        "at": "/input/currency",
+        "message": "'text' does not match pattern '^[A-Z]{3}$'"
+      }
+    ]
+  }
+}

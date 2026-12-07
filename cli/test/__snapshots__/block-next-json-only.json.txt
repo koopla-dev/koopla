@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "warnings": [
+    {
+      "code": "W-MANIFEST-DRIFT",
+      "message": "This checked koopla.json, which is behind the code. Update it with koopla init."
+    }
+  ],
+  "next": [
+    "koopla init"
+  ]
+}
+
+[exit 0]

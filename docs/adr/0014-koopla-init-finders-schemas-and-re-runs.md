@@ -339,5 +339,5 @@ Tests come first, as for every package.
 - **The app can't connect until it is wired.** After the first run, `koopla.json` lists actions and events that the code doesn't declare yet, so `connect()` fails with `ManifestMismatchError` until each is wired (ADR-0011 §2). The AGENTS.md block and the Next block lead there.
 - **Copy changes on two artboards.** "set to string for now" changes on the init and style guide artboards, and the Designer's spec lists it under "Known issues in the canvas".
 - **`@koopla/sdk` isn't on npm until P3.** Until then, adding it fails outside this repo; `--no-install` skips that step.
-- **BORG-481 reuses `manifest/`:** scan, build, and merge as a plan without writing, to report drift in CI. `koopla test` itself compares `koopla.json` with the live contract and doesn't scan the code ([ADR-0021 §9](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#9-not-in-this-issue)).
+- **BORG-481 reuses `manifest/`:** scan, build, and merge as a plan without writing, with `--yes`'s choices, so `koopla test` reports drift in CI as `W-MANIFEST-DRIFT` ([ADR-0021 §11](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#11-drift-kooplajson-behind-the-code-borg-481)). Drift is exactly what `koopla init --yes` would change in `koopla.json`.
 - **New frameworks and ORMs are new finders,** with no change anywhere else.

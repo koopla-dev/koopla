@@ -1,0 +1,16 @@
+200 OK
+Content-Type: application/json
+
+{
+  "rule": "audit-orders",
+  "source": "rules/audit-orders.yaml",
+  "base": null,
+  "digest": "sha256:e61878e709f290d9adebcae8807e00b30476e31d9adb2d163ba36828a5f95ff6",
+  "definition": {
+    "rule": "audit-orders",
+    "on": "shop.order.paid",
+    "call": "invoicer.create_invoice"
+  },
+  "savedAt": "2026-12-06T15:23:15.091Z",
+  "stale": false
+}

@@ -55,18 +55,21 @@ func (r readTx) RuleSet(ctx context.Context, revision int) (domain.RuleSetRecord
 	s.AppliedAt, s.AppliedBy = fromMillis(appliedAt), domain.TokenID(appliedBy)
 
 	rows, err := r.tx.QueryContext(ctx,
-		`SELECT id, source, digest, document FROM rules WHERE revision = ? ORDER BY id`, s.Revision)
+		`SELECT id, source, digest, document, sent FROM rules WHERE revision = ? ORDER BY id`, s.Revision)
 	if err != nil {
 		return domain.RuleSetRecord{}, fmt.Errorf("sqlite: rules of revision %d: %w", s.Revision, err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var id, source, digest, document string
-		if err := rows.Scan(&id, &source, &digest, &document); err != nil {
+		var (
+			id, source, digest, document string
+			sent                         sql.NullString
+		)
+		if err := rows.Scan(&id, &source, &digest, &document, &sent); err != nil {
 			return domain.RuleSetRecord{}, fmt.Errorf("sqlite: rules of revision %d: %w", s.Revision, err)
 		}
 		s.Rules = append(s.Rules, domain.RuleRecord{
-			ID: domain.RuleID(id), Source: source, Digest: digest, Document: []byte(document),
+			ID: domain.RuleID(id), Source: source, Digest: digest, Document: []byte(document), Sent: textBytes(sent),
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -120,17 +123,20 @@ SELECT rule, max(last_ran_at), sum(queued), sum(held) FROM (
 
 func (r readTx) Rule(ctx context.Context, revision int, id domain.RuleID) (domain.RuleRecord, error) {
 	rec := domain.RuleRecord{ID: id}
-	var document string
+	var (
+		document string
+		sent     sql.NullString
+	)
 	err := r.tx.QueryRowContext(ctx,
-		`SELECT source, digest, document FROM rules WHERE revision = ? AND id = ?`, revision, string(id),
-	).Scan(&rec.Source, &rec.Digest, &document)
+		`SELECT source, digest, document, sent FROM rules WHERE revision = ? AND id = ?`, revision, string(id),
+	).Scan(&rec.Source, &rec.Digest, &document, &sent)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.RuleRecord{}, &domain.RuleNotFoundError{Revision: revision, ID: id}
 	}
 	if err != nil {
 		return domain.RuleRecord{}, fmt.Errorf("sqlite: rule %s of revision %d: %w", id, revision, err)
 	}
-	rec.Document = []byte(document)
+	rec.Document, rec.Sent = []byte(document), textBytes(sent)
 	return rec, nil
 }
 
@@ -216,8 +222,8 @@ func (w writeTx) AddRuleSet(ctx context.Context, s domain.RuleSetRecord) error {
 	}
 	for _, r := range s.Rules {
 		_, err := w.tx.ExecContext(ctx,
-			`INSERT INTO rules (revision, id, source, digest, document) VALUES (?, ?, ?, ?, ?)`,
-			s.Revision, string(r.ID), r.Source, r.Digest, string(r.Document))
+			`INSERT INTO rules (revision, id, source, digest, document, sent) VALUES (?, ?, ?, ?, ?, ?)`,
+			s.Revision, string(r.ID), r.Source, r.Digest, string(r.Document), nullBytes(r.Sent))
 		if err != nil {
 			return fmt.Errorf("sqlite: add rule %s to revision %d: %w", r.ID, s.Revision, err)
 		}

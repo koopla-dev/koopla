@@ -8,10 +8,15 @@
 //   SKIP_BUILD=1 pnpm --filter @koopla/dashboard e2e
 //   ONLY=events pnpm --filter @koopla/dashboard e2e
 //   ONLY=audit pnpm --filter @koopla/dashboard e2e
+//   ONLY=contracts pnpm --filter @koopla/dashboard e2e
+//   ONLY=rules pnpm --filter @koopla/dashboard e2e
 //
 // Events, the Overview event panels, the smoothness check and the Audit page
 // run on a fake hub (e2e/fake-hub.ts) that serves the dashboard's build;
 // ONLY=events and ONLY=audit run just those, with no hub binary.
+// ONLY=contracts runs the Contracts page on its own hub, seeded through the
+// API from e2e/contracts-fixtures.ts. ONLY=rules runs the Rules page on the
+// real hub, whose preview and drafts it tests, and on a seeded board.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -34,11 +39,13 @@ import {
   type Page,
   type Route,
 } from "playwright-core";
+import { isDeepStrictEqual } from "node:util";
 import type {
   DeliveryDetail,
   DeliverySummary,
   RuleSet,
 } from "@koopla/spec/types";
+import { parse as parseYaml } from "yaml";
 import { FakeHub, noReplays } from "./fake-hub.ts";
 import {
   boardEvents,
@@ -55,6 +62,13 @@ import {
   type FixtureHub,
 } from "./fixtures.ts";
 import { LIMITS, smoothness, verdict } from "./smoothness.ts";
+import { FakeRules, noRules, rulesBoard } from "./rules-fixtures.ts";
+import {
+  AFTER_RULES,
+  BEFORE_RULES,
+  LONG_APP as LONG_CONTRACT_APP,
+  RULES as CONTRACT_RULES,
+} from "./contracts-fixtures.ts";
 import {
   auditReplays,
   boardAudit,
@@ -577,6 +591,193 @@ async function settings(
     note(`  Tab → ${await focused(page)}`);
   }
   return violations;
+}
+
+/**
+ * Create CI token (BORG-482 spec §7): the panel choosing an app, the secret
+ * shown once, the CI token's row and its confirmation row next to the
+ * artboard, the panel at 375px, axe on each, and the issue's "Done when":
+ * koopla test passes with the dashboard's token and is refused once it is
+ * revoked. Returns the number of axe violations and failed checks.
+ */
+async function ciToken(
+  page: Page,
+  context: BrowserContext,
+  hub: Hub,
+  theme: string,
+  manifest: unknown,
+): Promise<number> {
+  note(`\n### Settings, Create CI token, ${theme}`);
+  let bad = 0;
+  const table = page.getByRole("table", { name: "App tokens" });
+  const panel = page.getByRole("region", { name: /CI token/ });
+  const artboard = join(root, "design/artboards/dashboard/settings.png");
+  const app = "invoicer";
+
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto(`${hub.base}/settings/pairing`);
+  await table.getByText(app).first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.getByRole("button", { name: "Create CI token" }).click();
+  await panel.waitFor();
+  await page.waitForTimeout(400);
+  note(`  opened, focus ${await focused(page)}`);
+  await shot(page, `settings-ci-choose-${theme}`);
+  bad += await axe(page, `settings CI token choosing ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-choose-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, choosing an app`,
+      join(out, `settings-ci-choose-${theme}.png`),
+    ],
+    ["Artboard (dark only; no panel on the board)", artboard],
+  );
+
+  await panel.getByRole("button", { name: "Create token" }).click();
+  note(
+    `  Create token with no app: "${(await panel.getByRole("alert").first().textContent()) ?? ""}", focus ${await focused(page)}`,
+  );
+  await panel.getByRole("combobox", { name: "App" }).selectOption(app);
+  await panel.getByRole("button", { name: "Create token" }).click();
+  const secretBox = panel.locator("code").first();
+  await panel.getByRole("button", { name: "Copy secret" }).waitFor();
+  const secret = (await secretBox.textContent()) ?? "";
+  const prefix = secret.slice(0, "kpl_ci_".length + 4);
+  note(
+    `  created: ${/^kpl_ci_[0-9a-f]{64}$/.test(secret) ? "kpl_ci_ and 64 hex characters" : "✗ unexpected secret"}, focus ${await focused(page)}`,
+  );
+  if (!/^kpl_ci_[0-9a-f]{64}$/.test(secret)) bad++;
+  await page.keyboard.press("Escape");
+  const kept = await secretBox.isVisible();
+  if (!kept) bad++;
+  note(`  Esc while the secret shows: ${kept ? "still shown" : "✗ closed"}`);
+  await shot(page, `settings-ci-created-${theme}`);
+  bad += await axe(page, `settings CI token created ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-created-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, the secret shown once`,
+      join(out, `settings-ci-created-${theme}.png`),
+    ],
+    ["Artboard (dark only; no panel on the board)", artboard],
+  );
+  const stored = await page.evaluate(
+    (s) =>
+      [localStorage, sessionStorage].some((store) =>
+        Object.keys(store).some((k) => (store.getItem(k) ?? "").includes(s)),
+      ) || location.href.includes(s),
+    secret,
+  );
+  if (stored) bad++;
+  note(`  secret in storage or the URL: ${stored ? "✗ yes" : "no"}`);
+
+  note("\n#### Done when: koopla test in CI works with it");
+  const dir = mkdtempSync(join(tmpdir(), "koopla-ci-"));
+  writeFileSync(join(dir, "koopla.json"), JSON.stringify(manifest, null, 2));
+  const koopla = (token: string) =>
+    spawnSync(process.execPath, [join(root, "cli/dist/main.js"), "test"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        KOOPLA_HUB: hub.base,
+        KOOPLA_TOKEN: token,
+        NO_COLOR: "1",
+      },
+    });
+  const passed = koopla(secret);
+  note(
+    `  koopla test with the dashboard's CI token: exit ${String(passed.status)}${passed.status === 0 ? "" : ` ✗\n${passed.stdout}${passed.stderr}`}`,
+  );
+  if (passed.status !== 0) bad++;
+  const other = await hub.api("GET", "/api/v1/tokens", undefined, secret);
+  note(
+    `  the CI token on GET /api/v1/tokens: ${String(other.status)}${other.status === 403 ? "" : " ✗"}`,
+  );
+  if (other.status !== 403) bad++;
+
+  await panel.getByRole("button", { name: "Done" }).click();
+  note(`  Done, focus ${await focused(page)}`);
+  const row = table.getByRole("row").filter({ hasText: `${prefix}…` });
+  await row.waitFor();
+  await row.scrollIntoViewIfNeeded();
+  await shot(page, `settings-ci-row-${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-row-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, the CI token under ${app}`,
+      join(out, `settings-ci-row-${theme}.png`),
+    ],
+    ["Artboard (dark only)", artboard],
+  );
+  await row
+    .getByRole("button", { name: `Revoke CI token for ${app} (${prefix}…)` })
+    .click();
+  await page.getByRole("button", { name: "Cancel" }).waitFor();
+  await shot(page, `settings-ci-confirm-${theme}`);
+  bad += await axe(page, `settings CI token confirmation row ${theme}`);
+  await sideBySide(
+    context,
+    `settings-ci-confirm-vs-artboard-${theme}`,
+    [
+      `Build, ${theme}, revoking a CI token`,
+      join(out, `settings-ci-confirm-${theme}.png`),
+    ],
+    ["Artboard (dark only)", artboard],
+  );
+  await page.getByRole("button", { name: "Revoke token", exact: true }).click();
+  await row.getByText("Revoked just now").waitFor();
+  note(
+    `  revoked, the live region says "${(await page.getByRole("status").last().textContent()) ?? ""}"`,
+  );
+  const refused = koopla(secret);
+  note(
+    `  koopla test with it after the revoke: exit ${String(refused.status)}${refused.status === 1 ? "" : " ✗"}`,
+  );
+  if (refused.status !== 1) bad++;
+  rmSync(dir, { recursive: true, force: true });
+
+  note("\n#### 375px wide");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${hub.base}/settings/pairing`);
+  await table.getByText(app).first().waitFor();
+  await page.getByRole("button", { name: "Create CI token" }).click();
+  await panel.waitFor();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.fonts.ready);
+  await panel.screenshot({
+    path: join(out, `settings-ci-375-choose-${theme}.png`),
+  });
+  note(`  screenshot settings-ci-375-choose-${theme}.png`);
+  bad += await axe(page, `settings CI token 375px ${theme}`);
+  await panel.getByRole("combobox", { name: "App" }).selectOption(app);
+  await panel.getByRole("button", { name: "Create token" }).click();
+  await panel.getByRole("button", { name: "Copy secret" }).waitFor();
+  await panel.screenshot({
+    path: join(out, `settings-ci-375-created-${theme}.png`),
+  });
+  note(`  screenshot settings-ci-375-created-${theme}.png`);
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    const scroll = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    if (scroll > width) bad++;
+    note(
+      `  reflow at ${String(width)}px: page is ${String(scroll)}px wide${scroll > width ? " ✗" : ""}`,
+    );
+  }
+  // Leave the hub as it was for the next theme.
+  const left = (await (await hub.api("GET", "/api/v1/tokens")).json()) as {
+    tokens: { id: string; kind: string }[];
+  };
+  for (const t of left.tokens.filter((t) => t.kind === "ci"))
+    await hub.api("DELETE", `/api/v1/tokens/${t.id}`);
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  return bad;
 }
 
 /** One element's screenshot, for the pairing panel's states. */
@@ -1588,8 +1789,15 @@ async function replayShots(
     .first()
     .waitFor();
   await snap("retrying");
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  fake.settle(call, "sending");
+  await page.getByText("sending · attempt 1 of 5").waitFor();
   fake.settle(call, "delivered");
   await page.getByText("Replayed by you", { exact: true }).waitFor();
+  await page.getByText("✓ 200 OK in 64 ms", { exact: true }).waitFor();
   await snap("delivered");
   fresh();
   await open();
@@ -2047,10 +2255,304 @@ async function auditPages(browser: Browser): Promise<number> {
   return bad;
 }
 
+/** The Contracts page's screenshots are 1440×980 (contracts spec §13). */
+const CONTRACTS_HEIGHT = 980;
+
+/**
+ * The Contracts page on a real hub seeded through the API (ADR-0023 §11):
+ * the screenshots, axe and the keyboard log of contracts spec §13. Only
+ * the one failed pin, the loading and failure states, and an empty hub are
+ * answered by page.route, as nothing else makes them.
+ */
+async function contractsPages(browser: Browser): Promise<number> {
+  let bad = 0;
+  const dir = mkdtempSync(join(tmpdir(), "koopla-contracts-"));
+  const hub = new Hub(await freePort(), join(dir, "hub.db"));
+  await hub.start();
+  const send = async (method: string, path: string, body?: unknown) => {
+    const res = await hub.api(method, path, body);
+    if (res.status >= 300)
+      throw new Error(
+        `${method} ${path}: ${String(res.status)} ${await res.text()}`,
+      );
+  };
+  try {
+    for (const m of BEFORE_RULES) await send("POST", "/api/v1/manifests", m);
+    await send("PUT", "/api/v1/rules", {
+      commit: "main@4f2a91c",
+      rules: CONTRACT_RULES,
+    });
+    for (const m of AFTER_RULES) await send("POST", "/api/v1/manifests", m);
+
+    for (const theme of themes) {
+      note(`\n## Contracts, ${theme}`);
+      const { context, page } = await signedIn(browser, hub, theme);
+      await page.setViewportSize({ width: WIDTH, height: CONTRACTS_HEIGHT });
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const ready = async (path: string) => {
+        await visit(page, `${hub.base}${path}`);
+        await page
+          .locator('[aria-busy="true"]')
+          .first()
+          .waitFor({ state: "detached", timeout: 5_000 })
+          .catch(() => undefined);
+        await page.waitForTimeout(200);
+      };
+      const at = async (name: string) => {
+        // Let colour transitions (200 ms) finish before measuring.
+        await page.waitForTimeout(300);
+        await shot(page, `${name}-${theme}`);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const diff = (name: string | RegExp) => page.getByRole("table", { name });
+
+      note("\n### The board: Budget, add_row, v3.0.2 → v3.1.0");
+      await ready("/contracts/budget");
+      await diff("add_row input, v3.0.2 compared with v3.1.0").waitFor();
+      await at("contracts-board");
+      await sideBySide(
+        context,
+        `contracts-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `contracts-board-${theme}.png`)],
+        [
+          "Artboard (dark only)",
+          join(root, "design/artboards/dashboard/contracts.png"),
+        ],
+      );
+
+      note("\n### Pinned to v3.0.2, then undone");
+      await page.getByRole("button", { name: "Pin rules to v3.0.2" }).click();
+      const undo = page.getByRole("button", {
+        name: "✓ Pinned to v3.0.2 · undo",
+      });
+      await undo.waitFor();
+      await page.getByText("pinned to v3.0.2 · running").first().waitFor();
+      await at("contracts-pinned");
+      await undo.click();
+      await page.getByRole("button", { name: "Pin rules to v3.0.2" }).waitFor();
+
+      note("\n### Compared with v2.9.0");
+      await ready("/contracts/budget?from=2.9.0");
+      await diff("add_row input, v2.9.0 compared with v3.1.0").waitFor();
+      await at("contracts-from-2.9.0");
+
+      note("\n### The manifest");
+      await page.getByRole("button", { name: "Open manifest →" }).click();
+      await page
+        .getByRole("dialog")
+        .getByText(/"add_row"/)
+        .waitFor();
+      await at("contracts-manifest");
+      await page.keyboard.press("Escape");
+
+      note("\n### ledger: 40 changes");
+      await ready("/contracts/ledger");
+      await diff(/compared with v2\.0\.0$/).waitFor();
+      await at("contracts-ledger");
+      await page.getByRole("tab", { name: /^post_entry/ }).click();
+      await diff("post_entry input, v1.0.0 compared with v2.0.0").waitFor();
+      await shotOf(
+        diff("post_entry input, v1.0.0 compared with v2.0.0"),
+        `contracts-ledger-folds-${theme}`,
+      );
+      await page.getByRole("button", { name: "Breaking only" }).click();
+      await page.getByText(/^Showing 12 breaking changes/).waitFor();
+      await at("contracts-ledger-breaking-only");
+      await page.getByRole("button", { name: "Breaking only" }).click();
+      await page.getByRole("button", { name: /^\d+ safe changes$/ }).click();
+      await at("contracts-ledger-safe-open");
+
+      note("\n### One of three pins fails with rule_incompatible");
+      await page.route(
+        "**/api/v1/rules/invoice-to-ledger/pins/ledger",
+        (route) =>
+          route.fulfill({
+            status: 422,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://koopla.dev/docs/errors/rule-incompatible",
+              title: "The rule doesn't fit that version",
+              status: 422,
+              code: "rule_incompatible",
+              problems: [
+                {
+                  code: "type_mismatch",
+                  at: "/map/f1",
+                  message:
+                    "close_period's f1 takes a number; $.amount gives a string",
+                },
+              ],
+            }),
+          }),
+      );
+      await page.getByRole("button", { name: "Pin rules to v1.0.0" }).click();
+      await page
+        .getByRole("button", { name: "✓ Pinned 2 of 3 rules to v1.0.0 · undo" })
+        .waitFor();
+      await page
+        .getByRole("link", { name: "Open the rule →" })
+        .scrollIntoViewIfNeeded();
+      await at("contracts-pin-partial");
+      await page
+        .getByRole("button", { name: "✓ Pinned 2 of 3 rules to v1.0.0 · undo" })
+        .click();
+      await page.getByRole("button", { name: /^Pin .*v1\.0\.0$/ }).waitFor();
+      await page.unroute("**/api/v1/rules/invoice-to-ledger/pins/ledger");
+
+      note("\n### The other statuses");
+      await ready("/contracts/shop");
+      await at("contracts-breaking-nothing-paused");
+      await ready("/contracts/invoicer");
+      await at("contracts-passing-safe");
+      await page.getByRole("button", { name: /^Show \d+ unchanged$/ }).click();
+      await page.getByRole("tab", { name: /^void_invoice/ }).click();
+      await at("contracts-unchanged-group");
+      await ready("/contracts/notes");
+      await at("contracts-first");
+      await ready(`/contracts/${LONG_CONTRACT_APP}`);
+      await at("contracts-long-id-and-version");
+      await ready("/contracts/warehouse");
+      await page
+        .getByText(/inlining/i)
+        .first()
+        .waitFor({ timeout: 5_000 })
+        .catch(() => undefined);
+      await at("contracts-past-budget");
+      await ready("/contracts/old-crm");
+      await at("contracts-not-found");
+
+      note("\n### Loading, no apps, apps failed, comparison failed");
+      await page.route("**/api/v1/apps", () => undefined);
+      await page.goto(`${hub.base}/contracts/budget`);
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      await page.waitForTimeout(500);
+      await at("contracts-loading");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps", (route) =>
+        route.fulfill({ json: { apps: [] } }),
+      );
+      await ready("/contracts");
+      await at("contracts-no-apps");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps", (route) =>
+        route.fulfill(problem(503, "The hub is starting.")),
+      );
+      await page.goto(`${hub.base}/contracts`);
+      await page
+        .getByRole("heading", { name: "Couldn't load contracts." })
+        .waitFor({ timeout: 10_000 });
+      await at("contracts-apps-failed");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps/budget/compare?*", (route) =>
+        route.fulfill(problem(503, "The hub is starting.")),
+      );
+      await page.goto(`${hub.base}/contracts/budget`);
+      await page
+        .getByText("Couldn't compare v3.0.2 with v3.1.0.")
+        .waitFor({ timeout: 10_000 });
+      await at("contracts-comparison-failed");
+      await page.unroute("**/api/v1/apps/budget/compare?*");
+
+      note("\n### At 760 px");
+      await page.setViewportSize({ width: 760, height: CONTRACTS_HEIGHT });
+      await ready("/contracts/ledger");
+      await diff(/compared with v2\.0\.0$/).waitFor();
+      await at("contracts-760");
+      await shot(page, `contracts-760-full-${theme}`, "full");
+      await page.setViewportSize({ width: WIDTH, height: CONTRACTS_HEIGHT });
+
+      if (theme === "dark") await contractsKeyboard(page, hub);
+      if (errors.length > 0) {
+        bad += errors.length;
+        note(`  page errors: ${errors.join("; ")}`);
+      }
+      await context.close();
+    }
+  } finally {
+    await hub.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return bad;
+}
+
+/** The live region's words now. */
+const said = async (page: Page) =>
+  (await page.locator('main [role="status"]').last().textContent()) ?? "";
+
+/** Presses key until focus is on what matches, at most 40 times. */
+async function tabTo(page: Page, matches: RegExp, key = "Tab") {
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press(key);
+    if (matches.test(await focused(page))) return;
+  }
+  throw new Error(`Tab never reached ${String(matches)}`);
+}
+
+/** The keyboard log of contracts spec §13, on ledger then Budget. */
+async function contractsKeyboard(page: Page, hub: Hub) {
+  note("\n### Keyboard walkthrough");
+  const step = async (what: string) => {
+    await page.waitForTimeout(250);
+    const words = await said(page);
+    note(
+      `  ${what} → ${await focused(page)}${words === "" ? "" : `; said "${words}"`}`,
+    );
+  };
+  await visit(page, `${hub.base}/contracts/ledger`);
+  await tabTo(page, /^option/);
+  await step("Tab into the list");
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(200);
+  await step(`↑ to Budget (url ${page.url().replace(hub.base, "")})`);
+  await page.getByRole("table").first().waitFor();
+  await tabTo(page, /^radio/);
+  await step("Tab to the versions");
+  for (let i = 0; i < 3; i++) {
+    if ((await focused(page)).includes("v2.9.0")) break;
+    await page.keyboard.press("ArrowLeft");
+  }
+  await step(`← to v2.9.0 (url ${page.url().replace(hub.base, "")})`);
+  await tabTo(page, /Breaking only/);
+  await page.keyboard.press("Space");
+  await step("Breaking only, Space");
+  await tabTo(page, /^tab/);
+  await step("Tab to the tabs");
+  await page.keyboard.press("ArrowRight");
+  await step("→");
+  await tabTo(page, /^button "(input|output|payload)\./);
+  await page.keyboard.press("Enter");
+  await step("Enter on a Where button");
+  await tabTo(page, /unchanged lines/).then(
+    async () => {
+      await page.keyboard.press("Enter");
+      await step("Enter on a fold row");
+    },
+    () => {
+      note("  (no fold row in this part)");
+    },
+  );
+  await tabTo(page, /^button "Pin/);
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^✓ Pinned/ }).waitFor();
+  await step("Enter on Pin");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Pin / }).waitFor();
+  await step("Enter on undo");
+}
+
 async function main() {
   const only = process.env["ONLY"];
   if (only === "events" || only === "audit") {
     await fakeOnly(only === "events" ? eventsPages : auditPages);
+    return;
+  }
+  if (only === "contracts") {
+    await contractsOnly();
+    return;
+  }
+  if (only === "rules") {
+    await rulesOnly();
     return;
   }
   if (process.env["SKIP_BUILD"] === undefined) {
@@ -2212,6 +2714,13 @@ async function main() {
         later,
         shopToken.secret,
       );
+      violations += await ciToken(
+        page,
+        context,
+        hub,
+        theme,
+        fixture("invoicer.json"),
+      );
 
       note("\n### Palette");
       await page.keyboard.press(paletteKey);
@@ -2342,6 +2851,7 @@ async function main() {
     violations += await pages(browser, hub);
     violations += await eventsPages(browser);
     violations += await auditPages(browser);
+    violations += await contractsPages(browser);
   } finally {
     await browser.close();
     await hub.stop();
@@ -2356,6 +2866,29 @@ async function main() {
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (violations > 0 || mismatches > 0 || cspErrors.length > 0)
     process.exitCode = 1;
+}
+
+/**
+ * ONLY=contracts: the Contracts page alone, on its own seeded hub. It
+ * needs the hub's build, which embeds the dashboard's.
+ */
+async function contractsOnly() {
+  if (process.env["SKIP_BUILD"] === undefined) {
+    const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
+    if (build.status !== 0) throw new Error("make build failed");
+  }
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ executablePath: findChrome() });
+  let bad: number;
+  try {
+    bad = await contractsPages(browser);
+  } finally {
+    await browser.close();
+  }
+  note(`\naxe violations and page errors: ${String(bad)}`);
+  writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
+  if (bad > 0) process.exitCode = 1;
 }
 
 /**
@@ -2383,6 +2916,493 @@ async function fakeOnly(run: (browser: Browser) => Promise<number>) {
   note(`\naxe violations, smoothness failures and page errors: ${String(bad)}`);
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (bad > 0) process.exitCode = 1;
+}
+
+/**
+ * ONLY=rules: the Rules page on the real hub (BORG-412 spec §16), whose
+ * preview and drafts are the hub's own. invoicer and shop, invoice-on-order
+ * applied as from git, and one recorded order.paid. It checks the issue's
+ * "done when": a mapping edited in the dashboard previews correctly before
+ * it is saved, and the saved draft exports as YAML that parses back to it.
+ */
+async function rulesOnly() {
+  if (process.env["SKIP_BUILD"] === undefined) {
+    const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
+    if (build.status !== 0) throw new Error("make build failed");
+  }
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const fixture = (kind: string, name: string) =>
+    JSON.parse(
+      readFileSync(join(root, "spec/fixtures", kind, "valid", name), "utf8"),
+    ) as Record<string, unknown>;
+  const dir = mkdtempSync(join(tmpdir(), "koopla-e2e-"));
+  const hub = new Hub(await freePort(), join(dir, "hub.db"));
+  await hub.start();
+  const browser = await chromium.launch({ executablePath: findChrome() });
+  let bad = 0;
+  const expect = (ok: boolean, line: string) => {
+    if (!ok) bad++;
+    note(`  ${line}${ok ? "" : " ✗"}`);
+  };
+  try {
+    await hub.publish(fixture("manifests", "invoicer.json"));
+    const shop = await hub.pair(fixture("manifests", "shop.json"));
+    const applied = await hub.api("PUT", "/api/v1/rules", {
+      commit: "main@4f2a91c",
+      rules: [
+        {
+          source: "rules/invoice-on-order.yaml",
+          rule: fixture("rules", "invoice-on-order.json"),
+        },
+      ],
+    });
+    if (applied.status !== 200)
+      throw new Error(`apply: ${String(applied.status)}`);
+    const sent = await hub.api(
+      "POST",
+      "/api/v1/apps/shop/events",
+      fixture("events", "order-paid.json"),
+      shop.secret,
+    );
+    if (sent.status !== 202) throw new Error(`event: ${String(sent.status)}`);
+
+    for (const theme of themes) {
+      note(`\n## Rules, ${theme}`);
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: HEIGHT },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`${hub.base}/`);
+      await signIn(page, hub.token);
+      await page.getByRole("group", { name: /online/ }).waitFor();
+      const at = async (name: string) => {
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(400);
+        await shot(page, `${name}-${theme}`);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const rule = `${hub.base}/rules?rule=invoice-on-order`;
+      const mapping = page.getByRole("table", { name: "Mapping" });
+
+      note("\n### The board's state and the tabs");
+      await visit(page, rule);
+      await mapping.waitFor();
+      await at("rules");
+      await sideBySide(
+        context,
+        `rules-vs-artboard-${theme}`,
+        ["rules.png", join(root, "design/artboards/dashboard/rules.png")],
+        [`invoice-on-order, ${theme}`, join(out, `rules-${theme}.png`)],
+      );
+      for (const tab of ["yaml", "test", "history"]) {
+        await visit(page, `${rule}&tab=${tab}`);
+        await at(`rules-${tab}`);
+      }
+
+      note("\n### Done when: an edited mapping previews before it is saved");
+      await visit(page, rule);
+      await page.getByRole("button", { name: "Edit rule" }).click();
+      const billTo = page.getByRole("textbox", {
+        name: "Expression for billTo",
+      });
+      await billTo.fill("$.customer.emial");
+      const missing = mapping.getByText("source_not_found");
+      await missing.waitFor({ timeout: 5_000 });
+      expect(
+        (await missing.count()) === 1,
+        `billTo = $.customer.emial → "${(await mapping.locator("li").filter({ hasText: "source_not_found" }).first().innerText()).replace(/\s+/g, " ")}"`,
+      );
+      await at("rules-edit-problem");
+      await billTo.fill("$lowercase($.customer.email)");
+      await missing.waitFor({ state: "detached", timeout: 5_000 });
+      const sample = page.getByText("ana@example.com").first();
+      await sample.waitFor({ timeout: 5_000 });
+      expect(
+        (await mapping.getByText("source_not_found").count()) === 0,
+        `billTo = $lowercase($.customer.email) → no problem, SAMPLE "${await sample.innerText()}"`,
+      );
+      await at("rules-edit-sample");
+
+      note("\n### The saved draft and its YAML");
+      await page.getByRole("button", { name: "Save draft" }).click();
+      await page.getByRole("button", { name: "Edit draft" }).waitFor();
+      await at("rules-draft");
+      await visit(page, `${rule}&tab=yaml&version=draft`);
+      await page.getByRole("button", { name: "Copy YAML" }).click();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      const drafts = (await (
+        await hub.api("GET", "/api/v1/rule-drafts")
+      ).json()) as { drafts: { rule: string; definition: unknown }[] };
+      const draft = drafts.drafts.find((d) => d.rule === "invoice-on-order");
+      expect(
+        draft !== undefined &&
+          isDeepStrictEqual(parseYaml(copied), draft.definition),
+        `Copy YAML parses back to the hub's draft (${String(copied.split("\n").length)} lines)`,
+      );
+      await at("rules-yaml-draft");
+      await page.getByRole("button", { name: /^Deploy from git/ }).click();
+      await at("rules-deploy");
+      await page.keyboard.press("Escape");
+
+      note("\n### Other states");
+      await visit(page, `${hub.base}/rules?rule=no-such-rule`);
+      await at("rules-unknown");
+      await page.setViewportSize({ width: 760, height: HEIGHT });
+      await visit(page, rule);
+      await at("rules-760");
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+
+      expect(
+        errors.length === 0,
+        `page errors: ${errors.length === 0 ? "none" : errors.join("; ")}`,
+      );
+      note("\n### Overview's Rules panel with a paused rule");
+      const paused = await hub.api(
+        "POST",
+        "/api/v1/rules/invoice-on-order/pause",
+      );
+      if (paused.status !== 200)
+        throw new Error(`pause: ${String(paused.status)}`);
+      await visit(page, `${hub.base}/`);
+      await at("rules-overview-paused");
+      // The 2-app Overview is taller than the viewport: the whole page, and
+      // the Rules panel on its own.
+      await shot(page, `rules-overview-paused-full-${theme}`, "full");
+      await shotOf(
+        page.locator('section[aria-labelledby="rules-panel"]'),
+        `rules-overview-rules-panel-${theme}`,
+      );
+      await sideBySide(
+        context,
+        `rules-overview-vs-artboard-${theme}`,
+        ["overview.png", join(root, "design/artboards/dashboard/overview.png")],
+        [
+          `2 apps, ${theme}`,
+          join(out, `rules-overview-paused-full-${theme}.png`),
+        ],
+      );
+      await hub.api("POST", "/api/v1/rules/invoice-on-order/resume");
+
+      // The next theme starts from the deployed rule again.
+      await hub.api("DELETE", "/api/v1/rule-drafts/invoice-on-order");
+      await context.close();
+    }
+    bad += await rulesBoardPages(browser, hub);
+  } finally {
+    await browser.close();
+    await hub.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  note(`\naxe violations and failed checks: ${String(bad)}`);
+  writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
+  if (bad > 0) process.exitCode = 1;
+}
+
+/**
+ * What the seeded Rules board answers, swapped between steps: the fake, and
+ * requests left pending (loading) or failed (error).
+ */
+interface Served {
+  fake: FakeRules;
+  hang?: RegExp;
+  fail?: RegExp;
+}
+
+/** The Rules page's endpoints from a FakeRules; the real hub does the rest. */
+async function serveRules(context: BrowserContext, served: Served) {
+  await context.route(
+    /\/api\/v1\/(apps|traffic|tokens|rules|rule-drafts|events)(\/[^?]*)?(\?.*)?$/,
+    (route: Route) => {
+      const req = route.request();
+      const url = req.url();
+      // Left unanswered until the context closes: the loading state.
+      if (served.hang?.test(url) === true) return;
+      if (served.fail?.test(url) === true)
+        return route.fulfill(problem(500, "The hub hit an error."));
+      const answer = served.fake.answer(
+        req.method(),
+        url,
+        req.postData() === null ? null : req.postDataJSON(),
+      );
+      if (answer === undefined)
+        return route.fulfill(problem(404, "Not found."));
+      return answer.body === undefined
+        ? route.fulfill({ status: answer.status })
+        : route.fulfill({
+            status: answer.status,
+            contentType:
+              answer.status >= 400
+                ? "application/problem+json"
+                : "application/json",
+            body: JSON.stringify(answer.body),
+          });
+    },
+  );
+}
+
+/**
+ * The Rules page on the seeded board (rules-fixtures.ts), for spec §16's
+ * screenshots beside rules.png, axe on each, and the keyboard log.
+ */
+async function rulesBoardPages(browser: Browser, hub: Hub): Promise<number> {
+  let bad = 0;
+  const now = Date.now();
+  for (const theme of themes) {
+    note(`\n## Rules board, ${theme}`);
+    const served: Served = { fake: new FakeRules(rulesBoard(now), now) };
+    const context = await browser.newContext({
+      viewport: { width: WIDTH, height: HEIGHT },
+      colorScheme: theme,
+      reducedMotion: "reduce",
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    const signIn = await context.request.post(`${hub.base}/api/v1/session`, {
+      headers: { Authorization: `Bearer ${hub.token}` },
+    });
+    if (signIn.status() !== 204)
+      throw new Error(`sign in: ${String(signIn.status())}`);
+    await serveRules(context, served);
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const at = async (name: string) => {
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(400);
+      await shot(page, `${name}-${theme}`);
+      bad += await axe(page, `${name} ${theme}`);
+    };
+    const rule = (id: string) => `${hub.base}/rules?rule=${id}`;
+    const open = async (id: string) => {
+      await visit(page, rule(id));
+      await page.getByRole("heading", { level: 2, name: id }).waitFor();
+    };
+
+    note("\n### The board's state");
+    await open("invoice-on-order");
+    await page.getByRole("table", { name: "Mapping" }).waitFor();
+    await at("board-rules");
+    await sideBySide(
+      context,
+      `board-rules-vs-artboard-${theme}`,
+      ["rules.png", join(root, "design/artboards/dashboard/rules.png")],
+      [`seeded board, ${theme}`, join(out, `board-rules-${theme}.png`)],
+    );
+
+    note("\n### Pauses and pins");
+    await open("invoice-to-budget");
+    await page.getByRole("button", { name: "Pin to v3.0.2…" }).click();
+    const pin = page.getByRole("button", {
+      name: "Pin to v3.0.2",
+      exact: true,
+    });
+    await pin.scrollIntoViewIfNeeded();
+    await at("board-contract-pause-pin-picker");
+    await open("start-onboarding");
+    await at("board-manual-pause");
+    await open("receipt-on-paid");
+    await at("board-pinned");
+
+    note("\n### Drafts");
+    await open("notify-customer");
+    await at("board-stale-draft");
+    await open("invoice-on-order");
+    await page.getByRole("button", { name: "Edit rule" }).click();
+    await page
+      .getByRole("textbox", { name: "Expression for amount" })
+      .fill("$.amount");
+    await page.waitForTimeout(500);
+    const active = served.fake.fixture.hub.rules.rules.find(
+      (r) => r.rule === "invoice-on-order",
+    );
+    served.fake.saveAnswers.push({
+      status: 409,
+      body: {
+        type: "https://koopla.dev/docs/errors/draft_stale",
+        title: "The rule changed since you started",
+        status: 409,
+        detail: "The rule was deployed from git since you started editing.",
+        code: "draft_stale",
+        digest: active?.digest ?? null,
+      },
+    });
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await page.getByRole("button", { name: "Keep my version" }).waitFor();
+    await at("board-draft-stale-conflict");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.waitFor();
+    await at("board-discard-dialog");
+    await dialog.getByRole("button", { name: /^Discard/ }).click();
+
+    note("\n### A new rule");
+    await visit(page, `${hub.base}/rules?new=1`);
+    await page.getByRole("heading", { level: 2, name: "New rule" }).waitFor();
+    await at("board-new-rule");
+    const call = page.getByRole("combobox", { name: "Then call this action" });
+    await call.fill("invoicer.create_invoice");
+    await page
+      .getByRole("option", { name: /^invoicer\.create_invoice/ })
+      .first()
+      .click();
+    await at("board-new-rule-action");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    const discard = page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^Discard/ });
+    if (await discard.isVisible()) await discard.click();
+
+    note("\n### The event picker and the sample fallback");
+    await open("invoice-on-order");
+    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("listbox").last().waitFor();
+    await at("board-event-picker");
+    await page.keyboard.press("Escape");
+    await open("reorder-from-supplier");
+    await at("board-sample-fallback");
+
+    note("\n### Deploy from git");
+    await open("invoice-on-order");
+    await page.getByRole("button", { name: /^Deploy from git/ }).click();
+    await at("board-deploy-drafts");
+    await page.keyboard.press("Escape");
+    served.fake.fixture.drafts = [];
+    await open("invoice-on-order");
+    await page.getByRole("button", { name: /^Deploy from git/ }).click();
+    await at("board-deploy-no-drafts");
+    await page.keyboard.press("Escape");
+
+    note("\n### Other states");
+    await open(LONG_ID);
+    await at("board-long-id");
+    await visit(page, rule("no-such-rule"));
+    await at("board-unknown-rule");
+    await page.setViewportSize({ width: 760, height: HEIGHT });
+    await open("invoice-on-order");
+    await at("board-760");
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    const board = served.fake;
+    served.fake = new FakeRules(noRules(now), now);
+    await visit(page, `${hub.base}/rules`);
+    await at("board-empty-hub");
+    served.fake = board;
+    served.hang = /\/api\/v1\/rules(\?|$)/;
+    await page.goto(`${hub.base}/rules`);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await page.waitForTimeout(1_200);
+    await at("board-loading");
+    delete served.hang;
+    served.fail = /\/api\/v1\/rules(\?|$)/;
+    await page.goto(`${hub.base}/rules`);
+    await page
+      .getByText(/Couldn't/)
+      .first()
+      .waitFor({ timeout: 10_000 });
+    await at("board-error");
+    delete served.fail;
+
+    note("\n### Overview and Rule lanes with a paused rule");
+    await visit(page, `${hub.base}/`);
+    await at("board-overview-paused");
+    await sideBySide(
+      context,
+      `board-overview-vs-artboard-${theme}`,
+      [
+        "overview-56-apps.png",
+        join(root, "design/artboards/dashboard/overview-56-apps.png"),
+      ],
+      [`60 apps, ${theme}`, join(out, `board-overview-paused-${theme}.png`)],
+    );
+    await visit(page, `${hub.base}/apps?view=lanes`);
+    await at("board-rule-lanes-paused");
+    await sideBySide(
+      context,
+      `board-rule-lanes-vs-artboard-${theme}`,
+      [
+        "apps-rule-lanes.png",
+        join(root, "design/artboards/dashboard/apps-rule-lanes.png"),
+      ],
+      [`60 apps, ${theme}`, join(out, `board-rule-lanes-paused-${theme}.png`)],
+    );
+
+    if (theme === "dark") bad += await rulesKeyboard(page, hub);
+    if (errors.length > 0) {
+      bad += errors.length;
+      note(`  page errors: ${errors.join("; ")} ✗`);
+    }
+    await context.close();
+  }
+  return bad;
+}
+
+/**
+ * Spec §16's keyboard log on the seeded board: keys only, from the search
+ * box, with focus after each key. Returns 1 if a step never reached its
+ * control.
+ */
+async function rulesKeyboard(page: Page, hub: Hub): Promise<number> {
+  note("\n### Keyboard log (dark)");
+  let missed = 0;
+  const key = async (k: string, why = "") => {
+    await page.keyboard.press(k);
+    await page.waitForTimeout(150);
+    note(`  ${k}${why === "" ? "" : ` (${why})`} → ${await focused(page)}`);
+  };
+  /** Tab until focus matches, at most 40 times; each Tab is logged. */
+  const tabTo = async (target: RegExp, back = false) => {
+    for (let i = 0; i < 40; i++) {
+      await key(back ? "Shift+Tab" : "Tab");
+      if (target.test(await focused(page))) return;
+    }
+    missed = 1;
+    note(`  never reached ${String(target)} ✗`);
+  };
+  await visit(page, `${hub.base}/rules?rule=invoice-on-order`);
+  await page.getByRole("searchbox", { name: "Filter rules" }).focus();
+  note(`  start → ${await focused(page)}`);
+  await page.keyboard.type("invoice");
+  note(`  type "invoice" → ${await focused(page)}`);
+  await tabTo(/^button "All"/);
+  await key("Tab", "the next chip");
+  await tabTo(/^option /);
+  await key("ArrowDown");
+  await key("ArrowUp");
+  await tabTo(/^button "Edit rule"/);
+  await key("Enter");
+  await tabTo(/^textbox "Expression for amount"/);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("$.amount");
+  note(`  type "$.amount" → ${await focused(page)}`);
+  await tabTo(/^button "\+ Add field"/);
+  await key("Enter");
+  await tabTo(/^button "Remove field row 4"/);
+  await key("Enter");
+  await tabTo(/^textbox "Expression for billTo"/, true);
+  await key("ControlOrMeta+s", "save");
+  await page.getByRole("button", { name: "Export" }).waitFor();
+  await tabTo(/^button "Export"/, true);
+  await key("Enter");
+  await tabTo(/^button "Copy YAML"/);
+  await key("Enter");
+  await tabTo(/^button "Pause rule"/, true);
+  await key("Enter");
+  await page.getByRole("searchbox", { name: "Filter rules" }).focus();
+  note(`  (focus moved to the search box) → ${await focused(page)}`);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("budget");
+  note(`  type "budget" → ${await focused(page)}`);
+  await tabTo(/^option "invoice-to-budget/);
+  await key("Enter");
+  await tabTo(/^button "Pin to v3\.0\.2…"/);
+  await key("Enter");
+  await tabTo(/^button "Pin to v3\.0\.2"/);
+  await key("Enter");
+  return missed;
 }
 
 await main();

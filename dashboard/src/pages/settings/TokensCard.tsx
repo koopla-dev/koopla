@@ -1,7 +1,7 @@
 import type { Token } from "@koopla/spec/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  useEffect,
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,13 +15,14 @@ import {
   tokensQuery,
 } from "../../api/queries.js";
 import { useClock } from "../../ui/clock.js";
+import { useDelayed } from "../../ui/delayed.js";
+import { CI_PANEL_ID, CITokenPanel } from "./CITokenPanel.js";
 import { ConfirmRow } from "./ConfirmRow.js";
 import type { Announce } from "../../features/pairing/announce.js";
 import { TokenRowView } from "./TokenRow.js";
 import { tokenRows } from "./tokens.js";
+import { tokenWording } from "./wording.js";
 
-/** Loading rows appear only after this, so a local hub doesn't flash. */
-const LOADING_DELAY = 200;
 const LAST_USED_PERIOD = 30_000;
 
 const ROW = "grid grid-cols-tokens items-center gap-12 px-20";
@@ -33,9 +34,10 @@ interface TokensCardProps {
   fallbackFocus: RefObject<HTMLButtonElement | null>;
 }
 
-/** A row's Revoke button, or Create pairing code. */
-type FocusTarget = { row: string } | typeof CREATE | undefined;
+/** A row's Revoke button, Create pairing code, or Create CI token. */
+type FocusTarget = { row: string } | typeof CREATE | typeof CI | undefined;
 const CREATE = "create";
+const CI = "ci";
 
 /** What the open confirmation row is doing. */
 type Confirm =
@@ -43,7 +45,10 @@ type Confirm =
   | { id: string; phase: "revoking" }
   | { id: string; phase: "failed"; error: string };
 
-/** "App tokens" (Settings.dc.html; spec §3). */
+/**
+ * "App tokens" (Settings.dc.html; BORG-438 spec §3), with Create CI token
+ * and its panel (BORG-482 spec §1, §2).
+ */
 export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
   const queryClient = useQueryClient();
   const tokens = useQuery(tokensQuery);
@@ -55,7 +60,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
       .map((app) => app.app),
   );
   const now = useClock(LAST_USED_PERIOD);
-  const showLoading = useDelayed(tokens.isPending, LOADING_DELAY);
+  const showLoading = useDelayed(tokens.isPending);
 
   // Revoked on this visit: kept until the page unmounts (spec §3, step 3).
   const [revoked, setRevoked] = useState<ReadonlyMap<string, Token>>(
@@ -65,6 +70,8 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
     () => new Set(),
   );
   const [confirm, setConfirm] = useState<Confirm>();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const ciButton = useRef<HTMLButtonElement>(null);
 
   const rows = tokenRows(tokens.data ?? [], revoked);
   const active = (tokens.data ?? []).filter((t) => !revoked.has(t.id)).length;
@@ -83,9 +90,16 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
     focusTarget.current = undefined;
     (target === CREATE
       ? fallbackFocus.current
-      : buttons.current.get(target.row)
+      : target === CI
+        ? ciButton.current
+        : buttons.current.get(target.row)
     )?.focus();
   });
+
+  const closePanel = useCallback(() => {
+    setPanelOpen(false);
+    focusTarget.current = CI;
+  }, []);
 
   /** The Revoke button after the given row's, else before it, else Create. */
   const focusAfterRemoving = (id: string) => {
@@ -103,7 +117,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
       setRevoked((m) => new Map(m).set(token.id, token));
       setConfirm(undefined);
       focusAfterRemoving(token.id);
-      announce(`Token for ${token.app} revoked.`);
+      announce(tokenWording(token).revoked);
     },
     onError: (err, token) => {
       if (err instanceof ApiError && err.code === "token_not_found") {
@@ -140,15 +154,42 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
 
   return (
     // Not a landmark: the scroll region below is the one named App tokens.
-    <section className="overflow-hidden rounded-16 border border-border-default bg-bg-surface">
-      <div className="flex justify-between gap-12 border-b border-border-row px-20 py-16">
-        <h2 className="m-0 text-15 font-semibold">App tokens</h2>
-        {tokens.isSuccess && (
-          <span className="text-12-5 text-text-subtle">
-            {String(active)} active
-          </span>
-        )}
+    <section className="tokens-host overflow-hidden rounded-16 border border-border-default bg-bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-8 border-b border-border-row px-20 py-16">
+        <h2 className="m-0 text-15 font-semibold tokens-narrow:w-full">
+          App tokens
+        </h2>
+        <div className="flex items-center gap-12 tokens-narrow:w-full tokens-narrow:justify-between">
+          {tokens.isSuccess && (
+            <span className="text-12-5 text-text-subtle">
+              {String(active)} active
+            </span>
+          )}
+          {/* Gone while the panel is open: it has its own Cancel or Done,
+              and this can't throw away a secret still on screen. */}
+          {!panelOpen && (
+            <button
+              ref={ciButton}
+              type="button"
+              onClick={() => {
+                setPanelOpen(true);
+              }}
+              aria-expanded={false}
+              aria-controls={CI_PANEL_ID}
+              className="focus-ring -my-4 ml-auto h-compact rounded-7 border border-border-control bg-bg-surface px-12 text-12 text-text-secondary transition-colors duration-200 hover:bg-bg-hover"
+            >
+              Create CI token
+            </button>
+          )}
+        </div>
       </div>
+      {panelOpen && (
+        <CITokenPanel
+          announce={announce}
+          revoked={revoked}
+          onClose={closePanel}
+        />
+      )}
       {/* Focusable, so a keyboard can scroll it below 640px (axe
           scrollable-region-focusable). Relative, so the sr-only text inside
           scrolls with it instead of widening the page. */}
@@ -292,20 +333,4 @@ function SkeletonRow() {
       <td />
     </tr>
   );
-}
-
-/** true once value has been true for delay ms; false at once when it isn't. */
-function useDelayed(value: boolean, delay: number): boolean {
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    if (!value) return;
-    const id = setTimeout(() => {
-      setLate(true);
-    }, delay);
-    return () => {
-      clearTimeout(id);
-      setLate(false);
-    };
-  }, [value, delay]);
-  return value && late;
 }

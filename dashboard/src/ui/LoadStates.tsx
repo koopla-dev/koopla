@@ -65,3 +65,31 @@ export function LoadError({
     </section>
   );
 }
+
+/** Retry, in the shell's style (BORG-403 spec §3). */
+export function RetryButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="focus-ring flex h-compact items-center gap-6 rounded-8 border border-border-control px-12 text-12 text-text-secondary hover:border-border-hover hover:text-text-primary"
+    >
+      <Icon name="retry" size={13} stroke={2} />
+      Retry
+    </button>
+  );
+}
+
+/** Nothing for the first 300 ms of a load (BORG-403 spec §3). */
+export function useShownAfterDelay(): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setShown(true);
+    }, 300);
+    return () => {
+      clearTimeout(t);
+    };
+  }, []);
+  return shown;
+}

@@ -1,0 +1,22 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/rules-invalid",
+  "title": "The rules are invalid",
+  "status": 422,
+  "detail": "The preview request has 2 problems. Nothing was saved.",
+  "code": "rules_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "",
+      "message": "missing property 'event'"
+    },
+    {
+      "code": "schema",
+      "at": "",
+      "message": "missing property 'sample'"
+    }
+  ]
+}

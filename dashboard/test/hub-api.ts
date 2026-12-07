@@ -6,19 +6,25 @@ import type {
   AuditPage,
   AuditStats,
   AuditWebhook,
+  ContractComparison,
+  CreatedToken,
   EventDetail,
   EventPage,
   EventStats,
   EventStatus,
   EventSummary,
+  ManifestDetail,
   PairingCode,
+  PinRequest,
   Problem,
   Replay,
   ReplayItem,
   ReplayPlan,
   ReplayRequest,
   ReplayStarted,
+  RulePause,
   RuleSet,
+  RuleState,
   Token,
 } from "@koopla/spec/types";
 import type { EventsQuery } from "../src/api/queries.js";
@@ -40,6 +46,23 @@ export function token(
     createdAt: "2026-11-12T09:00:00.000Z",
     lastUsedAt: null,
     ...patch,
+  };
+}
+
+/** A CI token and its secret, as POST /api/v1/tokens answers (ADR-0021 §3). */
+export function ciToken(app: string, n = 0x55f1): CreatedToken {
+  const hex = n.toString(16).padStart(4, "0");
+  return {
+    secret: `kpl_ci_${hex}${"c0e9a4".repeat(10)}`,
+    token: {
+      id: `tok_ci${hex}${"0".repeat(10)}`,
+      kind: "ci",
+      app,
+      prefix: `kpl_ci_${hex}`,
+      scopes: ["contracts:check"],
+      createdAt: "2026-12-07T09:00:00.000Z",
+      lastUsedAt: null,
+    },
   };
 }
 
@@ -65,6 +88,12 @@ export class FakeHubApi {
   createAnswer: Answer | undefined;
   /** What DELETE /api/v1/tokens/{id} answers next. */
   revokeAnswer: Answer | undefined;
+  /** What POST /api/v1/tokens answers next. */
+  createTokenAnswer: Answer | undefined;
+  /** The apps POST /api/v1/tokens knows; others get 404 app_not_found. */
+  apps: readonly string[] = [];
+  /** The bodies POST /api/v1/tokens got. */
+  readonly tokenRequests: unknown[] = [];
   /** Each code's status, as GET /api/v1/pairing-codes/{id} returns it. */
   readonly codes = new Map<string, PairingCode>();
   readonly requests: string[] = [];
@@ -84,6 +113,22 @@ export class FakeHubApi {
       return answer(this.tokensAnswer, () =>
         Response.json({ tokens: this.tokens }),
       );
+
+    if (method === "POST" && url === "/api/v1/tokens") {
+      const body = JSON.parse(
+        typeof init?.body === "string" ? init.body : "{}",
+      ) as { app: string };
+      this.tokenRequests.push(body);
+      const next = this.createTokenAnswer;
+      this.createTokenAnswer = undefined;
+      return answer(next, () => {
+        if (!this.apps.includes(body.app))
+          return problem(404, "app_not_found", "No app has the id.");
+        const created = ciToken(body.app, this.tokens.length + 0x55f1);
+        this.tokens = [...this.tokens, created.token];
+        return Response.json(created, { status: 201 });
+      });
+    }
 
     if (method === "POST" && url === "/api/v1/pairing-codes") {
       const next = this.createAnswer;
@@ -477,5 +522,152 @@ export class FakeAuditApi {
       entries: out,
       next: read < candidates.length && last !== undefined ? last.seq : null,
     };
+  }
+}
+
+/**
+ * A fake of the endpoints the Contracts page reads and writes (ADR-0023
+ * §2, ADR-0022 §5, §9): each app's stored manifests, their comparison, the
+ * rules' states, and pins. A pin holds the rule at the version and lifts
+ * the app's pause; removing it puts the pause back.
+ */
+export class FakeContractsApi {
+  /** Each app's stored manifests, newest first, with their documents. */
+  readonly manifests = new Map<string, ManifestDetail[]>();
+  /** The comparison of from and to at an app; unset answers 404. */
+  compare: (
+    app: string,
+    from: string,
+    to: string,
+  ) => ContractComparison | undefined = () => undefined;
+  /** The active rule set, as GET /api/v1/rules answers it. */
+  ruleSet: RuleSet = {
+    revision: 0,
+    appliedAt: null,
+    commit: "main@4f2a91c",
+    rules: [],
+  };
+  states: RuleState[] = [];
+  /** Overrides GET /api/v1/rules/state. */
+  statesAnswer: Answer | undefined;
+  /** Overrides GET …/compare. */
+  compareAnswer: Answer | undefined;
+  /** Overrides GET …/manifests/{version}. */
+  manifestAnswer: Answer | undefined;
+  /** What PUT …/pins/{app} answers for a rule, every time. */
+  readonly pinAnswers = new Map<string, Answer>();
+  /** What DELETE …/pins/{app} answers for a rule, every time. */
+  readonly unpinAnswers = new Map<string, Answer>();
+  readonly requests: string[] = [];
+  private readonly lifted = new Map<string, RulePause>();
+
+  readonly handle = (url: string, init?: RequestInit): Promise<Response> => {
+    const method = init?.method ?? "GET";
+    this.requests.push(`${method} ${url}`);
+    const u = new URL(url, "http://hub");
+    const answer = (a: Answer | undefined, fallback: () => Response) => {
+      if (a === "never") return new Promise<Response>(() => undefined);
+      if (a instanceof Error) return Promise.reject(a);
+      return Promise.resolve(a?.clone() ?? fallback());
+    };
+    const path = u.pathname.split("/").slice(3).map(decodeURIComponent);
+
+    if (u.pathname === "/api/v1/rules")
+      return Promise.resolve(Response.json(this.ruleSet));
+    if (u.pathname === "/api/v1/rules/state")
+      return answer(this.statesAnswer, () =>
+        Response.json({ rules: this.states }),
+      );
+    if (path[0] === "apps" && path[2] === "manifests" && path.length === 3) {
+      const list = this.manifests.get(path[1] ?? "") ?? [];
+      return Promise.resolve(
+        Response.json({
+          manifests: list.map((m) => {
+            const s: Partial<ManifestDetail> = { ...m };
+            delete s.manifest;
+            return s;
+          }),
+        }),
+      );
+    }
+    if (path[0] === "apps" && path[2] === "manifests" && path.length === 4)
+      return answer(this.manifestAnswer, () => {
+        const m = this.manifests
+          .get(path[1] ?? "")
+          ?.find((d) => d.version === path[3]);
+        return m
+          ? Response.json(m)
+          : problem(404, "manifest_not_found", "No such version.");
+      });
+    if (path[0] === "apps" && path[2] === "compare")
+      return answer(this.compareAnswer, () => {
+        const c = this.compare(
+          path[1] ?? "",
+          u.searchParams.get("from") ?? "",
+          u.searchParams.get("to") ?? "",
+        );
+        return c
+          ? Response.json(c)
+          : problem(404, "manifest_not_found", "No such version.");
+      });
+    if (path[0] === "rules" && path[2] === "pins") {
+      const [rule = "", app = ""] = [path[1], path[3]];
+      if (method === "PUT") {
+        const body = JSON.parse(
+          typeof init?.body === "string" ? init.body : "{}",
+        ) as PinRequest;
+        return answer(this.pinAnswers.get(rule), () =>
+          Response.json(this.pin(rule, app, body.version)),
+        );
+      }
+      if (method === "DELETE")
+        return answer(this.unpinAnswers.get(rule), () =>
+          Response.json(this.unpin(rule, app)),
+        );
+    }
+    return Promise.resolve(problem(404, "not_found", `No ${method} ${url}.`));
+  };
+
+  private update(rule: string, f: (s: RuleState) => RuleState): RuleState {
+    const at = this.states.findIndex((s) => s.rule === rule);
+    const old = this.states[at];
+    if (old === undefined) throw new Error(`no rule ${rule}`);
+    const next = f(old);
+    const pauses = next.pauses;
+    this.states = this.states.with(at, {
+      ...next,
+      state: pauses.length > 0 ? "paused" : "running",
+    });
+    return this.states[at] ?? next;
+  }
+
+  private pin(rule: string, app: string, version: string): RuleState {
+    return this.update(rule, (s) => {
+      const pause = s.pauses.find(
+        (p) => p.cause === "contract" && p.app === app,
+      );
+      if (pause) this.lifted.set(`${rule}\u0000${app}`, pause);
+      return {
+        ...s,
+        pauses: s.pauses.filter((p) => p !== pause),
+        pins: [
+          ...s.pins.filter((p) => p.app !== app),
+          { app, version, at: "2026-12-06T15:20:00.000Z", by: "tok_0" },
+        ],
+      };
+    });
+  }
+
+  private unpin(rule: string, app: string): RuleState {
+    return this.update(rule, (s) => {
+      const key = `${rule}\u0000${app}`;
+      const pause = this.lifted.get(key);
+      this.lifted.delete(key);
+      return {
+        ...s,
+        pauses: pause ? [pause, ...s.pauses] : s.pauses,
+        pins: s.pins.filter((p) => p.app !== app),
+      };
+    });
   }
 }

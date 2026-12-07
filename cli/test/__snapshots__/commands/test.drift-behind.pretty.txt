@@ -1,0 +1,22 @@
+
+  {w}budget@3.0.2{/} {d}against hub.local · 2 rules use this app{/}
+
+{g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+{g}✓{/} Compared with the code  {d}koopla.json is behind · 2 changes{/}
+
+  {g}✓{/} add_row     input   {d}matches{/}
+  {g}✓{/} add_row     output  {d}matches{/}
+  {g}✓{/} sync_row    input   {d}matches{/}
+  {g}✓{/} sync_row    output  {d}matches{/}
+
+  {w}What koopla init would change{/}
+  {g}+{/} {w}row.archived{/}    {d}event · app.event · src/events.ts:5{/}
+  {y}~{/} {w}add_row{/}         {d}input adds note · input.amount is now {/}{b}string{/}{d}, was {/}{b}number{/}
+
+{y}!{/} This checked {w}koopla.json{/}, which is behind the code
+    Update it with {g}npx koopla init{/}, then run {g}npx koopla test{/} again.
+
+{g}✓{/} {g}No changes{/}{d} · 4 passed · 0.6s{/}
+{d}exit code 0 · koopla.dev/docs/contracts{/}
+
+[exit 0]

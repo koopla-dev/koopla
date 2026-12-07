@@ -1,0 +1,10 @@
+413 Request Entity Too Large
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/too-large",
+  "title": "The request body is too large",
+  "status": 413,
+  "detail": "Send at most 64 KiB.",
+  "code": "too_large"
+}

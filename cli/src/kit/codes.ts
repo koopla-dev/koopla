@@ -234,6 +234,10 @@ export const warningCodes = {
     summary:
       "A breaking change that no rule uses still needs a new major version, because other callers may rely on it.",
   },
+  "W-MANIFEST-DRIFT": {
+    summary:
+      "koopla.json is behind the code, so koopla test checked an older contract than the one the app serves.",
+  },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 
 export type ErrorCode = keyof typeof errorCodes;

@@ -1,3 +1,5 @@
+import type { RuleState as RulePauses } from "@koopla/spec/types";
+import { Link } from "@tanstack/react-router";
 import { perMinute } from "../../features/apps/format.js";
 import {
   busiestFirst,
@@ -5,6 +7,8 @@ import {
   type RuleView,
 } from "../../features/apps/rules.js";
 import type { AppView } from "../../features/apps/view.js";
+import { ruleStatus } from "../../features/rules/status.js";
+import { TAG } from "../../features/rules/wording.js";
 import { LoadError, LoadingRows } from "../../ui/LoadStates.js";
 
 /** Why the rule set couldn't load, and how to try again. */
@@ -18,9 +22,15 @@ const head =
 const chip =
   "block min-w-0 flex-1 truncate rounded-7 border px-9 py-6 font-mono text-12";
 
-/** How each state draws its rule, link, action and bar (spec §3). */
+/**
+ * How a lane draws (spec §3): by its state, or as paused or retrying by the
+ * Rules page's status (dashboard-rules.md §13).
+ */
+type LaneLook = RuleState | "paused" | "retrying";
+
+/** How each look draws its rule, link, action and bar (spec §3). */
 const LOOK: Record<
-  RuleState,
+  LaneLook,
   { rule: string; link: string; action: string; bar: string }
 > = {
   ok: {
@@ -41,15 +51,28 @@ const LOOK: Record<
     action: "text-text-muted",
     bar: "bg-accent-fg",
   },
+  paused: {
+    rule: "border-border-tag",
+    link: "bg-border-hover",
+    action: "text-text-muted",
+    bar: "bg-border-hover",
+  },
+  retrying: {
+    rule: "border-border-tag",
+    link: "bg-text-muted",
+    action: "text-text-muted",
+    bar: "bg-text-muted",
+  },
 };
 
 /**
  * Rule lanes (AppsRules.dc.html, spec §3): every rule that touches the
- * filtered apps, busiest first, as event → rule → action. Nothing in a lane
- * is interactive in P1.
+ * filtered apps, busiest first, as event → rule → action. A lane's rule id
+ * opens it on the Rules page.
  */
 export function RuleLanes({
   rules,
+  states,
   error,
   shown,
   filtered,
@@ -59,6 +82,8 @@ export function RuleLanes({
 }: {
   /** Every active rule; undefined while they load. */
   rules: readonly RuleView[] | undefined;
+  /** Each rule's pauses, by id; undefined while loading or after an error. */
+  states: ReadonlyMap<string, RulePauses> | undefined;
   /** Set when the rule set couldn't load. */
   error: RulesError | undefined;
   /** The apps the filter leaves. */
@@ -147,7 +172,12 @@ export function RuleLanes({
           </thead>
           <tbody>
             {lanes.map((r) => (
-              <Lane key={r.id} rule={r} busiest={busiest} />
+              <Lane
+                key={r.id}
+                rule={r}
+                look={lookOf(r, states)}
+                busiest={busiest}
+              />
             ))}
           </tbody>
         </table>
@@ -177,8 +207,27 @@ export function RuleLanes({
 /** "6 rules", "1 rule". */
 const count = (n: number) => `${String(n)} ${n === 1 ? "rule" : "rules"}`;
 
-function Lane({ rule, busiest }: { rule: RuleView; busiest: number }) {
-  const look = LOOK[rule.state];
+/** A paused rule reads paused, and a retrying one muted (§13). */
+function lookOf(
+  rule: RuleView,
+  states: ReadonlyMap<string, RulePauses> | undefined,
+): LaneLook {
+  if (states === undefined) return rule.state;
+  const status = ruleStatus(states.get(rule.id), rule.lastCall);
+  return status === "paused" || status === "retrying" ? status : rule.state;
+}
+
+function Lane({
+  rule,
+  look: lookName,
+  busiest,
+}: {
+  rule: RuleView;
+  look: LaneLook;
+  busiest: number;
+}) {
+  const look = LOOK[lookName];
+  const paused = lookName === "paused";
   const event = `${rule.on.app}.${rule.on.event}`;
   const action = `${rule.call.app}.${rule.call.action}`;
   const rate = rule.callsPerMinute ?? 0;
@@ -203,15 +252,18 @@ function Lane({ rule, busiest }: { rule: RuleView; busiest: number }) {
       </td>
       <td className="py-9">
         <span className="flex items-center">
-          <span
+          <Link
+            to="/rules"
+            search={{ rule: rule.id }}
             title={rule.id}
-            className={`${chip} bg-bg-raised text-text-primary ${look.rule}`}
+            className={`${chip} focus-ring bg-bg-raised text-text-primary no-underline hover:border-border-hover ${look.rule}`}
           >
             {rule.id}
-            {rule.state === "failing" && (
+            {lookName === "failing" && (
               <span className="sr-only">, failing</span>
             )}
-          </span>
+            {paused && <span className="sr-only">, paused</span>}
+          </Link>
           {link}
         </span>
       </td>
@@ -239,9 +291,15 @@ function Lane({ rule, busiest }: { rule: RuleView; busiest: number }) {
               }}
             />
           </span>
-          <span className="w-lane-number text-right font-mono text-12 text-text-secondary tabular-nums">
-            {rule.callsPerMinute === undefined ? "–" : perMinute(rate)}
-          </span>
+          {paused ? (
+            <span className={`${TAG} border-border-tag text-text-muted`}>
+              paused
+            </span>
+          ) : (
+            <span className="w-lane-number text-right font-mono text-12 text-text-secondary tabular-nums">
+              {rule.callsPerMinute === undefined ? "–" : perMinute(rate)}
+            </span>
+          )}
         </span>
       </td>
     </tr>

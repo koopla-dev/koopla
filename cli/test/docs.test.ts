@@ -1,6 +1,7 @@
 // cli/README.md's "Contract tests in CI" keeps working (ADR-0021 §8): its
-// workflow parses, runs koopla test --format github with KOOPLA_TOKEN from
-// a secret, and the command it names is registered with those flags.
+// workflow parses, installs the app's dependencies, runs koopla test
+// --format github with KOOPLA_TOKEN from a secret, and the command it names
+// is registered with those flags.
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
@@ -38,9 +39,12 @@ describe("cli/README.md: contract tests in CI", () => {
     expect(workflow.on).toBe("pull_request");
   });
 
-  it("runs koopla test --format github with no install step", () => {
+  it("installs the app's dependencies once, then runs koopla test --format github (ADR-0021 §11.7)", () => {
     expect(test?.run).toBe("npx --yes @koopla/cli test --format github");
-    expect(steps.filter((step) => step.run !== undefined)).toEqual([test]);
+    const runs = steps.filter((step) => step.run !== undefined);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]?.run).toMatch(/^(npm ci|pnpm install|yarn install)\b/u);
+    expect(runs[1]).toBe(test);
   });
 
   it("takes KOOPLA_TOKEN from a secret and KOOPLA_HUB from a variable", () => {
@@ -56,12 +60,16 @@ describe("cli/README.md: contract tests in CI", () => {
     expect(Object.keys(commandFlags(command))).toContain("format");
   });
 
-  it("makes the CI token with POST /api/v1/tokens and the operator token", () => {
-    const [curl] = blocks("sh").filter((block) => block.includes("curl"));
-    expect(curl).toContain('"$KOOPLA_HUB/api/v1/tokens"');
-    expect(curl).toContain("Bearer $KOOPLA_OPERATOR_TOKEN");
-    const body = /-d '([^']+)'/u.exec(curl ?? "")?.[1];
-    expect(JSON.parse(body ?? "null")).toEqual({ kind: "ci", app: "budget" });
+  it("makes the CI token in the dashboard, never with the operator token in a command", () => {
+    const step = /### 1\. Make a CI token\n([\s\S]*?)\n### 2\./u.exec(
+      README,
+    )?.[1];
+    expect(step).toContain(
+      "open **Settings › Pairing and tokens** and press **Create CI token**",
+    );
+    expect(step).toContain("`kpl_ci_` and 64 hex characters");
+    expect(step).not.toContain("```");
+    expect(blocks("sh").filter((block) => block.includes("curl"))).toEqual([]);
   });
 
   it("says the hub must be reachable from the runner", () => {

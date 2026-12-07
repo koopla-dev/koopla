@@ -48,7 +48,7 @@ export function AppsPage() {
   const { id } = useParams({ strict: false });
   const search: AppsSearch = useSearch({ strict: false });
   const navigate = useNavigate();
-  const { apps, views, traffic, ruleSet, rules } = useAppsView();
+  const { apps, views, traffic, ruleSet, rules, ruleStates } = useAppsView();
   const inputRef = useRef<HTMLInputElement>(null);
   const pairButton = useRef<HTMLButtonElement>(null);
   const pairHeading = useRef<HTMLHeadingElement>(null);
@@ -142,8 +142,8 @@ export function AppsPage() {
         />
         <section
           aria-label={VIEW_REGION[view]}
-          // Rule lanes holds nothing focusable, so the region itself takes
-          // focus to scroll by keyboard (WCAG 2.1.1).
+          // Rule lanes' only controls are its rule ids, so the region itself
+          // takes focus to scroll by keyboard (WCAG 2.1.1).
           tabIndex={view === "lanes" ? 0 : undefined}
           className="focus-ring min-w-0 overflow-y-auto rounded-16 border border-border-default bg-bg-surface wide:h-apps-pane"
         >
@@ -159,6 +159,7 @@ export function AppsPage() {
           ) : view === "lanes" ? (
             <RuleLanes
               rules={rules}
+              states={ruleStates}
               error={rulesError}
               shown={shown}
               filtered={shown.length !== views.length}

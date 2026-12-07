@@ -30,6 +30,7 @@
   --height-compact: 28px; /* Revoke, and the confirmation row's buttons */
   --size-copy: 24px; /* Copy code and Copy command (spec §2) */
   --min-width-token-table: 640px; /* the table scrolls below it */
+  --width-ci-app: 280px; /* BORG-482 spec §2.1: the CI token panel's app select */
 
   /* Overview and Apps (BORG-404 spec). */
   --width-app-list: 280px; /* AppsTable.dc.html left column; spec §3 */
@@ -90,6 +91,29 @@
   --grid-template-columns-events: minmax(0, 1.55fr) minmax(0, 1fr); /* Events.dc.html .cols */
   --grid-template-columns-live-events: minmax(0, 1fr) minmax(0, 1.4fr); /* OverviewScale.dc.html; spec §8 */
   --max-height-replay-dialog: 80vh; /* spec §12.6: the dialog's body scrolls inside it */
+
+  /* Rules (Rules.dc.html; design/specs/dashboard-rules.md). */
+  --width-rule-list: 340px; /* Rules.dc.html .cols left column; spec §2 */
+  --height-rule-row: 61px; /* the board's row pitch; spec §3.2 */
+  --height-rules-narrow: 50vh; /* spec §2: the list below the wide breakpoint */
+  --width-wire: 56px; /* Rules.dc.html the strip's wires */
+  --width-col-type: 90px; /* Rules.dc.html Mapping TYPE */
+  --width-deploy-panel: 400px; /* spec §2.1 */
+  --width-event-picker: 360px; /* spec §5.2 */
+  --width-attempts: 56px; /* spec §6.2 Attempts */
+  --max-height-pin-versions: 220px; /* spec §10.3: the versions scroll past 6 */
+  --width-discard-dialog: 440px; /* spec §6.6: not drawn; the palette card, narrower */
+  --min-height-test-box: 180px; /* Rules.dc.html Test run box; spec §8 */
+  --min-height-rule-tab: 360px; /* Rules.dc.html the tab's content */
+  --grid-template-columns-rules: var(--width-rule-list) minmax(0, 1fr); /* Rules.dc.html .cols */
+  --grid-template-columns-strip: minmax(0, 1fr) var(--width-wire)
+    minmax(0, 0.8fr) var(--width-wire) minmax(0, 1fr); /* Rules.dc.html WHEN, MAP, THEN */
+  --grid-template-columns-mapping: minmax(0, 1fr) minmax(0, 1.3fr)
+    minmax(0, 1fr) var(--width-col-type); /* Rules.dc.html Mapping rows */
+  --grid-template-columns-mapping-edit: minmax(0, 1fr) minmax(0, 1.3fr)
+    minmax(0, 1fr) var(--width-col-type) var(--size-copy); /* spec §6.2: and the row's × */
+  --animate-march: march 0.9s linear infinite; /* Rules.dc.html the strip's wires */
+
   /* Animations from the canvas, with its own timings. */
   --animate-beat: beat 1.8s ease-out infinite; /* Dashboard.dc.html "Hub online" */
   --animate-spin: spin 0.7s linear infinite; /* Dashboard.dc.html "Run contract test" */
@@ -107,6 +131,7 @@
   --animate-step: rise 0.35s var(--ease-out) both; /* Events.dc.html timeline steps; spec §5 */
   --animate-entry: rise 0.35s var(--ease-out) both; /* Audit.dc.html entries; audit spec §2 */
   --animate-details: rise var(--duration-250) var(--ease-out) both; /* Audit.dc.html Details; audit spec §2 */
+  --animate-ci-panel: rise var(--duration-250) var(--ease-out) both; /* BORG-482 spec §2: the CI token panel opens */
 
   /* The Audit log (Audit.dc.html; BORG-411 audit spec). */
   --grid-template-columns-audit: minmax(0, 1fr) 300px; /* Audit.dc.html .cols; spec §1 */
@@ -119,6 +144,25 @@
   --size-status-dot: 6px; /* spec §6: the webhook status dot */
   --width-skeleton-long: 60%; /* spec §8: a skeleton entry's first text bar */
   --width-skeleton-short: 20%; /* spec §8: its second */
+
+  /* Contracts (Contracts.dc.html; BORG-413 contracts spec). */
+  --grid-template-columns-contracts: 300px minmax(0, 1fr); /* Contracts.dc.html .cols; spec §2 */
+  --max-height-contracts-list: calc(
+    100dvh - 44px
+  ); /* spec §2: the sticky list, main's padding above and below */
+  --size-contract-mark: 22px; /* Contracts.dc.html list marks; spec §1 */
+  --size-version-dot: 14px; /* Contracts.dc.html version dots; spec §3.2 */
+  --height-version-track: 2px; /* Contracts.dc.html version track */
+  --max-width-row-version: 96px; /* spec §2: a list row's version */
+  --max-width-version-label: 104px; /* spec §3.2: a version on the line */
+  --max-width-group-tab: 240px; /* spec §5.2: a long group name */
+  --height-tab-divider: 16px; /* spec §5.2: before the unchanged tabs */
+  --height-pin: 36px; /* Contracts.dc.html Pin rules */
+  --height-unpin: 24px; /* spec §7: Unpin */
+  --width-diff-mark: 10px; /* Contracts.dc.html the diff's mark column */
+  --grid-template-columns-change: 16px minmax(0, 1.2fr) minmax(0, 1fr) auto; /* spec §5.4 */
+  --width-manifest-dialog: min(880px, 100vw - 32px); /* spec §8 */
+  --max-height-manifest-dialog: 85dvh; /* spec §8 */
 }
 
 /* The switch's knob moves with the canvas's spring (Audit.dc.html; audit
@@ -154,6 +198,20 @@
   transition: height var(--duration-500) var(--ease-out);
   @media (prefers-reduced-motion: reduce) {
     transition: none;
+  }
+}
+
+/* A strip's wire (Rules.dc.html): a 2px dash in the text colour, marching
+ * while the rule runs, still under reduced motion (spec §4.4). */
+@utility wire-dash {
+  height: 2px;
+  background-image: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  background-size: 12px 2px;
+}
+
+@keyframes march {
+  to {
+    background-position: 24px 0;
   }
 }
 
@@ -269,6 +327,13 @@
 @utility name-comma {
   font-size: 0;
 }
+
+/* The App tokens card measures itself, so its header can stack below 480px
+ * whatever the sidebar takes (BORG-482 spec §1). */
+@utility tokens-host {
+  container-type: inline-size;
+}
+@custom-variant tokens-narrow (@container (width < 480px));
 
 @utility grid-cols-settings {
   grid-template-columns: var(--width-settings-nav) minmax(0, 1fr);
@@ -507,4 +572,44 @@
   left: 50%;
   top: 50%;
   translate: -50% -50%;
+}
+
+/* A breaking diff line's 2px bar, inside its cell so rows keep one height
+ * (contracts spec §6.2). */
+@utility diff-bar {
+  box-shadow: inset 2px 0 0 var(--color-status-danger);
+}
+
+/* "Show in the diff" outlines its row for 1.2 s (contracts spec §5.5); the
+ * outline stays still under reduced motion and is removed with the class. */
+@utility diff-flash {
+  outline: 1px solid var(--color-accent-fg);
+  outline-offset: -1px;
+  @media (prefers-reduced-motion: reduce) {
+    outline: none;
+  }
+}
+
+/* The version dots' scale, with the board's spring (Contracts.dc.html,
+ * contracts spec §3.2), never under reduced motion. */
+@utility dot-ease {
+  transition: transform var(--duration-250) var(--ease-spring-strong);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The focus ring inside a card that clips what overflows it: list rows,
+ * tabs and the diff's fold rows (contracts spec §10). */
+@utility focus-inset {
+  &:focus-visible {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: -2px;
+  }
+}
+
+/* The current and compared version dots grow, as on the board
+ * (Contracts.dc.html, contracts spec §3.2). */
+@utility dot-picked {
+  transform: scale(1.15);
 }

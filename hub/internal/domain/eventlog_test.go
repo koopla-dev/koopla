@@ -114,6 +114,10 @@ func TestEventFilterMatches(t *testing.T) {
 		{"rule: a delivery is for it", domain.EventFilter{Rule: "notify"}, paid, true},
 		{"rule: none is", domain.EventFilter{Rule: "other"}, paid, false},
 		{"rule: no deliveries", domain.EventFilter{Rule: "notify"}, unmatched, false},
+		{"on: its app and event", domain.EventFilter{On: domain.EventAddress{App: "shop", Event: "order.paid"}}, paid, true},
+		{"on: another event of the app", domain.EventFilter{On: domain.EventAddress{App: "shop", Event: "order.refunded"}}, paid, false},
+		{"on: the event of another app", domain.EventFilter{On: domain.EventAddress{App: "invoicer", Event: "order.paid"}}, paid, false},
+		{"on: not a prefix", domain.EventFilter{On: domain.EventAddress{App: "shop", Event: "order"}}, paid, false},
 		{"status: one of those listed", domain.EventFilter{Statuses: []domain.EventStatus{domain.EventRetrying, domain.EventFailed}}, paid, true},
 		{"status: not listed", domain.EventFilter{Statuses: []domain.EventStatus{domain.EventDelivered}}, paid, false},
 		{"status: unmatched", domain.EventFilter{Statuses: []domain.EventStatus{domain.EventUnmatched}}, unmatched, true},
@@ -190,12 +194,12 @@ func TestEventDetailSummary(t *testing.T) {
 func TestParseEventQuery(t *testing.T) {
 	t.Parallel()
 
-	got, err := domain.ParseEventQuery([]byte(`{"app":"shop","rule":"r","status":"failed,retrying,failed","q":"Order","before":"evt_01M95W1M3YKGZ538QGFD6HHSN1","limit":10}`))
+	got, err := domain.ParseEventQuery([]byte(`{"app":"shop","rule":"r","on":"shop.order.paid","status":"failed,retrying,failed","q":"Order","before":"evt_01M95W1M3YKGZ538QGFD6HHSN1","limit":10}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := domain.EventQuery{
-		Filter: domain.EventFilter{App: "shop", Rule: "r", Statuses: []domain.EventStatus{domain.EventFailed, domain.EventRetrying}, Q: "Order"},
+		Filter: domain.EventFilter{App: "shop", Rule: "r", On: domain.EventAddress{App: "shop", Event: "order.paid"}, Statuses: []domain.EventStatus{domain.EventFailed, domain.EventRetrying}, Q: "Order"},
 		Before: "evt_01M95W1M3YKGZ538QGFD6HHSN1",
 		Limit:  10,
 	}
@@ -213,7 +217,7 @@ func TestParseEventQuery(t *testing.T) {
 
 	for _, doc := range []string{
 		`{"limit":0}`, `{"limit":201}`, `{"limit":"ten"}`, `{"status":"lost"}`, `{"status":""}`,
-		`{"q":""}`, `{"app":["a","b"]}`, `{"before":"evt_1"}`, `{"page":2}`,
+		`{"q":""}`, `{"app":["a","b"]}`, `{"on":"shop"}`, `{"on":"Shop.order.paid"}`, `{"before":"evt_1"}`, `{"page":2}`,
 	} {
 		_, err := domain.ParseEventQuery([]byte(doc))
 		var invalid *domain.InvalidQueryError

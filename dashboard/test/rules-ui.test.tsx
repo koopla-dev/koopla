@@ -17,6 +17,7 @@ import {
   trafficOf,
 } from "./data.js";
 import { renderDashboard } from "./render.js";
+import { pausedState } from "./rules-api.js";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -119,22 +120,44 @@ describe("Overview", () => {
     ).toBe("None yet");
   });
 
-  it("shows the Rules panel: failing, then offline target, then busiest, at most 5", async () => {
+  it("shows the Rules panel: failing, then paused, then retrying, then busiest, at most 5", async () => {
     await renderDashboard({ apps, traffic, tokens: [], rules });
     const panel = screen.getByRole("region", { name: "Rules" });
     expect(
       within(panel)
         .getByRole("link", { name: "View all 6" })
         .getAttribute("href"),
-    ).toBe("/apps?view=lanes");
+    ).toBe("/rules");
     const rows = within(panel).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([
       "receipt-on-paidfailinginvoicer.invoice.paid → mailer.send_receipt41/min",
-      "notes-to-crmshop.customer.created → crm.upsert_contact<1/min",
-      "invoice-to-crminvoicer.invoice.created → crm.log_activity0/min",
+      "notes-to-crmretryingshop.customer.created → crm.upsert_contact<1/min",
       "invoice-on-ordershop.order.paid → invoicer.create_invoice12/min",
       "welcome-mailshop.customer.created → mailer.send_welcome3/min",
+      "invoice-to-crminvoicer.invoice.created → crm.log_activity0/min",
     ]);
+  });
+
+  it("reads a paused rule as paused, and links each row to the Rules page", async () => {
+    await renderDashboard({
+      apps,
+      traffic,
+      tokens: [],
+      rules,
+      ruleStates: { rules: [pausedState("refund-on-cancel")] },
+    });
+    const panel = screen.getByRole("region", { name: "Rules" });
+    const rows = within(panel).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent).slice(0, 3)).toEqual([
+      "receipt-on-paidfailinginvoicer.invoice.paid → mailer.send_receipt41/min",
+      "refund-on-cancelpausedshop.order.cancelled → invoicer.refundpaused",
+      "notes-to-crmretryingshop.customer.created → crm.upsert_contact<1/min",
+    ]);
+    expect(
+      within(rows[1] ?? document.body)
+        .getByRole("link")
+        .getAttribute("href"),
+    ).toBe("/rules?rule=refund-on-cancel");
   });
 
   it("says how to add a rule when there are none", async () => {
@@ -144,6 +167,11 @@ describe("Overview", () => {
       "No rules yet. Rules live in git: add one, then run koopla rules apply.",
     );
     expect(within(panel).queryByRole("link", { name: /View all/ })).toBeNull();
+    expect(
+      within(panel)
+        .getByRole("link", { name: "+ New rule" })
+        .getAttribute("href"),
+    ).toBe("/rules?new=1");
   });
 });
 
@@ -328,7 +356,32 @@ describe("Apps, Rule lanes", () => {
     ]);
   });
 
-  it("lets the keyboard scroll the lanes, which hold nothing focusable", async () => {
+  it("draws a paused lane as paused, and links each rule to the Rules page", async () => {
+    await renderDashboard({
+      path: "/apps?view=lanes",
+      apps,
+      traffic,
+      tokens: [],
+      rules,
+      ruleStates: { rules: [pausedState("refund-on-cancel")] },
+    });
+    const table = screen.getByRole("table", { name: "Rule lanes" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.at(-1)?.textContent).toBe(
+      "shop.order.cancelledrefund-on-cancel, pausedinvoicer.refundpaused",
+    );
+    expect(
+      within(table)
+        .getByRole("link", { name: "refund-on-cancel, paused" })
+        .getAttribute("href"),
+    ).toBe("/rules?rule=refund-on-cancel");
+    // A retrying lane keeps its offline note.
+    expect(rows[3]?.textContent).toBe(
+      "shop.customer.creatednotes-to-crmcrm.upsert_contact, crm offline<1",
+    );
+  });
+
+  it("lets the keyboard scroll the lanes", async () => {
     await renderDashboard({
       path: "/apps?view=lanes",
       apps,

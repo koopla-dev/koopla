@@ -1,8 +1,8 @@
-# CLI: `koopla test`, every state (BORG-409)
+# CLI: `koopla test`, every state (BORG-409, BORG-481)
 
-The "koopla test" artboard (`artboards/cli/test.png`, `source/CliTest.dc.html`) shows one state: a change that breaks two rules, the two ways to fix it, and exit 1. This spec is the target for that state and every other one: no live manifest, no change, safe changes only, breaking changes no rule uses, a version conflict, a large manifest, each error, and what `--format github` adds. Where it changes the board, it says why, and "Known issues in the canvas" in [`../README.md`](../README.md) lists the change.
+The "koopla test" artboard (`artboards/cli/test.png`, `source/CliTest.dc.html`) shows one state: a change that breaks two rules, the two ways to fix it, and exit 1. This spec is the target for that state and every other one: no live manifest, no change, safe changes only, breaking changes no rule uses, a version conflict, a large manifest, each error, what `--format github` adds, and whether `koopla.json` is behind the code (§10, BORG-481). Where it changes the board, it says why, and "Known issues in the canvas" in [`../README.md`](../README.md) lists the change.
 
-It builds on [`cli/OUTPUT.md`](../../cli/OUTPUT.md), the kit's spec, and on [ADR-0021](../../docs/adr/0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md), which decides the check endpoint, the token, the exit codes, `TestResult` and the github format. ADR-0021 §4.2 says which field of the hub's `ContractCheck` feeds each part below. Findings, their `reason` and which rules use them are [ADR-0020](../../docs/adr/0020-compatibility-checker-findings-and-rule-use.md)'s. Samples are pretty mode shown without ANSI, as in OUTPUT.md. Styles are named by role: **bold** subject, _dim_ (bright black) detail, green commands, blue URLs and paths outside the detail. Every sample fits 80 columns, except §7.1's raw workflow commands, which no one reads as text. Sample data is made up.
+It builds on [`cli/OUTPUT.md`](../../cli/OUTPUT.md), the kit's spec, and on [ADR-0021](../../docs/adr/0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md), which decides the check endpoint, the token, the exit codes, `TestResult` and the github format, and in §11 what drift is. ADR-0021 §4.2 says which field of the hub's `ContractCheck` feeds each part below. Findings, their `reason` and which rules use them are [ADR-0020](../../docs/adr/0020-compatibility-checker-findings-and-rule-use.md)'s. Samples are pretty mode shown without ANSI, as in OUTPUT.md. Styles are named by role: **bold** subject, _dim_ (bright black) detail, green commands, blue URLs and paths outside the detail. Every sample fits 80 columns, except §7.1's raw workflow commands, which no one reads as text. Sample data is made up.
 
 ---
 
@@ -14,6 +14,7 @@ $ npx koopla test
   budget@3.1.0 against hub.local · 2 rules use this app
 
 ✓ Compared with v3.0.2, live on hub.local
+✓ Compared with the code  koopla.json is up to date
 
   ✕ add_row     input.amount    number → string     breaking
   ✕ add_row     input.category  now required        breaking
@@ -48,6 +49,7 @@ The board's layout, order, columns and copy, with its data made consistent with 
 - **`maps $.amount (number) → …` loses `(number)`.** That is the type in the other app's event, and the check doesn't return the other app's manifest (ADR-0021 §2: a CI token learns only the ids, ends and expressions of rules that use its own app).
 - **`npx koopla rules update --app budget` becomes `npx koopla rules apply`.** There is no `rules update` command: rules change in git and reach the hub through `rules apply` (ADR-0017).
 - **`✓ Comparing with` becomes `✓ Compared with`.** A result line is past tense (OUTPUT.md §2, "Published", "Applied"). "Comparing" is the spinner's tense.
+- **A second step line, `✓ Compared with the code`,** sits under the first. It is the drift check of §10, added after the board was drawn (BORG-481). The samples in §2 to §9 show the contract check only and leave it out; every run that gets past the first step prints it.
 
 ### 1.1 The header
 
@@ -68,7 +70,7 @@ Spinner `Fetching the live contract` (the board), then:
 | `null`     | `✓ budget isn't on hub.local yet · its first deploy adds it` (§2) |
 
 - `v3.0.2` bold, the rest default fg, as on the board. The `v` is the board's: it reads as "version" in a sentence, where `budget@3.1.0` is an identifier.
-- One blank line before and after it, as on the board.
+- One blank line before it, as on the board. The code step's line (§10.1) follows it with no blank between, and the blank line comes after that.
 
 ### 1.3 One line per part
 
@@ -461,10 +463,203 @@ GitHub hides the workflow-command lines, so the job log reads as plain output. P
 - **Counts** pluralise: `1 rule uses this app`, `1 breaking change`, `1 safe addition`, `1 other part matches`.
 - **Display width** is measured in cells, so a CJK field name keeps the columns aligned.
 
-## 10. Snapshots for the build
+## 10. Drift: `koopla.json` behind the code
+
+`koopla test` checks `koopla.json` against the hub. When the code has changed and nobody re-ran `koopla init`, that check compares a contract the code no longer serves. A second step says so. [ADR-0021 §11](../../docs/adr/0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#11-drift-kooplajson-behind-the-code-borg-481) fixes the data: drift is exactly the `koopla.json` part of `koopla init --dry-run --yes`'s plan, it is the warning `W-MANIFEST-DRIFT`, and it never changes the exit code. This section sets what it says.
+
+**The shape, in one line each:** the code step's line sits under the contract step's line at the top. When `koopla.json` is behind, what `koopla init` would change and the warning come last, just above the summary. That way the contract's own lines stay together, and the warning sits where a log is read from: its end.
+
+### 10.1 The step
+
+Spinner `Reading the code`, after the contract step returns (ADR-0021 §11.5), then one line right under the contract step's result, with no blank line between them:
+
+| `drift.status` | Line                                                          |
+| -------------- | ------------------------------------------------------------- |
+| `current`      | `✓ Compared with the code  koopla.json is up to date`         |
+| `behind`       | `✓ Compared with the code  koopla.json is behind · 2 changes` |
+| `skipped`      | an aside, one per reason (§10.4)                              |
+
+- **`✓` even when behind,** as the contract step reads `✓ Compared with v3.0.2` above a failing contract: the step did its job. The verdict comes at the end, in the warning (§10.3), as the contract's comes in the summary. The two `Compared with` lines read as a pair: the same file, compared with the hub and with the code.
+- **Styles:** `Compared with the code` default fg, the detail dim. `2 changes` counts the change lines of §10.2: `1 change`.
+- **The order on screen:** the header and the contract step's line print when the check returns (§1.1). The code step's spinner then runs under them, and its line replaces it. The part lines and everything after print once both steps are done.
+- **No line** when the run stops at the contract step (an error of §6): the code step never runs. The runs that fail with a result (`E-RULES-INCOMPATIBLE`, `E-VERSION-CONFLICT`) do run it, and print it.
+
+### 10.2 `behind`: what `koopla init` would change
+
+A section, after everything the contract prints (the part lines, "Rules this would break", "Two ways to fix it", the conflict line of §1.7 and `W-MAJOR-VERSION-NEEDED`) and before the warning:
+
+```text
+  What koopla init would change
+  + row.archived    event · app.event · src/events.ts:18
+  ~ add_row         input adds note · input.amount is now string, was number
+  ~ Category        schema · adds icon
+```
+
+- **The title** is the kit's section title, bold at indent 2, as `Rules this would break` is.
+- **The items are `koopla init`'s plan items, word for word** (`specs/cli-init.md` §6.1, `commands/shared/plan.ts`): the same markers and colours (`+` green, `~` yellow, `-` red), the same order (added, changed, removed; in each, actions, events, then schemas), the same name column and the same details, at most two then `+3 more`. A person who runs `koopla init` next sees these lines again in its plan.
+- **What can appear,** given `--yes` (ADR-0021 §11.1): `~` for an action, event or schema whose shape changed; `+` for an action or event declared with the SDK that `koopla.json` lacks, with init's origin (`event · app.event · src/events.ts:18`, as `specs/cli-init.md` §1 labels a declaration); `-` for a schema nothing uses now (`schema · nothing uses it now`). No `- … not chosen` or `no code found` line: `--yes` never removes an action or event.
+- **No plan summary** (`2 to change · 6 unchanged`): the step line has the count, and this isn't a plan anyone confirms.
+- **No cap.** Every change prints, as in init's plan: a reader acts on each.
+
+### 10.3 `W-MANIFEST-DRIFT`
+
+Right after the section, one blank line between, in the kit's two-line warning shape (OUTPUT.md §9.3):
+
+```text
+! This checked koopla.json, which is behind the code
+    Update it with npx koopla init, then run npx koopla test again.
+```
+
+- **The line:** `!` yellow, `koopla.json` bold, the rest default fg. It says what the result above is worth: the contract that was checked isn't the one the code serves.
+- **The fix line,** default fg at indent 4, both commands green, with the kit's runner prefix. It is the order that clears the warning and re-checks the real contract.
+- **Plain:** `warn  This checked koopla.json, which is behind the code`, the fix under the word column.
+- **JSON,** in `warnings`, the command without a runner as everywhere in JSON:
+
+  ```json
+  {
+    "code": "W-MANIFEST-DRIFT",
+    "message": "This checked koopla.json, which is behind the code. Update it with koopla init, then run koopla test again.",
+    "changes": 2
+  }
+  ```
+
+  The message is the line and its fix, as the kit builds every warning's, so it carries no count. `changes` counts `drift.changes`. `next` gains `koopla init` (ADR-0021 §11.6).
+
+- **Catalogue summary:** `koopla.json is behind the code, so koopla test checked an older contract than the one the app serves.`
+
+### 10.4 `skipped`: one line, and why
+
+An aside at indent 2 (OUTPUT.md §9.3), in the code step's place under the contract step's line. No section and no warning follow:
+
+| `reason`        | Line                                                                          |
+| --------------- | ----------------------------------------------------------------------------- |
+| `no_project`    | `  Didn't compare with the code · no package.json beside koopla.json`         |
+| `not_installed` | `  Didn't compare with the code · install the app's dependencies to compare`  |
+| `nothing_found` | `  Didn't compare with the code · init finds no actions or events in it`      |
+| `scan_failed`   | `  Didn't compare with the code · reading it failed: Unexpected token (3:14)` |
+
+- **Styles:** `Didn't compare with the code` default fg, the reason dim. `not_installed`'s reason is an instruction, so it is default fg, not dim: nothing someone needs in order to act is only dim (OUTPUT.md §2). It names no command, since `drift` doesn't carry the package manager and `npm ci`, `pnpm install` and `yarn install` are all right (ADR-0021 §11.7).
+- **No symbol.** It isn't done (`✓`), and it isn't a warning (`!`): a run without the install step is a choice the README offers for a faster job, and a hand-written manifest has no code to compare. It is a fact about this run, so it is an aside. It stays one line every run, so a log always says whether the code was compared.
+- **`scan_failed`'s message** is the error's, cleaned as untrusted text (OUTPUT.md §8). It is never dropped: it's the one clue for a bug report. A long one wraps under the aside, at its indent, as advice does (OUTPUT.md §8). `--json` keeps it in `drift.message`.
+- **Plain:** the same words at indent 2, as init's `  Dry run, nothing written`.
+
+### 10.5 The summary doesn't mention drift
+
+The summary and the closing line keep §1.6's meaning: the contract check and the exit code. They don't change when `koopla.json` is behind.
+
+- **One verdict per line.** The summary's symbol is the exit code at a glance (§1.6). A drift item there would put a yellow word into a green or red line that drift can't change.
+- **The warning is right above it,** so a reader who looks only at the end of the log still sees both: `! This checked koopla.json …` and then the verdict on what was checked.
+- **The time** in the summary is still the whole run, the code step included.
+
+### 10.6 `behind`, with a passing contract
+
+The code changed after the last `koopla init`: `add_row` takes a `note` and its `amount` is now a string, and a new event is declared with the SDK. `koopla.json` still has the old shapes, so the contract check finds nothing:
+
+```text
+$ npx koopla test
+
+  budget@3.0.2 against hub.local · 2 rules use this app
+
+✓ Compared with v3.0.2, live on hub.local
+✓ Compared with the code  koopla.json is behind · 2 changes
+
+  ✓ add_row     input   matches
+  ✓ add_row     output  matches
+  ✓ sync_row    input   matches
+  ✓ sync_row    output  matches
+
+  What koopla init would change
+  + row.archived    event · app.event · src/events.ts:18
+  ~ add_row         input adds note · input.amount is now string, was number
+
+! This checked koopla.json, which is behind the code
+    Update it with npx koopla init, then run npx koopla test again.
+
+✓ No changes · 4 passed · 1.4s
+exit code 0 · koopla.dev/docs/contracts
+```
+
+Exit 0. This is the case drift exists for: `input.amount is now string` is a breaking change the contract check couldn't see. After `koopla init`, `koopla test` reports it as `✕ add_row input.amount number → string`.
+
+### 10.7 `behind`, with a failing contract
+
+The board's case (§1), with one schema behind the code. The top:
+
+```text
+✓ Compared with v3.0.2, live on hub.local
+✓ Compared with the code  koopla.json is behind · 1 change
+```
+
+The end:
+
+```text
+  Two ways to fix it
+  1  Keep the old fields and add the new ones beside them (safe)
+  2  Release 4.0.0 and update the rules  npx koopla rules apply
+
+  What koopla init would change
+  ~ Category    schema · adds icon
+
+! This checked koopla.json, which is behind the code
+    Update it with npx koopla init, then run npx koopla test again.
+
+✕ 4 breaking changes · 2 passed · 1.6s
+exit code 1 · koopla.dev/docs/contracts
+```
+
+Exit 1, from the contract alone. With `W-MAJOR-VERSION-NEEDED` (§4.4) or the conflict line (§1.7) the order is the same: theirs first, as part of the contract, then drift. With `E-VERSION-CONFLICT` (§3) drift prints before the summary, and the error block after it, as usual.
+
+### 10.8 Plain and `--format github`
+
+Plain, as in §7.1's log:
+
+```text
+ok    Compared with v3.0.2, live on hub.local
+ok    Compared with the code  koopla.json is behind, 2 changes
+
+…
+
+What koopla init would change
+add   row.archived    event, app.event, src/events.ts:18
+edit  add_row         input adds note, input.amount is now string, was number
+
+warn  This checked koopla.json, which is behind the code
+      Update it with npx koopla init, then run npx koopla test again.
+```
+
+The section is flush, at column 0, as test's other sections are in plain (§9). Markers are the kit's words: `add`, `edit`, `del`.
+
+**Annotations,** one `warning` per change, after the contract's (ADR-0021 §11.6). §7.2's table gains:
+
+| What         | Level     | Title                                      | Message, one item per line                                                    |
+| ------------ | --------- | ------------------------------------------ | ----------------------------------------------------------------------------- |
+| a `~` change | `warning` | `add_row is behind the code`               | every detail, in init's words, one per line; then the fix                     |
+| a `+` change | `warning` | `row.archived is missing from koopla.json` | `The code declares this event with @koopla/sdk at src/events.ts:18.`; the fix |
+| a `-` change | `warning` | `Category is no longer used`               | `Nothing in koopla.json uses this schema now.`; the fix                       |
+
+- **The fix,** the message's last line: `This check used koopla.json as it is. Update it with koopla init, then run koopla test again.` Commands without a runner, as in JSON: the person reading the pull request runs them on their own machine.
+- **Every detail,** not two and `+3 more`: an annotation has the room, and it's the one place a reviewer sees them.
+- **Titles are a subject and a verdict,** as in §7.2. The subject is the entry's name, as `koopla.json` keys it.
+- **A `+` change** names its kind and init's origin: `… this event with @koopla/sdk at src/events.ts:18.`, `… this action with @koopla/sdk at POST /api/rows.`
+- **Where:** ADR-0021 §11.6. A `+` change isn't in the file yet, so it lands on `"events"` or `"actions"`.
+- **No annotation** for `current` or `skipped`: the log's line says it.
+
+```text
+::warning file=apps/budget/koopla.json,line=34,col=5,title=add_row is behind the code::input adds note%0Ainput.amount is now string, was number%0AThis check used koopla.json as it is. Update it with koopla init, then run koopla test again.
+```
+
+### 10.9 Long and odd data
+
+- **Names** in the section follow init's plan: aligned, capped at 32, never cut (`specs/cli-init.md` §6.1, OUTPUT.md §8).
+- **A long step line** drops `· 2 changes` before `koopla.json is behind`, by OUTPUT.md §8's rule; the section under it still lists every change.
+- **Untrusted text:** names, paths in an origin and `scan_failed`'s message are cleaned (OUTPUT.md §8). In annotations they are escaped, as §7.2's last item says.
+
+## 11. Snapshots for the build
 
 ADR-0021 §10 step 6 lists the command tests. Each state gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/test.<state>.<mode>.txt`, the failing case first. The Designer reviews the pretty ones against this spec and the board:
 
 `failing` (the board, §1), `failing-conflict` (§1.7), `no-live`, `version-conflict`, `version-conflict-next`, `no-change`, `safe-only`, `safe-in-broken-part`, `unused-breaking` (`W-MAJOR-VERSION-NEEDED`), `unused-breaking-major-bumped`, `actions-and-events` (§4.5), `large-manifest` (§5), `too-large`, `several-entries`, `long-expression`, `odd-field-names`, `long-id`, `plain-http`, `hub-name-injection`, `unreachable-in-ci`, and one per error of §6.
 
-`github` snapshots: `failing`, `version-conflict`, `unused-breaking`, `token-missing` and `data-injection` (§7.2's last item).
+Drift (§10), on top of a contract state: `drift-current` (the `failing` contract, as on the board), `drift-behind` (§10.6, `no-change`), `drift-behind-failing` (§10.7), `drift-behind-many` (more than two details on one entry, `+3 more`, and a `-` schema), `drift-skipped-no-project`, `drift-skipped-not-installed`, `drift-skipped-nothing-found` and `drift-skipped-scan-failed`. The other states keep the contract's samples; their fixtures decide which code-step line they print.
+
+`github` snapshots: `failing`, `version-conflict`, `unused-breaking`, `token-missing`, `data-injection` (§7.2's last item) and `drift-behind` (§10.8: one `~`, one `+` and one `-` annotation).

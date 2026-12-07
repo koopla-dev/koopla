@@ -296,7 +296,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -304,8 +304,19 @@
           }
         },
         "rule": {
-          "description": "The rule's id, for rule_not_found, pin_app_unused, pin_current and rule_incompatible.",
+          "description": "The rule's id, for rule_not_found, pin_app_unused, pin_current, rule_incompatible, draft_stale, draft_not_found and event_mismatch.",
           "type": "string"
+        },
+        "digest": {
+          "description": "The active rule's digest, for draft_stale: null when the active set has no rule with that id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActiveRule/properties/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -504,6 +515,12 @@
           "description": "Events with a delivery for the rule.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "on": {
+          "description": "Events whose <app>.<event> is this one exactly (ADR-0026 §5).",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(_[a-z0-9]+)*\\.[a-z][a-z0-9]*(_[a-z0-9]+)*$"
         },
         "status": {
           "description": "Events whose status is one of these, separated by commas.",
@@ -1817,7 +1834,7 @@
           "pattern": "^sha256:[0-9a-f]{64}$"
         },
         "definition": {
-          "description": "The rule document, in canonical form.",
+          "description": "The rule document as the CLI sent it, with its key order kept. A rule applied before the hub kept that order is in canonical form.",
           "type": "object"
         }
       }
@@ -1933,6 +1950,53 @@
         },
         "report": {
           "$ref": "#/$defs/CompatReport"
+        }
+      }
+    },
+    "ContractComparison": {
+      "description": "GET /api/v1/apps/{app}/compare: two stored versions of an app compared with the active rules that use it now. Pins and pauses don't change it (ADR-0023 §2).",
+      "type": "object",
+      "required": ["app", "from", "to", "revision", "report"],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "from": {
+          "description": "The version compared from: the report's before.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The version compared to: the report's after.",
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision of the active rule set whose rules were compared; 0 when none was applied.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "report": {
+          "$ref": "#/$defs/CompatReport"
+        }
+      }
+    },
+    "ContractComparisonQuery": {
+      "description": "The query of GET /api/v1/apps/{app}/compare, as a JSON object with one member per parameter. Both versions are required; a parameter given twice is an array, which breaks the schema.",
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "A stored version of the app, compared from.",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+        },
+        "to": {
+          "description": "A stored version of the app, compared to.",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
         }
       }
     },
@@ -2088,6 +2152,337 @@
         "version": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "RulePreviewRequest": {
+      "description": "The body of POST /api/v1/rules/preview: a rule document, saved or not, and what to run it against: a recorded event of its on, or a sample built from the event's schema. Exactly one of event and sample (ADR-0026 §4).",
+      "type": "object",
+      "required": ["rule"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "description": "The rule, which follows rule.schema.json. Its problems are the answer's check.problems, pointing into the rule.",
+          "type": "object"
+        },
+        "event": {
+          "description": "A recorded event's id.",
+          "type": "string",
+          "pattern": "^evt_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "sample": {
+          "$ref": "#/$defs/RuleSample"
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["event"]
+        },
+        {
+          "required": ["sample"]
+        }
+      ]
+    },
+    "RuleSample": {
+      "description": "A sample of an event's payload, built from its schema (ADR-0010 §5): every field with one item in each array, every field with two, or only the required fields.",
+      "enum": ["one", "two", "least"]
+    },
+    "RulePreview": {
+      "description": "POST /api/v1/rules/preview: what the check says about the rule now, and what its map builds from the payload. Nothing is sent to any app. A rule that doesn't parse, or whose app or event the hub doesn't have, has only check.",
+      "type": "object",
+      "required": ["check"],
+      "additionalProperties": false,
+      "properties": {
+        "against": {
+          "description": "The payload the map ran on.",
+          "type": "object",
+          "required": ["version", "payload"],
+          "additionalProperties": false,
+          "properties": {
+            "event": {
+              "$ref": "#/$defs/RulePreviewRequest/properties/event"
+            },
+            "sample": {
+              "$ref": "#/$defs/RuleSample"
+            },
+            "receivedAt": {
+              "description": "When the hub received the event. Events only.",
+              "$ref": "#/$defs/Timestamp"
+            },
+            "valid": {
+              "description": "False when the event broke its app's contract, so a real one isn't routed. Events only.",
+              "type": "boolean"
+            },
+            "version": {
+              "description": "The on app's version the rule was checked against, which built the sample.",
+              "type": "string"
+            },
+            "payload": {
+              "description": "The event's payload, or the sample."
+            }
+          },
+          "oneOf": [
+            {
+              "required": ["event", "receivedAt", "valid"],
+              "not": {
+                "required": ["sample"]
+              }
+            },
+            {
+              "required": ["sample"],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": ["event"]
+                  },
+                  {
+                    "required": ["receivedAt"]
+                  },
+                  {
+                    "required": ["valid"]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "check": {
+          "description": "What POST /api/v1/rules/plan would say about this rule now. A rule that passes has from, to, fields and unchecked; one that fails has only its problems.",
+          "type": "object",
+          "required": ["problems"],
+          "additionalProperties": false,
+          "properties": {
+            "change": {
+              "description": "Against the active set. Absent when the rule doesn't parse.",
+              "enum": ["added", "changed", "unchanged"]
+            },
+            "from": {
+              "$ref": "#/$defs/PlannedRule/properties/from"
+            },
+            "to": {
+              "$ref": "#/$defs/PlannedRule/properties/to"
+            },
+            "fields": {
+              "$ref": "#/$defs/PlannedRule/properties/fields"
+            },
+            "unchecked": {
+              "$ref": "#/$defs/PlannedRule/properties/unchecked"
+            },
+            "problems": {
+              "description": "Pointing into the rule, such as /map/billTo. Empty when it passes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CheckProblem"
+              }
+            }
+          },
+          "dependentRequired": {
+            "from": ["change", "to", "fields", "unchecked"]
+          }
+        },
+        "run": {
+          "description": "The map on against.payload, as intake runs it.",
+          "type": "object",
+          "required": ["input", "missing", "problems"],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "description": "Every field that gave a value, even when another failed.",
+              "type": "object"
+            },
+            "missing": {
+              "description": "The fields that gave nothing, so are left out, sorted.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "problems": {
+              "description": "A mapping_error at /map/<field> for each field that failed, then the action's input check at /input/<pointer>.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CheckProblem"
+              }
+            }
+          }
+        }
+      },
+      "dependentRequired": {
+        "run": ["against"]
+      }
+    },
+    "RuleDraftRequest": {
+      "description": "The body of PUT /api/v1/rule-drafts/{rule}: the rule as the operator edited it in the dashboard, the file it exports to, and the active rule it was edited from (ADR-0026 §2).",
+      "type": "object",
+      "required": ["source", "base", "rule"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "The file it exports to, relative to the repository's root, with / separators: no empty, . or .. segment, and ending in .yaml, .yml or .json.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^(([^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+)/)*[^/\\\\]*\\.(yaml|yml|json)$"
+        },
+        "base": {
+          "description": "The digest of the active rule it was edited from, or null for a new rule. It must still be the active one's.",
+          "anyOf": [
+            {
+              "description": "The SHA-256 of a canonical rule.",
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "description": "The rule, which follows rule.schema.json. Its rule is the id in the path. Problems point under /rule.",
+          "type": "object"
+        }
+      }
+    },
+    "RuleDraft": {
+      "description": "One draft: a rule the operator saved from the dashboard, which runs nothing until it reaches git and an apply lands it.",
+      "type": "object",
+      "required": [
+        "rule",
+        "source",
+        "base",
+        "digest",
+        "definition",
+        "savedAt",
+        "stale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleDraftRequest/properties/source"
+        },
+        "base": {
+          "$ref": "#/$defs/RuleDraftRequest/properties/base"
+        },
+        "digest": {
+          "description": "The SHA-256 of a canonical rule.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "definition": {
+          "description": "The rule document as the dashboard sent it, with its key order kept.",
+          "type": "object"
+        },
+        "savedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "stale": {
+          "description": "The active rule's digest is no longer base: the rule changed or was removed in git, or, for a new rule, git now has its id.",
+          "type": "boolean"
+        }
+      }
+    },
+    "RuleDrafts": {
+      "description": "GET /api/v1/rule-drafts: every draft, by rule id.",
+      "type": "object",
+      "required": ["drafts"],
+      "additionalProperties": false,
+      "properties": {
+        "drafts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleDraft"
+          }
+        }
+      }
+    },
+    "RuleRevisionsQuery": {
+      "description": "The query of GET /api/v1/rules/revisions, as a JSON object with one member per parameter.",
+      "type": "object",
+      "required": ["rule"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "description": "The rule whose changes to list.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "limit": {
+          "description": "The most revisions in the answer.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      }
+    },
+    "RuleRevision": {
+      "description": "A revision of the rule set that added, changed or removed one rule.",
+      "type": "object",
+      "required": [
+        "revision",
+        "appliedAt",
+        "commit",
+        "change",
+        "source",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "appliedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "commit": {
+          "description": "What the CLI applied from, such as main@4f2a91c; empty when it sent none.",
+          "type": "string"
+        },
+        "change": {
+          "description": "changed when the rule's digest or source differs from the revision before.",
+          "enum": ["added", "changed", "removed"]
+        },
+        "source": {
+          "description": "The rule's file in this revision; null when removed.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "description": "The rule's digest in this revision; null when removed.",
+          "anyOf": [
+            {
+              "description": "The SHA-256 of a canonical rule.",
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "RuleRevisions": {
+      "description": "GET /api/v1/rules/revisions?rule=…: the revisions that added, changed or removed the rule, newest first.",
+      "type": "object",
+      "required": ["revisions"],
+      "additionalProperties": false,
+      "properties": {
+        "revisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleRevision"
+          }
         }
       }
     },
@@ -3210,6 +3605,7 @@
       "enum": [
         "apps",
         "rules",
+        "rule-drafts",
         "tokens",
         "pairing-codes",
         "traffic",

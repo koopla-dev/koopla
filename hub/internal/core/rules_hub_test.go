@@ -32,6 +32,7 @@ type ruleHub struct {
 	activity   *core.Activity
 	events     *core.Events
 	rules      *core.Rules
+	drafts     *core.Drafts
 	dispatcher *core.Dispatcher
 	shop       domain.Principal
 	invoicer   domain.Principal
@@ -46,6 +47,7 @@ func newRuleHub(t *testing.T) *ruleHub {
 	h.registry = core.NewRegistry(h.store, h.feed, h.clock.Now, streamRandom(1), core.Hooks{Wake: h.dispatcher.Notify})
 	h.events = core.NewEvents(h.store, h.clock.Now, &counterRandom{}, h.dispatcher.Notify, h.activity.Changed)
 	h.rules = core.NewRules(h.store, h.feed, h.clock.Now, streamRandom(2), core.Hooks{})
+	h.drafts = core.NewDrafts(h.store, h.feed, h.clock.Now)
 
 	shop, err := fs.ReadFile(spec.Fixtures, "manifests/valid/shop.json")
 	if err != nil {

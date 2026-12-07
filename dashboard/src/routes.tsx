@@ -12,12 +12,14 @@ import { appsSearch } from "./pages/apps/search.js";
 import { AuditPage } from "./pages/audit/AuditPage.js";
 import { auditSearch } from "./pages/audit/search.js";
 import { ContractsPage } from "./pages/contracts/ContractsPage.js";
+import { contractsSearch } from "./pages/contracts/search.js";
 import { EventsPage } from "./pages/events/EventsPage.js";
 import { eventsSearch } from "./pages/events/search.js";
 import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
 import { OverviewPage } from "./pages/overview/OverviewPage.js";
 import { overviewSearch } from "./pages/overview/search.js";
 import { RulesPage } from "./pages/rules/RulesPage.js";
+import { rulesSearch } from "./pages/rules/search.js";
 import { PairingSection } from "./pages/settings/PairingSection.js";
 import { SettingsPage } from "./pages/settings/SettingsPage.js";
 import type { ShellPage } from "./shell/pages.js";
@@ -32,7 +34,12 @@ export const PAGES = [
   { to: "/apps", label: "Apps", icon: "apps", count: "apps" },
   { to: "/rules", label: "Rules", icon: "rules" },
   { to: "/events", label: "Events", icon: "events" },
-  { to: "/contracts", label: "Contracts", icon: "contracts" },
+  {
+    to: "/contracts",
+    label: "Contracts",
+    icon: "contracts",
+    count: "contracts",
+  },
   { to: "/audit", label: "Audit log", icon: "audit" },
   { to: "/settings", label: "Settings", icon: "settings" },
 ] as const satisfies readonly ShellPage[];
@@ -51,11 +58,6 @@ const rootRoute = createRootRoute({
   component: Root,
   notFoundComponent: NotFoundPage,
 });
-
-const page = <const TPath extends string>(
-  path: TPath,
-  component: () => ReactNode,
-) => createRoute({ getParentRoute: () => rootRoute, path, component });
 
 const overviewRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -83,11 +85,50 @@ const appRoute = createRoute({
  * the only one until General, Members and Notifications have an API
  * (BORG-438 spec §1).
  */
+const rulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/rules",
+  component: RulesPage,
+  validateSearch: rulesSearch,
+});
+
 const eventsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/events",
   component: EventsPage,
   validateSearch: eventsSearch,
+});
+
+/** Contracts: the first app in the list's order, or the one named (ADR-0023 §9). */
+const contractsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/contracts",
+  component: ContractsPage,
+  validateSearch: contractsSearch,
+});
+
+const contractRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/contracts/$app",
+  component: ContractsPage,
+  validateSearch: contractsSearch,
+});
+
+/**
+ * One rule: the Contracts page links each rule here (ADR-0023 §9). The
+ * Rules page names its rule in the search (ADR-0026 §10), so this redirects.
+ */
+const ruleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/rules/$id",
+  beforeLoad: ({ params }): never => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing its redirect object
+    throw redirect({
+      to: "/rules",
+      search: { rule: params.id },
+      replace: true,
+    });
+  },
 });
 
 const auditRoute = createRoute({
@@ -122,9 +163,11 @@ const routeTree = rootRoute.addChildren([
   overviewRoute,
   appsRoute,
   appRoute,
-  page("/rules", RulesPage),
+  rulesRoute,
+  ruleRoute,
   eventsRoute,
-  page("/contracts", ContractsPage),
+  contractsRoute,
+  contractRoute,
   auditRoute,
   settingsRoute.addChildren([settingsIndexRoute, pairingRoute]),
 ]);

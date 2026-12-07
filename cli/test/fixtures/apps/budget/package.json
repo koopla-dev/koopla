@@ -1,0 +1,9 @@
+{
+  "name": "budget",
+  "version": "3.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@koopla/sdk": "^0.1.0"
+  }
+}
