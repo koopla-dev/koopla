@@ -38,13 +38,20 @@ Line by line:
 
 - **No header,** as `rules apply`: the command names the job.
 - **The find line:** spinner `Finding failed calls`, then `✓ Found 3 failed calls on hub.local`, the count bold. Detail, dim: `from 3 events · oldest 2 hours ago`. "Oldest" is the oldest `receivedAt` in the plan, in `cli-rules.md` §2.3's relative words (`just now`, `4 minutes ago`, `3 hours ago`, `5 days ago`). `1 failed call`, `from 1 event`. When every call comes from one event, the detail is the event id: `from evt_01KC2D4F6H8J0K2M4N6P8Q0R2S`.
-- **The plan** is a section (OUTPUT.md §9.4), not the `+ ~ -` plan block: nothing is added or removed. Title `Replay on hub.local` bold, then `· with the rules as they ran` dim, or `· with the current rules, revision 9`. Then one item per target action, the name in default fg padded to the longest plus 4 (capped at 32), then the detail, dim: the count, the rule (`rule invoice-to-budget`, or `rules a, b` for several), and the distinct whys joined by `, ` (`app error, timeout`). Items are sorted by count, most first, then by name. **Every action is listed,** however many: this is what the person confirms. Calls are counted, not listed: up to 1,000 lines would bury the question. `--json` lists each call.
+- **The plan** is a section (OUTPUT.md §9.4), not the `+ ~ -` plan block: nothing is added or removed. Title `Replay on hub.local` bold, then `· with the rules as they ran` dim, or `· with the current rules, revision 9`. Then one item per target action, the name in default fg padded to the longest plus 4 (capped at 32), then the detail, dim: the count, the rule (`rule invoice-to-budget`, or `rules a, b` for several), and the distinct whys joined by `, ` (`app error, timeout`). For `not_retryable` and `attempts_exhausted` the why comes from the call's `last.outcome` (`ReplayItem.last`, added to ADR-0021 §9 in this PR), as the dashboard's lines do. Items are sorted by count, most first, then by name. **Every action is listed,** however many: this is what the person confirms. Calls are counted, not listed: up to 1,000 lines would bury the question. `--json` lists each call.
 - **With `--against current`,** an item whose calls ran under an older revision adds `· revision 8 → 9` after the rule (the `→` that reads "becomes", OUTPUT.md §1). An item whose rule now calls another action is listed under the new action, with `· was budget.append` after the count.
 - **The summary,** dim at indent 2: `3 to replay`, then `· 1 skipped` when §3 skipped some.
 - **The confirm:** `Replay 3 calls on hub.local? (y/N)`, default No, because it sends calls to apps (OUTPUT.md §7). `1 call`.
 - **The start line:** spinner `Starting the replay`, then `✓ Started replay rpl_…`, the id bold and whole, and `3 calls` dim. The hub selects again (ADR-0021 §5), so when its count differs from the plan the detail says so: `4 calls · 1 failed after the plan` or `2 calls · 1 was replayed by someone else`. Calls the start skipped as `changed` are the second case.
 - **The wait** (§4), then its result line.
 - **The audit line** is a closing hint, as `rules apply`'s: `Logged in the audit log as` dim, `the operator` bold, then `·` and the Audit page filtered to replays, blue. "The operator" until members exist (BORG-427), as in `cli-rules.md` §1.
+- **When the audit line is wider than the terminal,** it never breaks inside `Logged in the audit log as the operator`. The URL moves to its own line at indent 2, and the `·` is dropped:
+
+  ```text
+  Logged in the audit log as the operator
+    http://hub.acme.internal:7400/audit?kind=replay
+  ```
+
 - **Exit 0** when every replayed call was delivered.
 
 ## 2. What to replay: arguments and `--against`
@@ -88,10 +95,11 @@ A call the hub can't replay is skipped, and the rest go ahead (ADR-0021 §3). Sk
 | `map_failed`        | `{n} calls can't be replayed: the current map of {rule} fails on their events` | the first call's first problem, `$.total: must be a number`, then `Fix the map and apply it, then replay again.`                       |
 | `changed`           | `{n} calls changed after the plan, so they weren't replayed`                   | `Someone may have replayed them first. Nothing more to do.` Printed after the start line, not before the plan (ADR-0021 §5)            |
 
+- **The code** is `W-REPLAY-SKIPPED` for every skip, with `code` and `calls` in JSON's `warnings`. Catalogue summary: `Failed calls the replay takes can't be replayed with the rules it was asked for, or changed before it started.`
 - **One warning per code and rule.** Two rules no longer active are two warnings, so each names its rule.
 - **More than 5 ids:** `… and 12 more · add --json to list them` (OUTPUT.md §8). Not `--all`, which selects here.
 - **The fix command** is the one the person ran, with the flag changed, shell-quoted. When they named ids, they're repeated; over 3 ids, the command keeps the first and adds `…`, and `--json` has them all.
-- **Every call skipped:** the warnings, then §5.1's "nothing to replay". Exit 0: nothing failed, and the warnings say what to do.
+- **Every call skipped:** the warnings, then `✓ Nothing to replay · it can't be replayed as asked` (one call) or `· none of them can be replayed as asked`. Exit 0: nothing failed, and the warnings say what to do.
 
 ## 4. The wait
 
@@ -156,6 +164,7 @@ Some calls wait for an app that is offline (ADR-0013's hold), or retry slowly. T
 ```
 
 - **The detail** says why when the hub can tell: `budget is offline, so they're queued` when every running call waits for one offline app, `retrying` when they're retrying, otherwise nothing.
+- **With no offline app to name,** the fix reads `They go on without this command. Follow them at` and the URL. The detail is left out: `Replay` doesn't say which calls are retrying.
 - **When the reads failed (§4)**, the warning is `! Lost touch with hub.local while waiting`, with the same fix. The calls go on.
 - **Exit 0,** unless some calls failed again: then this warning prints before §4.2's error, and the exit is 1.
 
@@ -263,8 +272,8 @@ Every error has the layout of OUTPUT.md §5. Codes and exits are ADR-0021 §10's
   Options
     --app <app>         Only failed calls that involve this app
     --rule <rule>       Only failed calls for this rule
-    --since <when>      Events received from then: a time, or 30m, 2h, 3d ago
-    --until <when>      Events received before then
+    --since <when>      Events received since: a time, or 30m, 2h or 3d
+    --until <when>      Events received before: a time, or 30m, 2h or 3d
     --all               Every failed call on the hub
     --against <rules>   original (default): the rules as they ran. current:
                         the rules the hub runs now
@@ -342,15 +351,22 @@ One object, as ADR-0021 §10 lists, snake_case:
 
 ## 9. Plain mode and odd data
 
-**Plain** uses words in the 6-character column, as `cli-rules.md` §11:
+**Plain** uses words in the 6-character column. The section keeps the kit's indent and blank lines, as `rules apply`'s plain plan does today:
 
 ```text
-ok    Found 3 failed calls on hub.local, from 3 events, oldest 2 hours ago
-Replay on hub.local, with the rules as they ran
-      budget.add_row  3 calls, rule invoice-to-budget, app error
-3 to replay
+ok    Found 3 failed calls on hub.local  from 3 events, oldest 2 hours ago
+
+  Replay on hub.local, with the rules as they ran
+
+  budget.add_row    3 calls, rule invoice-to-budget, app error
+
+  3 to replay
+
+
 ok    Started replay rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S  3 calls
 ok    Delivered 3 of 3 calls in 1.2s
+
+Logged in the audit log as the operator, http://localhost:7400/audit?kind=replay
 ```
 
 - **Long action names** (over 32 columns) keep a 2-space gap on their own row (OUTPUT.md §8). Ids, actions and rule ids are never cut.
