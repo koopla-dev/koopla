@@ -1,0 +1,17 @@
+200 OK
+Content-Type: application/json
+
+{
+  "rule": "invoice-on-order",
+  "state": "running",
+  "pauses": [],
+  "pins": [
+    {
+      "app": "invoicer",
+      "version": "1.2.0",
+      "at": "2026-12-06T15:24:15.091Z",
+      "by": "tok_7c9fa136d4413fa6"
+    }
+  ],
+  "held": 0
+}

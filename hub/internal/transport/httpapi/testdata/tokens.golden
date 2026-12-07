@@ -4,9 +4,9 @@ Content-Type: application/json
 {
   "tokens": [
     {
-      "id": "tok_18d8d609947c6b82",
+      "id": "tok_b0bd73e6922c0d24",
       "app": "invoicer",
-      "prefix": "kpl_live_a4bd",
+      "prefix": "kpl_live_18d8",
       "scopes": [
         "actions:serve",
         "contracts:publish",

@@ -1,0 +1,13 @@
+200 OK
+Content-Type: application/json
+
+{
+  "app": "invoicer",
+  "version": "1.2.0",
+  "against": null,
+  "report": {
+    "breaking": false,
+    "affected": [],
+    "findings": []
+  }
+}

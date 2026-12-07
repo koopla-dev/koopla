@@ -18,7 +18,8 @@ Content-Type: application/json
       ],
       "unchecked": [],
       "lastRanAt": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     }
   ]
 }

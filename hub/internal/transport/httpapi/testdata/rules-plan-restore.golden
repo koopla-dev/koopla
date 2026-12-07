@@ -8,7 +8,8 @@ Content-Type: application/json
       "rule": "invoice-on-order",
       "change": "removed",
       "lastRanAt": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     }
   ]
 }

@@ -28,6 +28,6 @@ Content-Type: application/json
   },
   "rules": {
     "using": 1,
-    "broken": []
+    "paused": []
   }
 }
