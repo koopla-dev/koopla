@@ -73,10 +73,33 @@ jobs:
       - uses: ./.github/actions/setup
       - run: make e2e
 
+  # koopla.dev: build, check the pages, then Lighthouse CI (ADR-0027 §9, §10).
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: make lighthouse
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: site
+          path: site/dist/
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lighthouse
+          path: site/.lighthouseci/
+          retention-days: 14
+
   # The one check to require: passes only when every job above passed.
   ci:
     if: always()
-    needs: [lint, test, conformance, build, sdk-node-22, e2e]
+    needs: [lint, test, conformance, build, sdk-node-22, e2e, site]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

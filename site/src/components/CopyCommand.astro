@@ -1,0 +1,62 @@
+---
+// A command with a Copy button (spec §4.1, §10). The command is selectable
+// text; the button copies `copy`, which may differ from what's shown (the
+// docker command shows on two lines and copies as one). Without JS the
+// button stays hidden, and its divider with it (copy.ts). On a narrow
+// screen the button wraps under the command before the command wraps.
+interface Props {
+  /** The lines shown, joined with a shell continuation. */
+  lines: readonly string[];
+  /** What Copy puts on the clipboard. */
+  copy: string;
+  /** The button's accessible name, which never changes. */
+  label: string;
+  /** hero: the install command; inline: the Open source section's. */
+  size: "hero" | "inline";
+}
+const { lines, copy, label, size } = Astro.props;
+const shown = lines.join(" \\\n    ");
+const hero = size === "hero";
+---
+
+<div
+  data-copy-box
+  class:list={[
+    "inline-flex max-w-full flex-wrap items-stretch rounded-12 border font-mono text-left",
+    hero
+      ? "border-border-control bg-bg-raised text-15"
+      : "border-border-default bg-bg-surface text-14",
+  ]}
+>
+  <span
+    class:list={[
+      "flex min-w-0 items-baseline gap-12 pr-6",
+      hero ? "py-13 pl-18" : "py-14 pl-18",
+    ]}
+  >
+    <span aria-hidden="true" class="flex-none text-accent-default select-none">
+      $
+    </span>
+    <code
+      data-copy-source
+      class="min-w-0 whitespace-pre-wrap text-text-primary"
+    >
+      {shown}
+    </code>
+  </span>
+  <button
+    type="button"
+    data-copy={copy}
+    aria-label={label}
+    hidden
+    class="group focus-ring flex min-h-target flex-none cursor-pointer items-center self-stretch rounded-12 pr-16 pl-6 text-12 text-text-subtle hover:text-text-primary"
+  >
+    <span
+      data-copy-label
+      class="fade-colour min-w-copy-label border-l border-border-control pl-12 text-left group-data-copied:text-accent-default group-data-failed:text-status-warning"
+    >
+      Copy
+    </span>
+  </button>
+  <span data-copy-status role="status" class="sr-only"></span>
+</div>

@@ -1,0 +1,83 @@
+---
+// How it works (Main.dc.html #how; spec §8): Describe, Wire, Trust, then
+// what Koopla works with and when.
+import Eyebrow from "./Eyebrow.astro";
+import { CARDS, WORKS_WITH, WORKS_WITH_NOTE } from "./how.ts";
+---
+
+<section id="how" class="mx-auto max-w-page px-20 pt-140 md:px-32">
+  <Eyebrow>How it works</Eyebrow>
+  <h2 class="mt-14 text-display-m leading-105 font-semibold tracking--35">
+    Describe. Wire. Trust.
+  </h2>
+  <div class="mt-48 grid grid-cols-1 gap-20 md:grid-cols-3">
+    {CARDS.map((card) => (
+      <article class="lift flex flex-col gap-14 rounded-18 border border-border-default bg-bg-surface p-24">
+        <div class="flex items-center gap-14">
+          <div class="flex size-icon-box flex-none items-center justify-center rounded-11 border border-border-control">
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              class="w-20 fill-none stroke-accent-default"
+            >
+              <path
+                d={card.icon}
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+          <h3 class="flex-1 text-21 font-semibold tracking--20">
+            {card.title}
+          </h3>
+          <span aria-hidden="true" class="font-mono text-12 text-text-subtle">
+            {card.number}
+          </span>
+        </div>
+        <p class="text-15 leading-160 text-text-muted">{card.text}</p>
+        <p
+          title={card.snippet.lead + " " + card.snippet.rest}
+          class="mt-auto truncate rounded-10 border border-border-row bg-bg-canvas px-12 py-10 font-mono text-12-5 text-text-secondary"
+        >
+          <span class="text-accent-default">{card.snippet.lead}</span>{" "}
+          {card.snippet.rest}
+        </p>
+      </article>
+    ))}
+  </div>
+
+  <div class="mt-72 flex flex-wrap items-baseline justify-between gap-16">
+    <h3 id="works-with" class="text-26 font-semibold tracking--25">
+      Works with what you already have
+    </h3>
+    <p class="text-15 text-text-muted">{WORKS_WITH_NOTE}</p>
+  </div>
+  <ul
+    aria-labelledby="works-with"
+    class="mt-24 grid grid-cols-1 gap-12 md:grid-cols-5"
+  >
+    {WORKS_WITH.map((kind) => (
+      <li class="lift rounded-14 border border-border-default bg-bg-sidebar p-20">
+        <div class="flex items-start justify-between gap-8">
+          <p class="text-16 font-semibold">
+            {kind.name}
+            <span class="sr-only">,</span>
+          </p>
+          <span
+            class:list={[
+              "flex-none rounded-6 border border-border-tag px-8 py-3 font-mono text-12",
+              kind.tag === "today"
+                ? "text-accent-default"
+                : "text-text-secondary",
+            ]}
+          >
+            {kind.tag}
+            <span class="sr-only">,</span>
+          </span>
+        </div>
+        <p class="mt-6 font-mono text-12-5 text-text-muted">{kind.sub}</p>
+      </li>
+    ))}
+  </ul>
+</section>

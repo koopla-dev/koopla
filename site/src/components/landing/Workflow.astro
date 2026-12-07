@@ -1,0 +1,23 @@
+---
+// The workflow (Main.dc.html #spec, now #workflow; spec §7): the terminal
+// and the code tabs, side by side from 1200 px, stacked below.
+import CodeTabs from "../CodeTabs.astro";
+import Terminal from "../Terminal.astro";
+import Eyebrow from "./Eyebrow.astro";
+---
+
+<section id="workflow" class="mx-auto max-w-page px-20 pt-120 md:px-32">
+  <Eyebrow>The workflow</Eyebrow>
+  <h2 class="mt-14 max-w-title text-display-m leading-105 font-semibold tracking--35">
+    One manifest. One rule. Your apps are talking.
+  </h2>
+  <p class="mt-18 max-w-lead text-17 leading-160 text-text-muted">
+    <code class="font-mono text-text-primary">koopla init</code> writes a
+    manifest from your routes, plus an AGENTS.md so your coding tool keeps it
+    current as the app changes.
+  </p>
+  <div class="mt-48 grid grid-cols-1 gap-20 xl:grid-cols-2">
+    <Terminal />
+    <CodeTabs />
+  </div>
+</section>

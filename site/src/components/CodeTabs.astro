@@ -1,0 +1,96 @@
+---
+// The code tabs (Main.dc.html; spec §7.5, §7.6): the invoicer's manifest,
+// the rule and a passing koopla test. Without JS the tab list stays hidden
+// and the three panels show in order, each under its heading (tabs.ts).
+import manifest from "../snippets/invoicer.koopla.json?raw";
+import rule from "../snippets/invoice-on-order.yaml?raw";
+import { TEST_PASS } from "../snippets/session.ts";
+import { highlight, type CodeToken } from "../code-theme.ts";
+import { ROLE_CLASS } from "./roles.ts";
+
+const asTokens = (): CodeToken[][] =>
+  TEST_PASS.flatMap((line) => {
+    const row =
+      line.kind === "command"
+        ? [
+            { text: "$", className: ROLE_CLASS.green },
+            { text: ` ${line.text}`, className: ROLE_CLASS.bold },
+          ]
+        : line.spans.map((s) => ({
+            text: s.text,
+            className: ROLE_CLASS[s.role],
+          }));
+    return line.gap ? [[], row] : [row];
+  });
+
+const tabs = [
+  {
+    id: "manifest",
+    label: "koopla.json",
+    lines: await highlight(manifest, "json"),
+  },
+  {
+    id: "rule",
+    label: "rules/invoice-on-order.yaml",
+    lines: await highlight(rule, "yaml"),
+  },
+  { id: "test", label: "koopla test", lines: asTokens() },
+];
+---
+
+<div
+  data-tabs
+  class="flex min-w-0 flex-col overflow-hidden rounded-18 border border-border-default bg-bg-surface"
+>
+  <div
+    role="tablist"
+    aria-label="Example files"
+    hidden
+    class="flex flex-wrap gap-4 border-b border-border-row p-10"
+  >
+    {tabs.map((tab, i) => (
+      <button
+        type="button"
+        role="tab"
+        id={`tab-${tab.id}`}
+        aria-controls={`panel-${tab.id}`}
+        aria-selected={i === 0 ? "true" : "false"}
+        tabindex={i === 0 ? 0 : -1}
+        class="fade-colour focus-ring cursor-pointer rounded-8 px-12 py-8 font-mono text-13 text-text-subtle hover:text-text-primary aria-selected:bg-bg-control aria-selected:text-text-primary"
+      >
+        {tab.label}
+      </button>
+    ))}
+  </div>
+  {tabs.map((tab) => (
+    <div
+      id={`panel-${tab.id}`}
+      role="region"
+      aria-labelledby={`heading-${tab.id}`}
+      tabindex="0"
+      class="focus-ring flex-1 overflow-x-auto"
+    >
+      <h3
+        id={`heading-${tab.id}`}
+        data-tab-heading
+        class="border-b border-border-row px-22 py-18 font-mono text-13 font-regular text-text-primary"
+      >
+        {tab.label}
+      </h3>
+      <div class="code-lines px-24 py-20 font-mono text-13 leading-180 md:text-13-5">
+        {tab.lines.map((tokens, i) => (
+          <div
+            class="code-line flex whitespace-nowrap"
+            style={`--i: ${String(i)}`}
+          >
+            {tokens.map((token) => (
+              <span class:list={["whitespace-pre", token.className]}>
+                {token.text}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  ))}
+</div>

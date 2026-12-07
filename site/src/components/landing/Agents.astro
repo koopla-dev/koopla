@@ -1,0 +1,54 @@
+---
+// Prototype with an agent (Main.dc.html; spec §9): two cards and the
+// "freeze" pill between them, which points down when they stack.
+import Eyebrow from "./Eyebrow.astro";
+
+const agent = [
+  "Reads your tool list and decides at runtime",
+  "May take a different path each time",
+  "Great for finding out what you want",
+];
+const rule = [
+  "Same input, same call, every time",
+  "Versioned and reviewed in git",
+  "Retries, audit log, replay. No token bill.",
+];
+---
+
+<section id="agents" class="mx-auto max-w-page px-20 pt-140 md:px-32">
+  <Eyebrow>AI to explore, Koopla to ship</Eyebrow>
+  <h2 class="mt-14 max-w-title-wide text-display-m leading-105 font-semibold tracking--35">
+    Prototype with an agent. Freeze it into a rule.
+  </h2>
+  <div class="mt-48 grid grid-cols-1 items-center gap-20 md:grid-cols-freeze">
+    <div class="rounded-18 border border-dashed border-border-tag p-28">
+      <p class="font-mono text-12 text-text-subtle uppercase">
+        An agent, exploring
+      </p>
+      <ul class="mt-16 flex flex-col gap-12 text-16 text-text-muted">
+        {agent.map((item) => (
+          <li>{item}</li>
+        ))}
+      </ul>
+    </div>
+    <div class="justify-self-center rounded-pill bg-accent-default px-14 py-8 font-mono text-13 font-medium text-text-on-accent">
+      freeze{" "}
+      <span aria-hidden="true" class="max-md:hidden">
+        →
+      </span>
+      <span aria-hidden="true" class="md:hidden">
+        ↓
+      </span>
+    </div>
+    <div class="rounded-18 border border-accent-default bg-bg-accent-subtle p-28">
+      <p class="font-mono text-12 text-accent-default uppercase">
+        A Koopla rule, in production
+      </p>
+      <ul class="mt-16 flex flex-col gap-12 text-16 text-text-primary">
+        {rule.map((item) => (
+          <li>{item}</li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>

@@ -12,5 +12,9 @@ coverage/
 # The hub's default database (--db), with its WAL files
 koopla-hub.db*
 
-# The local e2e script output (dashboard/e2e/run.ts).
+# The local e2e script output (dashboard/e2e/run.ts, site/e2e/run.ts).
 dashboard/e2e-output/
+site/e2e-output/
+# Astro's generated types and Lighthouse CI's reports (ADR-0027 §9).
+site/.astro/
+site/.lighthouseci/

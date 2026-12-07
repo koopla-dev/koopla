@@ -1,0 +1,54 @@
+---
+// The hero (Main.dc.html #top; spec §4): the pill, the h1, the paragraph,
+// the install command and buttons, then the graph, the pause control and
+// the ticker.
+import { links } from "../../links.ts";
+import Button from "../Button.astro";
+import CopyCommand from "../CopyCommand.astro";
+import HubGraph from "./HubGraph.astro";
+import PauseControl from "./PauseControl.astro";
+import Ticker from "./Ticker.astro";
+import { HERO_TEXT, INSTALL } from "./copy.ts";
+---
+
+<section id="top" class="relative px-20 pt-88 pb-32 md:px-32">
+  <div aria-hidden="true" class="hero-grid pointer-events-none absolute"></div>
+  <div class="relative mx-auto max-w-page text-center">
+    <a
+      href="#open-source"
+      class="btn-lift focus-ring inline-flex items-center gap-10 rounded-pill border border-border-control bg-bg-raised py-5 pr-14 pl-5 text-13 text-text-muted motion-safe:animate-rise-pill"
+    >
+      <span class="rounded-pill bg-accent-default px-9 py-3 text-12 font-semibold text-text-on-accent">
+        v0.1
+      </span>
+      <span>
+        Open source · AGPL hub, MIT SDKs <span aria-hidden="true">→</span>
+      </span>
+    </a>
+    <h1 class="mx-auto mt-28 max-w-hero-title text-display-xl leading-100 font-semibold tracking--45 motion-safe:animate-rise-title">
+      Your apps describe themselves.
+      <br />
+      <span class="text-text-subtle">You decide what runs.</span>
+    </h1>
+    <p class="mx-auto mt-26 max-w-hero-text text-19 leading-155 text-text-muted motion-safe:animate-rise-text">
+      {HERO_TEXT}
+    </p>
+    <div class="mt-36 flex flex-wrap justify-center gap-12 motion-safe:animate-rise-actions">
+      <CopyCommand
+        lines={[INSTALL]}
+        copy={INSTALL}
+        label="Copy install command"
+        size="hero"
+      />
+      <Button href={links.quickstart} variant="primary" size="m">
+        Get started
+      </Button>
+      <Button href={links.spec} variant="ghost" size="m">
+        Read the spec <span aria-hidden="true">→</span>
+      </Button>
+    </div>
+  </div>
+  <HubGraph />
+  <PauseControl />
+  <Ticker />
+</section>

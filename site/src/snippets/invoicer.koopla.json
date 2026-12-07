@@ -1,0 +1,26 @@
+{
+  "koopla": "0.1",
+  "app": "invoicer",
+  "version": "1.2.0",
+  "transport": {
+    "kind": "http",
+    "url": "http://localhost:3001/koopla"
+  },
+  "actions": {
+    "create_invoice": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "billTo": { "type": "string" },
+          "amount": { "type": "number" },
+          "currency": { "type": "string" }
+        },
+        "required": ["billTo", "amount", "currency"]
+      },
+      "output": { "$ref": "#/schemas/Invoice" }
+    }
+  },
+  "schemas": {
+    "Invoice": { "type": "object" }
+  }
+}

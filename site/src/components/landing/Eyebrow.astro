@@ -1,0 +1,17 @@
+---
+// A section's eyebrow (Main.dc.html): sentence case in the source and
+// uppercased by CSS, so screen readers don't spell it out (spec §2).
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<p
+  class:list={[
+    "font-mono text-13 tracking-40 text-accent-default uppercase",
+    className,
+  ]}
+>
+  <slot />
+</p>

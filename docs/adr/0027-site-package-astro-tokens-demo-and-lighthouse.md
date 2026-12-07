@@ -48,11 +48,11 @@ site/
 ├── astro.config.ts     static output, site URL, trailing slashes, Tailwind's Vite plugin
 ├── lighthouserc.json   the pages Lighthouse checks and the assertions (§9)
 ├── tsconfig.json       extends tsconfig.base.json: Bundler resolution, DOM libs, Astro's types
-├── public/             copied as is: favicon, robots.txt
+├── public/             copied as is: robots.txt
 ├── src/
-│   ├── pages/          one file per route: index.astro, 404.astro; BORG-416 adds docs/, spec/, changelog/
+│   ├── pages/          one file per route: index.astro, 404.astro, favicon.svg.ts (drawn from tokens); BORG-416 adds docs/, spec/, changelog/
 │   ├── layouts/        Base.astro: <html>, <head>, fonts, the header and the footer
-│   ├── components/     pieces more than one page uses (Header, Footer, CodeBlock, CopyButton, Terminal)
+│   ├── components/     pieces more than one page uses (Header, Footer, CodeTabs, CopyCommand, Terminal)
 │   │   └── landing/    the landing page's sections, one component each
 │   ├── scripts/        browser code: plain TS modules, one behaviour each (§5)
 │   ├── snippets/       the documents and transcripts the pages show (§7)

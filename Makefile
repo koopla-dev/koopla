@@ -10,7 +10,7 @@ GO_TEST_FLAGS := -race -shuffle=on
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install pnpm-version build build-spec build-sdk test conformance e2e lint lint-go lint-ts fmt check clean
+.PHONY: all install pnpm-version build build-spec build-sdk test conformance e2e site lighthouse lint lint-go lint-ts fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
@@ -36,6 +36,7 @@ DASHBOARD_EMBED := hub/internal/dashboard/dist
 build:
 	pnpm exec tsc -b
 	pnpm --filter @koopla/dashboard build
+	pnpm --filter @koopla/site build
 	rm -rf $(DASHBOARD_EMBED)
 	cp -R dashboard/dist $(DASHBOARD_EMBED)
 	touch $(DASHBOARD_EMBED)/.gitkeep
@@ -69,7 +70,24 @@ e2e: build-sdk
 	pnpm --filter @koopla-examples/mailer build
 	pnpm --filter @koopla/e2e e2e
 
-## lint: golangci-lint, tsc, ESLint, Prettier and check-todos.sh, with zero warnings.
+## site: build koopla.dev into site/dist/, then check the built pages (ADR-0027 §10).
+site:
+	pnpm --filter @koopla/site build
+	pnpm --filter @koopla/site test:dist
+
+## lighthouse: Lighthouse CI on site/dist/, reports in site/.lighthouseci/ (ADR-0027 §9). Needs Google Chrome.
+lighthouse: site
+	@if [ -n "$$CHROME_PATH" ]; then found=$$( [ -x "$$CHROME_PATH" ] && echo "$$CHROME_PATH" ); \
+	elif [ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]; then found=mac; \
+	else found=$$(command -v google-chrome google-chrome-stable chromium chromium-browser 2>/dev/null | head -n 1); fi; \
+	if [ -z "$$found" ]; then \
+		echo "make lighthouse needs Google Chrome, found '$${CHROME_PATH:-none}'." >&2; \
+		echo "Install Chrome, or set CHROME_PATH to a Chrome or Chromium executable." >&2; \
+		exit 1; \
+	fi
+	pnpm --filter @koopla/site lighthouse
+
+## lint: golangci-lint, tsc, astro check, ESLint, Prettier and check-todos.sh, with zero warnings.
 lint: lint-go lint-ts
 	scripts/check-todos.sh
 
@@ -84,6 +102,7 @@ lint-go:
 
 lint-ts:
 	pnpm exec tsc -b
+	pnpm --filter @koopla/site check
 	pnpm exec eslint --max-warnings 0 .
 	pnpm exec prettier --check .
 
@@ -94,10 +113,10 @@ fmt:
 	pnpm exec eslint --fix .
 
 ## check: everything CI enforces.
-check: lint all e2e
+check: lint all e2e lighthouse
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
+	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.lighthouseci examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
 	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

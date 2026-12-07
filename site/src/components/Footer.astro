@@ -1,0 +1,29 @@
+---
+// The board's footer (Main.dc.html; spec §3.2), without "Hub dashboard":
+// every hub serves its own. Stacks below 760 px.
+import { footerNav } from "../links.ts";
+import Logo from "./Logo.astro";
+---
+
+<footer class="border-t border-border-pane">
+  <div class="mx-auto flex max-w-page flex-col items-start gap-16 px-20 py-28 text-14 text-text-subtle md:flex-row md:flex-wrap md:items-center md:justify-between md:px-32">
+    <span class="flex items-center gap-10 font-semibold text-text-primary">
+      <Logo class="w-24" />
+      koopla.dev
+    </span>
+    <nav
+      aria-label="Footer"
+      class="flex flex-wrap gap-x-20 gap-y-8 md:gap-x-24"
+    >
+      {footerNav.map((item) => (
+        <a
+          href={item.href}
+          class="focus-ring fade-colour rounded-4 text-text-muted hover:text-text-primary"
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+    <span>Open source, made in Germany</span>
+  </div>
+</footer>
