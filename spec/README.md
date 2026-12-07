@@ -438,6 +438,10 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `RulePlan` (`PlannedRule`)                                                   | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                                                                           |
 | `RuleStates` (`RuleState`, `RulePause`, `RulePin`)                           | `GET /api/v1/rules/state`: each active rule running or paused, why, its pins and its held deliveries                                                     |
 | `RuleState`                                                                  | `POST /api/v1/rules/{rule}/pause` and `/resume`, `PUT` and `DELETE /api/v1/rules/{rule}/pins/{app}` with a `PinRequest`                                  |
+| `RulePreviewRequest` → `RulePreview`                                         | `POST /api/v1/rules/preview`: a rule, saved or not, checked and mapped on a recorded event or a sample. Nothing is sent                                  |
+| `RuleRevisions` (`RuleRevision`)                                             | `GET /api/v1/rules/revisions?rule=…`, by `RuleRevisionsQuery`: the revisions that added, changed or removed one rule                                     |
+| `RuleDrafts` (`RuleDraft`)                                                   | `GET /api/v1/rule-drafts`: the rules the operator saved in the dashboard, which run nothing until they reach git                                         |
+| `RuleDraft`                                                                  | `PUT /api/v1/rule-drafts/{rule}` with a `RuleDraftRequest`; `DELETE` discards it                                                                         |
 | `AppCheck` (`CompatReport`, `CompatFinding`)                                 | `GET /api/v1/apps/{app}/check`: the app's current version compared with the one before it                                                                |
 | `PairingCode`                                                                | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                                                                           |
 | `PairingRequest`                                                             | the request of `POST /api/v1/pairings`                                                                                                                   |
@@ -487,6 +491,18 @@ None of them spends the code. The first three each count as a failed attempt.
 | `422`  | `pin_app_unused`     | a pin names an app the rule doesn't use                                                                                          |
 | `422`  | `pin_current`        | a pin names the app's current version                                                                                            |
 | `422`  | `rule_incompatible`  | a resume or a pin fails [the rule's check](#checking-a-rule) against the contracts it would be held to. Its `problems` say where |
+
+**Drafts and the preview.** A draft is one rule the operator edited or added in the dashboard. It never changes the active set: only an apply does, and an apply deletes every draft whose rule and digest it lands. A draft's `base` is the digest of the active rule it was edited from, or `null` for a new rule, and it reads `stale` once the active rule's digest is no longer `base`. A draft may fail [the rule's check](#checking-a-rule), as work in progress does. `POST /api/v1/rules/preview` runs a rule through the same check as a plan and the same map as routing, on a recorded event of its `on` or a sample of the event's schema, and sends nothing. A rule with problems is answered with them, in `check.problems`, not as an error. These routes fail with:
+
+| Status | `code`             | When                                                                                                                                         |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `422`  | `rules_invalid`    | the body breaks its definition, or a draft's `rule` isn't the id in the path (`rule_mismatch`) or equals the active rule (`draft_unchanged`) |
+| `409`  | `draft_stale`      | `base` is no longer the active rule's digest. The problem's `digest` is the active one, `null` when there is none                            |
+| `409`  | `too_many_drafts`  | the hub already holds 1,000 drafts                                                                                                           |
+| `404`  | `draft_not_found`  | the hub has no draft for that rule                                                                                                           |
+| `404`  | `event_not_found`  | the preview's `event` isn't recorded, or is past retention                                                                                   |
+| `422`  | `event_mismatch`   | the preview's `event` isn't the rule's `on`                                                                                                  |
+| `422`  | `sample_too_large` | the `on` event's schema is too large to sample. Preview a recorded event instead                                                             |
 
 Every other route needs a token as `Authorization: Bearer <token>`, or the dashboard's session cookie, and answers `401` `unauthenticated` without one. That `401` is all a client without a credential learns, so it is how a client knows that an address is a Koopla hub.
 

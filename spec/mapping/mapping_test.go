@@ -327,3 +327,73 @@ func TestReads(t *testing.T) {
 		t.Error("changing what Reads returns changes the mapping")
 	}
 }
+
+func TestEvaluateKeepsWhatWorked(t *testing.T) {
+	t.Parallel()
+
+	m := compile(t, map[string]string{
+		"billTo":   "$.customer.email",
+		"amount":   `$.total + "x"`,
+		"currency": `"EUR"`,
+		"note":     "$.customer.note",
+		"paidAt":   "$.paidAt",
+	})
+	got, err := m.Evaluate(context.Background(), []byte(`{"customer":{"email":"ana@example.com"},"total":1}`))
+	if err != nil {
+		t.Fatalf("Evaluate: %v", err)
+	}
+	if want := `{"billTo":"ana@example.com","currency":"EUR"}`; string(got.Input) != want {
+		t.Errorf("Input = %s, want %s", got.Input, want)
+	}
+	if diff := cmp.Diff([]string{"note", "paidAt"}, got.Missing); diff != "" {
+		t.Errorf("Missing (-want +got):\n%s", diff)
+	}
+	if len(got.Problems) != 1 || got.Problems[0].Code != validate.CodeMappingError || got.Problems[0].At != "/map/amount" {
+		t.Errorf("Problems = %v, want one mapping_error at /map/amount", got.Problems)
+	}
+}
+
+func TestEvaluateStopsAtTheLimits(t *testing.T) {
+	t.Parallel()
+
+	m := compile(t, map[string]string{
+		"many": `$count([1..200000])`,
+		"slow": `$sum([1..1000].($count([1..90000])))`,
+		"ok":   "$.a",
+	})
+	got, err := m.Evaluate(context.Background(), []byte(`{"a":1}`))
+	if err != nil {
+		t.Fatalf("Evaluate: %v", err)
+	}
+	if want := `{"ok":1}`; string(got.Input) != want {
+		t.Errorf("Input = %s, want %s", got.Input, want)
+	}
+	var at []string
+	for _, p := range got.Problems {
+		at = append(at, p.At)
+	}
+	if diff := cmp.Diff([]string{"/map/many", "/map/slow"}, at); diff != "" {
+		t.Errorf("problem locations (-want +got):\n%s", diff)
+	}
+}
+
+func TestEvaluateEverythingWorks(t *testing.T) {
+	t.Parallel()
+
+	got, err := compile(t, map[string]string{"a": "$.a"}).Evaluate(context.Background(), []byte(`{"a":1}`))
+	if err != nil {
+		t.Fatalf("Evaluate: %v", err)
+	}
+	if diff := cmp.Diff(mapping.Result{Input: []byte(`{"a":1}`)}, got, cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("Result (-want +got):\n%s", diff)
+	}
+}
+
+func TestEvaluateNotJSON(t *testing.T) {
+	t.Parallel()
+
+	_, err := compile(t, map[string]string{"a": "$.a"}).Evaluate(context.Background(), []byte(`{a:`))
+	if !errors.Is(err, validate.ErrNotJSON) {
+		t.Errorf("got %v, want ErrNotJSON", err)
+	}
+}

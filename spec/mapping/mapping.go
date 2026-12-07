@@ -111,30 +111,53 @@ func (m *Mapping) Reads() []Read {
 // An expression that fails is a mapping_error problem at /map/<field>, in a
 // *validate.InvalidError that lists every failing field. A payload that
 // isn't JSON is an error wrapping validate.ErrNotJSON.
+//
+// It is Evaluate, failing when any field failed.
 func (m *Mapping) Apply(ctx context.Context, payload []byte) ([]byte, error) {
-	input, _, err := m.apply(ctx, payload)
-	return input, err
+	r, err := m.Evaluate(ctx, payload)
+	if err != nil {
+		return nil, err
+	}
+	if len(r.Problems) > 0 {
+		return nil, invalid(r.Problems)
+	}
+	return r.Input, nil
 }
 
-// apply is Apply, and also returns the fields that gave nothing.
-func (m *Mapping) apply(ctx context.Context, payload []byte) (input []byte, missing []string, err error) {
+// Result is what Evaluate found: every field's value or error.
+type Result struct {
+	// Input holds each field that gave a value, in the order of the field
+	// names, as a JSON object.
+	Input []byte
+	// Missing are the fields that gave nothing, sorted.
+	Missing []string
+	// Problems are a mapping_error at /map/<field> for each field that
+	// failed, sorted by field.
+	Problems []validate.Problem
+}
+
+// Evaluate runs every expression on payload, a JSON value, and keeps the
+// fields that worked beside the ones that failed (ADR-0023 §4). A preview
+// shows the partial result; Apply refuses it. A payload that isn't JSON is
+// an error wrapping validate.ErrNotJSON.
+func (m *Mapping) Evaluate(ctx context.Context, payload []byte) (Result, error) {
 	if !json.Valid(payload) {
-		return nil, nil, fmt.Errorf("%w: the payload", validate.ErrNotJSON)
+		return Result{}, fmt.Errorf("%w: the payload", validate.ErrNotJSON)
 	}
 	var (
-		b        strings.Builder
-		problems []validate.Problem
+		b strings.Builder
+		r Result
 	)
 	b.WriteByte('{')
 	for _, f := range m.fields {
 		v, err := f.value(ctx, payload)
 		switch {
 		case err != nil:
-			problems = append(problems, validate.Problem{
+			r.Problems = append(r.Problems, validate.Problem{
 				Code: validate.CodeMappingError, At: mapAt(f.name), Message: err.Error(),
 			})
 		case v == nil:
-			missing = append(missing, f.name)
+			r.Missing = append(r.Missing, f.name)
 		default:
 			if b.Len() > 1 {
 				b.WriteByte(',')
@@ -146,10 +169,8 @@ func (m *Mapping) apply(ctx context.Context, payload []byte) (input []byte, miss
 		}
 	}
 	b.WriteByte('}')
-	if len(problems) > 0 {
-		return nil, missing, invalid(problems)
-	}
-	return []byte(b.String()), missing, nil
+	r.Input = []byte(b.String())
+	return r, nil
 }
 
 // value evaluates one expression. It returns nil when it gives nothing.
@@ -311,26 +332,26 @@ func (c *checker) types(ctx context.Context) error {
 
 	for _, s := range samples {
 		on := sampleNames[s.Name]
-		input, missing, err := c.m.apply(ctx, s.Value)
-		var invalid *validate.InvalidError
-		switch {
-		case errors.As(err, &invalid):
-			for _, p := range invalid.Problems {
+		r, err := c.m.Evaluate(ctx, s.Value)
+		if err != nil {
+			return err
+		}
+		if len(r.Problems) > 0 {
+			for _, p := range r.Problems {
 				if t, _ := jsonpointer.Tokens(p.At); len(t) == 2 && checked(t[1]) {
 					c.problem(validate.CodeMappingError, t[1], fmt.Sprintf("on %s: %s", on, p.Message))
 				}
 			}
 			continue
-		case err != nil:
-			return err
 		}
-		for _, name := range missing {
+		for _, name := range r.Missing {
 			if slices.Contains(required.Required, name) && checked(name) {
 				c.problem(validate.CodeValueMissing, name,
 					fmt.Sprintf("%s requires %s, and the expression gives nothing on %s", c.action, name, on))
 			}
 		}
-		err = c.to.CheckShape(c.input, input)
+		err = c.to.CheckShape(c.input, r.Input)
+		var invalid *validate.InvalidError
 		switch {
 		case errors.As(err, &invalid):
 		case err != nil:
