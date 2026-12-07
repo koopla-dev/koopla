@@ -59,6 +59,12 @@ type Subject struct {
 	// Verify checks a call's signature headers and body for an app, against
 	// the hub's "whpk_" public keys, on the app's clock.
 	Verify func(publicKeys []string, endpoint string, headers http.Header, body []byte, now time.Time) error
+	// MCP makes the actions and schemas of an MCP server whose tools/list
+	// result holds tools, a JSON array of tools as MCP writes them, and
+	// lists the tools it skips and the patterns it drops (README §7 "MCP
+	// servers"). The hub's subject serves the tools from an MCP server,
+	// syncs it, and reads the manifest and the McpSync back.
+	MCP func(tools []byte) (MCPResult, error)
 }
 
 // Run checks s against every fixture of the kinds it handles, one subtest per
@@ -71,12 +77,15 @@ type Subject struct {
 // cases also check their manifest with Manifest, when s has it, and so do
 // mapping cases. Mapping cases also check their rule with Rule. Valid
 // signature cases run when s has Sign or Verify, and invalid ones when it has
-// Verify.
+// Verify. MCP cases run when s has Manifest or MCP, and check that each case
+// is well formed (ADR-0025 §3.6). Manifest checks the case's actions and
+// schemas, and MCP must give exactly them, the case's skips and its relaxed
+// patterns, in order, each with a one-line message.
 func Run(t *testing.T, s Subject) {
 	t.Helper()
 
 	if s.Manifest == nil && s.Call == nil && s.Payload == nil && s.Compare == nil &&
-		s.Event == nil && s.Rule == nil && s.Mapping == nil && s.Sign == nil && s.Verify == nil {
+		s.Event == nil && s.Rule == nil && s.Mapping == nil && s.Sign == nil && s.Verify == nil && s.MCP == nil {
 		t.Fatal("conformance: the subject handles no kind of fixture")
 	}
 	files, err := listFixtures(spec.Fixtures)
@@ -106,6 +115,7 @@ func Run(t *testing.T, s Subject) {
 		{"mappings/invalid", s.Mapping != nil, r.invalidMapping},
 		{"signatures/valid", s.Sign != nil || s.Verify != nil, r.validSignature},
 		{"signatures/invalid", s.Verify != nil, r.invalidSignature},
+		{"mcp", s.Manifest != nil || s.MCP != nil, r.mcp},
 	}
 	for _, c := range cases {
 		if !c.when {
@@ -262,6 +272,7 @@ func Checker() Subject {
 		Rule:    validate.Rule,
 		Mapping: checkMapping,
 		Compare: compareVersions,
+		MCP:     translateTools,
 		Payload: func(manifest []byte, schema string, value []byte) error {
 			m, err := validate.Manifest(manifest)
 			if err != nil {

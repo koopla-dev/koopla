@@ -6,7 +6,7 @@
  */
 export type Timestamp = string;
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1.
  *
  * @minItems 1
  */
@@ -151,7 +151,7 @@ export type DeliveryDetail = {
   calls: CallAttempt[];
 };
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1.
  *
  * @minItems 1
  */
@@ -223,7 +223,7 @@ export type PlannedRule = {
   problems?: Problems2;
 };
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1.
  *
  * @minItems 1
  */
@@ -238,6 +238,10 @@ export type Scopes = string[];
  * A pairing code in its canonical form, such as KPL-7Q4-M2X: KPL and two groups of 3 characters from an alphabet without 0, 1, I, L and O.
  */
 export type PairingCodeText = string;
+/**
+ * The request of POST /api/v1/pairings: exchanges a pairing code for an app token, and either publishes the app's manifest (ADR-0007 §4) or pairs an MCP server reached over streamable HTTP, whose tools the hub lists and publishes as the app's manifest (ADR-0025 §7). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.
+ */
+export type PairingRequest = ManifestPairingRequest | McpPairingRequest;
 /**
  * A lowercase hex SHA-256 (README §8, the audit log).
  */
@@ -1387,9 +1391,9 @@ export interface PairingCode {
   tokenId?: string;
 }
 /**
- * POST /api/v1/pairings: exchanges a pairing code for an app token and publishes the manifest (ADR-0007 §4). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.
+ * A PairingRequest that publishes the app's manifest.
  */
-export interface PairingRequest {
+export interface ManifestPairingRequest {
   code: string;
   /**
    * The app's manifest, checked against manifest.schema.json.
@@ -1399,13 +1403,29 @@ export interface PairingRequest {
   };
 }
 /**
- * The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app, with those its contract paused (ADR-0016 §4, ADR-0022 §3).
+ * A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7).
+ */
+export interface McpPairingRequest {
+  code: string;
+  mcp: {
+    /**
+     * The app's id, which follows the manifest's app.
+     */
+    app: string;
+    /**
+     * The server's streamable HTTP endpoint, which follows the manifest's transport url.
+     */
+    url: string;
+  };
+}
+/**
+ * The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app, with those its contract paused (ADR-0016 §4, ADR-0022 §3). A manifest pairing has the token's secret; an MCP pairing has none, since nothing presents the token, and has the sync that published its tools (ADR-0025 §7).
  */
 export interface Pairing {
   /**
-   * The app token, shown only here.
+   * The app token, shown only here. Only for a manifest pairing.
    */
-  secret: string;
+  secret?: string;
   token: Token;
   manifest: ManifestSummary;
   hub: {
@@ -1415,6 +1435,7 @@ export interface Pairing {
     name: string;
   };
   rules: AppRules;
+  mcp?: McpSync;
 }
 /**
  * The active rules that use an app, after the manifest just published (ADR-0022 §3). It is advice: a rule applied meanwhile isn't in it.
@@ -1449,6 +1470,81 @@ export interface PausedRule {
    * @minItems 1
    */
   findings: CompatFinding[];
+}
+/**
+ * A sync of an MCP app's tools (README §7, ADR-0025 §4): the 200 of POST /api/v1/apps/{app}/sync (operator), and the mcp of an MCP pairing's 201. A sync lists the server's tools and publishes them as a new version when they give another manifest.
+ */
+export interface McpSync {
+  app: string;
+  /**
+   * published: the sync stored version and made it current. unchanged: the tools give the current manifest, so nothing was stored.
+   */
+  outcome: "published" | "unchanged";
+  /**
+   * The app's current version after the sync.
+   */
+  version: string;
+  /**
+   * The version that was current before the sync: version itself when unchanged, and null when the sync published the app's first version.
+   */
+  previous: string | null;
+  /**
+   * How many tools the server lists, kept or skipped.
+   */
+  tools: number;
+  /**
+   * The tools that are not actions, sorted by tool, then code (README §7). name_invalid, name_collision, keyword_unsupported and schema_name_invalid are the translation's; schema, unresolved_ref, input_not_object and pattern_not_portable are the checker's (ADR-0004 §1).
+   */
+  skipped: {
+    /**
+     * The tool's name, as the server lists it.
+     */
+    tool: string;
+    code:
+      | "name_invalid"
+      | "name_collision"
+      | "keyword_unsupported"
+      | "schema_name_invalid"
+      | "schema"
+      | "unresolved_ref"
+      | "input_not_object"
+      | "pattern_not_portable";
+    /**
+     * Why, in one line for people.
+     */
+    message: string;
+  }[];
+  /**
+   * The patterns the checker refuses, dropped from kept tools, sorted by tool, then at (README §7). The manifest accepts more than the server does there, and the server still checks its own pattern.
+   */
+  relaxed: {
+    /**
+     * The tool's name, as the server lists it.
+     */
+    tool: string;
+    /**
+     * A pointer to where the pattern was in the published manifest, such as /actions/sign_up/input/properties/email/pattern.
+     */
+    at: string;
+    /**
+     * The checker's reason, in one line for people.
+     */
+    message: string;
+  }[];
+  rules: AppRules1;
+}
+/**
+ * The active rules that use an app, after the manifest just published (ADR-0022 §3). It is advice: a rule applied meanwhile isn't in it.
+ */
+export interface AppRules1 {
+  /**
+   * How many rules use the app.
+   */
+  using: number;
+  /**
+   * The rules this app's contract pauses after the publish, by id.
+   */
+  paused: PausedRule[];
 }
 /**
  * The 200 of POST /api/v1/manifests/check: what publishing the manifest in the body would do, without storing anything (ADR-0021 §2).

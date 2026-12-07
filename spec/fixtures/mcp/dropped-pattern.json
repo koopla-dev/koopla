@@ -1,0 +1,86 @@
+{
+  "description": "A pattern the checker refuses is dropped and listed in relaxed with its location in the manifest, such as the lookaheads zod writes for z.email(), and a portable one is kept (§7).",
+  "tools": [
+    {
+      "name": "sign_up",
+      "description": "Create an account",
+      "inputSchema": {
+        "type": "object",
+        "required": ["email", "handle"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "handle": {
+            "$ref": "#/$defs/Handle"
+          }
+        },
+        "$defs": {
+          "Handle": {
+            "type": "string",
+            "pattern": "^(?i)[a-z][a-z0-9_]{2,15}$"
+          }
+        }
+      }
+    }
+  ],
+  "actions": {
+    "sign_up": {
+      "description": "Create an account",
+      "input": {
+        "properties": {
+          "country": {
+            "pattern": "^[A-Z]{2}$",
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "handle": {
+            "$ref": "#/schemas/sign_up_Handle"
+          }
+        },
+        "required": ["email", "handle"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    },
+    "sign_up_Handle": {
+      "type": "string"
+    }
+  },
+  "skipped": [],
+  "relaxed": [
+    {
+      "tool": "sign_up",
+      "at": "/actions/sign_up/input/properties/email/pattern"
+    },
+    {
+      "tool": "sign_up",
+      "at": "/schemas/sign_up_Handle/pattern"
+    }
+  ]
+}

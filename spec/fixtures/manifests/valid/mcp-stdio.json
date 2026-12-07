@@ -1,0 +1,31 @@
+{
+  "koopla": "0.1",
+  "app": "mailer-local",
+  "version": "1.0.0",
+  "transport": { "kind": "mcp" },
+  "actions": {
+    "send_email": {
+      "description": "Send an email",
+      "input": {
+        "type": "object",
+        "required": ["to", "subject", "body"],
+        "properties": {
+          "to": { "type": "string", "format": "email" },
+          "subject": { "type": "string" },
+          "body": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "output": { "$ref": "#/schemas/ToolContent" }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "type": "object",
+      "required": ["content"],
+      "properties": {
+        "content": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  }
+}

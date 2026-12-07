@@ -1,0 +1,92 @@
+{
+  "description": "An action's input only accepts objects (§3), so a tool whose input doesn't is skipped with the checker's code: schema for a type other than object, input_not_object for a $ref to a schema that isn't an object (§7).",
+  "tools": [
+    {
+      "name": "sum",
+      "inputSchema": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    {
+      "name": "greet",
+      "inputSchema": {
+        "$ref": "#/$defs/Name",
+        "$defs": {
+          "Name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "anything",
+      "inputSchema": true
+    },
+    {
+      "name": "greet_person",
+      "inputSchema": {
+        "$ref": "#/$defs/Person",
+        "$defs": {
+          "Person": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "actions": {
+    "greet_person": {
+      "input": {
+        "$ref": "#/schemas/greet_person_Person"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    },
+    "greet_person_Person": {
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "skipped": [
+    {
+      "tool": "anything",
+      "code": "schema"
+    },
+    {
+      "tool": "greet",
+      "code": "input_not_object"
+    },
+    {
+      "tool": "sum",
+      "code": "schema"
+    }
+  ],
+  "relaxed": []
+}

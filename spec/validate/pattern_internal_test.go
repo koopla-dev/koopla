@@ -164,7 +164,7 @@ func TestSpecSchemasUsePortablePatterns(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		count := 0
-		walkSchema(doc, "", func(schema map[string]any, at string) {
+		WalkSchema(doc, "", func(schema map[string]any, at string) {
 			if _, ok := schema["pattern"]; ok {
 				count++
 			}

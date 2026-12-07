@@ -27,7 +27,7 @@ func manifestChecks(manifest map[string]any) []Problem {
 	var problems []Problem
 
 	for _, s := range manifestSchemas(manifest) {
-		walkSchema(s.schema, s.at, func(schema map[string]any, at string) {
+		WalkSchema(s.schema, s.at, func(schema map[string]any, at string) {
 			if ref, ok := schema["$ref"].(string); ok {
 				if _, ok := resolveRef(manifest, ref); !ok {
 					problems = append(problems, Problem{
@@ -113,8 +113,13 @@ func manifestSchemas(manifest map[string]any) []located {
 	return out
 }
 
-// walkSchema calls visit for schema and every subschema in it.
-func walkSchema(schema any, at string, visit func(schema map[string]any, at string)) {
+// WalkSchema calls visit for schema and every subschema in it, depth first,
+// each with its JSON Pointer: at, then the keywords that lead to it. It reads
+// subschemas where JSON Schema 2020-12 has them, so names under properties
+// and values under const or enum are never visited, and it skips boolean
+// schemas. visit may change the schema it is given before WalkSchema reads
+// its subschemas, such as to rewrite a $ref or drop a keyword.
+func WalkSchema(schema any, at string, visit func(schema map[string]any, at string)) {
 	obj, ok := schema.(map[string]any)
 	if !ok {
 		return // a boolean schema has no subschemas
@@ -122,20 +127,20 @@ func walkSchema(schema any, at string, visit func(schema map[string]any, at stri
 	visit(obj, at)
 	for _, kw := range subschemaKeywords {
 		if sub, ok := obj[kw]; ok {
-			walkSchema(sub, at+jsonpointer.New(kw), visit)
+			WalkSchema(sub, at+jsonpointer.New(kw), visit)
 		}
 	}
 	for _, kw := range subschemaListKeywords {
 		list, _ := obj[kw].([]any)
 		for i, sub := range list {
-			walkSchema(sub, at+jsonpointer.New(kw, fmt.Sprint(i)), visit)
+			WalkSchema(sub, at+jsonpointer.New(kw, fmt.Sprint(i)), visit)
 		}
 	}
 	for _, kw := range subschemaMapKeywords {
 		members, _ := obj[kw].(map[string]any)
 		for _, name := range sortedKeys(members) {
-			// dependencies also holds lists of names; walkSchema skips them.
-			walkSchema(members[name], at+jsonpointer.New(kw, name), visit)
+			// dependencies also holds lists of names; WalkSchema skips them.
+			WalkSchema(members[name], at+jsonpointer.New(kw, name), visit)
 		}
 	}
 }
