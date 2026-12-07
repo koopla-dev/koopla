@@ -50,6 +50,7 @@ const (
 	AuditContractPublished    AuditAction = "contract.published"
 	AuditAppPaired            AuditAction = "app.paired"
 	AuditTokenCodeCreated     AuditAction = "token.code_created"
+	AuditTokenCICreated       AuditAction = "token.ci_created"
 	AuditTokenRevoked         AuditAction = "token.revoked"
 	AuditTokenOperatorCreated AuditAction = "token.operator_created"
 	AuditSettingsChanged      AuditAction = "settings.changed"
@@ -112,6 +113,9 @@ func newAuditEntry(id AuditID, at time.Time, who Principal, action AuditAction, 
 	case PrincipalApp:
 		e.Actor, e.App = AuditByApp, who.App
 		e.Apps = sortedApps(append(e.Apps, who.App))
+	case PrincipalCI:
+		// A CI token only checks contracts, which changes nothing.
+		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})
 	default:
 		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})
 	}
@@ -246,8 +250,19 @@ func NewCodeCreatedAuditEntry(id AuditID, who Principal, code PairingCode) (Audi
 	return newAuditEntry(id, code.CreatedAt, who, AuditTokenCodeCreated, nil, detail)
 }
 
-// NewTokenRevokedAuditEntry is the entry of revoking an app token, which
-// it names by id and prefix.
+// NewCICreatedAuditEntry is the entry of a new CI token, which it names by
+// id and prefix (ADR-0021 §3).
+func NewCICreatedAuditEntry(id AuditID, who Principal, token Token) (AuditEntry, error) {
+	detail := struct {
+		App    AppID   `json:"app"`
+		Token  TokenID `json:"token"`
+		Prefix string  `json:"prefix"`
+	}{App: token.App, Token: token.ID, Prefix: token.Prefix}
+	return newAuditEntry(id, token.CreatedAt, who, AuditTokenCICreated, []AppID{token.App}, detail)
+}
+
+// NewTokenRevokedAuditEntry is the entry of revoking an app or CI token,
+// which it names by id and prefix.
 func NewTokenRevokedAuditEntry(id AuditID, at time.Time, who Principal, token Token) (AuditEntry, error) {
 	detail := struct {
 		Token  TokenID `json:"token"`

@@ -17,10 +17,11 @@ func TestPrincipalAllowsAndActsFor(t *testing.T) {
 		Scopes: []domain.Scope{domain.ScopeActionsServe, domain.ScopeContractsPublish, domain.ActionsCall("crm")},
 		Token:  "tok_0000000000000002",
 	}
+	ci := domain.Principal{Kind: domain.PrincipalCI, App: "shop", Scopes: domain.CIScopes(), Token: "tok_0000000000000003"}
 	var nobody domain.Principal
 
 	scopes := []domain.Scope{
-		domain.ScopeContractsPublish, domain.ScopeActionsServe, domain.ScopeEventsPublish,
+		domain.ScopeContractsPublish, domain.ScopeContractsCheck, domain.ScopeActionsServe, domain.ScopeEventsPublish,
 		domain.ActionsCall("crm"), domain.ActionsCall("billing"),
 	}
 	shopAllows := map[domain.Scope]bool{
@@ -32,6 +33,9 @@ func TestPrincipalAllowsAndActsFor(t *testing.T) {
 		}
 		if got := shop.Allows(s); got != shopAllows[s] {
 			t.Errorf("shop.Allows(%s) = %t, want %t", s, got, shopAllows[s])
+		}
+		if got := ci.Allows(s); got != (s == domain.ScopeContractsCheck) {
+			t.Errorf("ci.Allows(%s) = %t", s, got)
 		}
 		if nobody.Allows(s) {
 			t.Errorf("the zero Principal allows %s", s)
@@ -48,6 +52,8 @@ func TestPrincipalAllowsAndActsFor(t *testing.T) {
 		{operator, "operator", "crm", true},
 		{shop, "shop", "shop", true},
 		{shop, "shop", "crm", false},
+		{ci, "ci", "shop", false},
+		{ci, "ci", "crm", false},
 		{nobody, "zero", "shop", false},
 		{nobody, "zero", "", false},
 	} {
@@ -152,5 +158,51 @@ func TestPrincipalRequireCredential(t *testing.T) {
 	}
 	if err := (domain.Principal{}).RequireCredential(); !errors.Is(err, domain.ErrUnauthenticated) {
 		t.Errorf("the zero principal: RequireCredential = %v, want ErrUnauthenticated", err)
+	}
+	var forbidden *domain.ForbiddenError
+	if err := (domain.Principal{Kind: domain.PrincipalCI, App: "shop"}).RequireCredential(); !errors.As(err, &forbidden) {
+		t.Errorf("a CI token: RequireCredential = %v, want a *ForbiddenError", err)
+	}
+}
+
+func TestPrincipalCheck(t *testing.T) {
+	t.Parallel()
+
+	app := func(scopes ...domain.Scope) domain.Principal {
+		return domain.Principal{Kind: domain.PrincipalApp, App: "shop", Scopes: scopes}
+	}
+	ci := domain.Principal{Kind: domain.PrincipalCI, App: "shop", Scopes: domain.CIScopes()}
+	for _, tt := range []struct {
+		name string
+		who  domain.Principal
+		// may is whether RequireCheck passes; forApp is the app
+		// AuthorizeCheck refuses, or "" when it allows shop.
+		may    bool
+		forApp domain.AppID
+	}{
+		{"the operator", domain.Principal{Kind: domain.PrincipalOperator}, true, ""},
+		{"an app token with contracts:check", app(domain.ScopeContractsCheck), true, ""},
+		{"an app token with contracts:publish", app(domain.ScopeContractsPublish), true, ""},
+		{"an app token with neither", app(domain.ScopeActionsServe), false, ""},
+		{"a CI token", ci, true, ""},
+		{"a CI token of another app", domain.Principal{Kind: domain.PrincipalCI, App: "crm", Scopes: domain.CIScopes()}, true, "shop"},
+		{"an app token of another app", domain.Principal{Kind: domain.PrincipalApp, App: "crm", Scopes: []domain.Scope{domain.ScopeContractsPublish}}, true, "shop"},
+		{"the zero principal", domain.Principal{}, false, "shop"},
+	} {
+		err := tt.who.RequireCheck()
+		var forbidden *domain.ForbiddenError
+		switch {
+		case tt.may && err != nil:
+			t.Errorf("%s: RequireCheck = %v, want nil", tt.name, err)
+		case !tt.may && (!errors.As(err, &forbidden) || forbidden.Scope != domain.ScopeContractsCheck):
+			t.Errorf("%s: RequireCheck = %v, want a *ForbiddenError naming contracts:check", tt.name, err)
+		}
+		err = tt.who.AuthorizeCheck("shop")
+		switch {
+		case tt.forApp == "" && err != nil:
+			t.Errorf("%s: AuthorizeCheck(shop) = %v, want nil", tt.name, err)
+		case tt.forApp != "" && (!errors.As(err, &forbidden) || forbidden.App != tt.forApp):
+			t.Errorf("%s: AuthorizeCheck(shop) = %v, want a *ForbiddenError naming shop", tt.name, err)
+		}
 	}
 }

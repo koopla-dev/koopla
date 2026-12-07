@@ -3,9 +3,14 @@ package domain
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/koopla-dev/koopla/spec/validate"
 )
 
 // Lifetimes of credentials (ADR-0007 §2, §4).
@@ -27,6 +32,9 @@ const (
 	TokenOperator TokenKind = "operator"
 	TokenSession  TokenKind = "session"
 	TokenApp      TokenKind = "app"
+	// TokenCI is a CI token: it checks one app's contract and does nothing
+	// else (ADR-0021 §3).
+	TokenCI TokenKind = "ci"
 )
 
 // TokenID names a token in the API: "tok_" and 16 hex characters. It is
@@ -39,7 +47,8 @@ type Token struct {
 	Kind TokenKind
 	// Hash is HashSecret of the secret.
 	Hash string
-	// App and Scopes are set for app tokens only.
+	// App and Scopes are set for app and CI tokens only. A CI token's
+	// scopes are always CIScopes.
 	App    AppID
 	Scopes []Scope
 	// Prefix is the kind's prefix and the secret's first 4 hex characters,
@@ -60,13 +69,16 @@ func (t Token) Active(now time.Time) bool {
 }
 
 // Principal returns who a request authenticated with the token acts for.
-// Operator tokens and sessions act for the operator.
+// Operator tokens and sessions act for the operator; a CI token is a
+// PrincipalCI, which never acts for its app.
 func (t Token) Principal() Principal {
 	switch t.Kind {
 	case TokenOperator, TokenSession:
 		return Principal{Kind: PrincipalOperator, Token: t.ID}
 	case TokenApp:
 		return Principal{Kind: PrincipalApp, App: t.App, Scopes: t.Scopes, Token: t.ID}
+	case TokenCI:
+		return Principal{Kind: PrincipalCI, App: t.App, Scopes: t.Scopes, Token: t.ID}
 	default:
 		return Principal{}
 	}
@@ -100,6 +112,8 @@ func secretPrefix(kind TokenKind) string {
 		return "kpl_sess_"
 	case TokenApp:
 		return "kpl_live_"
+	case TokenCI:
+		return "kpl_ci_"
 	default:
 		return "kpl_"
 	}
@@ -224,4 +238,50 @@ func NormalizePairingCode(input string) (string, error) {
 		return "", ErrPairingCodeInvalid
 	}
 	return code, nil
+}
+
+// TokenRequest asks for a new token: today a CI token for one app, the
+// body of POST /api/v1/tokens (ADR-0021 §3).
+type TokenRequest struct {
+	Kind TokenKind
+	App  AppID
+}
+
+// InvalidTokenRequestError reports a token request that breaks
+// TokenRequest in hub-api.schema.json.
+type InvalidTokenRequestError struct {
+	Problems []validate.Problem
+}
+
+func (e *InvalidTokenRequestError) Error() string {
+	return "token request " + (&validate.InvalidError{Problems: e.Problems}).Error()
+}
+
+// ErrTokenRequestNotJSON is returned when a token request is not one JSON
+// value. Errors that match it also match validate.ErrNotJSON.
+var ErrTokenRequestNotJSON = errors.New("the token request is not JSON")
+
+// ParseTokenRequest checks a token request against TokenRequest in
+// hub-api.schema.json and decodes it. It returns an
+// *InvalidTokenRequestError, or an error matching ErrTokenRequestNotJSON.
+func ParseTokenRequest(doc []byte) (TokenRequest, error) {
+	if err := validate.HubAPI("TokenRequest", doc); err != nil {
+		var invalid *validate.InvalidError
+		switch {
+		case errors.As(err, &invalid):
+			return TokenRequest{}, &InvalidTokenRequestError{Problems: invalid.Problems}
+		case errors.Is(err, validate.ErrNotJSON):
+			return TokenRequest{}, fmt.Errorf("%w: %w", ErrTokenRequestNotJSON, err)
+		default:
+			return TokenRequest{}, fmt.Errorf("check the token request: %w", err)
+		}
+	}
+	var d struct {
+		Kind string `json:"kind"`
+		App  string `json:"app"`
+	}
+	if err := json.Unmarshal(doc, &d); err != nil {
+		return TokenRequest{}, fmt.Errorf("decode the token request: %w", err)
+	}
+	return TokenRequest{Kind: TokenKind(d.Kind), App: AppID(d.App)}, nil
 }

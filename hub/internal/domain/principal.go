@@ -13,6 +13,9 @@ const (
 	// PrincipalApp is an app, through one of its app tokens. It may do what
 	// its scopes allow, and only for its own app.
 	PrincipalApp
+	// PrincipalCI is a CI token. It may check its app's contract and
+	// nothing else: it never acts for the app (ADR-0021 §3).
+	PrincipalCI
 )
 
 // Principal is who a request acts for. Transports get one from
@@ -20,9 +23,11 @@ const (
 // first (ADR-0007 §6). The zero value allows nothing.
 type Principal struct {
 	Kind PrincipalKind
-	// App is the app an app principal acts for. Empty for the operator.
+	// App is the app an app principal acts for, or a CI principal checks.
+	// Empty for the operator.
 	App AppID
-	// Scopes are an app principal's scopes, sorted. Empty for the operator.
+	// Scopes are an app or CI principal's scopes, sorted. Empty for the
+	// operator.
 	Scopes []Scope
 	// Token is the id of the credential the request used.
 	Token TokenID
@@ -33,20 +38,23 @@ func (p Principal) Allows(scope Scope) bool {
 	switch p.Kind {
 	case PrincipalOperator:
 		return true
-	case PrincipalApp:
+	case PrincipalApp, PrincipalCI:
 		return slices.Contains(p.Scopes, scope)
 	default:
 		return false
 	}
 }
 
-// ActsFor reports whether the principal may act for app.
+// ActsFor reports whether the principal may act for app. A CI principal
+// acts for no app.
 func (p Principal) ActsFor(app AppID) bool {
 	switch p.Kind {
 	case PrincipalOperator:
 		return true
 	case PrincipalApp:
 		return p.App == app
+	case PrincipalCI:
+		return false
 	default:
 		return false
 	}
@@ -61,13 +69,18 @@ func (p Principal) RequireOperator() error {
 	return nil
 }
 
-// RequireCredential fails with ErrUnauthenticated unless the principal is
-// the operator or an app: it allows anyone the hub knows.
+// RequireCredential allows the operator and any app. It fails with a
+// *ForbiddenError for a CI principal, which may only check contracts, and
+// with ErrUnauthenticated for anyone else.
 func (p Principal) RequireCredential() error {
-	if p.Kind != PrincipalOperator && p.Kind != PrincipalApp {
+	switch p.Kind {
+	case PrincipalOperator, PrincipalApp:
+		return nil
+	case PrincipalCI:
+		return &ForbiddenError{}
+	default:
 		return ErrUnauthenticated
 	}
-	return nil
 }
 
 // Require fails with a *ForbiddenError naming scope unless the principal is
@@ -105,4 +118,26 @@ func (p Principal) AuthorizePublish(m Manifest) error {
 		return p.Require(ScopeEventsPublish)
 	}
 	return nil
+}
+
+// RequireCheck fails with a *ForbiddenError naming contracts:check unless
+// the principal may check contracts at all: the operator, or a token with
+// contracts:check or contracts:publish (ADR-0021 §3). Callers check it
+// before they parse, so a token with neither can't use the hub as a free
+// validator.
+func (p Principal) RequireCheck() error {
+	if p.Allows(ScopeContractsCheck) || p.Allows(ScopeContractsPublish) {
+		return nil
+	}
+	return &ForbiddenError{Scope: ScopeContractsCheck}
+}
+
+// AuthorizeCheck fails with a *ForbiddenError naming app unless the
+// principal may check app's contract: the operator, an app token of app,
+// or a CI token of app.
+func (p Principal) AuthorizeCheck(app AppID) error {
+	if p.Kind == PrincipalCI && p.App == app {
+		return nil
+	}
+	return p.RequireApp(app)
 }
