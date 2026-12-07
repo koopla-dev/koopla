@@ -1,0 +1,53 @@
+200 OK
+Content-Type: application/json
+
+{
+  "against": {
+    "event": "evt_01M95Z7FRKFJFT2DPM84ZTC5SP",
+    "receivedAt": "2026-12-06T15:23:15.091Z",
+    "valid": true,
+    "version": "4.0.1",
+    "payload": {
+      "order": {
+        "id": "ord_1",
+        "lines": [
+          {
+            "sku": "A",
+            "quantity": 1
+          }
+        ]
+      },
+      "customer": {
+        "email": "ana@example.com"
+      },
+      "total": 129.9,
+      "currency": "EUR"
+    }
+  },
+  "check": {
+    "change": "changed",
+    "problems": [
+      {
+        "code": "source_not_found",
+        "at": "/map/billTo",
+        "message": "the event's payload declares no field customer.emial"
+      }
+    ]
+  },
+  "run": {
+    "input": {
+      "amount": 129.9,
+      "currency": "EUR"
+    },
+    "missing": [
+      "billTo"
+    ],
+    "problems": [
+      {
+        "code": "schema",
+        "at": "/input",
+        "message": "missing property 'billTo'"
+      }
+    ]
+  }
+}

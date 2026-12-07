@@ -91,6 +91,29 @@
   --grid-template-columns-events: minmax(0, 1.55fr) minmax(0, 1fr); /* Events.dc.html .cols */
   --grid-template-columns-live-events: minmax(0, 1fr) minmax(0, 1.4fr); /* OverviewScale.dc.html; spec §8 */
   --max-height-replay-dialog: 80vh; /* spec §12.6: the dialog's body scrolls inside it */
+
+  /* Rules (Rules.dc.html; design/specs/dashboard-rules.md). */
+  --width-rule-list: 340px; /* Rules.dc.html .cols left column; spec §2 */
+  --height-rule-row: 61px; /* the board's row pitch; spec §3.2 */
+  --height-rules-narrow: 50vh; /* spec §2: the list below the wide breakpoint */
+  --width-wire: 56px; /* Rules.dc.html the strip's wires */
+  --width-col-type: 90px; /* Rules.dc.html Mapping TYPE */
+  --width-deploy-panel: 400px; /* spec §2.1 */
+  --width-event-picker: 360px; /* spec §5.2 */
+  --width-attempts: 56px; /* spec §6.2 Attempts */
+  --max-height-pin-versions: 220px; /* spec §10.3: the versions scroll past 6 */
+  --width-discard-dialog: 440px; /* spec §6.6: not drawn; the palette card, narrower */
+  --min-height-test-box: 180px; /* Rules.dc.html Test run box; spec §8 */
+  --min-height-rule-tab: 360px; /* Rules.dc.html the tab's content */
+  --grid-template-columns-rules: var(--width-rule-list) minmax(0, 1fr); /* Rules.dc.html .cols */
+  --grid-template-columns-strip: minmax(0, 1fr) var(--width-wire)
+    minmax(0, 0.8fr) var(--width-wire) minmax(0, 1fr); /* Rules.dc.html WHEN, MAP, THEN */
+  --grid-template-columns-mapping: minmax(0, 1fr) minmax(0, 1.3fr)
+    minmax(0, 1fr) var(--width-col-type); /* Rules.dc.html Mapping rows */
+  --grid-template-columns-mapping-edit: minmax(0, 1fr) minmax(0, 1.3fr)
+    minmax(0, 1fr) var(--width-col-type) var(--size-copy); /* spec §6.2: and the row's × */
+  --animate-march: march 0.9s linear infinite; /* Rules.dc.html the strip's wires */
+
   /* Animations from the canvas, with its own timings. */
   --animate-beat: beat 1.8s ease-out infinite; /* Dashboard.dc.html "Hub online" */
   --animate-spin: spin 0.7s linear infinite; /* Dashboard.dc.html "Run contract test" */
@@ -175,6 +198,20 @@
   transition: height var(--duration-500) var(--ease-out);
   @media (prefers-reduced-motion: reduce) {
     transition: none;
+  }
+}
+
+/* A strip's wire (Rules.dc.html): a 2px dash in the text colour, marching
+ * while the rule runs, still under reduced motion (spec §4.4). */
+@utility wire-dash {
+  height: 2px;
+  background-image: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  background-size: 12px 2px;
+}
+
+@keyframes march {
+  to {
+    background-position: 24px 0;
   }
 }
 

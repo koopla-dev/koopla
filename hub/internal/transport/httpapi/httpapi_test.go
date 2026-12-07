@@ -333,6 +333,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		Contracts: core.NewContracts(store),
 		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}, activity.Changed),
 		Rules:     core.NewRules(rulesStore, feed, c.Now, streamRandom(2), core.Hooks{}),
+		Drafts:    core.NewDrafts(store, feed, c.Now),
 		Traffic:   core.NewTraffic(store, c.Now),
 		EventLog:  core.NewEventLog(store, c.Now),
 		Audit:     core.NewAudit(store, feed, c.Now, streamRandom(3)),

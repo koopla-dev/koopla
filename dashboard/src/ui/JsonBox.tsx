@@ -1,5 +1,9 @@
+// The Events JSON box (BORG-405 spec §5), which the Rules page's Test run
+// shares (dashboard-rules.md §8).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Announce } from "../../features/pairing/announce.js";
+
+/** Says something in the page's polite live region. */
+type Announce = (text: string) => void;
 
 /** Over this size, a box shows its first lines until asked (spec §5). */
 export const LARGE_BYTES = 200_000;

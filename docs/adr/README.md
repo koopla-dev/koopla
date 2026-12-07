@@ -33,3 +33,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0022](0022-auto-pause-paused-queue-and-pinning.md)                      | Auto-pause, the paused queue and pinning rules to a contract version                                 | Accepted |
 | [0023](0023-contracts-page-comparisons-diffs-and-rule-use.md)            | The Contracts page: comparing any two versions, the schema diff and rule use                         | Accepted |
 | [0024](0024-replay-runs-selection-rule-versions-and-audit.md)            | Replaying failed calls: the run, the selection, rule versions and the audit entry                    | Accepted |
+| [0026](0026-rules-page-drafts-preview-and-read-model.md)                 | The Rules page: drafts back to git, the preview on the hub, and the read model                       | Accepted |

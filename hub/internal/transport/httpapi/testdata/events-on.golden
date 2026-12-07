@@ -1,0 +1,31 @@
+200 OK
+Content-Type: application/json
+
+{
+  "events": [
+    {
+      "id": "evt_01M95Z7FRKFJFT2DPM84ZTC5SP",
+      "app": "shop",
+      "event": "order.paid",
+      "receivedAt": "2026-12-06T15:23:15.091Z",
+      "valid": true,
+      "status": "pending",
+      "changes": 0,
+      "deliveries": [
+        {
+          "rule": "invoice-on-order",
+          "call": "call_d86e8112f3c4c4442126f8e9f44f1686",
+          "app": "invoicer",
+          "action": "create_invoice",
+          "state": "pending",
+          "attempts": 0,
+          "maxAttempts": 5,
+          "dueAt": "2026-12-06T15:23:15.091Z",
+          "last": null,
+          "replay": null
+        }
+      ]
+    }
+  ],
+  "next": null
+}

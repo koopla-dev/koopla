@@ -6,7 +6,7 @@
  */
 export type Timestamp = string;
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
@@ -151,7 +151,7 @@ export type DeliveryDetail = {
   calls: CallAttempt[];
 };
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
@@ -170,14 +170,8 @@ export type PlannedRule = {
    * The action's app and the manifest version checked against, such as invoicer@1.2.0.
    */
   to?: string;
-  /**
-   * The mapped fields, sorted.
-   */
-  fields?: string[];
-  /**
-   * The fields whose type couldn't be checked (README §9).
-   */
-  unchecked?: string[];
+  fields?: Fields;
+  unchecked?: Unchecked;
   /**
    * When the rule last matched an event, across revisions; null if it never did. Set on every rule of the active set: changed, unchanged and removed.
    */
@@ -223,11 +217,26 @@ export type PlannedRule = {
   problems?: Problems2;
 };
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The mapped fields, sorted.
+ */
+export type Fields = string[];
+/**
+ * The fields whose type couldn't be checked (README §9).
+ */
+export type Unchecked = string[];
+/**
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
 export type Problems2 = CheckProblem[];
+export type RulePreviewRequest = {
+  [k: string]: unknown;
+};
+/**
+ * A sample of an event's payload, built from its schema (ADR-0010 §5): every field with one item in each array, every field with two, or only the required fields.
+ */
+export type RuleSample = "one" | "two" | "least";
 /**
  * The scopes a token or pairing code grants, sorted and without duplicates. Each is area:verb, or area:verb:app for one that names another app.
  *
@@ -252,6 +261,7 @@ export type AuditWebhookURL = string;
 export type Topic =
   | "apps"
   | "rules"
+  | "rule-drafts"
   | "tokens"
   | "pairing-codes"
   | "traffic"
@@ -453,9 +463,13 @@ export interface Problem {
   scope?: string;
   problems?: Problems;
   /**
-   * The rule's id, for rule_not_found, pin_app_unused, pin_current and rule_incompatible.
+   * The rule's id, for rule_not_found, pin_app_unused, pin_current, rule_incompatible, draft_stale, draft_not_found and event_mismatch.
    */
   rule?: string;
+  /**
+   * The active rule's digest, for draft_stale: null when the active set has no rule with that id.
+   */
+  digest?: string | null;
 }
 /**
  * One problem a checker found in a document: its code, an RFC 6901 pointer into the document, and a message for people.
@@ -538,6 +552,10 @@ export interface EventQuery {
    * Events with a delivery for the rule.
    */
   rule?: string;
+  /**
+   * Events whose <app>.<event> is this one exactly (ADR-0026 §5).
+   */
+  on?: string;
   /**
    * Events whose status is one of these, separated by commas.
    */
@@ -1088,7 +1106,7 @@ export interface ActiveRule {
    */
   digest: string;
   /**
-   * The rule document, in canonical form.
+   * The rule document as the CLI sent it, with its key order kept. A rule applied before the hub kept that order is in canonical form.
    */
   definition: {
     [k: string]: unknown;
@@ -1279,6 +1297,192 @@ export interface RuleStates {
  */
 export interface PinRequest {
   version: string;
+}
+export interface RulePreviewRequest1 {
+  /**
+   * The rule, which follows rule.schema.json. Its problems are the answer's check.problems, pointing into the rule.
+   */
+  rule: {
+    [k: string]: unknown;
+  };
+  /**
+   * A recorded event's id.
+   */
+  event?: string;
+  sample?: RuleSample;
+}
+/**
+ * POST /api/v1/rules/preview: what the check says about the rule now, and what its map builds from the payload. Nothing is sent to any app. A rule that doesn't parse, or whose app or event the hub doesn't have, has only check.
+ */
+export interface RulePreview {
+  /**
+   * The payload the map ran on.
+   */
+  against?: {
+    [k: string]: unknown;
+  } & {
+    /**
+     * A recorded event's id.
+     */
+    event?: string;
+    sample?: RuleSample;
+    /**
+     * An RFC 3339 time in UTC with milliseconds.
+     */
+    receivedAt?: string;
+    /**
+     * False when the event broke its app's contract, so a real one isn't routed. Events only.
+     */
+    valid?: boolean;
+    /**
+     * The on app's version the rule was checked against, which built the sample.
+     */
+    version: string;
+    /**
+     * The event's payload, or the sample.
+     */
+    payload: {
+      [k: string]: unknown;
+    };
+  };
+  /**
+   * What POST /api/v1/rules/plan would say about this rule now. A rule that passes has from, to, fields and unchecked; one that fails has only its problems.
+   */
+  check: {
+    /**
+     * Against the active set. Absent when the rule doesn't parse.
+     */
+    change?: "added" | "changed" | "unchanged";
+    /**
+     * The event's app and the manifest version checked against, such as shop@4.0.1.
+     */
+    from?: string;
+    /**
+     * The action's app and the manifest version checked against, such as invoicer@1.2.0.
+     */
+    to?: string;
+    fields?: Fields;
+    unchecked?: Unchecked;
+    /**
+     * Pointing into the rule, such as /map/billTo. Empty when it passes.
+     */
+    problems: CheckProblem[];
+  };
+  /**
+   * The map on against.payload, as intake runs it.
+   */
+  run?: {
+    /**
+     * Every field that gave a value, even when another failed.
+     */
+    input: {
+      [k: string]: unknown;
+    };
+    /**
+     * The fields that gave nothing, so are left out, sorted.
+     */
+    missing: string[];
+    /**
+     * A mapping_error at /map/<field> for each field that failed, then the action's input check at /input/<pointer>.
+     */
+    problems: CheckProblem[];
+  };
+}
+/**
+ * The body of PUT /api/v1/rule-drafts/{rule}: the rule as the operator edited it in the dashboard, the file it exports to, and the active rule it was edited from (ADR-0026 §2).
+ */
+export interface RuleDraftRequest {
+  /**
+   * The file it exports to, relative to the repository's root, with / separators: no empty, . or .. segment, and ending in .yaml, .yml or .json.
+   */
+  source: string;
+  /**
+   * The digest of the active rule it was edited from, or null for a new rule. It must still be the active one's.
+   */
+  base: string | null;
+  /**
+   * The rule, which follows rule.schema.json. Its rule is the id in the path. Problems point under /rule.
+   */
+  rule: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * One draft: a rule the operator saved from the dashboard, which runs nothing until it reaches git and an apply lands it.
+ */
+export interface RuleDraft {
+  rule: string;
+  /**
+   * The file it exports to, relative to the repository's root, with / separators: no empty, . or .. segment, and ending in .yaml, .yml or .json.
+   */
+  source: string;
+  /**
+   * The digest of the active rule it was edited from, or null for a new rule. It must still be the active one's.
+   */
+  base: string | null;
+  /**
+   * The SHA-256 of a canonical rule.
+   */
+  digest: string;
+  /**
+   * The rule document as the dashboard sent it, with its key order kept.
+   */
+  definition: {
+    [k: string]: unknown;
+  };
+  savedAt: Timestamp;
+  /**
+   * The active rule's digest is no longer base: the rule changed or was removed in git, or, for a new rule, git now has its id.
+   */
+  stale: boolean;
+}
+/**
+ * GET /api/v1/rule-drafts: every draft, by rule id.
+ */
+export interface RuleDrafts {
+  drafts: RuleDraft[];
+}
+/**
+ * The query of GET /api/v1/rules/revisions, as a JSON object with one member per parameter.
+ */
+export interface RuleRevisionsQuery {
+  /**
+   * The rule whose changes to list.
+   */
+  rule: string;
+  /**
+   * The most revisions in the answer.
+   */
+  limit?: number;
+}
+/**
+ * A revision of the rule set that added, changed or removed one rule.
+ */
+export interface RuleRevision {
+  revision: number;
+  appliedAt: Timestamp;
+  /**
+   * What the CLI applied from, such as main@4f2a91c; empty when it sent none.
+   */
+  commit: string;
+  /**
+   * changed when the rule's digest or source differs from the revision before.
+   */
+  change: "added" | "changed" | "removed";
+  /**
+   * The rule's file in this revision; null when removed.
+   */
+  source: string | null;
+  /**
+   * The rule's digest in this revision; null when removed.
+   */
+  digest: string | null;
+}
+/**
+ * GET /api/v1/rules/revisions?rule=…: the revisions that added, changed or removed the rule, newest first.
+ */
+export interface RuleRevisions {
+  revisions: RuleRevision[];
 }
 /**
  * An app or CI token, as GET /api/v1/tokens lists it. The secret itself is never shown again after it is created: prefix is its kind and first 4 hex characters.

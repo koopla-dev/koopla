@@ -1,0 +1,15 @@
+200 OK
+Content-Type: application/json
+
+{
+  "revisions": [
+    {
+      "revision": 3,
+      "appliedAt": "2026-12-06T15:24:15.091Z",
+      "commit": "main@1d2e3f4",
+      "change": "removed",
+      "source": null,
+      "digest": null
+    }
+  ]
+}

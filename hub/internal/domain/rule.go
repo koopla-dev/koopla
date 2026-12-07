@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -31,6 +32,19 @@ type RuleRecord struct {
 	// Document is the rule in canonical form, and Digest identifies it.
 	Document []byte
 	Digest   string
+	// Sent is the rule as the CLI sent it, compacted, with its key order
+	// kept (ADR-0026 §6), for people to read. Nil for a rule stored before
+	// the hub kept it.
+	Sent []byte
+}
+
+// Definition returns the rule as people wrote it: Sent, or Document for a
+// rule stored before the hub kept Sent.
+func (rec RuleRecord) Definition() []byte {
+	if rec.Sent != nil {
+		return rec.Sent
+	}
+	return rec.Document
 }
 
 // Rule is a parsed rule, with its map compiled. It is safe for concurrent
@@ -87,7 +101,11 @@ func ParseRule(source string, doc []byte) (Rule, error) {
 	if err != nil {
 		return Rule{}, err
 	}
-	r, err := decodeRule(RuleRecord{Source: source, Document: canonical, Digest: digest(canonical)})
+	var sent bytes.Buffer
+	if err := json.Compact(&sent, doc); err != nil {
+		return Rule{}, fmt.Errorf("compact the rule: %w", err)
+	}
+	r, err := decodeRule(RuleRecord{Source: source, Document: canonical, Digest: digest(canonical), Sent: sent.Bytes()})
 	var invalid *validate.InvalidError
 	if errors.As(err, &invalid) {
 		return Rule{}, &InvalidRuleError{Problems: invalid.Problems}
@@ -263,15 +281,7 @@ var ErrRulesNotJSON = errors.New("the rule set is not JSON")
 // themselves are checked by ParseRuleSet.
 func ParseRuleSetRequest(doc []byte) (RuleSetRequest, error) {
 	if err := validate.HubAPI("RuleSetRequest", doc); err != nil {
-		var invalid *validate.InvalidError
-		switch {
-		case errors.As(err, &invalid):
-			return RuleSetRequest{}, &InvalidRulesError{Problems: invalid.Problems}
-		case errors.Is(err, validate.ErrNotJSON):
-			return RuleSetRequest{}, fmt.Errorf("%w: %w", ErrRulesNotJSON, err)
-		default:
-			return RuleSetRequest{}, fmt.Errorf("check the rule set: %w", err)
-		}
+		return RuleSetRequest{}, requestError("the rule set", err)
 	}
 	var d struct {
 		Commit  string `json:"commit"`

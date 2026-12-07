@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -28,6 +29,9 @@ type problem struct {
 	Revision *int          `json:"revision,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
 	Rule     string        `json:"rule,omitempty"`
+	// Digest is the active rule's digest for draft_stale: a JSON string,
+	// or null when there is none.
+	Digest json.RawMessage `json:"digest,omitempty"`
 
 	// retryAfter is sent as the Retry-After header, in whole seconds.
 	retryAfter int
@@ -85,6 +89,9 @@ func problemFor(err error) (p problem, known bool) {
 		return p, true
 	}
 	if p, ok := holdProblem(err); ok {
+		return p, true
+	}
+	if p, ok := draftProblem(err); ok {
 		return p, true
 	}
 	var webhook *domain.InvalidWebhookError
@@ -311,10 +318,14 @@ func problemUnsupportedMediaType() problem {
 		"Send the request body with Content-Type: application/json.")
 }
 
-func problemTooLarge() problem {
+func problemTooLarge(limit int64) problem {
+	size := "1 MiB"
+	if limit < maxBody {
+		size = fmt.Sprintf("%d KiB", limit>>10)
+	}
 	return newProblem(http.StatusRequestEntityTooLarge, "too_large",
 		"The request body is too large",
-		"Send at most 1 MiB.")
+		"Send at most "+size+".")
 }
 
 func problemNotFound(method, path string) problem {

@@ -1,0 +1,11 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/draft-not-found",
+  "title": "Draft not found",
+  "status": 404,
+  "detail": "The hub has no draft of \"invoice-on-order\".",
+  "code": "draft_not_found",
+  "rule": "invoice-on-order"
+}

@@ -1,0 +1,11 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/event-mismatch",
+  "title": "The event isn't the rule's",
+  "status": 422,
+  "detail": "evt_01M95Z7FRKFJFT2DPM84ZTC5SP is a shop.order.paid event, and a runs on shop.order.shipped. Pick one of its own events.",
+  "code": "event_mismatch",
+  "rule": "a"
+}

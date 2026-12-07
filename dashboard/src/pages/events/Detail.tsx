@@ -32,7 +32,7 @@ import {
 import type { Announce } from "../../features/pairing/announce.js";
 import { Icon } from "../../ui/Icon.js";
 import { hoursMinutesSeconds } from "../../ui/time.js";
-import { JsonBox } from "./JsonBox.js";
+import { JsonBox } from "../../ui/JsonBox.js";
 import { ReplayArea } from "./ReplayArea.js";
 
 export interface DetailProps {

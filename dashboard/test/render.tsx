@@ -4,7 +4,9 @@ import type {
   App,
   EventSummary,
   Hub,
+  RuleDraft,
   RuleSet,
+  RuleStates,
   Token,
   Traffic,
 } from "@koopla/spec/types";
@@ -125,6 +127,10 @@ interface Options {
   tokens?: Token[];
   /** The active rule set, already in the cache; left out, it stays loading. */
   rules?: RuleSet;
+  /** Each rule's pauses and pins, already in the cache; left out, loading. */
+  ruleStates?: RuleStates;
+  /** The drafts, already in the cache; left out, they stay loading. */
+  drafts?: RuleDraft[];
 }
 
 interface Rendered {
@@ -148,6 +154,8 @@ export async function renderDashboard({
   traffic,
   tokens,
   rules,
+  ruleStates,
+  drafts,
 }: Options = {}): Promise<Rendered> {
   const live = new FakeLive({ ...online, ...status });
   const queryClient = newQueryClient();
@@ -176,6 +184,9 @@ export async function renderDashboard({
   if (traffic) queryClient.setQueryData(queryKeys.traffic, traffic);
   if (tokens) queryClient.setQueryData(queryKeys.tokens, tokens);
   if (rules) queryClient.setQueryData(queryKeys.rules, rules);
+  if (ruleStates)
+    queryClient.setQueryData(queryKeys.ruleStates, ruleStates.rules);
+  if (drafts) queryClient.setQueryData(queryKeys.ruleDrafts, drafts);
   const router = newRouter(createMemoryHistory({ initialEntries: [path] }));
   const view = render(
     <QueryClientProvider client={queryClient}>

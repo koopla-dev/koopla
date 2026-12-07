@@ -2,6 +2,7 @@ import type {
   App,
   AppTraffic,
   RuleSet,
+  RuleState,
   Token,
   Traffic,
 } from "@koopla/spec/types";
@@ -10,6 +11,7 @@ import { useMemo } from "react";
 import {
   appsQuery,
   rulesQuery,
+  ruleStatesQuery,
   tokensQuery,
   trafficQuery,
 } from "../../api/queries.js";
@@ -78,6 +80,11 @@ export interface AppsView {
   ruleSet: ReturnType<typeof useQuery<RuleSet>>;
   /** The active rules with their traffic, by id; undefined until both lists arrive. */
   rules: RuleView[] | undefined;
+  /**
+   * Each active rule's pauses and pins, by id, for its status
+   * (dashboard-rules.md §13); undefined while loading or after an error.
+   */
+  ruleStates: ReadonlyMap<string, RuleState> | undefined;
   now: number;
 }
 
@@ -90,6 +97,7 @@ export function useAppsView(): AppsView {
   const traffic = useQuery(trafficQuery);
   const tokens = useQuery(tokensQuery);
   const ruleSet = useQuery(rulesQuery);
+  const states = useQuery(ruleStatesQuery);
   // Relative times stay true: re-read every 15 s.
   const now = useClock(15_000);
   const views = useMemo(
@@ -103,5 +111,17 @@ export function useAppsView(): AppsView {
       joinRules(ruleSet.data.rules, traffic.data, views),
     [views, ruleSet.data, traffic.data],
   );
-  return { apps, views, traffic: traffic.data, ruleSet, rules, now };
+  const ruleStates = useMemo(
+    () => states.data && new Map(states.data.map((s) => [s.rule, s])),
+    [states.data],
+  );
+  return {
+    apps,
+    views,
+    traffic: traffic.data,
+    ruleSet,
+    rules,
+    ruleStates,
+    now,
+  };
 }

@@ -19,6 +19,7 @@ import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
 import { OverviewPage } from "./pages/overview/OverviewPage.js";
 import { overviewSearch } from "./pages/overview/search.js";
 import { RulesPage } from "./pages/rules/RulesPage.js";
+import { rulesSearch } from "./pages/rules/search.js";
 import { PairingSection } from "./pages/settings/PairingSection.js";
 import { SettingsPage } from "./pages/settings/SettingsPage.js";
 import type { ShellPage } from "./shell/pages.js";
@@ -58,11 +59,6 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFoundPage,
 });
 
-const page = <const TPath extends string>(
-  path: TPath,
-  component: () => ReactNode,
-) => createRoute({ getParentRoute: () => rootRoute, path, component });
-
 const overviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
@@ -89,6 +85,13 @@ const appRoute = createRoute({
  * the only one until General, Members and Notifications have an API
  * (BORG-438 spec §1).
  */
+const rulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/rules",
+  component: RulesPage,
+  validateSearch: rulesSearch,
+});
+
 const eventsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/events",
@@ -112,13 +115,20 @@ const contractRoute = createRoute({
 });
 
 /**
- * One rule on the Rules page, which BORG-412 builds: the Contracts page
- * links each rule here (ADR-0023 §9).
+ * One rule: the Contracts page links each rule here (ADR-0023 §9). The
+ * Rules page names its rule in the search (ADR-0026 §10), so this redirects.
  */
 const ruleRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rules/$id",
-  component: RulesPage,
+  beforeLoad: ({ params }): never => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing its redirect object
+    throw redirect({
+      to: "/rules",
+      search: { rule: params.id },
+      replace: true,
+    });
+  },
 });
 
 const auditRoute = createRoute({
@@ -153,7 +163,7 @@ const routeTree = rootRoute.addChildren([
   overviewRoute,
   appsRoute,
   appRoute,
-  page("/rules", RulesPage),
+  rulesRoute,
   ruleRoute,
   eventsRoute,
   contractsRoute,

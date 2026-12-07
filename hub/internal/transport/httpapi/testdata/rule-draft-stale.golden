@@ -1,0 +1,12 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/draft-stale",
+  "title": "The rule changed since the edit began",
+  "status": 409,
+  "detail": "invoice-on-order changed in git while it was being edited. Save again with the active digest as base to keep this version.",
+  "code": "draft_stale",
+  "rule": "invoice-on-order",
+  "digest": "sha256:132d013c44b605fd0b992377296eba7f2cbbe452a9803b7a6dede543bd5de9bb"
+}

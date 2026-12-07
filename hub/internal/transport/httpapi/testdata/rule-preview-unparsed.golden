@@ -1,0 +1,14 @@
+200 OK
+Content-Type: application/json
+
+{
+  "check": {
+    "problems": [
+      {
+        "code": "schema",
+        "at": "",
+        "message": "missing properties 'on', 'call'"
+      }
+    ]
+  }
+}

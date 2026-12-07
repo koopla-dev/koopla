@@ -21,6 +21,13 @@ import type {
   ReplayPlan,
   ReplayRequest,
   ReplayStarted,
+  RuleDraft,
+  RuleDraftRequest,
+  RuleDrafts,
+  RulePreview,
+  RuleRevision,
+  RuleRevisions,
+  RuleSample,
   RuleSet,
   RuleState,
   RuleStates,
@@ -63,6 +70,21 @@ export const queryKeys = {
   rules: ["rules"] satisfies [Topic],
   /** Each rule's pauses and pins: pauses, pins and applies publish rules. */
   ruleStates: ["rules", "state"] satisfies [Topic, string],
+  /** The revisions that changed one rule (ADR-0026 §6). */
+  ruleRevisions: (rule: string, limit: number) =>
+    ["rules", "revisions", rule, limit] as const,
+  /**
+   * A preview: the rule as shown or typed, what it runs against, and the
+   * versions of both apps, so a publish asks again (ADR-0026 §4).
+   */
+  rulePreview: (
+    definition: unknown,
+    against: PreviewAgainst,
+    onVersion: string | undefined,
+    callVersion: string | undefined,
+  ) =>
+    ["rules", "preview", definition, against, onVersion, callVersion] as const,
+  ruleDrafts: ["rule-drafts"] satisfies [Topic],
   tokens: ["tokens"] satisfies [Topic],
   pairingCode: (id: string) => ["pairing-codes", id] satisfies [Topic, string],
   /**
@@ -70,7 +92,8 @@ export const queryKeys = {
    * topic: activity messages keep the feed current, and a reconnect refetches
    * every query (ADR-0015 §11).
    */
-  eventsPage: (query: EventsQuery) => ["events", "page", query] as const,
+  eventsPage: (query: EventsQuery & { limit?: number }) =>
+    ["events", "page", query] as const,
   /** Keyed by the row's changes, so a newer row fetches the detail again. */
   eventDetail: (id: string, changes: number | undefined) =>
     ["events", "detail", id, changes ?? "unknown"] as const,
@@ -226,6 +249,76 @@ export const rulesQuery = queryOptions({
   queryFn: ({ signal }) => getJSON<RuleSet>("/api/v1/rules", signal),
 });
 
+/** The revisions that added, changed or removed a rule, newest first. */
+export const ruleRevisionsQuery = (rule: string, limit = 20) =>
+  queryOptions({
+    queryKey: queryKeys.ruleRevisions(rule, limit),
+    queryFn: ({ signal }): Promise<RuleRevision[]> =>
+      getJSON<RuleRevisions>(
+        `/api/v1/rules/revisions?rule=${segment(rule)}&limit=${String(limit)}`,
+        signal,
+      ).then((r) => r.revisions),
+  });
+
+/** Every draft, by rule id (ADR-0026 §2). */
+export const ruleDraftsQuery = queryOptions({
+  queryKey: queryKeys.ruleDrafts,
+  queryFn: ({ signal }): Promise<RuleDraft[]> =>
+    getJSON<RuleDrafts>("/api/v1/rule-drafts", signal).then((d) => d.drafts),
+});
+
+/** What a preview runs against: a recorded event, or a sample. */
+export type PreviewAgainst = { event: string } | { sample: RuleSample };
+
+/**
+ * The preview of a rule, saved or not (ADR-0026 §4). It is a query, so a
+ * newer key aborts the request in flight, and a rules invalidation, such as
+ * a pin, runs it again.
+ */
+export const rulePreviewQuery = (
+  definition: Record<string, unknown>,
+  against: PreviewAgainst,
+  versions: { on: string | undefined; call: string | undefined },
+) =>
+  queryOptions({
+    queryKey: queryKeys.rulePreview(
+      definition,
+      against,
+      versions.on,
+      versions.call,
+    ),
+    queryFn: ({ signal }) =>
+      postJSON<RulePreview>(
+        "/api/v1/rules/preview",
+        { rule: definition, ...against },
+        signal,
+      ),
+    gcTime: 30_000,
+  });
+
+/** Saves a draft; 409 draft_stale when its base is behind (ADR-0026 §2). */
+export function saveRuleDraft(
+  rule: string,
+  request: RuleDraftRequest,
+): Promise<RuleDraft> {
+  return putJSON<RuleDraft>(`/api/v1/rule-drafts/${segment(rule)}`, request);
+}
+
+/** Discards a draft; 404 draft_not_found when it is already gone. */
+export function discardRuleDraft(rule: string): Promise<void> {
+  return deleteResource(`/api/v1/rule-drafts/${segment(rule)}`);
+}
+
+/** Pauses a rule by hand (ADR-0022 §9). */
+export function pauseRule(rule: string): Promise<RuleState> {
+  return postJSON<RuleState>(`/api/v1/rules/${segment(rule)}/pause`, {});
+}
+
+/** Resumes a rule; 422 rule_incompatible when it still breaks. */
+export function resumeRule(rule: string): Promise<RuleState> {
+  return postJSON<RuleState>(`/api/v1/rules/${segment(rule)}/resume`, {});
+}
+
 /**
  * One revision of the rule set, 0 being the empty one. Kept for good: the
  * Events page compares a call's revision with the active one (spec §12.3).
@@ -269,6 +362,8 @@ export type EventRange = NonNullable<EventStatsQuery["range"]>;
 export interface EventsQuery {
   app?: string | undefined;
   rule?: string | undefined;
+  /** Events whose <app>.<event> is this one exactly (ADR-0026 §5). */
+  on?: string | undefined;
   /** The statuses to show; empty or unset shows every status. */
   status?: readonly EventStatus[] | undefined;
   q?: string | undefined;
@@ -283,6 +378,7 @@ export function eventsPath(
   const params = new URLSearchParams();
   if (query.app !== undefined) params.set("app", query.app);
   if (query.rule !== undefined) params.set("rule", query.rule);
+  if (query.on !== undefined) params.set("on", query.on);
   if (query.status !== undefined && query.status.length > 0)
     params.set("status", query.status.join(","));
   if (query.q !== undefined && query.q !== "") params.set("q", query.q);
@@ -297,8 +393,9 @@ export function fetchEventsPage(
   query: EventsQuery,
   before?: string,
   signal?: AbortSignal,
+  limit?: number,
 ): Promise<EventPage> {
-  return getJSON<EventPage>(eventsPath(query, before), signal);
+  return getJSON<EventPage>(eventsPath(query, before, limit), signal);
 }
 
 /**
@@ -310,6 +407,17 @@ export const eventsPageQuery = (query: EventsQuery) =>
     queryKey: queryKeys.eventsPage(query),
     queryFn: ({ signal }) => fetchEventsPage(query, undefined, signal),
     gcTime: 0,
+  });
+
+/**
+ * The newest events of one on, for the preview's picker (ADR-0026 §5). It
+ * is its own query: picking an event isn't the live feed, so it refetches
+ * only when asked.
+ */
+export const recentEventsQuery = (on: string, limit = 10) =>
+  queryOptions({
+    queryKey: queryKeys.eventsPage({ on, limit }),
+    queryFn: ({ signal }) => fetchEventsPage({ on }, undefined, signal, limit),
   });
 
 /** One event's payload, inputs and responses (ADR-0015 §5). */

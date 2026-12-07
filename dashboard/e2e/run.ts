@@ -9,12 +9,14 @@
 //   ONLY=events pnpm --filter @koopla/dashboard e2e
 //   ONLY=audit pnpm --filter @koopla/dashboard e2e
 //   ONLY=contracts pnpm --filter @koopla/dashboard e2e
+//   ONLY=rules pnpm --filter @koopla/dashboard e2e
 //
 // Events, the Overview event panels, the smoothness check and the Audit page
 // run on a fake hub (e2e/fake-hub.ts) that serves the dashboard's build;
 // ONLY=events and ONLY=audit run just those, with no hub binary.
 // ONLY=contracts runs the Contracts page on its own hub, seeded through the
-// API from e2e/contracts-fixtures.ts.
+// API from e2e/contracts-fixtures.ts. ONLY=rules runs the Rules page on the
+// real hub, whose preview and drafts it tests, and on a seeded board.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -37,11 +39,13 @@ import {
   type Page,
   type Route,
 } from "playwright-core";
+import { isDeepStrictEqual } from "node:util";
 import type {
   DeliveryDetail,
   DeliverySummary,
   RuleSet,
 } from "@koopla/spec/types";
+import { parse as parseYaml } from "yaml";
 import { FakeHub, noReplays } from "./fake-hub.ts";
 import {
   boardEvents,
@@ -58,6 +62,7 @@ import {
   type FixtureHub,
 } from "./fixtures.ts";
 import { LIMITS, smoothness, verdict } from "./smoothness.ts";
+import { FakeRules, noRules, rulesBoard } from "./rules-fixtures.ts";
 import {
   AFTER_RULES,
   BEFORE_RULES,
@@ -2546,6 +2551,10 @@ async function main() {
     await contractsOnly();
     return;
   }
+  if (only === "rules") {
+    await rulesOnly();
+    return;
+  }
   if (process.env["SKIP_BUILD"] === undefined) {
     const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
     if (build.status !== 0) throw new Error("make build failed");
@@ -2907,6 +2916,493 @@ async function fakeOnly(run: (browser: Browser) => Promise<number>) {
   note(`\naxe violations, smoothness failures and page errors: ${String(bad)}`);
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (bad > 0) process.exitCode = 1;
+}
+
+/**
+ * ONLY=rules: the Rules page on the real hub (BORG-412 spec §16), whose
+ * preview and drafts are the hub's own. invoicer and shop, invoice-on-order
+ * applied as from git, and one recorded order.paid. It checks the issue's
+ * "done when": a mapping edited in the dashboard previews correctly before
+ * it is saved, and the saved draft exports as YAML that parses back to it.
+ */
+async function rulesOnly() {
+  if (process.env["SKIP_BUILD"] === undefined) {
+    const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
+    if (build.status !== 0) throw new Error("make build failed");
+  }
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const fixture = (kind: string, name: string) =>
+    JSON.parse(
+      readFileSync(join(root, "spec/fixtures", kind, "valid", name), "utf8"),
+    ) as Record<string, unknown>;
+  const dir = mkdtempSync(join(tmpdir(), "koopla-e2e-"));
+  const hub = new Hub(await freePort(), join(dir, "hub.db"));
+  await hub.start();
+  const browser = await chromium.launch({ executablePath: findChrome() });
+  let bad = 0;
+  const expect = (ok: boolean, line: string) => {
+    if (!ok) bad++;
+    note(`  ${line}${ok ? "" : " ✗"}`);
+  };
+  try {
+    await hub.publish(fixture("manifests", "invoicer.json"));
+    const shop = await hub.pair(fixture("manifests", "shop.json"));
+    const applied = await hub.api("PUT", "/api/v1/rules", {
+      commit: "main@4f2a91c",
+      rules: [
+        {
+          source: "rules/invoice-on-order.yaml",
+          rule: fixture("rules", "invoice-on-order.json"),
+        },
+      ],
+    });
+    if (applied.status !== 200)
+      throw new Error(`apply: ${String(applied.status)}`);
+    const sent = await hub.api(
+      "POST",
+      "/api/v1/apps/shop/events",
+      fixture("events", "order-paid.json"),
+      shop.secret,
+    );
+    if (sent.status !== 202) throw new Error(`event: ${String(sent.status)}`);
+
+    for (const theme of themes) {
+      note(`\n## Rules, ${theme}`);
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: HEIGHT },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`${hub.base}/`);
+      await signIn(page, hub.token);
+      await page.getByRole("group", { name: /online/ }).waitFor();
+      const at = async (name: string) => {
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(400);
+        await shot(page, `${name}-${theme}`);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const rule = `${hub.base}/rules?rule=invoice-on-order`;
+      const mapping = page.getByRole("table", { name: "Mapping" });
+
+      note("\n### The board's state and the tabs");
+      await visit(page, rule);
+      await mapping.waitFor();
+      await at("rules");
+      await sideBySide(
+        context,
+        `rules-vs-artboard-${theme}`,
+        ["rules.png", join(root, "design/artboards/dashboard/rules.png")],
+        [`invoice-on-order, ${theme}`, join(out, `rules-${theme}.png`)],
+      );
+      for (const tab of ["yaml", "test", "history"]) {
+        await visit(page, `${rule}&tab=${tab}`);
+        await at(`rules-${tab}`);
+      }
+
+      note("\n### Done when: an edited mapping previews before it is saved");
+      await visit(page, rule);
+      await page.getByRole("button", { name: "Edit rule" }).click();
+      const billTo = page.getByRole("textbox", {
+        name: "Expression for billTo",
+      });
+      await billTo.fill("$.customer.emial");
+      const missing = mapping.getByText("source_not_found");
+      await missing.waitFor({ timeout: 5_000 });
+      expect(
+        (await missing.count()) === 1,
+        `billTo = $.customer.emial → "${(await mapping.locator("li").filter({ hasText: "source_not_found" }).first().innerText()).replace(/\s+/g, " ")}"`,
+      );
+      await at("rules-edit-problem");
+      await billTo.fill("$lowercase($.customer.email)");
+      await missing.waitFor({ state: "detached", timeout: 5_000 });
+      const sample = page.getByText("ana@example.com").first();
+      await sample.waitFor({ timeout: 5_000 });
+      expect(
+        (await mapping.getByText("source_not_found").count()) === 0,
+        `billTo = $lowercase($.customer.email) → no problem, SAMPLE "${await sample.innerText()}"`,
+      );
+      await at("rules-edit-sample");
+
+      note("\n### The saved draft and its YAML");
+      await page.getByRole("button", { name: "Save draft" }).click();
+      await page.getByRole("button", { name: "Edit draft" }).waitFor();
+      await at("rules-draft");
+      await visit(page, `${rule}&tab=yaml&version=draft`);
+      await page.getByRole("button", { name: "Copy YAML" }).click();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      const drafts = (await (
+        await hub.api("GET", "/api/v1/rule-drafts")
+      ).json()) as { drafts: { rule: string; definition: unknown }[] };
+      const draft = drafts.drafts.find((d) => d.rule === "invoice-on-order");
+      expect(
+        draft !== undefined &&
+          isDeepStrictEqual(parseYaml(copied), draft.definition),
+        `Copy YAML parses back to the hub's draft (${String(copied.split("\n").length)} lines)`,
+      );
+      await at("rules-yaml-draft");
+      await page.getByRole("button", { name: /^Deploy from git/ }).click();
+      await at("rules-deploy");
+      await page.keyboard.press("Escape");
+
+      note("\n### Other states");
+      await visit(page, `${hub.base}/rules?rule=no-such-rule`);
+      await at("rules-unknown");
+      await page.setViewportSize({ width: 760, height: HEIGHT });
+      await visit(page, rule);
+      await at("rules-760");
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+
+      expect(
+        errors.length === 0,
+        `page errors: ${errors.length === 0 ? "none" : errors.join("; ")}`,
+      );
+      note("\n### Overview's Rules panel with a paused rule");
+      const paused = await hub.api(
+        "POST",
+        "/api/v1/rules/invoice-on-order/pause",
+      );
+      if (paused.status !== 200)
+        throw new Error(`pause: ${String(paused.status)}`);
+      await visit(page, `${hub.base}/`);
+      await at("rules-overview-paused");
+      // The 2-app Overview is taller than the viewport: the whole page, and
+      // the Rules panel on its own.
+      await shot(page, `rules-overview-paused-full-${theme}`, "full");
+      await shotOf(
+        page.locator('section[aria-labelledby="rules-panel"]'),
+        `rules-overview-rules-panel-${theme}`,
+      );
+      await sideBySide(
+        context,
+        `rules-overview-vs-artboard-${theme}`,
+        ["overview.png", join(root, "design/artboards/dashboard/overview.png")],
+        [
+          `2 apps, ${theme}`,
+          join(out, `rules-overview-paused-full-${theme}.png`),
+        ],
+      );
+      await hub.api("POST", "/api/v1/rules/invoice-on-order/resume");
+
+      // The next theme starts from the deployed rule again.
+      await hub.api("DELETE", "/api/v1/rule-drafts/invoice-on-order");
+      await context.close();
+    }
+    bad += await rulesBoardPages(browser, hub);
+  } finally {
+    await browser.close();
+    await hub.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  note(`\naxe violations and failed checks: ${String(bad)}`);
+  writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
+  if (bad > 0) process.exitCode = 1;
+}
+
+/**
+ * What the seeded Rules board answers, swapped between steps: the fake, and
+ * requests left pending (loading) or failed (error).
+ */
+interface Served {
+  fake: FakeRules;
+  hang?: RegExp;
+  fail?: RegExp;
+}
+
+/** The Rules page's endpoints from a FakeRules; the real hub does the rest. */
+async function serveRules(context: BrowserContext, served: Served) {
+  await context.route(
+    /\/api\/v1\/(apps|traffic|tokens|rules|rule-drafts|events)(\/[^?]*)?(\?.*)?$/,
+    (route: Route) => {
+      const req = route.request();
+      const url = req.url();
+      // Left unanswered until the context closes: the loading state.
+      if (served.hang?.test(url) === true) return;
+      if (served.fail?.test(url) === true)
+        return route.fulfill(problem(500, "The hub hit an error."));
+      const answer = served.fake.answer(
+        req.method(),
+        url,
+        req.postData() === null ? null : req.postDataJSON(),
+      );
+      if (answer === undefined)
+        return route.fulfill(problem(404, "Not found."));
+      return answer.body === undefined
+        ? route.fulfill({ status: answer.status })
+        : route.fulfill({
+            status: answer.status,
+            contentType:
+              answer.status >= 400
+                ? "application/problem+json"
+                : "application/json",
+            body: JSON.stringify(answer.body),
+          });
+    },
+  );
+}
+
+/**
+ * The Rules page on the seeded board (rules-fixtures.ts), for spec §16's
+ * screenshots beside rules.png, axe on each, and the keyboard log.
+ */
+async function rulesBoardPages(browser: Browser, hub: Hub): Promise<number> {
+  let bad = 0;
+  const now = Date.now();
+  for (const theme of themes) {
+    note(`\n## Rules board, ${theme}`);
+    const served: Served = { fake: new FakeRules(rulesBoard(now), now) };
+    const context = await browser.newContext({
+      viewport: { width: WIDTH, height: HEIGHT },
+      colorScheme: theme,
+      reducedMotion: "reduce",
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    const signIn = await context.request.post(`${hub.base}/api/v1/session`, {
+      headers: { Authorization: `Bearer ${hub.token}` },
+    });
+    if (signIn.status() !== 204)
+      throw new Error(`sign in: ${String(signIn.status())}`);
+    await serveRules(context, served);
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const at = async (name: string) => {
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(400);
+      await shot(page, `${name}-${theme}`);
+      bad += await axe(page, `${name} ${theme}`);
+    };
+    const rule = (id: string) => `${hub.base}/rules?rule=${id}`;
+    const open = async (id: string) => {
+      await visit(page, rule(id));
+      await page.getByRole("heading", { level: 2, name: id }).waitFor();
+    };
+
+    note("\n### The board's state");
+    await open("invoice-on-order");
+    await page.getByRole("table", { name: "Mapping" }).waitFor();
+    await at("board-rules");
+    await sideBySide(
+      context,
+      `board-rules-vs-artboard-${theme}`,
+      ["rules.png", join(root, "design/artboards/dashboard/rules.png")],
+      [`seeded board, ${theme}`, join(out, `board-rules-${theme}.png`)],
+    );
+
+    note("\n### Pauses and pins");
+    await open("invoice-to-budget");
+    await page.getByRole("button", { name: "Pin to v3.0.2…" }).click();
+    const pin = page.getByRole("button", {
+      name: "Pin to v3.0.2",
+      exact: true,
+    });
+    await pin.scrollIntoViewIfNeeded();
+    await at("board-contract-pause-pin-picker");
+    await open("start-onboarding");
+    await at("board-manual-pause");
+    await open("receipt-on-paid");
+    await at("board-pinned");
+
+    note("\n### Drafts");
+    await open("notify-customer");
+    await at("board-stale-draft");
+    await open("invoice-on-order");
+    await page.getByRole("button", { name: "Edit rule" }).click();
+    await page
+      .getByRole("textbox", { name: "Expression for amount" })
+      .fill("$.amount");
+    await page.waitForTimeout(500);
+    const active = served.fake.fixture.hub.rules.rules.find(
+      (r) => r.rule === "invoice-on-order",
+    );
+    served.fake.saveAnswers.push({
+      status: 409,
+      body: {
+        type: "https://koopla.dev/docs/errors/draft_stale",
+        title: "The rule changed since you started",
+        status: 409,
+        detail: "The rule was deployed from git since you started editing.",
+        code: "draft_stale",
+        digest: active?.digest ?? null,
+      },
+    });
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await page.getByRole("button", { name: "Keep my version" }).waitFor();
+    await at("board-draft-stale-conflict");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.waitFor();
+    await at("board-discard-dialog");
+    await dialog.getByRole("button", { name: /^Discard/ }).click();
+
+    note("\n### A new rule");
+    await visit(page, `${hub.base}/rules?new=1`);
+    await page.getByRole("heading", { level: 2, name: "New rule" }).waitFor();
+    await at("board-new-rule");
+    const call = page.getByRole("combobox", { name: "Then call this action" });
+    await call.fill("invoicer.create_invoice");
+    await page
+      .getByRole("option", { name: /^invoicer\.create_invoice/ })
+      .first()
+      .click();
+    await at("board-new-rule-action");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    const discard = page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^Discard/ });
+    if (await discard.isVisible()) await discard.click();
+
+    note("\n### The event picker and the sample fallback");
+    await open("invoice-on-order");
+    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("listbox").last().waitFor();
+    await at("board-event-picker");
+    await page.keyboard.press("Escape");
+    await open("reorder-from-supplier");
+    await at("board-sample-fallback");
+
+    note("\n### Deploy from git");
+    await open("invoice-on-order");
+    await page.getByRole("button", { name: /^Deploy from git/ }).click();
+    await at("board-deploy-drafts");
+    await page.keyboard.press("Escape");
+    served.fake.fixture.drafts = [];
+    await open("invoice-on-order");
+    await page.getByRole("button", { name: /^Deploy from git/ }).click();
+    await at("board-deploy-no-drafts");
+    await page.keyboard.press("Escape");
+
+    note("\n### Other states");
+    await open(LONG_ID);
+    await at("board-long-id");
+    await visit(page, rule("no-such-rule"));
+    await at("board-unknown-rule");
+    await page.setViewportSize({ width: 760, height: HEIGHT });
+    await open("invoice-on-order");
+    await at("board-760");
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    const board = served.fake;
+    served.fake = new FakeRules(noRules(now), now);
+    await visit(page, `${hub.base}/rules`);
+    await at("board-empty-hub");
+    served.fake = board;
+    served.hang = /\/api\/v1\/rules(\?|$)/;
+    await page.goto(`${hub.base}/rules`);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await page.waitForTimeout(1_200);
+    await at("board-loading");
+    delete served.hang;
+    served.fail = /\/api\/v1\/rules(\?|$)/;
+    await page.goto(`${hub.base}/rules`);
+    await page
+      .getByText(/Couldn't/)
+      .first()
+      .waitFor({ timeout: 10_000 });
+    await at("board-error");
+    delete served.fail;
+
+    note("\n### Overview and Rule lanes with a paused rule");
+    await visit(page, `${hub.base}/`);
+    await at("board-overview-paused");
+    await sideBySide(
+      context,
+      `board-overview-vs-artboard-${theme}`,
+      [
+        "overview-56-apps.png",
+        join(root, "design/artboards/dashboard/overview-56-apps.png"),
+      ],
+      [`60 apps, ${theme}`, join(out, `board-overview-paused-${theme}.png`)],
+    );
+    await visit(page, `${hub.base}/apps?view=lanes`);
+    await at("board-rule-lanes-paused");
+    await sideBySide(
+      context,
+      `board-rule-lanes-vs-artboard-${theme}`,
+      [
+        "apps-rule-lanes.png",
+        join(root, "design/artboards/dashboard/apps-rule-lanes.png"),
+      ],
+      [`60 apps, ${theme}`, join(out, `board-rule-lanes-paused-${theme}.png`)],
+    );
+
+    if (theme === "dark") bad += await rulesKeyboard(page, hub);
+    if (errors.length > 0) {
+      bad += errors.length;
+      note(`  page errors: ${errors.join("; ")} ✗`);
+    }
+    await context.close();
+  }
+  return bad;
+}
+
+/**
+ * Spec §16's keyboard log on the seeded board: keys only, from the search
+ * box, with focus after each key. Returns 1 if a step never reached its
+ * control.
+ */
+async function rulesKeyboard(page: Page, hub: Hub): Promise<number> {
+  note("\n### Keyboard log (dark)");
+  let missed = 0;
+  const key = async (k: string, why = "") => {
+    await page.keyboard.press(k);
+    await page.waitForTimeout(150);
+    note(`  ${k}${why === "" ? "" : ` (${why})`} → ${await focused(page)}`);
+  };
+  /** Tab until focus matches, at most 40 times; each Tab is logged. */
+  const tabTo = async (target: RegExp, back = false) => {
+    for (let i = 0; i < 40; i++) {
+      await key(back ? "Shift+Tab" : "Tab");
+      if (target.test(await focused(page))) return;
+    }
+    missed = 1;
+    note(`  never reached ${String(target)} ✗`);
+  };
+  await visit(page, `${hub.base}/rules?rule=invoice-on-order`);
+  await page.getByRole("searchbox", { name: "Filter rules" }).focus();
+  note(`  start → ${await focused(page)}`);
+  await page.keyboard.type("invoice");
+  note(`  type "invoice" → ${await focused(page)}`);
+  await tabTo(/^button "All"/);
+  await key("Tab", "the next chip");
+  await tabTo(/^option /);
+  await key("ArrowDown");
+  await key("ArrowUp");
+  await tabTo(/^button "Edit rule"/);
+  await key("Enter");
+  await tabTo(/^textbox "Expression for amount"/);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("$.amount");
+  note(`  type "$.amount" → ${await focused(page)}`);
+  await tabTo(/^button "\+ Add field"/);
+  await key("Enter");
+  await tabTo(/^button "Remove field row 4"/);
+  await key("Enter");
+  await tabTo(/^textbox "Expression for billTo"/, true);
+  await key("ControlOrMeta+s", "save");
+  await page.getByRole("button", { name: "Export" }).waitFor();
+  await tabTo(/^button "Export"/, true);
+  await key("Enter");
+  await tabTo(/^button "Copy YAML"/);
+  await key("Enter");
+  await tabTo(/^button "Pause rule"/, true);
+  await key("Enter");
+  await page.getByRole("searchbox", { name: "Filter rules" }).focus();
+  note(`  (focus moved to the search box) → ${await focused(page)}`);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("budget");
+  note(`  type "budget" → ${await focused(page)}`);
+  await tabTo(/^option "invoice-to-budget/);
+  await key("Enter");
+  await tabTo(/^button "Pin to v3\.0\.2…"/);
+  await key("Enter");
+  await tabTo(/^button "Pin to v3\.0\.2"/);
+  await key("Enter");
+  return missed;
 }
 
 await main();

@@ -1,0 +1,25 @@
+200 OK
+Content-Type: application/json
+
+{
+  "drafts": [
+    {
+      "rule": "invoice-on-order",
+      "source": "rules/invoice-on-order.yaml",
+      "base": "sha256:132d013c44b605fd0b992377296eba7f2cbbe452a9803b7a6dede543bd5de9bb",
+      "digest": "sha256:06b23ebe28257dbdf32d32f3b1a2760fc0dee80e3aef37597c7e4abbfafeeb3d",
+      "definition": {
+        "rule": "invoice-on-order",
+        "on": "shop.order.paid",
+        "call": "invoicer.create_invoice",
+        "map": {
+          "billTo": "$.customer.emial",
+          "amount": "$.total",
+          "currency": "$.currency"
+        }
+      },
+      "savedAt": "2026-12-06T15:23:15.091Z",
+      "stale": false
+    }
+  ]
+}

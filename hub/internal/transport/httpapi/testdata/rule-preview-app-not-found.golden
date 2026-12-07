@@ -1,0 +1,15 @@
+200 OK
+Content-Type: application/json
+
+{
+  "check": {
+    "change": "added",
+    "problems": [
+      {
+        "code": "app_not_found",
+        "at": "/call",
+        "message": "the hub has no app \"ledger\""
+      }
+    ]
+  }
+}
