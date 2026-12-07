@@ -92,7 +92,7 @@ export function Entry({
               onClick={() => {
                 onKind(entry.kind);
               }}
-              className={`focus-ring inline-flex min-h-24 items-center rounded-5 border px-7 font-mono text-11 ${danger ? "border-status-danger/55 text-status-danger hover:border-status-danger" : "border-border-tag text-text-muted hover:border-border-hover"}`}
+              className={`focus-ring inline-flex items-center rounded-5 border px-7 font-mono text-11 ${danger ? "border-status-danger/55 text-status-danger hover:border-status-danger" : "border-border-tag text-text-muted hover:border-border-hover"}`}
             >
               {entry.kind}
             </button>
@@ -102,7 +102,7 @@ export function Entry({
               aria-controls={ids.details}
               aria-describedby={ids.sentence}
               onClick={onToggle}
-              className="focus-ring min-h-24 rounded-4 text-12 text-text-muted hover:text-text-primary"
+              className="focus-ring rounded-4 text-12 text-text-muted hover:text-text-primary"
             >
               {open ? "Hide details" : "Details"}
             </button>

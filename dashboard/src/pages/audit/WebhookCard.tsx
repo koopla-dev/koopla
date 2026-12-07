@@ -238,7 +238,7 @@ export function WebhookCard() {
         >
           <span
             aria-hidden="true"
-            className={`switch-ease absolute top-3 left-3 size-16 rounded-circle ${loaded && on ? "translate-x-16 bg-bg-canvas" : "bg-text-subtle"}`}
+            className={`switch-ease absolute top-3 left-3 size-16 rounded-circle ${loaded && on ? "translate-x-16 bg-text-on-accent" : "bg-text-subtle"}`}
           />
         </button>
       </div>
