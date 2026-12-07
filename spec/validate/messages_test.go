@@ -27,10 +27,11 @@ import (
 
 var update = flag.Bool("update", false, "rewrite spec/testdata/plain-messages.json from the Go checker")
 
-// golden lists, for every invalid manifest fixture, the problems that carry a
-// plain message: a pattern's, a length limit's, or several of them joined by
-// "; ". The TypeScript checker's test/messages.test.ts reads the same file,
-// so the build fails when the two checkers disagree.
+// golden lists, for every invalid manifest and payload fixture, the problems
+// that carry a plain message: a pattern's, a length limit's, or several of
+// them joined by "; ". Its keys are the fixtures' paths in spec/fixtures. The
+// TypeScript checker's test/messages.test.ts reads the same file, so the
+// build fails when the two checkers disagree.
 const golden = "../testdata/plain-messages.json"
 
 // isPlain reports whether every part of a message is a plain one from table.
@@ -144,9 +145,44 @@ func invalidManifest(t *testing.T, name string) invalidCase {
 func invalidManifests(t *testing.T) []string {
 	t.Helper()
 
-	entries, err := fs.ReadDir(spec.Fixtures, "manifests/invalid")
+	return fixtureNames(t, "manifests/invalid")
+}
+
+// payloadProblems checks the value of the payloads/invalid fixture name
+// against its manifest's schema.
+func payloadProblems(t *testing.T, name string) error {
+	t.Helper()
+
+	raw, err := fs.ReadFile(spec.Fixtures, path.Join("payloads/invalid", name))
 	if err != nil {
-		t.Fatalf("read manifests/invalid: %v", err)
+		t.Fatalf("read %s: %v", name, err)
+	}
+	var c struct {
+		Manifest string          `json:"manifest"`
+		Schema   string          `json:"schema"`
+		Value    json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(raw, &c); err != nil {
+		t.Fatalf("decode %s: %v", name, err)
+	}
+	doc, err := fs.ReadFile(spec.Fixtures, c.Manifest)
+	if err != nil {
+		t.Fatalf("read %s: %v", c.Manifest, err)
+	}
+	m, err := validate.Manifest(doc)
+	if err != nil {
+		t.Fatalf("Manifest(%s): %v", c.Manifest, err)
+	}
+	return m.Check(c.Schema, c.Value)
+}
+
+// fixtureNames lists the *.json files in dir, a folder of spec/fixtures.
+func fixtureNames(t *testing.T, dir string) []string {
+	t.Helper()
+
+	entries, err := fs.ReadDir(spec.Fixtures, dir)
+	if err != nil {
+		t.Fatalf("read %s: %v", dir, err)
 	}
 	var names []string
 	for _, e := range entries {
@@ -307,26 +343,32 @@ type plainProblem struct {
 }
 
 // TestPlainMessagesMatchTypeScript compares the Go checker's plain-message
-// problems on every invalid manifest fixture with the golden file that the
-// TypeScript test also compares with. Run with -update after changing a
-// fixture or a message, and commit the result: the TypeScript test then
+// problems on every invalid manifest and payload fixture with the golden file
+// that the TypeScript test also compares with. Run with -update after changing
+// a fixture or a message, and commit the result: the TypeScript test then
 // checks that its checker agrees.
 func TestPlainMessagesMatchTypeScript(t *testing.T) {
 	t.Parallel()
 
 	messages := table(t)
 	got := map[string][]plainProblem{}
-	for _, name := range invalidManifests(t) {
-		_, err := validate.Manifest(invalidManifest(t, name).Document)
+	add := func(fixture string, err error) {
 		var invalid *validate.InvalidError
 		if !errors.As(err, &invalid) {
-			continue
+			return
 		}
 		for _, p := range invalid.Problems {
 			if p.Code == validate.CodePatternNotPortable || isPlain(messages, p.Message) {
-				got[name] = append(got[name], plainProblem{At: p.At, Message: p.Message})
+				got[fixture] = append(got[fixture], plainProblem{At: p.At, Message: p.Message})
 			}
 		}
+	}
+	for _, name := range invalidManifests(t) {
+		_, err := validate.Manifest(invalidManifest(t, name).Document)
+		add(path.Join("manifests/invalid", name), err)
+	}
+	for _, name := range fixtureNames(t, "payloads/invalid") {
+		add(path.Join("payloads/invalid", name), payloadProblems(t, name))
 	}
 
 	if *update {
@@ -406,7 +448,7 @@ func TestPatternFallback(t *testing.T) {
 			t.Fatalf("Manifest: %v", err)
 		}
 		got := problems(t, m.Check(validate.ActionInput("submit"), []byte(`{"ok": 1, "refund": 2}`)))
-		want := []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "invalid propertyName 'refund'"}}
+		want := []validate.Problem{{Code: validate.CodeSchema, At: "/refund", Message: "invalid propertyName 'refund'"}}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("problems (-want +got):\n%s", diff)
 		}
@@ -484,7 +526,6 @@ func TestNameLengthMessages(t *testing.T) {
 	})
 
 	// TypeScript says the limit for a name in an app's own schema too.
-	// TODO(BORG-435): the problem is at "/abcd" once #276 is fixed upstream.
 	t.Run("a name in an app's own schema", func(t *testing.T) {
 		t.Parallel()
 
@@ -493,7 +534,7 @@ func TestNameLengthMessages(t *testing.T) {
 			t.Fatalf("Manifest: %v", err)
 		}
 		got := problems(t, m.Check(validate.ActionInput("submit"), []byte(`{"abcd": 1}`)))
-		want := []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "must be at most 3 characters"}}
+		want := []validate.Problem{{Code: validate.CodeSchema, At: "/abcd", Message: "must be at most 3 characters"}}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("problems (-want +got):\n%s", diff)
 		}

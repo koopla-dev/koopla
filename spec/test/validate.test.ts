@@ -65,7 +65,8 @@ describe("checkManifest", () => {
   });
 
   it("reports a propertyNames failure in an app's schema at the member", () => {
-    // Go reports it at the root until BORG-435.
+    // Go reports it at the same place
+    // (TestPropertyNamesInAnAppSchemaAreReportedAtTheMember).
     const manifest = checked(
       withInput({ type: "object", propertyNames: { pattern: "^[a-z]+$" } }),
     );

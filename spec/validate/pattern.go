@@ -108,10 +108,13 @@ type portableRegexp struct {
 
 func (r portableRegexp) String() string { return r.source }
 
-// newCompiler returns a compiler that reads patterns with compilePattern.
+// newCompiler returns a compiler that reads patterns with compilePattern and
+// reports a name that breaks propertyNames where it is (namesVocabulary).
 func newCompiler() *jsonschema.Compiler {
 	c := jsonschema.NewCompiler()
 	c.UseRegexpEngine(compilePattern)
+	c.RegisterVocabulary(namesVocabulary)
+	c.AssertVocabs()
 	return c
 }
 
