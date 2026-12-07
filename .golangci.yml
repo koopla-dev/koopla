@@ -88,6 +88,20 @@ linters:
           deny:
             - pkg: github.com/recolabs/gnata
               desc: compile and apply maps with github.com/koopla-dev/koopla/spec/mapping (ADR-0010 §1)
+        # Only the hub's MCP adapter uses the MCP SDK; spec/mcptools reads
+        # tools, not the protocol (ADR-0025 §1). Tests that run a real MCP
+        # server against the hub may use it too: the conformance suite and
+        # koopla-hub's own tests (ADR-0025 §9).
+        mcp-sdk:
+          files:
+            - $all
+            - "!**/hub/internal/transport/mcp/**"
+            - "!**/hub/internal/conformance/**"
+            - "!**/hub/cmd/koopla-hub/*_test.go"
+          list-mode: lax
+          deny:
+            - pkg: github.com/modelcontextprotocol/go-sdk
+              desc: only hub/internal/transport/mcp speaks MCP; translate tools with github.com/koopla-dev/koopla/spec/mcptools (ADR-0025 §1)
         # Only the SQLite store adapter uses the SQLite driver (ADR-0005 §1).
         sqlite-driver:
           files:
@@ -121,7 +135,8 @@ linters:
         # (ADR-0009 §1). The transport rule above lets their tests use the
         # store; this one holds in tests as well.
         # transport/egress is shared by the transports that reach out
-        # (jsonrpc, webhook), so it is the one they may import (ADR-0019 §8).
+        # (jsonrpc, webhook, mcp), so it is the one they may import
+        # (ADR-0019 §8, ADR-0025 §2).
         transport-jsonrpc:
           files:
             - "**/hub/internal/transport/jsonrpc/**"
@@ -131,6 +146,8 @@ linters:
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/webhook
               desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/mcp
+              desc: adapters never import each other
         transport-httpapi:
           files:
             - "**/hub/internal/transport/httpapi/**"
@@ -139,6 +156,8 @@ linters:
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/webhook
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/mcp
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/egress
               desc: the API serves; only the transports that reach out use egress (ADR-0019 §8)
@@ -151,6 +170,21 @@ linters:
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/httpapi
               desc: adapters never import each other; the webhook encodes AuditEntry itself (ADR-0019 §8)
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/mcp
+              desc: adapters never import each other
+        transport-mcp:
+          files:
+            - "**/hub/internal/transport/mcp/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/httpapi
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/webhook
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/spec/mcptools
+              desc: reach mcptools through domain's MCP aliases, which core uses too (ADR-0025 §1)
         transport-egress:
           files:
             - "**/hub/internal/transport/egress/**"
@@ -161,6 +195,8 @@ linters:
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/httpapi
               desc: egress imports no other transport (ADR-0019 §8)
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/webhook
+              desc: egress imports no other transport (ADR-0019 §8)
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/mcp
               desc: egress imports no other transport (ADR-0019 §8)
             - pkg: github.com/koopla-dev/koopla/hub/internal/core
               desc: egress implements no port; it imports only domain (ADR-0019 §8)
