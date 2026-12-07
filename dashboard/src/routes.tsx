@@ -12,6 +12,7 @@ import { appsSearch } from "./pages/apps/search.js";
 import { AuditPage } from "./pages/audit/AuditPage.js";
 import { auditSearch } from "./pages/audit/search.js";
 import { ContractsPage } from "./pages/contracts/ContractsPage.js";
+import { contractsSearch } from "./pages/contracts/search.js";
 import { EventsPage } from "./pages/events/EventsPage.js";
 import { eventsSearch } from "./pages/events/search.js";
 import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
@@ -32,7 +33,12 @@ export const PAGES = [
   { to: "/apps", label: "Apps", icon: "apps", count: "apps" },
   { to: "/rules", label: "Rules", icon: "rules" },
   { to: "/events", label: "Events", icon: "events" },
-  { to: "/contracts", label: "Contracts", icon: "contracts" },
+  {
+    to: "/contracts",
+    label: "Contracts",
+    icon: "contracts",
+    count: "contracts",
+  },
   { to: "/audit", label: "Audit log", icon: "audit" },
   { to: "/settings", label: "Settings", icon: "settings" },
 ] as const satisfies readonly ShellPage[];
@@ -90,6 +96,31 @@ const eventsRoute = createRoute({
   validateSearch: eventsSearch,
 });
 
+/** Contracts: the first app in the list's order, or the one named (ADR-0023 §9). */
+const contractsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/contracts",
+  component: ContractsPage,
+  validateSearch: contractsSearch,
+});
+
+const contractRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/contracts/$app",
+  component: ContractsPage,
+  validateSearch: contractsSearch,
+});
+
+/**
+ * One rule on the Rules page, which BORG-412 builds: the Contracts page
+ * links each rule here (ADR-0023 §9).
+ */
+const ruleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/rules/$id",
+  component: RulesPage,
+});
+
 const auditRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/audit",
@@ -123,8 +154,10 @@ const routeTree = rootRoute.addChildren([
   appsRoute,
   appRoute,
   page("/rules", RulesPage),
+  ruleRoute,
   eventsRoute,
-  page("/contracts", ContractsPage),
+  contractsRoute,
+  contractRoute,
   auditRoute,
   settingsRoute.addChildren([settingsIndexRoute, pairingRoute]),
 ]);

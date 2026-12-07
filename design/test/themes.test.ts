@@ -89,9 +89,71 @@ const PAIRS: { fg: string; on: string[]; min: number; use: string }[] = [
     fg: "border.field",
     on: ["bg.canvas", "bg.surface", "bg.raised"],
     min: NON_TEXT,
-    use: "field boundary",
+    use: "field boundary, and Contracts' version dots",
+  },
+  {
+    fg: "text.secondary",
+    on: ["bg.hover"],
+    min: TEXT,
+    use: "a neutral diff line (dashboard-contracts.md §11)",
+  },
+  {
+    fg: "bg.surface",
+    on: ["text.primary"],
+    min: TEXT,
+    use: "Contracts' pinned button: text.on-accent there is 1:1 in light (dashboard-contracts.md §7.1)",
   },
 ];
+
+/**
+ * Pairs on a tint: a colour at an opacity token over a background, as the
+ * Contracts page draws its marks and diff lines (dashboard-contracts.md
+ * §11).
+ */
+const TINTED: {
+  fg: string;
+  tint: string;
+  opacity: string;
+  over: string;
+  min: number;
+  use: string;
+}[] = [
+  ...["status.warning"].map((fg) => ({
+    fg,
+    tint: "status.warning",
+    opacity: "26",
+    over: "bg.surface",
+    min: TEXT,
+    use: "the breaking mark",
+  })),
+  ...["text.primary", "status.danger"].map((fg) => ({
+    fg,
+    tint: "status.danger",
+    opacity: "14",
+    over: "bg.surface",
+    min: TEXT,
+    use: "a breaking diff line",
+  })),
+  ...["text.primary", "accent.fg"].map((fg) => ({
+    fg,
+    tint: "accent.default",
+    opacity: "12",
+    over: "bg.surface",
+    min: TEXT,
+    use: "a safe diff line",
+  })),
+];
+
+/** A colour at alpha over an opaque background, as #RRGGBB. */
+export function over(fg: string, alpha: number, bg: string): string {
+  const rgb = (hex: string) =>
+    [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [f, b] = [rgb(fg), rgb(bg)];
+  return `#${f
+    .map((c, i) => Math.round(alpha * c + (1 - alpha) * (b[i] ?? 0)))
+    .map((c) => c.toString(16).padStart(2, "0"))
+    .join("")}`;
+}
 
 const themes: Theme[] = ["dark", "light"];
 
@@ -143,6 +205,22 @@ describe.each(themes)("contrast in the %s theme", (name) => {
       });
     }
   }
+
+  for (const pair of TINTED) {
+    it(`${pair.fg} on ${pair.tint} at opacity.${pair.opacity} over ${pair.over} (${pair.use}) is at least ${String(pair.min)}:1`, () => {
+      const alpha = Number(values.get(`opacity.${pair.opacity}`));
+      const bg = over(colour(pair.tint), alpha, colour(pair.over));
+      expect(contrast(colour(pair.fg), bg)).toBeGreaterThanOrEqual(pair.min);
+    });
+  }
+});
+
+describe("over()", () => {
+  it("blends a colour over another", () => {
+    expect(over("#FFFFFF", 0, "#000000")).toBe("#000000");
+    expect(over("#FFFFFF", 1, "#000000")).toBe("#ffffff");
+    expect(over("#FF0000", 0.5, "#000000")).toBe("#800000");
+  });
 });
 
 describe("contrast()", () => {

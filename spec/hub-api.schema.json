@@ -1936,6 +1936,53 @@
         }
       }
     },
+    "ContractComparison": {
+      "description": "GET /api/v1/apps/{app}/compare: two stored versions of an app compared with the active rules that use it now. Pins and pauses don't change it (ADR-0023 §2).",
+      "type": "object",
+      "required": ["app", "from", "to", "revision", "report"],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "from": {
+          "description": "The version compared from: the report's before.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The version compared to: the report's after.",
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision of the active rule set whose rules were compared; 0 when none was applied.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "report": {
+          "$ref": "#/$defs/CompatReport"
+        }
+      }
+    },
+    "ContractComparisonQuery": {
+      "description": "The query of GET /api/v1/apps/{app}/compare, as a JSON object with one member per parameter. Both versions are required; a parameter given twice is an array, which breaks the schema.",
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "A stored version of the app, compared from.",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+        },
+        "to": {
+          "description": "A stored version of the app, compared to.",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+        }
+      }
+    },
     "RulePause": {
       "description": "One reason a rule is paused (ADR-0022 §2). A rule has at most one contract pause per app it uses, and one manual pause.",
       "type": "object",

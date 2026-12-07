@@ -63,10 +63,7 @@ export function appHealth(
   now: number,
 ): Health {
   const pairedAgo = now - Date.parse(app.firstSeenAt);
-  const contract =
-    app.contract !== undefined && app.contract.paused.length > 0
-      ? app.contract
-      : undefined;
+  const contract = pausesRules(app) ? app.contract : undefined;
   const base = {
     failingCalls: traffic?.failingCalls ?? 0,
     lastFailure: traffic?.lastFailure ?? null,
@@ -93,6 +90,17 @@ export function appHealth(
       offlineFor: now - Date.parse(app.presence.lastSeenAt),
     }),
   };
+}
+
+/**
+ * Whether the app's current version pauses rules: the health state
+ * contract, the Contracts page's status paused and its nav badge, so the
+ * three always agree (ADR-0022 §10, ADR-0023 §4).
+ */
+export function pausesRules(
+  app: App,
+): app is App & { contract: PausingContract } {
+  return app.contract !== undefined && app.contract.paused.length > 0;
 }
 
 /** How many rules the app's contract pauses: 0 unless the state is contract. */
@@ -201,9 +209,9 @@ export const contractWords = {
     `${app} contract v${c.version} is breaking`,
   /** "2 rules paused" */
   paused: (c: PausingContract) => `${plural(c.paused.length, "rule")} paused`,
-  /** "Review the 4 changes in the Audit log →", until Contracts exists. */
+  /** "Review the 4 changes in Contracts →" (Dashboard.dc.html). */
   review: (c: PausingContract) =>
-    `Review ${c.breaking === 1 ? "the change" : `the ${count(c.breaking)} changes`} in the Audit log →`,
+    `Review ${c.breaking === 1 ? "the change" : `the ${count(c.breaking)} changes`} in Contracts →`,
 } as const;
 
 /** The failing outcome as the connections table writes it (spec §3). */

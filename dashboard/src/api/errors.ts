@@ -24,3 +24,10 @@ export class NetworkError extends Error {
     super("The hub could not be reached.", { cause });
   }
 }
+
+/** A failed request's words: the problem's title, or the error's message. */
+export function problemTitle(error: Error): string {
+  return error instanceof ApiError
+    ? (error.problem?.title ?? error.message)
+    : error.message;
+}

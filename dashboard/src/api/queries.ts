@@ -6,6 +6,7 @@ import type {
   AuditStats,
   AuditWebhook,
   AuditWebhookRequest,
+  ContractComparison,
   CreatedToken,
   EventDetail,
   EventPage,
@@ -13,12 +14,16 @@ import type {
   EventStatsQuery,
   EventStatus,
   ManifestDetail,
+  ManifestList,
+  ManifestSummary,
   PairingCode,
   Replay,
   ReplayPlan,
   ReplayRequest,
   ReplayStarted,
   RuleSet,
+  RuleState,
+  RuleStates,
   Token,
   TokenList,
   TokenRequest,
@@ -30,7 +35,13 @@ import {
   QueryClient,
   queryOptions,
 } from "@tanstack/react-query";
-import { deleteResource, getJSON, postJSON, putJSON } from "./client.js";
+import {
+  deleteJSON,
+  deleteResource,
+  getJSON,
+  postJSON,
+  putJSON,
+} from "./client.js";
 import { ApiError } from "./errors.js";
 
 /**
@@ -39,10 +50,19 @@ import { ApiError } from "./errors.js";
  */
 export const queryKeys = {
   apps: ["apps"] satisfies [Topic],
+  manifests: (app: string) => ["apps", app, "manifests"] as const,
   manifest: (app: string, version: string) =>
     ["apps", app, "manifests", version] as const,
+  /**
+   * Two versions compared with the rules of one revision of the active set:
+   * an apply changes the key, a publish refetches it under apps (ADR-0023 §3).
+   */
+  comparison: (app: string, from: string, to: string, revision: number) =>
+    ["apps", app, "compare", from, to, revision] as const,
   traffic: ["traffic"] satisfies [Topic],
   rules: ["rules"] satisfies [Topic],
+  /** Each rule's pauses and pins: pauses, pins and applies publish rules. */
+  ruleStates: ["rules", "state"] satisfies [Topic, string],
   tokens: ["tokens"] satisfies [Topic],
   pairingCode: (id: string) => ["pairing-codes", id] satisfies [Topic, string],
   /**
@@ -134,6 +154,65 @@ export const manifestQuery = (app: string, version: string) =>
         signal,
       ),
   });
+
+/** Every stored version of an app, highest precedence first (ADR-0023 §5). */
+export const manifestsQuery = (app: string) =>
+  queryOptions({
+    queryKey: queryKeys.manifests(app),
+    queryFn: ({ signal }): Promise<ManifestSummary[]> =>
+      getJSON<ManifestList>(
+        `/api/v1/apps/${segment(app)}/manifests`,
+        signal,
+      ).then((list) => list.manifests),
+  });
+
+/**
+ * Two stored versions of an app compared with the active rules that use it
+ * (ADR-0023 §2). revision is the active set's, so an apply asks again.
+ */
+export const comparisonQuery = (
+  app: string,
+  from: string,
+  to: string,
+  revision: number,
+) =>
+  queryOptions({
+    queryKey: queryKeys.comparison(app, from, to, revision),
+    queryFn: ({ signal }) =>
+      getJSON<ContractComparison>(
+        `/api/v1/apps/${segment(app)}/compare?${new URLSearchParams({ from, to }).toString()}`,
+        signal,
+      ),
+  });
+
+/** Every active rule: running or paused, why, and its pins (ADR-0022 §9). */
+export const ruleStatesQuery = queryOptions({
+  queryKey: queryKeys.ruleStates,
+  queryFn: ({ signal }): Promise<RuleState[]> =>
+    getJSON<RuleStates>("/api/v1/rules/state", signal).then((s) => s.rules),
+});
+
+/** Holds a rule to a stored version of one app it uses (ADR-0022 §5). */
+export function pinRule(
+  rule: string,
+  app: string,
+  version: string,
+): Promise<RuleState> {
+  return putJSON<RuleState>(
+    `/api/v1/rules/${segment(rule)}/pins/${segment(app)}`,
+    { version },
+  );
+}
+
+/**
+ * Ends a rule's pin at an app and answers the rule's state: it can pause
+ * again (ADR-0022 §5).
+ */
+export function unpinRule(rule: string, app: string): Promise<RuleState> {
+  return deleteJSON<RuleState>(
+    `/api/v1/rules/${segment(rule)}/pins/${segment(app)}`,
+  );
+}
 
 /** Every app's calls and the hub's totals, from the call log (ADR-0012 §1). */
 export const trafficQuery = queryOptions({

@@ -121,6 +121,25 @@
   --size-status-dot: 6px; /* spec §6: the webhook status dot */
   --width-skeleton-long: 60%; /* spec §8: a skeleton entry's first text bar */
   --width-skeleton-short: 20%; /* spec §8: its second */
+
+  /* Contracts (Contracts.dc.html; BORG-413 contracts spec). */
+  --grid-template-columns-contracts: 300px minmax(0, 1fr); /* Contracts.dc.html .cols; spec §2 */
+  --max-height-contracts-list: calc(
+    100dvh - 44px
+  ); /* spec §2: the sticky list, main's padding above and below */
+  --size-contract-mark: 22px; /* Contracts.dc.html list marks; spec §1 */
+  --size-version-dot: 14px; /* Contracts.dc.html version dots; spec §3.2 */
+  --height-version-track: 2px; /* Contracts.dc.html version track */
+  --max-width-row-version: 96px; /* spec §2: a list row's version */
+  --max-width-version-label: 104px; /* spec §3.2: a version on the line */
+  --max-width-group-tab: 240px; /* spec §5.2: a long group name */
+  --height-tab-divider: 16px; /* spec §5.2: before the unchanged tabs */
+  --height-pin: 36px; /* Contracts.dc.html Pin rules */
+  --height-unpin: 24px; /* spec §7: Unpin */
+  --width-diff-mark: 10px; /* Contracts.dc.html the diff's mark column */
+  --grid-template-columns-change: 16px minmax(0, 1.2fr) minmax(0, 1fr) auto; /* spec §5.4 */
+  --width-manifest-dialog: min(880px, 100vw - 32px); /* spec §8 */
+  --max-height-manifest-dialog: 85dvh; /* spec §8 */
 }
 
 /* The switch's knob moves with the canvas's spring (Audit.dc.html; audit
@@ -516,4 +535,44 @@
   left: 50%;
   top: 50%;
   translate: -50% -50%;
+}
+
+/* A breaking diff line's 2px bar, inside its cell so rows keep one height
+ * (contracts spec §6.2). */
+@utility diff-bar {
+  box-shadow: inset 2px 0 0 var(--color-status-danger);
+}
+
+/* "Show in the diff" outlines its row for 1.2 s (contracts spec §5.5); the
+ * outline stays still under reduced motion and is removed with the class. */
+@utility diff-flash {
+  outline: 1px solid var(--color-accent-fg);
+  outline-offset: -1px;
+  @media (prefers-reduced-motion: reduce) {
+    outline: none;
+  }
+}
+
+/* The version dots' scale, with the board's spring (Contracts.dc.html,
+ * contracts spec §3.2), never under reduced motion. */
+@utility dot-ease {
+  transition: transform var(--duration-250) var(--ease-spring-strong);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The focus ring inside a card that clips what overflows it: list rows,
+ * tabs and the diff's fold rows (contracts spec §10). */
+@utility focus-inset {
+  &:focus-visible {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: -2px;
+  }
+}
+
+/* The current and compared version dots grow, as on the board
+ * (Contracts.dc.html, contracts spec §3.2). */
+@utility dot-picked {
+  transform: scale(1.15);
 }

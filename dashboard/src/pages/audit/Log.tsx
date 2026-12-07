@@ -2,7 +2,8 @@ import type { AuditActor, AuditEntry } from "@koopla/spec/types";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Announce } from "../../features/pairing/announce.js";
 import { Entry } from "./Entry.js";
-import { problemTitle, RetryButton, useShownAfterDelay } from "./parts.js";
+import { problemTitle } from "../../api/errors.js";
+import { RetryButton, useShownAfterDelay } from "../../ui/LoadStates.js";
 import type { AuditSearch } from "./search.js";
 import { dayHeading, dayKey } from "./time.js";
 
