@@ -8,10 +8,13 @@
 //   SKIP_BUILD=1 pnpm --filter @koopla/dashboard e2e
 //   ONLY=events pnpm --filter @koopla/dashboard e2e
 //   ONLY=audit pnpm --filter @koopla/dashboard e2e
+//   ONLY=contracts pnpm --filter @koopla/dashboard e2e
 //
 // Events, the Overview event panels, the smoothness check and the Audit page
 // run on a fake hub (e2e/fake-hub.ts) that serves the dashboard's build;
 // ONLY=events and ONLY=audit run just those, with no hub binary.
+// ONLY=contracts runs the Contracts page on its own hub, seeded through the
+// API from e2e/contracts-fixtures.ts.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -50,6 +53,12 @@ import {
   type FixtureHub,
 } from "./fixtures.ts";
 import { LIMITS, smoothness, verdict } from "./smoothness.ts";
+import {
+  AFTER_RULES,
+  BEFORE_RULES,
+  LONG_APP as LONG_CONTRACT_APP,
+  RULES as CONTRACT_RULES,
+} from "./contracts-fixtures.ts";
 import {
   boardAudit,
   emptyAudit,
@@ -1578,10 +1587,300 @@ async function auditPages(browser: Browser): Promise<number> {
   return bad;
 }
 
+/** The Contracts page's screenshots are 1440×980 (contracts spec §13). */
+const CONTRACTS_HEIGHT = 980;
+
+/**
+ * The Contracts page on a real hub seeded through the API (ADR-0023 §11):
+ * the screenshots, axe and the keyboard log of contracts spec §13. Only
+ * the one failed pin, the loading and failure states, and an empty hub are
+ * answered by page.route, as nothing else makes them.
+ */
+async function contractsPages(browser: Browser): Promise<number> {
+  let bad = 0;
+  const dir = mkdtempSync(join(tmpdir(), "koopla-contracts-"));
+  const hub = new Hub(await freePort(), join(dir, "hub.db"));
+  await hub.start();
+  const send = async (method: string, path: string, body?: unknown) => {
+    const res = await hub.api(method, path, body);
+    if (res.status >= 300)
+      throw new Error(
+        `${method} ${path}: ${String(res.status)} ${await res.text()}`,
+      );
+  };
+  try {
+    for (const m of BEFORE_RULES) await send("POST", "/api/v1/manifests", m);
+    await send("PUT", "/api/v1/rules", {
+      commit: "main@4f2a91c",
+      rules: CONTRACT_RULES,
+    });
+    for (const m of AFTER_RULES) await send("POST", "/api/v1/manifests", m);
+
+    for (const theme of themes) {
+      note(`\n## Contracts, ${theme}`);
+      const { context, page } = await signedIn(browser, hub, theme);
+      await page.setViewportSize({ width: WIDTH, height: CONTRACTS_HEIGHT });
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const ready = async (path: string) => {
+        await visit(page, `${hub.base}${path}`);
+        await page
+          .locator('[aria-busy="true"]')
+          .first()
+          .waitFor({ state: "detached", timeout: 5_000 })
+          .catch(() => undefined);
+        await page.waitForTimeout(200);
+      };
+      const at = async (name: string) => {
+        // Let colour transitions (200 ms) finish before measuring.
+        await page.waitForTimeout(300);
+        await shot(page, `${name}-${theme}`);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const diff = (name: string | RegExp) => page.getByRole("table", { name });
+
+      note("\n### The board: Budget, add_row, v3.0.2 → v3.1.0");
+      await ready("/contracts/budget");
+      await diff("add_row input, v3.0.2 compared with v3.1.0").waitFor();
+      await at("contracts-board");
+      await sideBySide(
+        context,
+        `contracts-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `contracts-board-${theme}.png`)],
+        [
+          "Artboard (dark only)",
+          join(root, "design/artboards/dashboard/contracts.png"),
+        ],
+      );
+
+      note("\n### Pinned to v3.0.2, then undone");
+      await page.getByRole("button", { name: "Pin rules to v3.0.2" }).click();
+      const undo = page.getByRole("button", {
+        name: "✓ Pinned to v3.0.2 · undo",
+      });
+      await undo.waitFor();
+      await page.getByText("pinned to v3.0.2 · running").first().waitFor();
+      await at("contracts-pinned");
+      await undo.click();
+      await page.getByRole("button", { name: "Pin rules to v3.0.2" }).waitFor();
+
+      note("\n### Compared with v2.9.0");
+      await ready("/contracts/budget?from=2.9.0");
+      await diff("add_row input, v2.9.0 compared with v3.1.0").waitFor();
+      await at("contracts-from-2.9.0");
+
+      note("\n### The manifest");
+      await page.getByRole("button", { name: "Open manifest →" }).click();
+      await page
+        .getByRole("dialog")
+        .getByText(/"add_row"/)
+        .waitFor();
+      await at("contracts-manifest");
+      await page.keyboard.press("Escape");
+
+      note("\n### ledger: 40 changes");
+      await ready("/contracts/ledger");
+      await diff(/compared with v2\.0\.0$/).waitFor();
+      await at("contracts-ledger");
+      await page.getByRole("tab", { name: /^post_entry/ }).click();
+      await diff("post_entry input, v1.0.0 compared with v2.0.0").waitFor();
+      await shotOf(
+        diff("post_entry input, v1.0.0 compared with v2.0.0"),
+        `contracts-ledger-folds-${theme}`,
+      );
+      await page.getByRole("button", { name: "Breaking only" }).click();
+      await page.getByText(/^Showing 12 breaking changes/).waitFor();
+      await at("contracts-ledger-breaking-only");
+      await page.getByRole("button", { name: "Breaking only" }).click();
+      await page.getByRole("button", { name: /^\d+ safe changes$/ }).click();
+      await at("contracts-ledger-safe-open");
+
+      note("\n### One of three pins fails with rule_incompatible");
+      await page.route(
+        "**/api/v1/rules/invoice-to-ledger/pins/ledger",
+        (route) =>
+          route.fulfill({
+            status: 422,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://koopla.dev/docs/errors/rule-incompatible",
+              title: "The rule doesn't fit that version",
+              status: 422,
+              code: "rule_incompatible",
+              problems: [
+                {
+                  code: "type_mismatch",
+                  at: "/map/f1",
+                  message:
+                    "close_period's f1 takes a number; $.amount gives a string",
+                },
+              ],
+            }),
+          }),
+      );
+      await page.getByRole("button", { name: "Pin rules to v1.0.0" }).click();
+      await page
+        .getByRole("button", { name: "✓ Pinned 2 of 3 rules to v1.0.0 · undo" })
+        .waitFor();
+      await page
+        .getByRole("link", { name: "Open the rule →" })
+        .scrollIntoViewIfNeeded();
+      await at("contracts-pin-partial");
+      await page
+        .getByRole("button", { name: "✓ Pinned 2 of 3 rules to v1.0.0 · undo" })
+        .click();
+      await page.getByRole("button", { name: /^Pin .*v1\.0\.0$/ }).waitFor();
+      await page.unroute("**/api/v1/rules/invoice-to-ledger/pins/ledger");
+
+      note("\n### The other statuses");
+      await ready("/contracts/shop");
+      await at("contracts-breaking-nothing-paused");
+      await ready("/contracts/invoicer");
+      await at("contracts-passing-safe");
+      await page.getByRole("button", { name: /^Show \d+ unchanged$/ }).click();
+      await page.getByRole("tab", { name: /^void_invoice/ }).click();
+      await at("contracts-unchanged-group");
+      await ready("/contracts/notes");
+      await at("contracts-first");
+      await ready(`/contracts/${LONG_CONTRACT_APP}`);
+      await at("contracts-long-id-and-version");
+      await ready("/contracts/warehouse");
+      await page
+        .getByText(/inlining/i)
+        .first()
+        .waitFor({ timeout: 5_000 })
+        .catch(() => undefined);
+      await at("contracts-past-budget");
+      await ready("/contracts/old-crm");
+      await at("contracts-not-found");
+
+      note("\n### Loading, no apps, apps failed, comparison failed");
+      await page.route("**/api/v1/apps", () => undefined);
+      await page.goto(`${hub.base}/contracts/budget`);
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      await page.waitForTimeout(500);
+      await at("contracts-loading");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps", (route) =>
+        route.fulfill({ json: { apps: [] } }),
+      );
+      await ready("/contracts");
+      await at("contracts-no-apps");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps", (route) =>
+        route.fulfill(problem(503, "The hub is starting.")),
+      );
+      await page.goto(`${hub.base}/contracts`);
+      await page
+        .getByRole("heading", { name: "Couldn't load contracts." })
+        .waitFor({ timeout: 10_000 });
+      await at("contracts-apps-failed");
+      await page.unroute("**/api/v1/apps");
+      await page.route("**/api/v1/apps/budget/compare?*", (route) =>
+        route.fulfill(problem(503, "The hub is starting.")),
+      );
+      await page.goto(`${hub.base}/contracts/budget`);
+      await page
+        .getByText("Couldn't compare v3.0.2 with v3.1.0.")
+        .waitFor({ timeout: 10_000 });
+      await at("contracts-comparison-failed");
+      await page.unroute("**/api/v1/apps/budget/compare?*");
+
+      note("\n### At 760 px");
+      await page.setViewportSize({ width: 760, height: CONTRACTS_HEIGHT });
+      await ready("/contracts/ledger");
+      await diff(/compared with v2\.0\.0$/).waitFor();
+      await at("contracts-760");
+      await shot(page, `contracts-760-full-${theme}`, "full");
+      await page.setViewportSize({ width: WIDTH, height: CONTRACTS_HEIGHT });
+
+      if (theme === "dark") await contractsKeyboard(page, hub);
+      if (errors.length > 0) {
+        bad += errors.length;
+        note(`  page errors: ${errors.join("; ")}`);
+      }
+      await context.close();
+    }
+  } finally {
+    await hub.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return bad;
+}
+
+/** The live region's words now. */
+const said = async (page: Page) =>
+  (await page.locator('main [role="status"]').last().textContent()) ?? "";
+
+/** Presses key until focus is on what matches, at most 40 times. */
+async function tabTo(page: Page, matches: RegExp, key = "Tab") {
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press(key);
+    if (matches.test(await focused(page))) return;
+  }
+  throw new Error(`Tab never reached ${String(matches)}`);
+}
+
+/** The keyboard log of contracts spec §13, on ledger then Budget. */
+async function contractsKeyboard(page: Page, hub: Hub) {
+  note("\n### Keyboard walkthrough");
+  const step = async (what: string) => {
+    await page.waitForTimeout(250);
+    const words = await said(page);
+    note(
+      `  ${what} → ${await focused(page)}${words === "" ? "" : `; said "${words}"`}`,
+    );
+  };
+  await visit(page, `${hub.base}/contracts/ledger`);
+  await tabTo(page, /^option/);
+  await step("Tab into the list");
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(200);
+  await step(`↑ to Budget (url ${page.url().replace(hub.base, "")})`);
+  await page.getByRole("table").first().waitFor();
+  await tabTo(page, /^radio/);
+  await step("Tab to the versions");
+  for (let i = 0; i < 3; i++) {
+    if ((await focused(page)).includes("v2.9.0")) break;
+    await page.keyboard.press("ArrowLeft");
+  }
+  await step(`← to v2.9.0 (url ${page.url().replace(hub.base, "")})`);
+  await tabTo(page, /Breaking only/);
+  await page.keyboard.press("Space");
+  await step("Breaking only, Space");
+  await tabTo(page, /^tab/);
+  await step("Tab to the tabs");
+  await page.keyboard.press("ArrowRight");
+  await step("→");
+  await tabTo(page, /^button "(input|output|payload)\./);
+  await page.keyboard.press("Enter");
+  await step("Enter on a Where button");
+  await tabTo(page, /unchanged lines/).then(
+    async () => {
+      await page.keyboard.press("Enter");
+      await step("Enter on a fold row");
+    },
+    () => {
+      note("  (no fold row in this part)");
+    },
+  );
+  await tabTo(page, /^button "Pin/);
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^✓ Pinned/ }).waitFor();
+  await step("Enter on Pin");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Pin / }).waitFor();
+  await step("Enter on undo");
+}
+
 async function main() {
   const only = process.env["ONLY"];
   if (only === "events" || only === "audit") {
     await fakeOnly(only === "events" ? eventsPages : auditPages);
+    return;
+  }
+  if (only === "contracts") {
+    await contractsOnly();
     return;
   }
   if (process.env["SKIP_BUILD"] === undefined) {
@@ -1873,6 +2172,7 @@ async function main() {
     violations += await pages(browser, hub);
     violations += await eventsPages(browser);
     violations += await auditPages(browser);
+    violations += await contractsPages(browser);
   } finally {
     await browser.close();
     await hub.stop();
@@ -1887,6 +2187,29 @@ async function main() {
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (violations > 0 || mismatches > 0 || cspErrors.length > 0)
     process.exitCode = 1;
+}
+
+/**
+ * ONLY=contracts: the Contracts page alone, on its own seeded hub. It
+ * needs the hub's build, which embeds the dashboard's.
+ */
+async function contractsOnly() {
+  if (process.env["SKIP_BUILD"] === undefined) {
+    const build = spawnSync("make", ["build"], { cwd: root, stdio: "inherit" });
+    if (build.status !== 0) throw new Error("make build failed");
+  }
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ executablePath: findChrome() });
+  let bad: number;
+  try {
+    bad = await contractsPages(browser);
+  } finally {
+    await browser.close();
+  }
+  note(`\naxe violations and page errors: ${String(bad)}`);
+  writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
+  if (bad > 0) process.exitCode = 1;
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   longAudit,
   webhooks,
 } from "../e2e/audit-fixtures.ts";
+import { AFTER_RULES, BEFORE_RULES, RULES } from "../e2e/contracts-fixtures.ts";
 
 const NOW = Date.UTC(2026, 11, 6, 15, 20, 0);
 
@@ -128,4 +129,18 @@ it("has a 1 MB payload and a 63-character app in the long data", () => {
   const big = long.details[long.ids.bigPayload];
   expect(JSON.stringify(big?.payload).length).toBeGreaterThan(1_000_000);
   expect(long.events.find((e) => e.id === long.ids.longApp)?.app).toBe(LONG_ID);
+});
+
+describe("the Contracts e2e hub", () => {
+  it.each(
+    [...BEFORE_RULES, ...AFTER_RULES].map((m) => [m["app"], m["version"], m]),
+  )("publishes %s %s as a valid manifest", (_, __, m) => {
+    expect(checkManifest(m).ok).toBe(true);
+  });
+
+  it("applies rules the hub API allows", () => {
+    expect(
+      checkHubAPI("RuleSetRequest", { commit: "main@4f2a91c", rules: RULES }),
+    ).toEqual([]);
+  });
 });
