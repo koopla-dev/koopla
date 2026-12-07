@@ -12,6 +12,7 @@ import {
 } from "./annotations.js";
 import {
   asideLines,
+  changesLines,
   errorLines,
   fieldsLines,
   fixLines,
@@ -111,6 +112,14 @@ export interface AsideOptions {
   readonly quiet?: boolean;
 }
 
+export interface NextOptions {
+  /**
+   * Only in --json's next: the output already says it, as a warning's fix
+   * line does (koopla test's W-MANIFEST-DRIFT).
+   */
+  readonly printed?: boolean;
+}
+
 export interface Step {
   /** ↻ Can't reach the hub, trying again in 2s (2 of 5) */
   retrying(message: Text): void;
@@ -167,6 +176,11 @@ export interface Ui<FlagName extends string = string> {
     unchanged: number,
     ending?: string,
   ): void;
+  /**
+   * A plan's rows under a title, with no summary line: what another command
+   * would change, such as koopla test's "What koopla init would change".
+   */
+  changes(title: Text, items: readonly PlanItem[]): void;
   fields(entries: readonly (readonly [key: string, value: FieldValue])[]): void;
   note(text: Text, options?: NoteOptions): void;
   /** A paragraph at indent 2, under the line before it. */
@@ -185,7 +199,7 @@ export interface Ui<FlagName extends string = string> {
    * all of them. Each warning's own fix is still in its JSON message.
    */
   warnAll(warnings: readonly Warning[], fix: Text): void;
-  next(steps: readonly NextStep[]): void;
+  next(steps: readonly NextStep[], options?: NextOptions): void;
   /**
    * Something at a file and line, such as a breaking change in koopla.json.
    * Collected, and written only in the github format (ADR-0021 §7).
@@ -402,6 +416,9 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       if (out.look)
         out.print(planLines(title, items, unchanged, out.look, ending));
     },
+    changes(title, items) {
+      if (out.look) out.print(changesLines(title, items, out.look));
+    },
     fields(entries) {
       if (out.look) out.print(fieldsLines(entries, out.look));
     },
@@ -430,10 +447,10 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       if (out.look && list.length > 0)
         out.print(warningLines(list, fix, out.look));
     },
-    next(steps) {
+    next(steps, nextOptions = {}) {
       if (nextSteps.length > 0) throw new Error("next() called twice");
       nextSteps = steps;
-      if (out.look && steps.length > 0)
+      if (out.look && steps.length > 0 && nextOptions.printed !== false)
         out.print(nextLines(steps, out.look), true);
     },
     annotate(annotation) {

@@ -104,11 +104,12 @@ export const separator = (look: Look): Piece =>
   );
 
 /**
- * The pieces of a Text. Plain strings take the base colour. A detail span
- * that follows a subject, a type, another detail or a word gets the kit's
- * separator, so
+ * The pieces of a Text. Plain strings take the base colour. A detail or
+ * advice span that follows a subject, a type, another detail or a word gets
+ * the kit's separator, so
  * [t.detail("3 actions"), t.detail("2 events")] reads "3 actions · 2 events",
- * or "3 actions, 2 events" in plain mode.
+ * or "3 actions, 2 events" in plain mode. Advice keeps the default colour:
+ * nothing needed in order to act is only dim (OUTPUT.md §2).
  */
 export function piecesOf(
   text: Text,
@@ -131,7 +132,8 @@ export function piecesOf(
             previous.role === "subject" ||
             previous.role === "type")) ||
         (typeof previous === "string" && /[\p{L}\p{N}]$/u.test(previous));
-      if (item.role === "detail" && follows) pieces.push(separator(look));
+      if ((item.role === "detail" || item.role === "advice") && follows)
+        pieces.push(separator(look));
       const rendered = spanPiece(item, look);
       // A symbol with no colour of its own, like ↻, takes the text's
       // colour. → is never dim (OUTPUT.md §1), so it keeps the default.
@@ -161,6 +163,7 @@ function spanPiece(span: Span, look: Look): Piece {
     case "link":
       return piece(look.pretty ? text.replace(KOOPLA_LINK, "") : text, color);
     case "detail":
+    case "advice":
       return piece(text, color, false);
     default:
       return piece(text, color);

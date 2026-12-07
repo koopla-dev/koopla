@@ -312,26 +312,7 @@ export function planLines(
   return [
     ...titleLines(title, look),
     "",
-    ...table(
-      items.map((item) => ({
-        lead: leadPiece(
-          item.change === "paused" ? "attention" : item.change,
-          look,
-        ),
-        cells: [
-          [piece(item.name, bold(look))],
-          piecesOf(item.detail, look, dim(look)),
-        ],
-        details: (item.more ?? []).map((more) =>
-          piecesOf(more, look, dim(look)),
-        ),
-        notes: (item.notes ?? []).map((note) => piecesOf(note, look)),
-      })),
-      2,
-      [],
-      0,
-      look,
-    ),
+    ...planRows(items, 2, look),
     "",
     ...fit(
       {
@@ -345,6 +326,45 @@ export function planLines(
       look,
     ),
   ];
+}
+
+/**
+ * A plan's rows right under their title, with no summary: what another
+ * command would change, which nobody confirms here, such as koopla test's
+ * "What koopla init would change". Plain mode starts both at column 0.
+ */
+export function changesLines(
+  title: Text,
+  items: readonly PlanItem[],
+  look: Look,
+): string[] {
+  const at = look.pretty ? 2 : 0;
+  return [...titleLines(title, look, at), ...planRows(items, at, look)];
+}
+
+function planRows(
+  items: readonly PlanItem[],
+  at: number,
+  look: Look,
+): string[] {
+  return table(
+    items.map((item) => ({
+      lead: leadPiece(
+        item.change === "paused" ? "attention" : item.change,
+        look,
+      ),
+      cells: [
+        [piece(item.name, bold(look))],
+        piecesOf(item.detail, look, dim(look)),
+      ],
+      details: (item.more ?? []).map((more) => piecesOf(more, look, dim(look))),
+      notes: (item.notes ?? []).map((note) => piecesOf(note, look)),
+    })),
+    at,
+    [],
+    0,
+    look,
+  );
 }
 
 /** A field's value: text, or a list joined by the kit's separator. */

@@ -5,6 +5,7 @@
 export type Role =
   | "subject" // what the line is about: bold, never cut
   | "detail" // context nobody needs to act on: bright black
+  | "advice" // what to do, after a separator like a detail: default fg
   | "command" // a command to copy, printed as given: green, never cut
   | "koopla" // a koopla command, printed the way the user ran koopla
   | "path" // a file or document path outside the subject: blue, never cut
@@ -49,6 +50,7 @@ const span =
 export const t = {
   subject: span("subject"),
   detail: span("detail"),
+  advice: span("advice"),
   command: span("command"),
   /** A koopla command, e.g. t.koopla("rules", "apply", "my rules/"). */
   koopla: (...args: string[]): Span => ({

@@ -249,6 +249,7 @@ describe("colour", () => {
     expect(roleColor).toEqual({
       subject: "bold-white",
       detail: "bright-black",
+      advice: null,
       command: "green",
       koopla: "green",
       path: "blue",
