@@ -1,6 +1,6 @@
 # e2e/: guide for coding agents
 
-`@koopla/e2e`: the quickstart in [`examples/README.md`](../examples/README.md), end to end, on real processes. It starts the hub, pairs both example apps with the `koopla` CLI, applies the rule, starts the apps, pays an order in the shop, checks the invoice and the hub's record of the event, and runs `koopla audit verify` on the audit log, which holds each step ([ADR-0019 §12](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#12-tests)). AGPL like the rest of the root's tooling, private and never published. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides it; read §4 before you change a step.
+`@koopla/e2e`: the quickstart in [`examples/README.md`](../examples/README.md), end to end, on real processes. It starts the hub, pairs both example apps with the `koopla` CLI, applies the rule, starts the apps, pays an order in the shop, checks the invoice and the hub's record of the event, stops the invoicer so a second order's call fails and replays it with `koopla replay` once it is back ([ADR-0021 §12](../docs/adr/0021-replay-runs-selection-rule-versions-and-audit.md#12-tests)), and runs `koopla audit verify` on the audit log, which holds each step ([ADR-0019 §12](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#12-tests)). AGPL like the rest of the root's tooling, private and never published. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides it; read §4 before you change a step.
 
 ## Commands
 
