@@ -160,7 +160,7 @@ Every error has the layout of OUTPUT.md §5 and prints before anything is writte
 
 ## 8. Long and odd data
 
-- **Plain mode** uses words in the 6-character column: `ok`, `fail`, `warn`, `->` for `→`, `, ` between details. Rows start at column 0 under the word column. Bullets are indented 2 more, and the URL stays on the bullet's line (plain never wraps):
+- **Plain mode** uses words in the 6-character column: `ok`, `fail`, `warn`, `->` for `→`, `, ` between details. Rows start at column 0 under the word column. Bullets sit under the word column, at the kit's row-note indent, and the URL stays on the bullet's line (plain never wraps):
 
   ```text
   ok    Found 5 drafts on hub.local  newest saved 10 minutes ago
@@ -169,23 +169,23 @@ Every error has the layout of OUTPUT.md §5 and prints before anything is writte
   ok    notify-on-refund   rules/notify-on-refund.yaml, new rule
   fail  2 drafts not written
   fail  notes-to-crm       rules/notes-to-crm.yaml
-          - the file isn't what hub.local runs: retry.attempts 3 -> 5
-          - merge the draft in by hand from the dashboard: http://localhost:7400/rules?rule=notes-to-crm&version=draft&tab=yaml
+        - the file isn't what hub.local runs: retry.attempts 3 -> 5
+        - merge the draft in by hand from the dashboard: http://localhost:7400/rules?rule=notes-to-crm&version=draft&tab=yaml
   fail  sync-contacts      config/rules/sync-contacts.yaml
-          - it's outside rules/, so rules apply rules/ wouldn't read it
-          - pull the folder you apply: npx koopla rules pull config/rules/
+        - it's outside rules/, so rules apply rules/ wouldn't read it
+        - pull the folder you apply: npx koopla rules pull config/rules/
   warn  1 draft is out of date, so it wasn't written
   warn  old-digest         removed in git after it was saved
         Keep or discard it: http://localhost:7400/rules?filter=drafts
 
   next  1  Review the changes    git diff rules/
   next  2  Commit, then apply    npx koopla rules apply rules/
-  exit code 1, https://koopla.dev/docs/errors/drafts-not-written
+  exit code 1, koopla.dev/docs/errors/drafts-not-written
   ```
 
-- **A wide row** drops whole detail items from the end with `…`: `+N more` first, then the change. The file is never dropped: it wraps under the detail's column. A long path in a "not written" row wraps the same way.
+- **A wide row** drops whole detail items from the end with `…`: `+N more` first, then the change. The file is never dropped: when it doesn't fit after the id, the detail starts its own line at indent 4 (`rules-pull.long-path`). A long path in a "not written" row wraps the same way. The closing line keeps `koopla test`'s form in plain too: `exit code 1, koopla.dev/…`.
 - **Long rule ids** (over 32) keep a 2-space gap on their own row (OUTPUT.md §8). Ids are subjects and never cut.
-- **Untrusted text:** rule ids, `source`, `hub.name`, the parser's messages and the hub's messages are cleaned (OUTPUT.md §8). A draft's `source` with control characters is shown escaped, and, being outside the pattern, isn't written (§3).
+- **Untrusted text:** rule ids, `source`, `hub.name`, the parser's messages and the hub's messages are cleaned (OUTPUT.md §8). A draft's `source` with control characters is never written: `hub-api.schema.json`'s pattern allows them, so the CLI refuses them itself, as §3's "leaves the repository" row. ANSI sequences in it are stripped for display, as OUTPUT.md §8 says, so the row shows the cleaned path (`rules-pull.source-injection`).
 - **Folders with spaces** are quoted in every command: `npx koopla rules pull "my rules/"`, and the Next block's `git diff "my rules/"`.
 - **Many drafts:** every row prints, up to the hub's 1,000. A person reviews what was written, so nothing is capped.
 - **A `.json` source** is written as JSON, 2-space indent, in the file's key order. JSON has no comments to keep, so the result line's `comments and key order kept` still holds.
