@@ -323,7 +323,7 @@ func TestPlainMessagesMatchTypeScript(t *testing.T) {
 			continue
 		}
 		for _, p := range invalid.Problems {
-			if isPlain(messages, p.Message) {
+			if p.Code == validate.CodePatternNotPortable || isPlain(messages, p.Message) {
 				got[name] = append(got[name], plainProblem{At: p.At, Message: p.Message})
 			}
 		}

@@ -22,6 +22,9 @@ const (
 	// CodeInputNotObject means an action's input does not declare
 	// "type": "object" (README §5 check 2).
 	CodeInputNotObject Code = "input_not_object"
+	// CodePatternNotPortable means a pattern or a patternProperties name is
+	// outside the portable syntax (README §5 check 3).
+	CodePatternNotPortable Code = "pattern_not_portable"
 
 	// The codes of a rule checked against its apps' manifests (README §9).
 	// Their problems point into the rule.

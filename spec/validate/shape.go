@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"regexp"
 	"slices"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -273,7 +272,7 @@ func (m *CheckedManifest) shape(schema string) (*jsonschema.Schema, error) {
 		return sch, nil
 	}
 	if m.shapeCompiler == nil {
-		c := jsonschema.NewCompiler()
+		c := newCompiler()
 		c.DefaultDraft(jsonschema.Draft2020)
 		if err := c.AddResource(manifestResource, shapeResource(m.resource)); err != nil {
 			return nil, fmt.Errorf("validate: add the manifest's shapes: %w", err)
@@ -485,7 +484,7 @@ func (p parts) member(name string) (any, bool) {
 	for _, s := range p.schemas {
 		patterns, _ := s["patternProperties"].(map[string]any)
 		for pattern, sub := range patterns {
-			if re, err := regexp.Compile(pattern); err == nil && re.MatchString(name) {
+			if re, err := compilePattern(pattern); err == nil && re.MatchString(name) {
 				return sub, true
 			}
 		}

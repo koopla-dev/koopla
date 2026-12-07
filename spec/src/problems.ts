@@ -17,6 +17,11 @@ export const Code = {
   UnresolvedRef: "unresolved_ref",
   /** An action's input does not declare "type": "object" (README §5 check 2). */
   InputNotObject: "input_not_object",
+  /**
+   * A pattern or a patternProperties name is outside the portable syntax
+   * (README §5 check 3).
+   */
+  PatternNotPortable: "pattern_not_portable",
 
   // The codes of a rule checked against its apps' manifests (README §9).
   // Their problems point into the rule. Only the hub checks rules this way.
