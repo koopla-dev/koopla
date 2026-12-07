@@ -114,6 +114,8 @@ Nothing is asked. The artboard goes straight from the command to "Reading rule f
 - **The new revision copies the restored revision's `commit`,** since its rules came from that commit. The Rules page's "deployed from" stays true.
 - **`GET /api/v1/rules/revisions/{revision}`** (operator) returns that revision as a `RuleSet`, and revision 0 as the empty one. The CLI needs its documents to word the rollback's plan (§5), and the hub's problems index its `rules`.
 
+> [ADR-0023 §2](0023-rules-page-drafts-preview-and-read-model.md#2-a-dashboard-edit-is-a-draft-on-the-hub-never-a-live-rule): an apply or a rollback also deletes the dashboard drafts it lands, in the same `Update`. Neither ever reads a draft: the active set still comes only from what the CLI sends.
+
 **When the contracts have changed since,** the restored rules are checked against today's manifests, like any apply. If one no longer matches, the rollback is refused as a whole: `422 rules_invalid`, `E-RULES-INVALID`, and nothing changes. Each problem names the rule, its file in that revision and the field. The way forward is to fix the rule in git and `apply`.
 
 - **Not partial.** Restoring only the rules that still match would leave a set that never existed, silently.
