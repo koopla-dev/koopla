@@ -1,0 +1,32 @@
+{
+  "description": "A named group is not portable: the names each engine allows differ, and a name adds nothing to a match (§5).",
+  "error": {
+    "code": "pattern_not_portable",
+    "at": "/actions/submit/input/properties/code/pattern"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "signup",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://signup.example/koopla"
+    },
+    "actions": {
+      "submit": {
+        "input": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^(?<year>[0-9]{4})-[0-9]{2}$"
+            }
+          }
+        },
+        "output": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

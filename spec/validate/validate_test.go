@@ -148,14 +148,3 @@ func TestPropertyNamesInAnAppSchemaAreReportedAtTheRoot(t *testing.T) {
 		t.Errorf("problems (-want +got):\n%s", diff)
 	}
 }
-
-func TestASchemaGoCannotCompileIsAProblem(t *testing.T) {
-	t.Parallel()
-
-	// Lookahead is valid in an ECMA-262 pattern but not in Go's regexp.
-	_, err := validate.Manifest(withInput(`{"type": "object", "properties": {"id": {"pattern": "^(?!x)"}}}`))
-	got := problems(t, err)
-	if len(got) != 1 || got[0].Code != validate.CodeSchema || got[0].At != "/actions/submit/input" {
-		t.Errorf("problems = %v, want one schema problem at /actions/submit/input", got)
-	}
-}

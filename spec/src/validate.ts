@@ -67,8 +67,8 @@ export function eventPayload(event: string): string {
 }
 
 /**
- * Checks a parsed manifest against manifest.schema.json and the two checks of
- * README §5, which run only on a manifest that passes the JSON Schema.
+ * Checks a parsed manifest against manifest.schema.json and the three checks
+ * of README §5, which run only on a manifest that passes the JSON Schema.
  */
 export function checkManifest(doc: unknown): ManifestCheck {
   const schemas = specSchemas();
@@ -214,8 +214,9 @@ function compileManifest(manifest: Record<string, unknown>): ManifestCheck {
       }
       validators.set(at, validate);
     } catch (err) {
-      // The schema passed the meta-schema but Ajv can't use it, such as a
-      // pattern JavaScript's RegExp does not support.
+      // The schema passed the meta-schema and the §5 checks but Ajv still
+      // can't use it. Patterns never get here: check 3 refuses every pattern
+      // outside the portable syntax, and RegExp compiles every one inside it.
       problems.push({ code: Code.Schema, at, message: String(err) });
     }
   }

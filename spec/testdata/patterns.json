@@ -1,0 +1,426 @@
+{
+  "description": "Patterns and how README §5 check 3 reads them, for spec/validate/pattern_internal_test.go and test/pattern.test.ts. A case without a message is portable; a case with one is refused with that message.",
+  "cases": [
+    {
+      "pattern": ""
+    },
+    {
+      "pattern": "^[a-z]+$"
+    },
+    {
+      "pattern": "a|"
+    },
+    {
+      "pattern": "()"
+    },
+    {
+      "pattern": "(?:)"
+    },
+    {
+      "pattern": "(a|)"
+    },
+    {
+      "pattern": "[-a]"
+    },
+    {
+      "pattern": "[a-]"
+    },
+    {
+      "pattern": "[^-a]"
+    },
+    {
+      "pattern": "[^-]"
+    },
+    {
+      "pattern": "[\\-]"
+    },
+    {
+      "pattern": "[a^]"
+    },
+    {
+      "pattern": "[.*+?(){}|$/]"
+    },
+    {
+      "pattern": "[\\d\\D\\w\\W\\s\\S\\p{N}\\P{L}]"
+    },
+    {
+      "pattern": "[\\t-\\r]"
+    },
+    {
+      "pattern": "[\\--a]"
+    },
+    {
+      "pattern": "[\\w-]"
+    },
+    {
+      "pattern": "a{0}"
+    },
+    {
+      "pattern": "a{1000}"
+    },
+    {
+      "pattern": "a{0,1000}"
+    },
+    {
+      "pattern": "(a{10}){100}"
+    },
+    {
+      "pattern": "(a{1000}){0}"
+    },
+    {
+      "pattern": "(a{2})*"
+    },
+    {
+      "pattern": "a*?b+?c??d{2}?e{2,}?f{2,3}?"
+    },
+    {
+      "pattern": "\\\\\\^\\$\\.\\|\\?\\*\\+\\(\\)\\[\\]\\{\\}\\/"
+    },
+    {
+      "pattern": "\\t\\n\\v\\f\\r"
+    },
+    {
+      "pattern": "\\p{LC}\\p{Cn}\\P{C}"
+    },
+    {
+      "pattern": "😀{2}"
+    },
+    {
+      "pattern": "[😀-😂]"
+    },
+    {
+      "pattern": "é"
+    },
+    {
+      "pattern": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    {
+      "pattern": "^(?=x)",
+      "message": "must be a portable pattern: \"(?=\" at character 2 is a lookahead"
+    },
+    {
+      "pattern": "^(?!x)",
+      "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
+    },
+    {
+      "pattern": "😀(?!x)",
+      "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
+    },
+    {
+      "pattern": "(?<=a)b",
+      "message": "must be a portable pattern: \"(?<=\" at character 1 is a lookbehind"
+    },
+    {
+      "pattern": "(?<!a)b",
+      "message": "must be a portable pattern: \"(?<!\" at character 1 is a lookbehind"
+    },
+    {
+      "pattern": "(?<n>a)",
+      "message": "must be a portable pattern: \"(?<\" at character 1 is a named group"
+    },
+    {
+      "pattern": "(?P<n>a)",
+      "message": "must be a portable pattern: \"(?P<\" at character 1 is a named group"
+    },
+    {
+      "pattern": "(?i)a",
+      "message": "must be a portable pattern: \"(?i\" at character 1 is a flag"
+    },
+    {
+      "pattern": "(?-i:a)",
+      "message": "must be a portable pattern: \"(?-\" at character 1 is a flag"
+    },
+    {
+      "pattern": "(?#c)",
+      "message": "must be a portable pattern: \"(?\" at character 1 is not a portable group"
+    },
+    {
+      "pattern": "(?",
+      "message": "must be a portable pattern: \"(?\" at character 1 is not a portable group"
+    },
+    {
+      "pattern": "(a",
+      "message": "must be a portable pattern: \"(\" at character 1 is never closed"
+    },
+    {
+      "pattern": "((a)",
+      "message": "must be a portable pattern: \"(\" at character 1 is never closed"
+    },
+    {
+      "pattern": "(a(b",
+      "message": "must be a portable pattern: \"(\" at character 3 is never closed"
+    },
+    {
+      "pattern": "a)",
+      "message": "must be a portable pattern: \")\" at character 2 closes no group"
+    },
+    {
+      "pattern": "*a",
+      "message": "must be a portable pattern: \"*\" at character 1 repeats nothing"
+    },
+    {
+      "pattern": "a|*",
+      "message": "must be a portable pattern: \"*\" at character 3 repeats nothing"
+    },
+    {
+      "pattern": "(+)",
+      "message": "must be a portable pattern: \"+\" at character 2 repeats nothing"
+    },
+    {
+      "pattern": "{2}",
+      "message": "must be a portable pattern: \"{2}\" at character 1 repeats nothing"
+    },
+    {
+      "pattern": "^*",
+      "message": "must be a portable pattern: \"*\" at character 2 repeats an anchor"
+    },
+    {
+      "pattern": "a$+",
+      "message": "must be a portable pattern: \"+\" at character 3 repeats an anchor"
+    },
+    {
+      "pattern": "^{2}",
+      "message": "must be a portable pattern: \"{2}\" at character 2 repeats an anchor"
+    },
+    {
+      "pattern": "a**",
+      "message": "must be a portable pattern: \"*\" at character 3 repeats a repetition"
+    },
+    {
+      "pattern": "a{2}{3}",
+      "message": "must be a portable pattern: \"{3}\" at character 5 repeats a repetition"
+    },
+    {
+      "pattern": "a???",
+      "message": "must be a portable pattern: \"?\" at character 4 repeats a repetition"
+    },
+    {
+      "pattern": "a{",
+      "message": "must be a portable pattern: \"{\" at character 2 is a brace outside a count"
+    },
+    {
+      "pattern": "a{,3}",
+      "message": "must be a portable pattern: \"{\" at character 2 is a brace outside a count"
+    },
+    {
+      "pattern": "a{2",
+      "message": "must be a portable pattern: \"{\" at character 2 is a brace outside a count"
+    },
+    {
+      "pattern": "a{2,3,4}",
+      "message": "must be a portable pattern: \"{\" at character 2 is a brace outside a count"
+    },
+    {
+      "pattern": "a}",
+      "message": "must be a portable pattern: \"}\" at character 2 is a brace outside a count"
+    },
+    {
+      "pattern": "a]",
+      "message": "must be a portable pattern: \"]\" at character 2 is a bracket outside a set"
+    },
+    {
+      "pattern": "a{04}",
+      "message": "must be a portable pattern: \"{04}\" at character 2 is a count with a leading zero"
+    },
+    {
+      "pattern": "a{1,05}",
+      "message": "must be a portable pattern: \"{1,05}\" at character 2 is a count with a leading zero"
+    },
+    {
+      "pattern": "a{1001}",
+      "message": "must be a portable pattern: \"{1001}\" at character 2 is a count over 1000"
+    },
+    {
+      "pattern": "a{2,1001}",
+      "message": "must be a portable pattern: \"{2,1001}\" at character 2 is a count over 1000"
+    },
+    {
+      "pattern": "a{99999999999999999999}",
+      "message": "must be a portable pattern: \"{99999999999999999999}\" at character 2 is a count over 1000"
+    },
+    {
+      "pattern": "a{3,2}",
+      "message": "must be a portable pattern: \"{3,2}\" at character 2 is a count whose minimum is over its maximum"
+    },
+    {
+      "pattern": "(a{100}){11}",
+      "message": "must be a portable pattern: \"{11}\" at character 9 nests counts that multiply to more than 1000"
+    },
+    {
+      "pattern": "(a{2}){1000}",
+      "message": "must be a portable pattern: \"{1000}\" at character 7 nests counts that multiply to more than 1000"
+    },
+    {
+      "pattern": "((a{10}){10}){11}",
+      "message": "must be a portable pattern: \"{11}\" at character 14 nests counts that multiply to more than 1000"
+    },
+    {
+      "pattern": "(a{2}|b{500}){3}",
+      "message": "must be a portable pattern: \"{3}\" at character 14 nests counts that multiply to more than 1000"
+    },
+    {
+      "pattern": "[]",
+      "message": "must be a portable pattern: \"[]\" at character 1 is an empty set"
+    },
+    {
+      "pattern": "a[^]",
+      "message": "must be a portable pattern: \"[^]\" at character 2 is an empty set"
+    },
+    {
+      "pattern": "[a",
+      "message": "must be a portable pattern: \"[\" at character 1 is never closed"
+    },
+    {
+      "pattern": "[a-",
+      "message": "must be a portable pattern: \"[\" at character 1 is never closed"
+    },
+    {
+      "pattern": "[^",
+      "message": "must be a portable pattern: \"[\" at character 1 is never closed"
+    },
+    {
+      "pattern": "[\\",
+      "message": "must be a portable pattern: \"\\\" at character 2 is a backslash at the end of the pattern"
+    },
+    {
+      "pattern": "[[:alpha:]]",
+      "message": "must be a portable pattern: \"[:\" at character 2 is a POSIX class"
+    },
+    {
+      "pattern": "[a[]",
+      "message": "must be a portable pattern: \"[\" at character 3 is an unescaped [ inside a set"
+    },
+    {
+      "pattern": "[\\w-.]",
+      "message": "must be a portable pattern: \"\\w-.\" at character 2 is a range with a class at one end"
+    },
+    {
+      "pattern": "[a-\\d]",
+      "message": "must be a portable pattern: \"a-\\d\" at character 2 is a range with a class at one end"
+    },
+    {
+      "pattern": "[a--]",
+      "message": "must be a portable pattern: \"a--\" at character 2 is a range with an unescaped - at one end"
+    },
+    {
+      "pattern": "[--a]",
+      "message": "must be a portable pattern: \"-\" at character 3 is an unescaped - in the middle of a set"
+    },
+    {
+      "pattern": "[a-b-c]",
+      "message": "must be a portable pattern: \"-\" at character 5 is an unescaped - in the middle of a set"
+    },
+    {
+      "pattern": "[z-a]",
+      "message": "must be a portable pattern: \"z-a\" at character 2 is a range out of order"
+    },
+    {
+      "pattern": "[😂-😀]",
+      "message": "must be a portable pattern: \"😂-😀\" at character 2 is a range out of order"
+    },
+    {
+      "pattern": "\\@",
+      "message": "must be a portable pattern: \"\\@\" at character 1 is not a portable escape"
+    },
+    {
+      "pattern": "\\-",
+      "message": "must be a portable pattern: \"\\-\" at character 1 is not a portable escape"
+    },
+    {
+      "pattern": "[\\b]",
+      "message": "must be a portable pattern: \"\\b\" at character 2 is not a portable escape"
+    },
+    {
+      "pattern": "\\Q",
+      "message": "must be a portable pattern: \"\\Q\" at character 1 is not a portable escape"
+    },
+    {
+      "pattern": "a\\b",
+      "message": "must be a portable pattern: \"\\b\" at character 2 is a word boundary"
+    },
+    {
+      "pattern": "\\B",
+      "message": "must be a portable pattern: \"\\B\" at character 1 is a word boundary"
+    },
+    {
+      "pattern": "(a)\\1",
+      "message": "must be a portable pattern: \"\\1\" at character 4 is a backreference"
+    },
+    {
+      "pattern": "[\\1]",
+      "message": "must be a portable pattern: \"\\1\" at character 2 is a backreference"
+    },
+    {
+      "pattern": "\\k<n>",
+      "message": "must be a portable pattern: \"\\k\" at character 1 is a backreference"
+    },
+    {
+      "pattern": "\\x41",
+      "message": "must be a portable pattern: \"\\x\" at character 1 is a hex escape"
+    },
+    {
+      "pattern": "\\u0041",
+      "message": "must be a portable pattern: \"\\u\" at character 1 is a Unicode escape"
+    },
+    {
+      "pattern": "\\cJ",
+      "message": "must be a portable pattern: \"\\c\" at character 1 is a control escape"
+    },
+    {
+      "pattern": "\\0",
+      "message": "must be a portable pattern: \"\\0\" at character 1 is a null character escape"
+    },
+    {
+      "pattern": "\\A",
+      "message": "must be a portable pattern: \"\\A\" at character 1 is a text anchor"
+    },
+    {
+      "pattern": "a\\z",
+      "message": "must be a portable pattern: \"\\z\" at character 2 is a text anchor"
+    },
+    {
+      "pattern": "\\Z",
+      "message": "must be a portable pattern: \"\\Z\" at character 1 is a text anchor"
+    },
+    {
+      "pattern": "a\\",
+      "message": "must be a portable pattern: \"\\\" at character 2 is a backslash at the end of the pattern"
+    },
+    {
+      "pattern": "\\pL",
+      "message": "must be a portable pattern: \"\\pL\" at character 1 is a property without braces"
+    },
+    {
+      "pattern": "\\p",
+      "message": "must be a portable pattern: \"\\p\" at character 1 is a property without braces"
+    },
+    {
+      "pattern": "\\p{L",
+      "message": "must be a portable pattern: \"\\p{\" at character 1 is never closed"
+    },
+    {
+      "pattern": "[\\p{Letter}]",
+      "message": "must be a portable pattern: \"\\p{Letter}\" at character 2 is not a General_Category short name"
+    },
+    {
+      "pattern": "\\p{Script=Greek}",
+      "message": "must be a portable pattern: \"\\p{Script=Greek}\" at character 1 is not a General_Category short name"
+    },
+    {
+      "pattern": "\\p{}",
+      "message": "must be a portable pattern: \"\\p{}\" at character 1 is not a General_Category short name"
+    },
+    {
+      "pattern": "\\P{Cs}",
+      "message": "must be a portable pattern: \"\\P{Cs}\" at character 1 is the surrogate category"
+    },
+    {
+      "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "message": "must be a portable pattern: at most 1000 characters"
+    },
+    {
+      "pattern": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "message": "must be a portable pattern: at most 1000 characters"
+    }
+  ]
+}

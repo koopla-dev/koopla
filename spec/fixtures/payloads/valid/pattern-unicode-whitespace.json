@@ -1,0 +1,11 @@
+{
+  "description": "\\s matches what ECMA-262's does, such as \\v, U+00A0 and U+3000, and . matches a tab (§5).",
+  "manifest": "manifests/valid/patterns.json",
+  "schema": "/actions/register/input",
+  "value": {
+    "blank": "\u000b  　﻿",
+    "line": "tab\tand space",
+    "name": "Zoë Ångström",
+    "email": "zoë@example.org"
+  }
+}

@@ -1,6 +1,6 @@
 # Koopla Manifest
 
-**Specification** · Draft · version 0.1 · Apache-2.0 · Last updated 6 December 2026
+**Specification** · Draft · version 0.1 · Apache-2.0 · Last updated 7 December 2026
 
 A Koopla manifest is a JSON document that describes what an app can do: the actions other apps may call, the events it publishes and the schemas of both. A hub reads manifests to route calls and events between apps by explicit rules, without inspecting how an app is built.
 
@@ -205,10 +205,58 @@ Schemas are [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). Shared
 - Schemas **MUST NOT** use `$id`, `$schema`, `$anchor`, `$dynamicAnchor` or `$dynamicRef`. The dialect is always 2020-12, and a schema is identified by where it sits in the manifest.
 - `format` is an annotation. Implementations **MUST NOT** reject a value because of its `format`, so a payload passes or fails the same way in every implementation.
 
-These rules apply at every depth, and [`manifest.schema.json`](manifest.schema.json) checks them. A manifest that passes the JSON Schema is valid only if it also passes these two checks, which JSON Schema can't express:
+These rules apply at every depth, and [`manifest.schema.json`](manifest.schema.json) checks them. A manifest that passes the JSON Schema is valid only if it also passes these three checks, which JSON Schema can't express:
 
 1. Every `$ref` resolves to a schema in the manifest.
 2. Every action's `input` declares `"type": "object"`, either itself or in the shared schema its top-level `$ref` points to.
+3. Every `pattern`, and every name under `patternProperties`, is a portable pattern.
+
+### Patterns
+
+Regular expression engines read different dialects, so a pattern **MUST** use only the portable syntax below. It is the subset of ECMA-262 that JSON Schema recommends, plus `.` and a few common escapes, and every implementation matches it the same way. A pattern means what it means in ECMA-262 with the `u` flag, and this section says exactly which characters each part matches. A pattern is not anchored: `es` matches `expression`.
+
+Patterns are shown here as the engine reads them. In JSON each backslash is doubled, so `^\d+$` is written `"^\\d+$"`.
+
+| Syntax                                                | Matches                                                                                                                                              |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a character other than `\ ^ $ . \| ? * + ( ) [ ] { }` | itself                                                                                                                                               |
+| `\` and one of `\ ^ $ . \| ? * + ( ) [ ] { } /`       | that character                                                                                                                                       |
+| `\t`, `\n`, `\v`, `\f`, `\r`                          | tab, line feed, vertical tab, form feed, carriage return                                                                                             |
+| `.`                                                   | any character except line feed, carriage return, U+2028 and U+2029                                                                                   |
+| `\d`                                                  | `0` to `9`                                                                                                                                           |
+| `\w`                                                  | `A` to `Z`, `a` to `z`, `0` to `9` and `_`                                                                                                           |
+| `\s`                                                  | tab, line feed, vertical tab, form feed, carriage return, space, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF |
+| `\p{X}`                                               | a character whose Unicode General_Category is `X` (below)                                                                                            |
+| `\D`, `\W`, `\S`, `\P{X}`                             | any character that `\d`, `\w`, `\s` or `\p{X}` doesn't match                                                                                         |
+| `[`…`]`                                               | one character in the set                                                                                                                             |
+| `[^`…`]`                                              | one character not in the set                                                                                                                         |
+| `^`, `$`                                              | the start, or the very end, of the string                                                                                                            |
+| `(`…`)`, `(?:`…`)`                                    | a group                                                                                                                                              |
+| `\|`                                                  | what is on either side                                                                                                                               |
+| `*`, `+`, `?`                                         | the item before it, any number of times, at least once, or at most once                                                                              |
+| `{n}`, `{n,}`, `{n,m}`                                | the item before it, exactly `n` times, at least `n` times, or `n` to `m` times                                                                       |
+| any repetition above, then `?`                        | the same, as few times as possible                                                                                                                   |
+
+`X` is a General_Category short name: `L`, `LC`, `Lu`, `Ll`, `Lt`, `Lm`, `Lo`, `M`, `Mn`, `Mc`, `Me`, `N`, `Nd`, `Nl`, `No`, `P`, `Pc`, `Pd`, `Ps`, `Pe`, `Pi`, `Pf`, `Po`, `S`, `Sm`, `Sc`, `Sk`, `So`, `Z`, `Zs`, `Zl`, `Zp`, `C`, `Cc`, `Cf`, `Co` or `Cn`.
+
+A set holds characters, ranges and the escapes in the table:
+
+- Inside a set, write `\`, `[` and `]` as `\\`, `\[` and `\]`. Every other character stands for itself, and `^` negates the set only when it comes first.
+- `a-z` is a range: two characters joined by `-`, the first no later in Unicode than the second. Either end can be an escape that stands for one character, such as `\t` or `\-`, but not `\d`, `\p{L}` or an unescaped `-`.
+- Any other unescaped `-` must be the first character of the set (after `^`, if there is one) or the last. Anywhere else, write `\-`.
+- A set holds at least one character.
+
+Repetition:
+
+- It applies to a character, an escape, `.`, a set or a group, never to `^`, `$` or another repetition.
+- `n` and `m` are whole numbers from 0 to 1000, written without leading zeros, and `n` is no more than `m`.
+- Where repetitions with counts nest, their counts multiply to at most 1000, taking `m` from `{n,m}` and `n` from `{n}` and `{n,}`. `(a{10}){100}` is allowed, `(a{100}){11}` is not.
+
+A pattern has at most 1000 characters. These limits keep every portable pattern within what common engines compile.
+
+Everything else is refused, for example lookahead and lookbehind (`(?=`, `(?!`, `(?<=`, `(?<!`), backreferences (`\1`, `\k<name>`), named groups (`(?<name>`), flags (`(?i)`, `(?i:`), word boundaries (`\b`, `\B`), the escapes `\0`, `\c`, `\x` and `\u`, POSIX classes (`[[:alpha:]]`), and `\A`, `\z` and `\Q`. To match a character such as `é`, write it as it is, or with JSON's own `\u00e9` escape, which the engine never sees.
+
+A later minor version of this spec may allow more syntax.
 
 ## 6. Versioning and compatibility
 
@@ -518,6 +566,6 @@ The schemas are in this folder:
 - [`rule.schema.json`](rule.schema.json), `$id` `https://koopla.dev/spec/0.1/rule.schema.json`, for rules ([§9](#9-rules))
 - [`hub-api.schema.json`](hub-api.schema.json), `$id` `https://koopla.dev/spec/0.1/hub-api.schema.json`, for the hub's API in [§8](#8-the-hubs-api)
 
-Add `"$schema": "https://koopla.dev/spec/0.1/manifest.schema.json"` to the top of `koopla.json` for completion and checks in your editor; the hub ignores it like any other unknown top-level field. Any JSON Schema 2020-12 validator that supports `$dynamicRef` can use the schemas. They cover everything in this document except the two checks at the end of [§5](#5-schemas), what the hub checks when an event arrives ([§4](#publishing-an-event)), and how a rule is checked against its apps ([§9](#checking-a-rule)). Rules take `"$schema": "https://koopla.dev/spec/0.1/rule.schema.json"` in the same way.
+Add `"$schema": "https://koopla.dev/spec/0.1/manifest.schema.json"` to the top of `koopla.json` for completion and checks in your editor; the hub ignores it like any other unknown top-level field. Any JSON Schema 2020-12 validator that supports `$dynamicRef` can use the schemas. They cover everything in this document except the three checks in [§5](#5-schemas), what the hub checks when an event arrives ([§4](#publishing-an-event)), and how a rule is checked against its apps ([§9](#checking-a-rule)). Rules take `"$schema": "https://koopla.dev/spec/0.1/rule.schema.json"` in the same way.
 
 The examples in this document are the first [conformance fixtures](fixtures/), and a test fails if they stop matching.

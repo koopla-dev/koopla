@@ -14,7 +14,7 @@ import {
   patternMessages,
 } from "../src/messages.js";
 import { schemaProblems } from "../src/problems.js";
-import { actionInput, checkManifest } from "../src/validate.js";
+import { actionInput, checkManifest, Code } from "../src/validate.js";
 
 interface Case {
   readonly error: { readonly code: string; readonly at: string };
@@ -203,7 +203,7 @@ describe("agrees with the Go checker", () => {
     )) {
       const result = checkManifest(fixture(name).document);
       const problems = (result.ok ? [] : result.problems)
-        .filter((p) => isPlain(p.message))
+        .filter((p) => p.code === Code.PatternNotPortable || isPlain(p.message))
         .map(({ at, message }) => ({ at, message }));
       if (problems.length > 0) {
         got[name] = problems;

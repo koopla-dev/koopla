@@ -173,6 +173,7 @@ export function conformanceCases(subject: Subject): readonly ConformanceCase[] {
         Code.Schema,
         Code.UnresolvedRef,
         Code.InputNotObject,
+        Code.PatternNotPortable,
       ]),
     );
   }

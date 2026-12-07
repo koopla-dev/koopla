@@ -1,0 +1,31 @@
+{
+  "description": "The names under patternProperties are patterns too, so they must be portable (§5).",
+  "error": {
+    "code": "pattern_not_portable",
+    "at": "/actions/submit/input/patternProperties/^(?!_)"
+  },
+  "document": {
+    "koopla": "0.1",
+    "app": "signup",
+    "version": "1.0.0",
+    "transport": {
+      "kind": "http",
+      "url": "https://signup.example/koopla"
+    },
+    "actions": {
+      "submit": {
+        "input": {
+          "type": "object",
+          "patternProperties": {
+            "^(?!_)": {
+              "type": "string"
+            }
+          }
+        },
+        "output": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

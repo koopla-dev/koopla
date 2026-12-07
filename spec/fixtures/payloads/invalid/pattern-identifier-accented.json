@@ -1,0 +1,12 @@
+{
+  "description": "\\w matches ASCII letters, digits and _ only (§5).",
+  "manifest": "manifests/valid/patterns.json",
+  "schema": "/actions/register/input",
+  "value": {
+    "identifier": "café"
+  },
+  "error": {
+    "code": "schema",
+    "at": "/identifier"
+  }
+}
