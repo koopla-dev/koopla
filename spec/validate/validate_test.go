@@ -149,6 +149,7 @@ func TestPropertyNamesInAnAppSchemaAreReportedAtTheRoot(t *testing.T) {
 		t.Errorf("problems (-want +got):\n%s", diff)
 	}
 }
+
 func TestDocumentIsTheCheckedBytes(t *testing.T) {
 	t.Parallel()
 
