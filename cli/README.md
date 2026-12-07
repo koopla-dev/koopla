@@ -21,6 +21,8 @@ Every command takes `--json` for one JSON object on stdout, and `--help` for its
 
 `koopla test` sends this app's `koopla.json` to the hub and asks what publishing it would do. It fails, with exit code 1, when a rule on the hub uses a field the change breaks, or when the version is already published with a different contract. Run it on every pull request, so a change can't break another app on deploy. The check changes nothing on the hub.
 
+It also reads the app's code, as `koopla init` does, and warns with `W-MANIFEST-DRIFT` when `koopla.json` is behind it: a type changed and nobody re-ran `koopla init`, so the check compared an older contract than the one the app serves. The warning lists what `koopla init` would change and never changes the exit code. Run `koopla init`, then `koopla test` again.
+
 ### 1. Make a CI token
 
 A CI token checks one app's contract and can do nothing else. Make one with the hub's operator token, once per app:
@@ -60,14 +62,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
       - run: npx --yes @koopla/cli test --format github
         env:
           KOOPLA_HUB: ${{ vars.KOOPLA_HUB }}
           KOOPLA_TOKEN: ${{ secrets.KOOPLA_CI_TOKEN }}
 ```
 
-- **No install step.** `koopla.json` is the whole input, so the job needs neither the app's dependencies nor a build. For an app in a subfolder, add `working-directory: apps/budget` to the step.
-- **`--format github`** adds annotations to the pull request: each breaking change shows on its line in `koopla.json`, with the rules it would break. The log reads as it does in a terminal.
+- **The install step** lets `koopla test` read the app's code against its dependencies, to tell whether `koopla.json` is behind it. Use the app's own package manager: `pnpm install --frozen-lockfile` after `pnpm/action-setup`, or `yarn install --immutable`. No build is needed. Without the install step, the contract check still runs and the code isn't compared: the log says `Didn't compare with the code · install the app's dependencies to compare`. That makes a faster job. For an app in a subfolder, add `working-directory: apps/budget` to both steps.
+- **`--format github`** adds annotations to the pull request: each breaking change shows on its line in `koopla.json`, with the rules it would break, and each entry that is behind the code shows as a warning. The log reads as it does in a terminal.
 - **Exit codes:** 0 when nothing breaks, 1 when the check fails or `koopla test` can't run it (a missing or refused token, for example), 2 for a wrong flag, and 3 when the hub can't be reached.
 
 ### The hub must be reachable from the runner

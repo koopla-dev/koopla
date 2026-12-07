@@ -1,0 +1,9 @@
+--- stdout
+What koopla init would change
+add   row.archived    event, src/events.ts:18
+edit  add_row         input adds note, input.amount is now string, was number
+del   Category        schema, nothing uses it now
+--- stderr
+(nothing)
+
+[exit 0]

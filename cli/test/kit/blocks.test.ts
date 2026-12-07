@@ -185,6 +185,45 @@ describe("result blocks", () => {
     });
   });
 
+  it("changes: a plan's rows right under their title, with no summary", async () => {
+    await show("changes", (ui) => {
+      ui.changes(t.subject("What koopla init would change"), [
+        {
+          change: "added",
+          name: "row.archived",
+          detail: [t.detail("event"), t.detail("src/events.ts:18")],
+        },
+        {
+          change: "changed",
+          name: "add_row",
+          detail: [
+            t.detail("input"),
+            " adds note",
+            t.detail("input.amount"),
+            " is now ",
+            t.type("string"),
+            ", was ",
+            t.type("number"),
+          ],
+        },
+        {
+          change: "removed",
+          name: "Category",
+          detail: [t.detail("schema"), t.detail("nothing uses it now")],
+        },
+      ]);
+    });
+  });
+
+  it("aside: advice follows a separator in the default foreground", async () => {
+    await show("aside-advice", (ui) => {
+      ui.aside([
+        "Didn't compare with the code",
+        t.advice("install the app's dependencies to compare"),
+      ]);
+    });
+  });
+
   it("plan-paused: ! rows with bullets under them, counted apart", async () => {
     await show("plan-paused", (ui) => {
       ui.plan(
@@ -352,6 +391,21 @@ describe("result blocks", () => {
       (ui) => {
         ui.line("done", ["Applied in ", t.subject("0.3s")]);
         ui.next([{ command: t.koopla("dev") }]);
+      },
+      { env: { npm_command: "exec" } },
+    );
+  });
+
+  it("next: said lists the step in --json only", async () => {
+    await show(
+      "next-json-only",
+      (ui) => {
+        ui.warn({
+          code: "W-MANIFEST-DRIFT",
+          message: "This checked koopla.json, which is behind the code",
+          fix: ["Update it with ", t.koopla("init"), "."],
+        });
+        ui.next([{ command: t.koopla("init") }], { said: true });
       },
       { env: { npm_command: "exec" } },
     );

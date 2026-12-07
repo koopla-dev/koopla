@@ -30,6 +30,12 @@
       }
     }
   ],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
   "warnings": [
     {
       "code": "W-MAJOR-VERSION-NEEDED",

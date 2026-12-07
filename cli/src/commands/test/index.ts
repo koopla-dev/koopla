@@ -28,7 +28,12 @@ import {
   type Unreachable,
 } from "../../kit/index.js";
 import { locate } from "../../locate.js";
-import { MANIFEST_FILE, readManifest } from "../../manifest/index.js";
+import {
+  driftOf,
+  MANIFEST_FILE,
+  readManifest,
+  type Drift,
+} from "../../manifest/index.js";
 import {
   defineCommand,
   done,
@@ -75,6 +80,15 @@ import {
   VersionConflictError,
   yamlManifest,
 } from "./errors.js";
+import {
+  CODE_STEP,
+  codeLine,
+  driftAnnotation,
+  driftItems,
+  driftJson,
+  DRIFT_TITLE,
+  driftWarning,
+} from "./drift.js";
 import { brokenRules, linesOf, placeOf, usesOf } from "./lines.js";
 import { fileOf, pointerOf } from "./locations.js";
 import { tokenOf, type Token } from "./token.js";
@@ -110,6 +124,8 @@ export type TestResult = Result & {
     readonly affected: readonly JsonObject[];
   };
   readonly findings: readonly JsonObject[];
+  /** Whether koopla.json is behind the code (ADR-0021 §11.6). */
+  readonly drift: JsonObject;
 };
 
 export const test = defineCommand({
@@ -161,6 +177,15 @@ async function session(ctx: Context<Flags>) {
       ? notOnHub(manifest.app, check.hub.name)
       : compared(live.version, check.hub.name),
   );
+
+  // 3a. The code: what koopla init would change in koopla.json (§11.5).
+  const drift = await ui.step(CODE_STEP, () =>
+    driftOf(ctx.cwd, manifest.document),
+  );
+  const code = codeLine(drift);
+  if (code.kind === "line")
+    ui.line("done", code.text, code.details, { spaced: true });
+  else ui.aside(code.text);
   ui.blank();
   const { lines, passed, breaking } = linesOf(manifest.document, check);
   if (lines.length > 0) {
@@ -202,6 +227,15 @@ async function session(ctx: Context<Flags>) {
     ui.blank();
   }
 
+  // 4a. What koopla init would change, and W-MANIFEST-DRIFT (spec §10.2).
+  if (drift.status === "behind") {
+    ui.changes(t.subject(DRIFT_TITLE), driftItems(drift.changes));
+    ui.blank();
+    ui.warn(driftWarning(drift.changes.length));
+    ui.blank();
+    ui.next([{ command: t.koopla("init") }], { said: true });
+  }
+
   // 5. The summary, and what it all comes to.
   const line = summary({
     live: live !== null,
@@ -223,7 +257,8 @@ async function session(ctx: Context<Flags>) {
     fileOf(MANIFEST_FILE, ctx.cwd, env["GITHUB_WORKSPACE"]),
   );
   annotate(ui, check, manifest.version, where);
-  const result = resultOf(check, hub, where);
+  annotateDrift(ui, drift, where);
+  const result = resultOf(check, hub, where, drift);
   if (conflict && !affected)
     return failed(result, new VersionConflictError(conflictOf(check)));
   ui.note(closing(affected ? 1 : 0), { under: true });
@@ -412,7 +447,27 @@ function annotate(
   }
 }
 
-function resultOf(check: ContractCheck, url: string, where: Where): TestResult {
+/** One warning per drifted entry, after the contract's (spec §10.8). */
+function annotateDrift(ui: Ui, drift: Drift, where: Where): void {
+  if (drift.status !== "behind") return;
+  for (const change of drift.changes) {
+    const { at, title, message } = driftAnnotation(change);
+    const location = where(at, []);
+    ui.annotate({
+      level: "warning",
+      ...(location === null ? {} : { location }),
+      title,
+      message,
+    });
+  }
+}
+
+function resultOf(
+  check: ContractCheck,
+  url: string,
+  where: Where,
+  drift: Drift,
+): TestResult {
   const affected = new Set(check.report.affected);
   return {
     app: check.app,
@@ -430,6 +485,7 @@ function resultOf(check: ContractCheck, url: string, where: Where): TestResult {
     findings: check.report.findings.map((finding) =>
       findingJson(finding, where(finding.at, finding.path)),
     ),
+    drift: driftJson(drift),
   };
 }
 

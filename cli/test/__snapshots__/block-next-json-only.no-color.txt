@@ -1,0 +1,7 @@
+--- stdout
+warn  This checked koopla.json, which is behind the code
+      Update it with npx koopla init.
+--- stderr
+(nothing)
+
+[exit 0]

@@ -12,6 +12,7 @@ import {
 } from "./annotations.js";
 import {
   asideLines,
+  changesLines,
   errorLines,
   fieldsLines,
   fixLines,
@@ -184,6 +185,11 @@ export interface Ui<FlagName extends string = string> {
     unchanged: number,
     ending?: string,
   ): void;
+  /**
+   * A plan's rows under a title, with no summary line: what another command
+   * would change, such as koopla test's "What koopla init would change".
+   */
+  changes(title: Text, items: readonly PlanItem[]): void;
   fields(entries: readonly (readonly [key: string, value: FieldValue])[]): void;
   note(text: Text, options?: NoteOptions): void;
   /** A paragraph at indent 2, under the line before it. */
@@ -422,6 +428,9 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     plan(title, items, unchanged, ending) {
       if (out.look)
         out.print(planLines(title, items, unchanged, out.look, ending));
+    },
+    changes(title, items) {
+      if (out.look) out.print(changesLines(title, items, out.look));
     },
     fields(entries) {
       if (out.look) out.print(fieldsLines(entries, out.look));

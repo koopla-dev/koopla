@@ -5,6 +5,7 @@ warn  The CI token will cross the network unencrypted  plain HTTP to hub.lan
 budget@3.0.2 against hub.local, 2 rules use this app
 
 ok    Compared with v3.0.2, live on hub.local
+  Didn't compare with the code, no package.json beside koopla.json
 
 ok    add_row     input   matches
 ok    add_row     output  matches
