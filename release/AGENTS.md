@@ -13,6 +13,7 @@ make dist                                  # every artefact in dist/, for KOOPLA
 make dist KOOPLA_VERSION=0.1.0-rc.1        # another version
 make smoke                                 # installs and runs everything in dist/ on this machine
 make draft-notes VERSION=0.1.0             # drafts site/src/content/releases/0.1.0.md from the PRs since the last tag; needs gh
+node release/src/main.ts 0.1.0 --pr 60 --title T --summary S   # as a PR's dry run drafts: PR #60's changes included
 KOOPLA_VERSION=0.0.0-dev release/publish.sh --dry-run   # what a tag would publish, from dist/
 pnpm --filter @koopla/release test         # the drafter's and install.sh's tests
 make lint                                  # includes shellcheck on release/*.sh

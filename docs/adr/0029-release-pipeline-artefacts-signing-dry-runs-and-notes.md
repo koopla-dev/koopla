@@ -293,7 +293,7 @@ CONTRIBUTING.md and the root `AGENTS.md` require the section. Agents write PR bo
 2. The owner pushes the tag.
 3. `prepare` runs `pnpm --filter @koopla/site release-notes <base> --json`. `<base>` is the version without its prerelease part, so `v0.1.0-rc.1` uses `0.1.0.md`.
 
-**In a dry run,** `prepare` runs the drafter into the throwaway checkout, filling in "Dry run" as the title and the summary. It then calls the same `release-notes` command and shows the body in the run summary. That is how the Designer reviews the format on this PR.
+**In a dry run,** `prepare` runs the drafter into the throwaway checkout, filling in "Dry run" as the title and the summary. On a pull request it also passes `--pr <number>`, so the draft holds that PR's own `## Changelog` section as if it had merged. It then calls the same `release-notes` command and shows the body in the run summary. That is how the Designer reviews the format on this PR. The drafter checks each item against the rules above, and `release-notes` checks the whole file against ADR-0028's `format.ts`, so a drift between the two fails the dry run. When nothing renders, because no PR has changes yet, a dry run warns and builds the rest; a tag fails.
 
 ### 12. Tests
 
