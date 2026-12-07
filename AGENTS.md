@@ -25,6 +25,7 @@ An app publishes its manifest when it connects. The hub validates and versions i
 | [`cli/`](cli/AGENTS.md)             | `@koopla/cli`, the `koopla` command                                                                                                                                | `spec`                                |
 | [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                                                                                      | `design` (tokens, BORG-403)           |
 | [`examples/`](examples/AGENTS.md)   | The example apps that talk through Koopla, the MCP mailer, and the quickstart                                                                                      | `sdk-js`, `cli` (dev)                 |
+| [`site/`](site/AGENTS.md)           | `@koopla/site`: koopla.dev, a static Astro site. Today the landing page                                                                                            | `design`, `spec`                      |
 | [`e2e/`](e2e/AGENTS.md)             | `@koopla/e2e`: the quickstart and MCP apps end to end, on the hub, the CLI and the examples (the MCP mailer too) as processes                                      | `spec` (types); the rest as processes |
 
 - **Dependencies point inward**, towards `spec` and `design`. Imports also follow the licences in [LICENSING.md](LICENSING.md): AGPL code (`hub`, `dashboard`) may use anything, and nothing imports AGPL code.
@@ -38,8 +39,7 @@ These are named here only. Each arrives with its ADR or issue:
 
 - the WebSocket transport, the local daemon and a Python SDK (P4)
 - `adapters/`, MIT (Later)
-- the website and docs site (P3). Its folder needs an update to ADR-0001 §1 first. It implements:
-  - `design/artboards/site/landing.png` (`design/source/Main.dc.html`)
+- the docs, spec page and changelog on koopla.dev (P3, BORG-416), in `site/`. They implement:
   - `design/artboards/site/docs.png` (`design/source/Docs.dc.html`)
   - `design/artboards/site/spec.png` (`design/source/Spec.dc.html`), rendered from `spec/README.md`
   - `design/artboards/site/changelog.png` (`design/source/Changelog.dc.html`)

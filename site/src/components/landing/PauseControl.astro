@@ -1,0 +1,17 @@
+---
+// "Pause animations" (spec §6): one toggle for every looping animation,
+// on its own row between the graph's hint and the ticker. Hidden without
+// JS and under reduced motion, where nothing loops (motion.ts).
+---
+
+<div class="mt-18 flex justify-center lg:mt-12">
+  <button
+    type="button"
+    data-motion-toggle
+    aria-pressed="false"
+    hidden
+    class="btn-lift focus-ring cursor-pointer rounded-8 border border-border-control px-10 py-5 font-mono text-12 text-text-muted hover:border-border-hover hover:text-text-primary aria-pressed:border-accent-default aria-pressed:bg-bg-control aria-pressed:text-text-primary motion-reduce:hidden"
+  >
+    <span aria-hidden="true">❚❚</span> Pause animations
+  </button>
+</div>

@@ -1,0 +1,35 @@
+---
+// The ticker (Main.dc.html; spec §13): six sample calls, twice over for
+// the loop. The first six are the list; the copy is hidden from assistive
+// tech. Still under reduced motion, with its first items in view.
+import { CALLS } from "./ticker.ts";
+
+const copies = [false, true];
+---
+
+<div
+  data-loops
+  class="ticker-fade mx-auto mt-48 max-w-page overflow-hidden border-y border-border-pane"
+>
+  <div class="motion-loop flex w-max py-15 font-mono text-13 motion-safe:animate-ticker">
+    {copies.map((copy) => (
+      <ul
+        aria-label={copy ? undefined : "Sample calls between apps"}
+        aria-hidden={copy ? "true" : undefined}
+        class="flex gap-48 pr-48"
+      >
+        {CALLS.map((call) => (
+          <li class="flex gap-10 whitespace-nowrap text-text-subtle">
+            <span class="text-text-secondary">{call.from}</span>
+            <span aria-hidden="true">→</span>
+            <span class="sr-only">to</span>
+            <span class="text-text-secondary">{call.to}</span>
+            <span class={call.ok ? "text-accent-default" : "text-text-muted"}>
+              {call.status}
+            </span>
+          </li>
+        ))}
+      </ul>
+    ))}
+  </div>
+</div>
