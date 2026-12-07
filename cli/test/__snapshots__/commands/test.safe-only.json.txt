@@ -73,6 +73,12 @@
       }
     }
   ],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
   "warnings": [],
   "next": []
 }

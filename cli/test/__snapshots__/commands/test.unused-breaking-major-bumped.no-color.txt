@@ -2,6 +2,7 @@
 budget@4.0.0 against hub.local, 2 rules use this app
 
 ok    Compared with v3.0.2, live on hub.local
+  Didn't compare with the code, no package.json beside koopla.json
 
 ok    add_row     input            matches
 warn  add_row     output.currency  removed    breaking, no rule uses it

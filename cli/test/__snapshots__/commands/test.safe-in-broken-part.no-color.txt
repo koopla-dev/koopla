@@ -2,6 +2,7 @@
 budget@3.1.0 against hub.local, 2 rules use this app
 
 ok    Compared with v3.0.2, live on hub.local
+  Didn't compare with the code, no package.json beside koopla.json
 
 fail  add_row     input.amount  number -> string    breaking
 ok    add_row     input.note    added               safe

@@ -30,6 +30,12 @@
       }
     }
   ],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
   "error": {
     "code": "E-VERSION-CONFLICT",
     "message": "hub.local already has budget@3.0.2, and it's different",

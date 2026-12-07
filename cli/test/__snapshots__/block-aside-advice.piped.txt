@@ -1,0 +1,6 @@
+--- stdout
+  Didn't compare with the code, install the app's dependencies to compare
+--- stderr
+(nothing)
+
+[exit 0]

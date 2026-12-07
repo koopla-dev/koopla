@@ -1,0 +1,180 @@
+{
+  "ok": false,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "new",
+  "next_version": "4.0.0",
+  "rules": {
+    "using": 2,
+    "affected": [
+      {
+        "rule": "expenses-to-budget",
+        "on": "expenses.expense.approved",
+        "call": "budget.add_row",
+        "map": {
+          "currency": "$.currency"
+        }
+      },
+      {
+        "rule": "invoice-to-budget",
+        "on": "invoicer.invoice.paid",
+        "call": "budget.add_row",
+        "map": {
+          "amount": "$.amount"
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/add_row/input",
+      "path": [
+        "amount"
+      ],
+      "reason": "number → string",
+      "rules": [
+        {
+          "rule": "invoice-to-budget",
+          "fields": [
+            "amount"
+          ]
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 15,
+        "column": 11
+      }
+    },
+    {
+      "code": "required_added",
+      "effect": "breaking",
+      "at": "/actions/add_row/input",
+      "path": [
+        "category"
+      ],
+      "reason": "now required",
+      "rules": [
+        {
+          "rule": "expenses-to-budget",
+          "fields": []
+        },
+        {
+          "rule": "invoice-to-budget",
+          "fields": []
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 18,
+        "column": 11
+      }
+    },
+    {
+      "code": "field_removed",
+      "effect": "breaking",
+      "at": "/actions/add_row/input",
+      "path": [
+        "currency"
+      ],
+      "reason": "removed",
+      "rules": [
+        {
+          "rule": "expenses-to-budget",
+          "fields": [
+            "currency"
+          ]
+        }
+      ],
+      "location": {
+        "file": "koopla.json",
+        "line": 12,
+        "column": 7
+      }
+    },
+    {
+      "code": "type_changed",
+      "effect": "breaking",
+      "at": "/actions/sync_row/input",
+      "path": [
+        "rowId"
+      ],
+      "reason": "string → integer",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 47,
+        "column": 11
+      }
+    },
+    {
+      "code": "field_added",
+      "effect": "safe",
+      "at": "/actions/sync_row/output",
+      "path": [
+        "at"
+      ],
+      "reason": "added",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 80,
+        "column": 9
+      }
+    },
+    {
+      "code": "field_added",
+      "effect": "safe",
+      "at": "/actions/sync_row/output",
+      "path": [
+        "by"
+      ],
+      "reason": "added",
+      "rules": [],
+      "location": {
+        "file": "koopla.json",
+        "line": 83,
+        "column": 9
+      }
+    }
+  ],
+  "drift": {
+    "status": "behind",
+    "reason": null,
+    "message": null,
+    "changes": [
+      {
+        "kind": "schema",
+        "name": "Category",
+        "change": "changed",
+        "details": [
+          "adds icon"
+        ]
+      }
+    ]
+  },
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "4 breaking changes, 2 rules would break on hub.local",
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible"
+  },
+  "warnings": [
+    {
+      "code": "W-MANIFEST-DRIFT",
+      "message": "This checked koopla.json, which is behind the code. Update it with koopla init, then run koopla test again.",
+      "changes": 1
+    }
+  ],
+  "next": [
+    "koopla init"
+  ]
+}
+
+[exit 1]

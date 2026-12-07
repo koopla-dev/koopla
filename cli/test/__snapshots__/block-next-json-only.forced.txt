@@ -1,0 +1,8 @@
+--- stdout
+
+{y}!{/} This checked koopla.json, which is behind the code
+    Update it with {g}npx koopla init{/}.
+--- stderr
+(nothing)
+
+[exit 0]

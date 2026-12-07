@@ -48,6 +48,12 @@
       }
     }
   ],
+  "drift": {
+    "status": "skipped",
+    "reason": "no_project",
+    "message": null,
+    "changes": []
+  },
   "error": {
     "code": "E-RULES-INCOMPATIBLE",
     "message": "1 breaking change, 1 rule would break on hub.local",

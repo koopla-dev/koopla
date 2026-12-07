@@ -2,6 +2,7 @@
   {w}budget@3.1.0{/} {d}against hub.local · 2 rules use this app{/}
 
 {g}✓{/} Compared with {w}v3.0.2{/}, live on hub.local
+  Didn't compare with the code{d} · no package.json beside koopla.json{/}
 
   {g}✓{/} add_row       input   {d}1 safe change{/}
   {g}✓{/} add_row       output  {d}matches{/}

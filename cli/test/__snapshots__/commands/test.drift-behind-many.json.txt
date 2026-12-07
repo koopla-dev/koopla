@@ -1,0 +1,53 @@
+{
+  "ok": true,
+  "app": "budget",
+  "version": "3.1.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "live": "3.0.2",
+  "publish": "unchanged",
+  "next_version": null,
+  "rules": {
+    "using": 2,
+    "affected": []
+  },
+  "findings": [],
+  "drift": {
+    "status": "behind",
+    "reason": null,
+    "message": null,
+    "changes": [
+      {
+        "kind": "action",
+        "name": "add_row",
+        "change": "changed",
+        "details": [
+          "input adds currency",
+          "input adds memo",
+          "input adds paidAt",
+          "input adds tags",
+          "input.amount is now number, was string"
+        ]
+      },
+      {
+        "kind": "schema",
+        "name": "Tag",
+        "change": "removed"
+      }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "W-MANIFEST-DRIFT",
+      "message": "This checked koopla.json, which is behind the code. Update it with koopla init, then run koopla test again.",
+      "changes": 2
+    }
+  ],
+  "next": [
+    "koopla init"
+  ]
+}
+
+[exit 0]
