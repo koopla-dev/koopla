@@ -42,8 +42,8 @@ func TestApplyStoresARevision(t *testing.T) {
 	if applied.BasedOn != 0 || applied.Revision != 1 || !applied.AppliedAt.Equal(h.clock.Now()) {
 		t.Errorf("Apply = %+v, want revision 1 on 0, applied now", applied)
 	}
-	if got := sub.Take(); !cmp.Equal(got, []core.Topic{core.TopicRules}) {
-		t.Errorf("published %v, want rules", got)
+	if got := sub.Take(); !cmp.Equal(got, []core.Topic{core.TopicAudit, core.TopicRules}) {
+		t.Errorf("published %v, want audit and rules", got)
 	}
 
 	active, err := h.rules.Active(t.Context(), h.operator)

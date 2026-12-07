@@ -134,6 +134,24 @@ type ReadTx interface {
 	// LatestEventAt returns when the newest event was received, and false
 	// when there are none.
 	LatestEventAt(ctx context.Context) (time.Time, bool, error)
+
+	// The audit log's reads (ADR-0019 §4). Entries come back as stored.
+	//
+	// AuditHead returns the newest entry's Seq and Hash, or
+	// domain.EmptyAuditHead when the log is empty.
+	AuditHead(ctx context.Context) (domain.AuditHead, error)
+	// AuditEntriesBefore returns up to n entries with a Seq below before,
+	// newest first. A before of 0 starts at the newest.
+	AuditEntriesBefore(ctx context.Context, before int64, n int) ([]domain.AuditEntry, error)
+	// AuditEntriesAfter returns up to n entries with a Seq above after,
+	// oldest first.
+	AuditEntriesAfter(ctx context.Context, after int64, n int) ([]domain.AuditEntry, error)
+	// AuditCounts counts the entries made at or after since, by actor.
+	// Actors with none are left out.
+	AuditCounts(ctx context.Context, since time.Time) (map[domain.AuditActor]int, error)
+	// AuditWebhook returns the webhook's settings and progress, or the zero
+	// value when they were never set.
+	AuditWebhook(ctx context.Context) (domain.AuditWebhook, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -168,9 +186,20 @@ type Tx interface {
 	// AddRuleSet stores a new revision of the rule set, with its rules. Its
 	// revision must be new.
 	AddRuleSet(ctx context.Context, s domain.RuleSetRecord) error
-	// AddAuditEntry appends an entry to the audit log. Entries can't be
-	// changed or deleted through the store (ADR-0017 §7).
+	// AddAuditEntry appends a sealed entry to the audit log. Its Seq must be
+	// new. Entries can't be changed or deleted through the store (ADR-0017
+	// §7, ADR-0019 §4): core.appendAudit is the only caller.
 	AddAuditEntry(ctx context.Context, e domain.AuditEntry) error
+	// PutAuditWebhook replaces the webhook's settings and progress.
+	PutAuditWebhook(ctx context.Context, w domain.AuditWebhook) error
+	// MarkAuditSent moves the webhook's SentSeq from from to sent, records
+	// when, and clears its failure. MarkAuditFailed records that entry
+	// from + 1 failed, keeping the first FailingSince. Both move it only
+	// while it is enabled with url and SentSeq from, and report false,
+	// changing nothing, when its settings or progress moved since the
+	// sender read them (ADR-0019 §8).
+	MarkAuditSent(ctx context.Context, url string, from, sent int64, at time.Time) (bool, error)
+	MarkAuditFailed(ctx context.Context, url string, from int64, at time.Time, failure domain.WebhookError) (bool, error)
 	// AddEvent records an event and its deliveries, and that each
 	// delivery's rule ran when the event was received. The event's app and
 	// the rules of its deliveries must exist.

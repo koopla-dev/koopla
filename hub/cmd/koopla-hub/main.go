@@ -191,7 +191,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, now, dispatcher.Notify),
+		Registry: core.NewRegistry(store, feed, now, rand.Reader, dispatcher.Notify),
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
 		Rules:    core.NewRules(store, feed, now, rand.Reader),

@@ -64,28 +64,29 @@ func planForTest(ctx context.Context, s *Store, query string, args ...any) (_ []
 	return out, rows.Err()
 }
 
-// AuditEntriesForTest reads the audit log in id order. The store port has no
-// read: BORG-411 adds one.
-func AuditEntriesForTest(ctx context.Context, s *Store) (_ []domain.AuditEntry, err error) {
-	rows, err := s.reader.QueryContext(ctx,
-		`SELECT id, at, actor, coalesce(token, ''), coalesce(app, ''), action, detail FROM audit_log ORDER BY id`)
+// MigrateForTest creates a database at path with the migrations up to
+// number upTo only, as a hub of that version left it.
+func MigrateForTest(ctx context.Context, path string, upTo int) (err error) {
+	migrations, err := loadMigrations(migrationFiles)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	var out []domain.AuditEntry
-	for rows.Next() {
-		var (
-			e                                  domain.AuditEntry
-			at                                 int64
-			id, actor, token, app, action, doc string
-		)
-		if err := rows.Scan(&id, &at, &actor, &token, &app, &action, &doc); err != nil {
-			return nil, err
-		}
-		e.ID, e.At, e.Actor, e.Token, e.App = domain.AuditID(id), fromMillis(at), domain.AuditActor(actor), domain.TokenID(token), domain.AppID(app)
-		e.Action, e.Detail = domain.AuditAction(action), []byte(doc)
-		out = append(out, e)
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		return err
 	}
-	return out, rows.Err()
+	defer func() { err = errors.Join(err, db.Close()) }()
+	return migrate(ctx, db, migrations[:upTo])
+}
+
+// ExecSQLForTest runs one statement on the database at path, without
+// opening a Store, which would migrate it.
+func ExecSQLForTest(ctx context.Context, path, query string) (err error) {
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	_, err = db.ExecContext(ctx, query)
+	return err
 }

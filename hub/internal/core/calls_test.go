@@ -381,10 +381,10 @@ func TestCallAuthorises(t *testing.T) {
 	req.ID = "call_00000000000000aa"
 	for _, who := range []domain.Principal{
 		{},
-		{Kind: domain.PrincipalApp, App: "crm", Scopes: domain.DefaultScopes(), Token: "tok_1"},
-		{Kind: domain.PrincipalApp, App: "crm", Scopes: []domain.Scope{domain.ActionsCall("shop")}, Token: "tok_1"},
+		{Kind: domain.PrincipalApp, App: "crm", Scopes: domain.DefaultScopes(), Token: "tok_0000000000000001"},
+		{Kind: domain.PrincipalApp, App: "crm", Scopes: []domain.Scope{domain.ActionsCall("shop")}, Token: "tok_0000000000000001"},
 		// An app's own token doesn't let it call itself through the hub.
-		{Kind: domain.PrincipalApp, App: "invoicer", Scopes: domain.DefaultScopes(), Token: "tok_2"},
+		{Kind: domain.PrincipalApp, App: "invoicer", Scopes: domain.DefaultScopes(), Token: "tok_0000000000000002"},
 	} {
 		_, err := h.calls.Call(t.Context(), who, req)
 		var forbidden *domain.ForbiddenError
@@ -399,7 +399,7 @@ func TestCallAuthorises(t *testing.T) {
 		t.Errorf("a forbidden call reached the caller %d times", n)
 	}
 
-	crm := domain.Principal{Kind: domain.PrincipalApp, App: "crm", Scopes: []domain.Scope{domain.ActionsCall("invoicer")}, Token: "tok_1"}
+	crm := domain.Principal{Kind: domain.PrincipalApp, App: "crm", Scopes: []domain.Scope{domain.ActionsCall("invoicer")}, Token: "tok_0000000000000001"}
 	if rec, err := h.calls.Call(t.Context(), crm, req); err != nil || rec.Outcome != domain.CallOK {
 		t.Errorf("Call with actions:call:invoicer = %s, %v, want ok", rec.Outcome, err)
 	}
@@ -805,7 +805,7 @@ func newCallsHub(t *testing.T) *callsHub {
 	h := &callsHub{hub: &hub{clock: &clock{now: t0}}, store: store, log: &syncBuffer{}}
 	feed := core.NewFeed()
 	t.Cleanup(feed.Close)
-	h.registry = core.NewRegistry(store, feed, h.clock.Now, func() {})
+	h.registry = core.NewRegistry(store, feed, h.clock.Now, streamRandom(1), func() {})
 	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{})
 	h.caller = &fakeCaller{clock: h.clock}
 	logger := slog.New(slog.NewTextHandler(h.log, nil))

@@ -305,7 +305,7 @@ func (h hubs) with(fn func(ctx context.Context, api http.Handler, token string) 
 		return err
 	}
 	api := httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, now, func() {}),
+		Registry: core.NewRegistry(store, feed, now, rand.Reader, func() {}),
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, func() {}, func(domain.EventID) {}),
 		Rules:    core.NewRules(store, feed, now, rand.Reader),

@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"time"
 
@@ -17,19 +18,21 @@ import (
 
 // Registry registers apps and keeps every manifest version they publish.
 type Registry struct {
-	store Store
-	feed  *Feed
-	now   func() time.Time
-	wake  func()
+	store  Store
+	feed   *Feed
+	now    func() time.Time
+	random randomSource
+	wake   func()
 }
 
 // NewRegistry returns a registry on store that publishes changes to the app
 // list on feed. now is the hub's clock; it returns UTC truncated to
-// milliseconds. wake is called after a publish or a heartbeat makes an
-// unreachable app reachable again, so its held deliveries go out
-// (ADR-0013 §5); cmd passes Dispatcher.Notify. It must not block.
-func NewRegistry(store Store, feed *Feed, now func() time.Time, wake func()) *Registry {
-	return &Registry{store: store, feed: feed, now: now, wake: wake}
+// milliseconds. random draws audit entries' ids, as for NewAccess. wake is
+// called after a publish or a heartbeat makes an unreachable app reachable
+// again, so its held deliveries go out (ADR-0013 §5); cmd passes
+// Dispatcher.Notify. It must not block.
+func NewRegistry(store Store, feed *Feed, now func() time.Time, random io.Reader, wake func()) *Registry {
+	return &Registry{store: store, feed: feed, now: now, random: randomSource{random: random}, wake: wake}
 }
 
 // Published is the outcome of a publish.
@@ -50,7 +53,8 @@ type AppStatus struct {
 // app becomes current at that version and is marked as seen. When that
 // created a record or changed the app's current version, it publishes
 // TopicApps after the commit, and when the app was unreachable, it wakes
-// the dispatcher (ADR-0013 §5).
+// the dispatcher (ADR-0013 §5). A new version is recorded in the audit log
+// as contract.published, and TopicAudit follows (ADR-0019 §2).
 //
 // who needs contracts:publish, checked before the manifest is parsed. Then
 // it must act for the manifest's app, with actions:serve if it declares
@@ -74,6 +78,11 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 		return Published{}, err
 	}
 	now := r.now()
+	// Update may run its function again, so the id is drawn first.
+	auditID, err := r.random.auditID(now)
+	if err != nil {
+		return Published{}, err
+	}
 
 	var (
 		out               Published
@@ -81,7 +90,7 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 	)
 	err = r.store.Update(ctx, func(tx Tx) error {
 		var err error
-		out, changed, released, err = publish(ctx, tx, m, now)
+		out, changed, released, err = publish(ctx, tx, m, now, who, auditID)
 		return err
 	})
 	if err != nil {
@@ -89,6 +98,9 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 	}
 	if changed {
 		r.feed.Publish(TopicApps)
+	}
+	if out.Created {
+		r.feed.Publish(TopicAudit)
 	}
 	if released {
 		r.wake()
@@ -101,8 +113,11 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 // as seen. changed reports whether the app list changed: a new app, a new
 // record or another current version. The caller publishes TopicApps for it
 // after the commit. released reports whether the app was unreachable, so
-// the caller can wake the dispatcher.
-func publish(ctx context.Context, tx Tx, m domain.Manifest, now time.Time) (out Published, changed, released bool, err error) {
+// the caller can wake the dispatcher. A new record is appended to the audit
+// log as who's contract.published, with the id auditID; the caller
+// publishes TopicAudit for it.
+func publish(ctx context.Context, tx Tx, m domain.Manifest, now time.Time, who domain.Principal, auditID domain.AuditID,
+) (out Published, changed, released bool, err error) {
 	var notFound *domain.NotFoundError
 	app, err := tx.App(ctx, m.App)
 	switch {
@@ -124,6 +139,17 @@ func publish(ctx context.Context, tx Tx, m domain.Manifest, now time.Time) (out 
 	case errors.As(err, &notFound):
 		out = Published{Record: domain.ManifestRecord{Manifest: m, PublishedAt: now}, Created: true}
 		if err := tx.AddManifest(ctx, out.Record); err != nil {
+			return Published{}, false, false, err
+		}
+		var previous *domain.Version
+		if app.ID != "" {
+			previous = &app.Current
+		}
+		entry, err := domain.NewContractPublishedAuditEntry(auditID, now, who, m.App, m.Version, previous)
+		if err != nil {
+			return Published{}, false, false, err
+		}
+		if err := appendAudit(ctx, tx, entry); err != nil {
 			return Published{}, false, false, err
 		}
 	default:

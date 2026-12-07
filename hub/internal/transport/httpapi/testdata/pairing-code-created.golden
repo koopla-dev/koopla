@@ -1,10 +1,10 @@
 201 Created
 Content-Type: application/json
-Location: /api/v1/pairing-codes/pc_35be322d094f9d15
+Location: /api/v1/pairing-codes/pc_f0a0278e4372459c
 
 {
-  "id": "pc_35be322d094f9d15",
-  "code": "KPL-2FJ-VFY",
+  "id": "pc_f0a0278e4372459c",
+  "code": "KPL-3AQ-XZU",
   "scopes": [
     "actions:serve",
     "contracts:publish",

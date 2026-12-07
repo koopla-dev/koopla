@@ -159,7 +159,7 @@ func TestStreamSendsChanges(t *testing.T) {
 	s.data() // the hub
 
 	env.publish(t, string(fixture(t, "manifests/valid/minimal.json")))
-	if diff := cmp.Diff(`{"type":"invalidate","topics":["apps"]}`, s.data()); diff != "" {
+	if diff := cmp.Diff(`{"type":"invalidate","topics":["apps","audit"]}`, s.data()); diff != "" {
 		t.Errorf("after a publish (-want +got):\n%s", diff)
 	}
 
@@ -173,7 +173,7 @@ func TestStreamKeepAlive(t *testing.T) {
 	t.Parallel()
 	env := newEnv(t)
 	handler := httpapi.New(httpapi.Config{
-		Registry:  core.NewRegistry(failingStore{}, env.feed, env.clock.Now, func() {}),
+		Registry:  core.NewRegistry(failingStore{}, env.feed, env.clock.Now, &counterRandom{}, func() {}),
 		Access:    env.access,
 		Feed:      env.feed,
 		Monitor:   env.monitor,
@@ -211,7 +211,7 @@ func TestStreamEndsWhenTheCredentialStopsWorking(t *testing.T) {
 	t.Parallel()
 	env := newEnv(t)
 	handler := httpapi.New(httpapi.Config{
-		Registry:       core.NewRegistry(failingStore{}, env.feed, env.clock.Now, func() {}),
+		Registry:       core.NewRegistry(failingStore{}, env.feed, env.clock.Now, &counterRandom{}, func() {}),
 		Access:         env.access,
 		Feed:           env.feed,
 		Monitor:        env.monitor,
@@ -235,7 +235,14 @@ func TestStreamEndsWhenTheCredentialStopsWorking(t *testing.T) {
 	if _, err := env.access.ResetOperator(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.line(); got != "" {
+	// The reset's audit entry may be announced before the stream rechecks
+	// its credential.
+	got := s.line()
+	if got == `data: {"type":"invalidate","topics":["audit"]}` {
+		s.line() // the blank line after it
+		got = s.line()
+	}
+	if got != "" {
 		t.Errorf("got %q after the reset, want the end of the stream", got)
 	}
 }

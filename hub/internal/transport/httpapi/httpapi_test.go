@@ -204,7 +204,7 @@ func TestGoldenInternal(t *testing.T) {
 	now := func() time.Time { return t0 }
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	handler := httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(failingStore{}, feed, now, func() {}),
+		Registry: core.NewRegistry(failingStore{}, feed, now, &counterRandom{}, func() {}),
 		Access:   core.NewAccess(failingStore{}, feed, now, &counterRandom{}),
 		Traffic:  core.NewTraffic(failingStore{}, now),
 		Feed:     feed,
@@ -325,10 +325,10 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	rulesStore := &hookStore{Store: store}
 	activity := core.NewActivity(store, feed, log)
 	handler := httpapi.New(httpapi.Config{
-		Registry:  core.NewRegistry(store, feed, c.Now, func() {}),
+		Registry:  core.NewRegistry(store, feed, c.Now, streamRandom(1), func() {}),
 		Access:    access,
 		Events:    core.NewEvents(store, c.Now, &counterRandom{}, func() {}, activity.Changed),
-		Rules:     core.NewRules(rulesStore, feed, c.Now, &counterRandom{}),
+		Rules:     core.NewRules(rulesStore, feed, c.Now, streamRandom(2)),
 		Traffic:   core.NewTraffic(store, c.Now),
 		EventLog:  core.NewEventLog(store, c.Now),
 		Feed:      feed,
@@ -476,6 +476,12 @@ func (failingStore) Close() error                                        { retur
 type counterRandom struct {
 	mu sync.Mutex
 	n  uint64
+}
+
+// streamRandom is a counterRandom whose counter starts at stream × 2³², so
+// use cases that share a store each draw their own audit entry ids.
+func streamRandom(stream uint64) *counterRandom {
+	return &counterRandom{n: stream << 32}
 }
 
 func (r *counterRandom) Read(p []byte) (int, error) {
