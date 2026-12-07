@@ -315,7 +315,7 @@ The 404s are `rule_not_found` (the problem's `rule` names it), `app_not_found` a
 
 ### 10. The dashboard notification
 
-- **Overview.** An app whose `contract.paused` isn't empty is in health state `contract`, rank 0 (`features/apps/health.ts`). Needs attention counts it. The app card, the app panel and Needs attention show the boards' copy: "✕ Contract v{version} has {breaking} breaking changes", "Compared with v{against}. {n} rules are paused until it is fixed.", and the row "{App} contract v{version} is breaking" · "{n} rules paused" · "Review →". Until BORG-413 builds Contracts, "Review" opens the Audit log filtered to the app, where `contract.published` lists the changes and `rule.paused` the rules. The Designer confirms the target and wording on the PR.
+- **Overview.** An app whose `contract.paused` isn't empty is in health state `contract`, rank 0 (`features/apps/health.ts`). Needs attention counts it. The app card, the app panel and Needs attention show the boards' copy: "✕ Contract v{version} has {breaking} breaking changes", "Compared with v{against}. {n} rules are paused until it is fixed.", and the row "{App} contract v{version} is breaking" · "{n} rules paused" · "Review →". "Review" opened the Audit log filtered to the app until BORG-413 built Contracts; it now opens `/contracts/{app}`, where the page pins and unpins through §9's endpoints ([ADR-0023](0023-contracts-page-comparisons-diffs-and-rule-use.md)).
 - **Events.** The `paused` status and its filter. A paused delivery reads "rule paused · held", not the board's "skipped" (Context).
 - **Live.** The page updates on `apps`, `rules` and `audit`, which §9's writes publish.
 

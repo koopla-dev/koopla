@@ -71,10 +71,11 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 
 ### Specs that extend a board
 
-| Screen                                                     | Spec                        | Built in |
-| ---------------------------------------------------------- | --------------------------- | -------- |
-| Events, and Overview's Event stream and Live events panels | `specs/dashboard-events.md` | BORG-405 |
-| Audit log, and `koopla audit verify`                       | `specs/dashboard-audit.md`  | BORG-411 |
+| Screen                                                     | Spec                           | Built in |
+| ---------------------------------------------------------- | ------------------------------ | -------- |
+| Events, and Overview's Event stream and Live events panels | `specs/dashboard-events.md`    | BORG-405 |
+| Audit log, and `koopla audit verify`                       | `specs/dashboard-audit.md`     | BORG-411 |
+| Contracts                                                  | `specs/dashboard-contracts.md` | BORG-413 |
 
 ### Reading an artboard
 
@@ -159,6 +160,7 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Dashboard: Audit log: people show as "Alex N." and "Mira K.", but v0.1 has no members, so BORG-411 shows "Operator" until BORG-427. Apps show display names ("Budget"), which spec 0.1 doesn't have, so the page shows app ids. The footer's "kept for 90 days" is wrong: entries are kept for good ([ADR-0019 §9](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#9-retention-entries-are-kept)), so it reads "Older entries load as you scroll". The board has no `app` or `kind` filter, no webhook status or failing state, no empty, loading or error states, and its pairing code is "for Scanner" though a code isn't tied to an app. BORG-411 builds them from [`specs/dashboard-audit.md`](specs/dashboard-audit.md). Fix the board and add the states.
 - `koopla pair`: the board's rules line says the hub still runs a broken rule. Since BORG-408 the hub pauses it in the publish step, holds its events for up to 72 hours, and resumes it when the rule is updated or the app restores what it uses ([ADR-0022 §3](../docs/adr/0022-auto-pause-paused-queue-and-pinning.md#3-which-rules-a-change-pauses)). The CLI prints the paused rules with their findings ([`specs/cli-pair.md`](specs/cli-pair.md) §3). Fix the board.
 - Dashboard: Events: a paused rule's calls show as "skipped". They are held, not skipped: the hub holds them and sends them when the rule resumes ([ADR-0022 §6](../docs/adr/0022-auto-pause-paused-queue-and-pinning.md#6-the-paused-queue-and-how-it-fits-the-offline-queue)). "Queued" stays the offline queue's word. BORG-408 shows a grey "❚❚ paused" pill, read as "paused, held until the rule resumes", the sub line "rule paused · held", and a Paused filter chip. Fix the board.
-- Dashboard: Overview: "Review" and the app panel's button open Contracts, which BORG-413 builds. Until then they open the Audit log filtered to the app, where `contract.published` lists the changes and `rule.paused` the rules; "Contract details" and "Run contract test" are hidden. The legend says "failing" for both failing calls and a failing contract. Keep the board; BORG-413 points the links at Contracts.
+- Dashboard: Overview: the legend says "failing" for both failing calls and a failing contract. "Review" and the app panel's "Contract details" open Contracts at the app (BORG-413); "Run contract test" stays hidden, as `koopla test` runs in CI. Fix the legend.
 - Dashboard: Overview: the Rules panel colours a rule by its last call, so a rule paused by a contract still reads "failing" there. The panel has no pause state until the Rules page (BORG-412) designs one. Add it to the board with BORG-412.
+- Dashboard: Contracts: the board has one tab per action and no counts, filter or folding, so it can't show 40 changes; its diff columns aren't aligned; it has no `breaking`-without-pauses or first-version app, no part switch, no pin failure, and no empty, loading or error states. Its unpicked version dots fail 3:1. "by the Budget app on deploy" and "Notify app owner" need data the hub doesn't keep. Its pinned button puts `text.on-accent` on `text.primary`, which is 1:1 in the light theme, so BORG-413 uses `bg.surface` text there. Its diff columns scroll sideways; inside a table that can't be reached by keyboard, so BORG-413 wraps a long line under its own indent. BORG-413 builds the rest from [`specs/dashboard-contracts.md`](specs/dashboard-contracts.md). Fix the board and add the states.
 - Dashboard heads-up: `color.text.hint` (#6E7480) on `color.bg.canvas` is 4.19:1, below WCAG AA's 4.5:1 for normal text. In the terminal the user's theme sets the real colour, and the CLI keeps it to detail nobody needs to act on. BORG-403 should not use `text.hint` for text people need.
