@@ -151,6 +151,25 @@ describe("the Contracts page", () => {
     );
   });
 
+  it("separates rule ids and fields with commas, outside the links", async () => {
+    await renderBoard();
+    const finding = await screen.findByRole("listitem", {
+      name: /^input\.amount, number → string, breaking/,
+    });
+    expect(finding.textContent).toContain(
+      "used by expenses-to-budget, invoice-to-budget",
+    );
+    const link = within(finding).getByRole("link", {
+      name: "expenses-to-budget",
+    });
+    expect(link.textContent).toBe("expenses-to-budget");
+    const rules = screen.getByRole("list", { name: /^Rules affected/ });
+    const row = within(rules)
+      .getAllByRole("listitem")
+      .find((li) => li.textContent.includes("invoice-to-budget"));
+    expect(row?.textContent).toContain("uses amount, currency");
+  });
+
   it("asks the hub to compare the versions the URL names", async () => {
     const { api } = await renderBoard(
       boardApi(),

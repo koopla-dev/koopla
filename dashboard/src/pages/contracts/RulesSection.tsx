@@ -555,9 +555,10 @@ function RuleRow({
           </Link>
           {use.fields.length > 0 && (
             <span className="mt-2 flex flex-wrap gap-4 text-12 text-text-subtle">
-              uses
+              uses{" "}
               <MoreList
                 items={use.fields}
+                separator=", "
                 shown={FIELDS_SHOWN}
                 label={(f) => f}
                 render={(f) => (

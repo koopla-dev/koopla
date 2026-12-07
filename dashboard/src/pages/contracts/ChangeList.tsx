@@ -151,9 +151,10 @@ function FindingLine({
       </span>
       {rules.length > 0 && (
         <span className="col-span-2 col-start-2 mt-2 flex flex-wrap items-center gap-6 text-12 text-text-subtle">
-          used by
+          used by{" "}
           <MoreList
             items={rules}
+            separator=", "
             shown={RULES_SHOWN}
             label={(r) => r}
             render={(r) => (
