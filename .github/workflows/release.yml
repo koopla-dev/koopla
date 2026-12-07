@@ -104,13 +104,15 @@ jobs:
           notes="$RUNNER_TEMP/notes/notes.json"
           mkdir -p "$(dirname "$notes")"
           # ADR-0028 §5: @koopla/site owns the format and its rendering.
-          if [ -f site/package.json ]; then
+          # Test for the command we call, not just the package: the site
+          # package can exist before its release-notes script does.
+          if [ -f site/package.json ] && jq -e '.scripts["release-notes"]' site/package.json >/dev/null; then
             pnpm --silent --filter @koopla/site release-notes "$BASE" --json >"$notes"
           elif [ "$MODE" = publish ]; then
-            echo "::error::@koopla/site isn't in this commit, so the release has no notes"
+            echo "::error::@koopla/site has no release-notes script in this commit, so the release has no notes"
             exit 1
           else
-            echo "::warning::Release notes skipped: @koopla/site (BORG-416) isn't on this branch yet"
+            echo "::warning::Release notes skipped: @koopla/site's release-notes script (BORG-416) isn't on this branch yet"
             echo "notes=" >>"$GITHUB_OUTPUT"
             exit 0
           fi
