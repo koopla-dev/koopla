@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   detailOf,
   event,
+  pausedDelivery,
   retryingDelivery,
   schemaMismatch,
   stats,
@@ -86,6 +87,40 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
     });
     expect(await violations()).toEqual([]);
   });
+
+  it.each([
+    ["at 8 apps, with the contract box", 8],
+    ["at 12 apps, with the Needs attention row", 12],
+  ])(
+    "has no violations on Overview with a failing contract %s (ADR-0022 §10)",
+    async (_, n) => {
+      document.documentElement.dataset["theme"] = theme;
+      const apps = Array.from({ length: n }, (_, i) =>
+        anApp(`app-${String(i)}`, {
+          ...(n > 8 && { group: i % 2 ? "Finance" : "Sales" }),
+          ...(i === 0 && {
+            contract: {
+              version: "3.1.0",
+              against: "3.0.2",
+              breaking: 4,
+              paused: ["expenses-to-budget", "invoice-to-budget"],
+            },
+          }),
+        }),
+      );
+      await renderDashboard({
+        apps,
+        traffic: trafficOf(apps.map((a) => someTraffic(a.app))),
+        tokens: [],
+      });
+      await screen.findByText(
+        n > 8
+          ? "app-0 contract v3.1.0 is breaking"
+          : "✕ Contract v3.1.0 has 4 breaking changes",
+      );
+      expect(await violations()).toEqual([]);
+    },
+  );
 
   it("has no violations on the not-found page", async () => {
     document.documentElement.dataset["theme"] = theme;
@@ -194,6 +229,21 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
       const hub = board();
       await events(hub, `/events?event=${hub.events[1]?.id ?? ""}`);
       await screen.findByRole("region", { name: /^Input sent, / });
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations with a paused event selected and the Paused chip pressed", async () => {
+      const hub = board();
+      const paused = event(4, {
+        app: "invoicer",
+        event: "invoice.created",
+        status: "paused",
+        deliveries: [pausedDelivery()],
+      });
+      hub.events = [...hub.events, paused];
+      hub.details.set(paused.id, detailOf(paused));
+      await events(hub, `/events?status=paused&event=${paused.id}`);
+      await screen.findByText("queued · rule paused");
       expect(await violations()).toEqual([]);
     });
 

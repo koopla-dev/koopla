@@ -1,4 +1,5 @@
 import { groupKey, type GroupBy } from "../../features/apps/groups.js";
+import { isFailing } from "../../features/apps/health.js";
 import type { AppView } from "../../features/apps/view.js";
 import type { AppsSearch, AppsStatus } from "./search.js";
 
@@ -10,7 +11,7 @@ export function hasStatus(v: AppView, status: AppsStatus): boolean {
     case "offline":
       return v.app.presence.status === "offline";
     case "failing":
-      return v.health.state === "failing";
+      return isFailing(v.health);
     case "problems":
       return v.health.needsAttention;
   }

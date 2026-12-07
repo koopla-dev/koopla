@@ -6,7 +6,7 @@ import {
   perMinute,
   plural,
 } from "../../features/apps/format.js";
-import { MARK } from "../../features/apps/health.js";
+import { isFailing, MARK, pausedRules } from "../../features/apps/health.js";
 import {
   connectionsOf,
   lastCallText,
@@ -289,7 +289,7 @@ function Wires({ view, sides }: { view: AppView; sides: Sides }) {
             key={`flow-${w.dir}-${w.peer.app}`}
             d={wirePath(w.dir, w.y)}
             className={`wire-flow ${tone.stroke}`}
-            style={flowTiming(w.i, view.health.state === "failing")}
+            style={flowTiming(w.i, isFailing(view.health))}
           />
         ) : null;
       })}
@@ -311,6 +311,8 @@ const pct = (v: number, of: number) => `${String((v / of) * 100)}%`;
 function peerState(n: Neighbour): string {
   if (n.view === undefined) return "not on this hub";
   switch (n.view.health.state) {
+    case "contract":
+      return "contract failing";
     case "offline":
       return "offline";
     case "failing":
@@ -578,6 +580,12 @@ function statusLine(view: AppView): {
 } {
   const h = view.health;
   switch (h.state) {
+    case "contract":
+      return {
+        text: `✕ contract failing · ${plural(pausedRules(h), "rule")} paused`,
+        color: "text-status-danger",
+        border: "border-status-danger",
+      };
     case "offline":
       return {
         text: `offline · ${duration(h.offlineFor ?? 0)}`,

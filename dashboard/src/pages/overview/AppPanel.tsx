@@ -11,7 +11,11 @@ import {
   perMinute,
   plural,
 } from "../../features/apps/format.js";
-import { OUTCOME_TEXT } from "../../features/apps/health.js";
+import {
+  contractWords,
+  OUTCOME_TEXT,
+  type PausingContract,
+} from "../../features/apps/health.js";
 import { rulesOf, type RuleView } from "../../features/apps/rules.js";
 import type { AppView } from "../../features/apps/view.js";
 import { MoreList } from "../../ui/MoreList.js";
@@ -230,6 +234,12 @@ function OneThing({
   const { health, app } = view;
   const plain = "border-border-default bg-bg-surface";
   switch (health.state) {
+    case "contract":
+      return (
+        health.contract && (
+          <ContractBox app={app.app} contract={health.contract} />
+        )
+      );
     case "offline":
       return (
         <Box className={plain}>
@@ -306,6 +316,35 @@ function OneThing({
       );
     }
   }
+}
+
+/**
+ * Dashboard.dc.html's contract box (ADR-0022 §10). Review opens the Audit
+ * log for the app, where contract.published lists the changes, until the
+ * Contracts page exists (BORG-413).
+ */
+function ContractBox({
+  app,
+  contract,
+}: {
+  app: string;
+  contract: PausingContract;
+}) {
+  return (
+    <Box className="border-status-danger/55 bg-bg-danger-subtle">
+      <Title className="text-status-danger">
+        {contractWords.title(contract)}
+      </Title>
+      <Text>{contractWords.text(contract)}</Text>
+      <Link
+        to="/audit"
+        search={{ app }}
+        className="focus-ring mt-12 inline-flex h-32 items-center gap-6 rounded-8 bg-status-danger-fill px-12 text-12-5 font-semibold text-text-on-accent no-underline"
+      >
+        {contractWords.review(contract)}
+      </Link>
+    </Box>
+  );
 }
 
 function Box({

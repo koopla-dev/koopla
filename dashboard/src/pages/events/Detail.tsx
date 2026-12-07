@@ -10,13 +10,14 @@ import { ApiError } from "../../api/errors.js";
 import { eventDetailQuery } from "../../api/queries.js";
 import { TONE_TEXT } from "../../features/events/StatusPill.js";
 import {
-  attemptWords,
+  attemptLine,
   deliveryPill,
   hasNoBody,
   matchedTitle,
   phaseOf,
   receivedAt,
   stepSub,
+  unmappedInput,
   withMillis,
   type OfflineApps,
 } from "../../features/events/wording.js";
@@ -415,7 +416,11 @@ function timeline(
       sub: stepSub(d, offline),
       subClass: phase === "failed" ? "text-status-danger" : "text-text-subtle",
       dot: TONE_TEXT[tone],
-      hollow: phase === "sending" || phase === "queued" || phase === "retrying",
+      hollow:
+        phase === "sending" ||
+        phase === "queued" ||
+        phase === "retrying" ||
+        phase === "paused",
     });
   }
   return steps;
@@ -443,6 +448,13 @@ function CallSection({
         <div>
           <p className="m-0 mb-8 text-12 text-text-subtle">Map problems</p>
           <Problems problems={delivery.problems} />
+        </div>
+      ) : delivery.input === undefined ? (
+        <div>
+          <p className="m-0 mb-8 text-12 text-text-subtle">Input</p>
+          <p className="m-0 text-12 text-text-subtle">
+            {unmappedInput(delivery)}
+          </p>
         </div>
       ) : (
         <JsonBox
@@ -509,7 +521,7 @@ function Attempt({
           {open ? "▾" : "▸"}
         </span>
         {String(call.attempt)} · {withMillis(Date.parse(call.startedAt))} ·{" "}
-        {ok ? "✓" : "✕"} {attemptWords(call)}
+        {ok ? "✓" : "✕"} {attemptLine(call)}
       </button>
       {open && (
         <div id={panelId} className="mt-8 flex flex-col gap-8">

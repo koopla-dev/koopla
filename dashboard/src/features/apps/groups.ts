@@ -1,5 +1,5 @@
 import { KIND_GROUP } from "./format.js";
-import { compareHealth } from "./health.js";
+import { compareHealth, isFailing } from "./health.js";
 import type { AppView } from "./view.js";
 
 /** What the clusters and the group filter group by (spec §2b, ADR-0012 §4). */
@@ -13,6 +13,7 @@ export interface AppGroup {
   apps: AppView[];
   callsPerMinute: number;
   online: number;
+  /** Contract or calls failing. */
   failing: number;
   offline: number;
 }
@@ -64,7 +65,7 @@ function summarise(key: string, name: string, apps: AppView[]): AppGroup {
       0,
     ),
     online: apps.filter((v) => v.app.presence.status === "online").length,
-    failing: apps.filter((v) => v.health.state === "failing").length,
+    failing: apps.filter((v) => isFailing(v.health)).length,
     offline: apps.filter((v) => v.health.state === "offline").length,
   };
 }

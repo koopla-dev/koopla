@@ -12,7 +12,12 @@ import {
   type Cluster,
   type GroupBy,
 } from "../../features/apps/groups.js";
-import { MARK, shortText } from "../../features/apps/health.js";
+import {
+  contractWords,
+  isFailing,
+  MARK,
+  shortText,
+} from "../../features/apps/health.js";
 import type { AppView } from "../../features/apps/view.js";
 import { StatusMark, type MarkTone } from "../../ui/StatusMark.js";
 import { HubTile } from "./Wiring.js";
@@ -68,9 +73,7 @@ function noteOf(c: Cluster): string {
   const bad = c.apps.filter((v) => v.health.needsAttention);
   if (bad.length === 0) return `${plural(c.apps.length, "app")}, all healthy`;
   return bad
-    .map(
-      (v) => `${v.id} ${v.health.state === "failing" ? "failing" : "offline"}`,
-    )
+    .map((v) => `${v.id} ${isFailing(v.health) ? "failing" : "offline"}`)
     .join(" · ");
 }
 
@@ -106,6 +109,15 @@ const DOT_TEXT: Record<MarkTone, string> = {
   offline: "offline",
   quiet: "no calls yet",
 };
+
+/** "budget · contract failing", as the board's dots say it. */
+function dotTitle(v: AppView): string {
+  const text =
+    v.health.state === "contract"
+      ? "contract failing"
+      : DOT_TEXT[MARK[v.health.state]];
+  return `${v.id} · ${text}`;
+}
 
 interface ClustersProps {
   clusters: readonly Cluster[];
@@ -225,7 +237,7 @@ export function Clusters({
                             ? "animate-alarm motion-reduce:animate-none"
                             : ""
                         }
-                        title={`${v.id} · ${DOT_TEXT[tone]}`}
+                        title={dotTitle(v)}
                       />
                     );
                   })}
@@ -347,7 +359,7 @@ export function GroupPanel({
                     the row (BORG-404 design review). */}
                 <span
                   title={noteText}
-                  className={`min-w-0 truncate text-12 ${v.health.state === "failing" ? "text-status-danger" : "text-text-subtle"}`}
+                  className={`min-w-0 truncate text-12 ${isFailing(v.health) ? "text-status-danger" : "text-text-subtle"}`}
                 >
                   {noteText}
                 </span>
@@ -384,12 +396,104 @@ function GroupLink({ cluster }: { cluster: Cluster }) {
   );
 }
 
+const rowClass =
+  "focus-ring flex items-center gap-12 border-b border-border-divider px-18 py-12 text-text-secondary no-underline transition-colors duration-200 hover:bg-bg-hover";
+
+/** The row's badge, title, sub line and call to action, as on the board. */
+function RowText({
+  danger,
+  title,
+  sub,
+  cta,
+}: {
+  danger: boolean;
+  title: string;
+  sub: string;
+  cta: string;
+}) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={`flex size-badge shrink-0 items-center justify-center rounded-7 text-12 ${danger ? "bg-bg-danger-subtle text-status-danger" : "bg-bg-control text-text-muted"}`}
+      >
+        {danger ? "✕" : <StatusMark tone="offline" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          title={title}
+          className="block truncate text-13-5 text-text-primary"
+        >
+          {title}
+        </span>
+        <span className="mt-2 block truncate text-12 text-text-subtle">
+          {sub}
+        </span>
+      </span>
+      <span className="text-12-5 whitespace-nowrap text-text-muted">
+        {cta} →
+      </span>
+    </>
+  );
+}
+
+/**
+ * One app that needs attention. A failing contract reads "budget contract
+ * v3.1.0 is breaking" · "Finance · 2 rules paused" · "Review →", and
+ * Review opens the Audit log for the app until Contracts exists
+ * (ADR-0022 §10, BORG-413). The rest open the app in Apps.
+ */
+function AttentionRow({
+  view: v,
+  group,
+  now,
+}: {
+  view: AppView;
+  group: string;
+  now: number;
+}) {
+  const { contract, lastFailure: last } = v.health;
+  if (contract) {
+    return (
+      <Link to="/audit" search={{ app: v.id }} className={rowClass}>
+        <RowText
+          danger
+          title={contractWords.attention(v.id, contract)}
+          sub={`${group} · ${contractWords.paused(contract)}`}
+          cta="Review"
+        />
+      </Link>
+    );
+  }
+  const failing = v.health.state === "failing";
+  return (
+    <Link to="/apps/$id" params={{ id: v.id }} className={rowClass}>
+      <RowText
+        danger={failing}
+        title={
+          failing
+            ? `${v.id} has ${plural(v.health.failingCalls, "failing call")}`
+            : `${v.id} is offline`
+        }
+        sub={`${group} · ${
+          failing
+            ? last
+              ? `last ${ago(now - Date.parse(last.at))}`
+              : "in the last 15 min"
+            : duration(v.health.offlineFor ?? 0)
+        }`}
+        cta="View"
+      />
+    </Link>
+  );
+}
+
 /** At most 5 rows, then "Show all" (spec §2b). */
 const MAX_ATTENTION = 5;
 
 /**
- * Needs attention (OverviewScale.dc.html, spec §2b): offline apps and apps
- * with failing calls, one link each.
+ * Needs attention (OverviewScale.dc.html, spec §2b): apps whose contract
+ * pauses rules, offline apps and apps with failing calls, one link each.
  */
 export function NeedsAttention({
   views,
@@ -424,44 +528,11 @@ export function NeedsAttention({
         </div>
       ) : (
         <ul className="m-0 list-none p-0">
-          {items.slice(0, MAX_ATTENTION).map((v) => {
-            const failing = v.health.state === "failing";
-            const last = v.health.lastFailure;
-            return (
-              <li key={v.id}>
-                <Link
-                  to="/apps/$id"
-                  params={{ id: v.id }}
-                  className="focus-ring flex items-center gap-12 border-b border-border-divider px-18 py-12 text-text-secondary no-underline transition-colors duration-200 hover:bg-bg-hover"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`flex size-badge shrink-0 items-center justify-center rounded-7 text-12 ${failing ? "bg-bg-danger-subtle text-status-danger" : "bg-bg-control text-text-muted"}`}
-                  >
-                    {failing ? "✕" : <StatusMark tone="offline" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-13-5 text-text-primary">
-                      {failing
-                        ? `${v.id} has ${plural(v.health.failingCalls, "failing call")}`
-                        : `${v.id} is offline`}
-                    </span>
-                    <span className="mt-2 block truncate text-12 text-text-subtle">
-                      {groupOf(v)} ·{" "}
-                      {failing
-                        ? last
-                          ? `last ${ago(now - Date.parse(last.at))}`
-                          : "in the last 15 min"
-                        : duration(v.health.offlineFor ?? 0)}
-                    </span>
-                  </span>
-                  <span className="text-12-5 whitespace-nowrap text-text-muted">
-                    View →
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
+          {items.slice(0, MAX_ATTENTION).map((v) => (
+            <li key={v.id}>
+              <AttentionRow view={v} group={groupOf(v)} now={now} />
+            </li>
+          ))}
           {items.length > MAX_ATTENTION && (
             <li>
               <Link

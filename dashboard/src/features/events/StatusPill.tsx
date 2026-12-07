@@ -5,6 +5,7 @@ const TONES: Record<PillTone, string> = {
   delivered: "text-accent-fg border-accent-fg/40",
   retrying: "text-text-secondary border-border-hover",
   pending: "text-text-muted border-border-control",
+  paused: "text-text-muted border-border-hover",
   unmatched: "text-text-subtle border-border-control",
   failed: "text-status-danger border-status-danger/66",
 };
@@ -37,6 +38,7 @@ export const TONE_TEXT: Record<PillTone, string> = {
   delivered: "text-accent-fg",
   retrying: "text-text-secondary",
   pending: "text-text-muted",
+  paused: "text-text-muted",
   unmatched: "text-text-subtle",
   failed: "text-status-danger",
 };

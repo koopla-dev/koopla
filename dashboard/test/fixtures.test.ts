@@ -3,6 +3,7 @@ import { checkHubAPI, checkManifest } from "@koopla/spec/validate";
 import { describe, expect, it } from "vitest";
 import {
   boardEvents,
+  brokenContract,
   eightApps,
   emptyHub,
   longChips,
@@ -25,6 +26,7 @@ const NOW = Date.UTC(2026, 11, 6, 15, 20, 0);
 
 describe.each([
   ["8 apps", eightApps(NOW), 8],
+  ["8 apps with a broken contract", brokenContract(NOW), 8],
   ["60 apps", sixtyApps(NOW), 60],
   ["long data", longData(NOW), 12],
   ["long chips", longChips(NOW), 3],
@@ -60,7 +62,7 @@ it("uses a 63-character id", () => {
 });
 
 describe.each([
-  ["board", boardEvents(NOW), 63],
+  ["board", boardEvents(NOW), 64],
   ["long data", longEvents(NOW), 12],
   ["empty", noEvents(NOW), 0],
 ])("the %s events", (_, fixture, n) => {

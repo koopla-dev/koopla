@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { EventsQuery } from "../src/api/queries.js";
 import { matches } from "../src/features/events/matches.js";
 import {
+  attemptLine,
   attemptWords,
   deliveryPill,
   millis,
@@ -11,6 +12,7 @@ import {
   optionName,
   rowPill,
   stepSub,
+  unmappedInput,
 } from "../src/features/events/wording.js";
 import { NOW } from "./data.js";
 import {
@@ -19,6 +21,7 @@ import {
   delivery,
   detailOf,
   event,
+  pausedDelivery,
   retryingDelivery,
   schemaMismatch,
 } from "./events-data.js";
@@ -137,6 +140,17 @@ describe("the list's status pill (spec §1)", () => {
       pill(event(1, { status: "failed", deliveries: [schemaMismatch()] })),
     ).toBe("✕ failed | failed");
   });
+
+  it("says a paused row is queued, never skipped (ADR-0022 §10)", () => {
+    const p = rowPill(
+      event(1, { status: "paused", deliveries: [pausedDelivery()] }),
+      none,
+    );
+    expect(`${p.glyph} ${p.text} | ${p.spoken}`).toBe(
+      "❚❚ paused | queued, rule paused",
+    );
+    expect(p.tone).toBe("paused");
+  });
 });
 
 describe("an Overview line's pill (spec §1)", () => {
@@ -176,6 +190,15 @@ describe("an Overview line's pill (spec §1)", () => {
       "✕ outcome unknown",
     );
   });
+
+  it("says paused, and a removed rule (ADR-0022 §6)", () => {
+    expect(pill(pausedDelivery(), none)).toBe("❚❚ paused");
+    // Even when its app is offline: the pause holds it first.
+    expect(pill(pausedDelivery(), new Set(["budget"]))).toBe("❚❚ paused");
+    expect(
+      pill(pausedDelivery({ state: "failed", reason: "rule_removed" }), none),
+    ).toBe("✕ rule removed");
+  });
 });
 
 describe("an attempt's words (spec §5)", () => {
@@ -207,6 +230,25 @@ describe("an attempt's words (spec §5)", () => {
     ],
   ])("%#", (a, want) => {
     expect(attemptWords(a)).toBe(want);
+  });
+
+  it("names the pinned contract an input broke (ADR-0022 §5)", () => {
+    expect(
+      attemptWords(attempt({ outcome: "input_invalid", pinned: "3.0.2" })),
+    ).toBe("input breaks pinned contract v3.0.2 · not sent");
+  });
+
+  it("adds the pin to an Attempts line, once", () => {
+    expect(attemptLine(attempt({ pinned: "3.0.2" }))).toBe(
+      "200 OK in 38 ms · pinned to v3.0.2",
+    );
+    expect(
+      attemptLine(attempt({ outcome: "output_invalid", pinned: "3.0.2" })),
+    ).toBe("output breaks contract v3.1.0 · pinned to v3.0.2");
+    expect(
+      attemptLine(attempt({ outcome: "input_invalid", pinned: "3.0.2" })),
+    ).toBe("input breaks pinned contract v3.0.2 · not sent");
+    expect(attemptLine(attempt())).toBe("200 OK in 38 ms");
   });
 });
 
@@ -274,6 +316,51 @@ describe("a call step's sub line (spec §5)", () => {
         delivery("a", "crm.y", { state: "sending", attempts: 1, last: null }),
       ),
     ).toBe("sending · attempt 1 of 5");
+  });
+
+  it("words a paused delivery and what a pause ends in (ADR-0022 §6)", () => {
+    expect(sub(pausedDelivery())).toBe("queued · rule paused");
+    // Paused after a retry: still queued, it spends no attempts.
+    expect(sub(retryingDelivery({ state: "paused" }))).toBe(
+      "queued · rule paused",
+    );
+    expect(
+      sub(pausedDelivery({ state: "failed", reason: "rule_removed" })),
+    ).toBe("rule removed while paused · nothing was sent");
+    expect(
+      sub(
+        retryingDelivery({
+          state: "failed",
+          reason: "rule_removed",
+          attempts: 2,
+        }),
+      ),
+    ).toBe("rule removed while paused · 2 of 5 attempts made");
+    expect(sub(pausedDelivery({ state: "failed", reason: "expired" }))).toBe(
+      "expired after 72 h · 0 of 5 attempts made",
+    );
+  });
+});
+
+describe("a call's input while it waits to be mapped (ADR-0022 §6)", () => {
+  const input = (d: Parameters<typeof detailOf>[0]["deliveries"][number]) => {
+    const first = detailOf(event(1, { deliveries: [d] })).deliveries[0];
+    if (!first) throw new Error("no delivery");
+    return unmappedInput(first);
+  };
+
+  it("says when the map runs", () => {
+    expect(input(pausedDelivery())).toBe(
+      "Not mapped yet. The rule's map runs when the rule resumes.",
+    );
+    expect(
+      input(
+        pausedDelivery({ state: "pending", dueAt: "2026-12-06T15:00:00.000Z" }),
+      ),
+    ).toBe("Not mapped yet. The rule's map runs just before the call.");
+    expect(
+      input(pausedDelivery({ state: "failed", reason: "rule_removed" })),
+    ).toBe("Never mapped. Nothing was sent.");
   });
 });
 

@@ -5,10 +5,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOW } from "./data.js";
 import {
+  attempt,
   delivery,
   detailOf,
   event,
   eventId,
+  pausedDelivery,
   retryingDelivery,
   schemaMismatch,
   stats,
@@ -214,6 +216,46 @@ describe("filters (spec §4)", () => {
     });
   });
 
+  it("filters paused events with the Paused chip (ADR-0022 §6)", async () => {
+    const rows = three();
+    const paused = event(4, {
+      app: "invoicer",
+      event: "invoice.created",
+      status: "paused",
+      deliveries: [pausedDelivery()],
+    });
+    hub.events = [...rows, paused];
+    const user = userEvent.setup();
+    const { router } = await open();
+    await screen.findByRole("listbox", { name: "Events" });
+    const chips = within(screen.getByRole("group", { name: "Status" }));
+    expect(chips.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "All",
+      "Delivered",
+      "Retrying",
+      "Paused",
+      "Failed",
+    ]);
+    await user.click(chips.getByRole("button", { name: "Paused" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ status: "paused" });
+    });
+    expect(eventsRequests().at(-1)).toContain("status=paused");
+    await waitFor(() => {
+      expect(names()).toEqual([
+        expect.stringMatching(
+          /, invoicer\.invoice\.created, from invoicer, 1 rule, queued, rule paused$/,
+        ),
+      ]);
+    });
+    await user.click(chips.getByRole("button", { name: "Failed" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({
+        status: "paused,failed",
+      });
+    });
+  });
+
   it("searches 250 ms after the last key and says how many events show", async () => {
     three();
     const user = userEvent.setup();
@@ -315,6 +357,54 @@ describe("selection and the detail (spec §5, §7)", () => {
     await waitFor(() => {
       expect(router.state.location.search).toEqual({});
     });
+  });
+
+  it("shows a paused call as queued, waiting to be mapped (ADR-0022 §6, §10)", async () => {
+    const row = event(5, {
+      app: "invoicer",
+      event: "invoice.created",
+      status: "paused",
+      deliveries: [pausedDelivery()],
+    });
+    hub.events = [row];
+    hub.details.set(row.id, detailOf(row));
+    await open(`/events?event=${row.id}`);
+    const detail = await screen.findByRole("region", {
+      name: "invoicer.invoice.created",
+    });
+    expect(within(detail).getByText("queued · rule paused")).toBeTruthy();
+    expect(within(detail).queryByText(/skipped/)).toBeNull();
+    expect(
+      within(detail).getByText(
+        "Not mapped yet. The rule's map runs when the rule resumes.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(detail).queryByRole("region", { name: /^Input sent/ }),
+    ).toBeNull();
+    expect(within(detail).getByText("No attempt yet.")).toBeTruthy();
+  });
+
+  it("names the pinned version an attempt's input was checked against (ADR-0022 §5)", async () => {
+    const row = event(6, {
+      app: "invoicer",
+      event: "invoice.created",
+      deliveries: [delivery("invoice-to-budget", "budget.add_row")],
+    });
+    hub.events = [row];
+    hub.details.set(
+      row.id,
+      detailOf(row, {}, () => [attempt({ pinned: "3.0.2" })]),
+    );
+    await open(`/events?event=${row.id}`);
+    const detail = await screen.findByRole("region", {
+      name: "invoicer.invoice.created",
+    });
+    expect(
+      within(detail).getByRole("button", {
+        name: /✓ 200 OK in 38 ms · pinned to v3\.0\.2$/,
+      }),
+    ).toBeTruthy();
   });
 
   it("lists why an invalid event wasn't routed", async () => {

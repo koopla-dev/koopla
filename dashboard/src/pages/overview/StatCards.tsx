@@ -28,6 +28,7 @@ interface StatCardsProps {
 export function StatCards({ views, traffic, rules, large }: StatCardsProps) {
   const offline = views.filter((v) => v.health.state === "offline");
   const failing = views.filter((v) => v.health.state === "failing");
+  const contracts = views.filter((v) => v.health.state === "contract").length;
   const attention = views.filter((v) => v.health.needsAttention).length;
   return (
     <div className="grid grid-cols-1 gap-14 wide:grid-cols-4">
@@ -65,6 +66,7 @@ export function StatCards({ views, traffic, rules, large }: StatCardsProps) {
       </Card>
       <NeedsAttentionCard
         count={attention}
+        contracts={contracts}
         offline={offline.length}
         failing={failing.length}
       />
@@ -118,10 +120,13 @@ function offlineLine(offline: readonly AppView[]): string {
 
 function NeedsAttentionCard({
   count,
+  contracts,
   offline,
   failing,
 }: {
   count: number;
+  /** Apps whose contract pauses rules (ADR-0022 §10). */
+  contracts: number;
   offline: number;
   failing: number;
 }) {
@@ -134,6 +139,7 @@ function NeedsAttentionCard({
     );
   }
   const parts = [
+    contracts > 0 && `${plural(contracts, "contract")} breaking`,
     offline > 0 && `${plural(offline, "app")} offline`,
     failing > 0 && `${plural(failing, "app")} failing calls`,
   ].filter(Boolean);

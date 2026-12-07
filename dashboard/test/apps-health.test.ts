@@ -15,6 +15,8 @@ import {
 import {
   appHealth,
   compareHealth,
+  contractWords,
+  isFailing,
   shortText,
 } from "../src/features/apps/health.js";
 import { joinApps, scopeUnion } from "../src/features/apps/view.js";
@@ -26,7 +28,81 @@ const offline = (id: string, minutes: number) =>
     presence: { status: "offline", lastSeenAt: iso(NOW - minutes * MIN) },
   });
 
+const pausing = (id: string, paused: string[], patch = {}) =>
+  anApp(id, {
+    contract: { version: "3.1.0", against: "3.0.2", breaking: 4, paused },
+    ...patch,
+  });
+
 describe("appHealth: one state, the first that matches (spec §1)", () => {
+  it("a contract that pauses rules is rank 0, over offline (ADR-0022 §10)", () => {
+    const h = appHealth(
+      pausing("budget", ["a", "b"], {
+        presence: { status: "offline", lastSeenAt: iso(NOW - MIN) },
+      }),
+      someTraffic("budget", { failingCalls: 3 }),
+      NOW,
+    );
+    expect(h.state).toBe("contract");
+    expect(h.rank).toBe(0);
+    expect(h.needsAttention).toBe(true);
+    expect(isFailing(h)).toBe(true);
+    expect(h.contract?.paused).toEqual(["a", "b"]);
+    expect(shortText(h, "http", "chip")).toBe("contract failing");
+    expect(shortText(h, "http", "label")).toBe(
+      "contract failing, 2 rules paused",
+    );
+    expect(shortText(h, "http", "list")).toBe(
+      "contract failing · 2 rules paused",
+    );
+    // It is told while traffic loads too.
+    expect(appHealth(pausing("b", ["a"]), undefined, NOW).state).toBe(
+      "contract",
+    );
+  });
+
+  it("a checked contract that pauses nothing isn't a state", () => {
+    const h = appHealth(pausing("budget", []), someTraffic("budget"), NOW);
+    expect(h.state).toBe("healthy");
+    expect(h.contract).toBeUndefined();
+  });
+
+  it("words a failing contract as the boards do", () => {
+    const two = {
+      version: "3.1.0",
+      against: "3.0.2",
+      breaking: 4,
+      paused: ["a", "b"],
+    };
+    expect(contractWords.title(two)).toBe(
+      "✕ Contract v3.1.0 has 4 breaking changes",
+    );
+    expect(contractWords.text(two)).toBe(
+      "Compared with v3.0.2. 2 rules are paused until it is fixed.",
+    );
+    expect(contractWords.attention("budget", two)).toBe(
+      "budget contract v3.1.0 is breaking",
+    );
+    expect(contractWords.paused(two)).toBe("2 rules paused");
+    expect(contractWords.review(two)).toBe(
+      "Review the 4 changes in the Audit log →",
+    );
+    const one = { ...two, breaking: 1, paused: ["a"] };
+    expect(contractWords.title(one)).toBe(
+      "✕ Contract v3.1.0 has 1 breaking change",
+    );
+    expect(contractWords.text(one)).toBe(
+      "Compared with v3.0.2. 1 rule is paused until it is fixed.",
+    );
+    expect(contractWords.paused(one)).toBe("1 rule paused");
+    expect(contractWords.review(one)).toBe(
+      "Review the change in the Audit log →",
+    );
+    expect(contractWords.title({ ...two, breaking: 1204 })).toBe(
+      "✕ Contract v3.1.0 has 1,204 breaking changes",
+    );
+  });
+
   it("offline wins over failing calls", () => {
     const h = appHealth(
       offline("crm", 12),
@@ -117,6 +193,8 @@ describe("compareHealth: problems first, then busiest", () => {
     const apps = [
       anApp("healthy-slow"),
       anApp("healthy-busy"),
+      pausing("one-paused", ["a"]),
+      pausing("two-paused", ["a", "b"]),
       offline("fleet", 3),
       offline("old-crm", 12),
       anApp("budget"),
@@ -135,6 +213,8 @@ describe("compareHealth: problems first, then busiest", () => {
       someTraffic("quiet", { lastCallAt: null }),
     ]);
     expect(rank(apps, traffic)).toEqual([
+      "two-paused",
+      "one-paused",
       "old-crm",
       "fleet",
       "budget",
