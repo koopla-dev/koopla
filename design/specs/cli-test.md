@@ -288,8 +288,8 @@ Removed and added actions and events, and changes to a payload:
   ✕ row.deleted    event          removed                   breaking
 
   Rules this would break
-  ✕ budget-to-ledger    maps $.total → ledger.add_entry.amount
-  ✕ purge-ledger        runs on row.deleted, which is removed
+  ✕ budget-to-ledger   maps $.total → ledger.add_entry.amount
+  ✕ purge-ledger       runs on row.deleted, which is removed
 ```
 
 ## 5. A large manifest: unchanged parts collapsed
@@ -307,7 +307,7 @@ When there are more than 8 parts and whole actions or events in all, the parts w
   ✓ 46 other parts match
 
   Rules this would break
-  ✕ invoice-to-budget    maps $.amount → add_row.amount
+  ✕ invoice-to-budget   maps $.amount → add_row.amount
 
   Two ways to fix it
   1  Keep the old fields and add the new ones beside them (safe)
@@ -336,7 +336,7 @@ Every error has the layout of OUTPUT.md §5. Codes and exits are ADR-0021 §5's.
 | `E-SCOPE-MISSING`    | `This token can't check contracts`                                    | `It has neither contracts:check nor contracts:publish. KOOPLA_TOKEN comes from .env.local.` (or `the environment`)                                                                                                                              | `· in CI, use a CI token: koopla.dev/docs/contracts` · `· on your laptop, pair with a code that grants contracts:publish: koopla pair`                     |
 | `E-MANIFEST-MISSING` | `No koopla.json in this folder`                                       | `test checks this app's koopla.json, so it runs in the app's root.`                                                                                                                                                                             | `· describe this app first: koopla init` · `· in CI, set the step's working-directory to the app's folder`                                                 |
 | `E-MANIFEST-YAML`    | `This app has koopla.yaml, and test checks koopla.json`               | `The SDK publishes koopla.json only.`                                                                                                                                                                                                           | `· convert it to koopla.json, then: koopla test`                                                                                                           |
-| `E-MANIFEST-INVALID` | local: `koopla.json isn't a valid manifest`                           | `Nothing was sent to the hub.` Then the problems, as in pair                                                                                                                                                                                    | `· fix it, then: koopla test`                                                                                                                              |
+| `E-MANIFEST-INVALID` | local: `koopla.json isn't a valid manifest`                           | `Nothing was sent to the hub.` Then the problems, as in pair. A problem at the document's root shows its pointer as `/`, as in `specs/cli-rules.md` §6, never a blank column                                                                    | `· fix it, then: koopla test`                                                                                                                              |
 | `E-MANIFEST-INVALID` | `422`: `The hub refused koopla.json`                                  | `It doesn't pass the hub's manifest check.` Then the problems                                                                                                                                                                                   | `· fix it, then: koopla test`                                                                                                                              |
 | `E-VERSION-CONFLICT` | §3                                                                    | §3                                                                                                                                                                                                                                              | §3                                                                                                                                                         |
 | `E-HUB-UNREACHABLE`  | `Can't reach a hub at http://localhost:7400`                          | pair's whys and sources (`specs/cli-pair.md` §2.2). In CI with no hub set: see below                                                                                                                                                            | pair's, with `koopla test --hub …` in place of `koopla pair --hub …`                                                                                       |
@@ -377,29 +377,34 @@ Actions' log isn't a TTY, so the run prints in plain mode (pretty under `FORCE_C
 ```text
 ::stop-commands::6f0e3b6a-…
 budget@3.1.0 against hub.local, 2 rules use this app
+
 ok    Compared with v3.0.2, live on hub.local
+
 fail  add_row     input.amount    number -> string     breaking
 fail  add_row     input.category  now required         breaking
 fail  add_row     input.currency  removed              breaking
 ok    add_row     output          matches
 warn  sync_row    input.rowId     string -> integer    breaking, no rule uses it
 ok    sync_row    output          2 safe additions
+
 Rules this would break
 fail  invoice-to-budget    maps $.amount -> add_row.amount
                            doesn't set add_row.category, now required
 fail  expenses-to-budget   doesn't set add_row.category, now required
                            maps $.currency -> add_row.currency
+
 Two ways to fix it
 1  Keep the old fields and add the new ones beside them (safe)
 2  Release 4.0.0 and update the rules  npx koopla rules apply
+
 fail  4 breaking changes, 2 passed, 0.6s
-exit code 1, https://koopla.dev/docs/contracts
+exit code 1, koopla.dev/docs/contracts
 ::6f0e3b6a-…::
 ::error file=apps/budget/koopla.json,line=21,col=9,title=add_row input.amount breaks 1 rule::number → string%0ARule invoice-to-budget maps $.amount → add_row.amount.%0AKeep the old fields and add the new ones beside them, or release 4.0.0 and update the rules.
 …
 ```
 
-GitHub hides the workflow-command lines, so the job log reads as plain output. Plain mode is OUTPUT.md §4's, the same as `NO_COLOR`.
+GitHub hides the workflow-command lines, so the job log reads as plain output. Plain mode is OUTPUT.md §4's, the same as `NO_COLOR`, with the kit's blank lines between blocks, and the closing line's link without `https://`, as every command's closing line prints it in plain mode.
 
 ### 7.2 What each annotation says
 
@@ -414,6 +419,7 @@ GitHub hides the workflow-command lines, so the job log reads as plain output. P
 - **Titles are a subject and a verdict,** short enough for the file view's one-line header. A rule that uses one finding through two entries counts once.
 - **Messages are plain text:** no glyphs other than `→`, no ANSI. `→` is UTF-8, which annotations render.
 - **Where:** each finding at its `location` (ADR-0021 §7), the conflict at `/version`, errors with no file. A safe finding has no annotation.
+- **One annotation per problem.** When the run's error is `E-VERSION-CONFLICT` (§3), the conflict's annotation at `/version` is its annotation: no second one without a file says the same.
 - **Order:** findings in the report's order, then the conflict, then the run's error. All are written; GitHub shows the first 10 errors and 10 warnings of a step, and the summary line in the log counts all of them.
 - **A failed run's annotation without a file** is what shows on the run's summary page, so a reader who never opens the log sees why the check is red.
 - **Untrusted data stays data:** every name, rule id, expression and hub message is between the stop and resume commands in the log, and escaped in an annotation. A snapshot covers a field named `::error::x` and an expression with a newline.
@@ -434,7 +440,23 @@ GitHub hides the workflow-command lines, so the job log reads as plain output. P
 
 - **Plain mode** uses words in the 6-character column: `ok`, `fail`, `warn`; `->` for `→`; `, ` between details. Section titles and the header start at column 0, as §7.1 shows. Nothing is wrapped or dropped.
 - **Long names** (over 32) keep a 2-space gap on their own row (OUTPUT.md §8). Action, event and rule ids, and field paths, are subjects and never cut.
-- **A wide line** drops whole detail items from the end with `…`: `· no rule uses it` first. The tag `breaking` and the reason never drop; the reason wraps under its column.
+- **A wide part line** first drops whole detail items from the end with `…`: `· no rule uses it` first. If it is still too wide, it wraps at the last space that fits, and the rest continues at indent 4, under the name. The tag `breaking` is never split, and never left to the terminal's soft wrap:
+
+  ```text
+    ✕ reconcile_quarterly_bank_statement_rows  input.amount  number → string
+      breaking
+  ```
+
+- **A rule id over 32** prints alone on its row, and its uses follow it at indent 4, one per line, so a long target has the width of the line:
+
+  ```text
+    Rules this would break
+    ✕ quarterly-bank-statements-to-budget-reconciliation
+      maps $.amount → reconcile_quarterly_bank_statement_rows.amount
+  ```
+
+  Rules with shorter ids in the same block keep their column, capped at 32.
+
 - **Untrusted text:** `hub.name`, names, paths, reasons, rule ids and expressions are cleaned (OUTPUT.md §8). A snapshot covers a hub name with ANSI in it.
 - **Counts** pluralise: `1 rule uses this app`, `1 breaking change`, `1 safe addition`, `1 other part matches`.
 - **Display width** is measured in cells, so a CJK field name keeps the columns aligned.
