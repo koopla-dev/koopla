@@ -6,6 +6,6 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "vitest.config.ts"],
+  "include": ["src", "test", "readme", "vitest.config.ts"],
   "references": [{ "path": "../spec/tsconfig.lib.json" }]
 }

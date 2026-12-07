@@ -1,0 +1,20 @@
+{
+  "scenes": [
+    {
+      "command": "cat rules/invoice-on-order.yaml",
+      "output": "# When the shop takes a payment, the invoicer bills the customer (ADR-0018 §1).\nrule: invoice-on-order\non: shop.order.paid\ncall: invoicer.create_invoice\nmap:\n  billTo: $.customer.email\n  amount: $.total\n  currency: $.currency\nretry:\n  attempts: 5\n"
+    },
+    {
+      "command": "npx koopla rules apply rules",
+      "output": "\n\u001b[32m✓\u001b[0m Read \u001b[1m1\u001b[0m rule file \u001b[90mfrom rules/\u001b[0m\n\u001b[32m✓\u001b[0m Every mapping matches\u001b[90m · \u001b[0m\u001b[90m2 apps checked\u001b[0m\n\n  \u001b[1mPlan\u001b[0m \u001b[90mfor hub.local\u001b[0m\u001b[90m · \u001b[0m\u001b[90mmain@7e9b1c5\u001b[0m\n\n  \u001b[32m+\u001b[0m \u001b[1minvoice-on-order\u001b[0m    \u001b[90mshop.order.paid\u001b[0m → \u001b[90minvoicer.create_invoice\u001b[0m\n\n  \u001b[90m1 to add\u001b[0m\n\n\n\u001b[32m›\u001b[0m Apply to hub.local? \u001b[90m(\u001b[0m\u001b[90my/N\u001b[0m\u001b[90m)\u001b[0m \u001b[32myes\u001b[0m\n\u001b[32m✓\u001b[0m Applied in \u001b[1m0.4s\u001b[0m\u001b[90m · \u001b[0m\u001b[90mno events dropped\u001b[0m\n  \u001b[32m✓\u001b[0m invoice-on-order    \u001b[90mlive\u001b[0m\n\n\u001b[90mLogged in the audit log as\u001b[0m \u001b[1mthe operator\u001b[0m\u001b[90m · \u001b[0m\u001b[90mundo with\u001b[0m \u001b[32mnpx koopla rules rollback\u001b[0m\n"
+    },
+    {
+      "command": "git diff src/invoices.ts",
+      "output": "\u001b[1mdiff --git a/src/invoices.ts b/src/invoices.ts\u001b[m\n\u001b[1mindex c166a01..774637d 100644\u001b[m\n\u001b[1m--- a/src/invoices.ts\u001b[m\n\u001b[1m+++ b/src/invoices.ts\u001b[m\n\u001b[36m@@ -8,3 +8,2 @@\u001b[m \u001b[mexport const CreateInvoiceInput = z.object({\u001b[m\n   amount: z.number().positive(),\u001b[m\n\u001b[31m-  currency: z.string().regex(/^[A-Z]{3}$/),\u001b[m\n });\u001b[m\n"
+    },
+    {
+      "command": "npx koopla test",
+      "output": "\n  \u001b[1minvoicer@2.0.0\u001b[0m \u001b[90magainst hub.local\u001b[0m\u001b[90m · \u001b[0m\u001b[90m1 rule uses this app\u001b[0m\n\n\u001b[32m✓\u001b[0m Compared with \u001b[1mv1.2.0\u001b[0m, live on hub.local\n\u001b[32m✓\u001b[0m Compared with the code  \u001b[90mkoopla.json is up to date\u001b[0m\n\n  \u001b[31m✕\u001b[0m create_invoice    input.currency  \u001b[90mremoved\u001b[0m    \u001b[31mbreaking\u001b[0m\n  \u001b[32m✓\u001b[0m create_invoice    output          \u001b[90mmatches\u001b[0m\n\n  \u001b[1mRules this would break\u001b[0m\n  \u001b[31m✕\u001b[0m invoice-on-order   \u001b[90mmaps $.currency \u001b[0m→\u001b[90m create_invoice.currency\u001b[0m\n\n  \u001b[1mTwo ways to fix it\u001b[0m\n  \u001b[90m1\u001b[0m  Keep the old fields and add the new ones beside them \u001b[90m(safe)\u001b[0m\n  \u001b[90m2\u001b[0m  Release \u001b[1m2.0.0\u001b[0m and update the rules  \u001b[32mnpx koopla rules apply\u001b[0m\n\n\u001b[31m✕\u001b[0m \u001b[31m1 breaking change\u001b[0m\u001b[90m · \u001b[0m\u001b[90m1 passed\u001b[0m\u001b[90m · \u001b[0m\u001b[90m0.4s\u001b[0m\n\u001b[90mexit code 1\u001b[0m\u001b[90m · \u001b[0m\u001b[90mkoopla.dev/docs/contracts\u001b[0m\n"
+    }
+  ]
+}

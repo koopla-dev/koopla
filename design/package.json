@@ -18,12 +18,18 @@
   ],
   "scripts": {
     "generate": "node scripts/tailwind.ts",
+    "readme": "node scripts/readme.ts",
     "render": "node render.js",
     "test": "vitest run --dir test"
   },
   "devDependencies": {
+    "@fontsource/geist": "5.3.1",
+    "@fontsource/geist-mono": "5.3.1",
     "@types/node": "24.19.4",
+    "@types/subset-font": "2.3.0",
+    "harfbuzzjs": "1.6.4",
     "prettier": "3.10.2",
+    "subset-font": "2.10.0",
     "tailwindcss": "4.3.5",
     "vitest": "5.1.2"
   }

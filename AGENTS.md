@@ -44,7 +44,7 @@ These are named here only. Each arrives with its ADR or issue:
   - `design/artboards/site/spec.png` (`design/source/Spec.dc.html`), rendered from `spec/README.md`
   - `design/artboards/site/changelog.png` (`design/source/Changelog.dc.html`)
 
-The root `README.md` is not a package. It implements `design/artboards/site/github-readme.png` (`design/source/Repo.dc.html`) in BORG-417.
+The root `README.md` is not a package. It implements `design/artboards/site/github-readme.png` (`design/source/Repo.dc.html`) to [`design/specs/readme.md`](design/specs/readme.md). Its images in `.github/readme/` are generated: `design/` draws them from the tokens and the demo's transcript, which `e2e/readme/capture.ts` records from a real run (`make readme-demo`). `design`'s tests fail when they or the README's captured blocks are stale.
 
 ### Decisions live in ADRs
 

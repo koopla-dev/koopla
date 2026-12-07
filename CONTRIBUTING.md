@@ -24,6 +24,7 @@ On Windows, use WSL.
 | `make test`        | Unit tests for every package, without conformance                                                 |
 | `make conformance` | The conformance suites, which run against `spec/fixtures`                                         |
 | `make e2e`         | The quickstart and MCP apps end to end, on the hub, the CLI and the examples (ADR-0018, ADR-0025) |
+| `make readme-demo` | Captures the README's demo from a real run and redraws its images. Not run in CI                  |
 | `make site`        | Builds koopla.dev into `site/dist/` and checks the built pages (ADR-0027)                         |
 | `make lighthouse`  | `make site`, then Lighthouse CI on `site/dist/`. Needs Google Chrome                              |
 | `make lint`        | golangci-lint, `tsc -b`, `astro check`, ESLint, Prettier and `check-todos.sh`                     |
