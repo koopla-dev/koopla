@@ -911,6 +911,38 @@ export interface AppCheck {
   report: CompatReport;
 }
 /**
+ * GET /api/v1/apps/{app}/compare: two stored versions of an app compared with the active rules that use it now. Pins and pauses don't change it (ADR-0023 §2).
+ */
+export interface ContractComparison {
+  app: string;
+  /**
+   * The version compared from: the report's before.
+   */
+  from: string;
+  /**
+   * The version compared to: the report's after.
+   */
+  to: string;
+  /**
+   * The revision of the active rule set whose rules were compared; 0 when none was applied.
+   */
+  revision: number;
+  report: CompatReport;
+}
+/**
+ * The query of GET /api/v1/apps/{app}/compare, as a JSON object with one member per parameter. Both versions are required; a parameter given twice is an array, which breaks the schema.
+ */
+export interface ContractComparisonQuery {
+  /**
+   * A stored version of the app, compared from.
+   */
+  from: string;
+  /**
+   * A stored version of the app, compared to.
+   */
+  to: string;
+}
+/**
  * One reason a rule is paused (ADR-0022 §2). A rule has at most one contract pause per app it uses, and one manual pause.
  */
 export interface RulePause {
