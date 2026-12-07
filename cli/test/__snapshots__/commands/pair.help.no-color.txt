@@ -7,6 +7,8 @@
   Options
         --hub <url>      The hub's address, instead of looking for one
         --code <code>    The pairing code from Settings › Pairing
+        --mcp <url>      Pair the MCP server at this address instead of this app
+        --app <id>       The MCP server's app id, with --mcp
 
   Global options
         --json           Print one JSON object on stdout

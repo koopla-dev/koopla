@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}--app{/} {w}only names an MCP server{/}
+    {d}Use it with --mcp <url>. This app's id comes from its koopla.json.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

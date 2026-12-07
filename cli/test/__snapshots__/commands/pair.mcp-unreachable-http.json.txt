@@ -1,0 +1,31 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MCP-UNREACHABLE",
+    "message": "The hub can't reach the MCP server at http://mailer.lan:4101/mcp",
+    "why": "The hub doesn't call plain HTTP on mailer.lan, which isn't loopback. The code isn't spent.",
+    "try": [
+      {
+        "label": "check that the server answers there from where the hub runs"
+      },
+      {
+        "label": "for plain HTTP to another host, start the hub with",
+        "command": "koopla-hub --allow-http-apps"
+      },
+      {
+        "label": "then run it again",
+        "command": "koopla pair --mcp http://mailer.lan:4101/mcp --app mailer --code KPL-7Q4-M2X"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/mcp-unreachable",
+    "server": "http://mailer.lan:4101/mcp",
+    "problem": {
+      "code": "mcp_unreachable",
+      "detail": "The hub doesn't call plain HTTP on mailer.lan, which isn't loopback."
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

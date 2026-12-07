@@ -1,0 +1,30 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}mailer@2.0.0{/}  {d}1 action from 1 tool{/}
+{r}✕{/} {w}1{/} rule uses mailer{d} · 1 paused by 2.0.0{/}
+
+  {g}✓{/} {w}mailer{/} is paired with {w}hub.local{/}
+    {d}server{/}      {b}https://mailer.acme.internal/mcp{/}
+    {d}scopes{/}      actions:serve
+    {d}dashboard{/}   {b}http://localhost:7400/apps/mailer{/}
+
+  {r}✕{/} {w}mailer@2.0.0 breaks 1 rule that uses it{/}
+    {d}mailer is paired, and the hub paused the rule. Its events are held for up to{/}
+    {d}72 hours. It resumes when the rule is updated or mailer restores what it{/}
+    {d}uses.{/}
+
+    {w}receipt-on-order{/}   {d}shop.order.paid{/} → {d}mailer.send_receipt{/}
+    {d}·{/} action send_receipt  removed
+
+    {w}Try{/}
+    {d}·{/} change the rule, then: {g}npx koopla rules apply{/}
+    {d}·{/} or put back what it uses in mailer's tools, on the server
+
+  {d}E-RULES-INCOMPATIBLE · koopla.dev/docs/errors/rules-incompatible{/}
+
+[exit 1]

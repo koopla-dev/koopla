@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}--mcp{/} {w}npx -y @acme/mailer-mcp isn't an MCP server's address{/}
+    {d}Use the http:// or https:// address it serves streamable HTTP at.{/}
+
+    {w}Try{/}
+    {d}·{/} stdio servers go in the hub's MCP config: {g}koopla-hub --mcp-config mcp.json{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

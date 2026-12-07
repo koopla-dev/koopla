@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-SCOPE-MISSING",
+    "message": "This code doesn't grant actions:serve",
+    "why": "The hub calls mailer's tools with it. A token keeps its scopes for life.",
+    "try": [
+      {
+        "label": "create a code that grants it in Settings › Pairing, then",
+        "command": "koopla pair --mcp https://mailer.acme.internal/mcp --app mailer"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/scope-missing",
+    "scope": "actions:serve"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -7,6 +7,9 @@ import type {
   ContractCheck,
   EventDetail,
   Hub,
+  ManifestPairingRequest,
+  McpPairingRequest,
+  McpSync,
   Pairing,
   PairingRequest,
   Problem,
@@ -77,13 +80,20 @@ export interface RequestOptions {
 }
 
 /** What pair knows when it sends a code. */
-export interface Exchange {
-  readonly request: PairingRequest;
+export interface Exchange<R extends PairingRequest = PairingRequest> {
+  readonly request: R;
   /** The code in its canonical form, for errors: KPL-7Q4-M2X. */
   readonly code: string;
   readonly app: string;
-  readonly version: string;
+  /** koopla.json's version; an MCP server's is the hub's to pick. */
+  readonly version?: string;
 }
+
+/** A manifest pairing's 201: it holds the token's secret. */
+export type ManifestPairing = Pairing & { readonly secret: string };
+
+/** An MCP pairing's 201: no secret, and the sync that published the tools. */
+export type McpPairing = Omit<Pairing, "secret"> & { readonly mcp: McpSync };
 
 export class HubClient {
   constructor(
@@ -121,10 +131,22 @@ export class HubClient {
 
   /**
    * Trades a pairing code for an app token, publishing the manifest
-   * (ADR-0007 §4). Fails with the CliErrors of hub/errors.ts, or with
+   * (ADR-0007 §4), or the tools of the MCP server the request names
+   * (ADR-0025 §7). Fails with the CliErrors of hub/errors.ts, or with
    * ManifestRefusedError when the hub refuses the manifest.
    */
-  async pair(exchange: Exchange, options: RequestOptions): Promise<Pairing> {
+  async pair(
+    exchange: Exchange<ManifestPairingRequest>,
+    options: RequestOptions,
+  ): Promise<ManifestPairing>;
+  async pair(
+    exchange: Exchange<McpPairingRequest>,
+    options: RequestOptions,
+  ): Promise<McpPairing>;
+  async pair(
+    exchange: Exchange,
+    options: RequestOptions,
+  ): Promise<ManifestPairing | McpPairing> {
     const response = await this.send(
       "/api/v1/pairings",
       { method: "POST", body: JSON.stringify(exchange.request) },
@@ -144,13 +166,20 @@ export class HubClient {
         this.options.command,
       );
     const body = await this.read(response, options);
+    const server =
+      "mcp" in exchange.request ? exchange.request.mcp.url : undefined;
     if (response.status === 201) {
-      if (checkHubAPI("Pairing", body).length > 0)
+      const pairing = body as Pairing;
+      // The schema allows either form: the answer must be the one asked for.
+      const form = server === undefined ? "secret" : "mcp";
+      if (checkHubAPI("Pairing", body).length > 0 || !(form in pairing))
         throw failed(
           "response_invalid",
-          "Its answer isn't a pairing koopla can read, so the token can't be saved.",
+          server === undefined
+            ? "Its answer isn't a pairing koopla can read, so the token can't be saved."
+            : "Its answer isn't an MCP pairing koopla can read.",
         );
-      return body as Pairing;
+      return pairing as ManifestPairing | McpPairing;
     }
     const problem = problemOf(body);
     if (problem === undefined)
@@ -163,7 +192,9 @@ export class HubClient {
       code: exchange.code,
       app: exchange.app,
       version: exchange.version,
+      server,
       retryAfter: retryAfterOf(response),
+      command: this.options.command,
     });
   }
 

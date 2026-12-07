@@ -10,6 +10,7 @@ npx @koopla/cli --help
 | ----------------------- | ------------------------------------------------ |
 | `koopla init`           | Describe this app in `koopla.json`               |
 | `koopla pair`           | Connect this app to a hub                        |
+| `koopla pair --mcp`     | Connect an MCP server to a hub, as an app        |
 | `koopla rules apply`    | Apply rule files to the hub                      |
 | `koopla rules rollback` | Restore the rules from before the last apply     |
 | `koopla test`           | Check this app against its live contract         |

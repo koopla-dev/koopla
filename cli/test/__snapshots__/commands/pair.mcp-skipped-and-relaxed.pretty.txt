@@ -1,0 +1,30 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}mailer@1.0.0{/}  {d}1 action from 3 tools{/}
+  {y}!{/} {w}2fa-verify{/} isn't an action
+    {d}"2fa-verify" becomes "2fa_verify", which starts with a digit{/}
+  {y}!{/} {w}files.read{/} isn't an action
+    {d}inputSchema's $ref "#/$defs/Path" names nothing in it{/}
+    Rules can't call them. Fix them on the server, and the next sync adds them.
+  {y}!{/} {w}send_email{/} has a pattern the hub can't check
+    {d}/actions/send_email/input/properties/to/pattern{/}
+    {d}must be a portable pattern: "(?!" at character 2 is a lookahead{/}
+  {y}!{/} {w}send_email{/} has a pattern the hub can't check
+    {d}/schemas/send_email_Handle/pattern{/}
+    {d}must be a portable pattern: "(?i)" at character 2 is a flag group{/}
+    The server still checks them. Portable patterns let the hub check them too.
+{g}✓{/} No rules use mailer yet
+
+  {g}✓{/} {w}mailer{/} is paired with {w}hub.local{/}
+    {d}server{/}      {b}https://mailer.acme.internal/mcp{/}
+    {d}scopes{/}      actions:serve
+    {d}dashboard{/}   {b}http://localhost:7400/apps/mailer{/}
+
+{d}The hub checks mailer's tools every 30 seconds and publishes each change.{/}
+
+[exit 0]

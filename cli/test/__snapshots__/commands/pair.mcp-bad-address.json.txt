@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--mcp npx -y @acme/mailer-mcp isn't an MCP server's address",
+    "why": "Use the http:// or https:// address it serves streamable HTTP at.",
+    "try": [
+      {
+        "label": "stdio servers go in the hub's MCP config",
+        "command": "koopla-hub --mcp-config mcp.json"
+      },
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--mcp",
+    "problem": "scheme"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

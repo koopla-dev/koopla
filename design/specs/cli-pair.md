@@ -214,13 +214,15 @@ The ADR's names stay: `--hub` and `--code` say what they answer, and `--hub` is 
 | `--hub <url>`   | "Hub address". Probed, never asked | an invalid address is `E-BAD-ARGUMENT` (exit 2): headline `--hub hub.acme.internal?x=1 isn't a hub address`, why `Use http:// or https://, with no query.`        |
 | `--code <code>` | "Pairing code"                     | normalised and checked locally first (ADR-0016 §4). Invalid: `E-BAD-ARGUMENT`, headline `--code KPL-7Q4 isn't a pairing code`, why `Codes look like KPL-7Q4-M2X.` |
 | `--yes`         | "Hub address" with the hub found   | global. Doesn't answer the code, which has no default: without `--code` it's `E-NEEDS-ANSWER`                                                                     |
+| `--mcp <url>`   | nothing: it pairs an MCP server    | §9. With it, pair reads no `koopla.json` and writes no file                                                                                                       |
+| `--app <id>`    | "App id", with `--mcp` only        | §9.1. Without `--mcp`: `E-BAD-ARGUMENT`, headline `--app only names an MCP server`, why `Use it with --mcp <url>. This app's id comes from its koopla.json.`      |
 
 **Invalid answers in place** (OUTPUT.md §7), never spending one of the hub's attempts:
 
 - `✕ hub.acme.internal?x=1 isn't a hub address · use http:// or https://, with no query`
 - `✕ KPL-7Q4 isn't a pairing code · codes look like KPL-7Q4-M2X`
 
-**Per-command help** (`koopla pair --help`) is the router's generated help, as for every command: `Options` lists `--hub <url>` (`The hub's address, instead of looking for one`) and `--code <code>` (`The pairing code from Settings › Pairing`), and `Global options` lists the kit's global flags.
+**Per-command help** (`koopla pair --help`) is the router's generated help, as for every command: `Options` lists `--hub <url>` (`The hub's address, instead of looking for one`), `--code <code>` (`The pairing code from Settings › Pairing`), `--mcp <url>` (`Pair the MCP server at this address instead of this app`) and `--app <id>` (`The MCP server's app id, with --mcp`), and `Global options` lists the kit's global flags.
 
 ## 6. Errors
 
@@ -264,3 +266,168 @@ Every error has the layout of OUTPUT.md §5. Each why says whether the code was 
 ADR-0016 §9 lists the command tests. Each state below gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/pair.<state>.<mode>.txt`, and the Designer reviews the pretty ones against this spec and the boards:
 
 `first-pair` (the board), `unreachable` (the help board), `hub-flag`, `koopla-hub-env`, `koopla-hub-env-file`, `typed-hub`, `plain-http`, `no-rules`, `one-rule`, `rule-paused`, `rules-paused-several`, `re-pair`, `re-pair-not-app-token`, `env-shadowed`, `gitignore-added`, `gitignore-created`, `hub-written`, `yes-code-no-tty`, `needs-answer`, `hub-name-injection`, one per reason and source of `E-HUB-UNREACHABLE` in §2.2, and one per error of §6.
+
+## 9. MCP servers: `koopla pair --mcp <url>`
+
+[ADR-0025 §7](../../docs/adr/0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#7-pairing-an-mcp-server) pairs an MCP server reached over streamable HTTP. The hub lists the server's tools and publishes them as the app's actions, so pair sends only an app id and the address. No secret comes back, so pair reads no `koopla.json`, writes no `.env.local` and touches no `.gitignore`: it runs in any folder. It finds the hub as §2 does, with the same `--hub`, `--code` and `--yes`. A stdio server isn't paired: the hub's operator declares it in the hub's MCP config.
+
+### 9.1 The first pairing
+
+```text
+
+  Pair an MCP server with a hub
+
+› Hub address (found one running on localhost:7400) http://localhost:7400
+› App id (from mailer.acme.internal) mailer
+› Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+✓ Code accepted · single use, now spent
+✓ Published mailer@1.0.0  2 actions from 2 tools
+✓ No rules use mailer yet
+
+  ✓ mailer is paired with hub.local
+    server      https://mailer.acme.internal/mcp
+    scopes      actions:serve
+    dashboard   http://localhost:7400/apps/mailer
+
+The hub checks mailer's tools every 30 seconds and publishes each change.
+```
+
+- **Header:** `Pair an MCP server with a hub`, bold at indent 2, printed once a hub answers, as in §1. The app id isn't known yet when it prints, and the address is in the paired block.
+- **"App id"** comes between "Hub address" and "Pairing code". The answer is bold. Its hint says where the default came from, or what an id looks like when there is none:
+
+  | Source                                         | Hint                                      | Enter takes |
+  | ---------------------------------------------- | ----------------------------------------- | ----------- |
+  | `--app mailer`                                 | `(from --app)`. Nothing is asked          | n/a         |
+  | the address's host suggests one                | `(from mailer.acme.internal)`             | that id     |
+  | it suggests none (`http://127.0.0.1:4101/mcp`) | `(lowercase letters, digits and hyphens)` | nothing     |
+  - **The suggestion** is the host's first label when it is an app id and isn't `localhost`, `mcp`, `api` or `www`: `mailer` for `https://mailer.acme.internal/mcp`, none for `https://mcp.acme.com/mailer`, `http://localhost:4101/mcp` or an IP address.
+  - **`--yes`** takes the suggestion. With none, and without a terminal, it's `E-NEEDS-ANSWER` with `answer it with: --app <value>`.
+  - **An invalid answer** is asked again in place (OUTPUT.md §7): `✕ Mailer isn't an app id · use lowercase letters, digits and hyphens, starting with a letter`.
+
+- **No `W-PLAIN-HTTP`:** nothing secret comes back over the connection.
+- **The published line** counts the actions the hub kept and the tools the server lists: `Published mailer@1.0.0  2 actions from 2 tools`, singular `1 action from 1 tool`. An MCP server has no events, so there is no events detail. The hub picks the version (ADR-0025 §5).
+- **Re-pairing a server whose tools haven't changed** publishes nothing: `✓ Already published mailer@1.0.0  2 actions from 2 tools`. A changed URL alone is a new patch version, and the line reads `Published mailer@1.0.1`.
+- **The rules line** is §1's.
+- **No token line.** The hub keeps the token's secret to itself (ADR-0025 §7), so there's nothing to save or show. The paired block's `scopes` are the response token's, `actions:serve` only. Its `server` row is the address as sent, blue: the URL with its host in lower case.
+- **The closing line** is dim: the hub syncs the tools from now on, so nothing needs restarting, unlike §1's.
+
+### 9.2 Skipped tools and dropped patterns
+
+A tool that can't be an action is skipped, and a pattern the hub can't check portably is dropped (ADR-0025 §3). Each gets a warning under the published line, at indent 2, as init's warnings sit under their step (OUTPUT.md §9.3). Under each, dim, is what the hub reported, as it worded it. One fix line, default fg at indent 4, closes each kind:
+
+```text
+✓ Published mailer@1.0.0  1 action from 3 tools
+  ! 2fa-verify isn't an action
+    "2fa-verify" becomes "2fa_verify", which starts with a digit
+  ! files.read isn't an action
+    inputSchema's $ref "#/$defs/Path" names nothing in it
+    Rules can't call them. Fix them on the server, and the next sync adds them.
+  ! send_email has a pattern the hub can't check
+    /actions/send_email/input/properties/to/pattern
+    must be a portable pattern: "(?!" at character 2 is a lookahead
+  ! send_email has a pattern the hub can't check
+    /schemas/send_email_Handle/pattern
+    must be a portable pattern: "(?i)" at character 2 is a flag group
+    The server still checks them. Portable patterns let the hub check them too.
+✓ No rules use mailer yet
+```
+
+- **The tool** is the subject, named as the server lists it, since that's the name its author knows. The action name doesn't exist for a skipped tool.
+- **A dropped pattern** names where it was in the published manifest, then the checker's reason. The manifest accepts more than the server there, and the server still checks its own pattern, so it is a warning, not an error.
+- **One tool:** `Rules can't call it. Fix it on the server, and the next sync adds it.` One pattern: `The server still checks it. A portable pattern lets the hub check it too.`
+- **They don't fail the run.** Exit 0, as init's warnings.
+- **Codes:** `W-MCP-TOOL-SKIPPED` (`An MCP server's tool can't be an action, so rules can't call it.`) and `W-MCP-PATTERN-DROPPED` (`A tool's pattern isn't portable, so the hub dropped it and accepts more there than the server does.`).
+- **JSON:** `{ "code": "W-MCP-TOOL-SKIPPED", "message": "2fa-verify isn't an action. Rules can't call it. Fix it on the server, and the next sync adds it.", "tool": "2fa-verify", "skip": "name_invalid", "reason": "…" }`, and `{ "code": "W-MCP-PATTERN-DROPPED", "at": "/actions/send_email/input/properties/to/pattern", "message": "…", "tool": "send_email", "reason": "…" }`.
+
+### 9.3 A rule the new version pauses
+
+A removed tool is a removed action, a breaking change, so re-pairing a server that lost one pauses every rule that calls it (ADR-0025 §4). The output is §3's, with two changes: there is no token line, and the second try names the server, since the hub, not a person, bumps the version:
+
+```text
+✓ Code accepted · single use, now spent
+✓ Published mailer@2.0.0  1 action from 1 tool
+✕ 1 rule uses mailer · 1 paused by 2.0.0
+
+  ✓ mailer is paired with hub.local
+    server      https://mailer.acme.internal/mcp
+    scopes      actions:serve
+    dashboard   http://localhost:7400/apps/mailer
+
+  ✕ mailer@2.0.0 breaks 1 rule that uses it
+    mailer is paired, and the hub paused the rule. Its events are held for up to
+    72 hours. It resumes when the rule is updated or mailer restores what it
+    uses.
+
+    receipt-on-order   shop.order.paid → mailer.send_receipt
+    · action send_receipt  removed
+
+    Try
+    · change the rule, then: koopla rules apply
+    · or put back what it uses in mailer's tools, on the server
+
+  E-RULES-INCOMPATIBLE · koopla.dev/docs/errors/rules-incompatible
+```
+
+Several rules: `· or put back what they use in mailer's tools, on the server`. Exit 1, as §3.
+
+### 9.4 Errors
+
+Each has OUTPUT.md §5's layout. A try that runs pair again repeats `--mcp` and the app id, so it pairs the same server under the same id.
+
+| Code                | Headline                                                                  | Why                                                                                                     | Try                                                                                                                                                                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `E-BAD-ARGUMENT`    | `--mcp npx -y @acme/mailer-mcp isn't an MCP server's address`             | `Use the http:// or https:// address it serves streamable HTTP at.`                                     | `· stdio servers go in the hub's MCP config: koopla-hub --mcp-config mcp.json` · `· see its arguments and flags: koopla pair --help`                                                                                                                                                                             |
+| `E-BAD-ARGUMENT`    | `--mcp https://me@mailer.acme.internal/mcp isn't an MCP server's address` | `Use an http:// or https:// address, with no user name or password.` A fragment: `…, with no fragment.` | `· see its arguments and flags: koopla pair --help`                                                                                                                                                                                                                                                              |
+| `E-BAD-ARGUMENT`    | `--app Mailer isn't an app id`                                            | `Use lowercase letters, digits and hyphens, starting with a letter.`                                    | as above                                                                                                                                                                                                                                                                                                         |
+| `E-MCP-UNREACHABLE` | `The hub can't reach the MCP server at https://mailer.acme.internal/mcp`  | the problem's `detail`, as a sentence, then `The code isn't spent.`                                     | `· check that the server answers there from where the hub runs` · for an `http://` address that isn't loopback, `· for plain HTTP to another host, start the hub with: koopla-hub --allow-http-apps` · `· then run it again: koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X` |
+| `E-APP-MANAGED`     | `The hub's MCP config already declares mailer`                            | `The hub runs mailer itself, so only its operator changes it. The code isn't spent.`                    | `· pair this server under another app id: koopla pair --mcp https://mailer.acme.internal/mcp --code KPL-7Q4-M2X`                                                                                                                                                                                                 |
+| `E-SCOPE-MISSING`   | `This code doesn't grant actions:serve`                                   | `The hub calls mailer's tools with it. A token keeps its scopes for life.`                              | `· create a code that grants it in Settings › Pairing, then: koopla pair --mcp https://mailer.acme.internal/mcp --app mailer`                                                                                                                                                                                    |
+| `E-HUB-ERROR`       | `The hub couldn't pair mailer`                                            | for `pairing_request_invalid`: the problem's `detail`, then `(pairing_request_invalid)`                 | `· run it again: koopla pair --mcp https://mailer.acme.internal/mcp --app mailer`                                                                                                                                                                                                                                |
+
+- **The `--mcp` headline** carries the value as typed. A command (`npx …`) or a bare host isn't an address, and the first try says where a stdio server goes, so nobody tries to pair one.
+- **`E-MCP-UNREACHABLE`** is the hub's view of the network, not the CLI's: a hub in Docker can't reach `127.0.0.1` on the laptop. So the first try says to check from where the hub runs. The code is good, so the last try reuses it. Exit 1, not 3: the hub answered. Catalogue summary: `The hub couldn't list the tools of the MCP server at the address given.`
+- **`E-APP-MANAGED`**: the hub runs that app from its own config, so pairing can't take it over. Its try leaves out `--app`, so the user picks another id. Catalogue summary: `The hub's MCP config declares the app, so only the hub's operator changes it.`
+- **`pairing_request_invalid` is `E-HUB-ERROR`,** with no code of its own. pair checks the app id and the address against the spec before anything is sent, so only a hub on another version of the spec can refuse the request. The why carries the hub's words and code, which is what to report.
+- **The code errors** (§6's `E-PAIRING-CODE-*`, `E-TOO-MANY-ATTEMPTS`) and the timed-out exchange keep their copy. Their tries run `koopla pair --mcp <url> --app <id>`, not `koopla pair`.
+- **`E-NOT-A-HUB` and `E-HUB-UNREACHABLE`** are §2's and §6's. Their tries keep `--mcp <url>`.
+
+### 9.5 `--json`
+
+`PairResult`, as §1's, with `env_file` and `gitignore` `null`, `events` 0, and `mcp`, the first sync as the hub reports it. An app's own pairing has `"mcp": null`.
+
+```json
+{
+  "ok": true,
+  "app": "mailer",
+  "version": "1.0.0",
+  "hub": { "url": "http://localhost:7400", "name": "hub.local" },
+  "published": { "actions": 2, "events": 0 },
+  "rules": { "using": 0, "compatible": 0, "paused": [] },
+  "token": {
+    "id": "tok_8e2a4c6f0b1d3e57",
+    "prefix": "kpl_live_c1a8",
+    "scopes": ["actions:serve"]
+  },
+  "env_file": null,
+  "gitignore": null,
+  "mcp": {
+    "url": "https://mailer.acme.internal/mcp",
+    "outcome": "published",
+    "previous": null,
+    "tools": 2,
+    "skipped": [],
+    "relaxed": []
+  },
+  "dashboard": "http://localhost:7400/apps/mailer",
+  "warnings": [],
+  "next": []
+}
+```
+
+- **`mcp.outcome`** is `published` or `unchanged`, and `previous` the version current before (`null` for the first), as `McpSync` has them. `tools` counts the server's tools, kept or skipped.
+- **`mcp.skipped`** is `[{ tool, code, message }]` and **`mcp.relaxed`** `[{ tool, at, message }]`, unchanged from the hub. `warnings` repeats each as §9.2's warning.
+- **A paused rule** fills `rules.paused` and `error`, as §3.
+
+### 9.6 Snapshots for the build
+
+Each state gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/pair.<state>.<mode>.txt`: `mcp-first-pair`, `mcp-unchanged`, `mcp-skipped-tool`, `mcp-relaxed-pattern`, `mcp-skipped-and-relaxed` (pretty and no-color), `mcp-rule-paused`, `mcp-app-flag`, `mcp-no-default`, `mcp-needs-app` (piped and json), `mcp-app-invalid-in-place` (pretty and no-color), `mcp-bad-app-flag`, `app-without-mcp`, `mcp-bad-address`, `mcp-bad-address-credentials`, `mcp-unreachable`, `mcp-unreachable-http`, `mcp-app-managed`, `mcp-code-expired`, `mcp-scope-missing`, `mcp-request-invalid` and `mcp-wrong-form` (json: a `201` without `mcp` is `E-HUB-ERROR`, `response_invalid`).

@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MCP-UNREACHABLE",
+    "message": "The hub can't reach the MCP server at https://mailer.acme.internal/mcp",
+    "why": "The server didn't answer within 10 seconds. The code isn't spent.",
+    "try": [
+      {
+        "label": "check that the server answers there from where the hub runs"
+      },
+      {
+        "label": "then run it again",
+        "command": "koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/mcp-unreachable",
+    "server": "https://mailer.acme.internal/mcp",
+    "problem": {
+      "code": "mcp_unreachable",
+      "detail": "The server didn't answer within 10 seconds"
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]
