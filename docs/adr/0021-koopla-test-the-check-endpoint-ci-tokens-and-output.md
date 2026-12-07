@@ -427,12 +427,17 @@ cli/src/
 // manifest/drift.ts
 export type Drift =
   | { readonly status: "current" }
-  | { readonly status: "behind"; readonly changes: readonly Change[] }
+  | { readonly status: "behind"; readonly changes: readonly Drifted[] }
   | {
       readonly status: "skipped";
       readonly reason: DriftSkipped;
       readonly message?: string; // scan_failed only
     };
+
+/** merge's Change, with where a finder found an action or event. */
+export interface Drifted extends Change {
+  readonly origin?: Origin; // init's plan names it: "event · app.event · src/events.ts:18"
+}
 
 export type DriftSkipped =
   "no_project" | "not_installed" | "nothing_found" | "scan_failed";
@@ -446,6 +451,7 @@ export async function driftOf(root: string, file: JsonObject): Promise<Drift>;
 ```
 
 - **One code path with init.** `driftOf` runs `readProject`, `createScan` and `findCandidates`. Then it calls `offersOf(found, file, { yes: true })`, `generateEntries` for the chosen candidates, and `merge`, with the file's own `koopla`, `app`, `version` and `transport` as `head`, since later runs keep the file's (ADR-0014 §5). Init's session keeps its questions and calls the same `offersOf` for their defaults, so its `--yes` and drift can't diverge. A test holds them equal (§11.8).
+- **Origins:** an added action or event carries its `Origin`, so the section and its annotation name where the code declares it, as init's plan does.
 - **Imports:** `commands/test` → `manifest` and `commands/shared`. Command folders may import `commands/shared`, and never each other. `shared/` defines no command, and the registry doesn't list it.
 
 #### 11.5 The session
@@ -488,7 +494,7 @@ export async function driftOf(root: string, file: JsonObject): Promise<Drift>;
 
 - **`status`** is `current`, `behind` or `skipped`. `reason` is §11.2's when skipped, and `null` otherwise. `message` is the error's message for `scan_failed`, and `null` otherwise. `changes` is empty unless the status is `behind`.
 - **Each change has the shape of an item in `InitResult.changes`** (ADR-0014 §7): `kind` (`action`, `event` or `schema`), `name`, `change`, and `details` when there are any, in init's words and order. So `drift.changes` equals the `koopla.json` items in `koopla init --dry-run --yes --json`'s `changes`.
-- **`warnings`** gains `{ "code": "W-MANIFEST-DRIFT", "message": "…" }` when the status is `behind`, and `next` gains `koopla init`. Nothing else in the result changes.
+- **`warnings`** gains `{ "code": "W-MANIFEST-DRIFT", "message": "…", "changes": 2 }` when the status is `behind`, and `next` gains `koopla init`. `next` lists it in `--json` only: in a terminal the warning's fix line already says it. Nothing else in the result changes.
 
 **`--format github`:** §7's table gains one row:
 
@@ -586,7 +592,7 @@ This is one PR: this update first, then the Designer's drift states in `design/s
   - ADR-0020 §8's BORG-409 bullet points here.
 - **Public API from P3:** `TestResult`, the four new codes, `--format github` and `TokenRequest`. BORG-481 adds `TestResult.drift` and `W-MANIFEST-DRIFT`.
 - **From BORG-481, `koopla test` loads the TypeScript compiler** when drift is checked. That can take seconds on a large app, behind the second step's spinner. The documented CI job installs the app's dependencies (§11.7).
-- **Updated in BORG-481's build:** ADR-0018 §4 gains step 10, and `cli/AGENTS.md`, `e2e/AGENTS.md` and `examples/invoicer/AGENTS.md` gain what §11.8 lists.
+- **Updated in BORG-481's build:** ADR-0006 §3.2 gains `ui.changes`, `next`'s `printed` option and the `advice` role; ADR-0018 §4 gains step 10, and `cli/AGENTS.md`, `e2e/AGENTS.md` and `examples/invoicer/AGENTS.md` gain what §11.8 lists.
 - **Accepted risks:**
   - The check is advice. A rule applied, or a version published, between the test and the deploy isn't in it. BORG-408's publish step is the gate that holds.
   - A difference only in `transport` under the same version passes, and still conflicts at deploy if the deployed URL differs from the stored one.

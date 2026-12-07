@@ -85,6 +85,7 @@ The run is **interactive** when there is no `--json` and both stdin and stderr a
 export type Role =
   | "subject" // what the line is about: bold, never cut
   | "detail" // context nobody needs to act on: bright black
+  | "advice" // what to do, after a separator like a detail: default fg (BORG-481)
   | "command" // a command to copy, printed as given: green, never cut
   | "koopla" // a koopla command, printed the way the user ran koopla: green, never cut
   | "path" // a file or document path outside the subject: blue, never cut
@@ -171,6 +172,7 @@ export interface Ui<FlagName extends string = string> {
     },
   ): void; // a bold title and aligned rows; column sets a minimum first-column width, as help's 17; gaps the gap after each column (4 by default); flush starts plain rows at column 0
   plan(title: Text, items: readonly PlanItem[], unchanged: number): void; // + ~ - rows and the "1 to add · …" summary
+  changes(title: Text, items: readonly PlanItem[]): void; // a plan's rows right under their title, no summary: what another command would change (test's drift, ADR-0021 §11)
   fields(
     entries: readonly (readonly [
       key: string,
@@ -182,7 +184,7 @@ export interface Ui<FlagName extends string = string> {
 
   // Printed, and also collected into the JSON object.
   warn(warning: Warning): void; // ! refund_order.input.reason is any · set to string for now
-  next(steps: readonly NextStep[]): void; // the ┃ Next block; at most once per run
+  next(steps: readonly NextStep[], options?: { printed?: boolean }): void; // the ┃ Next block; at most once per run; printed: false lists the steps in --json only, when a fix line already says them
   annotate(annotation: Annotation): void; // collected; written only in the github format (§4, ADR-0021 §7)
 
   // Progress, on stderr.

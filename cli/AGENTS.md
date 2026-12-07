@@ -29,21 +29,22 @@ src/cli.ts       run(): global flags, modes, routing, the one place that catches
 src/kit/         the output kit; other folders import only kit/index.ts
 src/router/      defineCommand, routing, did-you-mean and generated help
 src/commands/    one defineCommand per file or folder, listed in commands/index.ts; commands/test/ is koopla test (ADR-0021 §4)
-src/manifest/    turns an app's code into koopla.json: finders, schemas, merge (ADR-0014 §1)
+src/commands/shared/  what several commands say, defining no command: plan.ts words a change to koopla.json for init's plan and test's drift (ADR-0021 §11.4)
+src/manifest/    turns an app's code into koopla.json: finders, schemas, merge (ADR-0014 §1); offers.ts, what init offers and chooses by default; drift.ts, what init --yes would change, for koopla test (ADR-0021 §11)
 src/hub/         the hub client: addresses, the probe, requests and the hub's problems as errors (ADR-0016 §1, ADR-0017 §1, ADR-0021 §4)
 src/rules/       the rules folder: reads, parses and checks rule files, locates problems, asks git, diffs rules (ADR-0017 §1)
 src/locate.ts    a pointer → its line and column in a parsed YAML or JSON file, for rules/ and test (ADR-0021 §4)
 src/env-file.ts  reads .env.local, for pair and the operator's commands
 src/operator.ts  the hub and the operator token for rules and audit commands: operatorOf, its errors, W-PLAIN-HTTP (ADR-0017 §2)
 test/support/    the fake Host, its clock and its random token, the screen replay, the five-mode snapshot helper, fixture-app copies, a scripted hub, and a rules hub that plans from the documents sent
-test/fixtures/apps/  apps init runs on, with real types from the dev dependencies; their line numbers are in snapshots
+test/fixtures/apps/  apps init and test's drift check run on, with real types from the dev dependencies; their line numbers are in snapshots
 test/__snapshots__/  <name>.<mode>.txt: colour written as {g}✓{/}, like the artboard scripts
 ```
 
 ## Boundaries
 
 - It may import `@koopla/spec` and npm libraries. `typescript` is loaded at run time only by `src/manifest/program.ts`; everything else imports its types (ESLint). It never imports AGPL code (`hub/`, `dashboard/`): it reaches a hub over the network only.
-- Imports point inward: `main` → `cli` → `router` and `commands` → `hub`, `manifest`, `rules`, `locate` and `kit`. The kit knows nothing about commands or the hub, `hub` imports neither `commands`, `manifest` nor `rules`, and `rules` has no Ui, prompts or hub: it returns what it found, and `commands/rules` words it.
+- Imports point inward: `main` → `cli` → `router` and `commands` → `hub`, `manifest`, `rules`, `locate` and `kit`. Command folders may import `commands/shared/`, and never each other. The kit knows nothing about commands or the hub, `hub` imports neither `commands`, `manifest` nor `rules`, and `rules` has no Ui, prompts or hub: it returns what it found, and `commands/rules` words it.
 - Only `main.ts` touches the network: it passes `fetch` in the `Host`, commands hand `ctx.fetch` to `HubClient`, and only `src/hub/` calls it (ESLint).
 - **Every command follows ADR-0006 §9:** one `defineCommand` in `src/commands/`, registered in `src/commands/index.ts`; runs programs only through `ctx.exec`; prints only through `ctx.ui`'s blocks, saying what things are (`t.subject`, `t.detail`, `t.koopla`, `t.symbol`), never which colour or glyph; returns `done(result)` or `failed(result, failure)`; declares `formats` only for a machine format besides `--json`, such as test's `github`, and reports file-and-line findings with `ui.annotate`; throws a `CliError` subclass with a code from `src/kit/codes.ts` for every failure the user can act on, adding the code in the same PR; asks only through `ui.confirm`, `ui.input` and `ui.choose`, each answerable by a flag; loads heavy libraries inside `run`.
 - Each command ships `pretty`, `no-color` and `json` snapshots in `test/__snapshots__/commands/<command>.<state>.<mode>.txt`, written with `snapshot()` from `test/support/modes.ts`. `test/router/registry.test.ts` fails without them. The Designer reviews the pretty ones against the artboard.
@@ -65,6 +66,6 @@ Each PNG shows its artboard's first state. The source's `Component` script lists
 | koopla test              | `design/artboards/cli/test.png`            | `design/source/CliTest.dc.html`  |
 | koopla dev (P4)          | `design/artboards/cli/dev.png`             | `design/source/CliDev.dc.html`   |
 
-`koopla init`'s states beyond its board (later runs, the plan, `--dry-run`, errors, warnings and the AGENTS.md block) are in [`design/specs/cli-init.md`](../design/specs/cli-init.md). `koopla pair`'s (each place a hub is found, a paused rule, re-pairing, warnings and errors) are in [`design/specs/cli-pair.md`](../design/specs/cli-pair.md). `koopla test`'s (the failing case, every outcome, a large manifest, errors and `--format github`) are in [`design/specs/cli-test.md`](../design/specs/cli-test.md). `koopla rules apply`'s and `rules rollback`'s (how each change is worded, check failures with file and line, conflicts, the rollback session and errors) are in [`design/specs/cli-rules.md`](../design/specs/cli-rules.md). `koopla audit verify` has no board: its copy (intact, empty, `E-AUDIT-CHAIN-BROKEN`) is §9 of [`design/specs/dashboard-audit.md`](../design/specs/dashboard-audit.md).
+`koopla init`'s states beyond its board (later runs, the plan, `--dry-run`, errors, warnings and the AGENTS.md block) are in [`design/specs/cli-init.md`](../design/specs/cli-init.md). `koopla pair`'s (each place a hub is found, a paused rule, re-pairing, warnings and errors) are in [`design/specs/cli-pair.md`](../design/specs/cli-pair.md). `koopla test`'s (the failing case, every outcome, a large manifest, errors, `--format github` and drift) are in [`design/specs/cli-test.md`](../design/specs/cli-test.md). `koopla rules apply`'s and `rules rollback`'s (how each change is worded, check failures with file and line, conflicts, the rollback session and errors) are in [`design/specs/cli-rules.md`](../design/specs/cli-rules.md). `koopla audit verify` has no board: its copy (intact, empty, `E-AUDIT-CHAIN-BROKEN`) is §9 of [`design/specs/dashboard-audit.md`](../design/specs/dashboard-audit.md).
 
 Known gaps between these artboards and the spec are listed under "Known issues in the canvas" in [`design/README.md`](../design/README.md).
