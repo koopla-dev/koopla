@@ -25,6 +25,9 @@ type EventStatus string
 const (
 	// EventFailed means the event broke its contract, or a delivery failed.
 	EventFailed EventStatus = "failed"
+	// EventPaused means a delivery waits for its rule to resume
+	// (ADR-0022 §6).
+	EventPaused EventStatus = "paused"
 	// EventRetrying means a delivery waits for or makes a second or later
 	// attempt.
 	EventRetrying EventStatus = "retrying"
@@ -39,7 +42,7 @@ const (
 // EventStatuses returns every status, worst first. Each call returns a new
 // slice.
 func EventStatuses() []EventStatus {
-	return []EventStatus{EventFailed, EventRetrying, EventPending, EventUnmatched, EventDelivered}
+	return []EventStatus{EventFailed, EventPaused, EventRetrying, EventPending, EventUnmatched, EventDelivered}
 }
 
 // StatusOf is the status of an event that broke its contract when valid is
@@ -67,6 +70,8 @@ func deliveryStatus(d Delivery) EventStatus {
 	switch d.State {
 	case DeliveryFailed:
 		return EventFailed
+	case DeliveryPaused:
+		return EventPaused
 	case DeliveryPending:
 		if d.Run() >= 1 {
 			return EventRetrying

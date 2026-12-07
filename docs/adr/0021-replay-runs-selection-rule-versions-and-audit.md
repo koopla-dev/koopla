@@ -43,7 +43,7 @@ It is done when a call that failed because `examples/invoicer` was stopped succe
 | `spec`                           | the replay bodies in `hub-api.schema.json` and `DeliverySummary.replay` (§9); README §7 "Retries" and §8; the description of `meta.attempt` in `call.schema.json`                    |
 | `hub/internal/domain`            | `Delivery.Replay` and `Delivery.Base`, with `Run()`; `NextState`, `StatusOf` and the hold read the run (§2); `ReplaySelection`, `Against`, `ReplaySkip`, `Rerun` and the audit entry |
 | `hub/internal/core`              | `Replays`: `Plan`, `Start` and `Read` (§5)                                                                                                                                           |
-| `hub/internal/store/sqlite`      | migration `0012_replays.sql` (§8): the `replays` table, two columns, two rebuilt indexes; expiry and retention from the replay (§7)                                                  |
+| `hub/internal/store/sqlite`      | migration `0013_replays.sql` (§8): the `replays` table, two columns, two rebuilt indexes; expiry and retention from the replay (§7)                                                  |
 | `hub/internal/transport/httpapi` | three routes (§9)                                                                                                                                                                    |
 | `cli`                            | `koopla replay` (§10)                                                                                                                                                                |
 | `dashboard`                      | Replay on the Events page and the Overview stream, `replay.started` on the Audit page (§11)                                                                                          |
@@ -151,7 +151,7 @@ Only the operator may use them (ADR-0007 §9). An app token gets `403`.
    - **Otherwise** it adds the `replays` row with its `count`, moves each delivery with `ReplayDelivery`, and calls `appendAudit` with the `replay.started` entry (§6).
 3. **After the commit,** it calls `wake` (the dispatcher's `Notify`), `changed` once per event (ADR-0015 §7), and publishes `audit` on the `Feed`.
 
-**`Read`** answers a replay with its progress: how many of its deliveries are in each state, and up to 10 of those that failed again, newest change first, each with its reason and last attempt. A delivery replayed again since, or deleted with its event, counts as `untracked`. No new topic: rows move through `activity`, and the CLI asks again (§10).
+**`Read`** answers a replay with its progress: how many of its deliveries are in each state, and up to 10 of those that failed again, newest change first, each with its reason and last attempt. A delivery replayed again since, or deleted with its event, counts as `untracked`. A delivery replayed while its rule is paused is stored `paused`, as every write that would make it pending ([ADR-0022 §6](0022-auto-pause-paused-queue-and-pinning.md#6-the-paused-queue-and-how-it-fits-the-offline-queue)), and counts as `pending` here: it is waiting. A delivery a pause failed (`expired`, `rule_removed`) is replayed like any other. No new topic: rows move through `activity`, and the CLI asks again (§10).
 
 ### 6. The audit entry
 
@@ -188,7 +188,7 @@ Apps learn this in the spec (§9): a hub may send an id again as long as it keep
 
 ### 8. Storage
 
-`migrations/0012_replays.sql`, the next free number when it merges:
+`migrations/0013_replays.sql`, after `0012_rule_pauses_and_pins.sql` (ADR-0022):
 
 ```sql
 CREATE TABLE replays (

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/koopla-dev/koopla/spec/compat"
 )
 
 // AuditRandomBytes is how many random bytes an audit entry's id holds.
@@ -212,17 +214,39 @@ func RuleSetApps(plan RulePlan, active, next []RuleRecord) ([]AppID, error) {
 	return sortedApps(apps), nil
 }
 
+// AuditFindings is how many breaking findings a contract.published entry
+// lists (ADR-0022 §9).
+const AuditFindings = 20
+
 // NewContractPublishedAuditEntry is the entry of a publish that stored a
 // new version of app's manifest. previous is the version it had before,
-// or nil for its first. who is the operator or the app itself.
-func NewContractPublishedAuditEntry(id AuditID, at time.Time, who Principal, app AppID, version Version, previous *Version) (AuditEntry, error) {
+// or nil for its first, and report compares the two: breaking counts its
+// breaking findings, and findings lists the first AuditFindings of them.
+// who is the operator or the app itself.
+func NewContractPublishedAuditEntry(id AuditID, at time.Time, who Principal, app AppID, version Version, previous *Version,
+	report CompatReport,
+) (AuditEntry, error) {
+	type finding struct {
+		At     string   `json:"at"`
+		Path   []string `json:"path"`
+		Code   string   `json:"code"`
+		Reason string   `json:"reason"`
+	}
 	detail := struct {
-		Version  string  `json:"version"`
-		Previous *string `json:"previous"`
-	}{Version: version.String()}
+		Version  string    `json:"version"`
+		Previous *string   `json:"previous"`
+		Breaking int       `json:"breaking"`
+		Findings []finding `json:"findings"`
+	}{Version: version.String(), Breaking: BreakingCount(report), Findings: []finding{}}
 	if previous != nil {
 		p := previous.String()
 		detail.Previous = &p
+	}
+	for _, f := range report.Findings {
+		if f.Effect != compat.Breaking || len(detail.Findings) == AuditFindings {
+			continue
+		}
+		detail.Findings = append(detail.Findings, finding{At: f.At, Path: append([]string{}, f.Path...), Code: string(f.Code), Reason: f.Reason})
 	}
 	return newAuditEntry(id, at, who, AuditContractPublished, []AppID{app}, detail)
 }
@@ -343,4 +367,133 @@ func NewReplayAuditEntry(id AuditID, who Principal, r ReplayRecord, calls []Repl
 // UTC with milliseconds, such as 2026-12-07T10:12:03.114Z.
 func FormatAuditTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02T15:04:05.000Z")
+}
+
+// The actions of pausing, resuming and pinning rules (ADR-0022 §9).
+const (
+	AuditRulePaused   AuditAction = "rule.paused"
+	AuditRuleResumed  AuditAction = "rule.resumed"
+	AuditRulePinned   AuditAction = "rule.pinned"
+	AuditRuleUnpinned AuditAction = "rule.unpinned"
+)
+
+// ResumeCause says why rules resumed.
+type ResumeCause string
+
+// The causes of a resume.
+const (
+	// ResumeRestored means the app published a version the rules work with.
+	ResumeRestored ResumeCause = "restored"
+	// ResumeChanged means an apply changed the rules.
+	ResumeChanged ResumeCause = "changed"
+	// ResumePinned means the rule was pinned at the app that paused it.
+	ResumePinned ResumeCause = "pinned"
+	// ResumeManual means someone resumed the rule.
+	ResumeManual ResumeCause = "manual"
+)
+
+// UnpinCause says why a pin ended.
+type UnpinCause string
+
+// The causes of an unpin.
+const (
+	// UnpinDeleted means someone deleted the pin.
+	UnpinDeleted UnpinCause = "deleted"
+	// UnpinCompatible means the app's current version works for the rule
+	// again, or is the pinned one.
+	UnpinCompatible UnpinCause = "compatible"
+	// UnpinChanged means an apply changed the rule.
+	UnpinChanged UnpinCause = "changed"
+	// UnpinRemoved means an apply removed the rule.
+	UnpinRemoved UnpinCause = "removed"
+)
+
+// RuleApps names the apps of each rule an audit entry about rules involves,
+// so its Apps can list them (ADR-0019 §2).
+type RuleApps map[RuleID][]AppID
+
+func (a RuleApps) of(rules ...RuleID) []AppID {
+	var out []AppID
+	for _, r := range rules {
+		out = append(out, a[r]...)
+	}
+	return out
+}
+
+// hubOrWho starts an entry made by who, or by the hub when who is the zero
+// Principal.
+func hubOrWho(id AuditID, at time.Time, who *Principal, action AuditAction, apps []AppID, detail any) (AuditEntry, error) {
+	if who == nil {
+		return withDetail(AuditEntry{ID: id, At: auditTime(at), Actor: AuditByHub, Action: action, Apps: sortedApps(apps)}, detail)
+	}
+	return newAuditEntry(id, at, *who, action, apps, detail)
+}
+
+// NewContractPausedAuditEntry is the hub's entry of the rules a new version
+// of app paused: version broke them, compared with against. One publish
+// that pauses several rules writes one entry naming them all.
+func NewContractPausedAuditEntry(id AuditID, at time.Time, rules []RuleID, app AppID, version, against Version, apps RuleApps) (AuditEntry, error) {
+	detail := struct {
+		Rules   []RuleID   `json:"rules"`
+		Cause   PauseCause `json:"cause"`
+		App     AppID      `json:"app"`
+		Version string     `json:"version"`
+		Against string     `json:"against"`
+	}{Rules: sortedRules(rules), Cause: PauseContract, App: app, Version: version.String(), Against: against.String()}
+	return hubOrWho(id, at, nil, AuditRulePaused, append(apps.of(rules...), app), detail)
+}
+
+// NewManualPausedAuditEntry is the entry of someone pausing a rule.
+func NewManualPausedAuditEntry(id AuditID, at time.Time, who Principal, rule RuleID, apps RuleApps) (AuditEntry, error) {
+	detail := struct {
+		Rules []RuleID   `json:"rules"`
+		Cause PauseCause `json:"cause"`
+	}{Rules: []RuleID{rule}, Cause: PauseManual}
+	return newAuditEntry(id, at, who, AuditRulePaused, apps.of(rule), detail)
+}
+
+// NewResumedAuditEntry is the entry of rules resuming, which released
+// released paused deliveries. who is nil when the hub resumed them, as
+// when an app restored what they use.
+func NewResumedAuditEntry(id AuditID, at time.Time, who *Principal, rules []RuleID, cause ResumeCause, released int, apps RuleApps) (AuditEntry, error) {
+	detail := struct {
+		Rules    []RuleID    `json:"rules"`
+		Cause    ResumeCause `json:"cause"`
+		Released int         `json:"released"`
+	}{Rules: sortedRules(rules), Cause: cause, Released: released}
+	return hubOrWho(id, at, who, AuditRuleResumed, apps.of(rules...), detail)
+}
+
+// NewPinnedAuditEntry is the entry of someone pinning a rule to a version
+// of app, in place of previous, or nil when it wasn't pinned there.
+func NewPinnedAuditEntry(id AuditID, at time.Time, who Principal, pin RulePin, previous *Version, apps RuleApps) (AuditEntry, error) {
+	detail := struct {
+		Rule     RuleID  `json:"rule"`
+		App      AppID   `json:"app"`
+		Version  string  `json:"version"`
+		Previous *string `json:"previous"`
+	}{Rule: pin.Rule, App: pin.App, Version: pin.Version.String()}
+	if previous != nil {
+		p := previous.String()
+		detail.Previous = &p
+	}
+	return newAuditEntry(id, at, who, AuditRulePinned, append(apps.of(pin.Rule), pin.App), detail)
+}
+
+// NewUnpinnedAuditEntry is the entry of a pin ending. who is nil when the
+// hub ended it.
+func NewUnpinnedAuditEntry(id AuditID, at time.Time, who *Principal, pin RulePin, cause UnpinCause, apps RuleApps) (AuditEntry, error) {
+	detail := struct {
+		Rule    RuleID     `json:"rule"`
+		App     AppID      `json:"app"`
+		Version string     `json:"version"`
+		Cause   UnpinCause `json:"cause"`
+	}{Rule: pin.Rule, App: pin.App, Version: pin.Version.String(), Cause: cause}
+	return hubOrWho(id, at, who, AuditRuleUnpinned, append(apps.of(pin.Rule), pin.App), detail)
+}
+
+func sortedRules(rules []RuleID) []RuleID {
+	out := slices.Clone(rules)
+	slices.Sort(out)
+	return append([]RuleID{}, slices.Compact(out)...)
 }

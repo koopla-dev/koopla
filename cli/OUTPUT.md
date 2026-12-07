@@ -22,7 +22,7 @@ Sources: the "CLI style guide" artboard (`design/artboards/cli/style-guide.png`,
 
 These glyphs come from the other boards. They are allowed only in the role shown:
 
-- Plan markers `+` added (green), `~` changed (yellow), `-` removed (red). Plain words are `add`, `edit` and `del`.
+- Plan markers `+` added (green), `~` changed (yellow), `-` removed (red). Plain words are `add`, `edit` and `del`. A rule the plan leaves paused takes `!`, in its "needs a look" role ([`cli-rules.md`](../design/specs/cli-rules.md) §2.6).
 - Inside an active multi-select prompt only: `◉` selected (green) and `◯` not selected (bright black, whole row). Under a list that scrolls, `↑ 3 more · ↓ 43 more` in bright black says what's hidden (plain: `3 more above, 43 more below`).
 - Separators: `·` between details (plain: `, `). The spinner frames are in §6.
 
@@ -260,7 +260,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
 2. **Step**: spinner, then a result line (§3, §6).
 3. **Result, warning and status lines**: `✓`, `✕`, `!`, `●`, `○` with subject and detail. The gap before the detail is two spaces when the text ends with its subject (`✓ Detected Next.js 15  app router`), or when the command asks for it. A warning whose fix isn't in its line gets a fix line under it, in default fg at indent 4 (plain: under the word column). Warnings under a result (`✓ Built 5 schemas`) sit at indent 2 and share one fix line. Several warnings of one kind (`W-MANIFEST-STALE`) sit at indent 0, one line each, and share one fix line too. In JSON every warning keeps its own fix. An **aside** is a line at indent 2 in default fg, or bright black when quiet (`Dry run · nothing written`).
 4. **Section**: a bold title and aligned items (help groups, `Plan`, `Rules this would break`).
-5. **Plan items**: `+`, `~`, `-` with a name and detail, then a summary line in bright black (`1 to add · 2 to change · 1 to remove · 10 unchanged`).
+5. **Plan items**: `+`, `~`, `-` and `!` with a name and detail, then a summary line in bright black (`1 to add · 2 to change · 1 to remove · 10 unchanged`). Facts about one item, such as a paused rule's problems, are dim `·` bullets 2 to the right of its row.
 6. **Key-value block**: as in pair, `scopes      actions:serve · events:publish` with keys in bright black, at indent 4 (plain: under the word column). A list value is joined by the separator (`, ` in plain). The status line over it may sit at indent 2 in pretty; in plain it starts at column 0 with its word.
 7. **Next block**, on stdout, after one blank line. Single: `┃ Next  npx koopla dev`. Several:
    ```

@@ -18,7 +18,7 @@ import (
 const summaryColumns = `id, attempt, app, action, version, rule, event, started_at, duration_ms,
 	outcome, reason, http_status, error_code`
 
-const callColumns = summaryColumns + `, params, response, problems, detail`
+const callColumns = summaryColumns + `, params, response, problems, detail, pinned`
 
 func (r readTx) AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error) {
 	rows, err := r.tx.QueryContext(ctx, `SELECT `+tokenColumns+` FROM tokens WHERE app = ?`, string(app))
@@ -75,12 +75,12 @@ func (w writeTx) AddCallRecord(ctx context.Context, c domain.CallRecord) error {
 		errorCode = sql.NullInt64{Int64: int64(c.ErrorCode), Valid: true}
 	}
 	_, err = w.tx.ExecContext(ctx,
-		`INSERT INTO calls (`+callColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO calls (`+callColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		string(c.ID), c.Attempt, string(c.App), c.Action, nullString(c.Version.String()),
 		nullString(c.Rule), nullString(c.Event), c.StartedAt.UnixMilli(), duration,
 		string(c.Outcome), nullString(string(c.Reason)),
 		sql.NullInt64{Int64: int64(c.HTTPStatus), Valid: c.HTTPStatus != 0}, errorCode,
-		string(c.Params), nullBytes(c.Response), problems, c.Detail)
+		string(c.Params), nullBytes(c.Response), problems, c.Detail, nullString(c.Pinned.String()))
 	if err != nil {
 		return fmt.Errorf("sqlite: add call %s attempt %d: %w", c.ID, c.Attempt, err)
 	}
@@ -104,8 +104,9 @@ func scanCallRecord(s scanner) (domain.CallRecord, error) {
 		row                summaryRow
 		params, detail     string
 		response, problems sql.NullString
+		pinned             sql.NullString
 	)
-	if err := s.Scan(append(row.dest(), &params, &response, &problems, &detail)...); err != nil {
+	if err := s.Scan(append(row.dest(), &params, &response, &problems, &detail, &pinned)...); err != nil {
 		return domain.CallRecord{}, err
 	}
 	sum, err := row.summary()
@@ -131,6 +132,11 @@ func scanCallRecord(s scanner) (domain.CallRecord, error) {
 	}
 	if response.Valid {
 		c.Response = []byte(response.String)
+	}
+	if pinned.Valid {
+		if c.Pinned, err = domain.ParseVersion(pinned.String); err != nil {
+			return domain.CallRecord{}, fmt.Errorf("pinned: %w", err)
+		}
 	}
 	if problems.Valid {
 		if c.Problems, err = decodeProblems(problems.String); err != nil {

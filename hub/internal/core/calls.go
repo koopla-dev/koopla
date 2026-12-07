@@ -104,7 +104,7 @@ func (c *Calls) Call(ctx context.Context, who domain.Principal, req domain.CallR
 		Params:    req.Params,
 	}
 
-	t, err := c.target(ctx, req.App, rec.StartedAt)
+	t, err := c.target(ctx, req.App, req.Pinned, rec.StartedAt)
 	if err != nil {
 		return domain.CallRecord{}, notSent(err)
 	}
@@ -158,10 +158,13 @@ func (c *Calls) newID() (domain.CallID, error) {
 type target struct {
 	found    bool
 	manifest domain.ManifestRecord // the current version
-	serving  bool
+	// pinned is the version the input is checked against when the rule is
+	// pinned to one (ADR-0022 §5), and nil otherwise.
+	pinned  *domain.ManifestRecord
+	serving bool
 }
 
-func (c *Calls) target(ctx context.Context, app domain.AppID, now time.Time) (target, error) {
+func (c *Calls) target(ctx context.Context, app domain.AppID, pinned domain.Version, now time.Time) (target, error) {
 	var t target
 	err := c.store.View(ctx, func(tx ReadTx) error {
 		a, err := tx.App(ctx, app)
@@ -175,6 +178,13 @@ func (c *Calls) target(ctx context.Context, app domain.AppID, now time.Time) (ta
 		t.found = true
 		if t.manifest, err = tx.Manifest(ctx, app, a.Current.String()); err != nil {
 			return err
+		}
+		if pinned.String() != "" {
+			m, err := tx.Manifest(ctx, app, pinned.String())
+			if err != nil {
+				return err
+			}
+			t.pinned = &m
 		}
 		tokens, err := tx.AppTokens(ctx, app)
 		if err != nil {
@@ -213,7 +223,16 @@ func (c *Calls) attempt(ctx context.Context, t target, req domain.CallRequest, r
 	if err != nil {
 		return notSent(err)
 	}
-	invalid, err := broken(contract.CheckInput(req.Action, req.Params))
+	// A pinned rule's input is checked against the pinned version; the
+	// output still against the current one (ADR-0022 §5).
+	input := contract
+	if t.pinned != nil {
+		rec.Pinned = t.pinned.Version
+		if input, err = c.contracts.get(t.pinned.Manifest); err != nil {
+			return notSent(err)
+		}
+	}
+	invalid, err := broken(input.CheckInput(req.Action, req.Params))
 	if err != nil {
 		return notSent(err)
 	}
@@ -328,26 +347,31 @@ func (c *Calls) record(ctx context.Context, rec domain.CallRecord) error {
 	})
 }
 
-// contracts keeps one compiled contract per app, replaced when the app's
-// current manifest changes. A digest names one document forever, so an
-// entry is never stale, and there are never more entries than apps.
+// contracts keeps compiled contracts by digest. A digest names one document
+// forever, so an entry is never stale. It holds each app's current version
+// and the earlier ones pins and comparisons use (ADR-0022 §3, §5), and
+// starts over once it holds maxContracts.
 type contracts struct {
-	mu      sync.Mutex
-	byApp   map[domain.AppID]*domain.Contract
-	compile func(domain.Manifest) (*domain.Contract, error)
+	mu       sync.Mutex
+	byDigest map[string]*domain.Contract
+	compile  func(domain.Manifest) (*domain.Contract, error)
 }
 
+// maxContracts bounds the cache: compiled schemas are kept for the apps'
+// current versions and a few earlier ones.
+const maxContracts = 256
+
 func newContracts() *contracts {
-	return &contracts{byApp: map[domain.AppID]*domain.Contract{}, compile: domain.NewContract}
+	return &contracts{byDigest: map[string]*domain.Contract{}, compile: domain.NewContract}
 }
 
 // get returns the contract of m, compiling it outside the lock when the
-// cache holds another version.
+// cache doesn't hold it.
 func (c *contracts) get(m domain.Manifest) (*domain.Contract, error) {
 	c.mu.Lock()
-	cached, ok := c.byApp[m.App]
+	cached, ok := c.byDigest[m.Digest]
 	c.mu.Unlock()
-	if ok && cached.Manifest().Digest == m.Digest {
+	if ok {
 		return cached, nil
 	}
 	compiled, err := c.compile(m)
@@ -355,7 +379,10 @@ func (c *contracts) get(m domain.Manifest) (*domain.Contract, error) {
 		return nil, err
 	}
 	c.mu.Lock()
-	c.byApp[m.App] = compiled
+	if len(c.byDigest) >= maxContracts {
+		clear(c.byDigest)
+	}
+	c.byDigest[m.Digest] = compiled
 	c.mu.Unlock()
 	return compiled, nil
 }

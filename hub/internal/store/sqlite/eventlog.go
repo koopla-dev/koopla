@@ -23,6 +23,7 @@ const statusExpr = `(SELECT CASE
     WHEN e.problems IS NOT NULL THEN 'failed'
     WHEN count(*) = 0 THEN 'unmatched'
     WHEN max(s.state = 'failed') THEN 'failed'
+    WHEN max(s.state = 'paused') THEN 'paused'
     WHEN max((s.state = 'pending' AND s.attempts > s.base) OR (s.state = 'sending' AND s.attempts > s.base + 1)) THEN 'retrying'
     WHEN max(s.state IN ('pending', 'sending')) THEN 'pending'
     ELSE 'delivered'
@@ -50,6 +51,10 @@ const (
 	sourceRetrying = `SELECT * FROM (SELECT event AS id FROM deliveries
 	  WHERE ((state = 'pending' AND attempts > base) OR (state = 'sending' AND attempts > base + 1)) AND event < :before
 	  ORDER BY event DESC LIMIT :cap)`
+	// Paused deliveries are few and short-lived (72 hours at most), so this
+	// source reads them through deliveries_paused and sorts them.
+	sourcePaused = `SELECT * FROM (SELECT event AS id FROM deliveries WHERE state = 'paused' AND event < :before
+	  ORDER BY event DESC LIMIT :cap)`
 	sourceRule = `SELECT event AS id FROM deliveries WHERE rule = :rule AND event < :before ORDER BY event DESC LIMIT :cap`
 	sourceApp  = `SELECT * FROM (SELECT id FROM events WHERE app = :app AND id < :before ORDER BY id DESC LIMIT :cap)
 	  UNION SELECT * FROM (SELECT event AS id FROM deliveries WHERE app = :app AND event < :before ORDER BY event DESC LIMIT :cap)`
@@ -57,10 +62,10 @@ const (
 )
 
 // candidateSource picks the source for f, in ADR-0015 §4's order: an id,
-// the failed and retrying sets, the rule, the app, every event.
+// the failed, paused and retrying sets, the rule, the app, every event.
 func candidateSource(f domain.EventFilter) string {
 	problems := len(f.Statuses) > 0 && !slices.ContainsFunc(f.Statuses, func(s domain.EventStatus) bool {
-		return s != domain.EventFailed && s != domain.EventRetrying
+		return s != domain.EventFailed && s != domain.EventPaused && s != domain.EventRetrying
 	})
 	switch {
 	case f.Q != "" && f.IDQuery():
@@ -69,6 +74,9 @@ func candidateSource(f domain.EventFilter) string {
 		var parts []string
 		if slices.Contains(f.Statuses, domain.EventFailed) {
 			parts = append(parts, sourceFailed, sourceInvalid)
+		}
+		if slices.Contains(f.Statuses, domain.EventPaused) {
+			parts = append(parts, sourcePaused)
 		}
 		if slices.Contains(f.Statuses, domain.EventRetrying) {
 			parts = append(parts, sourceRetrying)

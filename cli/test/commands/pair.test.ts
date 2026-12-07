@@ -3,7 +3,7 @@
 // snapshots against the pair and help artboards and the spec.
 import { chmodSync, mkdirSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import type { BrokenRule } from "@koopla/spec/types";
+import type { CompatFinding, PausedRule } from "@koopla/spec/types";
 import { afterAll, describe, expect, it } from "vitest";
 import { pair } from "../../src/commands/pair/index.js";
 import type { ExecResult } from "../../src/router/index.js";
@@ -142,28 +142,51 @@ async function state(name: string, s: State): Promise<void> {
     );
 }
 
-const brokenRule = (
+/** A rule shop's contract paused, with the breaking findings it uses. */
+const pausedRule = (
   rule: string,
   on: string,
   call: string,
-  problems: BrokenRule["problems"],
-): BrokenRule => ({ rule, on, call, problems });
+  findings: readonly (readonly [
+    code: CompatFinding["code"],
+    at: string,
+    path: readonly string[],
+    reason: string,
+    fields: readonly string[],
+  ])[],
+): PausedRule => ({
+  rule,
+  on,
+  call,
+  findings: findings.map(([code, at, path, reason, fields]) => ({
+    code,
+    effect: "breaking",
+    at,
+    path: [...path],
+    reason,
+    rules: [{ rule, fields: [...fields] }],
+  })),
+});
 
-const INVOICE = brokenRule(
+const INVOICE = pausedRule(
   "invoice-on-order",
   "shop.order.paid",
   "invoicer.create_invoice",
   [
-    {
-      code: "source_not_found",
-      at: "/map/billTo",
-      message: "reads customer.billing, which order.paid doesn't declare",
-    },
-    {
-      code: "type_mismatch",
-      at: "/map/total",
-      message: "total is a string, and create_invoice wants a number",
-    },
+    [
+      "field_removed",
+      "/events/order.paid/payload",
+      ["customer", "billing"],
+      "removed",
+      ["billTo"],
+    ],
+    [
+      "type_changed",
+      "/events/order.paid/payload",
+      ["total"],
+      "number → string",
+      ["amount", "tax"],
+    ],
   ],
 );
 
@@ -319,46 +342,49 @@ describe("koopla pair: rules", () => {
     await state("one-rule", { hub: routes(LOCAL, paired({ using: 1 })) });
   });
 
-  it("rule-broken: the token is saved, then E-RULES-INCOMPATIBLE", async () => {
+  it("rule-paused: the token is saved, then E-RULES-INCOMPATIBLE", async () => {
     const dir = app()();
-    await state("rule-broken", {
+    await state("rule-paused", {
       app: () => dir,
-      hub: routes(LOCAL, paired({ using: 2, broken: [INVOICE] })),
+      hub: routes(LOCAL, paired({ using: 2, paused: [INVOICE] })),
       modes: ["pretty"],
     });
     expect(read(dir, ".env.local")).toBe(`KOOPLA_TOKEN=${SECRET}\n`);
-    await state("rule-broken", {
-      hub: routes(LOCAL, paired({ using: 2, broken: [INVOICE] })),
+    await state("rule-paused", {
+      hub: routes(LOCAL, paired({ using: 2, paused: [INVOICE] })),
       modes: ["no-color", "json"],
     });
   });
 
-  it("rules-broken-several", async () => {
-    await state("rules-broken-several", {
+  it("rules-paused-several: an event, an action and fields", async () => {
+    await state("rules-paused-several", {
       hub: routes(
         LOCAL,
         paired({
           using: 5,
-          broken: [
+          paused: [
             INVOICE,
-            brokenRule(
+            pausedRule(
               "mail-on-refund",
               "shop.refund.created",
               "mailer.send_email",
-              [
-                {
-                  code: "event_not_found",
-                  at: "/on",
-                  message: 'the app declares no event "refund.created"',
-                },
-              ],
+              [["event_removed", "/events/refund.created", [], "removed", []]],
             ),
-            brokenRule("restock", "warehouse.item.returned", "shop.restock", [
-              {
-                code: "action_not_found",
-                at: "/call",
-                message: 'the app declares no action "restock"',
-              },
+            pausedRule("restock", "warehouse.item.returned", "shop.restock", [
+              [
+                "required_added",
+                "/actions/restock/input",
+                ["reason"],
+                "now required",
+                [],
+              ],
+              [
+                "type_changed",
+                "/actions/restock/input",
+                ["qty"],
+                "string → integer",
+                ["qty"],
+              ],
             ]),
           ],
         }),

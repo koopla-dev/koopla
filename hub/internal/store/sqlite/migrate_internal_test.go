@@ -2,11 +2,14 @@ package sqlite
 
 import (
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
 	"github.com/koopla-dev/koopla/hub/internal/domain"
@@ -382,13 +385,86 @@ func TestMigrateKeepsDeliveries(t *testing.T) {
 		t.Errorf("the row after the upgrade = %+v %+v, want retrying with 0 changes, refund, 3 attempts and the timeout", row, d)
 	}
 	if err := store.Update(ctx, func(tx core.Tx) error {
-		_, err := tx.ClaimDelivery(ctx, d.Call, 2)
+		_, err := tx.ClaimDelivery(ctx, d.Call, 2, nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if got := read().Changes(); got != 1 {
 		t.Errorf("changes after a claim = %d, want 1", got)
+	}
+}
+
+// TestMigrateKeepsEveryDeliveryState: 0012 rebuilds deliveries with a
+// delivery in each state of 0011 and keeps every row as it was (ADR-0022
+// §11).
+func TestMigrateKeepsEveryDeliveryState(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:11]); err != nil {
+		t.Fatal(err)
+	}
+	stmts := []string{
+		`INSERT INTO manifests VALUES ('shop', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps (app, current_version, last_seen_at) VALUES ('shop', '1.0.0', 0)`,
+		`INSERT INTO rule_sets VALUES (1, 0, 'tok_operator', '')`,
+		`INSERT INTO rules VALUES (1, 'r', 'rules/r.yaml', 'sha256:00', '{}')`,
+	}
+	states := []string{
+		`'{}', NULL, 'pending', 0, 2000, NULL`,
+		`'{}', NULL, 'sending', 1, NULL, NULL`,
+		`'{}', NULL, 'delivered', 1, NULL, NULL`,
+		`'{}', NULL, 'failed', 3, NULL, 'attempts_exhausted'`,
+		`NULL, '[{"code":"type","at":"/map/a","message":"m"}]', 'failed', 0, NULL, 'mapping_error'`,
+	}
+	for i, st := range states {
+		id := fmt.Sprintf("evt_%026d", i)
+		stmts = append(stmts,
+			`INSERT INTO events VALUES ('`+id+`', 'shop', 'order.paid', '1.0.0', 1000, '{}', NULL, 1)`,
+			fmt.Sprintf(`INSERT INTO deliveries (event, rule, rule_set, call, app, params, problems, state, attempts, due_at, reason, changes)
+			 VALUES ('%s', 'r', 1, 'call_%016d', 'shop', %s, %d)`, id, i, st, i))
+	}
+	for _, stmt := range stmts {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	dump := func(db *sql.DB) []string {
+		rows, err := db.QueryContext(ctx, `SELECT quote(event) || quote(call) || quote(params) || quote(problems) || quote(state) ||
+		  quote(attempts) || quote(due_at) || quote(reason) || quote(changes) FROM deliveries ORDER BY event`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rows.Close() }()
+		var out []string
+		for rows.Next() {
+			var s string
+			if err := rows.Scan(&s); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, s)
+		}
+		return out
+	}
+	before := dump(db)
+	if err := migrate(ctx, db, all); err != nil {
+		t.Fatalf("migrate to 0012: %v", err)
+	}
+	if diff := cmp.Diff(before, dump(db)); diff != "" {
+		t.Errorf("deliveries after 0012 (-before +after):\n%s", diff)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
 	}
 }
 

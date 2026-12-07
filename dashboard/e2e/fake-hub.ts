@@ -599,7 +599,8 @@ export class FakeHub {
       for (const e of this.events.events)
         for (const d of e.deliveries) {
           if (d.replay?.id !== r.id) continue;
-          p[d.state] += 1;
+          // A paused call waits, as the hub counts it.
+          p[d.state === "paused" ? "pending" : d.state] += 1;
           if (d.state === "failed" && d.reason !== undefined)
             failures.push({
               call: d.call,

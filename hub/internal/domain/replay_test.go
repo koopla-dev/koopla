@@ -38,10 +38,13 @@ func TestRerunOriginal(t *testing.T) {
 	e := domain.EventRecord{ID: "evt_1", App: "shop", Event: "order.paid", RuleSet: 3, Payload: []byte(`{"total":2}`)}
 	for _, reason := range []domain.FailReason{
 		domain.FailNotRetryable, domain.FailAttemptsExhausted, domain.FailOutcomeUnknown, domain.FailExpired,
+		domain.FailRuleRemoved,
 	} {
 		d := failedDelivery(reason, 3)
-		if reason == domain.FailExpired {
-			d = failedDelivery(reason, 0) // a delivery can expire before any attempt
+		if reason == domain.FailExpired || reason == domain.FailRuleRemoved {
+			// A delivery can expire, or lose its paused rule, before any
+			// attempt (ADR-0022 §6).
+			d = failedDelivery(reason, 0)
 		}
 		got, skip, err := domain.Rerun(context.Background(), d, e, domain.AgainstOriginal, domain.ReplayRule{}, replayed)
 		if err != nil || skip != nil {
@@ -80,6 +83,7 @@ func TestRerunCurrent(t *testing.T) {
 
 	for _, reason := range []domain.FailReason{
 		domain.FailMappingError, domain.FailNotRetryable, domain.FailAttemptsExhausted, domain.FailOutcomeUnknown, domain.FailExpired,
+		domain.FailRuleRemoved,
 	} {
 		d := failedDelivery(reason, 2)
 		if reason == domain.FailMappingError {

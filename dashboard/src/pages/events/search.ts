@@ -2,12 +2,13 @@ import type { EventStatus } from "@koopla/spec/types";
 import type { EventRange, EventsQuery } from "../../api/queries.js";
 
 /** A status chip that can be pressed (spec §4). All is none pressed. */
-export type ChipStatus = "delivered" | "retrying" | "failed";
+export type ChipStatus = "delivered" | "retrying" | "paused" | "failed";
 
 /** The chips in the URL's order. */
 export const CHIP_ORDER: readonly ChipStatus[] = [
   "delivered",
   "retrying",
+  "paused",
   "failed",
 ];
 
@@ -57,7 +58,7 @@ export function chipsOf(status: string | undefined): ReadonlySet<ChipStatus> {
 }
 
 /**
- * The status parameter of pressed chips: none, or all three, is All and
+ * The status parameter of pressed chips: none, or all four, is All and
  * leaves it out; Retrying and Failed together are problems (spec §4).
  */
 export function statusParam(

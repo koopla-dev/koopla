@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { KIND_LABEL, perMinute } from "../../features/apps/format.js";
-import { MARK } from "../../features/apps/health.js";
+import { isFailing, MARK } from "../../features/apps/health.js";
 import type { AppView } from "../../features/apps/view.js";
 import { MoreList } from "../../ui/MoreList.js";
 import { Sparkline } from "../../ui/Sparkline.js";
@@ -118,7 +118,7 @@ function Row({ view, showGroup }: { view: AppView; showGroup: boolean }) {
     ? "stroke-border-hover"
     : offline
       ? "stroke-text-hint"
-      : health.state === "failing"
+      : isFailing(health)
         ? "stroke-status-danger"
         : "stroke-accent-fg";
   return (

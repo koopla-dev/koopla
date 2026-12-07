@@ -22,7 +22,8 @@
       "source": "rules/old-weekly-digest.yaml",
       "changes": [],
       "last_ran_at": null,
-      "queued": 0
+      "queued": 0,
+      "held": 0
     }
   ],
   "warnings": [],

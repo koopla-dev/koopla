@@ -1,0 +1,11 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/rule-not-found",
+  "title": "Rule not found",
+  "status": 404,
+  "detail": "The active rule set has no rule \"nope\".",
+  "code": "rule_not_found",
+  "rule": "nope"
+}

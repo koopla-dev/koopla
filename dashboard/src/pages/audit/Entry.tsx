@@ -224,7 +224,7 @@ const RESULT_TONE = {
 } as const;
 
 /**
- * A replay's result and the calls that failed again (spec §3.11), read when
+ * A replay's result and the calls that failed again (spec §3.14), read when
  * Details opens and again on activity while calls run.
  */
 function ReplayLines({ replay }: { replay: string }) {

@@ -1,5 +1,5 @@
 // Replay on the Events page, the Overview's Event stream and the Audit page
-// (BORG-405 spec §12, BORG-411 spec §3.11), on the whole dashboard with a
+// (BORG-405 spec §12, BORG-411 spec §3.14), on the whole dashboard with a
 // fake hub API. Each Replay's exact request body is checked.
 import type { EventSummary } from "@koopla/spec/types";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
@@ -600,7 +600,7 @@ describe("the Overview's Event stream (§12.7)", () => {
   });
 });
 
-describe("replay.started on the Audit page (BORG-411 spec §3.11)", () => {
+describe("replay.started on the Audit page (BORG-411 spec §3.14)", () => {
   let audit: FakeAuditApi;
   beforeEach(() => {
     audit = new FakeAuditApi();

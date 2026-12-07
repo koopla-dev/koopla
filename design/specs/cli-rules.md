@@ -1,6 +1,6 @@
 # CLI: `koopla rules apply` and `koopla rules rollback`, every state (BORG-402)
 
-The "koopla rules apply" artboard (`artboards/cli/rules-apply.png`, `source/CliRules.dc.html`) shows one state: a plan with one rule of each kind, a yes, and the result. This spec is the target for everything else: how a change is worded, check failures with their file and line, the warnings, the two conflicts, the rollback session, each error, and the flags. Where it changes the board, it says why, and "Known issues in the canvas" in [`../README.md`](../README.md) lists the change.
+The "koopla rules apply" artboard (`artboards/cli/rules-apply.png`, `source/CliRules.dc.html`) shows one state: a plan with one rule of each kind, a yes, and the result. This spec is the target for everything else: how a change is worded, paused and pinned rules, check failures with their file and line, the warnings, the two conflicts, the rollback session, each error, and the flags. Where it changes the board, it says why, and "Known issues in the canvas" in [`../README.md`](../README.md) lists the change.
 
 It builds on [`cli/OUTPUT.md`](../../cli/OUTPUT.md), the kit's spec, and on [ADR-0017](../../docs/adr/0017-koopla-rules-apply-rollback-audit-and-last-ran.md), which decides how the commands read `rules/`, find the hub and token, handle the conflicts, roll back and log. Samples are pretty mode shown without ANSI, as in OUTPUT.md. Styles are named by role: **bold** subject, _dim_ (bright black) detail, green commands, blue URLs and paths outside the detail. Every sample fits 80 columns. Sample data is made up.
 
@@ -43,7 +43,7 @@ Line by line, where the board leaves a choice open:
 - **Items:** the marker in its colour, the rule id bold, padded to the longest id in the block plus 4, as on the board (OUTPUT.md §8's "plus 2 or more"), capped at 32. Then the detail, dim. Order: added, then changed, then removed, as on the board, each sorted by rule id. Unchanged rules are counted, never listed. Nothing is capped: a plan someone confirms shows every change.
 - **The summary** counts each kind and leaves zero parts out: `2 to change · 10 unchanged`. When the plan removes every rule, it ends with `· no rules left`: `14 to remove · no rules left`.
 - **The confirm** is the kit's: `Apply to hub.local? (y/N)`, default No, because it changes a hub (OUTPUT.md §7). `hub.local` is the hub's `name`, cleaned (OUTPUT.md §8).
-- **The applied line:** spinner `Applying`, then `✓ Applied in 0.3s · no events dropped`, the duration bold. The duration covers the `PUT`s, re-checks included (§5.2). "No events dropped" is always true: events switch over between two revisions (ADR-0010 §6), so it's printed every time, as the promise it is.
+- **The applied line:** spinner `Applying`, then `✓ Applied in 0.3s · no events dropped`, the duration bold. The duration covers the `PUT`s, re-checks included (§5.2). "No events dropped" is true for every running rule: events switch over between two revisions (ADR-0010 §6), so it's printed as the promise it is. The one exception is a removed paused rule, whose held events fail as `rule_removed` (ADR-0022 §4). Then the line counts them in their place, `✓ Applied in 0.3s · 3 held events dropped`, summed over every removed rule. It keeps the `✓`: the plan said `drops 3 held events` and the user said yes.
 - **Result lines,** one per rule in the plan, in the plan's order, at indent 2: green `✓`, the id in default fg (not bold, as on the board), padded to the plan's column, then the detail, dim. §2.4 lists them.
 - **The audit line** is a closing hint (OUTPUT.md §9.7): `Logged in the audit log as` dim, `the operator` bold, `· undo with` dim, the command green. **The board's `Alex N.` becomes `the operator`.** In v0.1 the actor is the operator token, which has no person's name (ADR-0017 §7). When members exist (BORG-427), the line names the member, as on the board.
 - **Exit 0.**
@@ -80,33 +80,38 @@ Changes come from `rules/diff.ts` as `{ at, before, after }`, ordered `on`, `cal
 
 ### 2.3 Removed
 
-`-` red, then `no longer in rules/`, then queued calls if any, then when it last ran. Queued calls come before "last ran" so that a narrow line drops "last ran" first (§11): they're what the user may want to wait for.
+`-` red, then `no longer in rules/`, then queued calls if any, then held events if any, then when it last ran. Queued calls and held events come before "last ran" so that a narrow line drops "last ran" first (§11): they're what the user may want to wait for, or keep.
 
-| Case         | Detail                                                     |
-| ------------ | ---------------------------------------------------------- |
-| ran before   | `no longer in rules/ · last ran 41 days ago` (the board)   |
-| never ran    | `no longer in rules/ · never ran`                          |
-| calls queued | `no longer in rules/ · 3 calls queued · last ran just now` |
+| Case                     | Detail                                                           |
+| ------------------------ | ---------------------------------------------------------------- |
+| ran before               | `no longer in rules/ · last ran 41 days ago` (the board)         |
+| never ran                | `no longer in rules/ · never ran`                                |
+| calls queued             | `no longer in rules/ · 3 calls queued · last ran just now`       |
+| paused, with held events | `no longer in rules/ · drops 3 held events · last ran 1 day ago` |
 
 In a rollback, `no longer in rules/` is `not in the previous set`.
 
 **"Last ran"** is relative to now: `just now` under a minute, then `1 minute ago`, `4 minutes ago`, `3 hours ago`, `41 days ago`. Days keep counting: no months or years, so two numbers compare at a glance. JSON has the timestamp.
 
-**Queued calls** show only when there are some. They still go out, with the rule as it was (ADR-0010 §7), and the result line says so (§2.4). Saying it before the confirm lets the user wait for them.
+**Queued calls** show only when there are some. They still go out, with the rule as it was (ADR-0010 §7), and the result line says so (§2.4). Saying it before the confirm lets the user wait for them. That holds for a running rule's calls only: a paused rule's events are held, not queued (§2.6), and removing the rule drops them (ADR-0022 §4).
 
 ### 2.4 Result lines
 
-| Plan item                             | Result detail                                                 |
-| ------------------------------------- | ------------------------------------------------------------- |
-| added                                 | `live` (the board)                                            |
-| changed, `map` among its changes      | `updated · the next event uses the new mapping` (the board)   |
-| changed, `on` or `call` but not `map` | `updated · the next event uses it`                            |
-| changed, otherwise                    | `updated` (the board)                                         |
-| only moved                            | `moved`                                                       |
-| removed, nothing queued               | `removed · no queued calls` (the board)                       |
-| removed or changed, with queued calls | `… · 3 queued calls go out as before`, after the detail above |
+| Plan item                             | Result detail                                                                                   |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| added                                 | `live` (the board)                                                                              |
+| changed, `map` among its changes      | `updated · the next event uses the new mapping` (the board)                                     |
+| changed, `on` or `call` but not `map` | `updated · the next event uses it`                                                              |
+| changed, otherwise                    | `updated` (the board)                                                                           |
+| only moved                            | `moved`                                                                                         |
+| changed, and it resumes (§2.6)        | `updated · resumed · 12 held events go out now`                                                 |
+| changed, and it stays paused (§2.6)   | `updated · still paused by hand · 1 event held`                                                 |
+| removed, nothing queued or held       | `removed · no queued calls` (the board)                                                         |
+| removed, with held events (§2.6)      | `removed · 3 held events dropped`. The applied line then reads `3 held events dropped` too (§1) |
+| removed or changed, with queued calls | `… · 3 queued calls go out as before`, after the detail above                                   |
+| unchanged, and it stays paused (§2.6) | `! still paused by shop@2.4.1 · 4 events held`, the row's `✓` a yellow `!`                      |
 
-`1 queued call goes out as before`.
+`1 queued call goes out as before`, `1 held event goes out now`. A resumed rule's held events go out with the rule as it is after the apply: each is mapped again (ADR-0022 §6). Its next events need no words of their own, so `the next event uses the new mapping` is left out.
 
 ### 2.5 The commit in the header
 
@@ -116,6 +121,44 @@ In a rollback, `no longer in rules/` is `not in the previous set`.
 | detached `HEAD`                   | `Plan for hub.local · 4f2a91c`                                |
 | uncommitted changes in the folder | `Plan for hub.local · main@4f2a91c-dirty`, and §3.1's warning |
 | outside git, or no git            | `Plan for hub.local · not in git`                             |
+
+### 2.6 Paused and pinned rules
+
+The hub pauses a rule when an app's new contract breaks it, and holds its events for up to 72 hours (ADR-0022). A plan says what the apply does to each paused rule, so the user sees before the yes whether their fix resumes it:
+
+```text
+✓ Read 13 rule files from rules/
+! Every mapping matches, except in 1 paused rule · 8 apps checked
+
+  Plan for hub.local · main@4f2a91c
+
+  + notify-on-refund     shop.refund.created → mailer.send_email
+  ~ invoice-on-order     adds map.lines · resumes with 12 held events
+  ~ notes-to-crm         retry.attempts 3 → 5 · stays paused by hand · 1 event held
+  - old-weekly-digest    no longer in rules/ · drops 3 held events …
+  ! ship-on-paid         stays paused by shop@2.4.1 · 4 events held
+    · /map/order  reads id, which order.paid doesn't declare
+  ! slack-on-paid        stays paused by hand · pinned to slack@1.2.0
+
+  1 to add · 2 to change · 1 to remove · 2 stay paused · 8 unchanged
+```
+
+| The rule                           | Its row                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| changed, and the change resumes it | `~` and the change, then `resumes with 12 held events`, or `resumes` with none held                          |
+| changed, but paused by a person    | `~` and the change, then `stays paused by hand` and its held events: only a resume ends a manual pause       |
+| removed while paused               | `-`, with `drops 3 held events` (§2.3): they fail as `rule_removed`                                          |
+| unchanged and paused               | `!` yellow, the id bold, `stays paused by …`, its held events and its pins. Its problems as bullets under it |
+| unchanged, running, pinned or not  | not listed, as before: nothing about it changes                                                              |
+
+- **Unchanged paused rules are listed,** though unchanged rules otherwise aren't. "Re-applying" doesn't resume a rule (ADR-0022 §4), and a user who expected it to would only learn otherwise from the dashboard. `!` is the style guide's "needs a look", and it never changes the exit code. They sort after the removed rules, by id, and the summary counts them as `1 stays paused`, `2 stay paused`, before `unchanged`, which no longer counts them.
+- **By what:** `stays paused` names what keeps the rule paused, from the plan's `pausedBy`: `by shop@2.4.1`, the app and the version that broke the rule, for a contract pause; `by shop@2.4.1, slack@2.0.0` for several; `by hand` for a manual pause; `by shop@2.4.1 and by hand` for both. The result line says the same after `still paused`: `updated · still paused by hand · 1 event held`. It is in the same part as `stays paused`, so a narrow line drops the held events before it (§11): at 80 columns the `notes-to-crm` row above ends `stays paused by hand …`.
+- **Held events** are the rule's paused deliveries (`held`): `4 events held`, `1 event held`. None, no part. They come right after the change, before `+2 more`, so a narrow line drops `+2 more` first (§11).
+- **Pins** name the version the rule is held to, from the plan's `from` or `to`: `pinned to slack@1.2.0`, or `pinned to shop@2.3.0, slack@1.2.0`. Only an unchanged rule can be pinned: a change ends its pins (ADR-0022 §8). A running pinned rule isn't listed, as above.
+- **Problems:** an unchanged paused rule that fails its check against the contracts it is held to doesn't refuse the set (ADR-0022 §8). Its problems print under its row, one per bullet: dim `·` at indent 4, the pointer read from the rule (the hub's `/rules/10/rule/map/order` is `/map/order`), padded to the longest of the rule's pointers plus 2, then the hub's message in default fg. Nothing is capped. A running rule that fails still refuses the set: §6.
+- **The check line** says so when any paused rule fails: `! Every mapping matches, except in 1 paused rule · 8 apps checked`, `except in 2 paused rules`. The `!` is yellow, and the run goes on to the plan.
+- **No changes:** paused rules are still listed under §4.1's line, as rows without a plan.
+- **JSON:** each rule of `rules` gains `held`, beside `queued`, and `paused`, `paused_by`, `resumes`, `pinned` and `problems` as the plan has them (`paused_by` is the plan's `pausedBy`). An unchanged paused rule is in `rules` with `"change": "unchanged"`. `counts.unchanged` still counts every unchanged rule.
 
 ## 3. Warnings
 
@@ -162,6 +205,21 @@ Docs koopla.dev/docs/cli/rules-apply · add --json for machine-readable output
 ```
 
 Nothing is asked. ADR-0017 §5 step 3's "No changes" is the line's start, and the rest says what that means. The closing hint is init's. Exit 0.
+
+With paused rules, they follow the line as §2.6's rows, so a user who applied to resume one sees that it didn't:
+
+```text
+✓ Read 13 rule files from rules/
+! Every mapping matches, except in 1 paused rule · 8 apps checked
+
+✓ No changes · hub.local already runs these 13 rules
+
+  ! ship-on-paid     stays paused by shop@2.4.1 · 4 events held
+    · /map/order  reads id, which order.paid doesn't declare
+  ! slack-on-paid    stays paused by hand · pinned to slack@1.2.0
+
+Docs koopla.dev/docs/cli/rules-apply · add --json for machine-readable output
+```
 
 ### 4.2 "No"
 
@@ -354,7 +412,7 @@ Logged in the audit log as the operator · undo with npx koopla rules rollback
 - **It reads no files.** The first spinner is `Reading the previous rule set`, and its line names the set by its commit and age, `hub.local` bold. A set without a commit is named by revision: `✓ Found the previous set on hub.local  revision 7 · applied 2 days ago`.
 - **The plan** is §2's, from the active set to the previous one. Its header says where it goes: `back to main@1d0e9aa`, `back to revision 7`, or `back to no rules`.
 - **The confirm** is `Roll back hub.local? (y/N)`, default No. "No" prints `Nothing rolled back`.
-- **The result** is §2.4's, under `✓ Rolled back in 0.2s · no events dropped`.
+- **The result** is §2.4's, under `✓ Rolled back in 0.2s · no events dropped`. A rollback that removes a paused rule drops its held events, and the line reads `✓ Rolled back in 0.2s · 3 held events dropped`, as in §1.
 - **The git note** is an aside at indent 2 in default fg: it's something to act on, so it isn't dim. Without a commit, `hub.local now runs the previous rules, and git still has the newer ones.`
 - **The audit line** is §1's. "Undo" is true: rolling back again restores the set this replaced (ADR-0017 §4).
 
@@ -462,7 +520,7 @@ Every error has the layout of OUTPUT.md §5. Codes and exits are ADR-0017 §9's.
   ```
 
 - **Long rule ids** (over 32) keep a 2-space gap on their own row (OUTPUT.md §8). Ids are subjects and never cut.
-- **A wide detail** drops whole items from the end with `…` (OUTPUT.md §8), so the order of items decides what goes first: `+2 more`, then `last ran`. Queued calls stay. The first change is never dropped: it wraps.
+- **A wide detail** drops whole items from the end with `…` (OUTPUT.md §8), so the order of items decides what goes first: `+2 more`, then `last ran`, then held events, then queued calls. The first change is never dropped: it wraps. A paused rule's problems are bullets of their own, and wrap.
 - **Untrusted text:** rule ids, `hub.name`, file paths, commits and every hub message are cleaned (OUTPUT.md §8). A snapshot covers a hub name with ANSI in it.
 - **Folders with spaces** are quoted in every try: `koopla rules apply "my rules/"`.
 - **Many rules:** the plan lists every added, changed and removed rule. A first apply of 200 rules lists 200 `+` lines: that is what the user confirms.
@@ -472,4 +530,4 @@ Every error has the layout of OUTPUT.md §5. Codes and exits are ADR-0017 §9's.
 
 ADR-0017 §10 lists the command tests. Each state gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/rules-apply.<state>.<mode>.txt` and `rules-rollback.<state>.<mode>.txt`. The Designer reviews the pretty ones against this spec and the board:
 
-`apply` (the board), `apply-yes`, `apply-no`, `no-changes`, `needs-answer`, `empty-folder`, `dirty`, `detached`, `not-in-git`, `plain-http`, `changes-several` (`+2 more`), `moved`, `moved-and-changed`, each row of §2.2, `removed-never-ran`, `queued`, `hub-invalid` (§6), `local-invalid`, `duplicate-id`, `syntax`, `syntax-several`, `multi-document`, `rules-changed`, `contracts-changed-then-applied`, `contracts-changed-three`, `contracts-changed-breaks`, `long-id`, `hub-name-injection`, and one per error of §9. Rollback: `rollback`, `rollback-no`, `rollback-from-first`, `rollback-refused`, `nothing-to-roll-back`, `rollback-rules-changed`.
+`apply` (the board), `apply-yes`, `apply-no`, `no-changes`, `needs-answer`, `empty-folder`, `dirty`, `detached`, `not-in-git`, `plain-http`, `changes-several` (`+2 more`), `moved`, `moved-and-changed`, each row of §2.2, `removed-never-ran`, `queued`, `paused-stays`, `paused-resumes`, `paused-removed`, `paused-no-changes` (§2.6), `hub-invalid` (§6), `local-invalid`, `duplicate-id`, `syntax`, `syntax-several`, `multi-document`, `rules-changed`, `contracts-changed-then-applied`, `contracts-changed-three`, `contracts-changed-breaks`, `long-id`, `hub-name-injection`, and one per error of §9. Rollback: `rollback`, `rollback-no`, `rollback-from-first`, `rollback-refused`, `nothing-to-roll-back`, `rollback-rules-changed`.

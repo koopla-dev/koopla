@@ -68,7 +68,7 @@ func (e *eventsEnv) failAgain(t *testing.T, event string) {
 		}
 		d := ds[0]
 		n := d.Attempts + 1
-		if _, err := tx.ClaimDelivery(ctx, d.Call, n); err != nil {
+		if _, err := tx.ClaimDelivery(ctx, d.Call, n, nil); err != nil {
 			return err
 		}
 		r := domain.CallRecord{

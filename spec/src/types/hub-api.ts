@@ -6,16 +6,16 @@
  */
 export type Timestamp = string;
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid, webhook_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
  *
  * @minItems 1
  */
 export type Problems = CheckProblem[];
 /**
- * An event's status, derived from whether it broke its contract and from its deliveries; the worst delivery decides. failed: it broke its contract or a delivery failed. retrying: a delivery waits for or is making a second or later attempt. pending: a delivery waits for or is making its first. unmatched: it matched no rule. delivered: every delivery was delivered.
+ * An event's status, derived from whether it broke its contract and from its deliveries; the worst delivery decides. failed: it broke its contract or a delivery failed. paused: a delivery waits for its rule to resume (ADR-0022 §6). retrying: a delivery waits for or is making a second or later attempt. pending: a delivery waits for or is making its first. unmatched: it matched no rule. delivered: every delivery was delivered.
  */
 export type EventStatus =
-  "failed" | "retrying" | "pending" | "unmatched" | "delivered";
+  "failed" | "paused" | "retrying" | "pending" | "unmatched" | "delivered";
 /**
  * How an attempt ended (README §7).
  */
@@ -44,9 +44,9 @@ export type DeliverySummary = {
   app: string;
   action: string;
   /**
-   * The stored state. Retrying is pending or sending past the first attempt (EventStatus).
+   * The stored state. Retrying is pending or sending past the first attempt (EventStatus). paused waits for its rule to resume, and spends no attempts.
    */
-  state: "pending" | "sending" | "delivered" | "failed";
+  state: "pending" | "paused" | "sending" | "delivered" | "failed";
   /**
    * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.
    */
@@ -60,14 +60,15 @@ export type DeliverySummary = {
    */
   dueAt?: string;
   /**
-   * Why the delivery failed. Set exactly when the state is failed.
+   * Why the delivery failed. Set exactly when the state is failed. rule_removed: its rule was removed while it was paused.
    */
   reason?:
     | "mapping_error"
     | "not_retryable"
     | "attempts_exhausted"
     | "outcome_unknown"
-    | "expired";
+    | "expired"
+    | "rule_removed";
   /**
    * The newest recorded attempt, or null before one is recorded.
    */
@@ -104,9 +105,9 @@ export type DeliveryDetail = {
   app: string;
   action: string;
   /**
-   * The stored state. Retrying is pending or sending past the first attempt (EventStatus).
+   * The stored state. Retrying is pending or sending past the first attempt (EventStatus). paused waits for its rule to resume, and spends no attempts.
    */
-  state: "pending" | "sending" | "delivered" | "failed";
+  state: "pending" | "paused" | "sending" | "delivered" | "failed";
   /**
    * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.
    */
@@ -120,14 +121,15 @@ export type DeliveryDetail = {
    */
   dueAt?: string;
   /**
-   * Why the delivery failed. Set exactly when the state is failed.
+   * Why the delivery failed. Set exactly when the state is failed. rule_removed: its rule was removed while it was paused.
    */
   reason?:
     | "mapping_error"
     | "not_retryable"
     | "attempts_exhausted"
     | "outcome_unknown"
-    | "expired";
+    | "expired"
+    | "rule_removed";
   /**
    * The newest recorded attempt, or null before one is recorded.
    */
@@ -137,7 +139,7 @@ export type DeliveryDetail = {
    */
   replay: DeliveryReplay | null;
   /**
-   * The input the rule's map made. Left out exactly when the map failed.
+   * The input the rule's map made. Left out when the map failed, and while a paused or released delivery waits to be mapped again (ADR-0022 §6).
    */
   input?: {
     [k: string]: unknown;
@@ -149,11 +151,83 @@ export type DeliveryDetail = {
   calls: CallAttempt[];
 };
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid, webhook_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
  *
  * @minItems 1
  */
 export type Problems1 = CheckProblem[];
+/**
+ * One rule of a plan. A removed rule has only rule, change, lastRanAt, queued and held. An unchanged paused rule that fails its check has problems in place of from, to, fields and unchecked.
+ */
+export type PlannedRule = {
+  rule: string;
+  change: "added" | "changed" | "removed" | "unchanged";
+  /**
+   * The event's app and the manifest version checked against, such as shop@4.0.1.
+   */
+  from?: string;
+  /**
+   * The action's app and the manifest version checked against, such as invoicer@1.2.0.
+   */
+  to?: string;
+  /**
+   * The mapped fields, sorted.
+   */
+  fields?: string[];
+  /**
+   * The fields whose type couldn't be checked (README §9).
+   */
+  unchecked?: string[];
+  /**
+   * When the rule last matched an event, across revisions; null if it never did. Set on every rule of the active set: changed, unchanged and removed.
+   */
+  lastRanAt?: Timestamp | null;
+  /**
+   * How many of the rule's deliveries are still pending or sending. They go out with the revision they name. Set with lastRanAt.
+   */
+  queued?: number;
+  /**
+   * The rule is paused and stays paused after the apply. Set only when true.
+   */
+  paused?: true;
+  /**
+   * What keeps the rule paused, set with paused: its contract pauses by app, then its manual pause. A contract pause names the app and the version that broke the rule.
+   *
+   * @minItems 1
+   */
+  pausedBy?: {
+    /**
+     * contract: a new version of app breaks the rule. manual: someone paused it.
+     */
+    cause: "contract" | "manual";
+    app?: string;
+    /**
+     * The app's version that breaks the rule: the pause's broken.
+     */
+    version?: string;
+  }[];
+  /**
+   * The apply resumes the rule: it changed, which ends its contract pauses and pins, and no manual pause is left. Set only when true.
+   */
+  resumes?: true;
+  /**
+   * How many of the rule's deliveries are paused: released by a resume, failed as rule_removed by a removal. Set with lastRanAt.
+   */
+  held?: number;
+  /**
+   * The apps the rule is pinned at, sorted. from and to then name the pinned version checked against.
+   *
+   * @minItems 1
+   */
+  pinned?: string[];
+  problems?: Problems2;
+};
+/**
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1.
+ *
+ * @minItems 1
+ */
+export type Problems2 = CheckProblem[];
 /**
  * The scopes a token or pairing code grants, sorted and without duplicates. Each is area:verb, or area:verb:app for one that names another app.
  *
@@ -241,7 +315,7 @@ export interface ManifestList {
   manifests: ManifestSummary[];
 }
 /**
- * An app the hub has seen publish a manifest. current is the version it published last.
+ * An app the hub has seen publish a manifest. current is the version it published last, and contract its check against the version before.
  */
 export interface App {
   app: string;
@@ -268,6 +342,27 @@ export interface App {
     lastSeenAt: Timestamp;
   };
   current: ManifestSummary;
+  /**
+   * The check of the app's current version against the version it replaced (ADR-0022 §3). Left out until the app has changed version once.
+   */
+  contract?: {
+    /**
+     * The current version, which was checked.
+     */
+    version: string;
+    /**
+     * The version it was compared with: the one current before it.
+     */
+    against: string;
+    /**
+     * How many of the check's findings are breaking, used by a rule or not.
+     */
+    breaking: number;
+    /**
+     * The rules this app's contract pauses now, sorted. The Overview's contract state reads it.
+     */
+    paused: string[];
+  };
 }
 /**
  * GET /api/v1/apps: every app, ordered by id.
@@ -357,6 +452,10 @@ export interface Problem {
    */
   scope?: string;
   problems?: Problems;
+  /**
+   * The rule's id, for rule_not_found, pin_app_unused, pin_current and rule_incompatible.
+   */
+  rule?: string;
 }
 /**
  * One problem a checker found in a document: its code, an RFC 6901 pointer into the document, and a message for people.
@@ -583,6 +682,10 @@ export interface CallAttempt {
    * For people: a transport error, or why a response was bad.
    */
   detail?: string;
+  /**
+   * The version the input was checked against, when the rule was pinned to one (ADR-0022 §5). version is then the app's current version, which the output was checked against.
+   */
+  pinned?: string;
 }
 /**
  * GET /api/v1/events/{id}: the row with everything the detail panel shows. problems are the contract problems, set exactly when valid is false.
@@ -772,14 +875,15 @@ export interface ReplayItem {
     to: number;
   };
   /**
-   * Why the delivery failed. Set exactly when the state is failed.
+   * Why the delivery failed. Set exactly when the state is failed. rule_removed: its rule was removed while it was paused.
    */
   reason:
     | "mapping_error"
     | "not_retryable"
     | "attempts_exhausted"
     | "outcome_unknown"
-    | "expired";
+    | "expired"
+    | "rule_removed";
   /**
    * How many attempts have been claimed: 0 before the first. While sending, the number of the attempt in flight. After a replay it keeps counting, and the attempts of the replay's run are attempts − replay.base.
    */
@@ -827,14 +931,15 @@ export interface ReplayFailure {
   app: string;
   action: string;
   /**
-   * Why the delivery failed. Set exactly when the state is failed.
+   * Why the delivery failed. Set exactly when the state is failed. rule_removed: its rule was removed while it was paused.
    */
   reason:
     | "mapping_error"
     | "not_retryable"
     | "attempts_exhausted"
     | "outcome_unknown"
-    | "expired";
+    | "expired"
+    | "rule_removed";
   /**
    * Its newest recorded attempt, without the response body; null once the call log has deleted it.
    */
@@ -959,37 +1064,6 @@ export interface RulePlan {
   rules: PlannedRule[];
 }
 /**
- * One rule of a plan. A removed rule has only rule, change, lastRanAt and queued.
- */
-export interface PlannedRule {
-  rule: string;
-  change: "added" | "changed" | "removed" | "unchanged";
-  /**
-   * The event's app and the manifest version checked against, such as shop@4.0.1.
-   */
-  from?: string;
-  /**
-   * The action's app and the manifest version checked against, such as invoicer@1.2.0.
-   */
-  to?: string;
-  /**
-   * The mapped fields, sorted.
-   */
-  fields?: string[];
-  /**
-   * The fields whose type couldn't be checked (README §9).
-   */
-  unchecked?: string[];
-  /**
-   * When the rule last matched an event, across revisions; null if it never did. Set on every rule of the active set: changed, unchanged and removed.
-   */
-  lastRanAt?: Timestamp | null;
-  /**
-   * How many of the rule's deliveries are still pending or sending. They go out with the revision they name. Set with lastRanAt.
-   */
-  queued?: number;
-}
-/**
  * GET /api/v1/rules: the active rule set. Revision 0, with appliedAt null and no rules, when nothing was applied.
  */
 export interface RuleSet {
@@ -1019,6 +1093,160 @@ export interface ActiveRule {
   definition: {
     [k: string]: unknown;
   };
+}
+/**
+ * One change from one version of a manifest to the next, at one field of an action's input or output or an event's payload, or one action or event as a whole (ADR-0020 §2, §6).
+ */
+export interface CompatFinding {
+  code:
+    | "action_removed"
+    | "action_added"
+    | "event_removed"
+    | "event_added"
+    | "field_removed"
+    | "field_added"
+    | "required_added"
+    | "required_removed"
+    | "type_changed"
+    | "values_changed"
+    | "constraint_changed"
+    | "schema_changed";
+  /**
+   * breaking when a call or event that worked can fail.
+   */
+  effect: "safe" | "breaking";
+  /**
+   * A pointer into the manifest: /actions/<name>, /events/<name>, or /actions/<name>/input, /actions/<name>/output, /events/<name>/payload.
+   */
+  at: string;
+  /**
+   * The field, as member names from the root of the value at points to. Empty for the root and for a whole action or event.
+   */
+  path: string[];
+  /**
+   * What changed, in one line for people, written to follow the field's name.
+   */
+  reason: string;
+  /**
+   * The rules that use the field, sorted by id. Empty when none does.
+   */
+  rules: {
+    rule: string;
+    /**
+     * The rule's map entries that read or set the field, sorted. Empty when it uses it as a whole.
+     */
+    fields: string[];
+  }[];
+}
+/**
+ * Every change from one version of a manifest to another, with the rules that use each (ADR-0020 §6).
+ */
+export interface CompatReport {
+  /**
+   * Whether any finding is breaking, used or not: the new version needs a new major version.
+   */
+  breaking: boolean;
+  /**
+   * The rules that use a breaking finding, sorted: the rules a publish pauses.
+   */
+  affected: string[];
+  /**
+   * Sorted by at, then path, then code.
+   */
+  findings: CompatFinding[];
+}
+/**
+ * GET /api/v1/apps/{app}/check: the app's current version compared with the version current before it, with every active rule that uses the app (ADR-0022 §3).
+ */
+export interface AppCheck {
+  app: string;
+  /**
+   * The current version.
+   */
+  version: string;
+  /**
+   * The version it was compared with; null while the app has had one current version, and the report is then empty.
+   */
+  against: string | null;
+  report: CompatReport;
+}
+/**
+ * One reason a rule is paused (ADR-0022 §2). A rule has at most one contract pause per app it uses, and one manual pause.
+ */
+export interface RulePause {
+  /**
+   * contract: a new version of app breaks the rule. manual: someone paused it.
+   */
+  cause: "contract" | "manual";
+  /**
+   * The app whose change broke the rule.
+   */
+  app?: string;
+  /**
+   * The app's version the rule last worked with.
+   */
+  good?: string;
+  /**
+   * The app's version that breaks it: its current one.
+   */
+  broken?: string;
+  /**
+   * The breaking findings the rule uses, each with only this rule in its rules.
+   *
+   * @minItems 1
+   */
+  findings?: CompatFinding[];
+  at: Timestamp;
+  /**
+   * The token id of who paused it; null when the hub did.
+   */
+  by: string | null;
+}
+/**
+ * A rule held to an earlier version of one app it uses, in place of the app's current version (ADR-0022 §5).
+ */
+export interface RulePin {
+  app: string;
+  version: string;
+  at: Timestamp;
+  /**
+   * The token id of who pinned it.
+   */
+  by: string;
+}
+/**
+ * One rule of the active set: running or paused, why, what it is pinned to, and how many of its deliveries wait for it (ADR-0022 §9). The answer of POST …/pause, …/resume, and PUT and DELETE …/pins/{app}.
+ */
+export interface RuleState {
+  rule: string;
+  /**
+   * paused while the rule has at least one pause.
+   */
+  state: "running" | "paused";
+  /**
+   * Contract pauses by app, then the manual one.
+   */
+  pauses: RulePause[];
+  /**
+   * By app.
+   */
+  pins: RulePin[];
+  /**
+   * How many of its deliveries are paused.
+   */
+  held: number;
+}
+/**
+ * GET /api/v1/rules/state: every rule of the active set, by id.
+ */
+export interface RuleStates {
+  rules: RuleState[];
+}
+/**
+ * The request of PUT /api/v1/rules/{rule}/pins/{app}: the stored version of the app to hold the rule to.
+ */
+export interface PinRequest {
+  version: string;
 }
 /**
  * An app's token, as GET /api/v1/tokens lists it. The secret itself is never shown again after pairing: prefix is its kind and first 4 hex characters.
@@ -1150,7 +1378,7 @@ export interface PairingRequest {
   };
 }
 /**
- * The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app checked against it (ADR-0016 §4).
+ * The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app, with those its contract paused (ADR-0016 §4, ADR-0022 §3).
  */
 export interface Pairing {
   /**
@@ -1168,7 +1396,7 @@ export interface Pairing {
   rules: AppRules;
 }
 /**
- * The active rules that use an app, in its on or its call, checked against the manifest just published. It is advice: a rule applied meanwhile isn't in it.
+ * The active rules that use an app, after the manifest just published (ADR-0022 §3). It is advice: a rule applied meanwhile isn't in it.
  */
 export interface AppRules {
   /**
@@ -1176,14 +1404,14 @@ export interface AppRules {
    */
   using: number;
   /**
-   * The rules that break with the new manifest, in rule order.
+   * The rules this app's contract pauses after the publish, by id.
    */
-  broken: BrokenRule[];
+  paused: PausedRule[];
 }
 /**
- * A rule that breaks with a manifest, and why. problems are domain.CheckRule's, pointing into the rule, with the codes of ADR-0010 §5.
+ * A rule an app's contract pauses, with the breaking findings it uses. Each finding's rules hold only this rule.
  */
-export interface BrokenRule {
+export interface PausedRule {
   /**
    * The rule's id.
    */
@@ -1199,7 +1427,7 @@ export interface BrokenRule {
   /**
    * @minItems 1
    */
-  problems: CheckProblem[];
+  findings: CompatFinding[];
 }
 /**
  * One entry of the audit log (README §8). Every member but kind is what the hash covers, as stored. Entries never change.

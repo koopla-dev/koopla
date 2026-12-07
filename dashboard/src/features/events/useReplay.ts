@@ -5,7 +5,7 @@ import { replayQuery } from "../../api/queries.js";
 import { useActivity } from "../../live/live.js";
 import { running } from "./replay.js";
 
-/** The most often a replay is read again (spec §12.6, audit spec §3.11). */
+/** The most often a replay is read again (spec §12.6, audit spec §3.14). */
 export const REPLAY_READ_MS = 2_000;
 
 /**

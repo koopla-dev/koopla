@@ -2,14 +2,20 @@
 // hub, the koopla CLI, the shop and the invoicer (ADR-0018 §4). Each step
 // names the README step it stands for. A PR that changes one changes the
 // other.
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseEnv } from "node:util";
 import type { EventDetail } from "@koopla/spec/types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { Child } from "../src/child.ts";
+import {
+  apps,
+  invoices,
+  pairApp,
+  startApp,
+  untilReady,
+  type AppName,
+} from "../src/apps.ts";
+import type { Child } from "../src/child.ts";
 import { koopla } from "../src/cli.ts";
-import { childEnv } from "../src/env.ts";
 import { Hub } from "../src/hub.ts";
 import { examples } from "../src/paths.ts";
 import { freePort } from "../src/ports.ts";
@@ -22,30 +28,7 @@ const FIRST_ORDER = "ord_1001";
 const SECOND_ORDER = "ord_1002";
 const RULE = "invoice-on-order";
 
-const apps = ["invoicer", "shop"] as const;
-type AppName = (typeof apps)[number];
-
-/** Where each app serves the hub's calls (ADR-0011 §5). */
-const koopla_path: Record<AppName, string> = {
-  invoicer: "/koopla",
-  shop: "/api/koopla",
-};
-/** What answers 200 once each app is ready. */
-const ready_path: Record<AppName, string> = {
-  invoicer: "/invoices",
-  shop: "/",
-};
-
-const appStartMs = 30_000;
 const deliveryMs = 15_000;
-
-interface Invoice {
-  id: string;
-  status: string;
-  billTo: string;
-  amount: number;
-  currency: string;
-}
 
 describe("the quickstart", () => {
   let run: Run;
@@ -111,26 +94,17 @@ describe("the quickstart", () => {
 
   it("3. pairs each app", async () => {
     for (const app of apps) {
-      // A copy of koopla.json, so pair writes .env.local and .gitignore in
-      // the temporary folder, never in the repo (ADR-0018 §4).
-      const copy = join(run.dir, app);
-      await mkdir(copy);
-      await copyFile(
-        join(examples, app, "koopla.json"),
-        join(copy, "koopla.json"),
-      );
-
-      const pair = run.cli(
-        await koopla(["pair", "--hub", hub.url, "--code", codes[app]], {
-          cwd: copy,
-          env: { KOOPLA_APP_URL: `${base[app]}${koopla_path[app]}` },
-        }),
+      const { pair, token } = await pairApp(
+        run,
+        hub,
+        app,
+        base[app],
+        codes[app],
       );
 
       expect(pair.result).toMatchObject({ ok: true, app });
-      const env = parseEnv(await readFile(join(copy, ".env.local"), "utf8"));
-      expect(env["KOOPLA_TOKEN"]).toMatch(/^kpl_live_/);
-      tokens[app] = env["KOOPLA_TOKEN"] ?? "";
+      expect(token).toMatch(/^kpl_live_/);
+      tokens[app] = token;
     }
   });
 
@@ -164,39 +138,24 @@ describe("the quickstart", () => {
     });
   });
 
-  /** Starts an app with its pairing's token, as `pnpm start` would. */
-  function startApp(app: AppName): void {
-    running[app] = run.track(
-      Child.start(app, "pnpm", ["start"], {
-        cwd: join(examples, app),
-        env: childEnv({
-          PORT: new URL(base[app]).port,
-          KOOPLA_HUB: hub.url,
-          KOOPLA_TOKEN: tokens[app],
-          KOOPLA_APP_URL: `${base[app]}${koopla_path[app]}`,
+  it("5. starts both apps", async () => {
+    for (const app of apps) {
+      running[app] = run.track(
+        startApp({
+          app,
+          cwd: join(examples, app),
+          command: ["pnpm", "start"],
+          base: base[app],
+          hub,
+          token: tokens[app],
         }),
-      }),
-    );
-  }
+      );
+    }
 
-  /** Waits until an app answers its ready path with 200. */
-  async function ready(app: AppName): Promise<number> {
-    return until(
-      `start the ${app}`,
-      appStartMs,
-      async () => {
-        const res = await fetch(`${base[app]}${ready_path[app]}`);
-        await res.body?.cancel();
-        return res.status === 200
-          ? { done: true, value: res.status }
-          : {
-              done: false,
-              seen: `GET ${ready_path[app]}: ${String(res.status)}`,
-            };
-      },
-      [running[app]],
-    );
-  }
+    for (const app of apps) {
+      expect(await untilReady(app, base[app], running[app])).toBe(200);
+    }
+  });
 
   /** Pays an order in the shop and returns the event it published. */
   async function pay(order: string): Promise<string> {
@@ -216,19 +175,6 @@ describe("the quickstart", () => {
     return paid;
   }
 
-  async function invoices(): Promise<Invoice[]> {
-    const res = await fetch(`${base.invoicer}/invoices`);
-    return ((await res.json()) as { invoices: Invoice[] }).invoices;
-  }
-
-  it("5. starts both apps", async () => {
-    for (const app of apps) startApp(app);
-
-    for (const app of apps) {
-      expect(await ready(app)).toBe(200);
-    }
-  });
-
   it("6. pays a test order", async () => {
     event = await pay(FIRST_ORDER);
   });
@@ -238,15 +184,14 @@ describe("the quickstart", () => {
       "watch it run",
       deliveryMs,
       async () => {
-        const res = await fetch(`${base.invoicer}/invoices`);
-        const { invoices } = (await res.json()) as { invoices: Invoice[] };
+        const created = await invoices(base.invoicer);
         const detail = await hub.event(event);
         const delivery = detail.deliveries.find((d) => d.rule === RULE);
-        const invoice = invoices[0];
+        const invoice = created[0];
         if (invoice === undefined || delivery?.state !== "delivered") {
           return {
             done: false,
-            seen: `${String(invoices.length)} invoices; event ${detail.status}, delivery ${String(delivery?.state)}`,
+            seen: `${String(created.length)} invoices; event ${detail.status}, delivery ${String(delivery?.state)}`,
           };
         }
         return { done: true, value: { invoice, detail } };
@@ -296,8 +241,7 @@ describe("the quickstart", () => {
     });
     // Exactly one invoice: the order sent one event, and the call wasn't
     // repeated.
-    const res = await fetch(`${base.invoicer}/invoices`);
-    expect(await res.json()).toEqual({ invoices: [invoice] });
+    expect(await invoices(base.invoicer)).toEqual([invoice]);
   });
 
   it("8. (koopla replay) a call failed by a stopped invoicer succeeds on replay", async () => {
@@ -347,8 +291,19 @@ describe("the quickstart", () => {
       replay: null,
     });
 
-    startApp("invoicer");
-    expect(await ready("invoicer")).toBe(200);
+    running.invoicer = run.track(
+      startApp({
+        app: "invoicer",
+        cwd: join(examples, "invoicer"),
+        command: ["pnpm", "start"],
+        base: base.invoicer,
+        hub,
+        token: tokens.invoicer,
+      }),
+    );
+    expect(await untilReady("invoicer", base.invoicer, running.invoicer)).toBe(
+      200,
+    );
     const replay = run.cli(
       await koopla(["replay", failed, "--hub", hub.url, "--yes"], {
         cwd: run.dir,
@@ -379,7 +334,7 @@ describe("the quickstart", () => {
       [2, "ok"],
     ]);
     const payload = detail.payload as { customer: { email: string } };
-    const billed = (await invoices()).filter(
+    const billed = (await invoices(base.invoicer)).filter(
       (i) => i.billTo === payload.customer.email,
     );
     expect(billed).toHaveLength(1);
@@ -401,7 +356,9 @@ describe("the quickstart", () => {
       missing: [failed],
     });
     expect(
-      (await invoices()).filter((i) => i.billTo === payload.customer.email),
+      (await invoices(base.invoicer)).filter(
+        (i) => i.billTo === payload.customer.email,
+      ),
     ).toHaveLength(1);
   });
 

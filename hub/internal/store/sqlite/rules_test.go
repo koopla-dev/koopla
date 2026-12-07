@@ -336,7 +336,16 @@ func TestEventConstraints(t *testing.T) {
 		{"problems and a revision", func(e *domain.EventRecord, _ *domain.Delivery) { e.Problems = problem }},
 		{"a rule not in the revision", func(_ *domain.EventRecord, d *domain.Delivery) { d.Rule = "c" }},
 		{"a call id used twice", func(_ *domain.EventRecord, d *domain.Delivery) { d.Call = "call_1" }},
-		{"no params and no problems", func(_ *domain.EventRecord, d *domain.Delivery) { d.Params = nil }},
+		{"sending, not mapped", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.Params, d.State, d.DueAt, d.Attempts = nil, domain.DeliverySending, time.Time{}, 1
+		}},
+		{"paused with a due time", func(_ *domain.EventRecord, d *domain.Delivery) { d.State = domain.DeliveryPaused }},
+		{"paused with a reason", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.State, d.DueAt, d.Reason = domain.DeliveryPaused, time.Time{}, domain.FailExpired
+		}},
+		{"rule_removed with problems", func(_ *domain.EventRecord, d *domain.Delivery) {
+			d.Params, d.Problems, d.State, d.DueAt, d.Reason = nil, problem, domain.DeliveryFailed, time.Time{}, domain.FailRuleRemoved
+		}},
 		{"params and problems", func(_ *domain.EventRecord, d *domain.Delivery) {
 			d.Problems, d.State, d.DueAt, d.Reason = problem, domain.DeliveryFailed, time.Time{}, domain.FailMappingError
 		}},

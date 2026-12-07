@@ -160,7 +160,7 @@ func (h *deliveriesHub) claim(t *testing.T, call domain.CallID, attempt int, wan
 	var got bool
 	err := h.store.Update(t.Context(), func(tx core.Tx) error {
 		var err error
-		got, err = tx.ClaimDelivery(t.Context(), call, attempt)
+		got, err = tx.ClaimDelivery(t.Context(), call, attempt, nil)
 		return err
 	})
 	if err != nil || got != want {

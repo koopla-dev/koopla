@@ -129,7 +129,7 @@ func newE2E(t *testing.T, a *app) *e2e {
 	}
 	feed := core.NewFeed()
 	t.Cleanup(feed.Close)
-	access := core.NewAccess(store, feed, now, rand.Reader)
+	access := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{})
 	secret, _, err := access.EnsureOperator(ctx)
 	if err != nil {
 		t.Fatal(err)

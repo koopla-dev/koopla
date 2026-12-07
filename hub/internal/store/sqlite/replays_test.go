@@ -132,6 +132,40 @@ func TestReplayRunsAsProbe(t *testing.T) {
 	}
 }
 
+// TestReplayIntoAPausedRule: a replayed delivery whose rule is paused is
+// stored paused, as every write that would make it pending (ADR-0022 §6),
+// and its replay counts it as waiting.
+func TestReplayIntoAPausedRule(t *testing.T) {
+	t.Parallel()
+	h := newDeliveriesHub(t)
+	ctx := t.Context()
+	addReplay(t, h.store, seededReplay)
+	failedD := h.add(t, t0, domain.Delivery{App: "up", State: domain.DeliveryFailed, Attempts: 5, Reason: domain.FailAttemptsExhausted})
+	h.pauseA(t)
+
+	if !replay(t, h.store, failedD, 0, seededReplay) {
+		t.Fatal("ReplayDelivery didn't move it")
+	}
+	got := h.delivery(t, failedD)
+	if got.State != domain.DeliveryPaused || !got.DueAt.IsZero() || got.Base != 5 || got.Replay == nil {
+		t.Errorf("the replayed delivery = %+v, want paused with no due time, base 5 and the replay", got)
+	}
+	if due := h.due(t, seededReplay.At.Add(time.Hour), 10); len(due) != 0 {
+		t.Errorf("due while its rule is paused = %v, want none", due)
+	}
+	var progress domain.ReplayProgress
+	if err := h.store.View(ctx, func(tx core.ReadTx) error {
+		var err error
+		progress, _, err = tx.ReplayProgress(ctx, seededReplay.ID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if want := (domain.ReplayProgress{Pending: 1, Untracked: 2}); progress != want {
+		t.Errorf("its progress = %+v, want %+v: a paused call is waiting", progress, want)
+	}
+}
+
 func TestExpiryAndRetentionCountFromTheReplay(t *testing.T) {
 	t.Parallel()
 	h := newDeliveriesHub(t)
@@ -215,7 +249,7 @@ func TestReplayProgress(t *testing.T) {
 	// 0 is still pending. 1 is sending. 2 is delivered. 3 failed again,
 	// with an attempt. 4 failed again, then was replayed again.
 	err := h.store.Update(ctx, func(tx core.Tx) error {
-		if ok, err := tx.ClaimDelivery(ctx, calls[1].Call, 2); !ok || err != nil {
+		if ok, err := tx.ClaimDelivery(ctx, calls[1].Call, 2, nil); !ok || err != nil {
 			return errors.Join(err, errors.New("claim 1"))
 		}
 		for i, next := range map[int]domain.Delivery{
@@ -223,7 +257,7 @@ func TestReplayProgress(t *testing.T) {
 			3: {State: domain.DeliveryFailed, Attempts: 2, Reason: domain.FailNotRetryable},
 			4: {State: domain.DeliveryFailed, Attempts: 2, Reason: domain.FailAttemptsExhausted},
 		} {
-			if ok, err := tx.ClaimDelivery(ctx, calls[i].Call, 2); !ok || err != nil {
+			if ok, err := tx.ClaimDelivery(ctx, calls[i].Call, 2, nil); !ok || err != nil {
 				return errors.Join(err, errors.New("claim"))
 			}
 			if ok, err := tx.SetDelivery(ctx, calls[i].Call, 2, next); !ok || err != nil {
@@ -281,13 +315,13 @@ func TestReplayProgress(t *testing.T) {
 	}
 }
 
-// TestMigrateFrom0011: a delivery made before replays has base 0 and no
+// TestMigrateFrom0012: a delivery made before replays has base 0 and no
 // replay, and can be replayed.
-func TestMigrateFrom0011(t *testing.T) {
+func TestMigrateFrom0012(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "hub.db")
-	if err := sqlite.MigrateForTest(ctx, path, 11); err != nil {
+	if err := sqlite.MigrateForTest(ctx, path, 12); err != nil {
 		t.Fatal(err)
 	}
 	const id = "evt_01M95W1M3YKGZ538QGFD6HHSN1"

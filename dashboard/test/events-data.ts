@@ -115,6 +115,20 @@ export const retryingDelivery = (
     ...patch,
   });
 
+/**
+ * A delivery held while its rule is paused: matched, not mapped, no
+ * attempt (ADR-0022 §6).
+ */
+export const pausedDelivery = (
+  patch: Partial<DeliverySummary> = {},
+): DeliverySummary =>
+  delivery("invoice-to-budget", "budget.add_row", {
+    state: "paused",
+    attempts: 0,
+    last: null,
+    ...patch,
+  });
+
 /** An attempt record, as the detail lists it. */
 export function attempt(patch: Partial<CallAttempt> = {}): CallAttempt {
   return {
@@ -167,7 +181,10 @@ export function detailOf(
               },
             ],
           }
-        : { input: { amount: 129.9 } }),
+        : // A paused delivery waits to be mapped (ADR-0022 §6).
+          d.state === "paused"
+          ? {}
+          : { input: { amount: 129.9 } }),
       calls: calls(d),
     })),
     ...patch,

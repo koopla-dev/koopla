@@ -1,0 +1,25 @@
+--- stdout
+ok    Read 13 rule files from rules/
+ok    Every mapping matches, 8 apps checked
+
+  Plan for hub.local, main@4f2a91c
+
+  add   notify-on-refund     shop.refund.created -> mailer.send_email
+  edit  invoice-on-order     adds map.lines, resumes with 12 held events
+  edit  notes-to-crm         retry.attempts 3 -> 5, stays paused by hand, 1 event held
+  del   old-weekly-digest    no longer in rules/, last ran 41 days ago
+
+  1 to add, 2 to change, 1 to remove, 10 unchanged
+
+
+ok    Applied in 0.3s, no events dropped
+  ok    notify-on-refund     live
+  ok    invoice-on-order     updated, resumed, 12 held events go out now
+  ok    notes-to-crm         updated, still paused by hand, 1 event held
+  ok    old-weekly-digest    removed, no queued calls
+
+Logged in the audit log as the operator, undo with npx koopla rules rollback
+--- stderr
+ask   Apply to hub.local? (y/N) yes
+
+[exit 0]

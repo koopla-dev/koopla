@@ -390,7 +390,7 @@ func TestSecretsNeverLogged(t *testing.T) {
 	}
 	c := &clock{now: t0}
 	feed := core.NewFeed()
-	access := core.NewAccess(store, feed, c.Now, &counterRandom{})
+	access := core.NewAccess(store, feed, c.Now, &counterRandom{}, core.Hooks{})
 	operator, _, err := access.EnsureOperator(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -398,7 +398,7 @@ func TestSecretsNeverLogged(t *testing.T) {
 	var logs bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e := &env{handler: httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, c.Now, streamRandom(1), func() {}),
+		Registry: core.NewRegistry(store, feed, c.Now, streamRandom(1), core.Hooks{}),
 		Access:   access,
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, c.Now, log),

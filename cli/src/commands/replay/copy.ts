@@ -46,6 +46,8 @@ export function whyOf(
       return "expired";
     case "outcome_unknown":
       return "outcome unknown";
+    case "rule_removed":
+      return "rule removed";
     case "not_retryable":
     case "attempts_exhausted":
       return outcome === undefined || outcome === "ok"

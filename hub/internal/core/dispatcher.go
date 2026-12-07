@@ -265,20 +265,35 @@ var operator = domain.Principal{Kind: domain.PrincipalOperator}
 // the delivery is then pending as before, or an orphan that a later look
 // resolves.
 func (d *Dispatcher) send(ctx, work context.Context, p domain.Delivery) error {
-	rule, policy, err := d.read(work, p)
+	in, err := d.read(work, p)
 	if err != nil {
 		return err
 	}
+	rule, policy := in.rule, in.policy
 	n := p.Attempts + 1
 	select {
 	case <-ctx.Done():
 		return nil // stopping: claim nothing more
 	default:
 	}
+	// A delivery released from a pause has no input: it is mapped again
+	// with its revision's rule, outside any transaction, and the claim
+	// stores the input (ADR-0022 §6).
+	var params []byte
+	if !p.Mapped() {
+		mapped, err := domain.MapReleased(work, rule, p, in.payload)
+		if err != nil {
+			return err
+		}
+		if mapped.State == domain.DeliveryFailed {
+			return d.failUnmapped(work, mapped)
+		}
+		params, p.Params = mapped.Params, mapped.Params
+	}
 	var claimed bool
 	err = d.store.Update(work, func(tx Tx) error {
 		var err error
-		claimed, err = tx.ClaimDelivery(work, p.Call, n)
+		claimed, err = tx.ClaimDelivery(work, p.Call, n, params)
 		return err
 	})
 	if err != nil || !claimed {
@@ -295,6 +310,7 @@ func (d *Dispatcher) send(ctx, work context.Context, p domain.Delivery) error {
 		Action: rule.Call.Action,
 		Params: p.Params,
 		Meta:   domain.CallMeta{Rule: string(p.Rule), Event: string(p.Event), Attempt: n},
+		Pinned: in.pinned,
 	})
 	if errors.Is(err, domain.ErrNotSent) {
 		// The app saw nothing, so the attempt isn't spent.
@@ -321,10 +337,11 @@ func (d *Dispatcher) send(ctx, work context.Context, p domain.Delivery) error {
 // stopped after sending, and the record decides. When it has none, the
 // outcome is unknown.
 func (d *Dispatcher) resolve(work context.Context, o domain.Delivery) error {
-	_, policy, err := d.read(work, o)
+	in, err := d.read(work, o)
 	if err != nil {
 		return err
 	}
+	policy := in.policy
 	var records []domain.CallRecord
 	err = d.store.View(work, func(tx ReadTx) error {
 		var err error
@@ -342,18 +359,48 @@ func (d *Dispatcher) resolve(work context.Context, o domain.Delivery) error {
 	return d.next(work, o, nil, policy, d.now())
 }
 
-// read reads the delivery's rule from the revision it names, and whether
-// the action is idempotent in the app's current manifest. An app or action
-// the hub doesn't have isn't idempotent; Calls refuses the call.
-func (d *Dispatcher) read(ctx context.Context, del domain.Delivery) (domain.Rule, domain.RetryPolicy, error) {
+// sendable is what the dispatcher reads to send a delivery.
+type sendable struct {
+	// rule is the delivery's rule, from the revision it names.
+	rule domain.Rule
+	// policy is the rule's retry with whether the action is idempotent in
+	// the app's current manifest.
+	policy domain.RetryPolicy
+	// pinned is the version of the called app the rule is pinned to, or
+	// zero (ADR-0022 §5).
+	pinned domain.Version
+	// payload is the event's, read only for a delivery with no input.
+	payload []byte
+}
+
+// read reads what sending the delivery needs, in one View. An app or
+// action the hub doesn't have isn't idempotent; Calls refuses the call.
+func (d *Dispatcher) read(ctx context.Context, del domain.Delivery) (sendable, error) {
 	var (
 		rec      domain.RuleRecord
 		manifest domain.ManifestRecord
+		out      sendable
 	)
 	err := d.store.View(ctx, func(tx ReadTx) error {
 		var err error
 		if rec, err = tx.Rule(ctx, del.RuleSet, del.Rule); err != nil {
 			return err
+		}
+		if !del.Mapped() {
+			e, _, err := tx.Event(ctx, del.Event)
+			if err != nil {
+				return err
+			}
+			out.payload = e.Payload
+		}
+		pins, err := tx.RulePins(ctx)
+		if err != nil {
+			return err
+		}
+		for _, p := range pins {
+			if p.Rule == del.Rule && p.App == del.App {
+				out.pinned = p.Version
+			}
 		}
 		app, err := tx.App(ctx, del.App)
 		var notFound *domain.NotFoundError
@@ -367,14 +414,29 @@ func (d *Dispatcher) read(ctx context.Context, del domain.Delivery) (domain.Rule
 		return err
 	})
 	if err != nil {
-		return domain.Rule{}, domain.RetryPolicy{}, err
+		return sendable{}, err
 	}
-	rule, err := domain.DecodeRule(rec)
-	if err != nil {
-		return domain.Rule{}, domain.RetryPolicy{}, err
+	if out.rule, err = domain.DecodeRule(rec); err != nil {
+		return sendable{}, err
 	}
-	action, _ := manifest.Action(rule.Call.Action)
-	return rule, domain.RetryPolicy{Attempts: rule.Retry.Attempts, Idempotent: action.Idempotent}, nil
+	action, _ := manifest.Action(out.rule.Call.Action)
+	out.policy = domain.RetryPolicy{Attempts: out.rule.Retry.Attempts, Idempotent: action.Idempotent}
+	return out, nil
+}
+
+// failUnmapped moves a released delivery whose map failed to failed, as
+// mapping_error (ADR-0022 §6).
+func (d *Dispatcher) failUnmapped(ctx context.Context, failed domain.Delivery) error {
+	var moved bool
+	err := d.store.Update(ctx, func(tx Tx) error {
+		var err error
+		moved, err = tx.FailUnmapped(ctx, failed)
+		return err
+	})
+	if moved {
+		d.changed(failed.Event)
+	}
+	return err
 }
 
 // next sets a sending delivery's next state from its attempt's record, or

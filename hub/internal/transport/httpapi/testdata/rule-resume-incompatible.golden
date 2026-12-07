@@ -1,0 +1,18 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/rule-incompatible",
+  "title": "The rule doesn't work with these contracts",
+  "status": 422,
+  "detail": "invoice-on-order has 1 problem against the contracts it would be held to. Nothing was changed.",
+  "code": "rule_incompatible",
+  "problems": [
+    {
+      "code": "field_not_found",
+      "at": "/map/currency",
+      "message": "create_invoice's input declares no field \"currency\""
+    }
+  ],
+  "rule": "invoice-on-order"
+}

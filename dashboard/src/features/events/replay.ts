@@ -426,5 +426,8 @@ export function replayRun(
     case "pending":
       if (run >= 1) return "retrying";
       return offline.has(d.app) ? "queued" : "waiting";
+    case "paused":
+      // Held until its rule resumes (ADR-0022 §6).
+      return "waiting";
   }
 }

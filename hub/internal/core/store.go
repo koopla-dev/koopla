@@ -90,8 +90,9 @@ type ReadTx interface {
 	// *domain.RevisionNotFoundError for a revision it doesn't have.
 	RuleSet(ctx context.Context, revision int) (domain.RuleSetRecord, error)
 	// RuleActivity returns, for each rule id that ever ran or has queued
-	// deliveries, across revisions, when it last ran and how many of its
-	// deliveries are pending or sending (ADR-0017 §6).
+	// or held deliveries, across revisions, when it last ran, how many of
+	// its deliveries are pending or sending, and how many paused
+	// (ADR-0017 §6, ADR-0022 §8).
 	RuleActivity(ctx context.Context) (map[domain.RuleID]domain.RuleActivity, error)
 	// RuleSetRevision returns only the active revision's number, or 0.
 	RuleSetRevision(ctx context.Context) (int, error)
@@ -164,6 +165,17 @@ type ReadTx interface {
 	// first, each with that attempt. It returns a
 	// *domain.ReplayNotFoundError for a replay it doesn't have.
 	ReplayProgress(ctx context.Context, id domain.ReplayID) (domain.ReplayProgress, []domain.ReplayFailure, error)
+	// Pauses, pins and each app's check (ADR-0022 §11).
+	//
+	// RulePauses returns every pause, by rule then app, and RulePins every
+	// pin, by rule then app. Both are keyed by rule id across revisions.
+	RulePauses(ctx context.Context) ([]domain.RulePause, error)
+	RulePins(ctx context.Context) ([]domain.RulePin, error)
+	// AppCheck returns the check of the app's current version: what it
+	// was compared with and the report, or no Against when it never
+	// changed version. It returns a *domain.NotFoundError for an app the
+	// hub doesn't have.
+	AppCheck(ctx context.Context, app domain.AppID) (domain.ContractCheck, error)
 }
 
 // Tx reads and writes the hub's state inside a transaction.
@@ -224,28 +236,63 @@ type Tx interface {
 	// attempt−1 to sending at attempt. While the delivery's app is
 	// unreachable it claims only a first attempt, and only when none of the
 	// app's deliveries is sending: the hold and the one probe of
-	// DueDeliveries, checked again in the write (ADR-0013 §5).
-	ClaimDelivery(ctx context.Context, call domain.CallID, attempt int) (bool, error)
+	// DueDeliveries, checked again in the write (ADR-0013 §5). params is
+	// the input the caller mapped for a delivery that has none, stored in
+	// the same write; nil for one that has (ADR-0022 §6). A delivery with
+	// no input isn't claimed without params.
+	ClaimDelivery(ctx context.Context, call domain.CallID, attempt int, params []byte) (bool, error)
 	// UnclaimDelivery undoes a claim when nothing was sent: from sending at
 	// attempt back to pending at attempt−1, due at dueAt.
 	UnclaimDelivery(ctx context.Context, call domain.CallID, attempt int, dueAt time.Time) (bool, error)
 	// SetDelivery moves the delivery from sending at attempt to next's
 	// State, Attempts, DueAt and Reason.
 	SetDelivery(ctx context.Context, call domain.CallID, attempt int, next domain.Delivery) (bool, error)
-	// ExpireDeliveries fails up to limit pending deliveries whose event was
-	// received before a time, and whose latest replay, if any, started
-	// before it too, oldest event first, as expired. Sending ones never
-	// expire. It returns the deliveries it failed, as they are now.
+	// AddEvent, UnclaimDelivery, SetDelivery and ReplayDelivery keep the
+	// paused queue's invariant: a delivery that would be pending while its
+	// rule has a pause is stored paused, with no DueAt (ADR-0022 §6).
+	//
+	// ExpireDeliveries fails up to limit pending or paused deliveries
+	// whose event was received before a time, and whose latest replay, if
+	// any, started before it too, oldest event first, as expired. Sending
+	// ones never expire. It returns the deliveries it failed, as they are
+	// now.
 	ExpireDeliveries(ctx context.Context, receivedBefore time.Time, limit int) ([]domain.Delivery, error)
 	// DeleteEvents deletes up to limit events received before a time that
-	// have no pending or sending delivery and no delivery replayed since
-	// it, oldest first, with their deliveries.
+	// have no pending, paused or sending delivery and no delivery replayed
+	// since it, oldest first, with their deliveries.
 	DeleteEvents(ctx context.Context, receivedBefore time.Time, limit int) error
 	// AddReplay stores a new replay. Its ID must be new.
 	AddReplay(ctx context.Context, r domain.ReplayRecord) error
 	// ReplayDelivery moves the delivery that makes call from failed at
 	// changes to next: its RuleSet, App, Params, DueAt and Replay, pending,
-	// with base set to its attempts. It reports false, changing nothing,
-	// when the delivery isn't failed at changes.
+	// or paused while its rule has a pause, with base set to its attempts.
+	// It reports false, changing nothing, when the delivery isn't failed at
+	// changes.
 	ReplayDelivery(ctx context.Context, call domain.CallID, changes int, next domain.Delivery) (bool, error)
+
+	// Pauses, pins and the paused queue (ADR-0022 §11).
+	//
+	// PutAppCheck stores the check of the app's current version, which
+	// must be check.Version.
+	PutAppCheck(ctx context.Context, check domain.ContractCheck) error
+	// PutRulePause inserts the pause or replaces the rule's one at its
+	// app. It doesn't move deliveries: HoldDeliveries does.
+	PutRulePause(ctx context.Context, p domain.RulePause) error
+	// DeleteRulePause ends the rule's pause at app, "" for the manual one.
+	DeleteRulePause(ctx context.Context, rule domain.RuleID, app domain.AppID) error
+	// PutRulePin inserts the pin or replaces the rule's one at its app.
+	PutRulePin(ctx context.Context, p domain.RulePin) error
+	DeleteRulePin(ctx context.Context, rule domain.RuleID, app domain.AppID) error
+	// HoldDeliveries moves the rule's pending deliveries to paused.
+	// ReleaseDeliveries moves its paused ones to pending, due at due, from
+	// revision, with no input: the dispatcher maps them again. DropDeliveries
+	// fails its paused ones as rule_removed. Each returns the events whose
+	// delivery it moved.
+	HoldDeliveries(ctx context.Context, rule domain.RuleID) ([]domain.EventID, error)
+	ReleaseDeliveries(ctx context.Context, rule domain.RuleID, revision int, due time.Time) ([]domain.EventID, error)
+	DropDeliveries(ctx context.Context, rule domain.RuleID) ([]domain.EventID, error)
+	// FailUnmapped fails a pending delivery that has no input, at
+	// failed.Attempts, as mapping_error with failed.Problems: what
+	// domain.MapReleased made of it.
+	FailUnmapped(ctx context.Context, failed domain.Delivery) (bool, error)
 }

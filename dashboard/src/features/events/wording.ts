@@ -12,7 +12,7 @@ import { hoursMinutesSeconds } from "../../ui/time.js";
 
 /** How a pill is coloured: by the row's or the delivery's status. */
 export type PillTone =
-  "delivered" | "retrying" | "pending" | "unmatched" | "failed";
+  "delivered" | "retrying" | "pending" | "paused" | "unmatched" | "failed";
 
 /** A status pill: a glyph that is aria-hidden, its text and its words. */
 export interface Pill {
@@ -38,7 +38,7 @@ export function millis(ms: number): string {
 
 /** Where a delivery is, derived from its stored state (ADR-0015 §2). */
 export type DeliveryPhase =
-  "delivered" | "failed" | "retrying" | "sending" | "queued";
+  "delivered" | "failed" | "paused" | "retrying" | "sending" | "queued";
 
 /**
  * The attempts of a delivery's current run: all of them before a replay,
@@ -51,7 +51,7 @@ export function runAttempts(d: DeliverySummary): number {
 /**
  * A delivery's phase. Retrying is a second or later attempt of its run,
  * waited for or in flight. A first attempt that waits for an offline app is
- * queued.
+ * queued. Paused waits for its rule to resume (ADR-0022 §6).
  */
 export function phaseOf(
   d: DeliverySummary,
@@ -62,6 +62,8 @@ export function phaseOf(
       return "delivered";
     case "failed":
       return "failed";
+    case "paused":
+      return "paused";
     case "pending":
       if (runAttempts(d) >= 1) return "retrying";
       return offline.has(d.app) ? "queued" : "sending";
@@ -125,6 +127,18 @@ const UNMATCHED: Pill = {
   tone: "unmatched",
 };
 
+/**
+ * A delivery held while its rule is paused. It runs when the rule resumes:
+ * never the board's "skipped", and not "queued", which is the offline
+ * queue's word (ADR-0022 §6, §10).
+ */
+const PAUSED: Pill = {
+  glyph: "❚❚",
+  text: "paused",
+  spoken: "paused, held until the rule resumes",
+  tone: "paused",
+};
+
 /** The Events list's STATUS pill for a row (spec §1). */
 export function rowPill(row: EventSummary, offline: OfflineApps): Pill {
   switch (row.status) {
@@ -143,6 +157,8 @@ export function rowPill(row: EventSummary, offline: OfflineApps): Pill {
           .every((d) => offline.has(d.app)) &&
           row.deliveries.some((d) => d.state === "pending"),
       );
+    case "paused":
+      return PAUSED;
     case "unmatched":
       return UNMATCHED;
     case "failed":
@@ -192,6 +208,8 @@ export function whyOf(
       return "expired";
     case "outcome_unknown":
       return "outcome unknown";
+    case "rule_removed":
+      return "rule removed";
     default:
       return outcome === undefined || outcome === "ok"
         ? "failed"
@@ -215,6 +233,8 @@ export function deliveryPill(d: DeliverySummary, offline: OfflineApps): Pill {
       return waiting(false);
     case "queued":
       return waiting(true);
+    case "paused":
+      return PAUSED;
     case "failed":
       return failed(failureWhy(d));
   }
@@ -243,9 +263,23 @@ const REFUSED: Record<NonNullable<CallAttempt["reason"]>, string> = {
 
 /** What the words of an attempt need: a CallAttempt, or a row's last. */
 export type AttemptFacts = Pick<CallAttempt, "outcome" | "durationMs"> &
-  Partial<Pick<CallAttempt, "httpStatus" | "errorCode" | "version" | "reason">>;
+  Partial<
+    Pick<
+      CallAttempt,
+      "httpStatus" | "errorCode" | "version" | "reason" | "pinned"
+    >
+  >;
 
 const version = (v: string | undefined) => (v === undefined ? "" : ` v${v}`);
+
+/**
+ * The contract an input was checked against: the pinned version when the
+ * rule was pinned, as "pinned contract v3.0.2" (ADR-0022 §5).
+ */
+const inputContract = (a: AttemptFacts) =>
+  a.pinned === undefined
+    ? `contract${version(a.version)}`
+    : `pinned contract v${a.pinned}`;
 
 /** "{last attempt}": how one attempt ended (spec §5). */
 export function attemptWords(a: AttemptFacts): string {
@@ -259,7 +293,7 @@ export function attemptWords(a: AttemptFacts): string {
     case "output_invalid":
       return `output breaks contract${version(a.version)}`;
     case "input_invalid":
-      return `input breaks contract${version(a.version)} · not sent`;
+      return `input breaks ${inputContract(a)} · not sent`;
     case "app_error":
       return `app error${a.errorCode === undefined ? "" : ` ${String(a.errorCode)}`} in ${took}`;
     case "bad_response":
@@ -277,6 +311,18 @@ export function attemptWords(a: AttemptFacts): string {
         ? "refused"
         : `refused: ${REFUSED[a.reason]}`;
   }
+}
+
+/**
+ * An Attempts line's words: "{last attempt}", then " · pinned to v3.0.2"
+ * when the input was checked against a pinned version (ADR-0022 §5). An
+ * input that broke it already names the pin.
+ */
+export function attemptLine(a: AttemptFacts): string {
+  const words = attemptWords(a);
+  return a.pinned === undefined || a.outcome === "input_invalid"
+    ? words
+    : `${words} · pinned to v${a.pinned}`;
 }
 
 /** Whether an attempt's outcome left no response body to show. */
@@ -318,6 +364,8 @@ export function stepSub(
       return `sending · attempt ${String(Math.max(run, 1))} of ${of}`;
     case "queued":
       return "target offline · queued";
+    case "paused":
+      return "rule paused · held";
     case "retrying": {
       if (d.state === "sending")
         return `sending · attempt ${String(run)} of ${of}`;
@@ -333,11 +381,31 @@ export function stepSub(
           return `expired after 72 h · ${String(run)} of ${of} attempts made`;
         case "outcome_unknown":
           return `no record of attempt ${String(run)} · not retried, the action isn't idempotent`;
+        case "rule_removed":
+          return run === 0
+            ? "rule removed while paused · nothing was sent"
+            : `rule removed while paused · ${String(run)} of ${of} attempts made`;
         case "attempts_exhausted":
           return `${lastWords} · gave up after ${String(run)} of ${of}`;
         default:
           return `${lastWords} · attempt ${String(run)} of ${of}`;
       }
+  }
+}
+
+/**
+ * What a call's Input says when the delivery has neither an input nor map
+ * problems: a paused delivery, or a released one, waits to be mapped with
+ * the rule as it is when it runs (ADR-0022 §6).
+ */
+export function unmappedInput(d: DeliveryDetail): string {
+  switch (d.state) {
+    case "paused":
+      return "Not mapped yet. The rule's map runs when the rule resumes.";
+    case "failed":
+      return "Never mapped. Nothing was sent.";
+    default:
+      return "Not mapped yet. The rule's map runs just before the call.";
   }
 }
 

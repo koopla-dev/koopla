@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "folder": "rules",
+  "commit": "main@4f2a91c",
+  "based_on": 1,
+  "revision": 1,
+  "applied": false,
+  "counts": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "unchanged": 13
+  },
+  "rules": [
+    {
+      "rule": "ship-on-paid",
+      "change": "unchanged",
+      "source": "rules/ship-on-paid.yaml",
+      "changes": [],
+      "last_ran_at": "2026-12-06T14:30:00.000Z",
+      "queued": 0,
+      "held": 4,
+      "paused": true,
+      "paused_by": [
+        {
+          "cause": "contract",
+          "app": "shop",
+          "version": "2.4.1"
+        }
+      ],
+      "problems": [
+        {
+          "code": "source_not_found",
+          "at": "/rules/10/rule/map/order",
+          "message": "reads id, which order.paid doesn't declare"
+        }
+      ]
+    },
+    {
+      "rule": "slack-on-paid",
+      "change": "unchanged",
+      "source": "rules/slack-on-paid.yaml",
+      "from": "shop@1.0.0",
+      "to": "slack@1.2.0",
+      "changes": [],
+      "last_ran_at": null,
+      "queued": 0,
+      "held": 0,
+      "paused": true,
+      "paused_by": [
+        {
+          "cause": "manual"
+        }
+      ],
+      "pinned": [
+        "slack"
+      ]
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

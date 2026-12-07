@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Replays (ADR-0021 §8, migrations/0012_replays.sql): the replays table,
+// Replays (ADR-0021 §8, migrations/0013_replays.sql): the replays table,
 // and the move that starts a delivery's new run.
 
 // replayRow is a delivery's replay columns: its id, and the replay's at,
@@ -59,12 +59,15 @@ func (w writeTx) ReplayDelivery(ctx context.Context, call domain.CallID, changes
 	if next.Replay == nil {
 		return false, fmt.Errorf("sqlite: replay %s: the delivery names no replay", call)
 	}
+	// While its rule is paused, it waits as paused (ADR-0022 §6).
 	res, err := w.tx.ExecContext(ctx,
-		`UPDATE deliveries SET rule_set = ?, app = ?, params = ?, problems = NULL, state = 'pending', due_at = ?,
-		   reason = NULL, base = attempts, replay = ?, changes = changes + 1
-		 WHERE call = ? AND state = 'failed' AND changes = ?`,
-		next.RuleSet, string(next.App), nullBytes(next.Params), nullMillis(next.DueAt), string(next.Replay.ID),
-		string(call), changes)
+		`UPDATE deliveries SET rule_set = :rule_set, app = :app, params = :params, problems = NULL,
+		   state = `+pausedRow+`, due_at = CASE WHEN `+pausedRow+` <> :state THEN NULL ELSE :due END,
+		   reason = NULL, base = attempts, replay = :replay, changes = changes + 1
+		 WHERE call = :call AND state = 'failed' AND changes = :changes`,
+		sql.Named("rule_set", next.RuleSet), sql.Named("app", string(next.App)), sql.Named("params", nullBytes(next.Params)),
+		sql.Named("state", string(domain.DeliveryPending)), sql.Named("due", nullMillis(next.DueAt)),
+		sql.Named("replay", string(next.Replay.ID)), sql.Named("call", string(call)), sql.Named("changes", changes))
 	if err != nil {
 		return false, fmt.Errorf("sqlite: replay %s: %w", call, err)
 	}
@@ -111,7 +114,7 @@ func (r readTx) ReplayProgress(ctx context.Context, id domain.ReplayID) (domain.
 	}
 	var p domain.ReplayProgress
 	err = r.tx.QueryRowContext(ctx,
-		`SELECT count(*) FILTER (WHERE state = 'pending'), count(*) FILTER (WHERE state = 'sending'),
+		`SELECT count(*) FILTER (WHERE state IN ('pending', 'paused')), count(*) FILTER (WHERE state = 'sending'),
 		        count(*) FILTER (WHERE state = 'delivered'), count(*) FILTER (WHERE state = 'failed')
 		 FROM deliveries WHERE replay = ?`, string(id),
 	).Scan(&p.Pending, &p.Sending, &p.Delivered, &p.Failed)

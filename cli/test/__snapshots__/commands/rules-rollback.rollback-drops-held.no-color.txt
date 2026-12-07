@@ -1,0 +1,28 @@
+--- stdout
+ok    Found the previous set on hub.local  main@1d0e9aa, applied 2 days ago
+ok    Every mapping matches, 8 apps checked
+
+  Plan for hub.local, back to main@1d0e9aa
+
+  add   old-weekly-digest    shop.week.closed -> mailer.send_digest
+  edit  invoice-on-order     drops map.lines
+  edit  notes-to-crm         retry.attempts 5 -> 3
+  del   notify-on-refund     not in the previous set, drops 2 held events, last ran 3 minutes ago
+
+  1 to add, 2 to change, 1 to remove, 10 unchanged
+
+
+ok    Rolled back in 0.3s, 2 held events dropped
+  ok    old-weekly-digest    live
+  ok    invoice-on-order     updated, the next event uses the new mapping
+  ok    notes-to-crm         updated
+  ok    notify-on-refund     removed, 2 held events dropped
+
+  hub.local now runs main@1d0e9aa's rules, and git still has the newer ones.
+  Revert them in git, or the next rules apply brings them back.
+
+Logged in the audit log as the operator, undo with npx koopla rules rollback
+--- stderr
+ask   Roll back hub.local? (y/N) yes
+
+[exit 0]

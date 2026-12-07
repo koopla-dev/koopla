@@ -28,14 +28,19 @@ export interface Row {
    * end with … when the line is too wide: the last cell always shows.
    */
   readonly more?: readonly Text[];
+  /** Facts under the row, as bullets, such as a paused rule's problems. */
+  readonly notes?: readonly Text[];
 }
 export interface PlanItem {
-  readonly change: "added" | "changed" | "removed";
+  /** paused: a rule the plan leaves paused, marked ! (OUTPUT.md §1). */
+  readonly change: "added" | "changed" | "removed" | "paused";
   readonly name: string;
   /** Wraps when the line is too wide: it is never dropped. */
   readonly detail: Text;
   /** Details after it, dropped from the end with … when the line is too wide. */
   readonly more?: readonly Text[];
+  /** Facts under the row, as bullets, such as a paused rule's problems. */
+  readonly notes?: readonly Text[];
 }
 export interface NextStep {
   /** "Pair this app" */
@@ -186,6 +191,7 @@ export function sectionLines(
         details: (row.more ?? []).map((more) =>
           piecesOf(more, look, dim(look)),
         ),
+        notes: (row.notes ?? []).map((note) => piecesOf(note, look)),
       })),
       at,
       SECTION_GAP,
@@ -263,8 +269,9 @@ export function asideLines(text: Text, look: Look, quiet: boolean): string[] {
 }
 
 /**
- * + ~ - rows and the "1 to add · 2 to change" summary, with ending as its
- * last part when given: "14 to remove · no rules left".
+ * + ~ - ! rows and the "1 to add · 2 to change" summary, with ending as its
+ * last part when given: "14 to remove · no rules left". unchanged counts
+ * the rules the plan leaves alone and doesn't list.
  */
 export function planLines(
   title: Text,
@@ -279,6 +286,7 @@ export function planLines(
     [tally("added"), "to add"],
     [tally("changed"), "to change"],
     [tally("removed"), "to remove"],
+    [tally("paused"), tally("paused") === 1 ? "stays paused" : "stay paused"],
   ] as const;
   const summary = parts
     .filter(([n]) => n > 0)
@@ -291,7 +299,10 @@ export function planLines(
     "",
     ...table(
       items.map((item) => ({
-        lead: leadPiece(item.change, look),
+        lead: leadPiece(
+          item.change === "paused" ? "attention" : item.change,
+          look,
+        ),
         cells: [
           [piece(item.name, bold(look))],
           piecesOf(item.detail, look, dim(look)),
@@ -299,6 +310,7 @@ export function planLines(
         details: (item.more ?? []).map((more) =>
           piecesOf(more, look, dim(look)),
         ),
+        notes: (item.notes ?? []).map((note) => piecesOf(note, look)),
       })),
       2,
       SECTION_GAP,
@@ -581,6 +593,8 @@ interface TableRow {
   readonly cells: readonly (readonly Piece[])[];
   /** After the last cell, behind separators: dropped from the end to fit. */
   readonly details?: readonly (readonly Piece[])[];
+  /** Bullets under the row, under its name in plain mode: they wrap, never drop. */
+  readonly notes?: readonly (readonly Piece[])[];
 }
 
 /**
@@ -619,16 +633,24 @@ function table(
       );
     });
     const last = row.cells.at(-1) ?? [];
-    return fit(
-      {
-        lead,
-        hang: widthOf(lead),
-        body: last,
-        details: row.details ?? [],
-        gap: [separator(look)],
-      },
-      look,
-    );
+    const bullet = look.pretty
+      ? [indent(at + 2), piece(look.glyphs ? "·" : "-", dim(look)), piece(" ")]
+      : [indent(at + WORD_COLUMN), piece("- ")];
+    return [
+      ...fit(
+        {
+          lead,
+          hang: widthOf(lead),
+          body: last,
+          details: row.details ?? [],
+          gap: [separator(look)],
+        },
+        look,
+      ),
+      ...(row.notes ?? []).flatMap((note) =>
+        fit({ lead: bullet, hang: widthOf(bullet), body: note }, look),
+      ),
+    ];
   });
 }
 

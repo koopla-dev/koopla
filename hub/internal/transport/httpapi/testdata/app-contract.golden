@@ -1,0 +1,31 @@
+200 OK
+Content-Type: application/json
+
+{
+  "app": "invoicer",
+  "firstSeenAt": "2026-12-06T15:21:15.091Z",
+  "transport": {
+    "kind": "http",
+    "url": "https://invoicer.acme.internal/koopla"
+  },
+  "presence": {
+    "status": "online",
+    "lastSeenAt": "2026-12-06T15:23:15.091Z"
+  },
+  "current": {
+    "app": "invoicer",
+    "version": "2.0.0",
+    "digest": "sha256:8c9a66514320ab075e20b2f85dc52e7440fe1fd07827a4691e13ad354e30402d",
+    "publishedAt": "2026-12-06T15:23:15.091Z",
+    "actions": 2,
+    "events": 1
+  },
+  "contract": {
+    "version": "2.0.0",
+    "against": "1.2.0",
+    "breaking": 1,
+    "paused": [
+      "invoice-on-order"
+    ]
+  }
+}

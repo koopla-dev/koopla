@@ -17,10 +17,15 @@ import {
   entry,
   operatorCreated,
   ruleApplied,
+  rulePaused,
+  rulePinned,
+  ruleResumed,
   ruleRolledBack,
+  ruleUnpinned,
   tokenRevoked,
   webhookChanged,
 } from "./audit-data.js";
+import { BOARD_FINDINGS } from "../e2e/audit-fixtures.js";
 
 const text = (parts: readonly Part[]) => parts.map((p) => p.text).join("");
 const sentence = (e: AuditEntry) => {
@@ -113,31 +118,259 @@ group("contract.published (§3.3)", () => {
     expect(sentence(e)).toBe("Operator published contract v3.1.0 for budget");
   });
 
-  it("with breaking changes is danger, one line each", () => {
+  it("with breaking changes is danger, one line per finding (ADR-0022 §9)", () => {
     const e = contractPublished(4, {
       version: "3.1.0",
       previous: "3.0.2",
-      breaking: [
-        { message: "add_row › output.amount  number → string" },
-        { message: "add_row › output.currency  removed" },
-        { message: "add_row › input.category  now required" },
-        { message: "sync_row › input.rowId  string → integer" },
-      ],
+      breaking: 4,
+      findings: BOARD_FINDINGS,
     });
     expect(sentence(e)).toBe(
       "budget published contract v3.1.0 with 4 breaking changes",
     );
     expect(describe(e).tone).toBe("danger");
-    expect(lines(e).slice(1, 3)).toEqual([
+    expect(lines(e).slice(1, 5)).toEqual([
+      "breaking add_row › input.category  now required (danger)",
       "breaking add_row › output.amount  number → string (danger)",
       "breaking add_row › output.currency  removed (danger)",
+      "breaking sync_row › input.rowId  string → integer (danger)",
     ]);
+  });
+
+  it("says 1 breaking change, a whole action, an event and an escaped pointer", () => {
+    const e = contractPublished(6, {
+      version: "4.0.0",
+      previous: "3.1.0",
+      breaking: 1,
+      findings: [
+        {
+          at: "/actions/sync_row",
+          path: [],
+          code: "action_removed",
+          reason: "removed",
+        },
+      ],
+    });
+    expect(sentence(e)).toBe(
+      "budget published contract v4.0.0 with 1 breaking change",
+    );
+    expect(lines(e)[1]).toBe("breaking sync_row  removed (danger)");
+    const event = contractPublished(7, {
+      version: "2.0.0",
+      previous: "1.0.0",
+      breaking: 1,
+      findings: [
+        {
+          at: "/events/a~1b/payload",
+          path: ["customer", "email"],
+          code: "field_removed",
+          reason: "removed",
+        },
+      ],
+    });
+    expect(lines(event)[1]).toBe(
+      "breaking a/b › payload.customer.email  removed (danger)",
+    );
+  });
+
+  it("counts the breaking changes past the first 20 it keeps", () => {
+    const findings = Array.from({ length: 20 }, (_, i) => ({
+      at: "/actions/add_row/input",
+      path: [`f${String(i).padStart(2, "0")}`],
+      code: "field_removed",
+      reason: "removed",
+    }));
+    const e = contractPublished(8, {
+      version: "4.0.0",
+      previous: "3.1.0",
+      breaking: 1204,
+      findings,
+    });
+    expect(sentence(e)).toBe(
+      "budget published contract v4.0.0 with 1,204 breaking changes",
+    );
+    expect(lines(e)[21]).toBe("breaking and 1,184 more (danger)");
+  });
+
+  it("skips a finding it can't read, and no breaking changes is default", () => {
+    const e = contractPublished(9, {
+      version: "3.1.1",
+      previous: "3.1.0",
+      breaking: 0,
+      findings: [{ at: 7 }, "x", null],
+    });
+    expect(sentence(e)).toBe("budget published contract v3.1.1");
+    expect(describe(e).tone).toBe("default");
+    expect(lines(e)[1]).toBe("apps budget");
   });
 
   it("without a version, says a contract", () => {
     expect(sentence(contractPublished(5, {}))).toBe(
       "budget published a contract",
     );
+  });
+});
+
+group("rule.paused (§3.14)", () => {
+  it("the hub pausing two rules, as on the board", () => {
+    expect(sentence(rulePaused())).toBe(
+      "Hub paused rules expenses-to-budget and invoice-to-budget automatically",
+    );
+    expect(describe(rulePaused()).tone).toBe("danger");
+    expect(lines(rulePaused()).slice(0, 4)).toEqual([
+      "rules expenses-to-budget",
+      "rules invoice-to-budget",
+      "reason budget contract v3.1.0 breaks them (danger)",
+      "resume when the contract passes, or pin to v3.0.2",
+    ]);
+  });
+
+  it("one rule, and three, are named; more are counted", () => {
+    const one = rulePaused(54, {
+      rules: ["invoice-to-budget"],
+      cause: "contract",
+      app: "budget",
+      version: "3.1.0",
+      against: "3.0.2",
+    });
+    expect(sentence(one)).toBe(
+      "Hub paused rule invoice-to-budget automatically",
+    );
+    expect(lines(one)[1]).toBe(
+      "reason budget contract v3.1.0 breaks it (danger)",
+    );
+    const three = rulePaused(55, {
+      rules: ["a", "b", "c"],
+      cause: "contract",
+      app: "budget",
+      version: "3.1.0",
+      against: "3.0.2",
+    });
+    expect(sentence(three)).toBe("Hub paused rules a, b and c automatically");
+    const many = Array.from({ length: 40 }, (_, i) => `rule-${String(i)}`);
+    const lots = rulePaused(56, {
+      rules: many,
+      cause: "contract",
+      app: "budget",
+      version: "3.1.0",
+      against: "3.0.2",
+    });
+    expect(sentence(lots)).toBe("Hub paused 40 rules automatically");
+    expect(lines(lots).filter((l) => l.startsWith("rules "))).toHaveLength(40);
+  });
+
+  it("by hand is the operator's, and default", () => {
+    const e = rulePaused(
+      57,
+      { rules: ["low-stock-reminder"], cause: "manual" },
+      { actor: "operator", token: "tok_9c1e4be27a10c9d3", apps: ["stock"] },
+    );
+    expect(sentence(e)).toBe("Operator paused rule low-stock-reminder");
+    expect(describe(e).tone).toBe("default");
+    expect(lines(e)[0]).toBe("rules low-stock-reminder");
+    expect(lines(e)[1]).toBe("apps stock");
+  });
+
+  it("an unpin that pauses again is the operator's, not automatic", () => {
+    const e = rulePaused(58, undefined, {
+      actor: "operator",
+      token: "tok_9c1e4be27a10c9d3",
+    });
+    expect(sentence(e)).toBe(
+      "Operator paused rules expenses-to-budget and invoice-to-budget",
+    );
+  });
+});
+
+group("rule.resumed (§3.12)", () => {
+  it("restored by the app, releasing its queued calls", () => {
+    expect(sentence(ruleResumed())).toBe(
+      "Hub resumed rule invoice-to-budget, releasing 12 queued calls",
+    );
+    expect(describe(ruleResumed()).tone).toBe("default");
+    expect(lines(ruleResumed()).slice(0, 3)).toEqual([
+      "rules invoice-to-budget",
+      "reason its app's new version works with it again",
+      "released 12 queued calls",
+    ]);
+  });
+
+  it.each([
+    ["changed", "the rule changed in a deploy"],
+    ["pinned", "pinned to a version it works with"],
+    ["manual", "resumed by hand"],
+  ])("says why for %s", (cause, reason) => {
+    const e = ruleResumed(
+      59,
+      { rules: ["a", "b"], cause, released: 0 },
+      { actor: "operator", token: "tok_9c1e4be27a10c9d3" },
+    );
+    expect(sentence(e)).toBe("Operator resumed rules a and b");
+    expect(lines(e).slice(2, 4)).toEqual([
+      `reason ${reason}`,
+      "released no queued calls",
+    ]);
+  });
+
+  it("says 1 queued call", () => {
+    const e = ruleResumed(60, {
+      rules: ["a"],
+      cause: "restored",
+      released: 1,
+    });
+    expect(sentence(e)).toBe("Hub resumed rule a, releasing 1 queued call");
+  });
+});
+
+group("rule.pinned and rule.unpinned (§3.13)", () => {
+  it("pins a rule to an app's version", () => {
+    expect(sentence(rulePinned())).toBe(
+      "Operator pinned rule invoice-to-budget to budget v3.0.2",
+    );
+    expect(lines(rulePinned())[0]).toBe("pin none → v3.0.2");
+    const moved = rulePinned(61, {
+      rule: "invoice-to-budget",
+      app: "budget",
+      version: "3.0.2",
+      previous: "3.0.1",
+    });
+    expect(lines(moved)[0]).toBe("pin v3.0.1 → v3.0.2");
+  });
+
+  it("the value after the arrow is the accent", () => {
+    const pin = describe(rulePinned()).details[0];
+    expect(pin?.kind === "text" && pin.parts.at(-1)?.tone).toBe("accent");
+  });
+
+  it.each([
+    ["deleted", "unpinned by hand"],
+    ["compatible", "its app's current version works with it"],
+    ["changed", "the rule changed in a deploy"],
+    ["removed", "the rule was removed in a deploy"],
+  ])("unpins and says why for %s", (cause, reason) => {
+    const e = ruleUnpinned(62, {
+      rule: "invoice-to-budget",
+      app: "budget",
+      version: "3.0.2",
+      cause,
+    });
+    expect(sentence(e)).toBe(
+      "Hub unpinned rule invoice-to-budget from budget v3.0.2",
+    );
+    expect(lines(e).slice(0, 2)).toEqual([
+      "pin v3.0.2 → none",
+      `reason ${reason}`,
+    ]);
+  });
+
+  it("leaves out an unknown cause, even a prototype's key", () => {
+    const e = ruleUnpinned(63, {
+      rule: "a",
+      app: "budget",
+      version: "3.0.2",
+      cause: "constructor",
+    });
+    expect(lines(e)[1]).toBe("apps budget  invoicer");
   });
 });
 
@@ -283,7 +516,7 @@ group("settings.changed (§3.8)", () => {
   });
 });
 
-group("replay.started (§3.11)", () => {
+group("replay.started (§3.14)", () => {
   const started = (detail: Record<string, unknown> = {}) =>
     entry(
       15,
@@ -385,7 +618,7 @@ group("replay.started (§3.11)", () => {
   });
 });
 
-group("a replay's result (§3.11)", () => {
+group("a replay's result (§3.14)", () => {
   const replay = (
     progress: Partial<Replay["progress"]>,
     failures: Replay["failures"] = [],
@@ -508,11 +741,17 @@ group("missing or broken data (§3.10)", () => {
       "token.revoked",
       "token.operator_created",
       "settings.changed",
+      "rule.paused",
+      "rule.resumed",
+      "rule.pinned",
+      "rule.unpinned",
     ])
       for (const detail of [
         {},
         { added: [1, 2], version: 3, scopes: "x", before: [], after: 1 },
         { breaking: "x", previous: 2, expiresAt: "soon", reason: 7 },
+        { rules: "x", cause: 1, released: "2", findings: [{ at: "/" }] },
+        { rules: [], findings: { at: 1 }, breaking: -1 },
       ])
         expect(() => describe(entry(18, action, detail))).not.toThrow();
   });

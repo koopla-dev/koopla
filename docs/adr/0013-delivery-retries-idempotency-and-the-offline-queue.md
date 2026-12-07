@@ -65,7 +65,7 @@ No new package, endpoint or dependency. The dispatcher stays the only thing that
 
 ### 2. The delivery state machine
 
-A delivery is in one of four stored states:
+A delivery is in one of four stored states. [ADR-0022 §6](0022-auto-pause-paused-queue-and-pinning.md#6-the-paused-queue-and-how-it-fits-the-offline-queue) adds a fifth, `paused`, for a paused rule's deliveries, and the failure reason `rule_removed`.
 
 | State       | Means                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -141,7 +141,7 @@ The reasons behind the table:
 - **`idempotent` decides whether "maybe" is retried.** Spec §3 defines the flag as what makes retries safe. An app makes any action idempotent by de-duplicating on the call's `id` (§6). An action that isn't idempotent gets at most one attempt that might have run. A delivery that stops there is a dead letter that a person can replay, not a silent second invoice.
 - **An answered error is retried, whatever the flag.** The app answered, so it knows the action failed, and the `id` tells it the retry is the same call. Only the four codes spec §7 forbids are final, so an app whose input is wrong answers -32602 and isn't called again. A "don't retry" signal for the app's own codes can be added to spec §7 later without breaking anything.
 - **A status other than `200` is retried, whatever the flag,** because spec §7 says the app didn't take the call. That covers a PaaS edge's `502` or `503` while an app is down, and the SDK's `503 not_connected`. An app behind a proxy that can time out after forwarding the request should be idempotent.
-- **A contract failure is never retried.** The action ran, and the same version gives the same shape again. P2 pauses the rule (BORG-408).
+- **A contract failure is never retried.** The action ran, and the same version gives the same shape again. P2 doesn't pause on it: the hub pauses on what a manifest declares, not on a failed call ([ADR-0022 §6](0022-auto-pause-paused-queue-and-pinning.md#6-the-paused-queue-and-how-it-fits-the-offline-queue)).
 - **`idempotent` is read from the manifest the attempt runs against.** The dispatcher reads the app's current manifest in the same `View` that reads the rule. The store already decodes it, `Action.Idempotent` included (ADR-0009 §3 left it for this issue), so no contract is compiled. A publish between that read and the attempt can change the flag; the next attempt reads it again.
 
 ### 4. Backoff, and where attempts are set
