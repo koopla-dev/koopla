@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/koopla-dev/koopla/spec"
 	"github.com/koopla-dev/koopla/spec/mapping"
@@ -258,5 +259,33 @@ func TestConcurrentUse(t *testing.T) {
 	}
 	for range 8 {
 		<-done
+	}
+}
+
+func TestReads(t *testing.T) {
+	t.Parallel()
+
+	m := compile(t, map[string]string{
+		"email":  "$.customer.email",
+		"amount": "$.total",
+		"lines":  "$.items.{\"sku\": sku, \"qty\": qty}",
+		"entry":  "$string($)",
+		"note":   `"paid"`,
+	})
+	want := []mapping.Read{
+		{Field: "amount", Paths: [][]string{{"total"}}, Complete: true},
+		{Field: "email", Paths: [][]string{{"customer", "email"}}, Complete: true},
+		{Field: "entry", Complete: false},
+		{Field: "lines", Paths: [][]string{{"items"}, {"items", "qty"}, {"items", "sku"}}, Complete: true},
+		{Field: "note", Complete: true},
+	}
+	got := m.Reads()
+	if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
+		t.Errorf("Reads() mismatch (-want +got):\n%s", diff)
+	}
+
+	got[0].Paths[0][0] = "changed"
+	if m.Reads()[0].Paths[0][0] != "total" {
+		t.Error("changing what Reads returns changes the mapping")
 	}
 }

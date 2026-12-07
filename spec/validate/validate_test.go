@@ -4,6 +4,7 @@
 package validate_test
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"testing"
@@ -157,5 +158,25 @@ func TestASchemaGoCannotCompileIsAProblem(t *testing.T) {
 	got := problems(t, err)
 	if len(got) != 1 || got[0].Code != validate.CodeSchema || got[0].At != "/actions/submit/input" {
 		t.Errorf("problems = %v, want one schema problem at /actions/submit/input", got)
+	}
+}
+
+func TestDocumentIsTheCheckedBytes(t *testing.T) {
+	t.Parallel()
+
+	raw := invoicer(t)
+	m, err := validate.Manifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := m.Document()
+	if !bytes.Equal(got, raw) {
+		t.Fatalf("Document() = %s, want the bytes Manifest checked", got)
+	}
+
+	got[0] = 'x'
+	raw[1] = 'x'
+	if doc := m.Document(); doc[0] != '{' || doc[1] == 'x' {
+		t.Error("the document shares memory with its caller")
 	}
 }
