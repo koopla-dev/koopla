@@ -1,0 +1,11 @@
+--- stdout
+ok    Verified 1204 entries on hub.local  the chain is intact
+
+      head   #1204 · 2026-12-07 11:21:40
+      hash   5e8848a1c0d2
+
+Note the head somewhere else: a later check can show a rewrite against it
+--- stderr
+(nothing)
+
+[exit 0]

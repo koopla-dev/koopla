@@ -122,9 +122,14 @@ func activeToken(ctx context.Context, tx ReadTx, hash string, now time.Time) (do
 
 // EnsureOperator creates the operator token when the store has no active
 // one, and returns its secret with created true. Otherwise it returns
-// created false and no secret: the hub shows a secret only once.
+// created false and no secret: the hub shows a secret only once. A new
+// token is the hub's token.operator_created entry in the audit log.
 func (a *Access) EnsureOperator(ctx context.Context) (secret string, created bool, err error) {
 	token, s, err := a.newToken(domain.TokenOperator)
+	if err != nil {
+		return "", false, err
+	}
+	auditID, err := a.auditID(token.CreatedAt)
 	if err != nil {
 		return "", false, err
 	}
@@ -139,11 +144,19 @@ func (a *Access) EnsureOperator(ctx context.Context) (secret string, created boo
 		if !created {
 			return nil
 		}
-		return tx.PutToken(ctx, token)
+		if err := tx.PutToken(ctx, token); err != nil {
+			return err
+		}
+		entry, err := domain.NewOperatorCreatedAuditEntry(auditID, token, domain.OperatorTokenFirstStart, 0)
+		if err != nil {
+			return err
+		}
+		return appendAudit(ctx, tx, entry)
 	})
 	if err != nil || !created {
 		return "", false, err
 	}
+	a.feed.Publish(TopicAudit)
 	return s, true, nil
 }
 
@@ -200,32 +213,50 @@ func (a *Access) CallKeys(ctx context.Context, who domain.Principal) ([]domain.P
 
 // ResetOperator revokes the operator token and every session, and returns
 // a new operator token. It is how an operator who lost the token gets back
-// in (ADR-0007 §3).
+// in (ADR-0007 §3). It runs on the hub's machine with no credential, so the
+// hub is the actor of its token.operator_created entry, which counts the
+// sessions it signed out (ADR-0019 §2).
 func (a *Access) ResetOperator(ctx context.Context) (string, error) {
 	token, secret, err := a.newToken(domain.TokenOperator)
 	if err != nil {
 		return "", err
 	}
 	now := token.CreatedAt
+	auditID, err := a.auditID(now)
+	if err != nil {
+		return "", err
+	}
 	err = a.store.Update(ctx, func(tx Tx) error {
 		tokens, err := tx.Tokens(ctx)
 		if err != nil {
 			return err
 		}
+		sessions := 0
 		for _, t := range tokens {
 			if t.Kind == domain.TokenApp || !t.RevokedAt.IsZero() {
 				continue
+			}
+			if t.Kind == domain.TokenSession && t.Active(now) {
+				sessions++
 			}
 			t.RevokedAt = now
 			if err := tx.PutToken(ctx, t); err != nil {
 				return err
 			}
 		}
-		return tx.PutToken(ctx, token)
+		if err := tx.PutToken(ctx, token); err != nil {
+			return err
+		}
+		entry, err := domain.NewOperatorCreatedAuditEntry(auditID, token, domain.OperatorTokenReset, sessions)
+		if err != nil {
+			return err
+		}
+		return appendAudit(ctx, tx, entry)
 	})
 	if err != nil {
 		return "", err
 	}
+	a.feed.Publish(TopicAudit)
 	return secret, nil
 }
 
@@ -306,14 +337,14 @@ func (a *Access) CreatePairingCode(ctx context.Context, who domain.Principal, sc
 	}
 
 	for {
-		created, err := a.createPairingCode(ctx, granted)
+		created, err := a.createPairingCode(ctx, who, granted)
 		if !errors.Is(err, errCodeTaken) {
 			return created, err
 		}
 	}
 }
 
-func (a *Access) createPairingCode(ctx context.Context, scopes []domain.Scope) (CreatedCode, error) {
+func (a *Access) createPairingCode(ctx context.Context, who domain.Principal, scopes []domain.Scope) (CreatedCode, error) {
 	var idBytes [domain.IDBytes]byte
 	if err := a.read(idBytes[:]); err != nil {
 		return CreatedCode{}, err
@@ -323,6 +354,10 @@ func (a *Access) createPairingCode(ctx context.Context, scopes []domain.Scope) (
 		return CreatedCode{}, err
 	}
 	now := a.now()
+	auditID, err := a.auditID(now)
+	if err != nil {
+		return CreatedCode{}, err
+	}
 	code := domain.PairingCode{
 		ID:        domain.NewPairingCodeID(idBytes),
 		Hash:      domain.HashSecret(text),
@@ -349,12 +384,20 @@ func (a *Access) createPairingCode(ctx context.Context, scopes []domain.Scope) (
 		case !errors.As(err, &notFound):
 			return err
 		}
-		return tx.PutPairingCode(ctx, code)
+		if err := tx.PutPairingCode(ctx, code); err != nil {
+			return err
+		}
+		entry, err := domain.NewCodeCreatedAuditEntry(auditID, who, code)
+		if err != nil {
+			return err
+		}
+		return appendAudit(ctx, tx, entry)
 	})
 	if err != nil {
 		return CreatedCode{}, err
 	}
 	a.feed.Publish(TopicPairingCodes)
+	a.feed.Publish(TopicAudit)
 	return CreatedCode{Code: domain.FormatPairingCode(text), PairingCode: code}, nil
 }
 
@@ -458,6 +501,16 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	}
 	now := token.CreatedAt
 	token.App = m.App
+	// A pairing writes contract.published, when it stores a new version,
+	// then app.paired (ADR-0019 §2).
+	publishedID, err := a.auditID(now)
+	if err != nil {
+		return Paired{}, err
+	}
+	pairedID, err := a.auditID(now)
+	if err != nil {
+		return Paired{}, err
+	}
 
 	var (
 		out       Paired
@@ -486,7 +539,7 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 		}
 		// Pairing an app again doesn't wake the dispatcher: its tick
 		// releases the app's held deliveries within 5 seconds.
-		published, changed, _, err = publish(ctx, tx, m, now)
+		published, changed, _, err = publish(ctx, tx, m, now, token.Principal(), publishedID)
 		if err != nil {
 			return err
 		}
@@ -495,6 +548,13 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 		}
 		c.UsedAt, c.Token = now, token.ID
 		if err := tx.PutPairingCode(ctx, c); err != nil {
+			return err
+		}
+		entry, err := domain.NewAppPairedAuditEntry(pairedID, now, token, c.ID)
+		if err != nil {
+			return err
+		}
+		if err := appendAudit(ctx, tx, entry); err != nil {
 			return err
 		}
 		out = Paired{Secret: secret, Token: token, Published: published, Rules: rules}
@@ -508,6 +568,7 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	}
 	a.feed.Publish(TopicTokens)
 	a.feed.Publish(TopicPairingCodes)
+	a.feed.Publish(TopicAudit)
 	return out, nil
 }
 
@@ -609,16 +670,20 @@ func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Tok
 	return out, nil
 }
 
-// RevokeToken revokes an app token, for good. Revoking it again changes
-// nothing. It fails with a *domain.TokenNotFoundError for an id that is not
-// an app token's.
+// RevokeToken revokes an app token, for good, and records it in the audit
+// log. Revoking it again changes and records nothing. It fails with a
+// *domain.TokenNotFoundError for an id that is not an app token's.
 func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error {
 	if err := who.RequireOperator(); err != nil {
 		return err
 	}
 	now := a.now()
+	auditID, err := a.auditID(now)
+	if err != nil {
+		return err
+	}
 	revoked := false
-	err := a.store.Update(ctx, func(tx Tx) error {
+	err = a.store.Update(ctx, func(tx Tx) error {
 		t, err := tx.Token(ctx, id)
 		if err != nil {
 			return err
@@ -632,13 +697,21 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 		}
 		t.RevokedAt = now
 		revoked = true
-		return tx.PutToken(ctx, t)
+		if err := tx.PutToken(ctx, t); err != nil {
+			return err
+		}
+		entry, err := domain.NewTokenRevokedAuditEntry(auditID, now, who, t)
+		if err != nil {
+			return err
+		}
+		return appendAudit(ctx, tx, entry)
 	})
 	if err != nil {
 		return err
 	}
 	if revoked {
 		a.feed.Publish(TopicTokens)
+		a.feed.Publish(TopicAudit)
 	}
 	return nil
 }
@@ -665,6 +738,15 @@ func (a *Access) newToken(kind domain.TokenKind) (domain.Token, string, error) {
 		Prefix:    s.Prefix,
 		CreatedAt: a.now(),
 	}, s.Text, nil
+}
+
+// auditID draws the id of an audit entry made at now.
+func (a *Access) auditID(now time.Time) (domain.AuditID, error) {
+	var b [domain.AuditRandomBytes]byte
+	if err := a.read(b[:]); err != nil {
+		return "", err
+	}
+	return domain.NewAuditID(now, b), nil
 }
 
 func (a *Access) read(p []byte) error {

@@ -36,9 +36,9 @@ import {
   rulesJson,
   showApplied,
   showPlan,
-  warnPlainHttp,
   wordPlan,
 } from "./session.js";
+import { warnPlainHttp } from "../../operator.js";
 
 export const DEFAULT_FOLDER = "rules";
 

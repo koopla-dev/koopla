@@ -1,6 +1,6 @@
 # dashboard/: guide for coding agents
 
-`@koopla/dashboard`: the hub's web UI, in React, Vite and Tailwind 4. AGPL-3.0, private, and shipped inside the hub binary. Today it has the shell (sidebar, hub card, navigation, reconnect banner, ⌘K palette, light and dark themes), built to the BORG-403 shell spec; sign-in: while signed out, main shows the sign-in panel in place of the page (BORG-445 spec); Settings › Pairing and tokens (BORG-438); Overview and Apps (BORG-404 spec, [ADR-0012](../docs/adr/0012-dashboard-read-model-traffic-groups-pairing.md)), with their rules: Active rules, the app panel's Rules row, the Rules panel, Focus's connections and Rule lanes (BORG-446, ADR-0012 §9); and Events with Overview's Event stream and Live events panels (BORG-405 spec, [ADR-0015](../docs/adr/0015-events-feed-read-model-activity-and-filters.md)). Every other page is a placeholder.
+`@koopla/dashboard`: the hub's web UI, in React, Vite and Tailwind 4. AGPL-3.0, private, and shipped inside the hub binary. Today it has the shell (sidebar, hub card, navigation, reconnect banner, ⌘K palette, light and dark themes), built to the BORG-403 shell spec; sign-in: while signed out, main shows the sign-in panel in place of the page (BORG-445 spec); Settings › Pairing and tokens (BORG-438); Overview and Apps (BORG-404 spec, [ADR-0012](../docs/adr/0012-dashboard-read-model-traffic-groups-pairing.md)), with their rules: Active rules, the app panel's Rules row, the Rules panel, Focus's connections and Rule lanes (BORG-446, ADR-0012 §9); Events with Overview's Event stream and Live events panels (BORG-405 spec, [ADR-0015](../docs/adr/0015-events-feed-read-model-activity-and-filters.md)); and the Audit log, with This week and the webhook card (BORG-411 spec, [ADR-0019](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md) §11). Every other page is a placeholder.
 
 ## Commands
 
@@ -12,6 +12,7 @@ pnpm --filter @koopla/dashboard build    # builds to dashboard/dist
 pnpm --filter @koopla/dashboard test     # Vitest with jsdom, Testing Library and axe
 pnpm --filter @koopla/dashboard e2e      # builds the hub, drives it in Chrome, writes screenshots, side-by-sides and dashboard/e2e-output/report.md
 ONLY=events pnpm --filter @koopla/dashboard e2e   # Events, the Overview event panels and the 60 s smoothness check, on the fake hub
+ONLY=audit pnpm --filter @koopla/dashboard e2e    # the Audit page's §13 screenshots, axe and keyboard log, on the fake hub
 pnpm exec tsc -b dashboard
 pnpm exec eslint --max-warnings 0 dashboard    # includes react-hooks and jsx-a11y strict
 pnpm exec prettier --check dashboard
@@ -27,7 +28,7 @@ make check                               # before you push
 - Routes are in `src/routes.tsx`, one per entry in `PAGES`. A page renders inside `Shell`, starts with one `h1`, and gets focus on navigation. A page's sections are its child routes: `/settings` redirects to `/settings/pairing`.
 - [ADR-0008](../docs/adr/0008-dashboard-serving-live-updates-and-theming.md) sets how the hub serves the build, the live stream, the folder layout and its import rules, routing and data fetching, the light theme, and where sizes that aren't tokens live. Read it before you add code.
 - The target is WCAG 2.1 AA. Each page's design spec from the Designer covers its states (empty, loading, error, long or odd data) and keyboard use.
-- Tests query by role and accessible name with Testing Library. `test/render.tsx` renders the whole dashboard at a path with a fake connection and app list; its `api` option answers other requests, such as `test/hub-api.ts`'s fakes of the pairing and token endpoints and of the Events endpoints.
+- Tests query by role and accessible name with Testing Library. `test/render.tsx` renders the whole dashboard at a path with a fake connection and app list; its `api` option answers other requests, such as `test/hub-api.ts`'s fakes of the pairing and token endpoints, of the Events endpoints, and of the audit endpoints (`FakeAuditApi`, which filters through `e2e/audit-fixtures.ts`'s `auditMatches`, as the e2e fake hub does).
 - Events rows never enter the query cache (ADR-0015 §11). `live/` hands the stream's `activity` messages to `useActivity` listeners; `features/events/feed.ts`'s `EventFeed` merges them with the first page by `changes`, holds 500 rows on the page and 50 in a panel, and holds new rows while paused. `matches()` is the hub's filter (ADR-0015 §4), and `wording.ts` says every pill, step and option name. The list is virtualised with `@tanstack/react-virtual`: jsdom has no layout, so tests that render it call `withViewport()` from `test/layout.ts`.
 - Sign-in trades the operator token for the session cookie (`createSession`, ADR-0007 §3); the token never outlives that request. `live/` owns whether the dashboard is signed in: the stream's `401` or `403`, and any API `401`, set the `signedOut` phase.
 - Writes go through `api/client.ts` (`postJSON`, `deleteResource`) and are plain functions in `api/queries.ts`. After a write the page waits for the stream's `invalidate`, or invalidates the topic itself when the answer says the list changed. A `401` from a write signs out like any other.
@@ -58,3 +59,4 @@ Screens without a board are specified in `design/specs/` ("Specs without a board
 | --------------------------------------------------------------- | ----------------------------------- |
 | Sign-in and the signed-out hub card                             | `design/specs/dashboard-sign-in.md` |
 | Events and the Overview event panels (extends the Events board) | `design/specs/dashboard-events.md`  |
+| Audit log (extends the Audit board)                             | `design/specs/dashboard-audit.md`   |

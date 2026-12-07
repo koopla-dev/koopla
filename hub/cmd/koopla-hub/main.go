@@ -4,8 +4,9 @@
 // ADR-0005 §8, ADR-0008 §1): it opens the store, which runs its migrations,
 // builds the registry, access, the feed, the health monitor, calls with
 // their JSON-RPC caller (ADR-0009), the rule engine with its dispatcher
-// (ADR-0010), and the Events feed with its activity (ADR-0015), creates the operator token and the key that signs calls on the
-// first start, and serves the HTTP API under /api/ and the dashboard at /
+// (ADR-0010), the Events feed with its activity (ADR-0015), and the audit
+// log with its webhook stream (ADR-0019), creates the operator token and the
+// key that signs calls on the first start, and serves the HTTP API under /api/ and the dashboard at /
 // until SIGINT or SIGTERM.
 //
 // With --reset-operator-token it replaces the operator token instead, and
@@ -32,8 +33,10 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/dashboard"
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 	"github.com/koopla-dev/koopla/hub/internal/store/sqlite"
+	"github.com/koopla-dev/koopla/hub/internal/transport/egress"
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
+	"github.com/koopla-dev/koopla/hub/internal/transport/webhook"
 )
 
 // version is set at release time with -ldflags "-X main.version=...".
@@ -51,7 +54,8 @@ const (
 // config is what the flags set.
 type config struct {
 	listen, dbPath, name string
-	// allowHTTPApps lets the hub call http:// apps on any host.
+	// allowHTTPApps lets the hub call http:// apps, and post to an
+	// http:// audit webhook, on any host.
 	allowHTTPApps bool
 }
 
@@ -76,7 +80,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	resetOperator := flags.Bool("reset-operator-token", false,
 		"revoke the operator token and every dashboard session, print a new operator token and exit; works while the hub runs")
 	allowHTTPApps := flags.Bool("allow-http-apps", false,
-		"call apps at http:// URLs on any host, such as on a Docker network or a LAN; without it, http:// works only for loopback hosts")
+		"call apps and the audit webhook at http:// URLs on any host, such as on a Docker network or a LAN; without it, http:// works only for loopback hosts")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -121,14 +125,16 @@ func defaultName() string {
 // now is the hub's clock: UTC, truncated to milliseconds.
 func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 
-// callers returns the hub's callers by transport kind: JSON-RPC over HTTPS
-// for "http" apps (ADR-0009 §4), signed with the hub's call key (§8).
-func callers(allowHTTPApps bool, key domain.CallKey) map[domain.TransportKind]core.Caller {
-	return map[domain.TransportKind]core.Caller{
-		domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{
-			Version: version, AllowHTTP: allowHTTPApps, Key: key.Secret, Now: now,
-		}),
+// outbound returns what the hub reaches out with, all through one egress
+// client, so --allow-http-apps covers each the same way (ADR-0019 §8): its
+// callers by transport kind, JSON-RPC over HTTPS for "http" apps (ADR-0009
+// §4), and the audit webhook's sender. Both sign with the hub's call key.
+func outbound(allowHTTPApps bool, key domain.CallKey) (map[domain.TransportKind]core.Caller, core.AuditSender) {
+	out := egress.New(egress.Options{AllowHTTP: allowHTTPApps})
+	callers := map[domain.TransportKind]core.Caller{
+		domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
 	}
+	return callers, webhook.New(webhook.Options{Version: version, Egress: out, Key: key.Secret, Now: now})
 }
 
 func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) (err error) {
@@ -176,7 +182,8 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		sendingActivity.Wait()
 	}()
 
-	calls := core.NewCalls(store, callers(cfg.allowHTTPApps, callKey), now, rand.Reader, log)
+	callers, auditSender := outbound(cfg.allowHTTPApps, callKey)
+	calls := core.NewCalls(store, callers, now, rand.Reader, log)
 	dispatcher := core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
@@ -189,19 +196,33 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		dispatching.Wait()
 	}()
 
+	// The audit stream sends new entries to the webhook. A send in flight
+	// is cancelled on shutdown and sent again on the next start; the
+	// stream reads the store, so it stops before the store closes.
+	auditStream := core.NewAuditStream(store, feed, auditSender, now, rand.Reader, log)
+	streamCtx, stopStream := context.WithCancel(ctx)
+	var streaming sync.WaitGroup
+	streaming.Go(func() { auditStream.Run(streamCtx) })
+	defer func() {
+		stopStream()
+		streaming.Wait()
+	}()
+
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, now, dispatcher.Notify),
+		Registry: core.NewRegistry(store, feed, now, rand.Reader, dispatcher.Notify),
 		Access:   access,
 		Events:   core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
 		Rules:    core.NewRules(store, feed, now, rand.Reader),
 		Traffic:  core.NewTraffic(store, now),
 		EventLog: core.NewEventLog(store, now),
+		Audit:    core.NewAudit(store, feed, now, rand.Reader),
 		Feed:     feed,
 		Monitor:  monitor,
 		Name:     cfg.name,
 		Version:  version,
 		Log:      log,
+		Now:      now,
 	}))
 	mux.Handle("/", dashboard.New(dashboard.Files()))
 

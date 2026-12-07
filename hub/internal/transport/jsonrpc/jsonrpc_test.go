@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,6 +17,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
+	"github.com/koopla-dev/koopla/hub/internal/transport/egress"
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 	"github.com/koopla-dev/koopla/spec"
 	"github.com/koopla-dev/koopla/spec/validate"
@@ -362,71 +362,27 @@ func TestConnectionFailureIsUnreachable(t *testing.T) {
 	}
 }
 
-func TestWhichURLs(t *testing.T) {
+// TestSendGoesThroughEgress: Send refuses the URLs its egress.Client
+// refuses. The address rules themselves are egress's tests.
+func TestSendGoesThroughEgress(t *testing.T) {
 	t.Parallel()
 
-	refused := func(t *testing.T, c *jsonrpc.Caller, url string) {
-		t.Helper()
-		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
-		defer cancel()
-		_, err := c.Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: url}, call())
-		if !errors.Is(err, domain.ErrURLNotAllowed) {
-			t.Errorf("Send to %s: error = %v, want ErrURLNotAllowed", url, err)
-		}
-	}
-	// tried sends to an address nothing answers on (TEST-NET-1) and
-	// requires that the URL was not refused.
-	tried := func(t *testing.T, c *jsonrpc.Caller, url string) {
-		t.Helper()
+	sendTo := func(c *jsonrpc.Caller, url string) error {
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
 		_, err := c.Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: url}, call())
-		if errors.Is(err, domain.ErrURLNotAllowed) {
-			t.Errorf("Send to %s was refused: %v", url, err)
-		}
+		return err
 	}
 	strict := jsonrpc.New(jsonrpc.Options{Key: hubKey})
-	lax := jsonrpc.New(jsonrpc.Options{AllowHTTP: true, Key: hubKey})
-
-	t.Run("http:// to another host needs AllowHTTP", func(t *testing.T) {
-		t.Parallel()
-		refused(t, strict, "http://192.0.2.1/koopla")
-		refused(t, strict, "http://invoicer.acme.internal/koopla")
-		tried(t, lax, "http://192.0.2.1/koopla")
-		tried(t, strict, "https://192.0.2.1/koopla")
-	})
-	t.Run("http:// to loopback works without AllowHTTP", func(t *testing.T) {
-		t.Parallel()
-		a := newApp(t, http.StatusOK, `{"jsonrpc":"2.0","id":"call_8f2k1","result":{}}`)
-		port := a.URL[strings.LastIndex(a.URL, ":"):]
-		for _, url := range []string{a.URL, "http://localhost" + port} {
-			if _, err := send(t, strict, domain.Transport{Kind: domain.TransportHTTP, URL: url}, call()); err != nil {
-				t.Errorf("Send to %s: %v", url, err)
-			}
+	lax := jsonrpc.New(jsonrpc.Options{Key: hubKey, Egress: egress.New(egress.Options{AllowHTTP: true})})
+	for _, url := range []string{"http://192.0.2.1/koopla", "https://169.254.169.254/koopla", "ftp://192.0.2.1/koopla"} {
+		if err := sendTo(strict, url); !errors.Is(err, domain.ErrURLNotAllowed) {
+			t.Errorf("Send to %s: error = %v, want ErrURLNotAllowed", url, err)
 		}
-	})
-	t.Run("link-local, multicast and unspecified addresses are refused when dialing", func(t *testing.T) {
-		t.Parallel()
-		for _, host := range []string{"169.254.169.254", "[fe80::1]", "224.0.0.1", "[ff02::1]", "0.0.0.0", "[::]"} {
-			refused(t, lax, "https://"+host+"/koopla")
-			refused(t, lax, "http://"+host+"/koopla")
-		}
-	})
-	t.Run("a name that resolves to link-local is refused when dialing", func(t *testing.T) {
-		t.Parallel()
-		metadata := jsonrpc.NewWithResolver(jsonrpc.Options{AllowHTTP: true, Key: hubKey}, fakeResolver(netip.MustParseAddr("169.254.169.254")))
-		refused(t, metadata, "https://metadata.example.test/koopla")
-		refused(t, metadata, "http://metadata.example.test/koopla")
-	})
-	t.Run("a .localhost name that resolves elsewhere is refused when dialing", func(t *testing.T) {
-		t.Parallel()
-		elsewhere := jsonrpc.NewWithResolver(jsonrpc.Options{Key: hubKey}, fakeResolver(netip.MustParseAddr("192.0.2.1")))
-		refused(t, elsewhere, "http://app.localhost/koopla")
-	})
-	t.Run("other schemes", func(t *testing.T) {
-		t.Parallel()
-		refused(t, lax, "ftp://192.0.2.1/koopla")
-	})
+	}
+	if err := sendTo(lax, "http://192.0.2.1/koopla"); errors.Is(err, domain.ErrURLNotAllowed) {
+		t.Errorf("Send to http://192.0.2.1 with AllowHTTP was refused: %v", err)
+	}
 }
 
 func TestSendNeedsAnHTTPApp(t *testing.T) {

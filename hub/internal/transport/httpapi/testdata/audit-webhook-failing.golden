@@ -1,0 +1,16 @@
+200 OK
+Content-Type: application/json
+
+{
+  "url": "https://logs.acme.io/koopla",
+  "enabled": true,
+  "state": "failing",
+  "sentSeq": 1,
+  "behind": 1,
+  "lastSentAt": null,
+  "failingSince": "2026-12-06T15:21:15.091Z",
+  "lastError": {
+    "code": "http_status",
+    "httpStatus": 503
+  }
+}

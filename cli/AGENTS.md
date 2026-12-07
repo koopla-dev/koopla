@@ -1,6 +1,6 @@
 # cli/: guide for coding agents
 
-`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help, `koopla init` ([ADR-0014](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md)), `koopla pair` ([ADR-0016](../docs/adr/0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md)), and `koopla rules apply` and `rules rollback` ([ADR-0017](../docs/adr/0017-koopla-rules-apply-rollback-audit-and-last-ran.md)).
+`@koopla/cli`, the `koopla` command: it describes an app in a manifest, pairs it with a hub, applies rules from git and tests contracts. MIT, ESM only, published from P3. It has its output kit, router and help, `koopla init` ([ADR-0014](../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md)), `koopla pair` ([ADR-0016](../docs/adr/0016-koopla-pair-finding-the-hub-contract-check-and-the-token.md)), `koopla rules apply` and `rules rollback` ([ADR-0017](../docs/adr/0017-koopla-rules-apply-rollback-audit-and-last-ran.md)), and `koopla audit verify`, which asks the hub to check its audit log's hash chain and names every broken entry ([ADR-0019 §5](../docs/adr/0019-audit-log-hash-chain-verify-export-and-webhook.md#5-verifying-get-apiv1auditverify-and-koopla-audit-verify)).
 
 ## Commands
 
@@ -32,7 +32,8 @@ src/commands/    one defineCommand per file or folder, listed in commands/index.
 src/manifest/    turns an app's code into koopla.json: finders, schemas, merge (ADR-0014 §1)
 src/hub/         the hub client: addresses, the probe, requests and the hub's problems as errors (ADR-0016 §1, ADR-0017 §1)
 src/rules/       the rules folder: reads, parses and checks rule files, locates problems, asks git, diffs rules (ADR-0017 §1)
-src/env-file.ts  reads .env.local, for pair and the rules commands
+src/env-file.ts  reads .env.local, for pair and the operator's commands
+src/operator.ts  the hub and the operator token for rules and audit commands: operatorOf, its errors, W-PLAIN-HTTP (ADR-0017 §2)
 test/support/    the fake Host and its clock, the screen replay, the five-mode snapshot helper, fixture-app copies, a scripted hub, and a rules hub that plans from the documents sent
 test/fixtures/apps/  apps init runs on, with real types from the dev dependencies; their line numbers are in snapshots
 test/__snapshots__/  <name>.<mode>.txt: colour written as {g}✓{/}, like the artboard scripts
@@ -63,6 +64,6 @@ Each PNG shows its artboard's first state. The source's `Component` script lists
 | koopla test              | `design/artboards/cli/test.png`            | `design/source/CliTest.dc.html`  |
 | koopla dev (P4)          | `design/artboards/cli/dev.png`             | `design/source/CliDev.dc.html`   |
 
-`koopla init`'s states beyond its board (later runs, the plan, `--dry-run`, errors, warnings and the AGENTS.md block) are in [`design/specs/cli-init.md`](../design/specs/cli-init.md). `koopla pair`'s (each place a hub is found, a broken rule, re-pairing, warnings and errors) are in [`design/specs/cli-pair.md`](../design/specs/cli-pair.md). `koopla rules apply`'s and `rules rollback`'s (how each change is worded, check failures with file and line, conflicts, the rollback session and errors) are in [`design/specs/cli-rules.md`](../design/specs/cli-rules.md).
+`koopla init`'s states beyond its board (later runs, the plan, `--dry-run`, errors, warnings and the AGENTS.md block) are in [`design/specs/cli-init.md`](../design/specs/cli-init.md). `koopla pair`'s (each place a hub is found, a broken rule, re-pairing, warnings and errors) are in [`design/specs/cli-pair.md`](../design/specs/cli-pair.md). `koopla rules apply`'s and `rules rollback`'s (how each change is worded, check failures with file and line, conflicts, the rollback session and errors) are in [`design/specs/cli-rules.md`](../design/specs/cli-rules.md). `koopla audit verify` has no board: its copy (intact, empty, `E-AUDIT-CHAIN-BROKEN`) is §9 of [`design/specs/dashboard-audit.md`](../design/specs/dashboard-audit.md).
 
 Known gaps between these artboards and the spec are listed under "Known issues in the canvas" in [`design/README.md`](../design/README.md).

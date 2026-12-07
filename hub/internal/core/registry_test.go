@@ -326,7 +326,7 @@ func newRegistryWithFeed(t *testing.T) (*core.Registry, *clock, *core.Feed) {
 	})
 	c := &clock{now: t0}
 	feed := core.NewFeed()
-	return core.NewRegistry(store, feed, c.Now, func() {}), c, feed
+	return core.NewRegistry(store, feed, c.Now, &counterRandom{}, func() {}), c, feed
 }
 
 // manifest returns a version of the invoicer app's manifest with the given
@@ -381,7 +381,7 @@ func TestRegistryAuthorises(t *testing.T) {
 	mustPublish(t, reg, manifest("1.0.0", "create_invoice"))
 
 	app := func(id domain.AppID, scopes ...domain.Scope) domain.Principal {
-		return domain.Principal{Kind: domain.PrincipalApp, App: id, Scopes: scopes, Token: "tok_1"}
+		return domain.Principal{Kind: domain.PrincipalApp, App: id, Scopes: scopes, Token: "tok_0000000000000001"}
 	}
 	all := []domain.Scope{domain.ScopeContractsPublish, domain.ScopeActionsServe, domain.ScopeEventsPublish}
 	invoicer := app("invoicer", all...)
@@ -442,7 +442,8 @@ func TestRegistryAuthorises(t *testing.T) {
 }
 
 // TestPublishPublishesApps checks that a publish tells the feed about apps
-// only when the app list changes, after it commits (ADR-0008 §3).
+// only when the app list changes, and about the audit log only when it
+// stores a new version, after it commits (ADR-0008 §3, ADR-0019 §2).
 func TestPublishPublishesApps(t *testing.T) {
 	t.Parallel()
 	reg, clock, feed := newRegistryWithFeed(t)
@@ -454,11 +455,11 @@ func TestPublishPublishesApps(t *testing.T) {
 		do   func() error
 		want []core.Topic
 	}{
-		{name: "a new app", do: publish(reg, manifest("1.2.0", "create_invoice")), want: []core.Topic{core.TopicApps}},
+		{name: "a new app", do: publish(reg, manifest("1.2.0", "create_invoice")), want: []core.Topic{core.TopicApps, core.TopicAudit}},
 		{name: "an identical republish", do: publish(reg, manifest("1.2.0", "create_invoice"))},
 		{name: "a heartbeat", do: func() error { return reg.Heartbeat(ctx, operator, "invoicer") }},
 		{name: "a refused version", do: publish(reg, manifest("1.2.0", "create_invoice", "void_invoice"))},
-		{name: "a new version", do: publish(reg, manifest("1.3.0", "create_invoice")), want: []core.Topic{core.TopicApps}},
+		{name: "a new version", do: publish(reg, manifest("1.3.0", "create_invoice")), want: []core.Topic{core.TopicApps, core.TopicAudit}},
 		{name: "a rollback to a stored version", do: publish(reg, manifest("1.2.0", "create_invoice")), want: []core.Topic{core.TopicApps}},
 	}
 	for _, step := range steps {
@@ -488,7 +489,7 @@ func TestRegistryWakesOnReconnect(t *testing.T) {
 	h := newCallsHub(t)
 	invoicer := h.pairInvoicer(t).Principal()
 	var wakes atomic.Int64
-	reg := core.NewRegistry(h.store, core.NewFeed(), h.clock.Now, func() { wakes.Add(1) })
+	reg := core.NewRegistry(h.store, core.NewFeed(), h.clock.Now, &counterRandom{}, func() { wakes.Add(1) })
 	h.caller.reply(0, func(domain.CallRequest) (domain.Answer, error) {
 		return domain.Answer{}, &domain.UnreachableError{}
 	})

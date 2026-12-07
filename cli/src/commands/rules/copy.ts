@@ -10,7 +10,6 @@ import {
   type Text,
   type Warning,
 } from "../../kit/index.js";
-import { hostOf } from "../../hub/index.js";
 import type { Change } from "../../rules/index.js";
 
 /** A missing retry.attempts is its default (spec README §9). */
@@ -186,17 +185,6 @@ export function uncommittedWarning(folder: string, argument: string): Warning {
     message: [t.subject(folder), " has changes that aren't committed"],
     fix: "Commit them first, so the hub runs what's in git. Fine for a local hub.",
     details: { folder: argument },
-  };
-}
-
-/** W-PLAIN-HTTP for the operator token (§3.2). */
-export function plainHttpWarning(hub: string): Warning {
-  return {
-    code: "W-PLAIN-HTTP",
-    message: "The operator token will cross the network unencrypted",
-    context: [`plain HTTP to ${hostOf(hub)}`],
-    fix: "Fine on a network you trust. Otherwise serve the hub over HTTPS first.",
-    details: { hub },
   };
 }
 

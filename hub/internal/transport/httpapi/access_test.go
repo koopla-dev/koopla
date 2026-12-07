@@ -398,7 +398,7 @@ func TestSecretsNeverLogged(t *testing.T) {
 	var logs bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e := &env{handler: httpapi.New(httpapi.Config{
-		Registry: core.NewRegistry(store, feed, c.Now, func() {}),
+		Registry: core.NewRegistry(store, feed, c.Now, streamRandom(1), func() {}),
 		Access:   access,
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, c.Now, log),

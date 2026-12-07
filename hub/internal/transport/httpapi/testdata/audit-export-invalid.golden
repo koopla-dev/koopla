@@ -1,0 +1,17 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/query-invalid",
+  "title": "The query is invalid",
+  "status": 400,
+  "detail": "The query has 1 problem. Each parameter is given once, with a value hub-api.schema.json allows.",
+  "code": "query_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/limit",
+      "message": "The export takes no limit."
+    }
+  ]
+}

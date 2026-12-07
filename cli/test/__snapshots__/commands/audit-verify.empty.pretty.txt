@@ -1,0 +1,4 @@
+
+{g}✓{/} Nothing to verify  {d}hub.local has no audit entries yet{/}
+
+[exit 0]

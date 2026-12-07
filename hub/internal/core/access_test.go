@@ -99,7 +99,7 @@ func TestAccessPublishesTopics(t *testing.T) {
 	}
 
 	code := h.code(t)
-	topics(t, "creating a code", core.TopicPairingCodes)
+	topics(t, "creating a code", core.TopicAudit, core.TopicPairingCodes)
 
 	if _, err := h.access.Pair(ctx, "KPL-NOT-ACO", manifest("1.0.0")); err == nil {
 		t.Fatal("Pair with an unknown code succeeded")
@@ -110,7 +110,7 @@ func TestAccessPublishesTopics(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Pair: %v", err)
 	}
-	topics(t, "a pairing", core.TopicApps, core.TopicPairingCodes, core.TopicTokens)
+	topics(t, "a pairing", core.TopicApps, core.TopicAudit, core.TopicPairingCodes, core.TopicTokens)
 
 	// The first use writes lastUsedAt, which the token list shows. Uses within
 	// a minute write nothing, so they publish nothing.
@@ -133,7 +133,7 @@ func TestAccessPublishesTopics(t *testing.T) {
 	if err := h.access.RevokeToken(ctx, h.operator, paired.Token.ID); err != nil {
 		t.Fatal(err)
 	}
-	topics(t, "revoking", core.TopicTokens)
+	topics(t, "revoking", core.TopicAudit, core.TopicTokens)
 	if err := h.access.RevokeToken(ctx, h.operator, paired.Token.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -643,7 +643,7 @@ func newHub(t *testing.T) *hub {
 	c := &clock{now: t0}
 	feed := core.NewFeed()
 	h := &hub{
-		registry: core.NewRegistry(store, feed, c.Now, func() {}),
+		registry: core.NewRegistry(store, feed, c.Now, streamRandom(1), func() {}),
 		access:   core.NewAccess(store, feed, c.Now, &counterRandom{}),
 		feed:     feed,
 		clock:    c,
@@ -675,6 +675,12 @@ func (h *hub) code(t *testing.T) string {
 type counterRandom struct {
 	mu sync.Mutex
 	n  uint64
+}
+
+// streamRandom is a counterRandom whose counter starts at stream × 2³², so
+// use cases that share a store each draw their own audit entry ids.
+func streamRandom(stream uint64) *counterRandom {
+	return &counterRandom{n: stream << 32}
 }
 
 func (r *counterRandom) Read(p []byte) (int, error) {

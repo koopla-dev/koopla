@@ -70,6 +70,10 @@ hub/
     │                        dashboard (ADR-0005)
     ├── transport/jsonrpc/   JSON-RPC 2.0 calls to apps: the outbound dispatcher that implements
     │                        core's port (ADR-0009)
+    ├── transport/egress/    the outbound HTTP client and the URLs the hub may reach, shared by
+    │                        jsonrpc and webhook. Implements no port (ADR-0019 §8)
+    ├── transport/webhook/   posts audit entries to the operator's webhook: core's AuditSender
+    │                        (ADR-0019 §8)
     ├── dashboard/           serves the embedded dashboard build (§6)
     └── conformance/         tests only: runs the hub against spec/fixtures
 ```
@@ -87,6 +91,7 @@ A directory is created when its first code lands. P0 creates only `cmd/koopla-hu
 | `hub/internal/domain`                 | stdlib (excluding `net/...`, `database/...`, `os/exec`), `spec`. A third-party library needs an ADR. |
 | `hub/internal/core`                   | `domain`, stdlib (excluding `net/http`, `database/sql`)                                              |
 | `store/*`, `transport/*`, `dashboard` | `core`, `domain`, `spec` and the libraries for their own technology. Never each other.               |
+| `transport/egress`                    | `domain` only, and no other transport. `jsonrpc` and `webhook`, which reach out, may import it.      |
 | `hub/cmd/*`                           | anything                                                                                             |
 
 Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for diffs. There is no assertion framework. Tests run with `go test -race -shuffle=on`. The `domain`, `core` and `transport` rules skip `_test.go` files, so tests there can use go-cmp, and the `core` and `transport` tests can run on the SQLite store ([ADR-0005 §9](0005-hub-core-storage-and-registry-api.md#9-tests)).

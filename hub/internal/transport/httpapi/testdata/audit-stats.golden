@@ -1,0 +1,12 @@
+200 OK
+Content-Type: application/json
+
+{
+  "since": "2026-12-06T14:22:00.000Z",
+  "total": 10,
+  "byActor": {
+    "operator": 7,
+    "app": 2,
+    "hub": 1
+  }
+}

@@ -2,7 +2,7 @@
 Content-Type: application/json
 
 {
-  "id": "pc_35be322d094f9d15",
+  "id": "pc_f0a0278e4372459c",
   "scopes": [
     "actions:serve",
     "contracts:publish",

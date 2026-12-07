@@ -267,7 +267,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid and query_invalid. Each code is in README §9's table or ADR-0004 §1.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, query_invalid and webhook_invalid. Each code is in README §9's table or ADR-0004 §1.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -1638,6 +1638,466 @@
         }
       }
     },
+    "AuditActor": {
+      "description": "Who made a change: the operator (the Audit page's People), an app, or the hub itself.",
+      "enum": ["operator", "app", "hub"]
+    },
+    "AuditHash": {
+      "description": "A lowercase hex SHA-256 (README §8, the audit log).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "AuditEntry": {
+      "description": "One entry of the audit log (README §8). Every member but kind is what the hash covers, as stored. Entries never change.",
+      "type": "object",
+      "required": [
+        "seq",
+        "id",
+        "at",
+        "actor",
+        "token",
+        "app",
+        "apps",
+        "action",
+        "kind",
+        "detail",
+        "prev",
+        "hash"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "description": "Its place in the chain: 1, 2, 3 and so on, with no gaps.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "id": {
+          "description": "aud_ and a ULID.",
+          "type": "string",
+          "pattern": "^aud_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "at": {
+          "description": "When the change was made.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "actor": {
+          "$ref": "#/$defs/AuditActor"
+        },
+        "token": {
+          "description": "The id of the credential the actor used; null for the hub.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Token/properties/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "app": {
+          "description": "The acting app, for an app actor; null otherwise.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AuditQuery/properties/app"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "apps": {
+          "description": "Every app the change involves, the acting app included, sorted and without repeats.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/AuditQuery/properties/app"
+          }
+        },
+        "action": {
+          "description": "What happened, as <kind>.<verb>, such as rule.applied.",
+          "type": "string",
+          "pattern": "^[a-z][a-z_]*\\.[a-z][a-z_]*$"
+        },
+        "kind": {
+          "description": "The kind of change: the action's first segment, such as rule.",
+          "type": "string",
+          "pattern": "^[a-z][a-z_]*$"
+        },
+        "detail": {
+          "description": "An object shaped by the action. null when the stored text is no longer a JSON object, which koopla audit verify reports.",
+          "oneOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prev": {
+          "description": "The hash of entry seq − 1, or 64 zeros for entry 1.",
+          "$ref": "#/$defs/AuditHash"
+        },
+        "hash": {
+          "$ref": "#/$defs/AuditHash"
+        }
+      }
+    },
+    "AuditPage": {
+      "description": "GET /api/v1/audit: entries newest first. A page can be shorter than limit and still have a next.",
+      "type": "object",
+      "required": ["entries", "next"],
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AuditEntry"
+          }
+        },
+        "next": {
+          "description": "The before of the next page, or null when nothing older matches.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AuditQuery": {
+      "description": "The query of GET /api/v1/audit and GET /api/v1/audit/export, as a JSON object with one member per parameter. Filters combine with AND. The export takes no before or limit.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "description": "Entries whose actor is one of these, separated by commas.",
+          "type": "string",
+          "pattern": "^(operator|app|hub)(,(operator|app|hub))*$"
+        },
+        "kind": {
+          "description": "Entries whose kind is one of these, separated by commas.",
+          "type": "string",
+          "pattern": "^[a-z][a-z_]*(,[a-z][a-z_]*)*$"
+        },
+        "app": {
+          "description": "Entries whose apps include this app.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "q": {
+          "description": "Entries whose action, one of whose apps, or whose detail text contains q in lower case, or whose id or token is q.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "before": {
+          "description": "Only entries with a lower seq. Left out, the list starts at the newest.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "description": "The most entries in the page.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 50
+        }
+      }
+    },
+    "AuditStatsQuery": {
+      "description": "The query of GET /api/v1/audit/stats, as a JSON object.",
+      "type": "object",
+      "required": ["since"],
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "description": "Count entries made at or after this time: the client's start of the week.",
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "AuditStats": {
+      "description": "GET /api/v1/audit/stats: how many entries were made since a time, in all and by actor.",
+      "type": "object",
+      "required": ["since", "total", "byActor"],
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byActor": {
+          "type": "object",
+          "required": ["operator", "app", "hub"],
+          "additionalProperties": false,
+          "properties": {
+            "operator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "app": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "hub": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "AuditHead": {
+      "description": "The newest entry of the log.",
+      "type": "object",
+      "required": ["seq", "id", "at", "hash"],
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "$ref": "#/$defs/AuditEntry/properties/seq"
+        },
+        "id": {
+          "$ref": "#/$defs/AuditEntry/properties/id"
+        },
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "hash": {
+          "$ref": "#/$defs/AuditHash"
+        }
+      }
+    },
+    "AuditBreak": {
+      "description": "One place the chain is broken. entry_changed: the entry no longer hashes to its hash. link_broken: its prev isn't the previous entry's hash, so the previous entry was rewritten, hash included. entries_missing: entries from–to before it are gone.",
+      "type": "object",
+      "required": ["problem", "seq", "id", "at", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "problem": {
+          "enum": ["entry_changed", "link_broken", "entries_missing"]
+        },
+        "seq": {
+          "$ref": "#/$defs/AuditEntry/properties/seq"
+        },
+        "id": {
+          "description": "The entry's id as stored.",
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "action": {
+          "description": "The entry's action as stored.",
+          "type": "string"
+        },
+        "missing": {
+          "description": "For entries_missing: the first and last missing seq.",
+          "type": "object",
+          "required": ["from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "AuditVerification": {
+      "description": "GET /api/v1/audit/verify: the whole chain checked, oldest first. An empty log is intact, with head null.",
+      "type": "object",
+      "required": ["intact", "entries", "head", "breaks", "more"],
+      "additionalProperties": false,
+      "properties": {
+        "intact": {
+          "type": "boolean"
+        },
+        "entries": {
+          "description": "How many entries were checked.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "head": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AuditHead"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "breaks": {
+          "description": "The first 100 breaks, oldest first.",
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/AuditBreak"
+          }
+        },
+        "more": {
+          "description": "How many breaks there are after the ones listed.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "AuditWebhookURL": {
+      "description": "An absolute http or https URL. Whether the hub may call it is decided when it sends.",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://[^/?#\\s]+([/?#]\\S*)?$",
+      "maxLength": 2048
+    },
+    "AuditWebhookRequest": {
+      "description": "The request of PUT /api/v1/audit/webhook.",
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "$ref": "#/$defs/AuditWebhookURL"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": ["url"]
+      }
+    },
+    "AuditWebhook": {
+      "description": "GET and PUT /api/v1/audit/webhook: where the hub streams new entries, and how far it got. off: not enabled. live: the last attempt worked, or none failed. failing: entry sentSeq + 1 can't be delivered yet; the hub retries it until it can.",
+      "type": "object",
+      "required": [
+        "url",
+        "enabled",
+        "state",
+        "sentSeq",
+        "behind",
+        "lastSentAt",
+        "failingSince",
+        "lastError"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "description": "null when never set.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AuditWebhookURL"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "state": {
+          "enum": ["off", "live", "failing"]
+        },
+        "sentSeq": {
+          "description": "The newest entry the receiver took, or the head when it was enabled.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "behind": {
+          "description": "The head's seq minus sentSeq; 0 while off.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastSentAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failingSince": {
+          "description": "When entry sentSeq + 1 first failed; null unless failing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastError": {
+          "description": "Why entry sentSeq + 1 failed; null unless failing. url_not_allowed: the hub may not call the address (README §7). httpStatus is set for http_status.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["code"],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": [
+                    "unreachable",
+                    "timeout",
+                    "http_status",
+                    "url_not_allowed"
+                  ]
+                },
+                "httpStatus": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 599
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AuditWebhookMessage": {
+      "description": "The body the hub POSTs to the audit webhook for each entry, in order, signed as calls are with the endpoint id koopla:audit (README §8). webhook-id is the entry's id.",
+      "type": "object",
+      "required": ["type", "timestamp", "data"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "audit.entry"
+        },
+        "timestamp": {
+          "description": "The entry's at.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "data": {
+          "$ref": "#/$defs/AuditEntry"
+        }
+      }
+    },
     "Topic": {
       "description": "A collection whose list endpoint changed. It is the first segment of the matching client query keys. Clients ignore topics they don't know.",
       "enum": [
@@ -1646,7 +2106,8 @@
         "tokens",
         "pairing-codes",
         "traffic",
-        "event-stats"
+        "event-stats",
+        "audit"
       ]
     },
     "HubMessage": {

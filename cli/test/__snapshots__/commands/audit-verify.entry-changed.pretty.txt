@@ -1,0 +1,17 @@
+
+  {r}✕{/} {w}The audit log on hub.local is broken in 1 place{/}
+    {d}1204 entries checked. Something changed the hub's database outside the hub.{/}
+
+    {w}Entry #42{/}  aud_01KBXC3M8N9P0Q1R2S3T4V5W6X
+    {d}·{/} changed after it was written
+    {d}·{/} {d}2026-12-07 10:12:03 · rule.applied{/}
+
+    {w}Try{/}
+    {d}·{/} see the first one:
+      {b}http://localhost:7400/audit?q=aud_01KBXC3M8N9P0Q1R2S3T4V5W6X{/}
+    {d}·{/} compare with a copy kept outside the hub: your webhook's log, or a CSV
+      export
+
+  {d}E-AUDIT-CHAIN-BROKEN · koopla.dev/docs/errors/audit-chain-broken{/}
+
+[exit 1]

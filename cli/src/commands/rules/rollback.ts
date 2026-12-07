@@ -25,9 +25,9 @@ import {
   rulesJson,
   showApplied,
   showPlan,
-  warnPlainHttp,
   wordPlan,
 } from "./session.js";
+import { warnPlainHttp } from "../../operator.js";
 
 /** The folder a rollback's tries name: it has no folder argument (§9). */
 const FOLDER = "rules/";
