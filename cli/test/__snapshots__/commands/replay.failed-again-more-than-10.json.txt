@@ -1,0 +1,495 @@
+{
+  "ok": false,
+  "hub": "http://localhost:7400",
+  "against": "original",
+  "select": {
+    "app": "budget"
+  },
+  "replay": "rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S",
+  "replayed": 24,
+  "calls": [
+    {
+      "call": "call_4f2a91c07d3e0001",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0001",
+      "received_at": "2026-12-07T09:10:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0002",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0002",
+      "received_at": "2026-12-07T09:20:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0003",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0003",
+      "received_at": "2026-12-07T09:30:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0004",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0004",
+      "received_at": "2026-12-07T09:40:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0005",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0005",
+      "received_at": "2026-12-07T09:50:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0006",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0006",
+      "received_at": "2026-12-07T10:00:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0007",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0007",
+      "received_at": "2026-12-07T10:10:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0008",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0008",
+      "received_at": "2026-12-07T10:20:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0009",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0009",
+      "received_at": "2026-12-07T10:30:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e000a",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000A",
+      "received_at": "2026-12-07T10:40:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e000b",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000B",
+      "received_at": "2026-12-07T10:50:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e000c",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000C",
+      "received_at": "2026-12-07T11:00:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e000d",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000D",
+      "received_at": "2026-12-07T11:10:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e000e",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000E",
+      "received_at": "2026-12-07T11:20:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e000f",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000F",
+      "received_at": "2026-12-07T11:30:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0010",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000G",
+      "received_at": "2026-12-07T11:40:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0011",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000H",
+      "received_at": "2026-12-07T11:50:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0012",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000J",
+      "received_at": "2026-12-07T12:00:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0013",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000K",
+      "received_at": "2026-12-07T12:10:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0014",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000M",
+      "received_at": "2026-12-07T12:20:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0015",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000N",
+      "received_at": "2026-12-07T12:30:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0016",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000P",
+      "received_at": "2026-12-07T12:40:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0017",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000Q",
+      "received_at": "2026-12-07T12:50:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    },
+    {
+      "call": "call_4f2a91c07d3e0018",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000R",
+      "received_at": "2026-12-07T13:00:00.000Z",
+      "rule": "invoice-to-budget",
+      "app": "budget",
+      "action": "add_row",
+      "rule_set": {
+        "from": 8,
+        "to": 8
+      },
+      "reason": "not_retryable",
+      "attempts": 1,
+      "skip": null
+    }
+  ],
+  "missing": [],
+  "progress": {
+    "pending": 0,
+    "sending": 0,
+    "delivered": 0,
+    "failed": 24,
+    "untracked": 0
+  },
+  "failures": [
+    {
+      "call": "call_4f2a91c07d3e0001",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0001",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "outcome_unknown",
+      "outcome": "output_invalid",
+      "message": "outcome unknown, not retried, the action isn't idempotent"
+    },
+    {
+      "call": "call_4f2a91c07d3e0002",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0002",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "not_retryable",
+      "outcome": "output_invalid",
+      "message": "output breaks contract v3.1.0"
+    },
+    {
+      "call": "call_4f2a91c07d3e0003",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0003",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "not_retryable",
+      "outcome": "output_invalid",
+      "message": "output breaks contract v3.1.0"
+    },
+    {
+      "call": "call_4f2a91c07d3e0004",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0004",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "outcome_unknown",
+      "outcome": "output_invalid",
+      "message": "outcome unknown, not retried, the action isn't idempotent"
+    },
+    {
+      "call": "call_4f2a91c07d3e0005",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0005",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "not_retryable",
+      "outcome": "output_invalid",
+      "message": "output breaks contract v3.1.0"
+    },
+    {
+      "call": "call_4f2a91c07d3e0006",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0006",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "not_retryable",
+      "outcome": "output_invalid",
+      "message": "output breaks contract v3.1.0"
+    },
+    {
+      "call": "call_4f2a91c07d3e0007",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0007",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "outcome_unknown",
+      "outcome": "output_invalid",
+      "message": "outcome unknown, not retried, the action isn't idempotent"
+    },
+    {
+      "call": "call_4f2a91c07d3e0008",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0008",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "not_retryable",
+      "outcome": "output_invalid",
+      "message": "output breaks contract v3.1.0"
+    },
+    {
+      "call": "call_4f2a91c07d3e0009",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q0009",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "not_retryable",
+      "outcome": "output_invalid",
+      "message": "output breaks contract v3.1.0"
+    },
+    {
+      "call": "call_4f2a91c07d3e000a",
+      "event": "evt_01KC2D4F6H8J0K2M4N6P8Q000A",
+      "app": "budget",
+      "action": "add_row",
+      "reason": "outcome_unknown",
+      "outcome": "output_invalid",
+      "message": "outcome unknown, not retried, the action isn't idempotent"
+    }
+  ],
+  "error": {
+    "code": "E-REPLAY-FAILED",
+    "message": "24 replayed calls failed again",
+    "why": "The cause may not be fixed yet. Each call is kept, with every attempt.",
+    "try": [
+      {
+        "label": "see why",
+        "command": "http://localhost:7400/events?app=budget&status=failed"
+      },
+      {
+        "label": "fix the cause, then",
+        "command": "koopla replay --app budget"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/replay-failed",
+    "failed": 24
+  },
+  "warnings": [],
+  "next": [
+    "koopla replay --app budget"
+  ]
+}
+
+[exit 1]

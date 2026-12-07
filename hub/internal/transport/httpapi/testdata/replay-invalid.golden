@@ -1,0 +1,27 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/replay-invalid",
+  "title": "The replay request is invalid",
+  "status": 422,
+  "detail": "The request has 3 problems. It takes a select and against: original or current. Nothing was replayed.",
+  "code": "replay_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/against",
+      "message": "value must be one of 'original', 'current'"
+    },
+    {
+      "code": "schema",
+      "at": "/select/extra",
+      "message": "\"extra\" is not allowed"
+    },
+    {
+      "code": "schema",
+      "at": "/select/ids/0",
+      "message": "'invoice-123' does not match pattern '^(evt_[0-9A-HJKMNP-TV-Z]{26}|call_[0-9a-f]{16}([0-9a-f]{16})?)$'"
+    }
+  ]
+}

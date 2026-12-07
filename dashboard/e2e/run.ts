@@ -34,7 +34,12 @@ import {
   type Page,
   type Route,
 } from "playwright-core";
-import { FakeHub } from "./fake-hub.ts";
+import type {
+  DeliveryDetail,
+  DeliverySummary,
+  RuleSet,
+} from "@koopla/spec/types";
+import { FakeHub, noReplays } from "./fake-hub.ts";
 import {
   boardEvents,
   brokenContract,
@@ -51,10 +56,12 @@ import {
 } from "./fixtures.ts";
 import { LIMITS, smoothness, verdict } from "./smoothness.ts";
 import {
+  auditReplays,
   boardAudit,
   emptyAudit,
   LONG_AUDIT_APP,
   longAudit,
+  replayAudit,
   WEBHOOK_OFF,
   webhooks,
   type AuditFixture,
@@ -1238,6 +1245,9 @@ async function eventsPages(browser: Browser): Promise<number> {
         note(`  URL ${page.url().replace(fake.base, "")}`);
       }
 
+      bad += await replayShots(page, context, fake, board, now, theme);
+      reset();
+
       note("\n### Overview panels");
       await at("/", "overview-event-stream-all", true);
       await sideBySide(
@@ -1352,6 +1362,426 @@ async function eventsPages(browser: Browser): Promise<number> {
   return bad;
 }
 
+/** A detail's delivery without its bodies: the list's row of it. */
+function summaryOf(d: DeliveryDetail): DeliverySummary {
+  const s: Partial<DeliveryDetail> = { ...d };
+  delete s.input;
+  delete s.problems;
+  delete s.calls;
+  return s as DeliverySummary;
+}
+
+/** A delivery whose rule's map failed: nothing was sent. */
+function mapFailed(d: DeliveryDetail): DeliveryDetail {
+  const out: DeliveryDetail = {
+    ...d,
+    reason: "mapping_error",
+    attempts: 0,
+    last: null,
+    calls: [],
+    problems: [
+      { code: "type", at: "/map/amount", message: "amount must be a number" },
+    ],
+  };
+  delete out.input;
+  return out;
+}
+
+/** A rule id of 63 characters (spec §12.9). */
+const LONG_RULE = `invoice-to-budget-for-the-quarterly-planning-offsite-${"x".repeat(10)}`;
+
+/**
+ * Replay on the Events page and the Overview's Event stream, on the fake
+ * hub (BORG-405 spec §12.11): every state beside events.png and
+ * overview.png, axe on each, and the keyboard log in the dark theme.
+ */
+async function replayShots(
+  page: Page,
+  context: BrowserContext,
+  fake: FakeHub,
+  board: ReturnType<typeof boardEvents>,
+  now: number,
+  theme: (typeof themes)[number],
+): Promise<number> {
+  let bad = 0;
+  const failedId = board.ids.failed;
+  const first = board.events.find((e) => e.id === failedId)?.deliveries[0];
+  if (first === undefined) throw new Error("the board has no failed call");
+  const { call, rule } = first;
+  const active = eightApps(now).rules;
+  /** Revision 3, with the failed call's rule as it was before its fix. */
+  const before: RuleSet = {
+    ...active,
+    revision: 3,
+    rules: active.rules.map((r) =>
+      r.rule === rule ? { ...r, digest: `sha256:${"0".repeat(64)}` } : r,
+    ),
+  };
+  /** The board again, with the failed call edited. */
+  const fresh = (edit?: (d: DeliveryDetail) => DeliveryDetail) => {
+    fake.apps = eightApps(now);
+    fake.replay = noReplays();
+    fake.answers = { list: "fixture", detail: "fixture", stats: "fixture" };
+    const events = structuredClone(board);
+    const detail = events.details[failedId];
+    if (edit && detail) {
+      const deliveries = detail.deliveries.map((d) =>
+        d.call === call ? edit(d) : d,
+      );
+      events.details[failedId] = { ...detail, deliveries };
+      events.events = events.events.map((e) =>
+        e.id === failedId ? { ...e, deliveries: deliveries.map(summaryOf) } : e,
+      );
+    }
+    fake.events = events;
+  };
+  const detailPath = `/events?event=${failedId}`;
+  const name = (n: string) => `events-replay-${n}-${theme}`;
+  const snap = async (n: string) => {
+    await page.waitForTimeout(300);
+    await shot(page, name(n));
+    bad += await axe(page, `replay ${n} ${theme}`);
+  };
+  const open = async (path = detailPath) => {
+    await visit(page, `${fake.base}${path}`);
+  };
+  const button = (n: string | RegExp) =>
+    page.getByRole("button", { name: n, exact: typeof n === "string" });
+  const said = async () =>
+    (await page.locator('[role="status"].sr-only').allTextContents())
+      .filter((t) => t !== "")
+      .join(" | ");
+
+  note("\n### Replay in the detail (§12.3, §12.4)");
+  fresh();
+  await open();
+  await button("Replay now").waitFor();
+  await snap("board");
+  fresh();
+  fake.replay.revisions[3] = before;
+  await open();
+  await page.getByRole("radio", { name: "As it ran" }).waitFor();
+  await snap("run-with-as-it-ran");
+  await page.getByText("Current rule", { exact: true }).click();
+  await snap("run-with-current");
+
+  fresh(mapFailed);
+  await open();
+  await page.getByText(/hasn't changed since, so a replay/).waitFor();
+  await snap("map-unchanged");
+  fresh(mapFailed);
+  fake.apps = {
+    ...fake.apps,
+    rules: { ...active, rules: active.rules.filter((r) => r.rule !== rule) },
+  };
+  await open();
+  await page.getByText(/isn't active any more, so there's nothing/).waitFor();
+  await snap("map-inactive");
+  fresh(mapFailed);
+  fake.replay.revisions[3] = before;
+  await open();
+  await button("Replay with the current rule").waitFor();
+  await snap("map-changed");
+
+  fresh();
+  fake.replay.start = "loading";
+  await open();
+  await button("Replay now").click();
+  await page.getByText("Replaying…").first().waitFor();
+  await snap("sending");
+
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  note(`  after Replay now, the announcer says "${await said()}"`);
+  await snap("started");
+
+  for (const code of [
+    "no_input",
+    "rule_not_active",
+    "rule_not_matching",
+    "map_failed",
+    "changed",
+  ] as const) {
+    fresh();
+    fake.replay.skips[call] = {
+      code,
+      ...(code === "map_failed" && {
+        problems: [
+          {
+            code: "type",
+            at: "/map/total",
+            message: "total must be a number",
+          },
+        ],
+      }),
+    };
+    await open();
+    await button("Replay now").click();
+    await page
+      .getByText(/wasn't replayed:/)
+      .first()
+      .waitFor();
+    await snap(`skip-${code}`);
+  }
+
+  fresh();
+  fake.replay.start = {
+    status: 409,
+    code: "nothing_to_replay",
+    title: "Nothing to replay.",
+  };
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Nothing to replay: its calls were/).waitFor();
+  await snap("nothing");
+  fresh();
+  fake.replay.start = {
+    status: 409,
+    code: "rules_changed",
+    title: "The rules changed.",
+  };
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^The rules changed while this started/).waitFor();
+  await snap("rules-changed");
+  fresh();
+  fake.replay.start = {
+    status: 503,
+    code: "unavailable",
+    title: "The store is not answering.",
+  };
+  await open();
+  await button("Replay now").click();
+  await page.getByText("Couldn't start the replay.").waitFor();
+  await snap("error");
+
+  note("\n### The timeline after a replay (§12.4)");
+  fresh();
+  fake.apps = {
+    ...fake.apps,
+    apps: fake.apps.apps.map((a) =>
+      a.app === "budget"
+        ? {
+            ...a,
+            presence: {
+              status: "offline" as const,
+              lastSeenAt: new Date(now - 4 * 60_000).toISOString(),
+            },
+          }
+        : a,
+    ),
+  };
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/queued · started by you/).waitFor();
+  await snap("queued");
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  await snap("replaying");
+  fake.settle(call, "retrying");
+  await page
+    .getByText(/retry 2 of 5/)
+    .first()
+    .waitFor();
+  await snap("retrying");
+  fake.settle(call, "delivered");
+  await page.getByText("Replayed by you", { exact: true }).waitFor();
+  await snap("delivered");
+  fresh();
+  await open();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  fake.settle(call, "failed");
+  await page.getByText("Replay failed", { exact: true }).waitFor();
+  note(`  after it failed again, the announcer says "${await said()}"`);
+  await snap("failed-again");
+
+  fresh();
+  fake.replay.revisions[3] = before;
+  await open();
+  await page.getByText("Current rule", { exact: true }).click();
+  await button("Replay now").click();
+  await page.getByText(/^Replay started by you at/).waitFor();
+  fake.settle(call, "delivered");
+  await page.getByText(/^Mapped again by revision/).waitFor();
+  await page.getByText(/^Mapped again by revision/).scrollIntoViewIfNeeded();
+  await snap("input-sent-current");
+  await page
+    .getByText(/^Replayed by you at .* · with the current rule$/)
+    .scrollIntoViewIfNeeded();
+  await snap("attempts-divider");
+
+  fresh((d) => ({ ...d, rule: LONG_RULE }));
+  fake.replay.skips[call] = { code: "rule_not_matching" };
+  await open();
+  await button("Replay now").click();
+  await page
+    .getByText(/wasn't replayed:/)
+    .first()
+    .waitFor();
+  await snap("long-rule");
+
+  note("\n### The batch (§12.6)");
+  fresh();
+  fake.replay.revisions[3] = before;
+  fake.replay.skips[call] = { code: "rule_not_active" };
+  await open("/events?status=failed");
+  await button("Replay failed calls…").waitFor();
+  await snap("bar");
+  await button("Replay failed calls…").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  await snap("dialog");
+  await dialog.getByText("Current rules", { exact: true }).click();
+  await page.waitForTimeout(300);
+  await snap("dialog-current");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  fake.replay.skips = {};
+  fake.replay.plan = {
+    status: 422,
+    code: "replay_too_large",
+    title: "Too many calls to replay.",
+  };
+  await button("Replay failed calls…").click();
+  await page.getByText(/^More than 1,000 failed calls match\./).waitFor();
+  await snap("too-large");
+  fresh();
+  await open("/events?status=failed");
+  await button("Replay failed calls…").click();
+  await page.getByRole("dialog").waitFor();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Replay \d+ calls?$/ })
+    .click();
+  await page.getByText(/^Replaying \d+ calls?/).waitFor();
+  await snap("progress-running");
+  const replayed = fake.events.events.flatMap((e) =>
+    e.deliveries.filter((d) => d.replay !== null).map((d) => d.call),
+  );
+  replayed.forEach((c, i) => {
+    fake.settle(c, i === 0 ? "failed" : "delivered");
+  });
+  await page
+    .getByText(/^Replayed \d+ calls?/)
+    .first()
+    .waitFor({ timeout: 10_000 });
+  note(`  after the batch settled, the announcer says "${await said()}"`);
+  await snap("progress-settled");
+
+  note("\n### The Overview's Event stream (§12.7)");
+  const stream = page.getByRole("region", { name: "Event stream" });
+  const replayLine = stream.getByRole("button", {
+    name: /^Replay invoicer\.invoice\.created to budget\.add_row$/,
+  });
+  const overview = async (n: string) => {
+    await page.waitForTimeout(300);
+    await shot(page, `overview-replay-${n}-${theme}`, "full");
+    bad += await axe(page, `overview replay ${n} ${theme}`);
+  };
+  fresh();
+  await open("/");
+  await replayLine.first().waitFor();
+  await overview("button");
+  await sideBySide(
+    context,
+    `overview-replay-vs-artboard-${theme}`,
+    [`Build, ${theme}`, join(out, `overview-replay-button-${theme}.png`)],
+    [
+      "Artboard (dark only)",
+      join(root, "design/artboards/dashboard/overview.png"),
+    ],
+  );
+  fake.replay.start = "loading";
+  await replayLine.first().click();
+  await stream.getByText("Replaying…").waitFor();
+  await overview("sending");
+  fresh();
+  fake.replay.start = {
+    status: 503,
+    code: "unavailable",
+    title: "The store is not answering.",
+  };
+  await open("/");
+  await replayLine.first().click();
+  await stream.getByRole("button", { name: /^Retry: Replay / }).waitFor();
+  note(`  after a failed Replay, the announcer says "${await said()}"`);
+  await overview("retry");
+  fresh();
+  await open("/");
+  await stream.getByRole("button", { name: "Problems" }).click();
+  await replayLine.first().waitFor();
+  await replayLine.first().click();
+  await page.waitForTimeout(300);
+  note(
+    `  after the line's Replay: focus ${await focused(page)}; the announcer says "${await said()}"`,
+  );
+  const target = fake.events.events
+    .flatMap((e) => e.deliveries)
+    .find((d) => d.replay !== null);
+  if (target) fake.settle(target.call, "delivered");
+  await stream.getByText("✓ replayed", { exact: true }).first().waitFor();
+  await overview("replayed-problems");
+
+  if (theme === "dark") {
+    note("\n### Keyboard: replay (§12.8)");
+    const step = async (what: string) => {
+      await page.waitForTimeout(300);
+      const words = await said();
+      note(
+        `  ${what} → focus ${await focused(page)}${words === "" ? "" : `; the announcer says "${words}"`}`,
+      );
+    };
+    fresh();
+    fake.replay.revisions[3] = before;
+    await open("/events");
+    const failedOption = page
+      .getByRole("listbox", { name: "Events" })
+      .getByRole("option", { name: /invoicer\.invoice\.created/ })
+      .first();
+    await failedOption.click();
+    await step("select the failed event");
+    await page.getByRole("radio", { name: "As it ran" }).focus();
+    await step("Run with");
+    await page.keyboard.press("ArrowRight");
+    await step("→");
+    await page.keyboard.press("Tab");
+    await step("Tab");
+    await page.keyboard.press("Enter");
+    await page.getByText(/^Replay started by you at/).waitFor();
+    await step("Enter");
+    fresh();
+    await open("/events");
+    await page
+      .getByRole("group", { name: "Status" })
+      .getByRole("button", { name: "Failed" })
+      .focus();
+    await step("the Failed chip");
+    await page.keyboard.press("Enter");
+    await step("Enter");
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      if ((await focused(page)).includes("Replay failed calls…")) break;
+    }
+    await step("Tab to the bar");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").waitFor();
+    await step("Enter");
+    await page.keyboard.press("Tab");
+    await step("Tab");
+    await page.keyboard.press("Tab");
+    await step("Tab");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    await step("Enter on Cancel");
+    note(`  requests: ${fake.replay.sent.join("; ")}`);
+  }
+  return bad;
+}
+
 /**
  * The Audit page on the fake hub (BORG-411 spec §13): the board beside
  * audit-log.png, each action with Details open, the filter row, every §8
@@ -1364,6 +1794,7 @@ async function auditPages(browser: Browser): Promise<number> {
   const board = boardAudit(now);
   const hooks = webhooks(now);
   const fake = new FakeHub(eightApps(now), noEvents(now));
+  fake.replay.replays = auditReplays(now);
   await fake.start();
   const serveAudit = (fixture: AuditFixture, webhook = WEBHOOK_OFF) => {
     // A copy, so a PUT in one step doesn't leak into the next.
@@ -1437,6 +1868,44 @@ async function auditPages(browser: Browser): Promise<number> {
         await check(`audit-entry-${String(e.seq)} ${e.action}`);
         await row.getByRole("button", { name: "Hide details" }).click();
       }
+
+      note("\n### replay.started and its result (§3.14)");
+      serveAudit(replayAudit(now));
+      await open("/audit", "replayed");
+      const replayRows = page
+        .getByRole("listitem")
+        .filter({ hasText: /Operator replayed/ });
+      const replayNames = [
+        "failed-again",
+        "delivered",
+        "three-actions-current-mixed",
+        "running",
+      ];
+      for (const [i, n] of replayNames.entries()) {
+        const row = replayRows.nth(i);
+        await row.getByRole("button", { name: "Details" }).click();
+        await row
+          .getByText(/delivered|failed again|running/)
+          .first()
+          .waitFor();
+        await shotOf(row, `audit-replay-${n}-${theme}`);
+        await check(`audit-replay-${n}`);
+        await row.getByRole("button", { name: "Hide details" }).click();
+      }
+      for (const [read, n, text] of [
+        ["loading", "loading", "checking…"],
+        ["error", "couldnt-load", "couldn't load"],
+      ] as const) {
+        fake.replay.read = read;
+        await open("/audit", "replayed");
+        const row = replayRows.first();
+        await row.getByRole("button", { name: "Details" }).click();
+        await row.getByText(text).waitFor({ timeout: 5_000 });
+        await shotOf(row, `audit-replay-${n}-${theme}`);
+        await check(`audit-replay-${n}`);
+      }
+      fake.replay.read = "fixture";
+      serveAudit(board);
 
       note("\n### Filters from the URL");
       await at(

@@ -45,6 +45,7 @@ export function delivery(
     state: "delivered",
     attempts: 1,
     maxAttempts: 5,
+    replay: null,
     last: {
       attempt: 1,
       outcome: "ok",

@@ -67,9 +67,10 @@ export function commandHelp(ui: Ui, command: Command): Result {
   const usage = [
     "koopla",
     ...command.path,
-    ...command.args.map((arg) =>
-      arg.required === true ? `<${arg.name}>` : `[${arg.name}]`,
-    ),
+    ...command.args.map((arg) => {
+      const name = arg.repeats === true ? `${arg.name}...` : arg.name;
+      return arg.required === true ? `<${name}>` : `[${name}]`;
+    }),
     ...(Object.keys(flags).length > 0 ? ["[flags]"] : []),
   ].join(" ");
   const docs = `https://koopla.dev/docs/cli/${command.path.join("-")}`;
@@ -113,6 +114,7 @@ export function commandHelp(ui: Ui, command: Command): Result {
       name: arg.name,
       help: arg.help,
       required: arg.required === true,
+      ...(arg.repeats === true ? { repeats: true } : {}),
     })),
     flags: Object.entries(flags).map(([flag, spec]) => ({
       flag: `--${flag}`,

@@ -37,6 +37,7 @@ Content-Type: application/json
       "attempts": 0,
       "maxAttempts": 5,
       "last": null,
+      "replay": null,
       "calls": []
     }
   ]

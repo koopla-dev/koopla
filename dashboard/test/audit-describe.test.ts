@@ -1,9 +1,11 @@
 // The Audit page's words (spec §3): each action's sentence and Details,
 // the shared lines, and what missing or broken data shows.
-import type { AuditEntry } from "@koopla/spec/types";
+import type { AuditEntry, Replay } from "@koopla/spec/types";
 import { describe as group, expect, it } from "vitest";
 import {
   describe,
+  failedLines,
+  replayResult,
   type DetailLine,
   type Part,
 } from "../src/pages/audit/describe.js";
@@ -35,6 +37,7 @@ const lines = (e: AuditEntry) =>
   describe(e).details.map((l: DetailLine) => {
     if (l.kind === "apps") return `apps ${l.apps.join("  ")}`;
     if (l.kind === "hash") return `hash ${l.hash.slice(0, 12)}…`;
+    if (l.kind === "replay") return `result (live ${l.replay})`;
     return `${l.key} ${text(l.parts)}${l.danger ? " (danger)" : ""}`;
   });
 
@@ -208,7 +211,7 @@ group("contract.published (§3.3)", () => {
   });
 });
 
-group("rule.paused (§3.11)", () => {
+group("rule.paused (§3.14)", () => {
   it("the hub pausing two rules, as on the board", () => {
     expect(sentence(rulePaused())).toBe(
       "Hub paused rules expenses-to-budget and invoice-to-budget automatically",
@@ -513,18 +516,201 @@ group("settings.changed (§3.8)", () => {
   });
 });
 
+group("replay.started (§3.14)", () => {
+  const started = (detail: Record<string, unknown> = {}) =>
+    entry(
+      15,
+      "replay.started",
+      {
+        replay: "rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S",
+        against: "original",
+        select: { app: "budget" },
+        count: 3,
+        skipped: 0,
+        actions: { "budget.add_row": 3 },
+        ...detail,
+      },
+      { apps: ["budget"] },
+    );
+
+  it("one action, as on the board", () => {
+    expect(sentence(started())).toBe(
+      "Operator replayed 3 failed calls to budget.add_row",
+    );
+    expect(describe(started()).tone).toBe("default");
+  });
+
+  it("one call", () => {
+    expect(
+      sentence(started({ count: 1, actions: { "budget.add_row": 1 } })),
+    ).toBe("Operator replayed a failed call to budget.add_row");
+  });
+
+  it("two actions, most calls first", () => {
+    expect(
+      sentence(
+        started({
+          count: 5,
+          actions: { "mailer.send_receipt": 2, "budget.add_row": 3 },
+        }),
+      ),
+    ).toBe(
+      "Operator replayed 5 failed calls to budget.add_row and mailer.send_receipt",
+    );
+  });
+
+  it("three or more, and with the current rules", () => {
+    expect(
+      sentence(
+        started({
+          count: 12,
+          against: "current",
+          actions: { "a.x": 4, "b.y": 4, "c.z": 4 },
+        }),
+      ),
+    ).toBe(
+      "Operator replayed 12 failed calls to 3 actions with the current rules",
+    );
+  });
+
+  it("Details: the live result, then actions, with, selected, skipped and replay", () => {
+    expect(
+      lines(
+        started({
+          skipped: 1,
+          actions: { "budget.add_row": 3, "mailer.send_receipt": 1 },
+          select: {
+            app: "budget",
+            rule: "invoice-to-budget",
+            q: "inv",
+            since: "2026-12-07T10:00:00.000Z",
+            ids: ["evt_1", "evt_2"],
+          },
+        }),
+      ).slice(0, 11),
+    ).toEqual([
+      "result (live rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S)",
+      "actions budget.add_row · 3 calls",
+      "actions mailer.send_receipt · 1 call",
+      "with the rules as they ran",
+      "selected app budget",
+      "selected rule invoice-to-budget",
+      "selected search inv",
+      expect.stringMatching(/^selected since Dec 7, \d\d:00$/),
+      "selected id evt_1",
+      "selected id evt_2",
+      "skipped 1 call",
+    ]);
+  });
+
+  it("an empty selection is every failed call", () => {
+    const l = lines(started({ select: {}, against: "current" }));
+    expect(l).toContain("with the current rules");
+    expect(l).toContain("selected every failed call");
+    expect(l).toContain("replay rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S");
+    expect(l.some((x) => x.startsWith("skipped"))).toBe(false);
+  });
+
+  it("drops what's missing", () => {
+    const e = entry(16, "replay.started", {});
+    expect(sentence(e)).toBe("Operator replayed failed calls");
+    expect(lines(e)[0]).toMatch(/^credential /);
+  });
+});
+
+group("a replay's result (§3.14)", () => {
+  const replay = (
+    progress: Partial<Replay["progress"]>,
+    failures: Replay["failures"] = [],
+  ): Replay => ({
+    id: "rpl_1",
+    at: "2026-12-07T10:00:00.000Z",
+    actor: "operator",
+    token: null,
+    against: "original",
+    select: {},
+    count: 3,
+    progress: {
+      pending: 0,
+      sending: 0,
+      delivered: 0,
+      failed: 0,
+      untracked: 0,
+      ...progress,
+    },
+    failures,
+  });
+  const failed = (
+    outcome: "output_invalid" | "timeout" | "unreachable",
+    event = "evt_1",
+  ): Replay["failures"][number] => ({
+    call: `call_${outcome}`,
+    event,
+    app: "budget",
+    action: "add_row",
+    reason: "not_retryable",
+    last: {
+      attempt: 2,
+      startedAt: "2026-12-07T10:00:01.000Z",
+      durationMs: 40,
+      outcome,
+    },
+  });
+
+  it("all delivered, in accent", () => {
+    expect(replayResult(replay({ delivered: 3 }))).toEqual({
+      text: "3 delivered",
+      tone: "accent",
+    });
+  });
+
+  it("failed again, with up to 2 distinct whys", () => {
+    expect(
+      replayResult(
+        replay({ failed: 3 }, [
+          failed("output_invalid"),
+          failed("output_invalid"),
+        ]),
+      ),
+    ).toEqual({ text: "3 failed again: schema mismatch", tone: "danger" });
+    expect(
+      replayResult(
+        replay({ delivered: 1, failed: 3 }, [
+          failed("output_invalid"),
+          failed("timeout"),
+          failed("unreachable"),
+        ]),
+      ).text,
+    ).toBe("1 delivered · 3 failed again: schema mismatch, timeout, …");
+  });
+
+  it("still running, and untracked", () => {
+    expect(
+      replayResult(
+        replay({ delivered: 1, pending: 1, sending: 0, untracked: 1 }),
+      ),
+    ).toEqual({
+      text: "1 delivered · 1 running · 1 replayed again or deleted since",
+      tone: "secondary",
+    });
+  });
+
+  it("the failed lines link each event", () => {
+    const [l] = failedLines(
+      replay({ failed: 1 }, [failed("timeout", "evt_9")]),
+    );
+    expect(l && text(l.parts)).toBe("budget.add_row · evt_9 · timeout");
+    expect(l?.parts.find((p) => p.event !== undefined)?.event).toBe("evt_9");
+  });
+});
+
 it("an action the page doesn't know (§3.9)", () => {
-  const e = entry(
-    15,
-    "replay.started",
-    { calls: 3, to: "budget.add_row" },
-    { apps: ["budget"] },
-  );
-  expect(sentence(e)).toBe("Operator made a replay change");
+  const e = entry(15, "member.invited", { member: "mira", role: "admin" });
+  expect(sentence(e)).toBe("Operator made a member change");
   expect(lines(e).slice(0, 3)).toEqual([
-    "action replay.started",
-    "calls 3",
-    'to "budget.add_row"',
+    "action member.invited",
+    'member "mira"',
+    'role "admin"',
   ]);
   expect(sentence(entry(16, "hub.upgraded", {}, { actor: "hub" }))).toBe(
     "Hub made a hub change",

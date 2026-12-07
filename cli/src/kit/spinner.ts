@@ -21,7 +21,7 @@ export class Spinner {
   constructor(
     private readonly write: (text: string) => void,
     private readonly look: Look,
-    private readonly label: string,
+    private label: string,
   ) {
     this.#frames = look.glyphs ? spinnerFrames.glyphs : spinnerFrames.words;
     this.#timer = setTimeout(() => {
@@ -33,6 +33,12 @@ export class Spinner {
         this.redraw();
       }, SPINNER_TICK_MS);
     }, SPINNER_DELAY_MS);
+  }
+
+  /** Rewrites the label in place, as a wait's progress grows. */
+  relabel(label: string): void {
+    this.label = label;
+    this.redraw();
   }
 
   /** Clears the line so something else can print; redraw() puts it back. */

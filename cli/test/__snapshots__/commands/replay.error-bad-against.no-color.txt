@@ -1,0 +1,8 @@
+--- stdout
+(nothing)
+--- stderr
+error --against takes original or current, not latest
+      why: original replays with the rules as they ran. current replays with the rules the hub runs now.
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

@@ -1,0 +1,18 @@
+--- stdout
+ok    Found 3 failed calls on hub.local  from 3 events, oldest 1 hour ago
+
+  Replay on hub.local, with the rules as they ran
+
+  budget.add_row    3 calls, rule invoice-to-budget, schema mismatch
+
+  3 to replay
+
+
+ok    Started replay rpl_01KC2D4F6H8J0K2M4N6P8Q0R2S  3 calls
+ok    Delivered 3 of 3 calls in 0.5s
+
+Logged in the audit log as the operator, http://localhost:7400/audit?kind=replay
+--- stderr
+ask   Replay 3 calls on hub.local? (y/N) yes
+
+[exit 0]

@@ -381,6 +381,11 @@ A hub retries a call that failed in a way that can pass, up to the `retry.attemp
 - When an attempt can't reach an app, or times out, the hub waits to retry the app's calls until it hears from the app again: a heartbeat, a manifest, an event or an answer to a call. Waiting spends no attempts.
 - An app that takes calls **SHOULD** send `POST /api/v1/apps/{app}/heartbeat` every 30 seconds while it runs, so the hub hears from it as soon as it is back.
 
+A person can **replay** a call that failed, once they have fixed its cause ([§8](#8-the-hubs-api)):
+
+- A replay sends the same `id`. Its `meta.attempt` continues from the call's last attempt, so the hub still never sends the same `id` and `meta.attempt` twice, and its attempts count again toward `retry.attempts`.
+- A hub may send an `id` again for as long as it keeps the call: 7 days after its event, or after its latest replay. An app that de-duplicates on `id` **SHOULD** remember it at least that long, and answer a repeated `id` with the result it gave the first time.
+
 ### Authentication
 
 Over HTTPS, the hub signs every request, so an app can tell that a call came from its hub and not from someone who found its URL. Signatures follow [Standard Webhooks 1.0.0](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) with its asymmetric `v2a` scheme (Ed25519), so any Standard Webhooks library can check them.
@@ -452,6 +457,10 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `AuditStats`                                                                 | `GET /api/v1/audit/stats`: entries made since `AuditStatsQuery`'s `since`, by actor                                                                      |
 | `AuditVerification` (`AuditHead`, `AuditBreak`)                              | `GET /api/v1/audit/verify`: the whole chain checked                                                                                                      |
 | `AuditWebhook`                                                               | `GET /api/v1/audit/webhook`, and `PUT` with an `AuditWebhookRequest`: where new entries stream to                                                        |
+| `ReplayRequest` (`ReplaySelection`)                                          | the request of `POST /api/v1/replays/plan` and `POST /api/v1/replays`: which failed calls, and `against` which rules                                     |
+| `ReplayPlan` (`ReplayItem`, `ReplaySkip`)                                    | `POST /api/v1/replays/plan`: every failed call the selection takes, with what would run or why it is skipped                                             |
+| `ReplayStarted` (`Replay`, `ReplayItem`)                                     | `POST /api/v1/replays`: the replay and the calls it took                                                                                                 |
+| `Replay` (`ReplayProgress`, `ReplayFailure`)                                 | `GET /api/v1/replays/{id}`: a replay and how its calls stand now                                                                                         |
 | `StreamMessage` (`HubMessage`, `InvalidateMessage`, `ActivityMessage`)       | each `data:` line of `GET /api/v1/stream`                                                                                                                |
 | `Problem`                                                                    | every error                                                                                                                                              |
 
@@ -515,6 +524,16 @@ So a changed entry no longer matches its `hash`, an entry rewritten with its has
 `GET /api/v1/audit/export` takes `AuditQuery`'s filters and answers every matching entry, oldest first, as RFC 4180 CSV (`text/csv`, UTF-8, CRLF) with the columns `seq,id,at,actor,token,app,apps,action,kind,detail,prev,hash`. Every cell but `kind` holds exactly the text the hash covers, so each row's hash can be recomputed from its cells, and an export with no filter is a copy of the whole chain anyone can check.
 
 `PUT /api/v1/audit/webhook` with `{ "url": "https://logs.example.com/koopla", "enabled": true }` streams every new entry to that URL, one `POST` per entry, in `seq` order, at least once: a receiver deduplicates by the `webhook-id` header, which is the entry's id. The body is an `AuditWebhookMessage`, and the request is signed as calls are ([§7](#authentication)), with the endpoint id `koopla:audit`, so it verifies with the keys of `GET /api/v1/call-keys` and can never pass as a call to an app. Any `2xx` within 10 seconds is success. Otherwise the hub retries the same entry with backoff, up to an hour apart, for as long as the webhook is enabled, and sends nothing after it first. A request that breaks `AuditWebhookRequest`, such as one that enables the webhook without a `url`, answers `422` `webhook_invalid` with its `problems`.
+
+**Replays.** Only the operator replays failed calls ([§7](#retries)). A `ReplayRequest` names the calls with `select`, whose parts combine with AND: event or call `ids`, an `app` the call involves, a `rule`, a `q` as `EventQuery`'s, and `since` and `until` on when the event arrived. An empty `select` takes every failed call. `against` has no default: `original` sends each call's stored input with the revision that made it, and `current` maps the event's payload again with the active rule of the same id. A call that can't be replayed is skipped with a `ReplaySkip` code, and the others go ahead. `POST /api/v1/replays/plan` says what a replay would take without storing anything; `POST /api/v1/replays` starts it, selecting again, and records one `replay.started` entry in the audit log. Each replayed call shows its latest replay as its delivery's `replay`. A replay fails with one of these problems:
+
+| Status | `code`              | When                                                                                             |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------ |
+| `422`  | `replay_invalid`    | the request breaks `ReplayRequest`. Its `problems` say where                                     |
+| `422`  | `replay_too_large`  | the selection takes more than 1,000 failed calls. Narrow it by `app`, `rule`, `since` or `until` |
+| `409`  | `nothing_to_replay` | a start found no failed call it could replay: none matched, all were skipped, or all moved       |
+| `409`  | `rules_changed`     | for `current`, rules kept being applied while the start mapped the calls                         |
+| `404`  | `replay_not_found`  | the hub has no replay with that id                                                               |
 
 `GET /api/v1/stream` is a Server-Sent Events stream that says what changed. It never carries bodies: payloads, inputs and responses come only from their endpoints. It sends a `hub` message first on every connection and again whenever the hub's health changes. After a change that alters what a list endpoint returns, it sends `invalidate` with the changed collections, its `topics`. Besides saying what changed, it sends the rows of events that were recorded or whose deliveries changed in `activity` messages, which a client upserts by each row's `changes`; `gap` means rows were dropped and the client refetches. The stream keeps no backlog, so a client refetches what it shows on every `hub` message. Clients **MUST** ignore message types and topics they don't know: new ones are added without a new version.
 

@@ -388,6 +388,32 @@ describe("result blocks", () => {
       ]);
     });
   });
+
+  it("note with a link: one line when it fits", async () => {
+    await show("note-link", (ui) => {
+      ui.note(
+        [
+          t.detail("Logged in the audit log as"),
+          " ",
+          t.subject("the operator"),
+        ],
+        { link: "http://hub.local/audit?kind=replay" },
+      );
+    });
+  });
+
+  it("note with a link: the link on its own line when it doesn't", async () => {
+    await show("note-link-wraps", (ui) => {
+      ui.note(
+        [
+          t.detail("Logged in the audit log as"),
+          " ",
+          t.subject("the operator"),
+        ],
+        { link: "http://hub.acme.internal:7400/audit?kind=replay" },
+      );
+    });
+  });
 });
 
 describe("progress", () => {

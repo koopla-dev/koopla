@@ -73,6 +73,9 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := eventLogProblem(err); ok {
 		return p, true
 	}
+	if p, ok := replayProblem(err); ok {
+		return p, true
+	}
 	var tokenRequest *domain.InvalidTokenRequestError
 	if errors.As(err, &tokenRequest) {
 		p := newProblem(http.StatusUnprocessableEntity, "token_request_invalid",
@@ -101,7 +104,8 @@ func problemFor(err error) (p problem, known bool) {
 	case errors.As(err, &invalid):
 		return problemManifestInvalid(invalid), true
 	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
-		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON):
+		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
+		errors.Is(err, domain.ErrReplayNotJSON):
 		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",

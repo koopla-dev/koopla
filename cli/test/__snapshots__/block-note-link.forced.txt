@@ -1,0 +1,7 @@
+--- stdout
+
+{d}Logged in the audit log as{/} {w}the operator{/}{d} · {/}{b}http://hub.local/audit?kind=replay{/}
+--- stderr
+(nothing)
+
+[exit 0]
