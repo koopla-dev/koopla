@@ -64,7 +64,9 @@ dashboard/                  Overview's contract state, the Events page's paused 
 e2e/                        the "done when" (§12)
 ```
 
-No new package, port or dependency. `spec/compat` stays the only comparer.
+No new package, port or dependency. `spec/compat` stays the only comparer. `core` can't import `spec/compat` (depguard), so `domain` aliases its report as `domain.CompatReport` and `domain.CompatFinding`, as ADR-0020 §6 names them.
+
+`NewRegistry`, `NewAccess` and `NewRules` take a `core.Hooks{Wake, Changed}`: a publish, a pairing or an apply can release deliveries, so after its commit it wakes the dispatcher and hands the moved events to `core.Activity`, as `Events` and the `Dispatcher` already do.
 
 ### 2. Pauses and pins
 
@@ -155,9 +157,9 @@ A pin also ends when N is the pinned version.
 // pauses and pins of the active rules that use it. prev is the version
 // that was current. It is pure: the caller reads every input in its
 // transaction and writes the outcome there.
-func HoldChanges(prev Version, next *validate.CheckedManifest,
+func HoldChanges(prev Version, next *Contract,
 	rules []Rule, pauses []RulePause, pins []RulePin,
-	version func(Version) (*validate.CheckedManifest, error)) (HoldOutcome, error)
+	version func(Version) (*Contract, error), now time.Time) (HoldOutcome, error)
 
 type HoldOutcome struct {
 	Pause   []RulePause // new contract pauses, and pauses whose Broken moved
@@ -286,6 +288,8 @@ Every route is the operator's. A write publishes `TopicRules` and `TopicAudit` a
 | `DELETE /api/v1/rules/{rule}/pins/{app}` | → `RuleState`                                                                              | 404 for the rule                                                                                  |
 | `GET /api/v1/apps/{app}/check`           | → `AppCheck`: `{ app, version, against, report }`, the current version's check (§3)        | 404 for the app                                                                                   |
 
+The 404s are `rule_not_found` (the problem's `rule` names it), `app_not_found` and `manifest_not_found`, and §9's problems come as `rule_incompatible` with `problems` pointing into the rule, as `spec/README.md`'s "Paused and pinned rules" lists them.
+
 **`hub-api.schema.json`** gains `CompatReport` and `CompatFinding` with ADR-0020 §6's names and shape, `RuleStates`, `RuleState`, `RulePause`, `RulePin`, `PinRequest`, `AppCheck` and `PausedRule`. It changes:
 
 - `App` gains `contract`, present once the app has changed version: `{ "version": "2.0.0", "against": "1.2.0", "breaking": 1, "paused": ["invoice-on-order"] }`. `paused` lists the rules this app's contract has paused now, sorted. It is what the Overview notification reads (§10).
@@ -361,20 +365,21 @@ CREATE TABLE rule_pins (
 // ReadTx
 RulePauses(ctx context.Context) ([]domain.RulePause, error) // every pause, by rule then app
 RulePins(ctx context.Context) ([]domain.RulePin, error)     // every pin, by rule then app
-AppCheck(ctx context.Context, app domain.AppID) (domain.AppCheck, error)
+AppCheck(ctx context.Context, app domain.AppID) (domain.ContractCheck, error)
 
 // Tx
+PutAppCheck(ctx context.Context, check domain.ContractCheck) error // only while check.Version is current
 PutRulePause(ctx context.Context, p domain.RulePause) error
-DeleteRulePauses(ctx context.Context, rule domain.RuleID, cause ...domain.PauseCause) error
+DeleteRulePause(ctx context.Context, rule domain.RuleID, app domain.AppID) error // app "" is the manual pause
 PutRulePin(ctx context.Context, p domain.RulePin) error
 DeleteRulePin(ctx context.Context, rule domain.RuleID, app domain.AppID) error
-HoldDeliveries(ctx context.Context, rule domain.RuleID) (int, error)                            // pending → paused
-ReleaseDeliveries(ctx context.Context, rule domain.RuleID, revision int, due time.Time) (int, error) // paused → pending, unmapped
-DropDeliveries(ctx context.Context, rule domain.RuleID) (int, error)                            // paused → failed, rule_removed
-FailUnmapped(ctx context.Context, call domain.CallID, attempts int, problems []validate.Problem) (bool, error)
+HoldDeliveries(ctx context.Context, rule domain.RuleID) ([]domain.EventID, error)                            // pending → paused
+ReleaseDeliveries(ctx context.Context, rule domain.RuleID, revision int, due time.Time) ([]domain.EventID, error) // paused → pending, unmapped
+DropDeliveries(ctx context.Context, rule domain.RuleID) ([]domain.EventID, error)                            // paused → failed, rule_removed
+FailUnmapped(ctx context.Context, failed domain.Delivery) (bool, error) // its Call, Attempts and Problems
 ```
 
-`ClaimDelivery` gains `params`, `AddManifest`'s caller sets the app's check with `PutApp`, and `AddEvent`, `SetDelivery` and `UnclaimDelivery` keep §6's invariant.
+`ClaimDelivery` gains `params`, the publish step stores the app's check with `PutAppCheck`, and `AddEvent`, `SetDelivery` and `UnclaimDelivery` keep §6's invariant. The moves return the events they moved, not a count, so the caller sends their rows to the Events feed (ADR-0015 §8). The Events feed's `paused` filter reads its candidates through `deliveries_paused` (ADR-0015 §4).
 
 ### 12. Tests and the "done when"
 

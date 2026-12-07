@@ -119,6 +119,7 @@ No public route is added. A redirect is not followed because the code and the to
   - After the commit, a check that failed would lose a token already created. Before, a check error is a `500` and the code isn't spent.
   - The check runs before the code is looked up, but the attempt limit bounds what anyone without a code can make the hub do: 10 failed exchanges a minute (ADR-0007 §4).
 - **The report is advice.** A rule applied between the `View` and the `Update` isn't in it. BORG-408 gives the check consequences, pausing or refusing rules, and moves it into the shared publish step then, where it has to be atomic. `POST /api/v1/manifests` doesn't report rules until it has a reader.
+- **Superseded by [ADR-0022 §3](0022-auto-pause-paused-queue-and-pinning.md#3-which-rules-a-change-pauses):** the check now runs in the publish step, inside the exchange's `Update`, and pauses the rules it breaks. `AppRules` is `{ using, paused }`, and `BrokenRule` is gone.
 - **The `201` gains two members.** That is additive:
 
 ```json
