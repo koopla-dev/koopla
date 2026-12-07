@@ -436,9 +436,12 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `RuleSet` (`ActiveRule`)                                                     | `GET /api/v1/rules/revisions/{revision}`: one revision of the rule set, `0` being the empty one                                                          |
 | `RuleSetRequest`                                                             | the request of `POST /api/v1/rules/plan` and `PUT /api/v1/rules`: every rule, or a revision to `restore`                                                 |
 | `RulePlan` (`PlannedRule`)                                                   | `POST /api/v1/rules/plan`, `PUT /api/v1/rules`                                                                                                           |
+| `RuleStates` (`RuleState`, `RulePause`, `RulePin`)                           | `GET /api/v1/rules/state`: each active rule running or paused, why, its pins and its held deliveries                                                     |
+| `RuleState`                                                                  | `POST /api/v1/rules/{rule}/pause` and `/resume`, `PUT` and `DELETE /api/v1/rules/{rule}/pins/{app}` with a `PinRequest`                                  |
+| `AppCheck` (`CompatReport`, `CompatFinding`)                                 | `GET /api/v1/apps/{app}/check`: the app's current version compared with the one before it                                                                |
 | `PairingCode`                                                                | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                                                                           |
 | `PairingRequest`                                                             | the request of `POST /api/v1/pairings`                                                                                                                   |
-| `Pairing` (`AppRules`, `BrokenRule`)                                         | `POST /api/v1/pairings`: the app's token, its manifest, the hub's name and the rules that use it                                                         |
+| `Pairing` (`AppRules`, `PausedRule`)                                         | `POST /api/v1/pairings`: the app's token, its manifest, the hub's name and the rules that use it                                                         |
 | `TokenList`, `Token`                                                         | `GET /api/v1/tokens`: the active app tokens                                                                                                              |
 | `EventPage` (`EventSummary`, `DeliverySummary`)                              | `GET /api/v1/events`: events with their deliveries, newest first, filtered by `EventQuery`                                                               |
 | `EventDetail` (`DeliveryDetail`, `CallAttempt`)                              | `GET /api/v1/events/{id}`: one event's payload, each mapped input and every attempt's response                                                           |
@@ -450,7 +453,7 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `StreamMessage` (`HubMessage`, `InvalidateMessage`, `ActivityMessage`)       | each `data:` line of `GET /api/v1/stream`                                                                                                                |
 | `Problem`                                                                    | every error                                                                                                                                              |
 
-**Pairing.** `POST /api/v1/pairings` is the only route that takes no credential: the pairing code in its body is one. It takes `{ code, manifest }`, and in one step spends the code, publishes the manifest and creates the app's token. The hub reads `code` leniently, ignoring case, spaces, hyphens and the `KPL` prefix, while `PairingCodeText` is the form it shows, such as `KPL-7Q4-M2X`. The `201` holds the token's secret, the only time it is shown, and `rules`: how many active rules use the app in their `on` or `call`, and those that break with the new manifest, with the problems of [§9](#checking-a-rule). A broken rule doesn't stop the pairing. The exchange fails with one of these problems:
+**Pairing.** `POST /api/v1/pairings` is the only route that takes no credential: the pairing code in its body is one. It takes `{ code, manifest }`, and in one step spends the code, publishes the manifest and creates the app's token. The hub reads `code` leniently, ignoring case, spaces, hyphens and the `KPL` prefix, while `PairingCodeText` is the form it shows, such as `KPL-7Q4-M2X`. The `201` holds the token's secret, the only time it is shown, and `rules`: how many active rules use the app in their `on` or `call`, and those the new manifest's breaking changes pause ([§6](#6-versioning-and-compatibility)), each with the changes it uses. A paused rule doesn't stop the pairing. The exchange fails with one of these problems:
 
 | Status        | `code`                                | When                                                                                                    |
 | ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -473,6 +476,17 @@ None of them spends the code. The first three each count as a failed attempt.
 | `409`  | `rules_changed`      | another apply landed after `basedOn`. The problem's `revision` is the active one                                |
 | `409`  | `contracts_changed`  | an app published a new manifest during the check. Applying again re-checks it                                   |
 | `404`  | `revision_not_found` | the hub has no revision `restore` names. The problem's `revision` names it                                      |
+
+**Paused and pinned rules.** When a new version of an app has breaking changes that active rules use, the hub pauses exactly those rules in the same step that makes the version current, and holds their events as `paused` deliveries for up to 72 hours ([§6](#6-versioning-and-compatibility)). A rule resumes, and its held events run with the rule as it is then, when the app publishes a version it works with again, when an apply changes it, when it is pinned, or on `POST /api/v1/rules/{rule}/resume`. A pin holds a rule to an earlier stored version of one app: the rule's input is checked against that version, while the app is trusted to still accept it. In a plan, an unchanged paused rule that fails its check doesn't refuse the set: it stays paused, with its `problems`. These routes fail with:
+
+| Status | `code`               | When                                                                                                                             |
+| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `404`  | `rule_not_found`     | the active set has no such rule. The problem's `rule` names it                                                                   |
+| `404`  | `app_not_found`      | a pin names an app the hub doesn't have                                                                                          |
+| `404`  | `manifest_not_found` | a pin names a version the hub doesn't have                                                                                       |
+| `422`  | `pin_app_unused`     | a pin names an app the rule doesn't use                                                                                          |
+| `422`  | `pin_current`        | a pin names the app's current version                                                                                            |
+| `422`  | `rule_incompatible`  | a resume or a pin fails [the rule's check](#checking-a-rule) against the contracts it would be held to. Its `problems` say where |
 
 Every other route needs a token as `Authorization: Bearer <token>`, or the dashboard's session cookie, and answers `401` `unauthenticated` without one. That `401` is all a client without a credential learns, so it is how a client knows that an address is a Koopla hub.
 
@@ -545,7 +559,7 @@ The same rule in JSON:
 | `map`   | object | no       | For each input field to set, its name and a [JSONata](https://docs.jsonata.org/) expression. Leaving it out means `{}`.                                                                                                                                                                             |
 | `retry` | object | no       | `attempts`, from 1 to 10 and 5 by default, counts the first attempt: `1` means no retries. `backoff` is `exponential`, the default and only value: the hub waits about 30 seconds after the first attempt, then twice as long each time, up to an hour ([§7](#retries)). Unknown fields are errors. |
 
-Fields that this specification does not define are errors, so a typo like `retries:` is caught. `$schema` is allowed, for editors, and ignored. A rule names apps by id, never by version: it is checked against each app's current manifest.
+Fields that this specification does not define are errors, so a typo like `retries:` is caught. `$schema` is allowed, for editors, and ignored. A rule names apps by id, never by version: it is checked against each app's current manifest, or the earlier version a hub pins it to while the app's change breaks it ([§6](#6-versioning-and-compatibility)).
 
 YAML 1.2 reads `on` as a key. A YAML 1.1 parser reads it as `true`, so tools **MUST** parse rules as YAML 1.2.
 
