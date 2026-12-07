@@ -120,12 +120,16 @@ linters:
         # The transports are adapters too, so they never import each other
         # (ADR-0009 §1). The transport rule above lets their tests use the
         # store; this one holds in tests as well.
+        # transport/egress is shared by the transports that reach out
+        # (jsonrpc, webhook), so it is the one they may import (ADR-0019 §8).
         transport-jsonrpc:
           files:
             - "**/hub/internal/transport/jsonrpc/**"
           list-mode: lax
           deny:
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/httpapi
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/webhook
               desc: adapters never import each other
         transport-httpapi:
           files:
@@ -134,6 +138,32 @@ linters:
           deny:
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc
               desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/webhook
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/egress
+              desc: the API serves; only the transports that reach out use egress (ADR-0019 §8)
+        transport-webhook:
+          files:
+            - "**/hub/internal/transport/webhook/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/httpapi
+              desc: adapters never import each other; the webhook encodes AuditEntry itself (ADR-0019 §8)
+        transport-egress:
+          files:
+            - "**/hub/internal/transport/egress/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc
+              desc: egress imports no other transport (ADR-0019 §8)
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/httpapi
+              desc: egress imports no other transport (ADR-0019 §8)
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/webhook
+              desc: egress imports no other transport (ADR-0019 §8)
+            - pkg: github.com/koopla-dev/koopla/hub/internal/core
+              desc: egress implements no port; it imports only domain (ADR-0019 §8)
         dashboard:
           files:
             - "**/hub/internal/dashboard/**"

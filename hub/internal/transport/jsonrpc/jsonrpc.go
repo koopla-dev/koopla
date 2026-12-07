@@ -6,6 +6,9 @@
 // call.schema.json, the HTTP status, the response's id and size. Whether the
 // params and the result match the app's manifest is core's job.
 //
+// It sends through transport/egress, which decides which URLs the hub may
+// call (ADR-0019 §8).
+//
 // It signs every request with the hub's call key, as README §7
 // "Authentication" describes (ADR-0009 §8), so the app can tell the call
 // came from its hub.
@@ -19,16 +22,12 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net"
 	"net/http"
-	"net/netip"
-	"net/url"
 	"strconv"
-	"strings"
-	"syscall"
 	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
+	"github.com/koopla-dev/koopla/hub/internal/transport/egress"
 	"github.com/koopla-dev/koopla/spec/callsig"
 	"github.com/koopla-dev/koopla/spec/validate"
 )
@@ -41,9 +40,9 @@ const MaxResponseBytes = 1 << 20
 type Options struct {
 	// Version is the hub's version, sent as "User-Agent: koopla-hub/<Version>".
 	Version string
-	// AllowHTTP lets the hub call http:// URLs on any host. Without it,
-	// http:// works only for loopback hosts (koopla-hub --allow-http-apps).
-	AllowHTTP bool
+	// Egress sends the requests and decides which URLs the hub may call.
+	// Nil means egress.New with no options: http:// only to loopback.
+	Egress *egress.Client
 	// Key is the hub's call key, which signs every request. Send fails
 	// without one.
 	Key callsig.SecretKey
@@ -54,74 +53,23 @@ type Options struct {
 // Caller sends calls to "http" apps. It is safe for concurrent use, and
 // keeps connections open between calls.
 type Caller struct {
-	allowHTTP bool
+	egress    *egress.Client
 	userAgent string
 	key       callsig.SecretKey
 	now       func() time.Time
-	// public calls https:// apps, and http:// apps when AllowHTTP is set.
-	public *http.Client
-	// loopback calls http:// apps on loopback hosts.
-	loopback *http.Client
 }
 
 // New returns a Caller.
 func New(opts Options) *Caller {
-	return newCaller(opts, net.DefaultResolver)
-}
-
-func newCaller(opts Options, resolver *net.Resolver) *Caller {
 	now := opts.Now
 	if now == nil {
 		now = time.Now
 	}
-	return &Caller{
-		allowHTTP: opts.AllowHTTP,
-		userAgent: "koopla-hub/" + opts.Version,
-		key:       opts.Key,
-		now:       now,
-		public:    newClient(resolver, publicAddr),
-		loopback:  newClient(resolver, netip.Addr.IsLoopback),
+	out := opts.Egress
+	if out == nil {
+		out = egress.New(egress.Options{})
 	}
-}
-
-// newClient returns a client that connects only to addresses allowed
-// accepts, and never follows redirects. The check runs on the resolved
-// address as it is dialed, so DNS can't change the answer after the check.
-func newClient(resolver *net.Resolver, allowed func(netip.Addr) bool) *http.Client {
-	dialer := &net.Dialer{
-		Timeout:  30 * time.Second,
-		Resolver: resolver,
-		Control: func(_, address string, _ syscall.RawConn) error {
-			ap, err := netip.ParseAddrPort(address)
-			if err != nil || !allowed(ap.Addr().Unmap()) {
-				return fmt.Errorf("%w: the address %s", domain.ErrURLNotAllowed, address)
-			}
-			return nil
-		},
-	}
-	return &http.Client{
-		Transport: &http.Transport{
-			// No proxy: a proxy would dial the app's address unchecked.
-			Proxy:                 nil,
-			DialContext:           dialer.DialContext,
-			ForceAttemptHTTP2:     true,
-			MaxIdleConns:          100,
-			IdleConnTimeout:       90 * time.Second,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ExpectContinueTimeout: time.Second,
-		},
-		// A redirect would send the call to a URL the manifest doesn't
-		// name, so a 3xx is the answer.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-}
-
-// publicAddr refuses link-local, multicast and unspecified addresses, which
-// include cloud metadata services at 169.254.169.254. Private ranges stay
-// allowed: a self-hosted hub calls apps on its own network.
-func publicAddr(a netip.Addr) bool {
-	return !a.IsLinkLocalUnicast() && !a.IsLinkLocalMulticast() && !a.IsInterfaceLocalMulticast() &&
-		!a.IsMulticast() && !a.IsUnspecified()
+	return &Caller{egress: out, userAgent: "koopla-hub/" + opts.Version, key: opts.Key, now: now}
 }
 
 // Send signs one attempt of a call and posts it to the app's URL, and
@@ -131,10 +79,6 @@ func publicAddr(a netip.Addr) bool {
 func (c *Caller) Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error) {
 	if to.Kind != domain.TransportHTTP {
 		return domain.Answer{}, fmt.Errorf("jsonrpc: the transport %q is not http", to.Kind)
-	}
-	client, err := c.client(to.URL)
-	if err != nil {
-		return domain.Answer{}, err
 	}
 	body, err := requestBody(req)
 	if err != nil {
@@ -148,7 +92,7 @@ func (c *Caller) Send(ctx context.Context, to domain.Transport, req domain.CallR
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, to.URL, bytes.NewReader(body))
 	if err != nil {
-		return domain.Answer{}, fmt.Errorf("jsonrpc: %w", err)
+		return domain.Answer{}, fmt.Errorf("%w: %w", domain.ErrURLNotAllowed, err)
 	}
 	for name, values := range signed {
 		httpReq.Header[name] = values
@@ -157,7 +101,7 @@ func (c *Caller) Send(ctx context.Context, to domain.Transport, req domain.CallR
 	httpReq.Header.Set("Accept", "application/json")
 	httpReq.Header.Set("User-Agent", c.userAgent)
 
-	resp, err := client.Do(httpReq)
+	resp, err := c.egress.Do(httpReq)
 	if err != nil {
 		if errors.Is(err, domain.ErrURLNotAllowed) || ctx.Err() != nil {
 			return domain.Answer{}, err
@@ -178,34 +122,6 @@ func (c *Caller) Send(ctx context.Context, to domain.Transport, req domain.CallR
 		return domain.Answer{}, &domain.BadResponseError{HTTPStatus: resp.StatusCode, Reason: "the response is larger than 1 MiB"}
 	}
 	return answer(req.ID, resp.StatusCode, raw)
-}
-
-// client picks the client for an app's URL, or refuses the URL.
-func (c *Caller) client(rawURL string) (*http.Client, error) {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", domain.ErrURLNotAllowed, err)
-	}
-	switch {
-	case u.Scheme == "https" || (u.Scheme == "http" && c.allowHTTP):
-		return c.public, nil
-	case u.Scheme == "http" && loopbackHost(u.Hostname()):
-		return c.loopback, nil
-	case u.Scheme == "http":
-		return nil, fmt.Errorf("%w: http:// to %s needs koopla-hub --allow-http-apps", domain.ErrURLNotAllowed, u.Hostname())
-	default:
-		return nil, fmt.Errorf("%w: the scheme %q", domain.ErrURLNotAllowed, u.Scheme)
-	}
-}
-
-// loopbackHost reports whether a URL's host names this machine. Names are
-// checked again when they resolve.
-func loopbackHost(host string) bool {
-	if addr, err := netip.ParseAddr(host); err == nil {
-		return addr.Unmap().IsLoopback()
-	}
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	return host == "localhost" || strings.HasSuffix(host, ".localhost")
 }
 
 // request is a call's JSON-RPC request (spec README §7). The fields are in
