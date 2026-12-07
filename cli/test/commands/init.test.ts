@@ -612,6 +612,30 @@ describe("koopla init: errors", () => {
     await state("manifest-invalid", { app: () => copyApp(template) });
   });
 
+  // An empty group is one problem, its length limit's: the pattern adds
+  // nothing to "must be at least 1 character" (BORG-456).
+  it("E-MANIFEST-INVALID, with an empty group", async () => {
+    const template = copyApp("next-shop");
+    write(
+      template,
+      "koopla.json",
+      `${JSON.stringify(
+        {
+          koopla: "0.1",
+          app: "shop",
+          version: "1.0.0",
+          group: "",
+          transport: { kind: "http", url: "http://localhost:3000/api/koopla" },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    await state("manifest-invalid-empty-group", {
+      app: () => copyApp(template),
+    });
+  });
+
   it("E-MANIFEST-INVALID when koopla.json isn't JSON", async () => {
     const template = copyApp("next-shop");
     write(

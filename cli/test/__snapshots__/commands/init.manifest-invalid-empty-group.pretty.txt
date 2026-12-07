@@ -1,0 +1,16 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Next.js 16{/}  {d}app router · TypeScript · pnpm{/}
+
+  {r}✕{/} {w}koopla.json isn't a valid manifest{/}
+    {d}init only merges into a koopla.json it can read. Nothing was changed.{/}
+
+    {d}·{/} /group  must be at least 1 character
+
+    {w}Try{/}
+    {d}·{/} fix it and run init again: {g}npx koopla init{/}
+
+  {d}E-MANIFEST-INVALID · koopla.dev/docs/errors/manifest-invalid{/}
+
+[exit 1]

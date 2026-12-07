@@ -139,10 +139,13 @@ export function checkHubAPI(def: string, doc: unknown): readonly Problem[] {
 // allowUnionTypes: event.schema.json's payload lists every JSON type in one
 // "type" array. Without it, Ajv's strict mode logs a warning to the console
 // of every program that checks a document, such as koopla init.
+// verbose: each error carries its data, so schemaProblems can tell an empty
+// value that breaks minLength from a short one.
 const options = {
   validateFormats: false,
   allErrors: true,
   allowUnionTypes: true,
+  verbose: true,
 } as const;
 
 interface SpecSchemas {

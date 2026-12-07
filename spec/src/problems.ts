@@ -86,7 +86,10 @@ const combinators = new Set([
  * Turns Ajv's errors into problems by the rules of ADR-0004 §1. A failed
  * pattern or length limit that plain has a message for gets it. A name that
  * breaks a length limit gets the plain message in any schema, since Ajv's
- * message for it doesn't say what is wrong.
+ * message for it doesn't say what is wrong. An empty value that breaks
+ * minLength gets no pattern problem, since it would only repeat that the value
+ * is empty. Telling an empty value apart needs each error's data, so errors
+ * come from an Ajv with verbose on.
  */
 export function schemaProblems(
   errors: readonly ErrorObject[] | null | undefined,
@@ -117,10 +120,25 @@ export function schemaProblems(
     }
   }
 
+  // The location of every empty value that breaks minLength.
+  const empty = new Set(
+    (errors ?? [])
+      .filter(
+        (e) =>
+          e.keyword === "minLength" &&
+          e.propertyName === undefined &&
+          e.data === "",
+      )
+      .map((e) => e.instancePath),
+  );
+
   for (const e of errors ?? []) {
     const message = plainMessage(e) ?? e.message ?? e.keyword;
     if (e.propertyName !== undefined) {
       continue; // inside propertyNames: its propertyNames error is the problem
+    }
+    if (e.keyword === "pattern" && empty.has(e.instancePath)) {
+      continue; // the value is empty, which its minLength problem says
     }
     const params = e.params as Record<string, unknown>;
     switch (e.keyword) {
