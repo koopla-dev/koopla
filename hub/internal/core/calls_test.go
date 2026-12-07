@@ -188,6 +188,20 @@ func TestCallOutcomesFromTheApp(t *testing.T) {
 				}
 			},
 		},
+		{
+			// A stdio MCP server the hub's MCP config no longer declares
+			// (ADR-0025 §6).
+			name: "not served by the adapter",
+			reply: func(domain.CallRequest) (domain.Answer, error) {
+				return domain.Answer{}, fmt.Errorf("mcp: no such server: %w", domain.ErrNotServing)
+			},
+			want: func(domain.CallID) domain.CallRecord {
+				return domain.CallRecord{
+					Outcome: domain.CallRefused, Reason: domain.RefusedNotServing,
+					Detail: "mcp: no such server: the app may not receive calls",
+				}
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -666,7 +680,7 @@ func TestCallErrNotSent(t *testing.T) {
 
 	failing := &faultyStore{Store: h.store}
 	failing.failView.Store(true)
-	calls := core.NewCalls(failing, map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger())
+	calls := core.NewCalls(failing, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger())
 	if _, err := calls.Call(t.Context(), h.operator, createInvoice(domain.CallMeta{})); !errors.Is(err, errStoreDown) || !errors.Is(err, domain.ErrNotSent) {
 		t.Errorf("a store that fails before sending: %v, want its error and ErrNotSent", err)
 	}
@@ -809,7 +823,7 @@ func newCallsHub(t *testing.T) *callsHub {
 	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{}, core.Hooks{})
 	h.caller = &fakeCaller{clock: h.clock}
 	logger := slog.New(slog.NewTextHandler(h.log, nil))
-	h.calls = core.NewCalls(store, map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, logger)
+	h.calls = core.NewCalls(store, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, logger)
 
 	if h.secret, _, err = h.access.EnsureOperator(t.Context()); err != nil {
 		t.Fatal(err)

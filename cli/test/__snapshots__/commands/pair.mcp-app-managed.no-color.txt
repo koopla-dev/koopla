@@ -1,0 +1,13 @@
+--- stdout
+  Pair an MCP server with a hub
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   App id (from mailer.acme.internal) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error The hub's MCP config already declares mailer
+      why: The hub runs mailer itself, so only its operator changes it. The code isn't spent.
+      try: pair this server under another app id: npx koopla pair --mcp https://mailer.acme.internal/mcp --code KPL-7Q4-M2X
+      code: E-APP-MANAGED  docs: https://koopla.dev/docs/errors/app-managed
+
+[exit 1]

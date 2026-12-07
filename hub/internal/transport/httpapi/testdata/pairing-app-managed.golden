@@ -1,0 +1,11 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/app-managed",
+  "title": "The hub runs this app",
+  "status": 409,
+  "detail": "mailer-local is an MCP server the hub's operator runs from its MCP config, so it can't be paired. The code was not spent.",
+  "code": "app_managed",
+  "app": "mailer-local"
+}

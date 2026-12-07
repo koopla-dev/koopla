@@ -212,13 +212,16 @@ func (r CallRecord) ContractFailure() bool {
 	return r.Outcome == CallInputInvalid || r.Outcome == CallOutputInvalid
 }
 
-// CanReceiveCalls reports whether an app with these tokens may be sent calls
-// at now: it has at least one active app token with actions:serve (ADR-0007
-// §7).
-func CanReceiveCalls(tokens []Token, now time.Time) bool {
-	return slices.ContainsFunc(tokens, func(t Token) bool {
-		return t.Kind == TokenApp && t.Active(now) && slices.Contains(t.Scopes, ScopeActionsServe)
-	})
+// CanReceiveCalls reports whether an app reached by to, with these tokens,
+// may be sent calls at now: it has at least one active app token with
+// actions:serve (ADR-0007 §7). A stdio MCP server needs none: its grant is
+// the hub's MCP config, which only the adapter knows, so the adapter refuses
+// an app it doesn't run with ErrNotServing (ADR-0025 §6).
+func CanReceiveCalls(to Transport, tokens []Token, now time.Time) bool {
+	if to.Stdio() {
+		return true
+	}
+	return slices.ContainsFunc(tokens, func(t Token) bool { return t.Serves(now) })
 }
 
 // UnreachableError is a Caller's report that the app did not take the call:
@@ -276,3 +279,8 @@ func (e *BadResponseError) Unwrap() error {
 // URL, such as http:// to another host or a link-local address. Nothing was
 // sent.
 var ErrURLNotAllowed = errors.New("the hub does not call this URL")
+
+// ErrNotServing is returned by a Caller for an app it may not call, such as
+// a stdio MCP server the hub's MCP config doesn't declare. Nothing was sent,
+// and core records the attempt as refused with not_serving.
+var ErrNotServing = errors.New("the app may not receive calls")

@@ -100,16 +100,22 @@ func TestNewContractPublishedAuditEntry(t *testing.T) {
 		{Code: "field_added", Effect: "safe", At: "/actions/add_row/input", Path: []string{"note"}, Reason: "added"},
 		{Code: "field_removed", Effect: "breaking", At: "/actions/add_row/input", Path: []string{"amount"}, Reason: "removed"},
 	}}
-	e, err := domain.NewContractPublishedAuditEntry(auditID, auditAt, shopApp, "shop", v310, &v302, report)
+	e, err := domain.NewContractPublishedAuditEntry(auditID, auditAt, &shopApp, "shop", v310, &v302, report)
 	checkEntry(t, "by the app", e, err, wantEntry{
 		Actor: domain.AuditByApp, Token: shopApp.Token, App: "shop", Apps: []domain.AppID{"shop"},
 		Action: domain.AuditContractPublished,
 		Detail: `{"version":"3.1.0","previous":"3.0.2","breaking":1,"findings":[{"at":"/actions/add_row/input","path":["amount"],"code":"field_removed","reason":"removed"}]}`,
 	})
-	e, err = domain.NewContractPublishedAuditEntry(auditID, auditAt, operator, "budget", v310, nil, domain.CompatReport{})
+	e, err = domain.NewContractPublishedAuditEntry(auditID, auditAt, &operator, "budget", v310, nil, domain.CompatReport{})
 	checkEntry(t, "the first, by the operator", e, err, wantEntry{
 		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"budget"},
 		Action: domain.AuditContractPublished, Detail: `{"version":"3.1.0","previous":null,"breaking":0,"findings":[]}`,
+	})
+	e, err = domain.NewContractPublishedAuditEntry(auditID, auditAt, nil, "mailer", v310, &v302, report)
+	checkEntry(t, "by the hub, as an MCP sync", e, err, wantEntry{
+		Actor: domain.AuditByHub, Apps: []domain.AppID{"mailer"},
+		Action: domain.AuditContractPublished,
+		Detail: `{"version":"3.1.0","previous":"3.0.2","breaking":1,"findings":[{"at":"/actions/add_row/input","path":["amount"],"code":"field_removed","reason":"removed"}]}`,
 	})
 	var many domain.CompatReport
 	for i := range domain.AuditFindings + 5 {
@@ -118,7 +124,7 @@ func TestNewContractPublishedAuditEntry(t *testing.T) {
 			At: "/actions/a/input", Path: []string{fmt.Sprint(i)}, Reason: "removed",
 		})
 	}
-	e, err = domain.NewContractPublishedAuditEntry(auditID, auditAt, operator, "budget", v310, &v302, many)
+	e, err = domain.NewContractPublishedAuditEntry(auditID, auditAt, &operator, "budget", v310, &v302, many)
 	if err != nil || !strings.Contains(string(e.Detail), `"breaking":25,`) || strings.Count(string(e.Detail), `"code"`) != domain.AuditFindings {
 		t.Errorf("25 breaking findings: %s, %v; want the count and the first 20", e.Detail, err)
 	}

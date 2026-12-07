@@ -124,11 +124,11 @@ Inside `transport`, actions and events, fields that this specification does not 
 
 ### Transport object
 
-| `kind`      | Fields | For                                                                                                                                      |
-| ----------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `http`      | `url`  | Web apps. The hub sends calls to `url`, an absolute `https://` URL (`http://` only where the hub allows it, such as on a local network). |
-| `websocket` | none   | Desktop apps. The app opens a WebSocket to the hub and receives calls on that connection.                                                |
-| `mcp`       | `url`  | MCP servers. The hub reads the server's tools as actions. An `mcp` app publishes no events, so its `events` **MUST** be empty or absent. |
+| `kind`      | Fields          | For                                                                                                                                                                                                                                                                                           |
+| ----------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `http`      | `url`           | Web apps. The hub sends calls to `url`, an absolute `https://` URL (`http://` only where the hub allows it, such as on a local network).                                                                                                                                                      |
+| `websocket` | none            | Desktop apps. The app opens a WebSocket to the hub and receives calls on that connection.                                                                                                                                                                                                     |
+| `mcp`       | `url`, optional | MCP servers. The hub reads the server's tools as actions ([MCP servers](#mcp-servers)). A server reached over streamable HTTP has a `url`. A stdio server has none: the hub runs it from the hub's own config. An `mcp` app publishes no events, so its `events` **MUST** be empty or absent. |
 
 Credentials never go in a manifest. The hub and the app agree on them when the app is paired.
 
@@ -363,7 +363,7 @@ The same call would fail again after -32700, -32600, -32601 or -32602, so the hu
 
 Over HTTPS, the hub sends each request as an HTTP `POST` to the app's `transport.url`, with `Content-Type: application/json`. The app answers with status `200` and the response as a JSON body of at most 1 MiB. Any other status means the app didn't take the call. The hub doesn't follow redirects.
 
-MCP apps are called through MCP's own `tools/call`, not through these messages. A later draft adds how the messages travel over WebSocket.
+MCP apps are called through MCP's own `tools/call`, not through these messages ([MCP servers](#mcp-servers)). A later draft adds how the messages travel over WebSocket.
 
 ### Retries
 
@@ -424,6 +424,105 @@ The fixtures in [`fixtures/signatures/`](fixtures/README.md#signatures) name why
 | `timestamp_too_new`     | was signed more than 5 minutes after the app's clock                                             |
 | `no_matching_signature` | has no `v2a` signature that verifies with any of the hub's keys, for this app, id, time and body |
 
+### MCP servers
+
+An MCP server joins as an app whose `transport.kind` is `mcp`. The hub lists the server's tools, publishes them as the app's actions, and calls them with MCP's `tools/call`. The server sends no manifest, and nothing at runtime is decided by AI: a rule names the action, as for any app.
+
+- A server reached over streamable HTTP is paired with its `url` ([§8](#8-the-hubs-api)). It receives calls while its app token is active, as any app.
+- A stdio server has no `url`. Only the hub's operator adds one, in the hub's own config, and the hub runs it. It receives calls while that config declares it.
+
+**Tools become actions.** [`fixtures/mcp/`](fixtures/README.md#mcp-tool-lists) holds tool lists and what each becomes. A tool that can't become an action is skipped with a code, and the others go ahead.
+
+- **Names.** A tool's name is written in `snake_case`: `_` goes between a lower-case letter or digit and the capital after it, and before the last capital of a run followed by a lower-case letter; then the name is lower-cased; then each run of characters outside `a-z` and `0-9` becomes one `_`, trimmed from both ends.
+
+  | Tool           | Action         |
+  | -------------- | -------------- |
+  | `send_receipt` | `send_receipt` |
+  | `sendReceipt`  | `send_receipt` |
+  | `search-docs`  | `search_docs`  |
+  | `files.read`   | `files_read`   |
+  | `HTTPGet`      | `http_get`     |
+  | `get__item`    | `get_item`     |
+
+  A name that becomes empty, starts with a digit or is longer than 64 characters is `name_invalid`. Tools that become the same name are all `name_collision`, whatever their order, so each action names exactly one tool.
+
+- **Schemas.** Each tool's `inputSchema` and `outputSchema` are normalised into the manifest ([§5](#5-schemas)):
+  - `$schema` is dropped at the root, and the schema is read as 2020-12. `items` as an array, `additionalItems` and `dependencies` mean something else in draft-07, so a tool that uses one is `keyword_unsupported`.
+  - Each entry of the root's `$defs` or `definitions` moves into `schemas` as `<action>_<name>`, with every character outside `A-Za-z0-9_` written as `_`. A `$ref` to the root (`#`) moves the input to `<action>_input`, or the output to `<action>_output`. A `$ref` to another place in the same schema, such as `#/properties/billing`, copies that subschema to `<action>_<its pointer's segments joined by _>`. Every `$ref` is rewritten to point into `schemas`.
+  - A schema name longer than 64 characters, or one that two different schemas would have, is `schema_name_invalid`. An input and an output may share a definition they have alike.
+  - The actions are then checked as one manifest. A tool whose action fails is skipped with the checker's code: `schema` for a remote or relative-file `$ref`, `$id`, `$anchor`, `$dynamicRef` or `$dynamicAnchor`, `unresolved_ref`, `input_not_object`, or `pattern_not_portable` for a `patternProperties` name.
+  - A `pattern` the checker refuses ([Patterns](#patterns)) is dropped instead, and listed as **relaxed**. The server still checks its own pattern, so a value the hub lets through fails there: MCP makes an input the server refuses a tool error, so the server answers with `isError: true`, which the hub records as `app_error` and retries (see **Calls** below). The manifest accepts more than the server does at that field.
+
+- **The action:**
+
+  | Field         | From the tool                                                                                                           |
+  | ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+  | `description` | `description`, else `title`, else `annotations.title`. Left out when there is none                                      |
+  | `input`       | `inputSchema`, normalised                                                                                               |
+  | `output`      | `outputSchema`, normalised. A tool without one answers its content, `#/schemas/ToolContent`, which is in `schemas` then |
+  | `idempotent`  | `true` when `annotations.readOnlyHint` or `annotations.idempotentHint` is `true`, and left out otherwise                |
+  | `timeoutMs`   | left out: MCP has no per-tool timeout                                                                                   |
+
+  Annotations are hints a server can get wrong. A person paired or configured the server, so the hub trusts them as it trusts an `http` app's `idempotent`.
+
+The manifest has no `events` and no `group`. A stdio server with one tool, `send_email`, becomes:
+
+<!-- fixture: manifests/valid/mcp-stdio.json -->
+
+```json
+{
+  "koopla": "0.1",
+  "app": "mailer-local",
+  "version": "1.0.0",
+  "transport": { "kind": "mcp" },
+  "actions": {
+    "send_email": {
+      "description": "Send an email",
+      "input": {
+        "type": "object",
+        "required": ["to", "subject", "body"],
+        "properties": {
+          "to": { "type": "string", "format": "email" },
+          "subject": { "type": "string" },
+          "body": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "output": { "$ref": "#/schemas/ToolContent" }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "type": "object",
+      "required": ["content"],
+      "properties": {
+        "content": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  }
+}
+```
+
+**Versions.** A tool list carries no version that follows [§6](#6-versioning-and-compatibility), so the hub picks each one. The first is `1.0.0`. Each later one bumps the highest version the app has stored: the major version when the change from the current version has a breaking finding, the minor version when it has only safe ones, and the patch version when only what §6 doesn't compare changed, such as a description, `idempotent` or the `url`. So a removed tool is always a new major version, and pauses the rules that call it.
+
+**Syncs.** The hub lists a server's tools, following `nextCursor`, when the server starts or answers again after a failure, when it sends `notifications/tools/list_changed`, every 30 seconds, when a call names an action the latest list doesn't have, and on `POST /api/v1/apps/{app}/sync` ([§8](#8-the-hubs-api)). A list that gives another manifest is published as the next version, with the hub as its publisher. One that gives the same manifest publishes nothing, and a list that fails never publishes. A list that succeeds is the hub hearing from the app, as a heartbeat is ([Retries](#retries)).
+
+**Calls.** The hub calls an action with `tools/call`:
+
+- `name` is the action's tool.
+- `arguments` is the call's `params`.
+- `_meta["dev.koopla/call"]` is `{ "id", "attempt", "rule", "event" }`: the call's `id` and its `meta`, with `rule` and `event` left out when empty. A server can de-duplicate on `id`.
+
+| The server                                                   | The call gets                                                                                                                                          |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| returns a result without `isError`                           | its `result`: the `structuredContent` when the tool has an `outputSchema`, and `{ "content": [ … ] }` otherwise, checked against the action's `output` |
+| returns a result with `isError: true`                        | an error with code -32603, the first text content as its `message` (or "the tool failed"), and the content as its `data`                               |
+| answers a JSON-RPC error                                     | that error                                                                                                                                             |
+| can't be reached, or answers an HTTP status other than `2xx` | no answer                                                                                                                                              |
+| exits, over stdio, after the request was written             | a body that isn't a response to the call                                                                                                               |
+
+[Retries](#retries) then apply as to any app. Calls to an MCP server are not signed: a server has no way to check a signature, and a stdio server never leaves the host.
+
 ## 8. The hub's API
 
 A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, such as its dashboard and the `koopla` CLI. It is JSON, and every error is an RFC 9457 problem with a stable `code`. [`hub-api.schema.json`](hub-api.schema.json) defines each body under `$defs`:
@@ -450,8 +549,9 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `AppCheck` (`CompatReport`, `CompatFinding`)                                 | `GET /api/v1/apps/{app}/check`: the app's current version compared with the one before it                                                                |
 | `ContractComparison` (`CompatReport`)                                        | `GET /api/v1/apps/{app}/compare`: two stored versions compared, `from` and `to` in `ContractComparisonQuery`, with the active rules that use the app     |
 | `PairingCode`                                                                | `POST /api/v1/pairing-codes`, `GET /api/v1/pairing-codes/{id}`                                                                                           |
-| `PairingRequest`                                                             | the request of `POST /api/v1/pairings`                                                                                                                   |
-| `Pairing` (`AppRules`, `PausedRule`)                                         | `POST /api/v1/pairings`: the app's token, its manifest, the hub's name and the rules that use it                                                         |
+| `PairingRequest` (`ManifestPairingRequest`, `McpPairingRequest`)             | the request of `POST /api/v1/pairings`: a manifest, or an MCP server's address                                                                           |
+| `Pairing` (`AppRules`, `PausedRule`, `McpSync`)                              | `POST /api/v1/pairings`: the app's token, its manifest, the hub's name and the rules that use it                                                         |
+| `McpSync` (`AppRules`)                                                       | `POST /api/v1/apps/{app}/sync`: an MCP app's tools listed, and published when they changed ([MCP servers](#mcp-servers))                                 |
 | `ContractCheck` (`ContractCheckRule`, `CompatReport`, `CompatFinding`)       | `POST /api/v1/manifests/check`: what publishing a manifest would do, with each change and the rules it breaks ([§6](#6-versioning-and-compatibility))    |
 | `TokenList`, `Token`                                                         | `GET /api/v1/tokens`: the active app and CI tokens                                                                                                       |
 | `TokenRequest`, `CreatedToken`                                               | the request and `201` of `POST /api/v1/tokens`: a new CI token for one app                                                                               |
@@ -469,7 +569,7 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `StreamMessage` (`HubMessage`, `InvalidateMessage`, `ActivityMessage`)       | each `data:` line of `GET /api/v1/stream`                                                                                                                |
 | `Problem`                                                                    | every error                                                                                                                                              |
 
-**Pairing.** `POST /api/v1/pairings` is the only route that takes no credential: the pairing code in its body is one. It takes `{ code, manifest }`, and in one step spends the code, publishes the manifest and creates the app's token. The hub reads `code` leniently, ignoring case, spaces, hyphens and the `KPL` prefix, while `PairingCodeText` is the form it shows, such as `KPL-7Q4-M2X`. The `201` holds the token's secret, the only time it is shown, and `rules`: how many active rules use the app in their `on` or `call`, and those the new manifest's breaking changes pause ([§6](#6-versioning-and-compatibility)), each with the changes it uses. A paused rule doesn't stop the pairing. The exchange fails with one of these problems:
+**Pairing.** `POST /api/v1/pairings` is the only route that takes no credential: the pairing code in its body is one. It takes `{ code, manifest }`, and in one step spends the code, publishes the manifest and creates the app's token. Or it takes `{ code, mcp: { app, url } }` for an MCP server reached over streamable HTTP: the hub checks the code, lists the server's tools, and publishes them as `app`'s manifest with `url` ([MCP servers](#mcp-servers)), in the same step. Its `201` has no secret, since nothing presents the token, and has `mcp`, the `McpSync` of that first sync. The hub reads `code` leniently, ignoring case, spaces, hyphens and the `KPL` prefix, while `PairingCodeText` is the form it shows, such as `KPL-7Q4-M2X`. For a manifest, the `201` holds the token's secret, the only time it is shown. Either way it holds `rules`: how many active rules use the app in their `on` or `call`, and those the new manifest's breaking changes pause ([§6](#6-versioning-and-compatibility)), each with the changes it uses. A paused rule doesn't stop the pairing. The exchange fails with one of these problems:
 
 | Status        | `code`                                | When                                                                                                    |
 | ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -478,11 +578,23 @@ A hub also serves its own HTTP API under `/api/v1`, for tools that manage it, su
 | `410`         | `pairing_code_used`                   | the code already paired an app                                                                          |
 | `429`         | `too_many_attempts`                   | too many codes failed recently, each of the three above counting once. `Retry-After` says when to retry |
 | `403`         | `forbidden`                           | the code doesn't grant a scope the manifest needs. The problem's `scope` names it                       |
+| `422`         | `pairing_request_invalid`             | the body breaks `PairingRequest`. Its `problems` say where                                              |
 | `422`         | `manifest_invalid`                    | the manifest breaks [Appendix A](#a-json-schema-for-manifests). Its `problems` say where                |
 | `409`         | `version_conflict`                    | the hub has this `app` and `version` with another manifest                                              |
+| `409`         | `app_managed`                         | `mcp` names an app the hub's MCP config declares: its operator runs it                                  |
+| `502`         | `mcp_unreachable`                     | the hub can't list the server's tools. `detail` says why, such as a timeout or that it isn't MCP        |
 | `400` / `415` | `not_json` / `unsupported_media_type` | the body isn't JSON, or isn't sent as `application/json`                                                |
 
 None of them spends the code. The first three each count as a failed attempt.
+
+**MCP syncs.** The operator syncs an MCP app now with `POST /api/v1/apps/{app}/sync`, as a deploy script or a test does ([MCP servers](#mcp-servers)). It answers `200` with an `McpSync`: whether the tools were `published` as a new version or `unchanged`, the version before, how many tools the server lists, those it skipped and the patterns it relaxed, each with its reason, and the rules a new version paused. It fails with:
+
+| Status | `code`            | When                                                                                             |
+| ------ | ----------------- | ------------------------------------------------------------------------------------------------ |
+| `404`  | `app_not_found`   | the hub has no such app                                                                          |
+| `409`  | `not_mcp`         | the app's current manifest isn't `mcp`                                                           |
+| `409`  | `not_serving`     | the hub may not call the app: its app token was revoked, or the MCP config no longer declares it |
+| `502`  | `mcp_unreachable` | the hub can't list the server's tools, and published nothing. `detail` says why                  |
 
 **Rule sets.** Only the operator reads, plans and applies rules. The hub keeps one active rule set, stored as numbered revisions that never change. `POST /api/v1/rules/plan` checks a whole set against the apps' current manifests and says how each rule changes, without storing anything. `PUT /api/v1/rules` applies it as the next revision, only while `basedOn` is still the active revision. Instead of `rules`, a request may name a revision to `restore`, which is how a rollback applies an older set again, as a new revision with that revision's commit. Each rule of the active set in a plan carries `lastRanAt`, when it last matched an event, and `queued`, its deliveries still to go out. A plan or an apply fails with one of these problems:
 

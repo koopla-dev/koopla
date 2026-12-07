@@ -1,0 +1,101 @@
+{
+  "description": "A schema name that is longer than 64 characters, or that two schemas would share, skips the tool with schema_name_invalid (§7): order and order_line both make order_line_item, export_report's definitions a-b and a_b differ, and archive_tickets's definition is too long.",
+  "tools": [
+    {
+      "name": "order",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "$ref": "#/$defs/line_item"
+          }
+        },
+        "$defs": {
+          "line_item": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "order_line",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "$ref": "#/$defs/item"
+          }
+        },
+        "$defs": {
+          "item": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "export_report",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/a-b"
+          },
+          "to": {
+            "$ref": "#/$defs/a_b"
+          }
+        },
+        "$defs": {
+          "a-b": {
+            "type": "string"
+          },
+          "a_b": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "archive_tickets",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "$ref": "#/$defs/TicketFilterWithEveryOptionTheSupportQueueOffersToday"
+          }
+        },
+        "$defs": {
+          "TicketFilterWithEveryOptionTheSupportQueueOffersToday": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ],
+  "actions": {},
+  "schemas": {},
+  "skipped": [
+    {
+      "tool": "archive_tickets",
+      "code": "schema_name_invalid"
+    },
+    {
+      "tool": "export_report",
+      "code": "schema_name_invalid"
+    },
+    {
+      "tool": "order",
+      "code": "schema_name_invalid"
+    },
+    {
+      "tool": "order_line",
+      "code": "schema_name_invalid"
+    }
+  ],
+  "relaxed": []
+}

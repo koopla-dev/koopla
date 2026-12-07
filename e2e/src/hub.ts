@@ -2,8 +2,12 @@
 // parts of its API the quickstart uses.
 import { join } from "node:path";
 import type {
+  App,
   AuditPage,
   EventDetail,
+  EventReceipt,
+  ManifestSummary,
+  McpSync,
   PairingCode,
   Problem,
   RuleStates,
@@ -29,9 +33,10 @@ export class Hub {
   /**
    * Starts the hub, reads the operator token it prints at its first start,
    * and waits until it answers GET /api/v1/hub without a credential with
-   * 401, the probe koopla pair uses.
+   * 401, the probe koopla pair uses. args are more flags, such as
+   * --mcp-config.
    */
-  static async start(dir: string): Promise<Hub> {
+  static async start(dir: string, args: readonly string[] = []): Promise<Hub> {
     const port = await freePort();
     const url = `http://127.0.0.1:${String(port)}`;
     const child = Child.start(
@@ -44,6 +49,7 @@ export class Hub {
         join(dir, "hub.db"),
         "--name",
         "e2e",
+        ...args,
       ],
       { cwd: dir, env: childEnv() },
     );
@@ -84,6 +90,37 @@ export class Hub {
       throw new Error("The hub created a pairing code without its code.");
     }
     return created.code;
+  }
+
+  /** GET /api/v1/apps/{app}: the app, its current version and presence. */
+  app(id: string): Promise<App> {
+    return this.api<App>("GET", `/api/v1/apps/${encodeURIComponent(id)}`);
+  }
+
+  /** POST /api/v1/manifests as the operator. */
+  publishManifest(manifest: unknown): Promise<ManifestSummary> {
+    return this.api<ManifestSummary>("POST", "/api/v1/manifests", manifest);
+  }
+
+  /** POST /api/v1/apps/{app}/events as the operator. */
+  publishEvent(
+    app: string,
+    event: string,
+    payload: unknown,
+  ): Promise<EventReceipt> {
+    return this.api<EventReceipt>(
+      "POST",
+      `/api/v1/apps/${encodeURIComponent(app)}/events`,
+      { event, payload },
+    );
+  }
+
+  /** POST /api/v1/apps/{app}/sync: lists an MCP app's tools now (ADR-0025 §8). */
+  sync(app: string): Promise<McpSync> {
+    return this.api<McpSync>(
+      "POST",
+      `/api/v1/apps/${encodeURIComponent(app)}/sync`,
+    );
   }
 
   /** GET /api/v1/events/{id}: the event, its deliveries and their attempts. */

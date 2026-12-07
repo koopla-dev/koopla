@@ -1,7 +1,7 @@
 // A scripted hub for the hub commands' tests (ADR-0016 §9): a fetch that answers by
 // URL, or fails as fetch fails. Every body it answers with is checked against
 // hub-api.schema.json, so the script can't drift from the spec.
-import type { Pairing, PausedRule, Problem } from "@koopla/spec/types";
+import type { McpSync, Pairing, PausedRule, Problem } from "@koopla/spec/types";
 import { checkHubAPI } from "@koopla/spec/validate";
 import type { Unreachable } from "../../src/kit/index.js";
 import type { Fetch } from "../../src/router/index.js";
@@ -89,6 +89,72 @@ export function paired(
       rules: {
         using: options.using ?? 0,
         paused: [...(options.paused ?? [])],
+      },
+    };
+    return { status: 201, body };
+  };
+}
+
+/**
+ * A 201 for an MCP pairing (ADR-0025 §7): no secret, a token with only
+ * actions:serve, and the sync that listed the server's tools. actions: the
+ * tools kept; skipped and relaxed: what the hub's translation reported.
+ */
+export function pairedMcp(
+  options: {
+    readonly actions?: number;
+    readonly outcome?: McpSync["outcome"];
+    readonly version?: string;
+    readonly previous?: string | null;
+    readonly skipped?: McpSync["skipped"];
+    readonly relaxed?: McpSync["relaxed"];
+    readonly using?: number;
+    readonly paused?: readonly PausedRule[];
+  } = {},
+): (request: Request) => Answer {
+  return (request) => {
+    const { app } = (request.body as { mcp: { app: string } }).mcp;
+    const actions = options.actions ?? 2;
+    const skipped = [...(options.skipped ?? [])];
+    const version = options.version ?? "1.0.0";
+    const rules = {
+      using: options.using ?? 0,
+      paused: [...(options.paused ?? [])],
+    };
+    const body: Pairing = {
+      token: {
+        id: "tok_8e2a4c6f0b1d3e57",
+        kind: "app",
+        app,
+        prefix: "kpl_live_c1a8",
+        scopes: ["actions:serve"],
+        createdAt: "2026-12-07T09:12:03.118Z",
+        lastUsedAt: null,
+      },
+      manifest: {
+        app,
+        version,
+        digest: `sha256:${"0".repeat(64)}`,
+        publishedAt: "2026-12-07T09:12:03.118Z",
+        actions,
+        events: 0,
+      },
+      hub: { name: "hub.local" },
+      rules,
+      mcp: {
+        app,
+        outcome: options.outcome ?? "published",
+        version,
+        previous:
+          options.previous === undefined
+            ? options.outcome === "unchanged"
+              ? version
+              : null
+            : options.previous,
+        tools: actions + skipped.length,
+        skipped,
+        relaxed: [...(options.relaxed ?? [])],
+        rules,
       },
     };
     return { status: 201, body };

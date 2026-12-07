@@ -1,0 +1,119 @@
+{
+  "description": "The reference server examples/mailer: two tools without an outputSchema, which answer ToolContent (§7, ADR-0025 §9).",
+  "tools": [
+    {
+      "name": "send_receipt",
+      "description": "Send a receipt for an order",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "required": ["to", "order", "amount", "currency"],
+        "properties": {
+          "to": {
+            "type": "string",
+            "format": "email"
+          },
+          "order": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_email",
+      "description": "Send an email",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "required": ["to", "subject", "body"],
+        "properties": {
+          "to": {
+            "type": "string",
+            "format": "email"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "actions": {
+    "send_email": {
+      "description": "Send an email",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "to": {
+            "format": "email",
+            "type": "string"
+          }
+        },
+        "required": ["to", "subject", "body"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "send_receipt": {
+      "description": "Send a receipt for an order",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "order": {
+            "type": "string"
+          },
+          "to": {
+            "format": "email",
+            "type": "string"
+          }
+        },
+        "required": ["to", "order", "amount", "currency"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  "skipped": [],
+  "relaxed": []
+}

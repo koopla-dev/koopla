@@ -8,7 +8,8 @@
 // rule set (ADR-0010 §9), read the apps' traffic (ADR-0012 §1), read the
 // Events feed, whose rows also stream as activity messages (ADR-0015),
 // preview rules, keep drafts of them and read one rule's revisions
-// (ADR-0026), and read, verify and export the audit log and set its webhook (ADR-0019).
+// (ADR-0026), read, verify and export the audit log and set its webhook
+// (ADR-0019), and pair MCP servers and sync MCP apps' tools (ADR-0025 §8).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -61,6 +62,8 @@ type Config struct {
 	EventLog  *core.EventLog
 	Audit     *core.Audit
 	Replays   *core.Replays
+	// MCP pairs MCP servers and syncs MCP apps (ADR-0025 §8).
+	MCP *core.MCP
 	// Now is the hub's clock, which names the audit export's file. Nil
 	// means time.Now.
 	Now func() time.Time
@@ -90,6 +93,7 @@ type api struct {
 	eventLog      *core.EventLog
 	audit         *core.Audit
 	replays       *core.Replays
+	mcp           *core.MCP
 	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
@@ -118,6 +122,7 @@ func New(cfg Config) http.Handler {
 		eventLog:  cfg.EventLog,
 		audit:     cfg.Audit,
 		replays:   cfg.Replays,
+		mcp:       cfg.MCP,
 		now:       cfg.Now,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
@@ -161,6 +166,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/apps/{app}", a.authenticated(a.app))
 	mux.Handle("GET /api/v1/apps/{app}/check", a.authenticated(a.appCheck))
 	mux.Handle("GET /api/v1/apps/{app}/compare", a.authenticated(a.compareApp))
+	mux.Handle("POST /api/v1/apps/{app}/sync", a.authenticated(a.syncApp))
 	mux.Handle("GET /api/v1/apps/{app}/manifests", a.authenticated(a.manifests))
 	mux.Handle("GET /api/v1/apps/{app}/manifests/{version}", a.authenticated(a.manifest))
 	mux.Handle("GET /api/v1/traffic", a.authenticated(a.readTraffic))
@@ -427,22 +433,6 @@ func (a *api) pairingCode(w http.ResponseWriter, r *http.Request, who domain.Pri
 		return
 	}
 	writeJSON(w, http.StatusOK, pairingCode(s))
-}
-
-func (a *api) pair(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Code     string          `json:"code"`
-		Manifest json.RawMessage `json:"manifest"`
-	}
-	if !a.readJSON(w, r, &req) {
-		return
-	}
-	paired, err := a.access.Pair(r.Context(), req.Code, req.Manifest)
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, pairedResponse(paired, a.name))
 }
 
 func (a *api) tokens(w http.ResponseWriter, r *http.Request, who domain.Principal) {

@@ -16,18 +16,18 @@ On Windows, use WSL.
 
 `make` is the single entry point, and CI runs the same targets.
 
-| Target             | What it does                                                                |
-| ------------------ | --------------------------------------------------------------------------- |
-| `make`             | `install`, `build`, `test` and `conformance`: builds and tests all          |
-| `make install`     | `pnpm install --frozen-lockfile`                                            |
-| `make build`       | `tsc -b`, the dashboard build, `go build`, the hub with it embedded         |
-| `make test`        | Unit tests for every package, without conformance                           |
-| `make conformance` | The conformance suites, which run against `spec/fixtures`                   |
-| `make e2e`         | The quickstart end to end, on the hub, the CLI and both examples (ADR-0018) |
-| `make lint`        | golangci-lint, `tsc -b`, ESLint, Prettier and `check-todos.sh`              |
-| `make fmt`         | Rewrites Go, TS and other files in their canonical format                   |
-| `make check`       | `lint`, `make` and `e2e`: everything CI enforces. Run it before you push.   |
-| `make clean`       | Removes build outputs                                                       |
+| Target             | What it does                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `make`             | `install`, `build`, `test` and `conformance`: builds and tests all                                |
+| `make install`     | `pnpm install --frozen-lockfile`                                                                  |
+| `make build`       | `tsc -b`, the dashboard build, `go build`, the hub with it embedded                               |
+| `make test`        | Unit tests for every package, without conformance                                                 |
+| `make conformance` | The conformance suites, which run against `spec/fixtures`                                         |
+| `make e2e`         | The quickstart and MCP apps end to end, on the hub, the CLI and the examples (ADR-0018, ADR-0025) |
+| `make lint`        | golangci-lint, `tsc -b`, ESLint, Prettier and `check-todos.sh`                                    |
+| `make fmt`         | Rewrites Go, TS and other files in their canonical format                                         |
+| `make check`       | `lint`, `make` and `e2e`: everything CI enforces. Run it before you push.                         |
+| `make clean`       | Removes build outputs                                                                             |
 
 ## Guides for coding agents
 

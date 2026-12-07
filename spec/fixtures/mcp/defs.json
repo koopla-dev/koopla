@@ -1,0 +1,132 @@
+{
+  "description": "The root's $defs move into schemas as <action>_<name>, with characters outside A-Za-z0-9_ written as _, and every $ref to them is rewritten, also one into a definition (§7). $schema is dropped.",
+  "tools": [
+    {
+      "name": "create_order",
+      "description": "Create an order",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["billing", "lines"],
+        "properties": {
+          "billing": {
+            "$ref": "#/$defs/Address"
+          },
+          "country": {
+            "$ref": "#/$defs/Address/properties/country"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/order-line"
+            }
+          }
+        },
+        "$defs": {
+          "Address": {
+            "type": "object",
+            "required": ["street"],
+            "properties": {
+              "street": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 2
+              }
+            }
+          },
+          "order-line": {
+            "type": "object",
+            "required": ["sku", "quantity"],
+            "properties": {
+              "sku": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "shipTo": {
+                "$ref": "#/$defs/Address"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "actions": {
+    "create_order": {
+      "description": "Create an order",
+      "input": {
+        "properties": {
+          "billing": {
+            "$ref": "#/schemas/create_order_Address"
+          },
+          "country": {
+            "$ref": "#/schemas/create_order_Address/properties/country"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/schemas/create_order_order_line"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["billing", "lines"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    },
+    "create_order_Address": {
+      "properties": {
+        "country": {
+          "maxLength": 2,
+          "minLength": 2,
+          "type": "string"
+        },
+        "street": {
+          "type": "string"
+        }
+      },
+      "required": ["street"],
+      "type": "object"
+    },
+    "create_order_order_line": {
+      "properties": {
+        "quantity": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "shipTo": {
+          "$ref": "#/schemas/create_order_Address"
+        },
+        "sku": {
+          "type": "string"
+        }
+      },
+      "required": ["sku", "quantity"],
+      "type": "object"
+    }
+  },
+  "skipped": [],
+  "relaxed": []
+}

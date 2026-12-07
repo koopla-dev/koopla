@@ -715,7 +715,7 @@ func TestDispatcherUndoesAClaimWhenNothingWasSent(t *testing.T) {
 	t.Parallel()
 	h := newRuleHub(t)
 	store := &faultyStore{Store: h.store}
-	calls := core.NewCalls(store, map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller},
+	calls := core.NewCalls(store, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller},
 		h.clock.Now, &counterRandom{}, h.logger())
 	h.dispatcher = core.NewDispatcher(h.store, calls, h.clock.Now, zeros{}, h.logger(), 2, h.activity.Changed)
 	h.apply(t, quickstartRule)

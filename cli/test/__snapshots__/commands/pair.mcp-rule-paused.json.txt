@@ -1,0 +1,98 @@
+{
+  "ok": false,
+  "app": "mailer",
+  "version": "2.0.0",
+  "hub": {
+    "url": "http://localhost:7400",
+    "name": "hub.local"
+  },
+  "published": {
+    "actions": 1,
+    "events": 0
+  },
+  "rules": {
+    "using": 1,
+    "compatible": 0,
+    "paused": [
+      {
+        "rule": "receipt-on-order",
+        "on": "shop.order.paid",
+        "call": "mailer.send_receipt",
+        "findings": [
+          {
+            "code": "action_removed",
+            "effect": "breaking",
+            "at": "/actions/send_receipt",
+            "path": [],
+            "reason": "removed",
+            "rules": [
+              {
+                "rule": "receipt-on-order",
+                "fields": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "token": {
+    "id": "tok_8e2a4c6f0b1d3e57",
+    "prefix": "kpl_live_c1a8",
+    "scopes": [
+      "actions:serve"
+    ]
+  },
+  "env_file": null,
+  "gitignore": null,
+  "mcp": {
+    "url": "https://mailer.acme.internal/mcp",
+    "outcome": "published",
+    "previous": "1.0.0",
+    "tools": 1,
+    "skipped": [],
+    "relaxed": []
+  },
+  "dashboard": "http://localhost:7400/apps/mailer",
+  "error": {
+    "code": "E-RULES-INCOMPATIBLE",
+    "message": "mailer@2.0.0 breaks 1 rule that uses it",
+    "why": "mailer is paired, and the hub paused the rule. Its events are held for up to 72 hours. It resumes when the rule is updated or mailer restores what it uses.",
+    "try": [
+      {
+        "label": "change the rule, then",
+        "command": "koopla rules apply"
+      },
+      {
+        "label": "or put back what it uses in mailer's tools, on the server"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/rules-incompatible",
+    "paused": [
+      {
+        "rule": "receipt-on-order",
+        "on": "shop.order.paid",
+        "call": "mailer.send_receipt",
+        "findings": [
+          {
+            "code": "action_removed",
+            "effect": "breaking",
+            "at": "/actions/send_receipt",
+            "path": [],
+            "reason": "removed",
+            "rules": [
+              {
+                "rule": "receipt-on-order",
+                "fields": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -5,6 +5,7 @@ package validate_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"testing"
@@ -218,5 +219,48 @@ func TestDocumentIsTheCheckedBytes(t *testing.T) {
 	raw[1] = 'x'
 	if doc := m.Document(); doc[0] != '{' || doc[1] == 'x' {
 		t.Error("the document shares memory with its caller")
+	}
+}
+
+func TestWalkSchemaVisitsSubschemasOnly(t *testing.T) {
+	t.Parallel()
+
+	var schema any
+	if err := json.Unmarshal([]byte(`{
+		"properties": {"$ref": {"const": {"type": "data"}}, "a/b": true},
+		"items": {"$ref": "#/schemas/Item"},
+		"anyOf": [{"type": "string"}, false],
+		"$defs": {"Tag": {"enum": [{"properties": {}}]}},
+		"dependencies": {"a": ["b"]}
+	}`), &schema); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	validate.WalkSchema(schema, "/actions/tag/input", func(_ map[string]any, at string) {
+		got = append(got, at)
+	})
+	want := []string{
+		"/actions/tag/input",
+		"/actions/tag/input/items",
+		"/actions/tag/input/anyOf/0",
+		"/actions/tag/input/$defs/Tag",
+		"/actions/tag/input/properties/$ref",
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("WalkSchema visits (-want +got):\n%s", diff)
+	}
+}
+
+func TestWalkSchemaReadsWhatVisitLeaves(t *testing.T) {
+	t.Parallel()
+
+	schema := map[string]any{"$defs": map[string]any{"A": map[string]any{}}, "not": map[string]any{}}
+	var got []string
+	validate.WalkSchema(schema, "", func(s map[string]any, at string) {
+		delete(s, "$defs")
+		got = append(got, at)
+	})
+	if diff := cmp.Diff([]string{"", "/not"}, got); diff != "" {
+		t.Errorf("WalkSchema visits (-want +got):\n%s", diff)
 	}
 }

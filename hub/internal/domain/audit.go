@@ -226,8 +226,9 @@ const AuditFindings = 20
 // new version of app's manifest. previous is the version it had before,
 // or nil for its first, and report compares the two: breaking counts its
 // breaking findings, and findings lists the first AuditFindings of them.
-// who is the operator or the app itself.
-func NewContractPublishedAuditEntry(id AuditID, at time.Time, who Principal, app AppID, version Version, previous *Version,
+// who is the operator or the app itself, or nil for the hub, which publishes
+// an MCP app's tools as it syncs them (ADR-0025 §5).
+func NewContractPublishedAuditEntry(id AuditID, at time.Time, who *Principal, app AppID, version Version, previous *Version,
 	report CompatReport,
 ) (AuditEntry, error) {
 	type finding struct {
@@ -252,7 +253,7 @@ func NewContractPublishedAuditEntry(id AuditID, at time.Time, who Principal, app
 		}
 		detail.Findings = append(detail.Findings, finding{At: f.At, Path: append([]string{}, f.Path...), Code: string(f.Code), Reason: f.Reason})
 	}
-	return newAuditEntry(id, at, who, AuditContractPublished, []AppID{app}, detail)
+	return hubOrWho(id, at, who, AuditContractPublished, []AppID{app}, detail)
 }
 
 // NewAppPairedAuditEntry is the entry of a pairing: the app, acting with

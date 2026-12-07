@@ -296,7 +296,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid and replay_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -2554,7 +2554,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "lastUsedAt": {
-          "description": "When the token last authenticated a request, to the minute; null until it has.",
+          "description": "When the token last authenticated a request or, for an MCP app, when the hub last listed or called its tools under it, to the minute; null until it has.",
           "anyOf": [
             {
               "$ref": "#/$defs/Timestamp"
@@ -2786,7 +2786,18 @@
       }
     },
     "PairingRequest": {
-      "description": "POST /api/v1/pairings: exchanges a pairing code for an app token and publishes the manifest (ADR-0007 §4). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.",
+      "description": "The request of POST /api/v1/pairings: exchanges a pairing code for an app token, and either publishes the app's manifest (ADR-0007 §4) or pairs an MCP server reached over streamable HTTP, whose tools the hub lists and publishes as the app's manifest (ADR-0025 §7). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ManifestPairingRequest"
+        },
+        {
+          "$ref": "#/$defs/McpPairingRequest"
+        }
+      ]
+    },
+    "ManifestPairingRequest": {
+      "description": "A PairingRequest that publishes the app's manifest.",
       "type": "object",
       "required": ["code", "manifest"],
       "additionalProperties": false,
@@ -2800,14 +2811,45 @@
         }
       }
     },
-    "Pairing": {
-      "description": "The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app, with those its contract paused (ADR-0016 §4, ADR-0022 §3).",
+    "McpPairingRequest": {
+      "description": "A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7).",
       "type": "object",
-      "required": ["secret", "token", "manifest", "hub", "rules"],
+      "required": ["code", "mcp"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "mcp": {
+          "type": "object",
+          "required": ["app", "url"],
+          "additionalProperties": false,
+          "properties": {
+            "app": {
+              "description": "The app's id, which follows the manifest's app.",
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+            },
+            "url": {
+              "description": "The server's streamable HTTP endpoint, which follows the manifest's transport url.",
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048,
+              "pattern": "^https?://[^\\s]+$"
+            }
+          }
+        }
+      }
+    },
+    "Pairing": {
+      "description": "The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app, with those its contract paused (ADR-0016 §4, ADR-0022 §3). A manifest pairing has the token's secret; an MCP pairing has none, since nothing presents the token, and has the sync that published its tools (ADR-0025 §7).",
+      "type": "object",
+      "required": ["token", "manifest", "hub", "rules"],
       "additionalProperties": false,
       "properties": {
         "secret": {
-          "description": "The app token, shown only here.",
+          "description": "The app token, shown only here. Only for a manifest pairing.",
           "type": "string",
           "pattern": "^kpl_live_[0-9a-f]{64}$"
         },
@@ -2829,7 +2871,21 @@
         },
         "rules": {
           "$ref": "#/$defs/AppRules"
+        },
+        "mcp": {
+          "$ref": "#/$defs/McpSync"
         }
+      },
+      "if": {
+        "required": ["mcp"]
+      },
+      "then": {
+        "not": {
+          "required": ["secret"]
+        }
+      },
+      "else": {
+        "required": ["secret"]
       }
     },
     "AppRules": {
@@ -2876,6 +2932,110 @@
           "items": {
             "$ref": "#/$defs/CompatFinding"
           }
+        }
+      }
+    },
+    "McpSync": {
+      "description": "A sync of an MCP app's tools (README §7, ADR-0025 §4): the 200 of POST /api/v1/apps/{app}/sync (operator), and the mcp of an MCP pairing's 201. A sync lists the server's tools and publishes them as a new version when they give another manifest.",
+      "type": "object",
+      "required": [
+        "app",
+        "outcome",
+        "version",
+        "previous",
+        "tools",
+        "skipped",
+        "relaxed",
+        "rules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "outcome": {
+          "description": "published: the sync stored version and made it current. unchanged: the tools give the current manifest, so nothing was stored.",
+          "enum": ["published", "unchanged"]
+        },
+        "version": {
+          "description": "The app's current version after the sync.",
+          "type": "string"
+        },
+        "previous": {
+          "description": "The version that was current before the sync: version itself when unchanged, and null when the sync published the app's first version.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tools": {
+          "description": "How many tools the server lists, kept or skipped.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "description": "The tools that are not actions, sorted by tool, then code (README §7). name_invalid, name_collision, keyword_unsupported and schema_name_invalid are the translation's; schema, unresolved_ref, input_not_object and pattern_not_portable are the checker's (ADR-0004 §1).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["tool", "code", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "tool": {
+                "description": "The tool's name, as the server lists it.",
+                "type": "string"
+              },
+              "code": {
+                "enum": [
+                  "name_invalid",
+                  "name_collision",
+                  "keyword_unsupported",
+                  "schema_name_invalid",
+                  "schema",
+                  "unresolved_ref",
+                  "input_not_object",
+                  "pattern_not_portable"
+                ]
+              },
+              "message": {
+                "description": "Why, in one line for people.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "relaxed": {
+          "description": "The patterns the checker refuses, dropped from kept tools, sorted by tool, then at (README §7). The manifest accepts more than the server does there, and the server still checks its own pattern.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["tool", "at", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "tool": {
+                "description": "The tool's name, as the server lists it.",
+                "type": "string"
+              },
+              "at": {
+                "description": "A pointer to where the pattern was in the published manifest, such as /actions/sign_up/input/properties/email/pattern.",
+                "type": "string"
+              },
+              "message": {
+                "description": "The checker's reason, in one line for people.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "rules": {
+          "description": "The rules that use the app, with those a published version paused. paused is empty when unchanged.",
+          "$ref": "#/$defs/AppRules"
         }
       }
     },

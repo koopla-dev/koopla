@@ -42,6 +42,7 @@ describe("conformanceCases", () => {
 
     expect(names).toContain("manifests/valid/invoicer.json");
     expect(names).toContain("compat/safe/add-action.json");
+    expect(names).toContain("mcp/docs-search.json");
     expect(names.some((n) => n.startsWith("calls/"))).toBe(false);
     expect(names.some((n) => n.startsWith("payloads/"))).toBe(false);
   });

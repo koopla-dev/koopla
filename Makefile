@@ -60,12 +60,13 @@ conformance: build-spec
 	go test $(GO_TEST_FLAGS) -v $(CONFORMANCE_PKGS)
 	pnpm -r --if-present conformance
 
-## e2e: the quickstart end to end, on real processes: the hub, the CLI and both examples (ADR-0018).
+## e2e: the quickstart and MCP apps end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025).
 # The hub is built without the dashboard: the test uses only /api/.
 e2e: build-sdk
 	pnpm exec tsc -b cli
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
 	pnpm --filter @koopla-examples/shop build
+	pnpm --filter @koopla-examples/mailer build
 	pnpm --filter @koopla/e2e e2e
 
 ## lint: golangci-lint, tsc, ESLint, Prettier and check-todos.sh, with zero warnings.
@@ -97,6 +98,6 @@ check: lint all e2e
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist examples/shop/.next $(DASHBOARD_EMBED)
+	rm -rf bin spec/dist sdk-js/dist cli/dist dashboard/dist examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
 	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

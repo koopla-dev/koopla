@@ -1,0 +1,68 @@
+{
+  "description": "Tools that give the same action name are all skipped with name_collision, whatever their order (§7).",
+  "tools": [
+    {
+      "name": "send_receipt",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "sendReceipt",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "send-receipt",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "send_email",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "actions": {
+    "send_email": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  "skipped": [
+    {
+      "tool": "send-receipt",
+      "code": "name_collision"
+    },
+    {
+      "tool": "sendReceipt",
+      "code": "name_collision"
+    },
+    {
+      "tool": "send_receipt",
+      "code": "name_collision"
+    }
+  ],
+  "relaxed": []
+}

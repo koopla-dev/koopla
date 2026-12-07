@@ -1,0 +1,87 @@
+{
+  "description": "A $ref to another place in the same schema, as zod-to-json-schema writes for a reused schema, copies that subschema into schemas as <action>_<its pointer's segments> (§7).",
+  "tools": [
+    {
+      "name": "checkout",
+      "description": "Check out the cart",
+      "inputSchema": {
+        "type": "object",
+        "required": ["billing"],
+        "properties": {
+          "billing": {
+            "type": "object",
+            "required": ["street"],
+            "properties": {
+              "street": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              }
+            }
+          },
+          "shipping": {
+            "$ref": "#/properties/billing"
+          }
+        }
+      }
+    }
+  ],
+  "actions": {
+    "checkout": {
+      "description": "Check out the cart",
+      "input": {
+        "properties": {
+          "billing": {
+            "properties": {
+              "city": {
+                "type": "string"
+              },
+              "street": {
+                "type": "string"
+              }
+            },
+            "required": ["street"],
+            "type": "object"
+          },
+          "shipping": {
+            "$ref": "#/schemas/checkout_properties_billing"
+          }
+        },
+        "required": ["billing"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    },
+    "checkout_properties_billing": {
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "street": {
+          "type": "string"
+        }
+      },
+      "required": ["street"],
+      "type": "object"
+    }
+  },
+  "skipped": [],
+  "relaxed": []
+}

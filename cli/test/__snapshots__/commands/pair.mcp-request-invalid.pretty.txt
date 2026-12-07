@@ -1,0 +1,17 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+
+  {r}✕{/} {w}The hub couldn't pair mailer{/}
+    {d}The request breaks the spec. (pairing_request_invalid){/}
+
+    {w}Try{/}
+    {d}·{/} run it again:
+      {g}npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer{/}
+
+  {d}E-HUB-ERROR · koopla.dev/docs/errors/hub-error{/}
+
+[exit 1]

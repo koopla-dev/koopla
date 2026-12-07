@@ -1,0 +1,32 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/pairing-request-invalid",
+  "title": "The pairing request is invalid",
+  "status": 422,
+  "detail": "The request breaks PairingRequest in hub-api.schema.json: it takes {\"code\", \"manifest\"} or {\"code\", \"mcp\": {\"app\", \"url\"}}. The code was not spent.",
+  "code": "pairing_request_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "",
+      "message": "missing property 'manifest'"
+    },
+    {
+      "code": "schema",
+      "at": "/mcp",
+      "message": "\"mcp\" is not allowed"
+    },
+    {
+      "code": "schema",
+      "at": "/mcp/app",
+      "message": "'Mailer' does not match pattern '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'"
+    },
+    {
+      "code": "schema",
+      "at": "/mcp/url",
+      "message": "'ftp://mailer.example/mcp' does not match pattern '^https?://[^\\\\s]+$'"
+    }
+  ]
+}

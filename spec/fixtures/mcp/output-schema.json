@@ -1,0 +1,147 @@
+{
+  "description": "A tool's outputSchema, normalised, is its action's output, and a definition both schemas have alike is one schema; a tool without one answers ToolContent, which is in schemas because an action uses it (§7).",
+  "tools": [
+    {
+      "name": "get_invoice",
+      "description": "Get an invoice",
+      "inputSchema": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "min": {
+            "$ref": "#/$defs/Money"
+          }
+        },
+        "$defs": {
+          "Money": {
+            "type": "object",
+            "required": ["amount", "currency"],
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "currency": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["id", "total"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/$defs/Money"
+          }
+        },
+        "$defs": {
+          "Money": {
+            "type": "object",
+            "required": ["amount", "currency"],
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "currency": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "void_invoice",
+      "description": "Void an invoice",
+      "inputSchema": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "actions": {
+    "get_invoice": {
+      "description": "Get an invoice",
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "min": {
+            "$ref": "#/schemas/get_invoice_Money"
+          }
+        },
+        "required": ["id"],
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/schemas/get_invoice_Money"
+          }
+        },
+        "required": ["id", "total"],
+        "type": "object"
+      }
+    },
+    "void_invoice": {
+      "description": "Void an invoice",
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    },
+    "get_invoice_Money": {
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string"
+        }
+      },
+      "required": ["amount", "currency"],
+      "type": "object"
+    }
+  },
+  "skipped": [],
+  "relaxed": []
+}

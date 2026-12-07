@@ -8,7 +8,12 @@ import {
   type RefObject,
 } from "react";
 import { ApiError, NetworkError } from "../../api/errors.js";
-import { queryKeys, revokeToken, tokensQuery } from "../../api/queries.js";
+import {
+  appsQuery,
+  queryKeys,
+  revokeToken,
+  tokensQuery,
+} from "../../api/queries.js";
 import { useClock } from "../../ui/clock.js";
 import { useDelayed } from "../../ui/delayed.js";
 import { CI_PANEL_ID, CITokenPanel } from "./CITokenPanel.js";
@@ -47,6 +52,13 @@ type Confirm =
 export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
   const queryClient = useQueryClient();
   const tokens = useQuery(tokensQuery);
+  // The shell already loads the apps; an MCP server's token says so.
+  const apps = useQuery(appsQuery);
+  const mcpApps = new Set(
+    (apps.data ?? [])
+      .filter((app) => app.transport.kind === "mcp")
+      .map((app) => app.app),
+  );
   const now = useClock(LAST_USED_PERIOD);
   const showLoading = useDelayed(tokens.isPending);
 
@@ -257,6 +269,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
                 <TokenRowView
                   key={token.id}
                   token={token}
+                  mcp={token.kind === "app" && mcpApps.has(token.app)}
                   revoked={isRevoked}
                   now={now}
                   expanded={expanded.has(token.id)}

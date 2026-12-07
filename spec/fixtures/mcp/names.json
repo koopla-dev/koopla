@@ -1,0 +1,93 @@
+{
+  "description": "A tool's name becomes its action's in snake_case, one tool for each row of the table in §7 but the first, which mailer.json has.",
+  "tools": [
+    {
+      "name": "sendReceipt",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "search-docs",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "files.read",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "HTTPGet",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "get__item",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "actions": {
+    "files_read": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "get_item": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "http_get": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "search_docs": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    },
+    "send_receipt": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/ToolContent"
+      }
+    }
+  },
+  "schemas": {
+    "ToolContent": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  "skipped": [],
+  "relaxed": []
+}

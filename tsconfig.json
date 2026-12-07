@@ -24,6 +24,9 @@
       "path": "examples/invoicer"
     },
     {
+      "path": "examples/mailer"
+    },
+    {
       "path": "e2e"
     }
   ]
