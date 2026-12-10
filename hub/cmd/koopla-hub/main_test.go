@@ -32,16 +32,17 @@ func TestRunFlags(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name       string
-		args       []string
-		wantCode   int
-		wantStdout string
-		wantStderr bool
+		name             string
+		args             []string
+		wantCode         int
+		wantStdout       string
+		wantStderr       bool
+		wantStderrPrefix string
 	}{
 		{name: "version", args: []string{"--version"}, wantCode: 0, wantStdout: "koopla-hub dev\n"},
 		{name: "help", args: []string{"--help"}, wantCode: 0, wantStderr: true},
 		{name: "unknown flag", args: []string{"--nope"}, wantCode: 2, wantStderr: true},
-		{name: "extra argument", args: []string{"--version", "extra"}, wantCode: 2, wantStderr: true},
+		{name: "extra argument", args: []string{"start"}, wantCode: 2, wantStderr: true, wantStderrPrefix: "koopla-hub: unexpected argument \"start\"\n"},
 	}
 
 	for _, tt := range tests {
@@ -59,6 +60,9 @@ func TestRunFlags(t *testing.T) {
 			}
 			if gotStderr := stderr.Len() > 0; gotStderr != tt.wantStderr {
 				t.Errorf("run(%q) wrote stderr = %t, want %t: %q", tt.args, gotStderr, tt.wantStderr, stderr.String())
+			}
+			if tt.wantStderrPrefix != "" && !strings.HasPrefix(stderr.String(), tt.wantStderrPrefix) {
+				t.Errorf("run(%q) stderr does not start with %q: %q", tt.args, tt.wantStderrPrefix, stderr.String())
 			}
 		})
 	}
