@@ -300,7 +300,8 @@ check_image() {
 			return
 		}
 	else
-		image=ghcr.io/$repo/hub:$version
+		# publish.sh pushes to the organisation, not the repository: ghcr.io/koopla-dev/hub.
+		image=ghcr.io/${repo%%/*}/hub:$version
 		docker pull --quiet "$image" >/dev/null
 		if cosign verify "$image" --certificate-identity-regexp "$release_identity" --certificate-oidc-issuer "$issuer" >/dev/null 2>&1; then
 			record image ok "cosign verified $image"
