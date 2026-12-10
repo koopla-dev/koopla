@@ -97,6 +97,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if flags.NArg() > 0 {
+		if _, err := fmt.Fprintf(stderr, "koopla-hub: unexpected argument %q\n", flags.Arg(0)); err != nil {
+			return 1
+		}
 		flags.Usage()
 		return 2
 	}
