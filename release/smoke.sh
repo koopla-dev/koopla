@@ -4,6 +4,8 @@
 #   smoke.sh --from dist <dir>             what make dist wrote
 #   smoke.sh --from published <version>    what a release published
 #   ... [--check <name>]...                hub, npm, sdk, image, signature
+#   ... [--skip <name> <reason>]...        don't run that check; the table
+#                                          says it was skipped, and why
 #
 # Without --check it runs hub and npm, plus image when docker runs and
 # signature when <dir> has checksums.txt.sigstore.json and cosign is installed.
@@ -29,11 +31,12 @@
 set -eu
 
 usage() {
-	echo "usage: smoke.sh --from dist <dir> | --from published <version> [--check hub|npm|sdk|image|signature]..." >&2
+	echo "usage: smoke.sh --from dist <dir> | --from published <version> [--check hub|npm|sdk|image|signature]... [--skip <check> <reason>]..." >&2
 	exit 2
 }
 
-from='' source='' checks=''
+from='' source='' checks='' skips=''
+tab=$(printf '\t')
 while [ $# -gt 0 ]; do
 	case $1 in
 	--from)
@@ -46,6 +49,13 @@ while [ $# -gt 0 ]; do
 		case $2 in hub | npm | sdk | image | signature) ;; *) usage ;; esac
 		checks="$checks $2"
 		shift 2
+		;;
+	--skip)
+		[ $# -ge 3 ] && [ -n "$3" ] || usage
+		case $2 in hub | npm | sdk | image | signature) ;; *) usage ;; esac
+		skips="$skips$2$tab$3
+"
+		shift 3
 		;;
 	*) usage ;;
 	esac
@@ -105,11 +115,19 @@ trap 'cleanup; exit 1' HUP INT TERM
 results=$work/results
 : >"$results"
 failed=0
-# record <check> <ok|fail> <detail>
+# mark <ok|skip|fail>
+mark() {
+	case $1 in ok) echo '✓' ;; skip) echo '–' ;; *) echo '✕' ;; esac
+}
+# record <check> <ok|skip|fail> <detail>
 record() {
 	printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$results"
-	printf '%s %s: %s\n' "$([ "$2" = ok ] && echo '✓' || echo '✕')" "$1" "$3"
-	if [ "$2" != ok ]; then failed=1; fi
+	printf '%s %s: %s\n' "$(mark "$2")" "$1" "$3"
+	case $2 in ok | skip) ;; *) failed=1 ;; esac
+}
+# skip_reason <check>: the --skip reason for it, or nothing
+skip_reason() {
+	printf '%s' "$skips" | sed -n "s/^$1$tab//p" | head -n 1
 }
 # expect <check> <expected> <actual> <what>
 expect() {
@@ -354,6 +372,11 @@ check_signature() {
 echo "Smoke test of $version from $from on $os:$checks"
 cd "$work"
 for check in $checks; do
+	reason=$(skip_reason "$check")
+	if [ -n "$reason" ]; then
+		record "$check" skip "skipped: $reason"
+		continue
+	fi
 	case $check in
 	hub) check_hub ;;
 	npm) check_npm ;;
@@ -365,8 +388,8 @@ done
 
 {
 	printf '\n| Check | Result | Detail |\n| --- | --- | --- |\n'
-	while IFS="$(printf '\t')" read -r check result detail; do
-		printf '| %s | %s | %s |\n' "$check" "$([ "$result" = ok ] && echo '✓' || echo '✕')" "$detail"
+	while IFS=$tab read -r check result detail; do
+		printf '| %s | %s | %s |\n' "$check" "$(mark "$result")" "$detail"
 	done <"$results"
 } >"$work/table.md"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

@@ -170,7 +170,7 @@ cosign verify ghcr.io/koopla-dev/hub:0.1.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-- **Dry runs sign too,** so keyless signing is proven before the first tag. Their certificates name `refs/pull/…` or `refs/heads/…`, which the expression above rejects, so a dry-run signature never passes as a release's. The smoke test checks a dry run's signature against that run's own ref instead. Each dry run leaves one public Rekor entry, and we accept that. Runs with no OIDC token, such as PRs from forks, skip signing and say so in the summary.
+- **Dry runs sign too,** so keyless signing is proven before the first tag. Their certificates name `refs/pull/…` or `refs/heads/…`, which the expression above rejects, so a dry-run signature never passes as a release's. The smoke test checks a dry run's signature against that run's own ref instead. Each dry run leaves one public Rekor entry, and we accept that. Runs with no OIDC token, such as PRs from forks, skip signing and say so in the summary. Their smoke test skips the signature check and says why in its table; `prepare` decides both, from one condition.
 
 ### 7. `install.sh`
 
