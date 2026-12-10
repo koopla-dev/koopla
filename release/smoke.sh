@@ -169,7 +169,21 @@ check_hub() {
 			return
 		fi
 		record hub ok "$zip: checksum matches"
-		unzip -q -o "$work/$zip" -d "$bin"
+		# Git Bash on some runner images has no unzip (windows-11-arm from
+		# 20261207 on), and its tar is GNU tar, which can't read a zip.
+		# PowerShell's Expand-Archive is on every Windows.
+		if command -v unzip >/dev/null 2>&1; then
+			unzip -q -o "$work/$zip" -d "$bin" || {
+				record hub fail "$zip: unzip failed"
+				return
+			}
+		else
+			powershell.exe -NoProfile -NonInteractive -Command \
+				"Expand-Archive -Force -LiteralPath '$(cygpath -w "$work/$zip")' -DestinationPath '$(cygpath -w "$bin")'" || {
+				record hub fail "$zip: Expand-Archive failed"
+				return
+			}
+		fi
 		hub=$bin/koopla-hub.exe
 	else
 		if [ "$from" = dist ]; then
