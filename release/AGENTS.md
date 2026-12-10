@@ -4,6 +4,8 @@
 
 **Never push a `v*` tag.** A tag publishes, and only a person pushes one. A PR that touches release files runs the whole workflow as a dry run, which is how you test a change here.
 
+**npm waits for the owner.** npm holds every publish of `koopla`, `@koopla/sdk` and `@koopla/spec` until a maintainer approves it on npmjs.com (staged publishing, ADR-0029 §9). A tag's `publish` job goes green once the versions are staged, and the `verify` job's npm check passes only after the owner approves them. `0.1.0-rc.2` is on npm under `next`, and `0.1.0` under `latest`.
+
 ## Commands
 
 Run from the repo root.
