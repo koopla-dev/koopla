@@ -78,7 +78,7 @@ Events · found in your webhook handlers and database writes
   Your code doesn't serve these yet. AGENTS.md tells your coding tool how.
 
 ┃ Next
-┃ 1  Run a hub         docker run -p 7400:7400 koopla/hub
+┃ 1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
 ┃ 2  Pair this app     npx koopla pair
 
 Docs koopla.dev/docs/quickstart · add --json for machine-readable output
@@ -175,7 +175,7 @@ With `--json`, init prints one object and asks nothing, so answer the questions 
       "line": 9
     }
   ],
-  "next": ["docker run -p 7400:7400 koopla/hub", "koopla pair"]
+  "next": ["docker run -p 127.0.0.1:7400:7400 koopla/hub", "koopla pair"]
 }
 ```
 

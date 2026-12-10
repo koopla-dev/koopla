@@ -7,10 +7,6 @@ description: "Wire two apps together: run a hub, add the SDK to both apps, pair 
 Docker or the `koopla-hub` binary for the hub. Node 24 or later to run the `koopla` CLI, and Node 22 or later for `@koopla/sdk` in your apps.
 :::
 
-:::note[Until the first release]
-Koopla 0.1 isn't published yet, so the image, `install.sh` and the npm packages on this page don't exist yet. Until they do, clone the repo, run `make install build`, and follow [`examples/README.md`](https://github.com/koopla-dev/koopla/blob/main/examples/README.md). It is these five steps on the same two example apps, and every pull request runs it in CI.
-:::
-
 The apps on this page are the examples in the repo: a Next.js shop that publishes `order.paid`, and an Express invoicer whose `create_invoice` action bills the customer. Neither knows about the other. One rule connects them.
 
 ::::steps
