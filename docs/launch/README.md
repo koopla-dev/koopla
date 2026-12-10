@@ -2,11 +2,10 @@
 
 What the v0.1 launch needs after its prep PR (BORG-419) merges, in order. The steps marked **owner** need the owner's accounts or name; agents never push `v*` tags.
 
-| File                                           | What it is                                                   |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| [`launch-post.md`](launch-post.md)             | The launch post, a draft for the owner to publish            |
-| [`show-hn.md`](show-hn.md)                     | The Show HN title, URL and text, a draft for the owner       |
-| [`good-first-issues.md`](good-first-issues.md) | Seven issues to create on GitHub once the prep PR has merged |
+| File                               | What it is                                             |
+| ---------------------------------- | ------------------------------------------------------ |
+| [`launch-post.md`](launch-post.md) | The launch post, a draft for the owner to publish      |
+| [`show-hn.md`](show-hn.md)         | The Show HN title, URL and text, a draft for the owner |
 
 ## 1. koopla.dev
 
@@ -40,6 +39,6 @@ Merging to `main` deploys the site to GitHub Pages ([ADR-0027 §11](../adr/0027-
 
 ## 3. Going public
 
-1. Create the issues in `good-first-issues.md` with their labels, then delete the file.
+1. Done: the good first issues are [#63 to #69](https://github.com/koopla-dev/koopla/issues?q=label%3A%22good+first+issue%22), with their labels.
 2. **Owner:** publish the launch post in [Discussions › Announcements](https://github.com/koopla-dev/koopla/discussions/categories/announcements) and link it from the `v0.1.0` release, then post Show HN.
 3. **Owner:** find someone outside the team to install v0.1.0 from the website and connect two apps without help. That is BORG-419's "Done when".
