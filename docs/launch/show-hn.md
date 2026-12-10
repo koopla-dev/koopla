@@ -5,7 +5,7 @@ _Draft for the owner to post after `v0.1.0` is tagged and koopla.dev serves the 
 ## Title
 
 ```text
-Show HN: Koopla – connect your apps with rules in Git, no AI at runtime
+Show HN: Koopla – connect your apps with rules in git, no AI at runtime
 ```
 
 ## URL
@@ -19,7 +19,7 @@ https://github.com/koopla-dev/koopla
 ```text
 Hi HN, I built Koopla, an open-source hub that lets small apps use each other's actions and events.
 
-I kept writing the same glue between apps I'd built: the shop calls the invoicer, the invoicer tells the mailer, and every link is a webhook someone has to remember. When one app renamed a field, another broke quietly, days later.
+Once you've built a few small apps, you write the same glue between them: the shop calls the invoicer, the invoicer tells the mailer, and every link is a webhook someone has to remember. When one app renames a field, another breaks quietly, and nobody notices for days.
 
 In Koopla, each app publishes a manifest (koopla.json) of the actions it offers and the events it emits, each with a JSON Schema. You connect them with rules kept in git:
 

@@ -69,7 +69,7 @@ curl -fsSL https://koopla.dev/install.sh | sh
 koopla-hub
 ```
 
-Open `http://localhost:7400` and sign in with the token. Then, in your app:
+Open `http://localhost:7400` and sign in with the token. Then, in your app (the CLI needs Node 24 or later):
 
 ```sh
 npm install --save-dev koopla

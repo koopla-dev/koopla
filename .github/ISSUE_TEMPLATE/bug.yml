@@ -27,7 +27,7 @@ body:
       label: What happened
       description: What you did, what you expected, and what happened instead.
       placeholder: |
-        I ran `npx koopla rules apply rules` with a rule that maps $.total to an integer field.
+        I ran `npx koopla rules apply rules/` with a rule that maps $.total to an integer field.
         I expected it to be refused, but it was applied.
     validations:
       required: true

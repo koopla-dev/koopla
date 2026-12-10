@@ -3,6 +3,10 @@ title: Self-hosting
 description: Run the hub with Docker or as a single binary, keep its data safe, and put it behind TLS when other machines reach it.
 ---
 
+:::note[Until the first release]
+The image and `install.sh` are published with Koopla 0.1. Until then, build the hub from the repo with `make build`, which writes `bin/koopla-hub` with the dashboard inside.
+:::
+
 ## Install
 
 ```console title="Docker"
