@@ -172,7 +172,7 @@ check_hub() {
 		# Git Bash on some runner images has no unzip (windows-11-arm from
 		# 20261207 on), and its tar is GNU tar, which can't read a zip.
 		# PowerShell's Expand-Archive is on every Windows.
-		if false && command -v unzip >/dev/null 2>&1; then
+		if command -v unzip >/dev/null 2>&1; then
 			unzip -q -o "$work/$zip" -d "$bin" || {
 				record hub fail "$zip: unzip failed"
 				return
