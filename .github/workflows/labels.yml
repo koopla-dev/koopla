@@ -1,0 +1,43 @@
+# The repository's labels are .github/labels.json. A pull request that changes
+# them shows the plan; main applies it. Labels missing from the file are
+# listed, never deleted: run scripts/sync-labels.sh --prune by hand for that.
+name: Labels
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/labels.json
+      - scripts/sync-labels.sh
+      - .github/workflows/labels.yml
+  pull_request:
+    paths:
+      - .github/labels.json
+      - scripts/sync-labels.sh
+      - .github/workflows/labels.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labels-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Pull requests only read: the script runs with --dry-run there.
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sync the labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+        run: |
+          # shellcheck disable=SC2086 # $DRY_RUN is empty or one flag
+          scripts/sync-labels.sh --repo "$GITHUB_REPOSITORY" $DRY_RUN

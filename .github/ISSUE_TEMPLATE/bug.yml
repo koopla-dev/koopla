@@ -1,0 +1,66 @@
+name: Bug report
+description: Something in the hub, the CLI, the SDK or the spec doesn't work as the docs say.
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. Please check the [open issues](https://github.com/koopla-dev/koopla/issues) first. For a security problem, don't open an issue: report it privately under [Security](https://github.com/koopla-dev/koopla/security/advisories/new).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the bug?
+      options:
+        - Hub (koopla-hub)
+        - Dashboard
+        - CLI (koopla)
+        - JS SDK (@koopla/sdk)
+        - Spec, schemas or fixtures
+        - Docs or koopla.dev
+        - Install or release (install.sh, image, npm)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        I ran `npx koopla rules apply rules` with a rule that maps $.total to an integer field.
+        I expected it to be refused, but it was applied.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of commands, files or manifests that shows it. Remove tokens and other secrets.
+      placeholder: |
+        1. docker run -d --name koopla-hub -p 127.0.0.1:7400:7400 -v koopla-data:/data ghcr.io/koopla-dev/hub:0.1
+        2. npx koopla init
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The command's output, the hub's log or the error code (such as `E-MANIFEST-INVALID`). It's formatted as text for you.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "`koopla-hub --version`, `npx koopla --version`, and the `@koopla/sdk` version in your app."
+      placeholder: koopla-hub 0.1.0, koopla 0.1.0, @koopla/sdk 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Where it runs
+      description: OS and architecture, Node version, and Docker or the binary.
+      placeholder: macOS 15 arm64, Node 24.11, hub in Docker
+    validations:
+      required: true
