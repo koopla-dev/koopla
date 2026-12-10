@@ -27,7 +27,7 @@ The docs, spec and changelog are routes in the **same Astro project as the landi
 - **Code highlighting** uses Shiki at build time with the Koopla theme in `src/code-theme.ts`, which is built from the tokens. **Copy** uses the shared `copy.ts` (ADR-0027 §5).
 - **Tokens and dark only** (ADR-0027 §4). Values that are not tokens go in `src/styles/theme.css`, each with the name of its artboard.
 - **Nothing from another origin, no cookies and no browser storage** (ADR-0027 §6), checked by `test/output.test.ts` on `dist/`.
-- **Pages are directories** with `trailingSlash: "always"` (ADR-0027 §2). A printed URL without the slash reaches the page through the host's directory redirect.
+- **Pages are directories** with `trailingSlash: "always"` (ADR-0027 §2). A printed URL without the slash reaches the page through the host's directory redirect, which GitHub Pages does ([ADR-0027 §11](0027-site-package-astro-tokens-demo-and-lighthouse.md#11-deploy-github-pages-from-main), amended in BORG-419).
 
 If ADR-0027 changes any of these, it wins, and this ADR is updated in the PR that notices the difference.
 

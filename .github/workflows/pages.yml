@@ -1,0 +1,54 @@
+# koopla.dev on GitHub Pages (ADR-0027 §11). Every push to main builds the
+# site, checks it as CI's site job does, adds install.sh (ADR-0029 §7) and
+# deploys it. The custom domain is a repository setting, not a CNAME file:
+# Pages ignores CNAME files when a workflow deploys.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancel one halfway: the newest push waits.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      # Builds what the site imports, the site, then test:dist.
+      - run: make site
+
+      # https://koopla.dev/install.sh is main's copy of the script. It always
+      # installs the latest stable release, so it needs no redirect.
+      - name: Add install.sh
+        run: cp release/install.sh site/dist/install.sh
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
