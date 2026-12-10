@@ -1,0 +1,100 @@
+[
+  {
+    "name": "bug",
+    "color": "d73a4a",
+    "description": "Something doesn't work as the docs say"
+  },
+  {
+    "name": "feature",
+    "color": "a2eeef",
+    "description": "Something Koopla should do that it doesn't yet",
+    "previously": ["enhancement"]
+  },
+  {
+    "name": "app-integration",
+    "color": "c5f26b",
+    "description": "Connecting a real app, framework or MCP server"
+  },
+  {
+    "name": "documentation",
+    "color": "0075ca",
+    "description": "The docs, koopla.dev or a README"
+  },
+  {
+    "name": "accessibility",
+    "color": "f143ab",
+    "description": "A barrier for people with disabilities"
+  },
+  {
+    "name": "breaking",
+    "color": "b60205",
+    "description": "Changes a contract, a command or the hub's API in a way users must act on"
+  },
+  {
+    "name": "needs triage",
+    "color": "fbca04",
+    "description": "New: nobody has looked at it yet"
+  },
+  {
+    "name": "good first issue",
+    "color": "7057ff",
+    "description": "Small and well described: a good place to start"
+  },
+  {
+    "name": "help wanted",
+    "color": "008672",
+    "description": "We'd welcome a pull request for this"
+  },
+  {
+    "name": "question",
+    "color": "d876e3",
+    "description": "Better asked in Discussions"
+  },
+  {
+    "name": "duplicate",
+    "color": "cfd3d7",
+    "description": "Another issue or pull request covers this"
+  },
+  {
+    "name": "invalid",
+    "color": "e4e669",
+    "description": "Not a problem in Koopla"
+  },
+  {
+    "name": "wontfix",
+    "color": "ffffff",
+    "description": "Doesn't fit Koopla's scope or principles"
+  },
+  {
+    "name": "area: hub",
+    "color": "262a33",
+    "description": "koopla-hub: registry, routing, rules, contract checks"
+  },
+  {
+    "name": "area: dashboard",
+    "color": "262a33",
+    "description": "The hub's web dashboard"
+  },
+  { "name": "area: cli", "color": "262a33", "description": "koopla, the CLI" },
+  { "name": "area: sdk", "color": "262a33", "description": "@koopla/sdk" },
+  {
+    "name": "area: spec",
+    "color": "262a33",
+    "description": "The specification, schemas, fixtures and checkers"
+  },
+  {
+    "name": "area: site",
+    "color": "262a33",
+    "description": "koopla.dev: landing page, docs, spec page, changelog"
+  },
+  {
+    "name": "area: release",
+    "color": "262a33",
+    "description": "install.sh, the image, npm packages and the release pipeline"
+  },
+  {
+    "name": "area: examples",
+    "color": "262a33",
+    "description": "The example apps and the quickstart"
+  }
+]

@@ -163,11 +163,15 @@ The Main artboard moves in three places: the hub graph (flowing wires, a pulsing
 
 `.github/workflows/ci.yml` gets one job, `site`. It runs the shared setup, then `make lighthouse` with `ASTRO_TELEMETRY_DISABLED: 1`. It uploads `site/dist/` as the artefact `site` and `site/.lighthouseci/` as `lighthouse`, both with `actions/upload-artifact` by major tag, `retention-days: 14`, and the reports even when the job fails (`if: always()`). The required `ci` job adds `site` to its `needs`. The job keeps `timeout-minutes: 10`; three runs of four pages take about two minutes.
 
-### 11. Deploy: a build artefact, for now
+### 11. Deploy: GitHub Pages from `main`
 
-- The deliverable is `site/dist/`: plain static files that any static host can serve (GitHub Pages, Cloudflare Pages, Netlify or a bucket behind a CDN). Absolute URLs come from `site`, pages build to directories, and `404.html` sits at the root.
-- No host-specific files yet (`CNAME`, `_headers`, `_redirects`, `netlify.toml`), and no deploy job. Every CI run uploads the `site` artefact, which is what the Designer and QA open to review a PR: `npx serve site/dist`, or LHCI's report.
-- When the owner sets up hosting and DNS for koopla.dev, one ADR picks the host, adds the deploy job from `main` and sets the headers (CSP `default-src 'self'`, HSTS, `Referrer-Policy`, cache rules for hashed assets). Nothing in the build changes for it.
+_(Amended in BORG-419. The first version made the site a CI artefact only, and left the host to a later decision.)_
+
+- The deliverable is still `site/dist/`: plain static files that any static host can serve. Absolute URLs come from `site`, pages build to directories, and `404.html` sits at the root. Every CI run still uploads the `site` artefact, which is what the Designer and QA open to review a PR: `npx serve site/dist`, or LHCI's report.
+- **The host is GitHub Pages.** `.github/workflows/pages.yml` runs on every push to `main` (and by hand): `make site`, so `test:dist` checks what ships, then `actions/upload-pages-artifact` and `actions/deploy-pages`, pinned by SHA because the deploy job holds a write token. The repository's Pages source is "GitHub Actions". It costs nothing, needs no account or secret outside the repo, and serves `404.html` and directory redirects (`/docs` to `/docs/`) as the build expects.
+- **The domain is a repository setting.** The custom domain `koopla.dev` and "Enforce HTTPS" are set on the repository's Pages settings once DNS points at Pages. There is no `CNAME` file: Pages ignores it when a workflow deploys. The records: `A` on the apex to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`; `AAAA` to `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153` and `2606:50c0:8003::153`; `www` as a `CNAME` to `koopla-dev.github.io`. Pages redirects `www` to the apex.
+- **`/install.sh`** is a copy of `release/install.sh` from `main`, which the workflow adds to the artefact (ADR-0029 §7). Pages can't redirect, and the script installs the latest stable release whichever copy runs.
+- **Headers.** Pages serves HTTPS with its own `Cache-Control` (ten minutes, hashed assets included) and sets no custom headers, so the CSP, `Referrer-Policy` and long cache rules for hashed assets that the first version of this section planned can't be set as headers. The site already loads nothing from another origin (§6), which `test:dist` checks. A `<meta>` CSP is the fallback if the site ever needs one; moving to a host with header rules (Cloudflare Pages, Netlify) changes only the deploy job.
 
 ### 12. What BORG-416 adds on top
 
@@ -221,4 +225,4 @@ This PR, in order:
 - CI gains one job of about two to three minutes, and `make check` now needs Google Chrome locally, as the dashboard's e2e already does.
 - The landing page works without JavaScript and under reduced motion by construction. The board's animation timings are kept, but its hide-until-animated pattern is not.
 - Lighthouse scores on shared runners can wobble by a few points. The gate uses the median of three runs, and the fix for noise is more runs, not a lower bar.
-- Hosting, the deploy job and security headers wait for the owner's hosting decision. Until then koopla.dev exists as a CI artefact.
+- koopla.dev deploys from `main` to GitHub Pages on every merge (§11). Pages sets no custom headers, so the site's no-third-party rule is enforced by the build's checks, not by a CSP header.

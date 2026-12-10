@@ -1,0 +1,53 @@
+name: App integration
+description: Connecting an app, framework or MCP server to Koopla, and what got in the way.
+labels: ["app-integration", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this when you're wiring a real app into Koopla: a framework `koopla init` doesn't recognise, an MCP server that won't pair, or a manifest the hub refuses. The [web apps](https://koopla.dev/docs/web-apps/) and [MCP servers](https://koopla.dev/docs/mcp-servers/) guides cover what v0.1 supports.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you connecting?
+      options:
+        - A web app with @koopla/sdk
+        - An MCP server as an app
+        - A desktop app (planned for v0.2)
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: stack
+    attributes:
+      label: The app's stack
+      description: Language, framework and version, or the MCP server's name and transport.
+      placeholder: Next.js 16 with the App Router, Node 24
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want the apps to do
+      description: The event, the action, and the rule that connects them.
+      placeholder: When the shop publishes order.paid, the invoicer's create_invoice should run.
+    validations:
+      required: true
+  - type: textarea
+    id: blocker
+    attributes:
+      label: What got in the way
+      description: The step where it stopped, and the output. Remove tokens and other secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: manifest
+    attributes:
+      label: koopla.json
+      description: The app's manifest, or the part of it that matters, if you have one.
+      render: json
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: koopla-hub 0.1.0, koopla 0.1.0, @koopla/sdk 0.1.0

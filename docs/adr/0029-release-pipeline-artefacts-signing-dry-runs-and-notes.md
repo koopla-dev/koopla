@@ -174,7 +174,7 @@ cosign verify ghcr.io/koopla-dev/hub:0.1.0 \
 
 ### 7. `install.sh`
 
-`release/install.sh` is POSIX `sh` for Linux and macOS on amd64 and arm64. It is attached to every release. `https://koopla.dev/install.sh` redirects to `https://github.com/koopla-dev/koopla/releases/latest/download/install.sh`, and the site (BORG-415) sets that redirect up.
+`release/install.sh` is POSIX `sh` for Linux and macOS on amd64 and arm64. It is attached to every release. `https://koopla.dev/install.sh` serves the same script: the Pages deploy copies `release/install.sh` from `main` into the site ([ADR-0027 §11](0027-site-package-astro-tokens-demo-and-lighthouse.md#11-deploy-github-pages-from-main)). _(Amended in BORG-419: this first said the site redirects to the release's copy, and GitHub Pages can't redirect.)_
 
 1. The whole script is one function, called on its last line, so a download cut short runs nothing.
 2. It detects the OS (`uname -s`) and the architecture (`uname -m`, mapping `x86_64` to `amd64` and `aarch64` to `arm64`). On an arm64 Mac it picks arm64 even under Rosetta. Any other platform stops with an error that names it and links the releases page.

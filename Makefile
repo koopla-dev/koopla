@@ -143,7 +143,7 @@ lint-ts:
 
 lint-sh:
 	@command -v shellcheck >/dev/null 2>&1 || { echo "make lint needs shellcheck: https://github.com/koalaman/shellcheck#installing" >&2; exit 1; }
-	shellcheck release/*.sh
+	shellcheck release/*.sh scripts/*.sh
 
 ## fmt: rewrite Go, TS and other files in their canonical format.
 fmt:

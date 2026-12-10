@@ -1,0 +1,49 @@
+name: Feature request
+description: Something Koopla should do that it doesn't do yet.
+labels: ["feature", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas that are still forming are welcome in [Discussions](https://github.com/koopla-dev/koopla/discussions/categories/ideas) first. Check the [roadmap](https://github.com/koopla-dev/koopla#roadmap): desktop apps, the local daemon and the Python SDK are planned for v0.2.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you're trying to do, and what gets in the way today.
+      placeholder: My rule needs to call two actions when one event arrives, so I keep two rules in step by hand.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd like
+      description: How it could work. A command, a field in a rule or a manifest, or a screen in the dashboard.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried instead
+      description: Workarounds you use today, or other designs you considered.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Hub or dashboard
+        - CLI
+        - JS SDK
+        - Spec (manifests, rules, the hub's API)
+        - Docs or koopla.dev
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: runtime-ai
+    attributes:
+      label: No AI at runtime
+      description: Koopla never lets AI decide what runs. The same event always leads to the same call.
+      options:
+        - label: This request keeps what runs decided by rules in git.
+          required: true

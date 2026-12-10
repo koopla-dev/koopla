@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/koopla-dev/koopla/discussions/categories/q-a
+    about: How to set something up, or whether Koopla fits your apps. Questions get answers in Discussions.
+  - name: Read the docs
+    url: https://koopla.dev/docs/
+    about: The quickstart, manifests, rules, contracts and self-hosting.
+  - name: Report a security problem
+    url: https://github.com/koopla-dev/koopla/security/advisories/new
+    about: Privately, never in a public issue.
