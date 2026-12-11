@@ -245,6 +245,28 @@ describe("koopla init --yes on a first run: only what the SDK declares (ADR-0014
     expect(Object.keys(written.events)).toEqual([]);
   });
 
+  it("first-run-none-chosen-express: the empty note, interactively (spec cli-init §1.2)", async () => {
+    await state("first-run-none-chosen-express", {
+      app: () => copyApp("express-orders"),
+      // Unchoose create_order and get_order, the two suggested.
+      answers: [`${DOWN} ${DOWN} \r`],
+      json: ["--actions", "", "--yes"],
+    });
+  });
+
+  it("prints no note when the SDK's code was left unchosen: W-MANIFEST-MISMATCH says it", async () => {
+    const { exit, host } = await capture(
+      ["init", "--actions", "", "--events", "", "--yes"],
+      "no-color",
+      { commands: [init], env: npx, cwd: () => copyApp("express-billing") },
+    );
+    expect(exit).toBe(0);
+    const stdout = host.text("stdout");
+    expect(stdout).toContain("koopla.json leaves out");
+    expect(stdout).not.toContain("Other apps can't use this app yet");
+    expect(stdout).not.toContain("Your code doesn't serve these yet");
+  });
+
   it("first-run-yes-sdk: adds what the SDK declares, and lists the route", async () => {
     await state("first-run-yes-sdk", {
       app: () => copyApp("express-billing"),

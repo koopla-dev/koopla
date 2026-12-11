@@ -13,7 +13,7 @@ ok    wrote koopla.json       0 actions, 0 events, 0 schemas
 ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
 ok    added @koopla/sdk       yarn add, <0.1s
 
-  Your code doesn't serve these yet. AGENTS.md tells your coding tool how.
+  Other apps can't use this app yet. Choose what they can with npx koopla init.
 
 next  1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
 next  2  Pair this app     npx koopla pair

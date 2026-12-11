@@ -66,6 +66,7 @@ import {
   detected,
   EVENTS_QUESTION,
   EVENTS_TITLE,
+  firstRunNote,
   foundText,
   gapFix,
   gapWarning,
@@ -543,11 +544,7 @@ async function session(ctx: Context<Flags>) {
       !found.events.some((e) => e.origin.kind === "sdk")
     ) {
       ui.blank();
-      ui.aside([
-        "Your code doesn't serve these yet. ",
-        t.path(AGENTS_FILE),
-        " tells your coding tool how.",
-      ]);
+      ui.aside(firstRunNote(counts));
     }
     if (nothing === undefined)
       ui.next([
