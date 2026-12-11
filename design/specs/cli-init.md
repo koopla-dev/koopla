@@ -73,7 +73,7 @@ Line by line, where the board leaves a choice open:
 
   The board's `1 dependency` becomes the duration: the count would mean parsing each package manager's output.
 
-- **The wiring note** (indent 2, default fg, `AGENTS.md` in blue) prints only when the code declares nothing through the SDK. Without it the user's next step, `koopla pair`, ends in a `connect()` that fails with `ManifestMismatchError` (ADR-0014 Consequences). When the code does use the SDK, `W-MANIFEST-MISMATCH` (§6) says the same thing more precisely, so the note doesn't print. It doesn't print with `W-NOTHING-FOUND` or `W-SDK-UNRESOLVED` either (§1.1).
+- **The wiring note** (an aside: indent 2, default fg, `AGENTS.md` in blue) prints only when the code declares nothing through the SDK and the written `koopla.json` has at least one action or event. Without it the user's next step, `koopla pair`, ends in a `connect()` that fails with `ManifestMismatchError` (ADR-0014 Consequences). When the code does use the SDK, `W-MANIFEST-MISMATCH` (§9) says the same thing more precisely, so the note doesn't print. It doesn't print with `W-NOTHING-FOUND` or `W-SDK-UNRESOLVED` either (§1.1). When `koopla.json` has no actions and no events, "these" names nothing: §1.2's empty note prints in its place.
 - **Next** lists a `koopla` step only when that command is registered in `commands/index.ts`, the same rule as help (OUTPUT.md §9). So `Pair this app` appears once BORG-401 lands, and the board's `3  Watch it live  npx koopla dev` appears once BORG-423 does. Until then the block has the steps that exist. With `--no-install`, or when adding the SDK was skipped, `Add the SDK  pnpm add @koopla/sdk` comes first (the package manager's own command).
 - **Closing hint:** the board's, unchanged.
 
@@ -235,6 +235,64 @@ JSON warning:
 ```
 
 `names` has the literal names only. `files` lists every file with an unread call. `next` starts with `koopla init`, after the add or install command when the table above puts one first. Catalogue summary: "The code declares actions or events with @koopla/sdk, and init can't read them until the SDK is installed."
+
+### 1.2 A first run that writes no actions or events (BORG-505)
+
+`--yes` on a first run chooses only what the SDK declares (§2), so in an app that doesn't use the SDK yet it writes a `koopla.json` with no actions and no events. Answering the questions with nothing chosen does the same. The wiring note would say `Your code doesn't serve these yet` about nothing, so the **empty note** prints in its place. It says what the empty file means and the one step that changes it. It doesn't name the suggested routes: `--yes` takes no suggestion on purpose (ADR-0014 §5), the names would overflow 80 columns in a long list, and the list above it already shows every choice.
+
+`--yes`, on the `express-orders` fixture:
+
+```text
+
+  koopla 0.1.0 · describe this app so other apps can use it
+
+✓ Detected Express 5  TypeScript · yarn
+✓ Found 5 routes  in 0.4s
+
+Which of these should other apps be able to call?
+  ◯ list_orders     GET    /api/orders
+  ◯ create_order    POST   /api/orders
+  ◯ get_order       GET    /api/orders/:id
+  ◯ delete_order    DELETE /api/orders/:id
+  ◯ list_health     GET    /health
+› 0 of 5 selected ✓
+
+Events · none found in your webhook handlers and database writes
+
+✓ Built the schemas  0 actions · 0 events
+
+✓ wrote koopla.json       0 actions · 0 events · 0 schemas
+✓ wrote AGENTS.md         tells your coding tool to keep the manifest current
+✓ added @koopla/sdk       yarn add · 2.1s
+
+  Other apps can't use this app yet. Choose what they can with npx koopla init.
+
+┃ Next
+┃ 1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
+┃ 2  Pair this app     npx koopla pair
+
+Docs koopla.dev/docs/quickstart · add --json for machine-readable output
+```
+
+Interactive, with nothing chosen: the same, except the question keeps its key line (§3.4) and the suggested items started chosen (§2):
+
+```text
+Which of these should other apps be able to call?
+  ◯ list_orders     GET    /api/orders
+  ◯ create_order    POST   /api/orders
+  ◯ get_order       GET    /api/orders/:id
+  ◯ delete_order    DELETE /api/orders/:id
+  ◯ list_health     GET    /health
+  space to toggle · a for all · enter to confirm
+› 0 of 5 selected ✓
+```
+
+The rest, from `Events` to the closing hint, is the `--yes` sample. Found events answered with no (`› Publish these 2 events? (Y/n) no`) count as nothing chosen too.
+
+- **When it prints:** a first run, not a dry run, whose written `koopla.json` has no actions and no events, whose code declares nothing through the SDK, and where init offered at least one thing. When it offered nothing, `W-NOTHING-FOUND` (§1.1) says so and gives the fix, so the empty note doesn't print. Code that declares something but had it unchosen gets `W-MANIFEST-MISMATCH`'s `your code declares 1 thing koopla.json leaves out` (§9) instead, which already says what to do. A later run never prints it: it ends with its own closing hint (§6.1).
+- **The copy:** `Other apps can't use this app yet. Choose what they can with npx koopla init.` An aside, as the wiring note: indent 2, default fg, `npx koopla init` green. 79 columns, so it fits. `use`, not `call`, because events count too. The command is the interactive one, without `--yes`: that offers the same list again, unchosen (§2.1), which is where the choice is made. A script can name its choices with `--actions` and `--events` instead (§5): the docs say so, the line doesn't.
+- **Plain** prints the same lines at the same indent without colour. **JSON** has no asides: `counts` is `{ "actions": 0, "events": 0, "schemas": 0 }`, and no warning is added: the user chose this, and the note is a pointer, not a problem.
+- **Next** is unchanged.
 
 ## 2. Which actions are suggested on a first run
 
@@ -804,4 +862,4 @@ Declare every action and event in `koopla.json` in code, with the same name. The
 
 ADR-0014 §9 lists the command tests. Each state below gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/init.<state>.<mode>.txt`, and the Designer reviews the pretty ones against this spec and the board:
 
-`first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-yes-express` (`--yes` adds no route), `first-run-yes-sdk` (`--yes` adds what the SDK declares, on `express-billing`), `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `stale-entry` (§6.4, interactive, the plan's `-` line), `stale-entry-yes` (§6.4, `--yes`), `sixty-routes` (§3.4), and one per error of §8. From §1.1 (BORG-503): `first-run-express-js` (a JavaScript Express app with no `@types/express`, routes found), `nothing-found` (`no-matches`), `nothing-found-not-installed`, `sdk-unresolved` (the SDK added this run), `sdk-unresolved-no-install`. In every snapshot, Found's total equals the number of actions offered (§1).
+`first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-yes-express` (`--yes` adds no route, and the empty note of §1.2), `first-run-none-chosen-express` (§1.2, interactive, nothing chosen), `first-run-yes-sdk` (`--yes` adds what the SDK declares, on `express-billing`), `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `stale-entry` (§6.4, interactive, the plan's `-` line), `stale-entry-yes` (§6.4, `--yes`), `sixty-routes` (§3.4), and one per error of §8. From §1.1 (BORG-503): `first-run-express-js` (a JavaScript Express app with no `@types/express`, routes found), `nothing-found` (`no-matches`), `nothing-found-not-installed`, `sdk-unresolved` (the SDK added this run), `sdk-unresolved-no-install`. In every snapshot, Found's total equals the number of actions offered (§1).
