@@ -20,7 +20,7 @@
 {g}✓{/} wrote {w}AGENTS.md{/}         {d}tells your coding tool to keep the manifest current{/}
 {g}✓{/} added {w}@koopla/sdk{/}       {d}yarn add · <0.1s{/}
 
-  Your code doesn't serve these yet. {b}AGENTS.md{/} tells your coding tool how.
+  Other apps can't use this app yet. Choose what they can with {g}npx koopla init{/}.
 
 {g}┃{/} {w}Next{/}
 {g}┃{/} {d}1{/}  Run a hub         {g}docker run -p 127.0.0.1:7400:7400 koopla/hub{/}

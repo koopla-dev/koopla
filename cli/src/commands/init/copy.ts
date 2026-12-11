@@ -20,6 +20,7 @@ import {
   type Unread,
 } from "../../manifest/index.js";
 import { ONLY_IN_FILE } from "../shared/plan.js";
+import { AGENTS_FILE } from "./agents-md.js";
 import { installAllCommand } from "./install.js";
 
 export const TAGLINE = "describe this app so other apps can use it";
@@ -38,6 +39,30 @@ const AGAIN: readonly Item[] = [", then run ", t.koopla("init"), " again."];
 
 const GAP_FIX =
   "accepts any value for now. Type it in code or set it in koopla.json.";
+
+/**
+ * The note before Next on a first run whose code declares nothing through
+ * the SDK and that offered something (spec cli-init §1, §1.2): the wiring
+ * note when koopla.json has something in it, otherwise the empty note,
+ * which points back at the choice. W-NOTHING-FOUND (§1.1) covers a run
+ * that offered nothing, so neither prints with it.
+ */
+export function firstRunNote(written: {
+  readonly actions: number;
+  readonly events: number;
+}): Text {
+  return written.actions + written.events > 0
+    ? [
+        "Your code doesn't serve these yet. ",
+        t.path(AGENTS_FILE),
+        " tells your coding tool how.",
+      ]
+    : [
+        "Other apps can't use this app yet. Choose what they can with ",
+        t.koopla("init"),
+        ".",
+      ];
+}
 
 /** "Next.js 16 and Express 5", or "a JavaScript app" without a framework. */
 export function detected(project: Project): {

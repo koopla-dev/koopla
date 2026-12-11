@@ -86,6 +86,14 @@ Docs koopla.dev/docs/quickstart · add --json for machine-readable output
 
 On a first run, actions declared with the SDK, server actions, `POST`, `PUT` and `PATCH` routes, and `GET` routes on one item are chosen by default. `GET` routes on a collection and `DELETE` routes are not: choose them on purpose. `--yes` chooses only what the SDK declares, and lists the rest unchosen, as the question shows them. A value whose type init can't describe is left open, and [`W-SCHEMA-ANY`](/docs/errors/schema-any/) names it.
 
+The line before Next depends on what was written. When `koopla.json` has actions or events your code doesn't declare with the SDK yet, it is the one above. When it has none, because `--yes` found nothing declared with the SDK or you chose nothing, init says so and how to choose:
+
+```text
+  Other apps can't use this app yet. Choose what they can with npx koopla init.
+```
+
+Run `npx koopla init` without `--yes` to see the list again, or name your choices with `--actions` and `--events` in a script. When init found nothing at all to offer, [`W-NOTHING-FOUND`](/docs/errors/nothing-found/) says why instead. When your code declares something with the SDK that you left out, [`W-MANIFEST-MISMATCH`](/docs/errors/manifest-mismatch/) says so instead.
+
 A later run shows a plan of what changes in `koopla.json`, and asks before it writes:
 
 ```console
