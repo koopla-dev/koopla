@@ -13,6 +13,8 @@ import {
   pointer,
   type ActionCandidate,
   type Change,
+  type EventCandidate,
+  type Found,
   type Gap,
   type Origin,
   type PackageManager,
@@ -86,16 +88,21 @@ export function detected(project: Project): {
 }
 
 /**
- * "Found 3 routes and 1 server action": every item the actions question
- * offers, so its total is the number of choices (spec cli-init §1).
- * onlyInFile counts the actions in koopla.json that no finder found.
+ * "Found 1 action and 1 event declared with the SDK, and 1 route": every
+ * item the actions question offers, so its actions total the number of
+ * choices, and every event the SDK declares (spec cli-init §1). Events from
+ * other finders are suggestions, counted by their own list. onlyInFile
+ * counts the actions in koopla.json that no finder found.
  */
 export function foundText(
-  actions: readonly ActionCandidate[],
+  found: Pick<Found, "actions" | "events">,
   onlyInFile: number,
 ): Text {
-  const by = (kind: Origin["kind"]): number =>
-    actions.filter((action) => action.origin.kind === kind).length;
+  const by = (
+    candidates: readonly (ActionCandidate | EventCandidate)[],
+    kind: Origin["kind"],
+  ): number =>
+    candidates.filter((candidate) => candidate.origin.kind === kind).length;
   const counted = (
     parts: readonly (readonly [number, string, string])[],
   ): Item[][] =>
@@ -105,15 +112,30 @@ export function foundText(
         t.subject(String(n)),
         ` ${n === 1 ? one : many}`,
       ]);
-  const found = counted([
-    [by("sdk"), "declared with the SDK", "declared with the SDK"],
-    [by("route"), "route", "routes"],
-    [by("server-action"), "server action", "server actions"],
+  const sdkKinds = counted([
+    [by(found.actions, "sdk"), "action", "actions"],
+    [by(found.events, "sdk"), "event", "events"],
   ]);
+  const sdk: Item[][] =
+    sdkKinds.length === 0
+      ? []
+      : [[...listOf(sdkKinds), " declared with the SDK"]];
+  const parts = [
+    ...sdk,
+    ...counted([
+      [by(found.actions, "route"), "route", "routes"],
+      [by(found.actions, "server-action"), "server action", "server actions"],
+    ]),
+  ];
   const inFile = counted([[onlyInFile, ONLY_IN_FILE, ONLY_IN_FILE]]);
-  if (found.length === 0)
+  if (parts.length === 0)
     return [NOTHING_FOUND, ...inFile.flatMap((item) => [", and ", ...item])];
-  return ["Found ", ...listOf([...found, ...inFile])];
+  // Two "and"s around "declared with the SDK" read as one list: the last
+  // joiner becomes ", and" instead.
+  return [
+    "Found ",
+    ...listOf([...parts, ...inFile], sdkKinds.length > 1 ? ", and " : " and "),
+  ];
 }
 
 /** Why the scan found nothing (spec cli-init §1.1). */
@@ -318,9 +340,12 @@ export function changeCounts(changes: readonly Change[]): string[] {
 }
 
 /** "A, B and C" */
-function listOf(items: readonly (readonly Item[])[]): Item[] {
+function listOf(
+  items: readonly (readonly Item[])[],
+  lastJoiner = " and ",
+): Item[] {
   return items.flatMap((item, i) => [
-    ...(i === 0 ? [] : [i === items.length - 1 ? " and " : ", "]),
+    ...(i === 0 ? [] : [i === items.length - 1 ? lastJoiner : ", "]),
     ...item,
   ]);
 }

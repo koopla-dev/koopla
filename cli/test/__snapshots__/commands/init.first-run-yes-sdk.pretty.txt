@@ -2,7 +2,7 @@
   {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
 
 {g}✓{/} Detected {w}Express 5{/}  {d}TypeScript · npm{/}
-{g}✓{/} Found {w}1{/} declared with the SDK and {w}1{/} route  {d}in <0.1s{/}
+{g}✓{/} Found {w}1{/} action and {w}1{/} event declared with the SDK, and {w}1{/} route  {d}in <0.1s{/}
 
 {w}Which of these should other apps be able to call?{/}
   {g}◉{/} create_invoice    {d}app.action · src/koopla.ts:16{/}
