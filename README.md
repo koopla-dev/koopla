@@ -8,7 +8,7 @@
 <p align="center">
   <a href="LICENSING.md"><img src="https://img.shields.io/badge/license-AGPL--3.0%20%C2%B7%20MIT-3A4A2A?style=flat-square&labelColor=262A33" alt="License: AGPL-3.0 and MIT"></a>
   <a href="spec/README.md"><img src="https://img.shields.io/badge/spec-0.1%20draft-4A3F22?style=flat-square&labelColor=262A33" alt="Spec: 0.1 draft"></a>
-  <a href="https://github.com/koopla-dev/koopla/releases"><img src="https://img.shields.io/badge/release-unreleased-262A33?style=flat-square&labelColor=262A33" alt="Release: not released yet"></a>
+  <a href="https://github.com/koopla-dev/koopla/releases"><img src="https://img.shields.io/github/v/release/koopla-dev/koopla?style=flat-square&label=release&labelColor=262A33&color=262A33" alt="Latest release"></a>
   <a href="https://github.com/koopla-dev/koopla/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/koopla-dev/koopla/ci.yml?branch=main&style=flat-square&label=ci&labelColor=262A33" alt="CI status on main"></a>
 </p>
 
@@ -79,9 +79,6 @@ If it ships anyway, the hub pauses the rule and holds the shop's events. Once th
 
 ## Quickstart
 
-> [!NOTE]
-> v0.1 isn't released yet, so the image and the npm packages below don't exist yet. Until they do, build from source with the [quickstart](examples/README.md#quickstart).
-
 Run the hub. At its first start it prints an operator token, once:
 
 ```sh
@@ -125,7 +122,7 @@ Docs for contributors are in [CONTRIBUTING.md](CONTRIBUTING.md), the decisions i
 
 ## Roadmap
 
-- [ ] **v0.1** Web apps, spec, hub, JS SDK
+- [x] **v0.1** Web apps, spec, hub, JS SDK
 - [ ] **v0.2** Desktop apps, local daemon, Python SDK
 - [ ] **v0.3** Adapters and OS bridges
 - [ ] **v1.0** Stable spec, permissions, adapter index
