@@ -109,12 +109,14 @@ $ npx koopla pair
 
 ✓ token saved to .env.local as KOOPLA_TOKEN · already in .gitignore
 
-  ✓ shop is paired with hub.local
+  ✓ shop is paired with koopla-hub
     scopes      actions:serve · contracts:publish · events:publish
     dashboard   http://localhost:7400/apps/shop
 
 The SDK connects when your app starts, so restart it if it's running.
 ```
+
+`koopla-hub` is the hub's name in Docker. The binary is named after your machine instead, and `--name` or `KOOPLA_HUB_NAME` sets another ([Self-hosting](/docs/self-hosting/#flags)).
 
 Each code works once, so create a second one and pair the invoicer the same way.
 
@@ -147,13 +149,13 @@ $ npx koopla rules apply rules/
 ✓ Read 1 rule file from rules/
 ✓ Every mapping matches · 2 apps checked
 
-  Plan for hub.local · main@4f2a91c
+  Plan for koopla-hub · main@4f2a91c
 
   + invoice-on-order    shop.order.paid → invoicer.create_invoice
 
   1 to add
 
-› Apply to hub.local? (y/N) yes
+› Apply to koopla-hub? (y/N) yes
 
 ✓ Applied in <0.1s · no events dropped
   ✓ invoice-on-order    live

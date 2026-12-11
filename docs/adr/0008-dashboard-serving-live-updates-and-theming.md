@@ -174,7 +174,7 @@ data: {"type":"invalidate","topics":["apps"]}
 }
 ```
 
-- **`name`** comes from a new `--name` flag. It defaults to the machine's host name, or `koopla-hub` if that can't be read. Storing it and editing it in Settings comes later.
+- **`name`** comes from a new `--name` flag. It defaults to the machine's host name, or `koopla-hub` if that can't be read. `KOOPLA_HUB_NAME`, when it isn't empty, comes before the host name, and the image sets it (ADR-0029 §5, BORG-504). Storing it and editing it in Settings comes later.
 - **`version`** is the binary's version, the same string `--version` prints (`dev` in local builds). "self-hosted" on the hub card is copy in the dashboard. When a hosted edition exists, the hub will say so in a new member.
 - **`health.status`** is `ok` when every check passes and `degraded` when any fails. Each check has a `name`, a `status` of `ok` or `failing`, and, when failing, a `detail` for people and the `since` time of its first failure. The full error goes to the hub's log, not to the client.
 - **`core.Monitor`** runs every 5 seconds from `cmd`, plus once at start. Each run does one read-only `Store.View` that lists the apps, with a 2-second timeout. From that one read it gets two things:

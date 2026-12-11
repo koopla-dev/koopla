@@ -114,7 +114,7 @@ npx koopla init
 npx koopla pair --hub http://localhost:7400
 ```
 
-`koopla init` writes the app's contract to `koopla.json` and adds `@koopla/sdk`. `koopla pair` asks for a pairing code: create one in the dashboard under **Settings › Pairing and tokens**.
+`koopla init` writes the app's contract to `koopla.json` and adds `@koopla/sdk`. `koopla pair` asks for a pairing code: create one in the dashboard under **Settings › Pairing and tokens**. For an app called shop it ends with `✓ shop is paired with koopla-hub`, the hub's name in Docker. The binary takes the machine's host name instead, and `--name` or `KOOPLA_HUB_NAME` sets another.
 
 The full walkthrough, with two example apps and a rule, is in the [quickstart](examples/README.md#quickstart).
 

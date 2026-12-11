@@ -50,7 +50,7 @@ func TestRunFlags(t *testing.T) {
 			t.Parallel()
 
 			var stdout, stderr bytes.Buffer
-			code := run(t.Context(), tt.args, &stdout, &stderr)
+			code := run(t.Context(), tt.args, noEnv, &stdout, &stderr)
 
 			if code != tt.wantCode {
 				t.Errorf("run(%q) = %d, want %d", tt.args, code, tt.wantCode)
@@ -72,7 +72,7 @@ func TestRunDefaults(t *testing.T) {
 	t.Parallel()
 
 	var stderr bytes.Buffer
-	run(t.Context(), []string{"--help"}, io.Discard, &stderr)
+	run(t.Context(), []string{"--help"}, noEnv, io.Discard, &stderr)
 	host, err := os.Hostname()
 	if err != nil {
 		host = "koopla-hub"
@@ -80,13 +80,76 @@ func TestRunDefaults(t *testing.T) {
 	for _, want := range []string{
 		`-listen string`, `(default "127.0.0.1:7400")`,
 		`-db string`, `(default "koopla-hub.db")`,
-		`-name string`, `(default "` + host + `")`,
+		`-name string`, `$KOOPLA_HUB_NAME, then the host name`, `(default "` + host + `")`,
 		`-reset-operator-token`,
 		`-mcp-config string`,
 	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("--help does not show %s:\n%s", want, stderr.String())
 		}
+	}
+}
+
+// TestDefaultName checks where the hub's name comes from without --name:
+// $KOOPLA_HUB_NAME, then the host name, then koopla-hub.
+func TestDefaultName(t *testing.T) {
+	t.Parallel()
+
+	host := func() (string, error) { return "build-box", nil }
+	noHost := func() (string, error) { return "", errors.New("no host name") }
+	tests := []struct {
+		name     string
+		env      map[string]string
+		hostname func() (string, error)
+		want     string
+	}{
+		{name: "env over host name", env: map[string]string{"KOOPLA_HUB_NAME": "koopla-hub-1"}, hostname: host, want: "koopla-hub-1"},
+		{name: "env unset", hostname: host, want: "build-box"},
+		{name: "empty env falls back to the host name", env: map[string]string{"KOOPLA_HUB_NAME": ""}, hostname: host, want: "build-box"},
+		{name: "neither", hostname: noHost, want: "koopla-hub"},
+		{name: "empty host name", hostname: func() (string, error) { return "", nil }, want: "koopla-hub"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			getenv := func(key string) string { return tt.env[key] }
+			if got := defaultName(getenv, tt.hostname); got != tt.want {
+				t.Errorf("defaultName() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestRunName checks the name GET /api/v1/hub serves: --name over
+// $KOOPLA_HUB_NAME, and $KOOPLA_HUB_NAME without it, as the image sets.
+func TestRunName(t *testing.T) {
+	t.Parallel()
+
+	env := func(key string) string {
+		if key == "KOOPLA_HUB_NAME" {
+			return "koopla-hub"
+		}
+		return ""
+	}
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "flag over env", args: []string{"--name", "hub.test"}, want: `"name":"hub.test"`},
+		{name: "env without the flag", want: `"name":"koopla-hub"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			db := filepath.Join(t.TempDir(), "hub.db")
+			h := launch(t, env, append([]string{"--listen", "127.0.0.1:0", "--db", db}, tt.args...))
+			defer h.stop(t)
+			if _, _, body := h.fetch(t, "/api/v1/hub", h.token); !strings.Contains(body, tt.want) {
+				t.Errorf("GET /api/v1/hub: %s, want %s", body, tt.want)
+			}
+		})
 	}
 }
 
@@ -166,7 +229,7 @@ func TestOperatorToken(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token"}, &stdout, &stderr); code != 0 {
+	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token"}, noEnv, &stdout, &stderr); code != 0 {
 		t.Fatalf("--reset-operator-token = %d; stderr:\n%s", code, stderr.String())
 	}
 	fresh := operatorToken.FindStringSubmatch(stderr.String())
@@ -196,9 +259,20 @@ type runningHub struct {
 	exit   chan int
 }
 
-// start runs the hub on a free port, with any more flags, and waits until
-// it listens.
+// noEnv is an environment with nothing set, so a variable in the test's own
+// environment never changes a default.
+func noEnv(string) string { return "" }
+
+// start runs the hub on a free port, named hub.test, with any more flags,
+// and waits until it listens.
 func start(t *testing.T, db string, flags ...string) *runningHub {
+	t.Helper()
+	return launch(t, noEnv, append([]string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, flags...))
+}
+
+// launch runs the hub with args and the environment getenv reads, and
+// waits until it listens.
+func launch(t *testing.T, getenv func(string) string, args []string) *runningHub {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	logs, logw := io.Pipe()
@@ -209,8 +283,7 @@ func start(t *testing.T, db string, flags ...string) *runningHub {
 		exit:   make(chan int, 1),
 	}
 	go func() {
-		args := append([]string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, flags...)
-		h.exit <- run(ctx, args, io.Discard, logw)
+		h.exit <- run(ctx, args, getenv, io.Discard, logw)
 		_ = logw.Close()
 	}()
 
@@ -263,7 +336,7 @@ func TestRunRefusesBadDatabase(t *testing.T) {
 	} {
 		args, explains := tt.args, tt.explains
 		var stderr bytes.Buffer
-		code := run(t.Context(), append(strings.Fields(args), "--db", db), io.Discard, &stderr)
+		code := run(t.Context(), append(strings.Fields(args), "--db", db), noEnv, io.Discard, &stderr)
 		if code != 1 {
 			t.Errorf("run %s with a file that is not a database = %d, want 1; stderr:\n%s", args, code, stderr.String())
 		}
@@ -331,7 +404,7 @@ func TestAllowHTTPAppsReachesTheAdapters(t *testing.T) {
 	t.Parallel()
 
 	var stderr bytes.Buffer
-	run(t.Context(), []string{"--help"}, io.Discard, &stderr)
+	run(t.Context(), []string{"--help"}, noEnv, io.Discard, &stderr)
 	if !strings.Contains(stderr.String(), "-allow-http-apps") {
 		t.Errorf("--help does not show -allow-http-apps:\n%s", stderr.String())
 	}

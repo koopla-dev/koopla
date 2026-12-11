@@ -20,7 +20,8 @@
 #   sdk        installs @koopla/spec and @koopla/sdk and imports them: for an
 #              older Node the CLI doesn't support
 #   image      loads this platform's image, checks its size, --version, and
-#              the same HTTP checks with a named volume on /data
+#              the same HTTP checks with a named volume on /data, and the
+#              hub's name in its log
 #   signature  cosign verify-blob on checksums.txt. KOOPLA_CERT_IDENTITY names
 #              the expected signer in dist mode
 #
@@ -347,6 +348,8 @@ check_image() {
 		return
 	fi
 	http_checks image http://127.0.0.1:17401
+	# Not the container's ID: the image names the hub (ADR-0029 §5).
+	expect image "name=koopla-hub" "$(docker logs "$container" 2>&1 | grep -o 'name=[^ ]*' | tail -n 1)" "the hub's name in its log"
 }
 
 check_signature() {

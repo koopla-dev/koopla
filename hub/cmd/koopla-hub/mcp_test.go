@@ -79,7 +79,7 @@ func TestMCPConfigRefusals(t *testing.T) {
 			}
 			db := filepath.Join(t.TempDir(), "hub.db")
 			var stderr bytes.Buffer
-			code := run(t.Context(), []string{"--listen", "127.0.0.1:0", "--db", db, "--mcp-config", path}, io.Discard, &stderr)
+			code := run(t.Context(), []string{"--listen", "127.0.0.1:0", "--db", db, "--mcp-config", path}, noEnv, io.Discard, &stderr)
 			if code != 2 {
 				t.Errorf("run = %d, want 2; stderr:\n%s", code, stderr.String())
 			}
