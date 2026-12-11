@@ -38,7 +38,7 @@ src/locate.ts    a pointer → its line and column in a parsed YAML or JSON file
 src/env-file.ts  reads .env.local, for pair and the operator's commands
 src/operator.ts  the hub and the operator token for the rules, audit and replay commands: operatorOf, its errors, W-PLAIN-HTTP (ADR-0017 §2)
 test/support/    the fake Host, its clock, its sleep and its random token, the screen replay, the five-mode snapshot helper, fixture-app copies, a scripted hub (which also answers an MCP pairing), a rules hub that plans from the documents sent and lists and lands drafts, and a replay hub that answers each read in turn
-test/fixtures/apps/  apps init and test's drift check run on, with real types from the dev dependencies; their line numbers are in snapshots
+test/fixtures/apps/  apps init and test's drift check run on, with real types from the dev dependencies; their line numbers are in snapshots. copyApp() can leave packages out of an app's node_modules, or give it none, as express-orders-js runs without @types/express
 test/__snapshots__/  <name>.<mode>.txt: colour written as {g}✓{/}, like the artboard scripts
 ```
 

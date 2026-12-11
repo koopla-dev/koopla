@@ -202,6 +202,14 @@ export const warningCodes = {
     summary:
       "koopla.json declares an action or event init can't find in the code, so other apps may rely on something this app no longer serves.",
   },
+  "W-NOTHING-FOUND": {
+    summary:
+      "init found nothing in the code to offer, so koopla.json declares no actions or events.",
+  },
+  "W-SDK-UNRESOLVED": {
+    summary:
+      "The code declares actions or events with @koopla/sdk, and init can't read them until the SDK is installed.",
+  },
   "W-VERSION-UNCHANGED": {
     summary:
       "koopla.json changed and its version didn't, so publishing it may get version_conflict.",

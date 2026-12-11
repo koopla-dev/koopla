@@ -6,6 +6,7 @@ export {
   isAppId,
   majorOf,
   readProject,
+  resolves,
   transportUrlOf,
   versionOfApp,
 } from "./project.js";
@@ -18,8 +19,14 @@ export type {
 } from "./project.js";
 export { createScan, loadTypeScript, pathOf } from "./program.js";
 export type { Scan, TypeScript } from "./program.js";
-export { appliesTo, findCandidates, ROUTE_FINDERS } from "./finders/index.js";
+export {
+  appliesTo,
+  findCandidates,
+  ROUTE_FINDERS,
+  sdkReadable,
+} from "./finders/index.js";
 export type { Found } from "./finders/index.js";
+export type { Unread } from "./finders/sdk-unread.js";
 export type {
   ActionCandidate,
   Candidate,

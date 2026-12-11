@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -33,16 +34,45 @@ export function tempDir(): string {
   return dir;
 }
 
+/**
+ * What a copy's node_modules holds: the CLI's whole node_modules (the
+ * default), the CLI's without some packages, as in an app that never added
+ * them, or nothing, as in a fresh clone before its install.
+ */
+export type Modules =
+  "linked" | "none" | { readonly without: readonly string[] };
+
 /** A copy of a fixture app, or of another copy, ready to run init in. */
-export function copyApp(from: string): string {
+export function copyApp(from: string, modules: Modules = "linked"): string {
   const dir = tempDir();
   const source = from.startsWith("/") ? from : join(APPS, from);
   cpSync(source, dir, {
     recursive: true,
     filter: (path) => !path.endsWith("/node_modules"),
   });
-  symlinkSync(NODE_MODULES, join(dir, "node_modules"), "dir");
+  if (modules === "linked")
+    symlinkSync(NODE_MODULES, join(dir, "node_modules"), "dir");
+  else if (modules !== "none")
+    linkModules(NODE_MODULES, join(dir, "node_modules"), modules.without);
   return dir;
+}
+
+/** Links each package in from into to, except the ones left out. */
+function linkModules(
+  from: string,
+  to: string,
+  without: readonly string[],
+  scope = "",
+): void {
+  mkdirSync(to, { recursive: true });
+  for (const entry of readdirSync(from)) {
+    if (entry.startsWith(".")) continue;
+    const name = `${scope}${entry}`;
+    if (without.includes(name)) continue;
+    if (entry.startsWith("@"))
+      linkModules(join(from, entry), join(to, entry), without, `${entry}/`);
+    else symlinkSync(realpathSync(join(from, entry)), join(to, entry), "dir");
+  }
 }
 
 export function cleanApps(): void {

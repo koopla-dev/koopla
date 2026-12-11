@@ -33,6 +33,8 @@ export interface OfferOptions {
 /**
  * What the actions and events questions offer. A scan that finds nothing at
  * all can't read this app's code, so it calls nothing stale (spec §2.1).
+ * Neither is an entry the SDK declares in a call init can't read yet: it is
+ * kept as it is (spec §1.1).
  */
 export function offersOf(
   found: Found,
@@ -40,9 +42,29 @@ export function offersOf(
   options: OfferOptions,
 ): Offered {
   const read = found.actions.length + found.events.length > 0;
+  const unread = (kind: "action" | "event"): ReadonlySet<string> =>
+    new Set(
+      found.unread.flatMap((u) =>
+        u.kind === kind && u.name !== undefined ? [u.name] : [],
+      ),
+    );
   return {
-    actions: offers(found.actions, file, "actions", read, options.yes),
-    events: offers(found.events, file, "events", read, options.yes),
+    actions: offers(
+      found.actions,
+      file,
+      "actions",
+      read,
+      options.yes,
+      unread("action"),
+    ),
+    events: offers(
+      found.events,
+      file,
+      "events",
+      read,
+      options.yes,
+      unread("event"),
+    ),
   };
 }
 
@@ -64,6 +86,7 @@ function offers(
   section: "actions" | "events",
   read: boolean,
   yes: boolean,
+  unread: ReadonlySet<string>,
 ): Offer[] {
   const inFile = Object.keys(membersOf(file?.[section]));
   return [
@@ -81,8 +104,8 @@ function offers(
       .map((name) => ({
         name,
         origin: undefined,
-        chosen: !read || yes,
-        stale: read,
+        chosen: !read || yes || unread.has(name),
+        stale: read && !unread.has(name),
       })),
   ];
 }

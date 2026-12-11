@@ -1,6 +1,7 @@
 // Express routes: get, post, put, patch and delete on an app or a router,
 // with the prefix of use(prefix, router) when the router is an imported
-// identifier (ADR-0014 §2).
+// identifier (ADR-0014 §2). Apps without @types/express are read by how the
+// app or router was made (spec cli-init §1.1).
 import type {
   CallExpression,
   Expression,
@@ -16,6 +17,7 @@ import {
   functionOf,
   jsonOutput,
   literalText,
+  madeBy,
   methodOf,
   nextTick,
   originOf,
@@ -42,6 +44,8 @@ const EXPRESS = [
   "@types/express",
   "@types/express-serve-static-core",
 ];
+/** What makes an app or a router: express() and Router(). */
+const FACTORIES = ["default", "Router"];
 const VERBS: Readonly<Record<string, Method>> = {
   get: "GET",
   post: "POST",
@@ -75,21 +79,36 @@ export const express: Finder = {
   },
 };
 
+/**
+ * A call on an Express app or router: by its types, or, in an app without
+ * @types/express, by how the app or router was made (express(), Router()).
+ */
 function isExpressCall(scan: Scan, call: CallExpression): boolean {
   const callee = call.expression;
   if (!scan.ts.isPropertyAccessExpression(callee)) return false;
-  return declaredIn(scan.checker.getSymbolAtLocation(callee.name), EXPRESS);
+  return (
+    declaredIn(scan.checker.getSymbolAtLocation(callee.name), EXPRESS) ||
+    madeBy(scan, callee.expression, "express", FACTORIES)
+  );
 }
 
-/** The declaration an identifier stands for, through imports. */
+/**
+ * The declaration an identifier stands for, through imports and an
+ * `export default router`.
+ */
 function targetOf(scan: Scan, node: Expression): TsSymbol | undefined {
   const { ts, checker } = scan;
   if (!ts.isIdentifier(node)) return undefined;
   const symbol = checker.getSymbolAtLocation(node);
   if (symbol === undefined) return undefined;
-  return (symbol.flags & ts.SymbolFlags.Alias) !== 0
-    ? checker.getAliasedSymbol(symbol)
-    : symbol;
+  const target =
+    (symbol.flags & ts.SymbolFlags.Alias) !== 0
+      ? checker.getAliasedSymbol(symbol)
+      : symbol;
+  const exported = target.declarations?.find(ts.isExportAssignment);
+  return exported !== undefined && ts.isIdentifier(exported.expression)
+    ? targetOf(scan, exported.expression)
+    : target;
 }
 
 function routeAction(

@@ -1,0 +1,18 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Express 5  JavaScript, npm
+warn  Found no routes or server actions  2 files in <0.1s
+      Declare actions with @koopla/sdk, then run npx koopla init again.
+
+Events, none found in your webhook handlers and database writes
+
+ok    wrote koopla.json       0 actions, 0 events, 0 schemas
+ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
+ok    added @koopla/sdk       npm install, <0.1s
+
+Docs koopla.dev/docs/quickstart, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]

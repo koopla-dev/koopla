@@ -3,7 +3,7 @@
 // Adding a framework is one finder file, an entry here, a fixture app and
 // its snapshots.
 import type { Scan } from "../program.js";
-import type { Project } from "../project.js";
+import { resolves, type Project } from "../project.js";
 import { drizzle } from "./drizzle.js";
 import { express } from "./express.js";
 import type {
@@ -15,6 +15,7 @@ import type {
 import { nextRoutes } from "./next-routes.js";
 import { nextServerActions } from "./next-server-actions.js";
 import { sdk } from "./sdk.js";
+import { SDK_PACKAGE, unreadSdkCalls, type Unread } from "./sdk-unread.js";
 
 export const finders: readonly Finder[] = [
   sdk,
@@ -34,6 +35,11 @@ export function appliesTo(project: Project): Finder[] {
 export interface Found {
   readonly actions: readonly ActionCandidate[];
   readonly events: readonly EventCandidate[];
+  /**
+   * The SDK calls the SDK finder can't read, because @koopla/sdk isn't a
+   * dependency or isn't installed (spec cli-init §1.1). Never offered.
+   */
+  readonly unread: readonly Unread[];
 }
 
 /** Runs every finder that applies, in order; the first of a name wins. */
@@ -45,7 +51,18 @@ export async function findCandidates(scan: Scan): Promise<Found> {
       add(candidate, actions, events);
     }
   }
-  return { actions: [...actions.values()], events: [...events.values()] };
+  return {
+    actions: [...actions.values()],
+    events: [...events.values()],
+    unread: sdkReadable(scan.project) ? [] : await unreadSdkCalls(scan),
+  };
+}
+
+/** Whether the SDK finder can read the app: the SDK is a dependency, installed. */
+export function sdkReadable(project: Project): boolean {
+  return (
+    project.dependencies.has(SDK_PACKAGE) && resolves(project.root, SDK_PACKAGE)
+  );
 }
 
 function add(

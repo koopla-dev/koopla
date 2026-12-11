@@ -194,15 +194,28 @@ function packageManagerOf(cwd: string, pkg: PackageJson): PackageManager {
   return found ?? "npm";
 }
 
+/**
+ * Whether a package resolves from the app root: installed in its
+ * node_modules or one above, as Node and TypeScript look it up.
+ */
+export function resolves(root: string, name: string): boolean {
+  return installedAt(root, name) !== undefined;
+}
+
+/** The folder whose node_modules has the package, from dir upwards. */
+function installedAt(dir: string, name: string): string | undefined {
+  return findUp(dir, (at) =>
+    existsSync(join(at, "node_modules", name, "package.json")),
+  );
+}
+
 /** The installed version, else the first x.y.z in the range asked for. */
 async function versionOf(
   cwd: string,
   name: string,
   range: string | undefined,
 ): Promise<string> {
-  const installed = findUp(cwd, (dir) =>
-    existsSync(join(dir, "node_modules", name, "package.json")),
-  );
+  const installed = installedAt(cwd, name);
   if (installed !== undefined) {
     const pkg = parseObject(
       await readFile(
