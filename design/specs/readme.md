@@ -262,7 +262,7 @@ Four shields.io badges, `flat-square`, in the board's order, each a link:
 - Labels use `labelColor=262A33` (`border.control`), as the board's key half.
 - shields.io draws white text, so the board's accent and yellow value text can't be matched. White on each value colour is 9.6:1 or more.
 - **ci keeps shields' status colour.** A fixed green would read "passing" while it fails.
-- **release** is a static `release · unreleased` badge until v0.1 ships. shields.io's release badge for a repo with no release reads "no releases found" on red, which on the front page looks like a failure (seen on the PR's github.com screenshots). BORG-419 swaps it for the live one in the commit that removes the pre-release note: `https://img.shields.io/github/v/release/koopla-dev/koopla?include_prereleases&style=flat-square&label=release&labelColor=262A33&color=262A33`, alt `Latest release`.
+- **release** is a static `release · unreleased` badge until v0.1 ships. shields.io's release badge for a repo with no release reads "no releases found" on red, which on the front page looks like a failure (seen on the PR's github.com screenshots). BORG-419 swaps it for the live one in the commit that removes the pre-release note: `https://img.shields.io/github/v/release/koopla-dev/koopla?style=flat-square&label=release&labelColor=262A33&color=262A33`, alt `Latest release`. It leaves out `include_prereleases`, so it shows the latest stable release, which is what `install.sh` and `npm install koopla` install; release candidates go to npm's `next` and would mislead on the front page.
 - The badges sit on their own colours, so they look the same in both themes. Each `<img>` has alt text that says what it shows.
 - When the spec leaves draft, the spec badge changes with it.
 
