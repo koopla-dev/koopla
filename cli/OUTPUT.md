@@ -68,6 +68,7 @@ Which text gets which colour, as on the boards:
 
 - symbol, one space, verb, one space, subject. Then at least 2 spaces and the detail. When results sit in a block, details line up in one column (§8).
 - The style guide's voice rules apply to every string: specific numbers ("Applied in 0.3s", never "Success!!"), plain words ("Can't reach a hub at localhost:7400", never "ECONNREFUSED 127.0.0.1:7400"), no trailing full stops on result lines, no exclamation marks.
+- **An empty result the command needed is never a quiet `✓`.** When a step finds nothing and the rest of the run depends on it, the line is a `!` warning with the likely cause and a fix line that gives the next command. For example, `koopla init`'s `W-NOTHING-FOUND` and `W-SDK-UNRESOLVED` ([`cli-init.md`](../design/specs/cli-init.md) §1.1). An empty result that is a fine outcome, such as "nothing to change", stays `✓`.
 
 ## 4. Four output modes
 
