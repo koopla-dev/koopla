@@ -136,6 +136,7 @@ flowchart LR
 - It copies the Linux binary for `TARGETARCH` from `dist/`. Nothing compiles inside Docker, so the image's binary is byte for byte the archive's, and no QEMU is needed. `LICENSE` and `licenses/` go in too.
 - It runs as `nonroot` (65532:65532). `/data` exists and is owned by that user, so a new named volume is writable.
 - `ENTRYPOINT ["/koopla-hub"]`, `CMD ["--listen=0.0.0.0:7400", "--db=/data/koopla-hub.db"]` and `EXPOSE 7400`. `docker run <image> --version` replaces the `CMD`.
+- `ENV KOOPLA_HUB_NAME=koopla-hub` (BORG-504). Without `--name`, the hub takes its name from `KOOPLA_HUB_NAME`, then the host name (ADR-0008), and a container's host name is its ID. So the hub in the image is `koopla-hub`, which `koopla pair` and the dashboard show. `-e KOOPLA_HUB_NAME=…` or `--name` changes it. An empty value falls back to the host name. The binary sets no default, so outside Docker the hub is still named after its machine.
 - No `VOLUME`, because it creates anonymous volumes nobody asked for. No `HEALTHCHECK`, because there is no shell or curl to run it with, and orchestrators probe over HTTP.
 - OCI labels: `source` (`https://github.com/koopla-dev/koopla`, which also links the GHCR package to the repo), `version`, `revision`, `licenses` (`AGPL-3.0-only`), `title` and `description`.
 - `docker buildx build --platform linux/amd64,linux/arm64 --output type=oci,dest=dist/hub-image.oci.tar`. §9 pushes that archive, so the digest people pull is the digest the smoke test ran.

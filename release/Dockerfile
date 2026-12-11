@@ -23,6 +23,9 @@ COPY linux/${TARGETARCH}/koopla-hub /koopla-hub
 COPY --chown=65532:65532 data/ /data/
 
 USER 65532:65532
+# The hub's name when --name doesn't set one. Without it, the hub would take
+# the host name, which in a container is its ID.
+ENV KOOPLA_HUB_NAME=koopla-hub
 EXPOSE 7400
 ENTRYPOINT ["/koopla-hub"]
 # The only address a published port reaches. The host decides who can reach

@@ -35,19 +35,19 @@ On Windows, download the zip for your architecture from the [releases page](http
 
 ## Flags
 
-| Flag                     | Default            | What it does                                                                                                     |
-| ------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `--listen`               | `127.0.0.1:7400`   | The address the hub serves the dashboard and its API on                                                          |
-| `--db`                   | `koopla-hub.db`    | The SQLite database file. It is created when missing                                                             |
-| `--name`                 | the machine's name | The hub's name, as the dashboard and the CLI show it                                                             |
-| `--allow-http-apps`      | off                | Call apps and the audit webhook at `http://` addresses on any host. Without it, `http://` works only on loopback |
-| `--mcp-config`           | none               | A JSON file of the stdio MCP servers the hub runs as apps ([MCP servers](/docs/mcp-servers/#stdio-servers))      |
-| `--reset-operator-token` |                    | Revoke the operator token and every dashboard session, print a new token and exit. Works while the hub runs      |
-| `--version`              |                    | Print `koopla-hub <version>` and exit                                                                            |
+| Flag                     | Default                                    | What it does                                                                                                     |
+| ------------------------ | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `--listen`               | `127.0.0.1:7400`                           | The address the hub serves the dashboard and its API on                                                          |
+| `--db`                   | `koopla-hub.db`                            | The SQLite database file. It is created when missing                                                             |
+| `--name`                 | `KOOPLA_HUB_NAME`, then the machine's name | The hub's name, as the dashboard and the CLI show it. The image sets `KOOPLA_HUB_NAME=koopla-hub`                |
+| `--allow-http-apps`      | off                                        | Call apps and the audit webhook at `http://` addresses on any host. Without it, `http://` works only on loopback |
+| `--mcp-config`           | none                                       | A JSON file of the stdio MCP servers the hub runs as apps ([MCP servers](/docs/mcp-servers/#stdio-servers))      |
+| `--reset-operator-token` |                                            | Revoke the operator token and every dashboard session, print a new token and exit. Works while the hub runs      |
+| `--version`              |                                            | Print `koopla-hub <version>` and exit                                                                            |
 
 The binary listens on loopback by default, because the hub serves plain HTTP. Change `--listen` only behind a reverse proxy or on a network you trust ([TLS](#tls-and-a-reverse-proxy)).
 
-In the image, the hub listens on `0.0.0.0:7400` inside the container, and the host side of `-p` decides who can reach it. `-p 127.0.0.1:7400:7400` keeps it on your machine. Arguments after the image name replace the image's own, `--listen=0.0.0.0:7400 --db=/data/koopla-hub.db`, so repeat them when you add a flag. `--version` alone needs neither.
+In the image, the hub listens on `0.0.0.0:7400` inside the container, and the host side of `-p` decides who can reach it. `-p 127.0.0.1:7400:7400` keeps it on your machine. Arguments after the image name replace the image's own, `--listen=0.0.0.0:7400 --db=/data/koopla-hub.db`, so repeat them when you add a flag. `--version` alone needs neither. To rename the hub, pass `-e KOOPLA_HUB_NAME=…` before the image name instead.
 
 To reset the operator token of a hub in Docker:
 

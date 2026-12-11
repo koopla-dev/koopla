@@ -67,14 +67,18 @@ type config struct {
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	code := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
 }
 
-// run parses args, serves until ctx is done, and returns the process exit
-// code.
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// nameEnv sets the hub's name when --name doesn't. The image sets it, so a
+// hub in Docker isn't named after its container's ID (ADR-0029 §5).
+const nameEnv = "KOOPLA_HUB_NAME"
+
+// run parses args, with getenv for the defaults the environment sets, serves
+// until ctx is done, and returns the process exit code.
+func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("koopla-hub", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print the version and exit")
@@ -82,7 +86,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// over plain HTTP on a network can be read on the way (ADR-0007 §10).
 	listen := flags.String("listen", "127.0.0.1:7400", "the address the hub serves its API on")
 	dbPath := flags.String("db", "koopla-hub.db", "the SQLite database file; created when missing")
-	name := flags.String("name", defaultName(), "the hub's name, as the dashboard shows it")
+	name := flags.String("name", defaultName(getenv, os.Hostname),
+		"the hub's name, as the dashboard and the CLI show it; without it, $"+nameEnv+", then the host name")
 	resetOperator := flags.Bool("reset-operator-token", false,
 		"revoke the operator token and every dashboard session, print a new operator token and exit; works while the hub runs")
 	allowHTTPApps := flags.Bool("allow-http-apps", false,
@@ -136,9 +141,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// defaultName is the machine's host name, or koopla-hub if it can't be read.
-func defaultName() string {
-	if host, err := os.Hostname(); err == nil && host != "" {
+// defaultName is $KOOPLA_HUB_NAME when it isn't empty, then the machine's
+// host name, or koopla-hub if neither is set.
+func defaultName(getenv func(string) string, hostname func() (string, error)) string {
+	if name := getenv(nameEnv); name != "" {
+		return name
+	}
+	if host, err := hostname(); err == nil && host != "" {
 		return host
 	}
 	return "koopla-hub"
