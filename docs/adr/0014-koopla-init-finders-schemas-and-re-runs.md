@@ -158,15 +158,15 @@ A re-run starts from the `koopla.json` already there, whether init wrote it or a
 
 **What the questions offer, and what they choose by default.** Candidates from the finders and entries already in `koopla.json` are offered together. Each is labelled with its origin, or as only in `koopla.json`.
 
-| Offered item                                                  | Chosen by default                        |
-| ------------------------------------------------------------- | ---------------------------------------- |
-| An entry already in `koopla.json` that a finder found         | yes                                      |
-| An entry in `koopla.json` that no finder found (**stale**)    | no. Under `--yes`, yes                   |
-| An entry in `koopla.json`, when the scan found nothing at all | yes                                      |
-| A candidate declared with `app.action` or `app.event`         | yes                                      |
-| Any other candidate                                           | its `suggested` on a first run; no later |
+| Offered item                                                  | Chosen by default                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------- |
+| An entry already in `koopla.json` that a finder found         | yes                                                           |
+| An entry in `koopla.json` that no finder found (**stale**)    | no. Under `--yes`, yes                                        |
+| An entry in `koopla.json`, when the scan found nothing at all | yes                                                           |
+| A candidate declared with `app.action` or `app.event`         | yes                                                           |
+| Any other candidate                                           | its `suggested` on a first run; no later. Never under `--yes` |
 
-- So `koopla init --yes` on a later run never removes an entry and never adds an endpoint the code hasn't declared. Unchoosing an existing entry, or leaving it out of `--actions`, removes it. A question whose items don't all default to chosen must be a `choose`, because `--yes` answers every confirm with yes. On a first run every found event is suggested, so the artboard's list with a confirm stays.
+- So `koopla init --yes` never removes an entry and never adds an endpoint the code hasn't declared, on a first run too: it takes no suggestion, and its choose lists what it leaves out, as the question shows it (BORG-502). Interactive, a first run still chooses the suggestions. Unchoosing an existing entry, or leaving it out of `--actions`, removes it. A question whose items don't all default to chosen must be a `choose`, because `--yes` answers every confirm with yes. On a first run every found event is suggested, so the artboard's list with a confirm stays; under `--yes` an event the SDK doesn't declare makes it a choose.
 - **A stale entry** is an action or event in `koopla.json` that no finder traces back to the code: its route was deleted or its `app.action` removed. The app declares something it may not serve, so it is offered unchosen with the detail `only in koopla.json`, and the plan removes it as `- refund_order  action · no code found`. A finder can miss code that exists, so the plan's confirm decides, and choosing the entry keeps it.
 - **`--yes` is the one exception to "the default".** It answers every other question with its default, but it never removes an entry, so it keeps each stale entry. The command reads `ctx.yes` for this one case (ADR-0006 §4). `--actions` and `--events` decide as usual.
 - **A scan that finds nothing at all** means init can't read this app's code, not that every entry is stale. Then no entry counts as stale, every entry is chosen, and nothing is warned about, so Enter can't empty a hand-written `koopla.json`.

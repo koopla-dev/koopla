@@ -25,7 +25,8 @@ export interface Offered {
 }
 
 export interface OfferOptions {
-  /** --yes: nothing is asked, and no entry is removed. */
+  /** --yes: nothing is asked, no entry is removed, and only what the SDK
+   * declares is added. */
   readonly yes: boolean;
 }
 
@@ -53,7 +54,8 @@ export function chosenOf(offered: readonly Offer[]): ReadonlySet<string> {
 /**
  * Candidates and entries only in koopla.json, offered together. Chosen by
  * default: what koopla.json has, what the SDK declares, and on a first run
- * each candidate's suggestion (ADR-0014 §5). A stale entry is the exception:
+ * each candidate's suggestion (ADR-0014 §5). --yes takes no suggestion, so it
+ * never adds what the SDK doesn't declare. A stale entry is the exception:
  * not chosen, except under --yes, which never removes an entry.
  */
 function offers(
@@ -71,7 +73,7 @@ function offers(
       chosen:
         inFile.includes(candidate.name) ||
         candidate.origin.kind === "sdk" ||
-        (file === undefined && candidate.suggested),
+        (file === undefined && candidate.suggested && !yes),
       stale: false,
     })),
     ...inFile

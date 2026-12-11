@@ -21,7 +21,13 @@ ok    updated koopla.json     2 changed
 
 Docs koopla.dev/docs/cli/init, the app publishes it the next time it connects
 --- stderr
-ask   Which of these should other apps be able to call? 3 of 5 selected ok
+Which of these should other apps be able to call?
+      [ ] cancel_order       POST /api/orders/[id]/cancel
+      [x] refund_order       POST /api/orders/[id]/refund
+      [x] get_order          GET  /api/orders/[id]
+      [ ] list_products      GET  /api/products
+      [x] create_discount    server action, lib/discounts.ts
+ask   3 of 5 selected ok
 ask   Write these changes? (Y/n) yes
 
 [exit 0]

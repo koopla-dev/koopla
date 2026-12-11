@@ -5,7 +5,12 @@
 {g}✓{/} Read {w}koopla.json{/}  {d}shop@0.1.0 · 3 actions · 2 events{/}
 {g}✓{/} Found {w}2{/} routes, {w}1{/} server action and {w}1{/} only in koopla.json  {d}in <0.1s{/}
 
-{g}›{/} Which of these should other apps be able to call? 3 of 4 selected {g}✓{/}
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} get_order          {d}GET /api/orders/[id]{/}
+  {d}◯ list_products      GET /api/products{/}
+  {g}◉{/} create_discount    {d}server action · lib/discounts.ts{/}
+  {g}◉{/} refund_order       {d}only in koopla.json{/}
+{g}›{/} 3 of 4 selected {g}✓{/}
 
 {g}✓{/} Built {w}5{/} schemas
 

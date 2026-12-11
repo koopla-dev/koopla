@@ -93,6 +93,8 @@ Line by line, where the board leaves a choice open:
 
 This reproduces the board: `refund_order`, `get_order` and `create_discount` chosen, `list_products` not. Both "no" rows are one keypress away, and `a` selects all.
 
+`--yes` takes no suggestion (ADR-0014 §5): it chooses only what is declared with the SDK, so it never writes an action or event that `connect()` would refuse. The question lists the rest unchosen (§3.4), and a first run's events become a `choose` when one isn't declared.
+
 ### 2.1 Later runs, and entries whose code is gone
 
 On a later run, `koopla.json` decides first. The rule, per offered item, for actions and events alike:
@@ -153,7 +155,7 @@ Asked only when `package.json`'s `name`, without its scope, isn't a valid app id
 
 ### 3.4 Long lists
 
-The choose list shows at most 12 items. Moving past either end scrolls it, and a dim line under the list says what's hidden: `↓ 46 more` or `↑ 3 more · ↓ 43 more`. The summary line counts every item: `› 14 of 60 selected ✓`. With `--yes` or a flag, nothing is listed: the answered line only.
+The choose list shows at most 12 items. Moving past either end scrolls it, and a dim line under the list says what's hidden: `↓ 46 more` or `↑ 3 more · ↓ 43 more`. The summary line counts every item: `› 14 of 60 selected ✓`. With a flag, nothing is listed: the answered line only. With `--yes`, the list prints once when it leaves an item unchosen, as the question shows it but without the key line, then `› 3 of 4 selected ✓`. When every item is chosen, the answered line only.
 
 ## 4. Schema gaps
 
@@ -405,7 +407,12 @@ The same app with `--yes`:
 ✓ Read koopla.json  shop@0.1.0 · 3 actions · 2 events
 ✓ Found 2 routes, 1 server action and 1 only in koopla.json  in 0.4s
 
-› Which of these should other apps be able to call? 3 of 4 selected ✓
+Which of these should other apps be able to call?
+  ◉ get_order          GET /api/orders/[id]
+  ◯ list_products      GET /api/products
+  ◉ create_discount    server action · lib/discounts.ts
+  ◉ refund_order       only in koopla.json
+› 3 of 4 selected ✓
 
 ✓ Built 5 schemas
 
@@ -419,7 +426,7 @@ Docs koopla.dev/docs/cli/init · add --json for machine-readable output
 ```
 
 - Found counts 4, and the question offers 4: the stale entry is counted as `only in koopla.json` (§1).
-- `--yes` answers the actions question with the defaults except the stale entry, which it keeps (§2.1). The question is answered rather than skipped because `list_products` is new and unchosen (§3.2), so its answered line prints. The kept entry keeps its schemas, so the counts don't move. In the interactive run, removing `refund_order` leaves its `Refund` schema unused, so the plan removes that too. If `--yes` also has changes to write, the plan and its confirm print as in §6.1, without a `-` line for the entry, and the warning prints after `updated koopla.json`.
+- `--yes` answers the actions question with the defaults except the stale entry, which it keeps (§2.1). The question is answered rather than skipped because `list_products` is new and unchosen (§3.2), so its list prints (§3.4). The kept entry keeps its schemas, so the counts don't move. In the interactive run, removing `refund_order` leaves its `Refund` schema unused, so the plan removes that too. If `--yes` also has changes to write, the plan and its confirm print as in §6.1, without a `-` line for the entry, and the warning prints after `updated koopla.json`.
 - A stale event works the same way, offered last in the events question with the same detail, and planned as `- order.shipped  event · no code found`.
 
 ## 7. JSON
@@ -636,4 +643,4 @@ Declare every action and event in `koopla.json` in code, with the same name. The
 
 ADR-0014 §9 lists the command tests. Each state below gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/init.<state>.<mode>.txt`, and the Designer reviews the pretty ones against this spec and the board:
 
-`first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `stale-entry` (§6.4, interactive, the plan's `-` line), `stale-entry-yes` (§6.4, `--yes`), `sixty-routes` (§3.4), and one per error of §8. In every snapshot, Found's total equals the number of actions offered (§1).
+`first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-yes-express` (`--yes` adds no route), `first-run-yes-sdk` (`--yes` adds what the SDK declares, on `express-billing`), `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `stale-entry` (§6.4, interactive, the plan's `-` line), `stale-entry-yes` (§6.4, `--yes`), `sixty-routes` (§3.4), and one per error of §8. In every snapshot, Found's total equals the number of actions offered (§1).

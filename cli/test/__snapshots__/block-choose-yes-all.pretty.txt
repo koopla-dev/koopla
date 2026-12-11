@@ -1,0 +1,5 @@
+
+{g}›{/} Which of these should other apps be able to call? 2 of 2 selected {g}✓{/}
+{g}✓{/} Picked {w}2 actions{/}
+
+[exit 0]

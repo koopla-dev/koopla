@@ -84,7 +84,7 @@ Events · found in your webhook handlers and database writes
 Docs koopla.dev/docs/quickstart · add --json for machine-readable output
 ```
 
-On a first run, actions declared with the SDK, server actions, `POST`, `PUT` and `PATCH` routes, and `GET` routes on one item are chosen by default. `GET` routes on a collection and `DELETE` routes are not: choose them on purpose. A value whose type init can't describe is left open, and [`W-SCHEMA-ANY`](/docs/errors/schema-any/) names it.
+On a first run, actions declared with the SDK, server actions, `POST`, `PUT` and `PATCH` routes, and `GET` routes on one item are chosen by default. `GET` routes on a collection and `DELETE` routes are not: choose them on purpose. `--yes` chooses only what the SDK declares, and lists the rest unchosen, as the question shows them. A value whose type init can't describe is left open, and [`W-SCHEMA-ANY`](/docs/errors/schema-any/) names it.
 
 A later run shows a plan of what changes in `koopla.json`, and asks before it writes:
 

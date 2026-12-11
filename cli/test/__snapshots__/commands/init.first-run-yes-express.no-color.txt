@@ -1,0 +1,31 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Express 5  TypeScript, yarn
+ok    Found 5 routes  in <0.1s
+
+
+Events, none found in your webhook handlers and database writes
+
+ok    Built the schemas  0 actions, 0 events
+
+ok    wrote koopla.json       0 actions, 0 events, 0 schemas
+ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
+ok    added @koopla/sdk       yarn add, <0.1s
+
+  Your code doesn't serve these yet. AGENTS.md tells your coding tool how.
+
+next  1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
+next  2  Pair this app     npx koopla pair
+
+Docs koopla.dev/docs/quickstart, add --json for machine-readable output
+--- stderr
+Which of these should other apps be able to call?
+      [ ] list_orders     GET    /api/orders
+      [ ] create_order    POST   /api/orders
+      [ ] get_order       GET    /api/orders/:id
+      [ ] delete_order    DELETE /api/orders/:id
+      [ ] list_health     GET    /health
+ask   0 of 5 selected ok
+
+[exit 0]
