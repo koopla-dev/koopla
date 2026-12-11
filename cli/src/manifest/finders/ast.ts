@@ -5,9 +5,11 @@ import type {
   CallExpression,
   Expression,
   FunctionLikeDeclaration,
+  Identifier,
   Node,
   Symbol as TsSymbol,
   Type,
+  VariableDeclaration,
 } from "typescript";
 import { pathOf, type Scan } from "../program.js";
 import type { Origin, TypeSource } from "./finder.js";
@@ -270,6 +272,126 @@ function packageOf(fileName: string): string | undefined {
   }
   packageNames.set(dir, name);
   return name;
+}
+
+/** Where an identifier is imported from: "default" and "*" for the module. */
+export interface Imported {
+  readonly module: string;
+  /** The export it names: "Router", or "default" or "*" for the module. */
+  readonly name: string;
+}
+
+/**
+ * The module an identifier is bound to by an import or a require, read from
+ * the syntax alone, so it works when the module has no types or isn't
+ * installed.
+ */
+export function importOf(scan: Scan, id: Identifier): Imported | undefined {
+  const { ts } = scan;
+  for (const d of scan.checker.getSymbolAtLocation(id)?.declarations ?? []) {
+    if (ts.isImportSpecifier(d))
+      return named(
+        d.parent.parent.parent.moduleSpecifier,
+        d.propertyName ?? d.name,
+      );
+    if (ts.isImportClause(d)) return named(d.parent.moduleSpecifier, "default");
+    if (ts.isNamespaceImport(d))
+      return named(d.parent.parent.moduleSpecifier, "*");
+    if (ts.isVariableDeclaration(d)) return named(required(scan, d), "default");
+    if (ts.isBindingElement(d) && ts.isVariableDeclaration(d.parent.parent))
+      return named(required(scan, d.parent.parent), d.propertyName ?? d.name);
+  }
+  return undefined;
+
+  function named(
+    module: Node | undefined,
+    name: Node | string,
+  ): Imported | undefined {
+    const text = literalText(scan, module);
+    if (text === undefined) return undefined;
+    if (typeof name === "string") return { module: text, name };
+    return ts.isIdentifier(name) || ts.isStringLiteral(name)
+      ? { module: text, name: name.text }
+      : undefined;
+  }
+}
+
+/** "x" in a declaration initialised with require("x"). */
+function required(
+  scan: Scan,
+  declaration: VariableDeclaration,
+): Node | undefined {
+  const { ts } = scan;
+  const init = declaration.initializer;
+  return init !== undefined &&
+    ts.isCallExpression(init) &&
+    ts.isIdentifier(init.expression) &&
+    init.expression.text === "require"
+    ? init.arguments[0]
+    : undefined;
+}
+
+/**
+ * Whether an expression names a value made by calling something a module
+ * exports: app in `const app = express()`, or a router in `const router =
+ * Router()` with Router imported from "express". factories are the exports
+ * called, "default" being the module itself. Read from the syntax and the
+ * app's own declarations, through imports between its files, so it works
+ * without the module's types.
+ */
+export function madeBy(
+  scan: Scan,
+  expr: Expression,
+  module: string,
+  factories: readonly string[],
+  depth = 0,
+): boolean {
+  const { ts, checker } = scan;
+  if (ts.isCallExpression(expr))
+    return calls(scan, expr.expression, module, factories);
+  // Each step is an assignment or an import: a few at most.
+  if (!ts.isIdentifier(expr) || depth > 4) return false;
+  let symbol = checker.getSymbolAtLocation(expr);
+  if (symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0)
+    symbol = checker.getAliasedSymbol(symbol);
+  return (symbol?.declarations ?? []).some((d) => {
+    // const app = express(), or export default router imported elsewhere.
+    const value = ts.isVariableDeclaration(d)
+      ? d.initializer
+      : ts.isExportAssignment(d)
+        ? d.expression
+        : undefined;
+    return (
+      value !== undefined && madeBy(scan, value, module, factories, depth + 1)
+    );
+  });
+}
+
+/** Whether a callee is one of a module's factories, imported. */
+function calls(
+  scan: Scan,
+  callee: Expression,
+  module: string,
+  factories: readonly string[],
+): boolean {
+  const { ts } = scan;
+  if (ts.isIdentifier(callee)) {
+    const from = importOf(scan, callee);
+    return from?.module === module && factories.includes(from.name);
+  }
+  if (
+    ts.isPropertyAccessExpression(callee) &&
+    ts.isIdentifier(callee.expression)
+  ) {
+    // express.Router(), or sdk.koopla() through a namespace import.
+    const from = importOf(scan, callee.expression);
+    return (
+      from?.module === module &&
+      (from.name === "default" || from.name === "*") &&
+      factories.includes(callee.name.text)
+    );
+  }
+  return false;
 }
 
 /** Whether an expression's type is the SDK's App. */

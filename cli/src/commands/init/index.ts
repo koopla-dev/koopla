@@ -29,6 +29,7 @@ import {
   offersOf,
   readManifest,
   readProject,
+  resolves,
   ROUTE_FINDERS,
   transportUrlOf,
   valueAt,
@@ -71,10 +72,15 @@ import {
   markersWarning,
   mismatchWarnings,
   NO_EVENTS,
+  nothingFoundSteps,
+  nothingFoundWarning,
   staleFix,
   staleWarning,
   TAGLINE,
+  unreadFix,
+  unreadWarning,
   versionWarning,
+  type NothingFoundReason,
   type Stale,
 } from "./copy.js";
 import {
@@ -90,7 +96,7 @@ import {
   unreadableManifest,
   yamlManifest,
 } from "./errors.js";
-import { addCommand, lastLines, SDK } from "./install.js";
+import { addCommand, installAllCommand, lastLines, SDK } from "./install.js";
 
 const flags = {
   actions: {
@@ -198,17 +204,33 @@ async function session(ctx: Context<Flags>) {
   const file = existing?.document;
   const offered = offersOf(found, file, { yes: ctx.yes });
   const stale = staleOf(offered);
-  ui.line(
-    "done",
-    foundText(
-      found.actions,
-      offered.actions.filter((o) => o.origin === undefined).length,
-    ),
-    [`in ${duration(ctx.now() - started)}`],
-    {
-      spaced: true,
-    },
-  );
+  const elapsed = duration(ctx.now() - started);
+  // W-NOTHING-FOUND takes the Found line's place (spec cli-init §1.1).
+  const nothing = nothingFoundReason(project, found, file);
+  if (nothing === undefined) {
+    ui.line(
+      "done",
+      foundText(
+        found.actions,
+        offered.actions.filter((o) => o.origin === undefined).length,
+      ),
+      [`in ${elapsed}`],
+      {
+        spaced: true,
+      },
+    );
+  } else {
+    ui.warn(
+      nothingFoundWarning(
+        nothing,
+        scan.files.length,
+        elapsed,
+        project.packageManager,
+      ),
+    );
+  }
+  if (found.unread.length > 0)
+    ui.warnUnder([unreadWarning(found.unread)], unreadFix(found.unread.length));
 
   const app =
     file === undefined ? await appId(ui, project) : textOf(file["app"]);
@@ -232,18 +254,20 @@ async function session(ctx: Context<Flags>) {
   // The questions end with a blank line, as on the board (spec cli-init §6.1).
   if (actions.shown || events.shown) ui.blank();
 
-  // 5. Build the schemas, and warn about each gap.
-  const built = await ui.step(
-    "Building schemas from your TypeScript types",
-    () =>
-      Promise.resolve(
-        generateEntries(
-          scan,
-          found.actions.filter((a) => actions.names.has(a.name)),
-          found.events.filter((e) => events.names.has(e.name)),
-        ),
-      ),
-  );
+  // 5. Build the schemas, and warn about each gap. With nothing found there
+  // is nothing to build, and no Built line.
+  const build = () =>
+    generateEntries(
+      scan,
+      found.actions.filter((a) => actions.names.has(a.name)),
+      found.events.filter((e) => events.names.has(e.name)),
+    );
+  const built =
+    nothing === undefined
+      ? await ui.step("Building schemas from your TypeScript types", () =>
+          Promise.resolve(build()),
+        )
+      : build();
   const merged = merge({
     head: {
       koopla: "0.1",
@@ -263,27 +287,7 @@ async function session(ctx: Context<Flags>) {
   });
   const gaps = built.gaps.filter((gap) => stillOpen(merged.document, gap));
   const counts = countsOf(merged.document);
-  ui.line(
-    "done",
-    counts.schemas > 0
-      ? [
-          "Built ",
-          t.subject(String(counts.schemas)),
-          counts.schemas === 1 ? " schema" : " schemas",
-        ]
-      : ["Built the schemas"],
-    [
-      ...(counts.schemas > 0
-        ? []
-        : [count(counts.actions, "action"), count(counts.events, "event")]),
-      ...(gaps.length === 0
-        ? []
-        : [
-            `${String(gaps.length)} ${gaps.length === 1 ? "needs" : "need"} a look`,
-          ]),
-    ],
-    { spaced: true },
-  );
+  if (nothing === undefined) builtLine(ui, counts, gaps);
   ui.warnUnder(gaps.map(gapWarning), gapFix(gaps.length));
 
   const block = agentsBlock(project.frameworks.map((f) => f.id));
@@ -297,6 +301,17 @@ async function session(ctx: Context<Flags>) {
     : given["no-install"] === true
       ? "skipped"
       : "added";
+  // Steps that let init read the SDK calls it couldn't, first in Next.
+  const rerun = rerunSteps(found.unread.length, project, sdk, dryRun);
+  // W-NOTHING-FOUND's fix line gives its commands, so Next prints none of
+  // the usual steps: only --json's next gets them (spec cli-init §1.1).
+  const fixNext = (): void => {
+    if (nothing !== undefined)
+      ui.next(nothingFoundSteps(nothing, project.packageManager), {
+        said: true,
+      });
+    else if (rerun.length > 0) ui.next(rerun);
+  };
   const documentChanged =
     file === undefined || !deepEqual(file, merged.document);
   const agentsChanged = agents.kind !== "unchanged" && agents.kind !== "broken";
@@ -359,6 +374,7 @@ async function session(ctx: Context<Flags>) {
     upToDate(ui, counts, agents);
     warnStale(ui, stale, merged.document);
     mismatch(ui, found, merged, stale);
+    fixNext();
     ui.note([
       t.detail("Docs koopla.dev/docs/cli/init"),
       t.detail("add --json for machine-readable output"),
@@ -408,7 +424,9 @@ async function session(ctx: Context<Flags>) {
       ui.aside([t.detail("Dry run"), t.detail("nothing written")], {
         quiet: true,
       });
-      ui.next([{ command: t.koopla("init") }]);
+      if (nothing === undefined && rerun.length === 0)
+        ui.next([{ command: t.koopla("init") }]);
+      else fixNext();
       return done(
         result(
           { manifest: false, agents: false },
@@ -516,7 +534,11 @@ async function session(ctx: Context<Flags>) {
 
   // 10. The Next block, or the closing hint on a later run.
   if (firstRun) {
+    // With nothing to serve, or SDK calls init can't read, the note would
+    // be wrong (spec cli-init §1.1).
     if (
+      nothing === undefined &&
+      found.unread.length === 0 &&
       !found.actions.some((a) => a.origin.kind === "sdk") &&
       !found.events.some((e) => e.origin.kind === "sdk")
     ) {
@@ -527,12 +549,20 @@ async function session(ctx: Context<Flags>) {
         " tells your coding tool how.",
       ]);
     }
-    ui.next(await nextSteps(sdk === "skipped" ? install.line : undefined));
+    if (nothing === undefined)
+      ui.next([
+        ...rerun,
+        ...(await nextSteps(
+          rerun.length === 0 && sdk === "skipped" ? install.line : undefined,
+        )),
+      ]);
+    else fixNext();
     ui.note([
       t.detail("Docs koopla.dev/docs/quickstart"),
       t.detail("add --json for machine-readable output"),
     ]);
   } else {
+    fixNext();
     ui.note([
       t.detail("Docs koopla.dev/docs/cli/init"),
       t.detail("the app publishes it the next time it connects"),
@@ -752,6 +782,58 @@ function stillOpen(document: JsonObject, gap: Gap): boolean {
   );
 }
 
+/**
+ * Why the scan found nothing, when it found no actions or events and
+ * koopla.json declares none (spec cli-init §1.1). Undefined otherwise, and
+ * for an app whose only finds are SDK calls init can't read yet:
+ * W-SDK-UNRESOLVED says why.
+ */
+function nothingFoundReason(
+  project: Project,
+  found: Found,
+  file: JsonObject | undefined,
+): NothingFoundReason | undefined {
+  const inFile = file === undefined ? undefined : countsOf(file);
+  if (
+    found.actions.length + found.events.length > 0 ||
+    (inFile !== undefined && inFile.actions + inFile.events > 0)
+  )
+    return undefined;
+  // A framework's id is its npm package's name.
+  if (project.frameworks.some((f) => !resolves(project.root, f.id)))
+    return "not-installed";
+  return found.unread.length > 0 ? undefined : "no-matches";
+}
+
+/** "Built 5 schemas  1 needs a look" */
+function builtLine(
+  ui: Ui<keyof Flags>,
+  counts: InitResult["counts"],
+  gaps: readonly Gap[],
+): void {
+  ui.line(
+    "done",
+    counts.schemas > 0
+      ? [
+          "Built ",
+          t.subject(String(counts.schemas)),
+          counts.schemas === 1 ? " schema" : " schemas",
+        ]
+      : ["Built the schemas"],
+    [
+      ...(counts.schemas > 0
+        ? []
+        : [count(counts.actions, "action"), count(counts.events, "event")]),
+      ...(gaps.length === 0
+        ? []
+        : [
+            `${String(gaps.length)} ${gaps.length === 1 ? "needs" : "need"} a look`,
+          ]),
+    ],
+    { spaced: true },
+  );
+}
+
 function countsOf(document: JsonObject): InitResult["counts"] {
   return {
     actions: Object.keys(asObject(document["actions"])).length,
@@ -898,6 +980,36 @@ function mismatch(
   );
   if (warnings.length > 0) ui.blank();
   for (const warning of warnings) ui.warn(warning);
+}
+
+/**
+ * What lets init read the SDK calls it couldn't (spec cli-init §1.1): the
+ * SDK installed, then init again. Nothing to install when this run added
+ * it. Empty when there are no such calls.
+ */
+function rerunSteps(
+  unread: number,
+  project: Project,
+  sdk: InitResult["sdk"],
+  dryRun: boolean,
+): NextStep[] {
+  if (unread === 0) return [];
+  const install: NextStep[] = project.dependencies.has(SDK)
+    ? [
+        {
+          label: "Install packages",
+          command: t.command(installAllCommand(project.packageManager)),
+        },
+      ]
+    : sdk === "added" && !dryRun
+      ? []
+      : [
+          {
+            label: "Add the SDK",
+            command: t.command(addCommand(project.packageManager).line),
+          },
+        ];
+  return [...install, { label: "Run init again", command: t.koopla("init") }];
 }
 
 /** Next steps whose koopla commands exist (spec cli-init §1). */

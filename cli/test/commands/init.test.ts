@@ -284,6 +284,183 @@ describe("koopla init --yes on a first run: only what the SDK declares (ADR-0014
   });
 });
 
+describe("koopla init: nothing found, or SDK calls it can't read (spec cli-init §1.1)", () => {
+  /** An Express app in JavaScript with no routes yet, as npm makes it. */
+  function emptyExpressApp(): string {
+    const app = tempDir();
+    write(
+      app,
+      "package.json",
+      `${JSON.stringify(
+        {
+          name: "orders-api",
+          version: "0.1.0",
+          type: "module",
+          scripts: { dev: "node --watch src/server.js" },
+          dependencies: { express: "^5.3.0" },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    write(
+      app,
+      "src/server.js",
+      [
+        'import express from "express";',
+        'import { db } from "./db.js";',
+        "",
+        "const server = express();",
+        "server.use(express.json());",
+        "server.listen(4000, () => db.connect());",
+        "",
+      ].join("\n"),
+    );
+    write(app, "src/db.js", "export const db = { connect() {} };\n");
+    return app;
+  }
+
+  /** lib/koopla.ts declares an action and an event before the SDK is added. */
+  function declared(app: string): string {
+    write(
+      app,
+      "lib/koopla.ts",
+      [
+        'import { koopla } from "@koopla/sdk";',
+        'import { z } from "zod";',
+        "",
+        'export const app = koopla({ name: "shop" });',
+        "",
+        'app.action("refund", z.object({ id: z.string() }), async (input) => ({ id: input.id }));',
+        'export const paid = app.event("order.paid", z.object({ id: z.string() }));',
+        "",
+      ].join("\n"),
+    );
+    return app;
+  }
+
+  it("first-run-express-js: routes found with no @types/express", async () => {
+    await state("first-run-express-js", {
+      app: () => copyApp("express-orders-js", { without: ["@types/express"] }),
+      answers: ["\r"],
+      json: ["--actions", "create_order,get_order", "--yes"],
+    });
+  });
+
+  it("nothing-found: no-matches, and no Built line or Next block", async () => {
+    const template = emptyExpressApp();
+    await state("nothing-found", {
+      app: () => copyApp(template),
+      json: ["--yes"],
+    });
+  });
+
+  it("nothing-found-not-installed: a fresh clone", async () => {
+    const template = emptyExpressApp();
+    await state("nothing-found-not-installed", {
+      app: () => copyApp(template, "none"),
+      json: ["--yes"],
+    });
+  });
+
+  it("sdk-unresolved: the SDK added this run, then init again", async () => {
+    const template = declared(
+      copyApp("next-shop", { without: ["@koopla/sdk"] }),
+    );
+    await state("sdk-unresolved", {
+      app: () => copyApp(template, { without: ["@koopla/sdk"] }),
+      answers: FIRST_RUN_ANSWERS,
+      json: [...ARTBOARD_CHOICES, "--yes"],
+    });
+  });
+
+  it("sdk-unresolved-no-install: add the SDK, then init again", async () => {
+    const template = declared(
+      copyApp("next-shop", { without: ["@koopla/sdk"] }),
+    );
+    await state("sdk-unresolved-no-install", {
+      app: () => copyApp(template, { without: ["@koopla/sdk"] }),
+      argv: ["--no-install"],
+      answers: FIRST_RUN_ANSWERS,
+      json: [...ARTBOARD_CHOICES, "--no-install", "--yes"],
+    });
+  });
+
+  it("only SDK calls it can't read: Found stays ✓, and W-SDK-UNRESOLVED says why", async () => {
+    const app = declared(
+      copyApp(emptyExpressApp(), { without: ["@koopla/sdk"] }),
+    );
+    const { exit, host } = await capture(["init", "--yes"], "json", {
+      commands: [init],
+      cwd: () => app,
+    });
+    expect(exit).toBe(0);
+    const result = JSON.parse(host.text("stdout")) as {
+      warnings: { code: string }[];
+      next: string[];
+    };
+    expect(result.warnings.map((w) => w.code)).toEqual(["W-SDK-UNRESOLVED"]);
+    expect(result.next).toEqual([
+      "koopla init",
+      "docker run -p 127.0.0.1:7400:7400 koopla/hub",
+      "koopla pair",
+    ]);
+  });
+
+  it("a later run with the SDK in package.json, not installed: install, then init again", async () => {
+    const template = declared(
+      copyApp("next-shop", { without: ["@koopla/sdk"] }),
+    );
+    addSdk(template, { zod: "^4.0.0" });
+    const app = copyApp(template, { without: ["@koopla/sdk"] });
+    write(
+      app,
+      "koopla.json",
+      read(await initialisedWithRefund(), "koopla.json"),
+    );
+    const shown = await capture(["init", "--yes"], "no-color", {
+      commands: [init],
+      cwd: () => app,
+      env: npx,
+    });
+    expect(shown.exit).toBe(0);
+    const text = shown.host.text("stdout");
+    expect(text).toContain(
+      "warn  2 declared with the SDK, and init can't read them yet  refund, order.paid",
+    );
+    expect(text).toMatch(
+      /1 +Install packages +pnpm install\n.*2 +Run init again +npx koopla init/u,
+    );
+    // The entry the unread call declares isn't stale, so nothing warns.
+    expect(text).not.toContain("init can't find its code");
+    expect(manifestOf(app).actions).toHaveProperty("refund");
+  });
+
+  it("a dry run puts the SDK's add command before init again", async () => {
+    const template = declared(
+      copyApp("next-shop", { without: ["@koopla/sdk"] }),
+    );
+    const { host } = await capture(["init", "--dry-run", "--yes"], "json", {
+      commands: [init],
+      cwd: () => copyApp(template, { without: ["@koopla/sdk"] }),
+    });
+    expect(
+      (JSON.parse(host.text("stdout")) as { next: string[] }).next,
+    ).toEqual(["pnpm add @koopla/sdk", "koopla init"]);
+  });
+});
+
+/** next-shop after a first run, with an action named refund in koopla.json. */
+async function initialisedWithRefund(): Promise<string> {
+  const app = await initialised("next-shop");
+  const manifest = JSON.parse(read(app, "koopla.json")) as {
+    actions: Record<string, unknown>;
+  };
+  manifest.actions["refund"] = manifest.actions["refund_order"];
+  write(app, "koopla.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  return app;
+}
+
 describe("koopla init: later runs", () => {
   let all: string;
   let changed: string;

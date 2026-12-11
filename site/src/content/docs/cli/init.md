@@ -127,7 +127,7 @@ Docs koopla.dev/docs/cli/init · the app publishes it the next time it connects
 
 A later run asks a question only when something defaults to not chosen, such as a new route. When nothing changed, it prints `✓ koopla.json is up to date` and writes nothing. Init never bumps `version`: see [`W-VERSION-UNCHANGED`](/docs/errors/version-unchanged/).
 
-Other warnings it can print: [`W-MANIFEST-STALE`](/docs/errors/manifest-stale/) when `koopla.json` keeps an entry init can't find in the code, [`W-MANIFEST-MISMATCH`](/docs/errors/manifest-mismatch/) when it names other actions or events than the code declares with the SDK, and [`W-AGENTS-MD-MARKERS`](/docs/errors/agents-md-markers/) when it left `AGENTS.md` alone.
+Other warnings it can print: [`W-NOTHING-FOUND`](/docs/errors/nothing-found/) when it found nothing in the code to offer, [`W-SDK-UNRESOLVED`](/docs/errors/sdk-unresolved/) when the code declares actions or events with the SDK and init can't read them until the SDK is installed, [`W-MANIFEST-STALE`](/docs/errors/manifest-stale/) when `koopla.json` keeps an entry init can't find in the code, [`W-MANIFEST-MISMATCH`](/docs/errors/manifest-mismatch/) when it names other actions or events than the code declares with the SDK, and [`W-AGENTS-MD-MARKERS`](/docs/errors/agents-md-markers/) when it left `AGENTS.md` alone.
 
 ### Exit codes
 

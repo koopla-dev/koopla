@@ -3,6 +3,7 @@
 import {
   count,
   t,
+  type NextStep,
   type Span,
   type Text,
   type Warning,
@@ -14,9 +15,12 @@ import {
   type Change,
   type Gap,
   type Origin,
+  type PackageManager,
   type Project,
+  type Unread,
 } from "../../manifest/index.js";
 import { ONLY_IN_FILE } from "../shared/plan.js";
+import { installAllCommand } from "./install.js";
 
 export const TAGLINE = "describe this app so other apps can use it";
 export const ACTIONS_QUESTION =
@@ -28,6 +32,9 @@ export const NO_EVENTS =
   "none found in your webhook handlers and database writes";
 /** One piece of a Text. */
 type Item = string | Span;
+
+const NOTHING_FOUND = "Found no routes or server actions";
+const AGAIN: readonly Item[] = [", then run ", t.koopla("init"), " again."];
 
 const GAP_FIX =
   "accepts any value for now. Type it in code or set it in koopla.json.";
@@ -80,11 +87,75 @@ export function foundText(
   ]);
   const inFile = counted([[onlyInFile, ONLY_IN_FILE, ONLY_IN_FILE]]);
   if (found.length === 0)
-    return [
-      "Found no routes or server actions",
-      ...inFile.flatMap((item) => [", and ", ...item]),
-    ];
+    return [NOTHING_FOUND, ...inFile.flatMap((item) => [", and ", ...item])];
   return ["Found ", ...listOf([...found, ...inFile])];
+}
+
+/** Why the scan found nothing (spec cli-init §1.1). */
+export type NothingFoundReason = "not-installed" | "no-matches";
+
+/**
+ * W-NOTHING-FOUND, in the Found line's place: the same words with the
+ * reason, how many files the scan read, and the fix.
+ */
+export function nothingFoundWarning(
+  reason: NothingFoundReason,
+  files: number,
+  elapsed: string,
+  packageManager: PackageManager,
+): Warning {
+  const install = installAllCommand(packageManager);
+  return {
+    code: "W-NOTHING-FOUND",
+    message: [
+      NOTHING_FOUND,
+      ...(reason === "not-installed"
+        ? [t.advice("this app's dependencies aren't installed")]
+        : []),
+    ],
+    context: [`${count(files, "file")} in ${elapsed}`],
+    fix:
+      reason === "not-installed"
+        ? ["Install them with ", t.command(install), ...AGAIN]
+        : ["Declare actions with @koopla/sdk", ...AGAIN],
+    details: { reason, files },
+  };
+}
+
+/** What W-NOTHING-FOUND's fix line runs, for --json's next. */
+export function nothingFoundSteps(
+  reason: NothingFoundReason,
+  packageManager: PackageManager,
+): NextStep[] {
+  return [
+    ...(reason === "not-installed"
+      ? [{ command: t.command(installAllCommand(packageManager)) }]
+      : []),
+    { command: t.koopla("init") },
+  ];
+}
+
+/**
+ * W-SDK-UNRESOLVED: the SDK calls init found by their syntax and can't read
+ * until the SDK is installed, named in source order (spec cli-init §1.1).
+ */
+export function unreadWarning(unread: readonly Unread[]): Warning {
+  const names = unread.flatMap((u) => (u.name === undefined ? [] : [u.name]));
+  return {
+    code: "W-SDK-UNRESOLVED",
+    message: [
+      t.subject(String(unread.length)),
+      ` declared with the SDK, and init can't read ${unread.length === 1 ? "it" : "them"} yet`,
+    ],
+    context: names,
+    fix: unreadFix(unread.length),
+    details: { names, files: [...new Set(unread.map((u) => u.file))] },
+  };
+}
+
+/** W-SDK-UNRESOLVED's fix line: the command is in the Next block. */
+export function unreadFix(calls: number): string {
+  return `init reads ${calls === 1 ? "it" : "them"} once @koopla/sdk is installed.`;
 }
 
 /** A W-SCHEMA-ANY warning for a gap that still accepts any value. */

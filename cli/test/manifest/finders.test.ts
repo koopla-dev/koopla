@@ -9,7 +9,14 @@ import {
   readProject,
   type Found,
 } from "../../src/manifest/index.js";
-import { addSdk, cleanApps, copyApp, write } from "../support/apps.js";
+import {
+  addSdk,
+  cleanApps,
+  copyApp,
+  edit,
+  remove,
+  write,
+} from "../support/apps.js";
 
 afterAll(cleanApps);
 // Each run builds a TypeScript program over a real app: seconds, not ms.
@@ -86,6 +93,90 @@ describe("finders", () => {
     });
   });
 
+  it("express-orders-js: the same routes with no @types/express (spec cli-init §1.1)", async () => {
+    const found = await find(
+      copyApp("express-orders-js", { without: ["@types/express"] }),
+    );
+    expect(summary(found).actions).toEqual([
+      ["list_orders", "GET /api/orders", "src/orders.js:6", false],
+      ["create_order", "POST /api/orders", "src/orders.js:11", true],
+      ["get_order", "GET /api/orders/:id", "src/orders.js:22", true],
+      ["delete_order", "DELETE /api/orders/:id", "src/orders.js:32", false],
+      ["list_health", "GET /health", "src/server.js:8", false],
+    ]);
+    expect(found.actions[1]?.description).toBe("Places an order.");
+  });
+
+  it("untyped Express: require(), express.Router() and a default export", async () => {
+    const app = copyApp("express-orders-js", "none");
+    write(
+      app,
+      "package.json",
+      '{ "name": "orders-api", "dependencies": { "express": "^5.3.0" } }\n',
+    );
+    remove(app, "src");
+    write(
+      app,
+      "src/server.js",
+      [
+        'const express = require("express");',
+        'const { Router } = require("express");',
+        'const invoices = require("./invoices.cjs");',
+        "",
+        "const app = express();",
+        "const refunds = Router();",
+        'refunds.post("/", (req, res) => res.json({ ok: true }));',
+        'app.use("/refunds", refunds);',
+        'app.use("/invoices", invoices);',
+        "// Not an Express app: never a route.",
+        "const cache = new Map();",
+        'cache.get("/nope");',
+        "",
+      ].join("\n"),
+    );
+    write(
+      app,
+      "src/invoices.cjs",
+      [
+        'const express = require("express");',
+        "",
+        "const router = express.Router();",
+        'router.get("/:id", (req, res) => res.json({ id: req.params.id }));',
+        "module.exports = router;",
+        "",
+      ].join("\n"),
+    );
+    expect(
+      summary(await find(app)).actions.map(([name, label]) => [name, label]),
+    ).toEqual([
+      ["get_invoice", "GET /invoices/:id"],
+      ["create_refund", "POST /refunds"],
+    ]);
+  });
+
+  it("an imported `export default router` keeps its use() prefix", async () => {
+    const app = copyApp("express-orders-js", { without: ["@types/express"] });
+    edit(
+      app,
+      "src/orders.js",
+      "export const ordersRouter = Router();",
+      "const ordersRouter = Router();\nexport default ordersRouter;",
+    );
+    edit(
+      app,
+      "src/server.js",
+      'import { ordersRouter } from "./orders.js";',
+      'import ordersRouter from "./orders.js";',
+    );
+    expect(summary(await find(app)).actions.map(([, label]) => label)).toEqual([
+      "GET /api/orders",
+      "POST /api/orders",
+      "GET /api/orders/:id",
+      "DELETE /api/orders/:id",
+      "GET /health",
+    ]);
+  });
+
   it("an app.action replaces the route of the same name", async () => {
     const app = withSdk();
     write(
@@ -126,6 +217,60 @@ describe("finders", () => {
         file: "lib/koopla.ts",
         line: 8,
       },
+    });
+  });
+
+  it("names the SDK calls it can't read while the SDK isn't installed (spec cli-init §1.1)", async () => {
+    const app = copyApp("next-shop", { without: ["@koopla/sdk"] });
+    write(
+      app,
+      "lib/koopla.ts",
+      [
+        'import { koopla } from "@koopla/sdk";',
+        "",
+        'export const app = koopla({ name: "shop" });',
+        'app.action("refund", schema, async () => ({}));',
+        'export const paid = app.event("order.paid", schema);',
+        "",
+      ].join("\n"),
+    );
+    write(
+      app,
+      "lib/more.ts",
+      [
+        'import * as sdk from "@koopla/sdk";',
+        'import { app } from "./koopla";',
+        'import { koopla } from "./not-the-sdk";',
+        "",
+        "const other = sdk.koopla({ name: 'other' });",
+        "other.action(`ship`, schema, handler);",
+        "app.action(name, schema, handler);",
+        'koopla().action("never", schema, handler);',
+        "",
+      ].join("\n"),
+    );
+    const found = await find(app);
+    expect(found.unread).toEqual([
+      { kind: "action", name: "refund", file: "lib/koopla.ts" },
+      { kind: "event", name: "order.paid", file: "lib/koopla.ts" },
+      { kind: "action", name: "ship", file: "lib/more.ts" },
+      { kind: "action", name: undefined, file: "lib/more.ts" },
+    ]);
+    expect(found.actions.map((a) => a.origin.kind)).not.toContain("sdk");
+  });
+
+  it("reads SDK calls through the SDK once it is a dependency, installed", async () => {
+    const app = withSdk();
+    write(
+      app,
+      "lib/koopla.ts",
+      'import { koopla } from "@koopla/sdk";\nimport { z } from "zod";\n\nexport const app = koopla({ name: "shop" });\napp.action("refund", z.object({}), async () => ({}));\n',
+    );
+    const found = await find(app);
+    expect(found.unread).toEqual([]);
+    expect(found.actions[0]).toMatchObject({
+      name: "refund",
+      origin: { kind: "sdk" },
     });
   });
 

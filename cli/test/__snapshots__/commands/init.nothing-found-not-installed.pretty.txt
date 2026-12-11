@@ -1,0 +1,17 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Express 5{/}  {d}JavaScript · npm{/}
+{y}!{/} Found no routes or server actions{d} · {/}this app's dependencies aren't installed
+  {d}2 files in <0.1s{/}
+    Install them with {g}npm install{/}, then run {g}npx koopla init{/} again.
+
+{w}Events{/}{d} · none found in your webhook handlers and database writes{/}
+
+{g}✓{/} wrote {w}koopla.json{/}       {d}0 actions · 0 events · 0 schemas{/}
+{g}✓{/} wrote {w}AGENTS.md{/}         {d}tells your coding tool to keep the manifest current{/}
+{g}✓{/} added {w}@koopla/sdk{/}       {d}npm install · <0.1s{/}
+
+{d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}
+
+[exit 0]

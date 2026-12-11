@@ -22,6 +22,11 @@ export function addCommand(packageManager: PackageManager): AddCommand {
   };
 }
 
+/** Installs every dependency: "pnpm install", the same word for all four. */
+export function installAllCommand(packageManager: PackageManager): string {
+  return `${packageManager} install`;
+}
+
 /** The last lines a program printed, without blank ones. */
 export function lastLines(output: string, count: number): string[] {
   return output
