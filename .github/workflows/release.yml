@@ -48,6 +48,9 @@ jobs:
       mode: ${{ steps.version.outputs.mode }}
       version: ${{ steps.version.outputs.version }}
       notes: ${{ steps.notes.outputs.notes }}
+      # '1' when the run has an OIDC token to sign with. PRs from forks get
+      # none: build leaves them unsigned and smoke skips the signature check.
+      sign: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -154,8 +157,7 @@ jobs:
       - name: make dist
         env:
           KOOPLA_VERSION: ${{ needs.prepare.outputs.version }}
-          # PRs from forks get no OIDC token: they build unsigned.
-          KOOPLA_SIGN: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '' }}
+          KOOPLA_SIGN: ${{ needs.prepare.outputs.sign }}
         run: |
           make dist
           if [ -z "$KOOPLA_SIGN" ]; then
@@ -241,7 +243,7 @@ jobs:
       - if: runner.os == 'Linux'
         name: Make sure skopeo is installed
         run: command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq skopeo; }
-      - if: contains(matrix.checks, 'signature')
+      - if: contains(matrix.checks, 'signature') && needs.prepare.outputs.sign == '1'
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
@@ -254,9 +256,12 @@ jobs:
           # A dry run's certificate names this workflow at the run's own ref.
           KOOPLA_CERT_IDENTITY: https://github.com/${{ github.workflow_ref }}
           CHECKS: ${{ matrix.checks }}
+          SIGN: ${{ needs.prepare.outputs.sign }}
         run: |
+          set --
+          if [ -z "$SIGN" ]; then set -- --skip signature "a PR from a fork gets no OIDC token, so make dist left it unsigned"; fi
           # shellcheck disable=SC2086 # $CHECKS is several words
-          sh release/smoke.sh --from dist dist $CHECKS
+          sh release/smoke.sh --from dist dist $CHECKS "$@"
 
       # ADR-0011 §8: the SDK supports Node 22 as well.
       - if: matrix.cell == 'Linux amd64'
