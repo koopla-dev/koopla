@@ -81,7 +81,7 @@ Line by line, where the board leaves a choice open:
 
 A first run that finds nothing used to print `✓ Found no routes or server actions`, write an empty `koopla.json` and point at `koopla pair`. Init knew why and said nothing. Two warnings fix that. Each says what init saw and gives the next step. Neither changes the exit code.
 
-**Express apps without `@types/express`.** The build should find Express routes in JavaScript apps that don't have `@types/express` (snapshot `first-run-express-js`: the `first-run-express` run, with JavaScript in Detected). The types-missing reason further down is the fallback, used only when that isn't feasible. If the build makes untyped detection work, it drops that reason, its snapshot and its `reason` value.
+**Express apps without `@types/express`.** Init finds their routes: it knows an app or router by how it was made (ADR-0014 §2). The `first-run-express-js` snapshot is the `first-run-express` run with JavaScript in Detected. Without types, inputs and outputs become `W-SCHEMA-ANY` gaps, as in any untyped app (§4). So missing types are never a reason for finding nothing, and no warning names them.
 
 #### `W-NOTHING-FOUND`: the scan found nothing
 
@@ -91,15 +91,14 @@ A first run that finds nothing used to print `✓ Found no routes or server acti
 
 **The reason** comes from the first check that holds, in this order:
 
-| `reason`                | Holds when                                                                                             | Line, after `! Found no routes or server actions` | Fix line                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `not-installed`         | a detected framework's package doesn't resolve from the app root (no `node_modules`, or not installed) | ` · this app's dependencies aren't installed`     | `Install them with npm install, then run npx koopla init again.`             |
-| `express-types-missing` | (fallback only) Express is detected and `@types/express` doesn't resolve                               | ` · @types/express isn't installed`               | `Add it with npm install -D @types/express, then run npx koopla init again.` |
-| `no-matches`            | otherwise, and the scan found no `app.action` or `app.event` it couldn't read (W-SDK-UNRESOLVED below) | `  14 files in 0.3s` (detail only)                | `Declare actions with @koopla/sdk, then run npx koopla init again.`          |
+| `reason`        | Holds when                                                                                             | Line, after `! Found no routes or server actions` | Fix line                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------- |
+| `not-installed` | a detected framework's package doesn't resolve from the app root (no `node_modules`, or not installed) | ` · this app's dependencies aren't installed`     | `Install them with npm install, then run npx koopla init again.`    |
+| `no-matches`    | otherwise, and the scan found no `app.action` or `app.event` it couldn't read (W-SDK-UNRESOLVED below) | `  14 files in 0.3s` (detail only)                | `Declare actions with @koopla/sdk, then run npx koopla init again.` |
 
-- The reason after `·` is advice (`t.advice`): default fg, because it is what the user acts on (OUTPUT.md §2). The commands are green and use the app's package manager. Installing everything is `<pm> install` for all four. Adding a dev dependency is `<pm> add -D` (`npm install -D` for npm), as in `install.ts`.
-- `not-installed` and `express-types-missing` print the file count and timing after the reason, dim: `· @types/express isn't installed  6 files in 0.3s`. When the line is too wide, the dim part goes first (OUTPUT.md §8). The reason stays.
-- With `no-matches`, when the scan found SDK calls it can't read, the Found line stays `✓` and W-SDK-UNRESOLVED says why. Telling the user to declare actions they've already declared would be wrong. The other two reasons print anyway, and W-SDK-UNRESOLVED prints under them.
+- The reason after `·` is advice (`t.advice`): default fg, because it is what the user acts on (OUTPUT.md §2). The commands are green and use the app's package manager. Installing everything is `<pm> install` for all four.
+- `not-installed` prints the file count and timing after the reason, dim. At 80 columns the line with its reason takes 78 cells, so not even `…` fits after it. The kit then moves the detail to a line of its own at indent 2, above the fix line (OUTPUT.md §8, as in the `odd-width-80` snapshot). The reason stays on the first line.
+- With `no-matches`, when the scan found SDK calls it can't read, the Found line stays `✓` and W-SDK-UNRESOLVED says why. Telling the user to declare actions they've already declared would be wrong. `not-installed` prints anyway, and W-SDK-UNRESOLVED prints under it.
 - **The rest of the run:** the actions question isn't asked (§3.1, "Nothing to choose"), and the events title line prints as usual. No `Built` line prints, because there is nothing to build. `koopla.json` (`0 actions · 0 events · 0 schemas`) and `AGENTS.md` are written and the SDK is added as on any first run, since the fix needs both. The wiring note doesn't print, because there is nothing to serve.
 - **No Next block.** The fix line already gives the next step, so it is "said" (OUTPUT.md §9.7). `Run a hub` and `Pair this app` would only lead to pairing an app that offers nothing. The closing hint prints as usual. JSON's `next` lists the fix's commands in order, without `npx`.
 
@@ -127,18 +126,11 @@ Pretty, `not-installed` (a fresh clone; same run below the warning):
 ```text
 ✓ Detected Express 5  JavaScript · npm
 ! Found no routes or server actions · this app's dependencies aren't installed
+  6 files in 0.3s
     Install them with npm install, then run npx koopla init again.
 ```
 
-The detail `6 files in 0.3s` was dropped at 80 columns, as OUTPUT.md §8 sets. Plain keeps it.
-
-Pretty, `express-types-missing` (fallback only):
-
-```text
-✓ Detected Express 5  JavaScript · npm
-! Found no routes or server actions · @types/express isn't installed
-    Add it with npm install -D @types/express, then run npx koopla init again.
-```
+Plain keeps the detail on the line, because plain never wraps.
 
 Plain:
 
@@ -159,7 +151,7 @@ JSON warning (the run is `ok: true`, `counts` all 0):
 }
 ```
 
-`next` is `["npm install", "koopla init"]` for `not-installed`, `["npm install -D @types/express", "koopla init"]` for `express-types-missing` and `["koopla init"]` for `no-matches`. Catalogue summary: "init found nothing in the code to offer, so koopla.json declares no actions or events."
+`next` is `["npm install", "koopla init"]` for `not-installed` and `["koopla init"]` for `no-matches`. Catalogue summary: "init found nothing in the code to offer, so koopla.json declares no actions or events."
 
 #### `W-SDK-UNRESOLVED`: SDK calls init can't read yet
 
@@ -184,7 +176,7 @@ JSON warning (the run is `ok: true`, `counts` all 0):
   | `--no-install`, a dry run, or an install that failed (the error) | `1  Add the SDK  pnpm add @koopla/sdk`, `2  Run init again  npx koopla init` |
   | already a dependency, but not installed                          | `1  Install packages  pnpm install`, `2  Run init again  npx koopla init`    |
 
-  Labels fit the board's 17-wide column. After E-INSTALL-FAILED there is no Next block: the error's try items lead.
+  The kit pads labels to the longest plus 5, so `Run init again` makes the column 19 cells, one more than the board's 18. After E-INSTALL-FAILED there is no Next block: the error's try items lead.
 
 - **The wiring note doesn't print.** The code does use the SDK, and once the SDK can be read W-MANIFEST-MISMATCH says the rest more precisely (§1).
 - Later runs print it too, for as long as the SDK can't be read, and it adds `Run init again` on later runs as well. It never changes what is chosen, so nothing declared only through these calls is removed from `koopla.json`. They count as found for §2.1, so their `koopla.json` entries aren't stale.
@@ -812,4 +804,4 @@ Declare every action and event in `koopla.json` in code, with the same name. The
 
 ADR-0014 §9 lists the command tests. Each state below gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/init.<state>.<mode>.txt`, and the Designer reviews the pretty ones against this spec and the board:
 
-`first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-yes-express` (`--yes` adds no route), `first-run-yes-sdk` (`--yes` adds what the SDK declares, on `express-billing`), `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `stale-entry` (§6.4, interactive, the plan's `-` line), `stale-entry-yes` (§6.4, `--yes`), `sixty-routes` (§3.4), and one per error of §8. From §1.1 (BORG-503): `first-run-express-js` (a JavaScript Express app with no `@types/express`, routes found), `nothing-found` (`no-matches`), `nothing-found-not-installed`, `sdk-unresolved` (the SDK added this run), `sdk-unresolved-no-install`, and `nothing-found-no-types` only if the fallback is built in place of `first-run-express-js`. In every snapshot, Found's total equals the number of actions offered (§1).
+`first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-yes-express` (`--yes` adds no route), `first-run-yes-sdk` (`--yes` adds what the SDK declares, on `express-billing`), `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `stale-entry` (§6.4, interactive, the plan's `-` line), `stale-entry-yes` (§6.4, `--yes`), `sixty-routes` (§3.4), and one per error of §8. From §1.1 (BORG-503): `first-run-express-js` (a JavaScript Express app with no `@types/express`, routes found), `nothing-found` (`no-matches`), `nothing-found-not-installed`, `sdk-unresolved` (the SDK added this run), `sdk-unresolved-no-install`. In every snapshot, Found's total equals the number of actions offered (§1).
