@@ -212,7 +212,7 @@ async function session(ctx: Context<Flags>) {
     ui.line(
       "done",
       foundText(
-        found.actions,
+        found,
         offered.actions.filter((o) => o.origin === undefined).length,
       ),
       [`in ${elapsed}`],

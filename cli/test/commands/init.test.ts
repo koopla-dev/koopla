@@ -783,10 +783,10 @@ describe("koopla init: Found counts the choices (spec cli-init §1)", () => {
 
   it.each(asked)("%s", (_, text, choices) => {
     const found = / Found (.*?) {2}in /u.exec(text)?.[1] ?? "";
-    const total = [...found.matchAll(/\d+/gu)].reduce(
-      (sum, [n]) => sum + Number(n),
-      0,
-    );
+    // The SDK part counts its events too, which the question doesn't offer.
+    const total = [...found.matchAll(/(\d+) (\w+)/gu)]
+      .filter(([, , word]) => word !== "event" && word !== "events")
+      .reduce((sum, [, n]) => sum + Number(n), 0);
     expect(String(total)).toBe(choices);
   });
 });

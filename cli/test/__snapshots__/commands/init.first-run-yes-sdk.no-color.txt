@@ -2,7 +2,7 @@
   koopla 0.1.0, describe this app so other apps can use it
 
 ok    Detected Express 5  TypeScript, npm
-ok    Found 1 declared with the SDK and 1 route  in <0.1s
+ok    Found 1 action and 1 event declared with the SDK, and 1 route  in <0.1s
 
 
 Events, found in your webhook handlers and database writes
