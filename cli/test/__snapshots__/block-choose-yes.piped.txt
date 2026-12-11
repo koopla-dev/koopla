@@ -1,6 +1,11 @@
 --- stdout
 ok    Publishing refund_order, get_order, create_discount
 --- stderr
-ask   Which of these should other apps be able to call? 3 of 4 selected ok
+Which of these should other apps be able to call?
+      [x] refund_order       POST /api/orders/[id]/refund
+      [x] get_order          GET  /api/orders/[id]
+      [ ] list_products      GET  /api/products
+      [x] create_discount    server action, lib/discounts.ts
+ask   3 of 4 selected ok
 
 [exit 0]

@@ -266,7 +266,11 @@ async function session(ctx: Context<Flags>) {
   ui.line(
     "done",
     counts.schemas > 0
-      ? ["Built ", t.subject(String(counts.schemas)), " schemas"]
+      ? [
+          "Built ",
+          t.subject(String(counts.schemas)),
+          counts.schemas === 1 ? " schema" : " schemas",
+        ]
       : ["Built the schemas"],
     [
       ...(counts.schemas > 0
@@ -686,7 +690,10 @@ async function chooseEvents(
     ui.section([t.subject("Events"), t.detail(NO_EVENTS)], [], { indent: 2 });
     return { ...all, shown: true };
   }
-  if (file !== undefined)
+  // A choose when an item defaults to unchosen: a later run's new event, or
+  // under --yes an event the SDK doesn't declare, since --yes says yes to a
+  // confirm (ADR-0014 §5).
+  if (file !== undefined || offered.some((o) => !o.chosen))
     return offered.every((o) => o.chosen) ? all : choose();
   // A first run: every found event is suggested, so the board's list and a
   // confirm (ADR-0014 §5).

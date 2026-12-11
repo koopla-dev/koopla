@@ -1,0 +1,27 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Express 5  TypeScript, npm
+ok    Found 1 declared with the SDK and 1 route  in <0.1s
+
+
+Events, found in your webhook handlers and database writes
+  add   invoice.paid      app.event, src/koopla.ts:23
+
+ok    Built 1 schema
+
+ok    wrote koopla.json       1 action, 1 event, 1 schema
+ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
+
+next  1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
+next  2  Pair this app     npx koopla pair
+
+Docs koopla.dev/docs/quickstart, add --json for machine-readable output
+--- stderr
+Which of these should other apps be able to call?
+      [x] create_invoice    app.action, src/koopla.ts:16
+      [ ] create_pay        POST /pay
+ask   1 of 2 selected ok
+ask   Publish this event? (Y/n) yes
+
+[exit 0]

@@ -70,10 +70,21 @@ async function state(name: string, s: State): Promise<void> {
     );
 }
 
-/** An app after a first run with --yes, as a later run finds it. */
+/**
+ * next-shop's first run as on the artboard, named with flags: --yes alone
+ * takes no route the SDK doesn't declare (ADR-0014 §5).
+ */
+const ARTBOARD_CHOICES = [
+  "--actions",
+  "refund_order,get_order,create_discount",
+  "--events",
+  "order.paid,refund.created",
+];
+
+/** An app after a first run, as a later run finds it. */
 async function initialised(
   fixture: string,
-  argv: readonly string[] = [],
+  argv: readonly string[] = ARTBOARD_CHOICES,
 ): Promise<string> {
   const app = copyApp(fixture);
   expect(await runInit(app, ["--yes", "--no-install", ...argv])).toBe(0);
@@ -102,7 +113,7 @@ describe("koopla init: first runs", () => {
     await state("first-run", {
       app: () => copyApp("next-shop"),
       answers: FIRST_RUN_ANSWERS,
-      json: ["--yes"],
+      json: [...ARTBOARD_CHOICES, "--yes"],
     });
   });
 
@@ -110,7 +121,7 @@ describe("koopla init: first runs", () => {
     await state("first-run-express", {
       app: () => copyApp("express-orders"),
       answers: ["\r"],
-      json: ["--yes"],
+      json: ["--actions", "create_order,get_order", "--yes"],
     });
   });
 
@@ -119,7 +130,7 @@ describe("koopla init: first runs", () => {
       app: () => copyApp("next-shop"),
       argv: ["--no-install"],
       answers: FIRST_RUN_ANSWERS,
-      json: ["--no-install", "--yes"],
+      json: [...ARTBOARD_CHOICES, "--no-install", "--yes"],
     });
   });
 
@@ -129,7 +140,7 @@ describe("koopla init: first runs", () => {
       app: () => app,
       argv: ["--dry-run"],
       answers: FIRST_RUN_ANSWERS,
-      json: ["--dry-run", "--yes"],
+      json: [...ARTBOARD_CHOICES, "--dry-run", "--yes"],
     });
     expect(() => read(app, "koopla.json")).toThrow();
     expect(() => read(app, "AGENTS.md")).toThrow();
@@ -143,7 +154,7 @@ describe("koopla init: first runs", () => {
     await state("first-run-app-id", {
       app: () => copyApp(template),
       answers: ["\r", ...FIRST_RUN_ANSWERS],
-      json: ["--yes"],
+      json: [...ARTBOARD_CHOICES, "--yes"],
     });
   });
 
@@ -164,7 +175,7 @@ describe("koopla init: first runs", () => {
     await state("agents-md-markers", {
       app: () => copyApp(template),
       answers: FIRST_RUN_ANSWERS,
-      json: ["--yes"],
+      json: [...ARTBOARD_CHOICES, "--yes"],
     });
   });
 
@@ -192,7 +203,7 @@ describe("koopla init: first runs", () => {
     await state("manifest-mismatch", {
       app: () => copyApp(template),
       answers: FIRST_RUN_ANSWERS,
-      json: ["--yes"],
+      json: [...ARTBOARD_CHOICES, "--yes"],
     });
   });
 
@@ -221,6 +232,58 @@ describe("koopla init: first runs", () => {
   });
 });
 
+describe("koopla init --yes on a first run: only what the SDK declares (ADR-0014 §5)", () => {
+  it("first-run-yes-express: adds no route, and lists each one", async () => {
+    await state("first-run-yes-express", {
+      app: () => copyApp("express-orders"),
+      argv: ["--yes"],
+    });
+    const app = copyApp("express-orders");
+    expect(await runInit(app, ["--yes", "--no-install"])).toBe(0);
+    const written = manifestOf(app);
+    expect(Object.keys(written.actions)).toEqual([]);
+    expect(Object.keys(written.events)).toEqual([]);
+  });
+
+  it("first-run-yes-sdk: adds what the SDK declares, and lists the route", async () => {
+    await state("first-run-yes-sdk", {
+      app: () => copyApp("express-billing"),
+      argv: ["--yes"],
+    });
+    const app = copyApp("express-billing");
+    expect(await runInit(app, ["--yes", "--no-install"])).toBe(0);
+    const written = manifestOf(app);
+    expect(Object.keys(written.actions)).toEqual(["create_invoice"]);
+    expect(Object.keys(written.events)).toEqual(["invoice.paid"]);
+  });
+
+  it("lists the route it leaves out, as the question shows it", async () => {
+    const { exit, host } = await capture(["init", "--yes"], "no-color", {
+      commands: [init],
+      env: npx,
+      cwd: () => copyApp("express-billing"),
+    });
+    expect(exit).toBe(0);
+    expect(host.text("stderr")).toMatch(/\[ \] create_pay +POST +\/pay/u);
+    expect(host.text("stderr")).toMatch(/\[x\] create_invoice +app\.action/u);
+  });
+
+  it("an interactive first run still chooses the route by default", async () => {
+    const app = copyApp("express-billing");
+    const { exit } = await capture(["init", "--no-install"], "no-color", {
+      commands: [init],
+      env: npx,
+      cwd: () => app,
+      answers: FIRST_RUN_ANSWERS,
+    });
+    expect(exit).toBe(0);
+    expect(Object.keys(manifestOf(app).actions)).toEqual([
+      "create_invoice",
+      "create_pay",
+    ]);
+  });
+});
+
 describe("koopla init: later runs", () => {
   let all: string;
   let changed: string;
@@ -229,6 +292,8 @@ describe("koopla init: later runs", () => {
     all = await initialised("next-shop", [
       "--actions",
       "refund_order,get_order,list_products,create_discount",
+      "--events",
+      "order.paid,refund.created",
     ]);
     changed = await initialised("next-shop");
     // A person fills the gap and refines a type in koopla.json…
@@ -529,9 +594,13 @@ describe("koopla init: Found counts the choices (spec cli-init §1)", () => {
 
 describe("koopla init: what it writes", () => {
   it("writes a koopla.json that passes the spec's checker", async () => {
-    for (const fixture of ["next-shop", "express-orders"]) {
+    const choices: Record<string, readonly string[]> = {
+      "next-shop": ARTBOARD_CHOICES,
+      "express-orders": ["--actions", "create_order,get_order"],
+    };
+    for (const [fixture, argv] of Object.entries(choices)) {
       const app = copyApp(fixture);
-      expect(await runInit(app, ["--yes", "--no-install"])).toBe(0);
+      expect(await runInit(app, [...argv, "--yes", "--no-install"])).toBe(0);
       const text = read(app, "koopla.json");
       expect(checkDocument(JSON.parse(text))).toEqual([]);
       await expect(text).toMatchFileSnapshot(
@@ -656,7 +725,7 @@ describe("koopla init: errors", () => {
     await state("install-failed", {
       app: () => copyApp("next-shop"),
       answers: FIRST_RUN_ANSWERS,
-      json: ["--yes"],
+      json: [...ARTBOARD_CHOICES, "--yes"],
       exec: () => ({
         exitCode: 1,
         output: [

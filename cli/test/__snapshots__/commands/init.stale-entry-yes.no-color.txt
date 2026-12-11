@@ -16,6 +16,11 @@ warn  koopla.json keeps refund_order, and init can't find its code
 
 Docs koopla.dev/docs/cli/init, add --json for machine-readable output
 --- stderr
-ask   Which of these should other apps be able to call? 3 of 4 selected ok
+Which of these should other apps be able to call?
+      [x] get_order          GET /api/orders/[id]
+      [ ] list_products      GET /api/products
+      [x] create_discount    server action, lib/discounts.ts
+      [x] refund_order       only in koopla.json
+ask   3 of 4 selected ok
 
 [exit 0]

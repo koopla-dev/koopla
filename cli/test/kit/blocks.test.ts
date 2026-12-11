@@ -610,8 +610,32 @@ describe("prompts", () => {
     ]);
   });
 
-  it("choose with --yes takes the defaults", async () => {
+  it("choose with --yes takes the defaults, and lists them when one is left out", async () => {
     await show("choose-yes", actions, {}, ["--yes"]);
+  });
+
+  it("choose with --yes and every default chosen prints the answered line only", async () => {
+    await show(
+      "choose-yes-all",
+      (ui: Ui) =>
+        ui
+          .choose({
+            message: "Which of these should other apps be able to call?",
+            flag: "actions",
+            choices: [
+              { value: "get_order", label: "get_order", chosen: true },
+              { value: "refund_order", label: "refund_order", chosen: true },
+            ],
+          })
+          .then((picked) => {
+            ui.line("done", [
+              "Picked ",
+              t.subject(count(picked.length, "action")),
+            ]);
+          }),
+      {},
+      ["--yes"],
+    );
   });
 
   it("choose with no terminal names the defaults as the flag's value", async () => {

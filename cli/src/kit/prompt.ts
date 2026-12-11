@@ -183,48 +183,15 @@ export function readChoices<T>(
   let cursor = 0;
   let top = 0;
   let drawn = 0;
-  const dim: Color | null = look.color ? "bright-black" : null;
-  const column =
-    Math.max(...choices.map((c) => widthOf(piecesOf(c.label, look)))) + 4;
 
   const draw = (active: boolean): void => {
     if (cursor < top) top = cursor;
     if (cursor >= top + CHOOSE_ROWS) top = cursor - CHOOSE_ROWS + 1;
-    const shown = choices.slice(top, top + CHOOSE_ROWS);
-    const hidden = hiddenLine(top, choices.length - top - shown.length, look);
     const lines = [
-      paintPieces(
-        piecesOf(message, look, look.color ? "bold-white" : null),
-        look,
-      ),
-      ...shown.map((choice, offset) => {
-        const i = top + offset;
-        const on = selected[i] === true;
-        const pointer =
-          active && i === cursor
-            ? leadPiece("answer", look)
-            : [piece(look.glyphs ? "  " : "      ")];
-        const mark = markPiece(on ? marks.selected : marks.unselected, look);
-        const row = [
-          mark,
-          piece(" "),
-          ...padTo(piecesOf(choice.label, look), column),
-          ...(choice.detail === undefined
-            ? []
-            : piecesOf(choice.detail, look, dim)),
-        ];
-        // An unselected row is dim as a whole, as on the init artboard.
-        const styled = on ? row : row.map((p) => ({ ...p, color: dim }));
-        return paintPieces([...pointer, ...styled], look);
+      ...choiceLines(message, choices, selected, look, {
+        top,
+        ...(active ? { cursor } : {}),
       }),
-      ...(hidden === undefined
-        ? []
-        : [
-            paintPieces(
-              [piece(look.glyphs ? "  " : "      "), piece(hidden, dim)],
-              look,
-            ),
-          ]),
       paintPieces(
         [
           piece(look.glyphs ? "  " : "      "),
@@ -232,7 +199,7 @@ export function readChoices<T>(
             ["space to toggle", "a for all", "enter to confirm"].join(
               look.glyphs ? " · " : ", ",
             ),
-            dim,
+            look.color ? "bright-black" : null,
           ),
         ],
         look,
@@ -295,6 +262,64 @@ export function readChoices<T>(
     stdin.on("keypress", onKey);
     draw(true);
   });
+}
+
+/**
+ * A choose list as it stands: the question, then up to CHOOSE_ROWS rows from
+ * top, each marked selected or not, and a dim line saying what's hidden. The
+ * row at cursor, when given, carries the pointer. readChoices draws it while
+ * keys are read, and --yes prints it once, so both show the same rows.
+ */
+export function choiceLines<T>(
+  message: Text,
+  choices: readonly Choice<T>[],
+  selected: readonly boolean[],
+  look: Look,
+  at: { readonly top: number; readonly cursor?: number } = { top: 0 },
+): string[] {
+  const dim: Color | null = look.color ? "bright-black" : null;
+  const column =
+    Math.max(...choices.map((c) => widthOf(piecesOf(c.label, look)))) + 4;
+  const shown = choices.slice(at.top, at.top + CHOOSE_ROWS);
+  const hidden = hiddenLine(
+    at.top,
+    choices.length - at.top - shown.length,
+    look,
+  );
+  return [
+    paintPieces(
+      piecesOf(message, look, look.color ? "bold-white" : null),
+      look,
+    ),
+    ...shown.map((choice, offset) => {
+      const i = at.top + offset;
+      const on = selected[i] === true;
+      const pointer =
+        i === at.cursor
+          ? leadPiece("answer", look)
+          : [piece(look.glyphs ? "  " : "      ")];
+      const mark = markPiece(on ? marks.selected : marks.unselected, look);
+      const row = [
+        mark,
+        piece(" "),
+        ...padTo(piecesOf(choice.label, look), column),
+        ...(choice.detail === undefined
+          ? []
+          : piecesOf(choice.detail, look, dim)),
+      ];
+      // An unselected row is dim as a whole, as on the init artboard.
+      const styled = on ? row : row.map((p) => ({ ...p, color: dim }));
+      return paintPieces([...pointer, ...styled], look);
+    }),
+    ...(hidden === undefined
+      ? []
+      : [
+          paintPieces(
+            [piece(look.glyphs ? "  " : "      "), piece(hidden, dim)],
+            look,
+          ),
+        ]),
+  ];
 }
 
 /** "↑ 3 more · ↓ 43 more", or undefined when nothing is hidden. */

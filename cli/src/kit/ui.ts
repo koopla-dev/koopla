@@ -42,6 +42,7 @@ import {
 import type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";
 import {
   answerLines,
+  choiceLines,
   promptPieces,
   promptRows,
   readChoices,
@@ -666,7 +667,18 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
         }
         const defaults = prompt.choices.map((choice) => choice.chosen);
         if (options.yes) {
-          answered(prompt.message, undefined, summary(defaults));
+          // What --yes leaves out is listed as the question shows it, so
+          // nothing is skipped without a word (ADR-0014 §5).
+          const look = err.look;
+          if (look !== null && defaults.some((chosen) => !chosen))
+            err.print([
+              ...choiceLines(prompt.message, prompt.choices, defaults, look),
+              paintPieces(
+                promptPieces(summary(defaults), undefined, look),
+                look,
+              ),
+            ]);
+          else answered(prompt.message, undefined, summary(defaults));
           return pick(defaults);
         }
         if (!modes.interactive)

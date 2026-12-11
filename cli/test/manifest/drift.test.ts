@@ -24,10 +24,20 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const ORDERS = "src/orders.ts";
 
-/** express-orders after a first koopla init --yes. */
+/**
+ * express-orders after a first koopla init that takes the question's
+ * defaults. --yes alone would add no route (ADR-0014 §5), so they're named.
+ */
 async function initialised(): Promise<string> {
   const app = copyApp("express-orders");
-  expect(await runInit(app, ["--yes", "--no-install"])).toBe(0);
+  expect(
+    await runInit(app, [
+      "--actions",
+      "create_order,get_order",
+      "--yes",
+      "--no-install",
+    ]),
+  ).toBe(0);
   return app;
 }
 
@@ -177,7 +187,14 @@ describe("driftOf: what isn't drift", () => {
     const app = copyApp("express-orders");
     edit(app, ORDERS, "  note?: string;", "  note?: any;");
     const { host } = await capture(
-      ["init", "--yes", "--no-install", "--json"],
+      [
+        "init",
+        "--actions",
+        "create_order,get_order",
+        "--yes",
+        "--no-install",
+        "--json",
+      ],
       "json",
       { commands: [init], cwd: () => app },
     );

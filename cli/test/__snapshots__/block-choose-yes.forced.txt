@@ -3,6 +3,11 @@
 {g}✓{/} Publishing {w}refund_order, get_order, create_discount{/}
 --- stderr
 
-{g}›{/} Which of these should other apps be able to call? 3 of 4 selected {g}✓{/}
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} refund_order       {d}POST /api/orders/[id]/refund{/}
+  {g}◉{/} get_order          {d}GET  /api/orders/[id]{/}
+  {d}◯ list_products      GET  /api/products{/}
+  {g}◉{/} create_discount    {d}server action · lib/discounts.ts{/}
+{g}›{/} 3 of 4 selected {g}✓{/}
 
 [exit 0]
