@@ -24,7 +24,7 @@ Start a hub you built yourself:
 $ koopla daemon start --bin ./bin/koopla-hub
 ```
 
-Keep the hub's files somewhere else. `KOOPLA_HOME` must be a full path, and every `koopla daemon` command must see the same one:
+Keep the hub's files somewhere else. `KOOPLA_HOME` must be a full path, and `start`, `stop` and `status` must all see the same one:
 
 ```console
 $ KOOPLA_HOME=/srv/koopla koopla daemon start

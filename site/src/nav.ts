@@ -39,6 +39,7 @@ export const nav: readonly NavGroup[] = [
   {
     title: "RUNNING KOOPLA",
     entries: [
+      { page: "local-daemon" },
       { page: "self-hosting" },
       { page: "security" },
       { page: "upgrading" },

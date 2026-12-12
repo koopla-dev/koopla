@@ -14,7 +14,7 @@ export class PlatformUnsupportedError extends CliError {
   constructor(platform: string) {
     super({
       title: ["The local hub doesn't run on ", t.subject(platform), " yet"],
-      why: "koopla daemon starts it at login on macOS, Linux and Windows.",
+      why: "It starts at login only on macOS, Linux and Windows.",
       tries: [
         {
           label: "run a hub yourself",
