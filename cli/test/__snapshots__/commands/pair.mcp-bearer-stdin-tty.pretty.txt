@@ -1,0 +1,14 @@
+
+  {r}✕{/} {w}--bearer-stdin{/} {w}has nothing piped to it{/}
+    {d}It reads the token from a pipe, so the token isn't typed where it shows.{/}
+    {d}Nothing was sent.{/}
+
+    {w}Try{/}
+    {d}·{/} pipe it in:
+      {g}printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.interna{/}
+{g}l/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin{/}
+    {d}·{/} or leave out --bearer-stdin, and pair asks when the server needs a token
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

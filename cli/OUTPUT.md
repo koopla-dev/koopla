@@ -260,7 +260,7 @@ Every other runtime failure (a file can't be written, the hub refused the token)
 - Layout: `› Question (hint)`. Green `›`, question in default fg, hint in bright black (`(Y/n)`, `(found one running on localhost:7400)`). After the answer, the line is rewritten in place with the answer after the hint: yes/no in green, URLs and paths in blue, codes and identifiers in bold. Multi-select ends as `› 3 of 4 selected ✓`. Under `--yes`, a multi-select that leaves an item unchosen prints its list once, without the key line, before that summary, so nothing is left out unseen.
 - Confirm prompts: the capital letter is the default (`Y/n`, `y/N`). Anything that changes a hub defaults to No (`Apply to hub.local? (y/N)`).
 - Keys: Enter accepts (the default if nothing was typed). Multi-select uses ↑/↓ (and j/k), space to toggle, `a` for all, and Enter, with the hint line `space to toggle · a for all · enter to confirm` in bright black. Ctrl-C cancels (§6). No prompt has a time limit.
-- Text input echoes as typed. Secret input such as a token would echo nothing, but there is none in P1.
+- Text input echoes as typed. Secret input (`ui.secret`, such as `pair --mcp`'s "Bearer token") echoes nothing as it's typed or pasted, not even its length, and has no default. Its answered line ends with `entered` in bright black, never the value, and an empty answer leaves it bare. It is asked only where `ui.unaskable()` says it can be: no flag answers it as a value, since arguments show up in `ps`, shell history and CI logs, so the command takes the secret from a pipe instead (`--bearer-stdin`, read with `ctx.readStdin`) or words what to do (ADR-0030 §8).
 
 ## 8. Long and odd data
 

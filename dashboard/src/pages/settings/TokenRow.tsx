@@ -10,6 +10,8 @@ interface TokenRowProps {
   mcp: boolean;
   /** Revoked on this visit: struck through, subtle, with no button. */
   revoked: boolean;
+  /** A credential line follows: less padding below, so they read as one. */
+  joined: boolean;
   now: number;
   expanded: boolean;
   onToggleScopes: () => void;
@@ -25,6 +27,7 @@ export function TokenRowView({
   token,
   mcp,
   revoked,
+  joined,
   now,
   expanded,
   onToggleScopes,
@@ -36,7 +39,9 @@ export function TokenRowView({
   const prefix = `${token.prefix}…`;
 
   return (
-    <tr className="grid grid-cols-tokens items-center gap-12 border-t border-border-divider px-20 py-11">
+    <tr
+      className={`grid grid-cols-tokens items-center gap-12 border-t border-border-divider px-20 pt-11 ${joined ? "pb-6" : "pb-11"}`}
+    >
       <td className="flex min-w-0 flex-col gap-2">
         <span
           title={mcp ? `${token.app} (MCP)` : token.app}

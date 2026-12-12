@@ -31,6 +31,7 @@
   --size-copy: 24px; /* Copy code and Copy command (spec §2) */
   --min-width-token-table: 640px; /* the table scrolls below it */
   --width-ci-app: 280px; /* BORG-482 spec §2.1: the CI token panel's app select */
+  --width-bearer-field: 360px; /* credential spec §3.1: the bearer token's input at wide */
 
   /* Overview and Apps (BORG-404 spec). */
   --width-app-list: 280px; /* AppsTable.dc.html left column; spec §3 */
@@ -131,7 +132,7 @@
   --animate-step: rise 0.35s var(--ease-out) both; /* Events.dc.html timeline steps; spec §5 */
   --animate-entry: rise 0.35s var(--ease-out) both; /* Audit.dc.html entries; audit spec §2 */
   --animate-details: rise var(--duration-250) var(--ease-out) both; /* Audit.dc.html Details; audit spec §2 */
-  --animate-ci-panel: rise var(--duration-250) var(--ease-out) both; /* BORG-482 spec §2: the CI token panel opens */
+  --animate-token-panel: rise var(--duration-250) var(--ease-out) both; /* BORG-482 spec §2, credential spec §3: the CI token and bearer token panels open */
 
   /* The Audit log (Audit.dc.html; BORG-411 audit spec). */
   --grid-template-columns-audit: minmax(0, 1fr) 300px; /* Audit.dc.html .cols; spec §1 */
@@ -334,6 +335,15 @@
   container-type: inline-size;
 }
 @custom-variant tokens-narrow (@container (width < 480px));
+
+/* The bearer token's line and panel stay in view while the table scrolls
+ * sideways below 640px: pinned to the region's left edge, as wide as the
+ * card (credential spec §1). */
+@utility tokens-span {
+  position: sticky;
+  left: 0;
+  max-width: 100cqw;
+}
 
 @utility grid-cols-settings {
   grid-template-columns: var(--width-settings-nav) minmax(0, 1fr);

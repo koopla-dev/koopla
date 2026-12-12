@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
@@ -18,15 +19,20 @@ import (
 // once they are used up; and with a *domain.ForbiddenError when the code
 // doesn't grant actions:serve. An app the hub's MCP config declares fails
 // with a *domain.AppManagedError. Then it lists the server's tools, outside
-// any transaction: a *domain.MCPUnreachableError when it can't, which
-// neither spends the code nor an attempt.
+// any transaction, presenting server.Bearer when it is set (ADR-0030 §7): a
+// *domain.MCPUnreachableError when it can't, which neither spends the code
+// nor an attempt, so a client may send the same code again with a token.
 //
 // In one Update it checks the code again, publishes the tools as Sync
 // does, with the new token's app as the actor, creates the app's token with
-// exactly actions:serve, spends the code and writes app.paired. The token's
-// secret is drawn and hashed as every token's, and never returned: nothing
-// presents it. Pairing an app again makes a new token, and moves the app to
-// the new url when it changed. Paired has no Secret and has the sync in MCP.
+// exactly actions:serve, seals server.Bearer for it, spends the code and
+// writes app.paired, then token.credential_set when it stored a bearer. The
+// token's secret is drawn and hashed as every token's, and never returned:
+// nothing presents it. Pairing an app again makes a new token, moves the app
+// to the new url when it changed, and supersedes the app's other app
+// tokens: each is revoked with its server credential and a token.revoked
+// entry by the pairing's actor (ADR-0030 §5). CI tokens stay. Paired has no
+// Secret and has the sync in MCP.
 func (m *MCP) Pair(ctx context.Context, code string, server domain.MCPPairing) (Paired, error) {
 	a := m.access
 	if retryAfter, ok := a.attempts.take(a.now()); !ok {
@@ -61,7 +67,8 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 	if m.servers.Runs(server.App) {
 		return Paired{}, &domain.AppManagedError{App: server.App}
 	}
-	draft, err := m.draft(ctx, server.App, server.URL)
+	to := domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportMCP, URL: server.URL}, Bearer: server.Bearer}
+	draft, err := m.draft(ctx, server.App, to)
 	if err != nil {
 		return Paired{}, err
 	}
@@ -74,6 +81,10 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 	now := token.CreatedAt
 	token.App, token.Scopes = server.App, []domain.Scope{domain.ScopeActionsServe}
 	principal := token.Principal()
+	sealed, err := sealFor(a.key, a.read, token.ID, server.URL, server.Bearer, now)
+	if err != nil {
+		return Paired{}, err
+	}
 	ids, err := newAuditIDs(now, a.read)
 	if err != nil {
 		return Paired{}, err
@@ -92,8 +103,16 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 		if step, err = publishMCP(ctx, tx, a.holds, draft, now, &principal, ids); err != nil {
 			return err
 		}
+		if err := supersede(ctx, tx, server.App, principal, ids, now); err != nil {
+			return err
+		}
 		if err := tx.PutToken(ctx, token); err != nil {
 			return err
+		}
+		if sealed != nil {
+			if err := tx.PutServerCredential(ctx, *sealed); err != nil {
+				return err
+			}
 		}
 		c.UsedAt, c.Token = now, token.ID
 		if err := tx.PutPairingCode(ctx, c); err != nil {
@@ -106,7 +125,19 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 		if err := appendAudit(ctx, tx, entry); err != nil {
 			return err
 		}
-		out = Paired{Token: token, Published: step.out, Rules: step.rules, MCP: &step.sync}
+		listed := ListedToken{Token: token}
+		if sealed != nil {
+			set, err := domain.NewCredentialSetAuditEntry(ids.next(), principal, token, *sealed)
+			if err != nil {
+				return err
+			}
+			if err := appendAudit(ctx, tx, set); err != nil {
+				return err
+			}
+			status := sealed.Status(a.key.ID(), draft.Manifest.Transport)
+			listed.Credential = &status
+		}
+		out = Paired{Token: listed, Published: step.out, Rules: step.rules, MCP: &step.sync}
 		return nil
 	})
 	if err != nil {
@@ -117,4 +148,23 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 	a.feed.Publish(TopicPairingCodes)
 	a.feed.Publish(TopicAudit)
 	return out, nil
+}
+
+// supersede revokes app's active app tokens, with their server credentials,
+// before a pairing gives it a new one, each with a token.revoked entry by
+// who (ADR-0030 §5). CI tokens stay.
+func supersede(ctx context.Context, tx Tx, app domain.AppID, who domain.Principal, ids *auditIDs, now time.Time) error {
+	tokens, err := tx.AppTokens(ctx, app)
+	if err != nil {
+		return err
+	}
+	for _, t := range tokens {
+		if t.Kind != domain.TokenApp || !t.Active(now) {
+			continue
+		}
+		if err := revokeWithCredential(ctx, tx, t, who, ids.next(), now); err != nil {
+			return err
+		}
+	}
+	return nil
 }

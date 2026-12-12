@@ -1,13 +1,16 @@
 // pair's own errors (ADR-0016 §8), one class per code, with the copy of spec
 // cli-pair §3 and §6. Each builds its copy from facts.
 import type { CheckProblem, PausedRule } from "@koopla/spec/types";
+import { PIPED_TOKEN } from "../../hub/index.js";
 import {
   BadArgumentError,
   CliError,
   count,
+  shellQuote,
   t,
   type JsonObject,
   type ListGroup,
+  type Span,
   type Text,
   type Try,
 } from "../../kit/index.js";
@@ -17,6 +20,7 @@ import {
   type Unreadable,
 } from "../../manifest/index.js";
 import { findingField, findingReason, findingUse } from "./copy.js";
+import type { BearerProblem } from "./bearer.js";
 import type { ServerProblem } from "./server.js";
 
 export class ManifestMissingError extends CliError {
@@ -301,4 +305,92 @@ export function appWithoutServer(): BadArgumentError {
     "pair",
     "Use it with --mcp <url>. This app's id comes from its koopla.json.",
   );
+}
+
+/** --bearer-stdin without --mcp: an app's own pairing sends no token (§9.7.3). */
+export function bearerWithoutServer(): BadArgumentError {
+  return new BadArgumentError(
+    "--bearer-stdin",
+    "only goes with --mcp",
+    "pair",
+    "It reads an MCP server's bearer token. An app's own pairing sends none.",
+  );
+}
+
+/** What went wrong reading --bearer-stdin: nothing piped, or not a token. */
+export type PipedProblem = "tty" | BearerProblem;
+
+const PIPED: Record<
+  PipedProblem,
+  { readonly title: string; readonly why: string }
+> = {
+  tty: {
+    title: "has nothing piped to it",
+    why: "It reads the token from a pipe, so the token isn't typed where it shows. Nothing was sent.",
+  },
+  empty: { title: "read an empty token", why: "Nothing was sent." },
+  prefixed: {
+    title: 'read "Bearer " in front of the token',
+    why: "Pipe the token alone. Nothing was sent.",
+  },
+  invalid: {
+    title: "read something that isn't a bearer token",
+    why: "A bearer token is 1 to 4,096 visible ASCII characters with no spaces. Nothing was sent.",
+  },
+  too_long: {
+    title: "read something that isn't a bearer token",
+    why: "A bearer token is 1 to 4,096 visible ASCII characters with no spaces. Nothing was sent.",
+  },
+};
+
+/** The run's own --mcp, --app and --code, with placeholders for the rest. */
+export interface PipedFacts {
+  readonly server: string;
+  readonly app: string | undefined;
+  readonly code: string | undefined;
+}
+
+/**
+ * --bearer-stdin that read no token the hub would take (spec cli-pair
+ * §9.7.3). Local, before anything is sent, and never prints what it read.
+ */
+export class BearerStdinError extends CliError {
+  readonly code = "E-BAD-ARGUMENT";
+  constructor(facts: PipedFacts, problem: PipedProblem) {
+    const { title, why } = PIPED[problem];
+    super({
+      title: [t.subject("--bearer-stdin"), " ", title],
+      why,
+      tries: [
+        { label: "pipe it in", command: pipedPair(facts) },
+        ...(problem === "tty"
+          ? [
+              {
+                label:
+                  "or leave out --bearer-stdin, and pair asks when the server needs a token",
+              },
+            ]
+          : []),
+      ],
+      details: { argument: "--bearer-stdin", problem },
+    });
+  }
+}
+
+/**
+ * printf %s "$MCP_TOKEN" | koopla pair --mcp <url> --app <id> --code <code>
+ * --bearer-stdin, with the run's own values where it has them.
+ */
+function pipedPair(facts: PipedFacts): Span {
+  const words = [
+    "pair",
+    "--mcp",
+    shellQuote(facts.server),
+    "--app",
+    facts.app === undefined ? "<id>" : shellQuote(facts.app),
+    "--code",
+    facts.code === undefined ? "<code>" : shellQuote(facts.code),
+    "--bearer-stdin",
+  ];
+  return { role: "koopla", text: words.join(" "), pipe: PIPED_TOKEN };
 }

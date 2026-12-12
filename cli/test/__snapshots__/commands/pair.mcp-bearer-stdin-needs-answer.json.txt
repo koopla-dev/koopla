@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-NEEDS-ANSWER",
+    "message": "Can't ask: Pairing code",
+    "why": "There's no terminal to ask in.",
+    "try": [
+      {
+        "label": "answer it with",
+        "command": "--code <value>"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/needs-answer",
+    "flag": "--code"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

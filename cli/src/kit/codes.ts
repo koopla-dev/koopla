@@ -110,6 +110,11 @@ export const errorCodes = {
     summary:
       "The hub couldn't list the tools of the MCP server at the address given.",
   },
+  "E-MCP-AUTHORIZATION": {
+    exit: ExitCode.Failed,
+    summary:
+      "The MCP server needs a bearer token, or refused the one given, and pair couldn't ask for one.",
+  },
   "E-APP-MANAGED": {
     exit: ExitCode.Failed,
     summary:
@@ -218,7 +223,8 @@ export const warningCodes = {
     summary: "AGENTS.md's koopla markers don't pair up, so it was left alone.",
   },
   "W-PLAIN-HTTP": {
-    summary: "A token crosses plain HTTP to a hub that isn't on this machine.",
+    summary:
+      "A token crosses plain HTTP to or from a hub that isn't on this machine.",
   },
   "W-ENV-SHADOWED": {
     summary:

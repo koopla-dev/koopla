@@ -16,6 +16,7 @@ import type {
   ManifestDetail,
   ManifestList,
   ManifestSummary,
+  McpSync,
   PairingCode,
   Replay,
   ReplayPlan,
@@ -31,6 +32,7 @@ import type {
   RuleSet,
   RuleState,
   RuleStates,
+  ServerCredentialRequest,
   Token,
   TokenList,
   TokenRequest,
@@ -157,6 +159,21 @@ export function createCIToken(app: string): Promise<CreatedToken> {
     kind: "ci",
     app,
   } satisfies TokenRequest);
+}
+
+/**
+ * Sets or replaces the bearer token the hub presents to the MCP server an
+ * app token serves (ADR-0030 §7). The hub lists the server's tools with it
+ * first and stores it only when that works, so this waits up to 10 s.
+ */
+export function setServerCredential(
+  id: string,
+  bearer: string,
+): Promise<McpSync> {
+  return putJSON<McpSync>(
+    `/api/v1/tokens/${encodeURIComponent(id)}/server-credential`,
+    { bearer } satisfies ServerCredentialRequest,
+  );
 }
 
 /** Revokes an app or CI token, for good (ADR-0007 §7). */

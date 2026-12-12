@@ -30,12 +30,16 @@ const maxMessage = 1024
 // The tool is the one the adapter's latest list gives the action. An action
 // the list lacks is answered -32601 without sending anything, and reported
 // to OnChange, since the list moved.
-func (a *Adapter) Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error) {
-	if to.Kind != domain.TransportMCP {
-		return domain.Answer{}, fmt.Errorf("mcp: the transport %q is not mcp", to.Kind)
+//
+// A paired server's call presents to's bearer token. One the server refuses
+// with 401 or 403 is unreachable with that status, so ADR-0013 holds the
+// call until a list succeeds again (ADR-0030 §6).
+func (a *Adapter) Send(ctx context.Context, to domain.Endpoint, req domain.CallRequest) (domain.Answer, error) {
+	if to.Transport.Kind != domain.TransportMCP {
+		return domain.Answer{}, fmt.Errorf("mcp: the transport %q is not mcp", to.Transport.Kind)
 	}
 	var stdio *stdioServer
-	if to.Stdio() {
+	if to.Transport.Stdio() {
 		s, ok := a.servers[req.App]
 		if !ok {
 			return domain.Answer{}, notServing(req.App)
@@ -43,11 +47,11 @@ func (a *Adapter) Send(ctx context.Context, to domain.Transport, req domain.Call
 		stdio = s
 	}
 
-	session, err := a.callSession(ctx, req.App, to.URL, stdio)
+	session, err := a.callSession(ctx, req.App, to, stdio)
 	if err != nil {
 		return domain.Answer{}, err
 	}
-	tool, structured, ok, err := a.tool(ctx, req.App, to.URL, req.Action)
+	tool, structured, ok, err := a.tool(ctx, req.App, to, req.Action)
 	if err != nil {
 		return domain.Answer{}, err
 	}
@@ -77,23 +81,23 @@ func (a *Adapter) Send(ctx context.Context, to domain.Transport, req domain.Call
 // callSession returns the session a call goes through. Nothing of the call
 // is sent before it, so each way it fails is unreachable, a refused URL, or
 // ctx's error.
-func (a *Adapter) callSession(ctx context.Context, app domain.AppID, url string, stdio *stdioServer) (*sdk.ClientSession, error) {
+func (a *Adapter) callSession(ctx context.Context, app domain.AppID, to domain.Endpoint, stdio *stdioServer) (*sdk.ClientSession, error) {
 	if stdio != nil {
 		if session := stdio.current(); session != nil {
 			return session, nil
 		}
 		return nil, &domain.UnreachableError{Err: &domain.MCPUnreachableError{Reason: domain.MCPNotRunning}}
 	}
-	session, err := a.remoteSession(ctx, app, url)
+	session, err := a.remoteSession(ctx, app, to)
 	return session, notSent(ctx, err)
 }
 
 // tool returns the tool action calls, from the adapter's latest list of the
 // app's tools, listing them first when it has none, as after a restart.
-func (a *Adapter) tool(ctx context.Context, app domain.AppID, url, action string) (tool string, structured, ok bool, err error) {
+func (a *Adapter) tool(ctx context.Context, app domain.AppID, to domain.Endpoint, action string) (tool string, structured, ok bool, err error) {
 	l, listed := a.latest(app)
 	if !listed {
-		if _, err := a.ListTools(ctx, app, url); err != nil {
+		if _, err := a.ListTools(ctx, app, to); err != nil {
 			return "", false, false, notSent(ctx, err)
 		}
 		l, _ = a.latest(app)

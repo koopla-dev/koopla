@@ -12,7 +12,8 @@ Content-Type: application/json
         "contracts:check"
       ],
       "createdAt": "2026-12-06T15:24:15.091Z",
-      "lastUsedAt": null
+      "lastUsedAt": null,
+      "serverCredential": null
     },
     {
       "id": "tok_b0bd73e6922c0d24",
@@ -25,7 +26,8 @@ Content-Type: application/json
         "events:publish"
       ],
       "createdAt": "2026-12-06T15:22:15.091Z",
-      "lastUsedAt": null
+      "lastUsedAt": null,
+      "serverCredential": null
     },
     {
       "id": "tok_aae89fc0f03e2959",
@@ -38,7 +40,8 @@ Content-Type: application/json
         "events:publish"
       ],
       "createdAt": "2026-12-06T15:21:15.091Z",
-      "lastUsedAt": "2026-12-06T15:23:15.091Z"
+      "lastUsedAt": "2026-12-06T15:23:15.091Z",
+      "serverCredential": null
     }
   ]
 }

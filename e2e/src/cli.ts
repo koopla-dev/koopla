@@ -14,16 +14,25 @@ export interface CliRun {
   readonly stderr: string;
 }
 
-/** Runs `koopla <args> --json` in a folder and returns its result. */
+/**
+ * Runs `koopla <args> --json` in a folder and returns its result. input, when
+ * given, is piped to its stdin, as `printf %s "$TOKEN" | koopla …` does.
+ */
 export async function koopla(
   args: readonly string[],
-  options: { cwd: string; env?: Readonly<Record<string, string>> },
+  options: {
+    cwd: string;
+    env?: Readonly<Record<string, string>>;
+    input?: string;
+  },
 ): Promise<CliRun> {
   const proc = spawn(process.execPath, [kooplaBin, ...args, "--json"], {
     cwd: options.cwd,
     env: childEnv(options.env),
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["pipe", "pipe", "pipe"],
   });
+  // An empty stdin ends at once, as "ignore" would.
+  proc.stdin.end(options.input ?? "");
   let stdout = "";
   let stderr = "";
   proc.stdout.setEncoding("utf8").on("data", (chunk: string) => {

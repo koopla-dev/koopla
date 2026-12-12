@@ -42,6 +42,7 @@ On Windows, download the zip for your architecture from the [releases page](http
 | `--name`                 | `KOOPLA_HUB_NAME`, then the machine's name | The hub's name, as the dashboard and the CLI show it. The image sets `KOOPLA_HUB_NAME=koopla-hub`                |
 | `--allow-http-apps`      | off                                        | Call apps and the audit webhook at `http://` addresses on any host. Without it, `http://` works only on loopback |
 | `--mcp-config`           | none                                       | A JSON file of the stdio MCP servers the hub runs as apps ([MCP servers](/docs/mcp-servers/#stdio-servers))      |
+| `--sealing-key-file`     | the `--db` path plus `.key`                | The key that seals MCP servers' bearer tokens, created on the first start ([The sealing key](#the-sealing-key))  |
 | `--reset-operator-token` |                                            | Revoke the operator token and every dashboard session, print a new token and exit. Works while the hub runs      |
 | `--version`              |                                            | Print `koopla-hub <version>` and exit                                                                            |
 
@@ -76,7 +77,7 @@ Apps still reach the hub at `http://localhost:7400`, through the published port.
 
 ## Data
 
-Everything the hub keeps is in its database file: apps and every version of their manifests, the rule revisions, events and calls, tokens, the key it signs calls with, and the audit log. SQLite runs in WAL mode, so `koopla-hub.db-wal` and `koopla-hub.db-shm` sit beside the file while the hub runs.
+Everything the hub keeps is in its database file: apps and every version of their manifests, the rule revisions, events and calls, tokens, the key it signs calls with, the sealed bearer tokens of MCP servers, and the audit log. The one other file is the sealing key, `koopla-hub.db.key`. SQLite runs in WAL mode, so `koopla-hub.db-wal` and `koopla-hub.db-shm` sit beside the file while the hub runs.
 
 | Data                                        | Kept                                                    |
 | ------------------------------------------- | ------------------------------------------------------- |
@@ -92,6 +93,25 @@ Back up the database file. It holds the hub's secrets in hashed form and its sig
 - **Or stop the hub** and copy the database file, with its `-wal` and `-shm` files if they are there. For Docker, stop the container and copy the volume.
 
 To restore, stop the hub, put the backup in place of `koopla-hub.db`, and start it.
+
+Back up the sealing key too, and keep it apart from the database backups: a copy of the database alone opens no MCP server. A hub restored without its key keeps everything else, and Settings shows each MCP server's bearer token as unreadable until you set it again.
+
+## The sealing key
+
+The hub presents some MCP servers a bearer token ([MCP servers](/docs/mcp-servers/#servers-that-need-a-bearer-token)). It stores each one sealed with AES-256-GCM, under a key it keeps outside the database:
+
+- **On the first start** the hub creates `koopla-hub.db.key` beside the database, readable only by its user (mode `0600`), and logs its path once. In the image that is `/data/koopla-hub.db.key`, on the same volume.
+- **The file** holds `kpl_seal_` and 64 lowercase hex characters. A file that isn't a key stops the hub at start with exit code 2 and the file's path. The hub logs a warning when other users can read it.
+- **With another key**, tokens sealed under the old one stay stored but aren't sent, and the hub names their apps in one warning at start. Starting again with the right file brings them back.
+
+To keep the key out of the volume, make one and hand it to the hub as a Docker secret, or any read-only file:
+
+```console
+$ printf 'kpl_seal_%s\n' "$(openssl rand -hex 32)" > koopla-seal
+$ chmod 600 koopla-seal
+```
+
+Then mount it and point `--sealing-key-file` at it, such as `--sealing-key-file=/run/secrets/koopla-seal`. The file must be readable by the hub's user (65532 in the image).
 
 ## TLS and a reverse proxy
 

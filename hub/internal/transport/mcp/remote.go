@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"context"
+	"crypto/sha256"
+	"net/http"
 	"sync"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -11,10 +13,14 @@ import (
 
 // remote is one paired app's connection to its server over streamable HTTP:
 // one SDK session, made on first need and kept, and made again once it
-// fails (ADR-0025 §2).
+// fails (ADR-0025 §2), or once its url or bearer token changes (ADR-0030
+// §6).
 type remote struct {
-	mu      sync.Mutex
-	url     string
+	mu  sync.Mutex
+	url string
+	// bearer is the SHA-256 of the bearer token the session presents, so
+	// a new token connects anew without the adapter keeping the old one.
+	bearer  [sha256.Size]byte
 	session *sdk.ClientSession
 	// down is set when a request to the server didn't reach it. The next
 	// one that does reports the app to OnChange.
@@ -36,17 +42,19 @@ func (a *Adapter) remote(app domain.AppID) (*remote, error) {
 	return r, nil
 }
 
-// remoteSession returns app's session to the server at url, connecting
-// when there is none or the url changed. A connect that fails returns a
+// remoteSession returns app's session to the server at to's url,
+// presenting to's bearer token on every request, connecting when there is
+// none or the url or the token changed. A connect that fails returns a
 // *domain.MCPUnreachableError, or ctx's error once ctx has ended.
-func (a *Adapter) remoteSession(ctx context.Context, app domain.AppID, url string) (*sdk.ClientSession, error) {
+func (a *Adapter) remoteSession(ctx context.Context, app domain.AppID, to domain.Endpoint) (*sdk.ClientSession, error) {
 	r, err := a.remote(app)
 	if err != nil {
 		return nil, &domain.MCPUnreachableError{Reason: domain.MCPNoConnection, Err: err}
 	}
+	url, bearer := to.Transport.URL, sha256.Sum256([]byte(to.Bearer.Reveal()))
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.session != nil && r.url == url {
+	if r.session != nil && r.url == url && r.bearer == bearer {
 		return r.session, nil
 	}
 	if r.session != nil {
@@ -57,13 +65,13 @@ func (a *Adapter) remoteSession(ctx context.Context, app domain.AppID, url strin
 	connectCtx, cancel := context.WithTimeoutCause(ctx, listTimeout, errListTimeout)
 	defer cancel()
 	connectCtx, ex := withExchange(connectCtx)
-	transport := &sdk.StreamableClientTransport{Endpoint: url, HTTPClient: a.http}
+	transport := &sdk.StreamableClientTransport{Endpoint: url, HTTPClient: withBearer(a.http, to.Bearer)}
 	session, err := a.client(app).Connect(connectCtx, transport, nil)
 	if err != nil {
 		r.down = ctx.Err() == nil
-		return nil, listFailure(ctx, connectCtx, err, ex, false)
+		return nil, listFailure(ctx, connectCtx, err, ex, listOf(to))
 	}
-	r.url, r.session = url, session
+	r.url, r.bearer, r.session = url, bearer, session
 	if r.down {
 		r.down = false
 		a.changed(app)
@@ -116,4 +124,30 @@ func (a *Adapter) client(app domain.AppID) *sdk.Client {
 			a.listChanged(app)
 		},
 	})
+}
+
+// withBearer returns client, presenting bearer on every request it sends
+// when bearer is set: the initialize, each tools/list and tools/call, the
+// listen stream and the session's DELETE (ADR-0030 §6). Redirects stay
+// refused, so the header never reaches another origin.
+func withBearer(client *http.Client, bearer domain.Secret) *http.Client {
+	if bearer == "" {
+		return client
+	}
+	return &http.Client{
+		Transport:     bearerTransport{base: client.Transport, bearer: bearer},
+		CheckRedirect: client.CheckRedirect,
+	}
+}
+
+// bearerTransport sets Authorization: Bearer on each request.
+type bearerTransport struct {
+	base   http.RoundTripper
+	bearer domain.Secret
+}
+
+func (t bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("Authorization", "Bearer "+t.bearer.Reveal())
+	return t.base.RoundTrip(req)
 }

@@ -81,6 +81,11 @@ export class Child {
     });
   }
 
+  /** Everything it has printed so far, stdout and stderr, one line each. */
+  output(): string {
+    return this.lines.join("\n");
+  }
+
   /** The last lines of its output, each prefixed with its name. */
   tail(): string {
     const lines = this.lines.slice(-reportLines);

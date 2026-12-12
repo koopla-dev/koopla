@@ -5,16 +5,19 @@
     koopla pair [flags]
 
   {w}Options{/}
-        --hub <url>      {d}The hub's address, instead of looking for one{/}
-        --code <code>    {d}The pairing code from Settings › Pairing{/}
-        --mcp <url>      {d}Pair the MCP server at this address instead of this app{/}
-        --app <id>       {d}The MCP server's app id, with --mcp{/}
+        --hub <url>       {d}The hub's address, instead of looking for one{/}
+        --code <code>     {d}The pairing code from Settings › Pairing{/}
+        --mcp <url>       {d}Pair the MCP server at this address instead of this{/}
+                          {d}app{/}
+        --app <id>        {d}The MCP server's app id, with --mcp{/}
+        --bearer-stdin    {d}Read the MCP server's bearer token from stdin, with{/}
+                          {d}--mcp{/}
 
   {w}Global options{/}
-        --json           {d}Print one JSON object on stdout{/}
-        --no-color       {d}Print words instead of symbols and colour{/}
-    -y, --yes            {d}Answer yes, or the default, to every question{/}
-    -h, --help           {d}Show this help{/}
+        --json            {d}Print one JSON object on stdout{/}
+        --no-color        {d}Print words instead of symbols and colour{/}
+    -y, --yes             {d}Answer yes, or the default, to every question{/}
+    -h, --help            {d}Show this help{/}
 
   Docs {b}koopla.dev/docs/cli/pair{/}
 

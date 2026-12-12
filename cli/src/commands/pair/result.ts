@@ -1,5 +1,5 @@
 // pair's --json result (ADR-0016 §8, ADR-0025 §7), for both forms.
-import type { McpSync, Pairing } from "@koopla/spec/types";
+import type { McpSync, Pairing, ServerCredential } from "@koopla/spec/types";
 import type { JsonObject } from "../../kit/index.js";
 import type { Result } from "../../router/index.js";
 import { pausedJson } from "./errors.js";
@@ -53,6 +53,11 @@ export type PairResult = Result & {
       readonly at: string;
       readonly message: string;
     }[];
+    /**
+     * The credential the hub stored for the server with this pairing, as
+     * its token reports it: "bearer", or null for none. Never its value.
+     */
+    readonly credential: ServerCredential["kind"] | null;
   } | null;
   readonly dashboard: string;
 };
@@ -88,10 +93,14 @@ export function pairedResult(
   };
 }
 
-/** PairResult's mcp, from the sync the pairing ran. */
+/**
+ * PairResult's mcp, from the sync the pairing ran and the credential its
+ * token holds.
+ */
 export function mcpResult(
   url: string,
   sync: McpSync,
+  credential: ServerCredential | null,
 ): NonNullable<PairResult["mcp"]> {
   return {
     url,
@@ -108,5 +117,6 @@ export function mcpResult(
       at,
       message,
     })),
+    credential: credential?.kind ?? null,
   };
 }

@@ -11,7 +11,8 @@ Content-Type: application/json
       "actions:serve"
     ],
     "createdAt": "2026-12-06T15:21:15.091Z",
-    "lastUsedAt": null
+    "lastUsedAt": null,
+    "serverCredential": null
   },
   "manifest": {
     "app": "mailer",

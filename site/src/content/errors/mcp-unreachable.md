@@ -4,12 +4,13 @@ title: The hub can't reach the MCP server
 
 ## Why it happens
 
-The hub lists an MCP server's tools itself, from where it runs, not from your machine. The list failed, so nothing was published. The problem's `detail` says why:
+The hub lists an MCP server's tools itself, from where it runs, not from your machine. The list failed, so nothing was published. The problem's `reason` says why, and its `detail` says it in words:
 
 - the hub couldn't connect, or the connection broke before the server answered
 - the TLS handshake failed
 - the server took longer than the hub waits
-- the server answered with an HTTP status other than 2xx, or with 401 or 403 because it wants authorization
+- the server answered with an HTTP status other than 2xx
+- the server answered 401 or 403: it needs a bearer token (`authorization`), or refused the one the hub sent (`authorization_refused`)
 - the address answered, but not as an MCP server with tools
 - the hub doesn't connect to that address: plain `http://` to another host, without `--allow-http-apps`
 - a stdio server the hub runs isn't running, as between restarts
@@ -17,11 +18,11 @@ The hub lists an MCP server's tools itself, from where it runs, not from your ma
 
 ### In the CLI
 
-`koopla pair --mcp` fails with `E-MCP-UNREACHABLE` and the server's address. The pairing code isn't spent.
+`koopla pair --mcp` fails with `E-MCP-UNREACHABLE` and the server's address. The pairing code isn't spent. A server that needs a bearer token is [`E-MCP-AUTHORIZATION`](/docs/errors/mcp-authorization/) instead, or a question in a terminal.
 
 ### From the hub
 
-`POST /api/v1/pairings` and `POST /api/v1/apps/{app}/sync` answer `502` with the code `mcp_unreachable`. A sync that fails keeps the app's current version: a server that can't be reached hasn't lost its tools.
+`POST /api/v1/pairings` and `POST /api/v1/apps/{app}/sync` answer `502` with the code `mcp_unreachable`. A sync that fails keeps the app's current version: a server that can't be reached hasn't lost its tools. `PUT /api/v1/tokens/{id}/server-credential` answers the same when the server can't be listed with the new token, and stores nothing.
 
 ## What to try
 

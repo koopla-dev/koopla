@@ -20,6 +20,7 @@ import {
   type Modes,
   type OutputFormat,
   type UiSession,
+  readPiped,
 } from "./kit/index.js";
 import {
   commandHelp,
@@ -94,6 +95,7 @@ export async function run(
       version,
       exec: host.exec,
       fetch: host.fetch,
+      readStdin: () => readPiped(host.stdin, host.signal),
       yes: globals.yes,
     });
     if (host.signal.aborted) return cancelled(signalOf(host.signal));

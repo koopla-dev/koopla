@@ -659,3 +659,58 @@ INSERT INTO rules (revision, id, source, digest, document) VALUES (1, 'a', 'rule
 		t.Errorf("sent after 0015 = %q, want NULL", sent.String)
 	}
 }
+
+// TestMigrateAddsServerCredentials: a database created by 0016 keeps its
+// tokens, and its tokens take server credentials after 0017 (ADR-0030 §4).
+func TestMigrateAddsServerCredentials(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:16]); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests (app, version, digest, document, published_at) VALUES ('mailer', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps (app, current_version, last_seen_at) VALUES ('mailer', '1.0.0', 0)`,
+		`INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at) VALUES ('tok_1', 'sha256:01', 'app', 'mailer', 'actions:serve', 'kpl_live_0000', 0)`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	c := domain.SealedCredential{
+		CredentialLabel: domain.CredentialLabel{Token: "tok_1", Kind: domain.CredentialBearer, Origin: "https://mailer.example"},
+		KeyID:           "0123456789abcdef", Sealed: []byte{1, 2, 3}, SetAt: time.UnixMilli(5).UTC(),
+	}
+	err = store.Update(ctx, func(tx core.Tx) error {
+		if sealed, err := tx.ServerCredentials(ctx); err != nil || len(sealed) != 0 {
+			t.Errorf("ServerCredentials after the upgrade = %v, %v, want none", sealed, err)
+		}
+		return tx.PutServerCredential(ctx, c)
+	})
+	if err != nil {
+		t.Fatalf("a credential after the upgrade: %v", err)
+	}
+}

@@ -17,15 +17,18 @@ import (
 // and a call naming an action its latest list lacks.
 type MCPServers interface {
 	// ListTools lists every tool of app's server, following every page:
-	// the server at url for a paired app, or the stdio server the hub runs
-	// for app when url is "". The list also becomes the one the adapter
-	// calls tools by.
+	// the server at to's url for a paired app, presenting to's bearer token
+	// when it has one (ADR-0030 §6), or the stdio server the hub runs for
+	// app when to.Transport.Stdio(). The list also becomes the one the
+	// adapter calls tools by.
 	//
 	// It fails with a *domain.MCPUnreachableError when the server can't be
-	// listed, whose Reason is mcp_unreachable's detail; with an error
-	// wrapping domain.ErrNotServing when url is "" and the hub doesn't run
-	// app; or with ctx's error once ctx has ended.
-	ListTools(ctx context.Context, app domain.AppID, url string) ([]domain.MCPTool, error)
+	// listed, whose Reason is mcp_unreachable's reason: a 401 or 403 is
+	// domain.MCPNeedsAuthorization without a bearer token and
+	// domain.MCPAuthorizationRefused with one. It fails with an error
+	// wrapping domain.ErrNotServing for a stdio app the hub doesn't run, or
+	// with ctx's error once ctx has ended.
+	ListTools(ctx context.Context, app domain.AppID, to domain.Endpoint) ([]domain.MCPTool, error)
 	// Runs reports whether the hub's MCP config declares app: the hub runs
 	// its stdio server, and it is the operator's, never paired.
 	Runs(app domain.AppID) bool

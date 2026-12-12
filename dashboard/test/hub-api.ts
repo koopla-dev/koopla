@@ -14,6 +14,7 @@ import type {
   EventStatus,
   EventSummary,
   ManifestDetail,
+  McpSync,
   PairingCode,
   PinRequest,
   Problem,
@@ -45,6 +46,7 @@ export function token(
     scopes: ["actions:serve", "contracts:publish", "events:publish"],
     createdAt: "2026-11-12T09:00:00.000Z",
     lastUsedAt: null,
+    serverCredential: null,
     ...patch,
   };
 }
@@ -62,11 +64,32 @@ export function ciToken(app: string, n = 0x55f1): CreatedToken {
       scopes: ["contracts:check"],
       createdAt: "2026-12-07T09:00:00.000Z",
       lastUsedAt: null,
+      serverCredential: null,
     },
   };
 }
 
-const problem = (status: number, code: string, detail: string) =>
+/** An McpSync, as PUT /api/v1/tokens/{id}/server-credential answers it. */
+export function mcpSync(app: string, patch: Partial<McpSync> = {}): McpSync {
+  return {
+    app,
+    outcome: "unchanged",
+    version: "1.0.0",
+    previous: "1.0.0",
+    tools: 2,
+    skipped: [],
+    relaxed: [],
+    rules: { using: 0, paused: [] },
+    ...patch,
+  };
+}
+
+const problem = (
+  status: number,
+  code: string,
+  detail: string,
+  extra: Partial<Problem> = {},
+) =>
   new Response(
     JSON.stringify({
       type: `https://koopla.dev/docs/errors/${code}`,
@@ -74,6 +97,7 @@ const problem = (status: number, code: string, detail: string) =>
       status,
       detail,
       code,
+      ...extra,
     } satisfies Problem),
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
@@ -94,6 +118,14 @@ export class FakeHubApi {
   apps: readonly string[] = [];
   /** The bodies POST /api/v1/tokens got. */
   readonly tokenRequests: unknown[] = [];
+  /** What PUT /api/v1/tokens/{id}/server-credential answers next. */
+  credentialAnswer: Answer | undefined;
+  /** The sync a PUT that works answers with. */
+  credentialSync: McpSync | undefined;
+  /** The origin a stored credential gets, as the app's current url's. */
+  credentialOrigin = "https://mailer.acme.internal";
+  /** The ids and bodies PUT /api/v1/tokens/{id}/server-credential got. */
+  readonly credentialRequests: { id: string; body: unknown }[] = [];
   /** Each code's status, as GET /api/v1/pairing-codes/{id} returns it. */
   readonly codes = new Map<string, PairingCode>();
   readonly requests: string[] = [];
@@ -151,6 +183,40 @@ export class FakeHubApi {
           ? Response.json(status)
           : problem(404, "pairing_code_not_found", "No such code."),
       );
+    }
+
+    const credential = /^\/api\/v1\/tokens\/([^/]+)\/server-credential$/.exec(
+      url,
+    )?.[1];
+    if (method === "PUT" && credential !== undefined) {
+      const id = decodeURIComponent(credential);
+      this.credentialRequests.push({
+        id,
+        body: JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
+      });
+      const next = this.credentialAnswer;
+      this.credentialAnswer = undefined;
+      return answer(next, () => {
+        const found = this.tokens.find((t) => t.id === id);
+        if (found === undefined)
+          return problem(404, "token_not_found", "No active token has the id.");
+        if (found.kind !== "app")
+          return problem(409, "not_serving_token", "It serves no MCP server.");
+        this.tokens = this.tokens.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                serverCredential: {
+                  kind: "bearer",
+                  origin: this.credentialOrigin,
+                  setAt: new Date().toISOString(),
+                  state: "ok",
+                },
+              }
+            : t,
+        );
+        return Response.json(this.credentialSync ?? mcpSync(found.app));
+      });
     }
 
     const id = /^\/api\/v1\/tokens\/(.+)$/.exec(url)?.[1];

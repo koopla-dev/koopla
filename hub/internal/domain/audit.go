@@ -55,7 +55,10 @@ const (
 	AuditTokenCICreated       AuditAction = "token.ci_created"
 	AuditTokenRevoked         AuditAction = "token.revoked"
 	AuditTokenOperatorCreated AuditAction = "token.operator_created"
-	AuditSettingsChanged      AuditAction = "settings.changed"
+	// AuditTokenCredentialSet is a server credential set or replaced for
+	// an MCP app's serving token (ADR-0030 §7).
+	AuditTokenCredentialSet AuditAction = "token.credential_set"
+	AuditSettingsChanged    AuditAction = "settings.changed"
 	// AuditReplayStarted is a replay that started. How it turns out is
 	// traffic, not a change, so it has no entry (ADR-0024 §6).
 	AuditReplayStarted AuditAction = "replay.started"
@@ -290,13 +293,28 @@ func NewCICreatedAuditEntry(id AuditID, who Principal, token Token) (AuditEntry,
 }
 
 // NewTokenRevokedAuditEntry is the entry of revoking an app or CI token,
-// which it names by id and prefix.
-func NewTokenRevokedAuditEntry(id AuditID, at time.Time, who Principal, token Token) (AuditEntry, error) {
+// which it names by id and prefix. credential is the kind of the server
+// credential the revoke deleted with it, "" for none (ADR-0030 §5).
+func NewTokenRevokedAuditEntry(id AuditID, at time.Time, who Principal, token Token, credential CredentialKind) (AuditEntry, error) {
 	detail := struct {
-		Token  TokenID `json:"token"`
-		Prefix string  `json:"prefix"`
-	}{Token: token.ID, Prefix: token.Prefix}
+		Token            TokenID        `json:"token"`
+		Prefix           string         `json:"prefix"`
+		ServerCredential CredentialKind `json:"serverCredential,omitempty"`
+	}{Token: token.ID, Prefix: token.Prefix, ServerCredential: credential}
 	return newAuditEntry(id, at, who, AuditTokenRevoked, []AppID{token.App}, detail)
+}
+
+// NewCredentialSetAuditEntry is the entry of a server credential set for a
+// serving token, which it names by id and prefix, with the credential's
+// kind and origin and never its value (ADR-0030 §7, §10).
+func NewCredentialSetAuditEntry(id AuditID, who Principal, token Token, c SealedCredential) (AuditEntry, error) {
+	detail := struct {
+		Token  TokenID        `json:"token"`
+		Prefix string         `json:"prefix"`
+		Kind   CredentialKind `json:"kind"`
+		Origin string         `json:"origin"`
+	}{Token: token.ID, Prefix: token.Prefix, Kind: c.Kind, Origin: c.Origin}
+	return newAuditEntry(id, c.SetAt, who, AuditTokenCredentialSet, []AppID{token.App}, detail)
 }
 
 // OperatorTokenReason is why the hub created an operator token.

@@ -1,0 +1,13 @@
+
+  {r}✕{/} {w}--bearer-stdin{/} {w}read something that isn't a bearer token{/}
+    {d}A bearer token is 1 to 4,096 visible ASCII characters with no spaces.{/}
+    {d}Nothing was sent.{/}
+
+    {w}Try{/}
+    {d}·{/} pipe it in:
+      {g}printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.interna{/}
+{g}l/mcp --app mailer --code <code> --bearer-stdin{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error --bearer-stdin read something that isn't a bearer token
+      why: A bearer token is 1 to 4,096 visible ASCII characters with no spaces. Nothing was sent.
+      try: pipe it in: printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code <code> --bearer-stdin
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

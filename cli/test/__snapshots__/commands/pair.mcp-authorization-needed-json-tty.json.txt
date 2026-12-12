@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MCP-AUTHORIZATION",
+    "message": "The MCP server at https://mailer.acme.internal/mcp needs a bearer token",
+    "why": "The server answered 401 Unauthorized. The code isn't spent.",
+    "try": [
+      {
+        "label": "pipe the token in",
+        "command": "printf %s \"$MCP_TOKEN\" | koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin"
+      },
+      {
+        "label": "or run it without --json in a terminal, and pair asks for the token"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/mcp-authorization",
+    "reason": "authorization",
+    "url": "https://mailer.acme.internal/mcp"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

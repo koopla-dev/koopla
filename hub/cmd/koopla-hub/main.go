@@ -7,7 +7,8 @@
 // its dispatcher (ADR-0010), the Events feed with its activity (ADR-0015),
 // the audit log with its webhook stream (ADR-0019), and the MCP watch with
 // the stdio servers the MCP config declares (ADR-0025 §2, §4), creates the
-// operator token and the key that signs calls on the first start, and
+// operator token, the key that signs calls and the key that seals MCP
+// servers' credentials on the first start (ADR-0030 §3), and
 // serves the HTTP API under /api/ and the dashboard at / until SIGINT or
 // SIGTERM.
 //
@@ -64,6 +65,10 @@ type config struct {
 	allowHTTPApps bool
 	// mcpServers are the stdio MCP servers --mcp-config declares.
 	mcpServers []domain.MCPServer
+	// sealingKey seals the credentials the hub presents to MCP servers,
+	// and sealingKeyFile is where it is kept.
+	sealingKey     domain.SealingKey
+	sealingKeyFile string
 }
 
 func main() {
@@ -95,6 +100,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		"call apps and the audit webhook at http:// URLs on any host, such as on a Docker network or a LAN; without it, http:// works only for loopback hosts")
 	mcpConfig := flags.String("mcp-config", "",
 		"a JSON file of the stdio MCP servers the hub runs as apps, in the mcpServers format MCP hosts share; read once, at start")
+	sealingKeyFile := flags.String("sealing-key-file", "",
+		"the key that seals the bearer tokens the hub presents to MCP servers, created on the first start; back it up apart from the database (default the --db path plus "+sealingKeySuffix+")")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -124,7 +131,21 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		}
 		return 0
 	}
-	cfg := config{listen: *listen, dbPath: *dbPath, name: *name, allowHTTPApps: *allowHTTPApps}
+	cfg := config{listen: *listen, dbPath: *dbPath, name: *name, allowHTTPApps: *allowHTTPApps, sealingKeyFile: *sealingKeyFile}
+	if cfg.sealingKeyFile == "" {
+		cfg.sealingKeyFile = cfg.dbPath + sealingKeySuffix
+	}
+	key, err := loadSealingKey(cfg.sealingKeyFile, rand.Reader, log)
+	var malformed *malformedKeyError
+	switch {
+	case errors.As(err, &malformed):
+		log.Error("koopla-hub can't start with this sealing key file", "file", cfg.sealingKeyFile, "error", err)
+		return 2
+	case err != nil:
+		log.Error("koopla-hub could not read or create its sealing key", "file", cfg.sealingKeyFile, "error", err)
+		return 1
+	}
+	cfg.sealingKey = key
 	if *mcpConfig != "" {
 		servers, err := mcp.ReadConfig(*mcpConfig)
 		if err != nil {
@@ -198,7 +219,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 
 	feed := core.NewFeed()
 	// The setup steps release no deliveries, so this Access needs no hooks.
-	setup := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{})
+	setup := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{}, cfg.sealingKey)
 	secret, created, err := setup.EnsureOperator(ctx)
 	if err != nil {
 		return err
@@ -211,6 +232,16 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	callKey, err := setup.EnsureCallKey(ctx)
 	if err != nil {
 		return err
+	}
+	// Credentials sealed with another key stay stored, unused, until the
+	// right key file is back or they are replaced (ADR-0030 §3).
+	unreadable, err := setup.UnreadableCredentials(ctx)
+	if err != nil {
+		return err
+	}
+	if len(unreadable) > 0 {
+		log.Warn("these MCP apps' bearer tokens were sealed with another sealing key, so the hub sends them none; start with the key file they were sealed with, or set each again",
+			"apps", unreadable, "file", cfg.sealingKeyFile)
 	}
 
 	monitor := core.NewMonitor(store, feed, now, log)
@@ -279,7 +310,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	defer func() { err = errors.Join(err, sockets.Close()) }()
 	reach.callers[domain.TransportWebSocket] = sockets
 
-	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log)
+	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log, cfg.sealingKey)
 	dispatcher = core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
@@ -308,7 +339,7 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	// deliveries (ADR-0022): the dispatcher wakes for released ones, and
 	// the activity sends the rows of every moved event.
 	hooks := core.Hooks{Wake: dispatcher.Notify, Changed: activity.Changed}
-	access := core.NewAccess(store, feed, now, rand.Reader, hooks)
+	access := core.NewAccess(store, feed, now, rand.Reader, hooks, cfg.sealingKey)
 	// MCP pairs with access, so both pairing forms count failed attempts
 	// together. Its watch syncs MCP apps beside the dispatcher; it reads the
 	// store and lists through the adapter, so it stops before either.
@@ -391,7 +422,9 @@ func reset(ctx context.Context, stderr io.Writer, dbPath string) (err error) {
 	}
 	defer func() { err = errors.Join(err, store.Close()) }()
 
-	secret, err := core.NewAccess(store, core.NewFeed(), now, rand.Reader, core.Hooks{}).ResetOperator(ctx)
+	// Resetting the operator token seals nothing, so it needs no sealing
+	// key, and reads no key file (ADR-0030 §3).
+	secret, err := core.NewAccess(store, core.NewFeed(), now, rand.Reader, core.Hooks{}, domain.SealingKey{}).ResetOperator(ctx)
 	if err != nil {
 		return err
 	}

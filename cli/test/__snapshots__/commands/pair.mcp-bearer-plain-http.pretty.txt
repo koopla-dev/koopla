@@ -1,0 +1,26 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on http://hub.lan:7400, from KOOPLA_HUB){/}
+  {b}http://hub.lan:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+  {w}mailer.acme.internal{/} needs a bearer token. The code isn't spent.
+{y}!{/} The bearer token will cross the network unencrypted  {d}plain HTTP to hub.lan{/}
+    Fine on a network you trust. Otherwise serve the hub over HTTPS first.
+{g}›{/} Bearer token {d}(nothing shows as you type){/} {d}entered{/}
+  {r}✕{/} {w}mailer.acme.internal{/} refused that token{d} · check it and paste it again{/}
+{g}›{/} Bearer token {d}(nothing shows as you type){/} {d}entered{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}mailer@1.0.0{/}  {d}2 actions from 2 tools{/}
+{g}✓{/} No rules use mailer yet
+
+  {g}✓{/} {w}mailer{/} is paired with {w}hub.local{/}
+    {d}server{/}       {b}https://mailer.acme.internal/mcp{/}
+    {d}credential{/}   bearer token{d} · sealed by the hub{/}
+    {d}scopes{/}       actions:serve
+    {d}dashboard{/}    {b}http://hub.lan:7400/apps/mailer{/}
+
+{d}The hub checks mailer's tools every 30 seconds and publishes each change.{/}
+
+[exit 0]

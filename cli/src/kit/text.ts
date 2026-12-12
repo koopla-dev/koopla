@@ -38,6 +38,11 @@ export interface Span {
   readonly env?: string;
   /** For a koopla command: a command to run first, "cd ../.." → "cd ../.. && …". */
   readonly before?: string;
+  /**
+   * For a koopla command: a command whose output it reads on stdin,
+   * 'printf %s "$MCP_TOKEN"' → 'printf %s "$MCP_TOKEN" | …'.
+   */
+  readonly pipe?: string;
 }
 
 /** A plain string is body text in the terminal's default foreground. */
@@ -70,6 +75,7 @@ export const t = {
 export function kooplaLine(span: Span, runner: string): string {
   return [
     span.before === undefined ? undefined : `${span.before} &&`,
+    span.pipe === undefined ? undefined : `${span.pipe} |`,
     span.env,
     runner,
     span.text,

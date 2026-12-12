@@ -17,22 +17,23 @@ type listing struct {
 	output map[string]bool   // tool name → it has an outputSchema
 }
 
-// ListTools lists every tool of app's server: at url for a paired app, or
-// the stdio server the hub runs for app when url is "". It implements
-// core.MCPServers. The list becomes the one calls find their tools in.
+// ListTools lists every tool of app's server: at to's url for a paired app,
+// presenting to's bearer token when it has one, or the stdio server the hub
+// runs for app when to.Transport.Stdio(). It implements core.MCPServers.
+// The list becomes the one calls find their tools in.
 //
 // A list takes at most 10 seconds, 20 pages and 1,000 tools (ADR-0025 §4).
 // The SDK keeps a list a 2026-07-28 server marks with ttlMs until that time
 // passes or the server says the list changed.
-func (a *Adapter) ListTools(ctx context.Context, app domain.AppID, url string) ([]domain.MCPTool, error) {
-	if url == "" {
+func (a *Adapter) ListTools(ctx context.Context, app domain.AppID, to domain.Endpoint) ([]domain.MCPTool, error) {
+	if to.Transport.Stdio() {
 		s, ok := a.servers[app]
 		if !ok {
 			return nil, notServing(app)
 		}
 		return a.listStdio(ctx, app, s)
 	}
-	session, err := a.remoteSession(ctx, app, url)
+	session, err := a.remoteSession(ctx, app, to)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +44,7 @@ func (a *Adapter) ListTools(ctx context.Context, app domain.AppID, url string) (
 	_, answered := ex.result()
 	a.reached(app, session, err == nil || answered, err)
 	if err != nil {
-		return nil, listFailure(ctx, listCtx, err, ex, false)
+		return nil, listFailure(ctx, listCtx, err, ex, listOf(to))
 	}
 	return tools, nil
 }
@@ -57,7 +58,7 @@ func (a *Adapter) listStdio(ctx context.Context, app domain.AppID, s *stdioServe
 	defer cancel()
 	tools, err := a.list(listCtx, app, session)
 	if err != nil {
-		return nil, listFailure(ctx, listCtx, err, nil, true)
+		return nil, listFailure(ctx, listCtx, err, nil, listStdio)
 	}
 	return tools, nil
 }

@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}--bearer-stdin{/} {w}read an empty token{/}
+    {d}Nothing was sent.{/}
+
+    {w}Try{/}
+    {d}·{/} pipe it in:
+      {g}printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.interna{/}
+{g}l/mcp --app mailer --code <code> --bearer-stdin{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

@@ -19,7 +19,8 @@ const lastUsedPrecision = time.Minute
 
 // Access authenticates requests and manages the credentials behind them:
 // the operator token, dashboard sessions, pairing codes and app tokens
-// (ADR-0007).
+// (ADR-0007), and the server credentials the hub presents under app tokens
+// (ADR-0030).
 type Access struct {
 	store    Store
 	feed     *Feed
@@ -31,6 +32,8 @@ type Access struct {
 	// report what it held.
 	holds publishHolds
 	hooks Hooks
+	// key seals and opens server credentials (ADR-0030 §3).
+	key domain.SealingKey
 }
 
 // NewAccess returns an Access on store. Its use cases publish what they
@@ -39,11 +42,13 @@ type Access struct {
 // does (ADR-0008 §3). now is the hub's
 // clock, as for NewRegistry. random is the source of every secret and id:
 // crypto/rand in the hub, fixed bytes in tests. hooks are as for
-// NewRegistry, for the rules a pairing pauses or resumes.
-func NewAccess(store Store, feed *Feed, now func() time.Time, random io.Reader, hooks Hooks) *Access {
+// NewRegistry, for the rules a pairing pauses or resumes. key is the hub's
+// sealing key, which seals the server credentials MCP stores and tells
+// Tokens which of them it can open.
+func NewAccess(store Store, feed *Feed, now func() time.Time, random io.Reader, hooks Hooks, key domain.SealingKey) *Access {
 	return &Access{
 		store: store, feed: feed, now: now, random: random, attempts: newAttempts(),
-		holds: publishHolds{contracts: newContracts(), ruleSets: &ruleSets{}}, hooks: hooks,
+		holds: publishHolds{contracts: newContracts(), ruleSets: &ruleSets{}}, hooks: hooks, key: key,
 	}
 }
 
@@ -61,10 +66,17 @@ type CreatedCode struct {
 // published an MCP server's tools, and nil for a manifest.
 type Paired struct {
 	Secret    string
-	Token     domain.Token
+	Token     ListedToken
 	Published Published
 	Rules     domain.AppRules
 	MCP       *domain.MCPSync
+}
+
+// ListedToken is an app or CI token as Settings lists it, with the server
+// credential the hub presents under it, nil for none (ADR-0030 §7).
+type ListedToken struct {
+	domain.Token
+	Credential *domain.ServerCredentialStatus
 }
 
 // Authenticate returns the principal a secret acts for. Every request
@@ -538,7 +550,7 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 		if err := appendAudit(ctx, tx, entry); err != nil {
 			return err
 		}
-		out = Paired{Secret: secret, Token: token, Published: step.out, Rules: step.rules}
+		out = Paired{Secret: secret, Token: ListedToken{Token: token}, Published: step.out, Rules: step.rules}
 		return nil
 	})
 	if err != nil {
@@ -584,25 +596,36 @@ func spendsAttempt(err error) bool {
 }
 
 // Tokens returns the active app and CI tokens, ordered by app id and newest
-// first within an app.
-func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Token, error) {
+// first within an app, each with how its server credential stands, read in
+// the same View.
+func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]ListedToken, error) {
 	if err := who.RequireOperator(); err != nil {
 		return nil, err
 	}
-	var all []domain.Token
+	now := a.now()
+	var out []ListedToken
 	err := a.store.View(ctx, func(tx ReadTx) error {
-		var err error
-		all, err = tx.Tokens(ctx)
-		return err
+		all, err := tx.Tokens(ctx)
+		if err != nil {
+			return err
+		}
+		all = slices.DeleteFunc(all, func(t domain.Token) bool {
+			return !t.Listed() || !t.Active(now)
+		})
+		statuses, err := credentialStatuses(ctx, tx, a.key.ID(), all)
+		if err != nil {
+			return err
+		}
+		out = make([]ListedToken, len(all))
+		for i, t := range all {
+			out[i] = ListedToken{Token: t, Credential: statuses[t.ID]}
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	now := a.now()
-	out := slices.DeleteFunc(all, func(t domain.Token) bool {
-		return !t.Listed() || !t.Active(now)
-	})
-	slices.SortFunc(out, func(x, y domain.Token) int {
+	slices.SortFunc(out, func(x, y ListedToken) int {
 		return cmp.Or(
 			cmp.Compare(x.App, y.App),
 			y.CreatedAt.Compare(x.CreatedAt),
@@ -612,9 +635,11 @@ func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]domain.Tok
 	return out, nil
 }
 
-// RevokeToken revokes an app or CI token, for good, and records it in the
-// audit log. Revoking it again changes and records nothing. It fails with a
-// *domain.TokenNotFoundError for an id that is not an app or CI token's.
+// RevokeToken revokes an app or CI token, for good, deletes the server
+// credential the hub presents under it in the same Update, and records it
+// in the audit log (ADR-0030 §5). Revoking it again changes and records
+// nothing. It fails with a *domain.TokenNotFoundError for an id that is not
+// an app or CI token's.
 func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error {
 	if err := who.RequireOperator(); err != nil {
 		return err
@@ -637,16 +662,8 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 			revoked = false
 			return nil
 		}
-		t.RevokedAt = now
 		revoked = true
-		if err := tx.PutToken(ctx, t); err != nil {
-			return err
-		}
-		entry, err := domain.NewTokenRevokedAuditEntry(auditID, now, who, t)
-		if err != nil {
-			return err
-		}
-		return appendAudit(ctx, tx, entry)
+		return revokeWithCredential(ctx, tx, t, who, auditID, now)
 	})
 	if err != nil {
 		return err
