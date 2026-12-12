@@ -84,6 +84,8 @@ This ADR decides the rest: the entry and its actions, the chain's format, where 
 - **Secrets never reach an entry.** Entries name tokens and codes by id, and webhook URLs only by origin (§8).
 - **`domain` builds every entry.** A constructor per action takes the principal, ids and values, encodes `detail` once with `encoding/json`, and returns an unsealed `AuditEntry`. `NewRulesAuditEntry` already works this way. The bytes it writes are the bytes that are hashed, stored and served, and they are never encoded again.
 
+> [ADR-0035 §12](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#12-audit): `actor` also accepts `link`, for `link.created` and a link revoking itself (`link.revoked`). A link publishing one of its apps' contracts is that app.
+
 ### 3. The hash chain
 
 An entry's `hash` is the lowercase hex SHA-256 of these lines, joined by `\n` (0x0A), with no newline after `detail`:

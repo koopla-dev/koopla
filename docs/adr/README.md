@@ -41,3 +41,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0030](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md) | MCP server credentials: bearer tokens, sealed storage, the serving token and revocation                     | Accepted |
 | [0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md)                  | The WebSocket transport: sessions, the offline hold for desktop apps, keep-alive and the SDK                | Accepted |
 | [0032](0032-local-daemon-single-user-hub-autostart-and-discovery.md)               | The local daemon: the hub's single-user mode, starting at login on each OS, finding it, and `koopla daemon` | Accepted |
+| [0035](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md)        | Linking the daemon to a team hub: shared rules, linked apps, the link credential, loops and dropped links   | Accepted |
