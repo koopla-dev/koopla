@@ -269,6 +269,7 @@ Text and styles as §2. In the order the hub ranks them (ADR-0034 §11): the fir
 - **Retrying is a warning, and doesn't ask for anything.** An outage at the authorization server isn't the operator's to fix here. The time is the `<time>` of `refreshFailure.at`: the time of day (`14:02`, 24-hour, as Events shows times) when it's today, `shortDate` otherwise, `fullDateTime` in its `title`. A refresh that works clears it on the next `tokens` refetch.
 - **`expiresAt` isn't shown.** The hub refreshes ahead of it with nobody present, so a countdown would only invite worry.
 - **Long hosts and error codes** wrap as §2's, `break-all` inside `<bdi>`.
+- **No credential at all** now reads "No sign-in or bearer token", in §2's `text.subtle`, in place of §2's "No bearer token". The line offers both from BORG-507 on (§8.2), so naming only one suggests the other is the only way. The revoked line for a bearer token stays "Bearer token deleted".
 
 ### 8.2 Which actions show
 
@@ -283,7 +284,10 @@ The line keeps one action group at its right edge, now up to two buttons, gap `8
 
 - **Sign-in comes first** where it's offered beside a bearer token, since most hosted servers that need anything want OAuth, and it needs nothing pasted. Neither is primary: the line doesn't know which the server takes. A server that takes neither answers with a clear failure (§8.6).
 - **`needs_consent` shows only "Sign in again".** One action, the one the line asks for. Switching to a bearer token is still possible from `ok`, and from here by signing in or re-pairing.
-- **"Use a bearer token"** opens §3's panel. With an OAuth grant, its Replace line reads "The current sign-in stays until this one works.", and its failure ending reads "Nothing was stored, and the current sign-in stays." Its heading and everything else are §3's.
+- **"Use a bearer token"** opens §3's panel. With an OAuth grant, its Replace line reads "The current sign-in stays until this one works.", and its failure ending reads "Nothing was stored, and the current sign-in stays." Its heading and everything else are §3's, except the state note, which speaks of the sign-in for a grant that is `unreadable` or `other_origin`:
+  - **`unreadable`:** "The hub can't open the stored sign-in: it was sealed with another key file. If the hub started with the wrong `--sealing-key-file`, restart it with the right one and the sign-in comes back. Otherwise, paste a bearer token here, or close this and sign in again."
+  - **`other_origin`:** "The stored sign-in was given for **old.acme.internal**, and sheets is now at **sheets.acme.internal**, so the hub doesn't send it there. Paste a token for the new address, or close this and sign in again." Hosts as §2.
+  - A grant in any other state gets no note, as a bearer token in `ok` gets none.
 - **Accessible names** add the app and start with the visible text: "Sign in with OAuth for mailer", "Sign in again for mailer", "Use a bearer token for mailer". Both buttons have `aria-expanded={false}` and `aria-controls` the row's one panel id: one panel at a time per row, whichever opened it.
 - **Rows without buttons** (§1's table) show the state only, as now.
 - **While either panel is open,** both buttons are gone, as §3 says for one.
