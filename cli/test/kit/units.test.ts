@@ -67,8 +67,10 @@ import {
 } from "../../src/commands/test/errors.js";
 import {
   AppManagedError,
+  ConsentFailedError,
   HubError,
   McpAuthorizationError,
+  McpSignInError,
   McpUnreachableError,
   NotAHubError,
   PairingCodeExpiredError,
@@ -451,6 +453,15 @@ describe("the code catalogue (ADR-0006 §5)", () => {
       },
       new ServerAuthorizationError("authorization", "It answered 401."),
       "no-terminal",
+    ),
+    new McpSignInError(
+      {
+        server: "https://mailer.acme.internal/mcp",
+        app: "mailer",
+        code: "KPL-7Q4-M2X",
+      },
+      "https://auth.acme.internal",
+      new ConsentFailedError("denied"),
     ),
     new AppManagedError({
       server: "https://mailer.acme.internal/mcp",

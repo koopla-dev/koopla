@@ -34,6 +34,15 @@ export async function postJSON<T>(
   return (await response.json()) as T;
 }
 
+/** POSTs with no body, for a route that takes none, and returns the JSON answer. */
+export async function postEmpty<T>(path: string): Promise<T> {
+  const response = await send(path, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+  });
+  return (await response.json()) as T;
+}
+
 /** PUTs a JSON body and returns the JSON answer. */
 export async function putJSON<T>(path: string, body: unknown): Promise<T> {
   const response = await send(path, {

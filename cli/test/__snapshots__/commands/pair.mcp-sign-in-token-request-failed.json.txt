@@ -1,0 +1,29 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MCP-SIGN-IN",
+    "message": "The sign-in for mailer didn't finish",
+    "why": "auth.acme.internal didn't give the hub a token after the sign-in. The code isn't spent.",
+    "try": [
+      {
+        "label": "check with whoever runs mailer.acme.internal"
+      },
+      {
+        "label": "run it again",
+        "command": "koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --oauth"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/mcp-sign-in",
+    "reason": "token_request_failed",
+    "error": null,
+    "url": "https://mailer.acme.internal/mcp",
+    "issuer": "https://auth.acme.internal"
+  },
+  "warnings": [],
+  "next": []
+}
+
+--- stderr
+https://auth.acme.internal/authorize?client_id=c_19f2&state=st-sentinel-5e1b
+
+[exit 1]

@@ -1,0 +1,22 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(from --hub){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from --app){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+  Opening the sign-in page in your browser. If nothing opens, go to:
+  {b}https://auth.acme.internal/authorize?client_id=c_19f2&state=st-sentinel-5e1b{/}
+
+  {r}✕{/} {w}The sign-in for mailer didn't finish{/}
+    {d}The sign-in wasn't finished within 10 minutes, or the hub restarted. The{/}
+    {d}code isn't spent.{/}
+
+    {w}Try{/}
+    {d}·{/} run it again:
+      {g}npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code{/}
+{g} KPL-7Q4-M2X --oauth{/}
+    {d}·{/} if the code has expired too, get a new one in Settings › Pairing
+
+  {d}E-MCP-SIGN-IN · koopla.dev/docs/errors/mcp-sign-in{/}
+
+[exit 1]

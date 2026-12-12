@@ -58,6 +58,10 @@ const (
 	// AuditTokenCredentialSet is a server credential set or replaced for
 	// an MCP app's serving token (ADR-0030 §7).
 	AuditTokenCredentialSet AuditAction = "token.credential_set"
+	// AuditTokenConsentLapsed is an oauth grant whose refresh the
+	// authorization server refused, or that had no refresh token when its
+	// access token was refused: someone has to sign in again (ADR-0034 §9).
+	AuditTokenConsentLapsed AuditAction = "token.consent_lapsed"
 	AuditSettingsChanged    AuditAction = "settings.changed"
 	// AuditReplayStarted is a replay that started. How it turns out is
 	// traffic, not a change, so it has no entry (ADR-0024 §6).
@@ -306,15 +310,40 @@ func NewTokenRevokedAuditEntry(id AuditID, at time.Time, who Principal, token To
 
 // NewCredentialSetAuditEntry is the entry of a server credential set for a
 // serving token, which it names by id and prefix, with the credential's
-// kind and origin and never its value (ADR-0030 §7, §10).
+// kind and origin, and an oauth grant's issuer, never its value (ADR-0030
+// §7, §10, ADR-0034 §14).
 func NewCredentialSetAuditEntry(id AuditID, who Principal, token Token, c SealedCredential) (AuditEntry, error) {
 	detail := struct {
 		Token  TokenID        `json:"token"`
 		Prefix string         `json:"prefix"`
 		Kind   CredentialKind `json:"kind"`
 		Origin string         `json:"origin"`
+		Issuer string         `json:"issuer,omitempty"`
 	}{Token: token.ID, Prefix: token.Prefix, Kind: c.Kind, Origin: c.Origin}
+	if c.Grant != nil {
+		detail.Issuer = c.Grant.Issuer
+	}
 	return newAuditEntry(id, c.SetAt, who, AuditTokenCredentialSet, []AppID{token.App}, detail)
+}
+
+// NewConsentLapsedAuditEntry is the hub's entry of an oauth grant that
+// needs someone to sign in again, after failure (ADR-0034 §9). It names the
+// token by id and prefix, with the grant's issuer, how the refresh failed
+// and the authorization server's error code, null for none.
+func NewConsentLapsedAuditEntry(id AuditID, token Token, issuer string, failure RefreshFailure) (AuditEntry, error) {
+	detail := struct {
+		Token   TokenID            `json:"token"`
+		Prefix  string             `json:"prefix"`
+		Issuer  string             `json:"issuer"`
+		Failure RefreshFailureKind `json:"failure"`
+		Error   *string            `json:"error"`
+	}{Token: token.ID, Prefix: token.Prefix, Issuer: issuer, Failure: failure.Failure}
+	if failure.Error != "" {
+		detail.Error = &failure.Error
+	}
+	return withDetail(AuditEntry{
+		ID: id, At: auditTime(failure.At), Actor: AuditByHub, Action: AuditTokenConsentLapsed, Apps: []AppID{token.App},
+	}, detail)
 }
 
 // OperatorTokenReason is why the hub created an operator token.

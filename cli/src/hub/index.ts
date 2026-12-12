@@ -4,8 +4,12 @@ export {
   DEFAULT_HUB,
   hostOf,
   isLoopback,
+  isLoopbackHost,
   parseHubAddress,
+  portOf,
+  sameOrigin,
   shortAddress,
+  siteOf,
 } from "./address.js";
 export type { AddressProblem, ParsedAddress } from "./address.js";
 export { HubClient, TIMEOUTS, unreachableOf } from "./client.js";
@@ -32,7 +36,11 @@ export {
   PairingCodeInvalidError,
   PairingCodeUsedError,
   ScopeMissingError,
+  ConsentFailedError,
   McpAuthorizationError,
+  McpSignInError,
+  McpSignInUnavailableError,
+  OAuthUnavailableError,
   PIPED_TOKEN,
   ServerAuthorizationError,
   TooManyAttemptsError,
@@ -50,6 +58,9 @@ export type {
   McpFacts,
   PairingFacts,
   ReplayConflict,
+  OAuthUnavailable,
   ServerAuthorization,
+  SignInFailure,
+  SignInRoute,
   TokenSource,
 } from "./errors.js";

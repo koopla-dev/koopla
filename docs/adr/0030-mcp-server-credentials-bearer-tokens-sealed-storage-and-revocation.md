@@ -53,6 +53,8 @@ This ADR decides:
 
 Each is a decision with its own surface. This ADR leaves the seams BORG-507 needs: a credential `kind`, `Endpoint.Bearer` (the access token is sent the same way), sealing, the binding to a token and an origin, and the Settings row.
 
+> [ADR-0034](0034-mcp-oauth-discovery-registration-callback-and-refresh.md) decides BORG-507. A hub that listens on loopback only needs no setup for OAuth, because only the operator's browser has to reach the callback. A hub behind a reverse proxy sets `--public-url`.
+
 **Not changed:**
 
 - **stdio servers** keep taking credentials from the MCP config's `env`, as MCP's spec says.
@@ -136,6 +138,8 @@ CREATE TABLE server_credentials (
   set_at INTEGER NOT NULL    -- Unix milliseconds, UTC, as in 0001
 ) STRICT;
 ```
+
+> [ADR-0034 §8](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#8-the-sealed-grant-and-the-schema): `kind` gains `oauth`, and the table gains the grant's issuer, expiry, refresh schedule and refresh failure.
 
 **The store port:**
 

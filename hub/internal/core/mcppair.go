@@ -47,13 +47,31 @@ func (m *MCP) Pair(ctx context.Context, code string, server domain.MCPPairing) (
 
 func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (Paired, error) {
 	a := m.access
-	normalized, err := domain.NormalizePairingCode(code)
+	c, err := m.pairingCode(ctx, code, server.App)
 	if err != nil {
 		return Paired{}, err
 	}
+	to := domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportMCP, URL: server.URL}, Bearer: server.Bearer}
+	draft, err := m.draft(ctx, server.App, to)
+	if err != nil {
+		return Paired{}, err
+	}
+	return m.commitPairing(ctx, c.Hash, server, draft, a.bearerSealer(server.URL, server.Bearer))
+}
+
+// pairingCode checks code in a View before a pairing reaches the server
+// (ADR-0025 §7 step 1): it is active and grants actions:serve, and app
+// isn't one the hub's MCP config declares. It returns the stored code.
+func (m *MCP) pairingCode(ctx context.Context, code string, app domain.AppID) (domain.PairingCode, error) {
+	a := m.access
+	normalized, err := domain.NormalizePairingCode(code)
+	if err != nil {
+		return domain.PairingCode{}, err
+	}
+	var c domain.PairingCode
 	err = a.store.View(ctx, func(tx ReadTx) error {
-		c, err := activeCode(ctx, tx, normalized, a.now())
-		if err != nil {
+		var err error
+		if c, err = activeCode(ctx, tx, normalized, a.now()); err != nil {
 			return err
 		}
 		if !slices.Contains(c.Scopes, domain.ScopeActionsServe) {
@@ -62,17 +80,24 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 		return nil
 	})
 	if err != nil {
-		return Paired{}, err
+		return domain.PairingCode{}, err
 	}
-	if m.servers.Runs(server.App) {
-		return Paired{}, &domain.AppManagedError{App: server.App}
+	if m.servers.Runs(app) {
+		return domain.PairingCode{}, &domain.AppManagedError{App: app}
 	}
-	to := domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportMCP, URL: server.URL}, Bearer: server.Bearer}
-	draft, err := m.draft(ctx, server.App, to)
-	if err != nil {
-		return Paired{}, err
-	}
+	return c, nil
+}
 
+// commitPairing pairs server, whose tools draft listed, with the pairing
+// code whose hash is codeHash (ADR-0025 §7 step 3): in one Update it checks
+// the code again, publishes the tools as Sync does, with the new token's
+// app as the actor, supersedes the app's other app tokens, creates the
+// app's token with exactly actions:serve and the credential seal makes for
+// it, spends the code and writes app.paired, then token.credential_set when
+// it stored a credential. After the commit it drops the superseded tokens'
+// sign-ins and revokes their OAuth grants, best effort (ADR-0034 §10).
+func (m *MCP) commitPairing(ctx context.Context, codeHash string, server domain.MCPPairing, draft domain.MCPDraft, seal sealer) (Paired, error) {
+	a := m.access
 	// Nothing presents the token, so its secret is dropped once hashed.
 	token, _, err := a.newToken(domain.TokenApp)
 	if err != nil {
@@ -81,7 +106,7 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 	now := token.CreatedAt
 	token.App, token.Scopes = server.App, []domain.Scope{domain.ScopeActionsServe}
 	principal := token.Principal()
-	sealed, err := sealFor(a.key, a.read, token.ID, server.URL, server.Bearer, now)
+	sealed, err := seal(token.ID, now)
 	if err != nil {
 		return Paired{}, err
 	}
@@ -91,19 +116,21 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 	}
 
 	var (
-		out  Paired
-		step mcpStep
+		out        Paired
+		step       mcpStep
+		superseded []domain.TokenID
+		removed    []*domain.SealedCredential
 	)
 	err = a.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
-		c, err := activeCode(ctx, tx, normalized, now)
+		c, err := activeCodeByHash(ctx, tx, codeHash, now)
 		if err != nil {
 			return err
 		}
 		if step, err = publishMCP(ctx, tx, a.holds, draft, now, &principal, ids); err != nil {
 			return err
 		}
-		if err := supersede(ctx, tx, server.App, principal, ids, now); err != nil {
+		if superseded, removed, err = supersede(ctx, tx, server.App, principal, ids, now); err != nil {
 			return err
 		}
 		if err := tx.PutToken(ctx, token); err != nil {
@@ -147,24 +174,32 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 	a.feed.Publish(TopicTokens)
 	a.feed.Publish(TopicPairingCodes)
 	a.feed.Publish(TopicAudit)
+	a.dropped(ctx, superseded, removed...)
 	return out, nil
 }
 
 // supersede revokes app's active app tokens, with their server credentials,
 // before a pairing gives it a new one, each with a token.revoked entry by
-// who (ADR-0030 §5). CI tokens stay.
-func supersede(ctx context.Context, tx Tx, app domain.AppID, who domain.Principal, ids *auditIDs, now time.Time) error {
+// who (ADR-0030 §5). CI tokens stay. It returns the tokens it revoked and
+// the credentials it deleted.
+func supersede(ctx context.Context, tx Tx, app domain.AppID, who domain.Principal, ids *auditIDs, now time.Time) ([]domain.TokenID, []*domain.SealedCredential, error) {
 	tokens, err := tx.AppTokens(ctx, app)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
+	var (
+		revoked []domain.TokenID
+		removed []*domain.SealedCredential
+	)
 	for _, t := range tokens {
 		if t.Kind != domain.TokenApp || !t.Active(now) {
 			continue
 		}
-		if err := revokeWithCredential(ctx, tx, t, who, ids.next(), now); err != nil {
-			return err
+		c, err := revokeWithCredential(ctx, tx, t, who, ids.next(), now)
+		if err != nil {
+			return nil, nil, err
 		}
+		revoked, removed = append(revoked, t.ID), append(removed, c)
 	}
-	return nil
+	return revoked, removed, nil
 }

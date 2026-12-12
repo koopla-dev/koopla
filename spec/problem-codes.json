@@ -18,6 +18,18 @@
       },
       "summary": "The app has already run this attempt of the call."
     },
+    "consent_failed": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The OAuth sign-in for an MCP server was denied, refused, or didn't finish in time."
+    },
+    "consent_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "The hub has no OAuth sign-in with that id: it expired, or the hub restarted."
+    },
     "contracts_changed": {
       "status": {
         "hub": 409
@@ -143,6 +155,12 @@
         "hub": 409
       },
       "summary": "No failed call matched that could be replayed, so nothing was replayed."
+    },
+    "oauth_unavailable": {
+      "status": {
+        "hub": 502
+      },
+      "summary": "The hub can't sign in to the MCP server's authorization server, such as one that doesn't let it register or doesn't offer PKCE."
     },
     "pairing_code_expired": {
       "status": {

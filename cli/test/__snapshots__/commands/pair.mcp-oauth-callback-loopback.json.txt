@@ -1,0 +1,51 @@
+{
+  "ok": true,
+  "app": "mailer",
+  "version": "1.0.0",
+  "hub": {
+    "url": "https://hub.acme.internal",
+    "name": "hub.local"
+  },
+  "published": {
+    "actions": 2,
+    "events": 0
+  },
+  "rules": {
+    "using": 0,
+    "compatible": 0,
+    "paused": []
+  },
+  "token": {
+    "id": "tok_8e2a4c6f0b1d3e57",
+    "prefix": "kpl_live_c1a8",
+    "scopes": [
+      "actions:serve"
+    ]
+  },
+  "env_file": null,
+  "gitignore": null,
+  "mcp": {
+    "url": "https://mailer.acme.internal/mcp",
+    "outcome": "published",
+    "previous": null,
+    "tools": 2,
+    "skipped": [],
+    "relaxed": [],
+    "credential": "oauth"
+  },
+  "dashboard": "https://hub.acme.internal/apps/mailer",
+  "warnings": [
+    {
+      "code": "W-CALLBACK-ADDRESS",
+      "message": "After the sign-in, your browser goes to 127.0.0.1:7400. That's the hub's own machine. From another machine, tunnel to it with ssh -L 7400:127.0.0.1:7400 <host>, or start the hub with --public-url https://hub.acme.internal",
+      "redirect": "http://127.0.0.1:7400/api/v1/oauth/callback",
+      "hub": "https://hub.acme.internal"
+    }
+  ],
+  "next": []
+}
+
+--- stderr
+https://auth.acme.internal/authorize?client_id=c_19f2&state=st-sentinel-5e1b
+
+[exit 0]

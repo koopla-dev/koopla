@@ -52,6 +52,8 @@ export class FakeLive implements Live {
   private status: HubStatus;
   private readonly listeners = new Set<() => void>();
   private readonly activity = new Set<ActivityListener>();
+  /** The shell opens the stream; /oauth/result never does. */
+  readonly start: Mock<() => void> = vi.fn();
   readonly retryNow: Mock<() => void> = vi.fn();
   readonly recheck: Mock<() => void> = vi.fn();
   /** Signing in connects again, as the real connection does. */

@@ -126,6 +126,7 @@ export class Connection {
   /** Retries scheduled since the stream was last up. */
   private retries = 0;
   private startedAt = 0;
+  private started = false;
   private stopNetwork: (() => void) | undefined;
   private readonly timers = new Map<string, Timer>();
 
@@ -149,7 +150,14 @@ export class Connection {
     return () => this.activityListeners.delete(listener);
   };
 
-  start(): void {
+  /**
+   * Opens the stream, once: the shell starts it when it first renders, so a
+   * page outside the shell, such as /oauth/result, never reaches the hub
+   * (dashboard-oauth-result.md §1). Later calls do nothing.
+   */
+  start = (): void => {
+    if (this.started) return;
+    this.started = true;
     this.startedAt = Date.now();
     this.stopNetwork = this.options.network.subscribe((online) => {
       if (online) this.networkBack();
@@ -163,7 +171,7 @@ export class Connection {
       this.lose();
     });
     void this.attempt();
-  }
+  };
 
   stop(): void {
     this.stopNetwork?.();

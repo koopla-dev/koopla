@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MCP-AUTHORIZATION",
+    "message": "The hub can't sign in to the MCP server at https://mailer.acme.internal/mcp",
+    "why": "The server answered 401, but publishes no OAuth details the hub could find. The code isn't spent.",
+    "try": [
+      {
+        "label": "if the server takes a bearer token, pipe it in",
+        "command": "printf %s \"$MCP_TOKEN\" | koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/mcp-authorization",
+    "reason": "no_metadata",
+    "url": "https://mailer.acme.internal/mcp",
+    "authorizationServer": "https://auth.acme.internal"
+  },
+  "warnings": [],
+  "next": []
+}
+
+--- stderr
+(nothing)
+
+[exit 1]

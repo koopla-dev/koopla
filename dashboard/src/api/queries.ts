@@ -6,6 +6,7 @@ import type {
   AuditStats,
   AuditWebhook,
   AuditWebhookRequest,
+  Consent,
   ContractComparison,
   CreatedToken,
   EventDetail,
@@ -48,6 +49,7 @@ import {
   deleteJSON,
   deleteResource,
   getJSON,
+  postEmpty,
   postJSON,
   putJSON,
 } from "./client.js";
@@ -88,6 +90,8 @@ export const queryKeys = {
     ["rules", "preview", definition, against, onVersion, callVersion] as const,
   ruleDrafts: ["rule-drafts"] satisfies [Topic],
   tokens: ["tokens"] satisfies [Topic],
+  /** One OAuth sign-in: the consents topic says one finished (ADR-0034 §7). */
+  consent: (id: string) => ["consents", id] satisfies [Topic, string],
   pairingCode: (id: string) => ["pairing-codes", id] satisfies [Topic, string],
   /**
    * The Events feed's first page and an event's detail. events is not a
@@ -175,6 +179,32 @@ export function setServerCredential(
     { bearer } satisfies ServerCredentialRequest,
   );
 }
+
+/**
+ * Starts an OAuth sign-in for the MCP server a serving token calls
+ * (ADR-0034 §7). The hub finds the server's authorization server and
+ * registers itself first, so this waits up to 10 s. The answer's
+ * authorizationUrl carries a single-use state: it lives only as long as the
+ * panel that shows it (credential spec §8.4).
+ */
+export function startConsent(tokenId: string): Promise<Consent> {
+  return postEmpty<Consent>(
+    `/api/v1/tokens/${encodeURIComponent(tokenId)}/consents`,
+  );
+}
+
+/**
+ * How one sign-in stands (ADR-0034 §7). gcTime 0: the authorization URL
+ * leaves the cache as soon as nothing shows it (credential spec §8.4).
+ */
+export const consentQuery = (id: string) =>
+  queryOptions({
+    queryKey: queryKeys.consent(id),
+    queryFn: ({ signal }) =>
+      getJSON<Consent>(`/api/v1/consents/${encodeURIComponent(id)}`, signal),
+    gcTime: 0,
+    retry: false,
+  });
 
 /** Revokes an app or CI token, for good (ADR-0007 §7). */
 export function revokeToken(id: string): Promise<void> {

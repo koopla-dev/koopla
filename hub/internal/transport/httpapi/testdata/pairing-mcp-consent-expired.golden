@@ -1,0 +1,11 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/consent-failed",
+  "title": "The sign-in failed",
+  "status": 409,
+  "detail": "The sign-in didn't finish in time, or the hub restarted. The code was not spent: start a new sign-in.",
+  "code": "consent_failed",
+  "reason": "expired"
+}

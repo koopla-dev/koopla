@@ -1,0 +1,22 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+  {w}mailer.acme.internal{/} needs a sign-in at {w}auth.acme.internal{/}, or a bearer token.
+  The code isn't spent.
+{g}›{/} Sign in with a browser? {d}(Y/n){/} {g}yes{/}
+
+  {r}✕{/} {w}The hub can't sign in to the MCP server at https://mailer.acme.internal/mcp{/}
+    {d}The hub couldn't reach auth.acme.internal. The code isn't spent.{/}
+
+    {w}Try{/}
+    {d}·{/} if the server takes a bearer token, pipe it in:
+      {g}printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.interna{/}
+{g}l/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin{/}
+    {d}·{/} or run it again, and answer no to use a bearer token
+
+  {d}E-MCP-AUTHORIZATION · koopla.dev/docs/errors/mcp-authorization{/}
+
+[exit 1]

@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--oauth and --bearer-stdin don't go together",
+    "why": "Each is a way for the hub to sign in to the server. Pick one.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--oauth"
+  },
+  "warnings": [],
+  "next": []
+}
+
+--- stderr
+(nothing)
+
+[exit 2]

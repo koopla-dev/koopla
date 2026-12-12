@@ -54,7 +54,9 @@ func NewMCP(access *Access, servers MCPServers) *MCP {
 // an app it has no manifest or config for, a *domain.NotMCPError for an app
 // whose manifest isn't mcp, an error wrapping domain.ErrNotServing for an
 // app that may not receive calls, and a *domain.MCPUnreachableError when
-// the tools can't be listed: then nothing is published.
+// the tools can't be listed: then nothing is published. A server that
+// answers 401 to an OAuth grant's access token gets the grant refreshed,
+// through Hooks.Unauthorized (ADR-0034 §9).
 func (m *MCP) Sync(ctx context.Context, who domain.Principal, app domain.AppID) (domain.MCPSync, error) {
 	if err := who.RequireOperator(); err != nil {
 		return domain.MCPSync{}, err
@@ -82,6 +84,10 @@ func (m *MCP) sync(ctx context.Context, app domain.AppID) (domain.MCPSync, error
 	}
 	draft, err := m.draft(ctx, app, endpoint(a.key, to, sealed))
 	if err != nil {
+		var unreachable *domain.MCPUnreachableError
+		if token := oauthToken(sealed); token != "" && errors.As(err, &unreachable) && unreachable.Unauthorized() {
+			a.hooks.unauthorized(token)
+		}
 		return domain.MCPSync{}, err
 	}
 	now := a.now()
@@ -169,16 +175,23 @@ func (m *MCP) serving(ctx context.Context, tx ReadTx, current domain.Manifest, n
 // draft lists the tools of app's server at to, outside any transaction,
 // and makes their manifest.
 func (m *MCP) draft(ctx context.Context, app domain.AppID, to domain.Endpoint) (domain.MCPDraft, error) {
-	listCtx, cancel := context.WithTimeout(ctx, m.listTimeout)
-	defer cancel()
-	tools, err := m.servers.ListTools(listCtx, app, to)
+	tools, err := m.list(ctx, app, to)
 	if err != nil {
-		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
-			err = &domain.MCPUnreachableError{Reason: domain.MCPTimeout, Err: err}
-		}
 		return domain.MCPDraft{}, err
 	}
 	return domain.NewMCPDraft(app, to.Transport.URL, tools)
+}
+
+// list lists the tools of app's server at to, within listTimeout: a list
+// that takes longer fails with a *domain.MCPUnreachableError, timeout.
+func (m *MCP) list(ctx context.Context, app domain.AppID, to domain.Endpoint) ([]domain.MCPTool, error) {
+	listCtx, cancel := context.WithTimeout(ctx, m.listTimeout)
+	defer cancel()
+	tools, err := m.servers.ListTools(listCtx, app, to)
+	if err != nil && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+		err = &domain.MCPUnreachableError{Reason: domain.MCPTimeout, Err: err}
+	}
+	return tools, err
 }
 
 // watched returns the apps MCPWatch syncs, sorted: every app whose current

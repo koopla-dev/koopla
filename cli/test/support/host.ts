@@ -30,6 +30,8 @@ export interface FakeOptions {
   readonly now?: () => number;
   /** Waits on the clock: at once by default. A test moves its clock here. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** Whether the browser opener starts: it does by default. */
+  readonly opens?: boolean;
   /** The OS: linux by default. */
   readonly platform?: string;
   /** The home directory: /home/ada by default. */
@@ -61,6 +63,8 @@ export interface ExecCall {
 export interface FakeHost extends Host {
   readonly writes: Write[];
   readonly execs: ExecCall[];
+  /** The addresses handed to the browser opener, in order. */
+  readonly opened: string[];
   readonly spawns: SpawnCall[];
   /** Every signal sent, not the alive tests. */
   readonly kills: KillCall[];
@@ -98,6 +102,7 @@ class FakeStdin extends PassThrough {
 export function fakeHost(options: FakeOptions = {}): FakeHost {
   const writes: Write[] = [];
   const execs: ExecCall[] = [];
+  const opened: string[] = [];
   const spawns: SpawnCall[] = [];
   const kills: KillCall[] = [];
   const platform = options.platform ?? "linux";
@@ -112,6 +117,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
   return {
     writes,
     execs,
+    opened,
     spawns,
     kills,
     stdout: stream("stdout", options.stdoutTTY ?? false),
@@ -134,6 +140,10 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
     now: options.now ?? (() => 0),
     sleep: options.sleep ?? (() => Promise.resolve()),
+    openBrowser: (url) => {
+      opened.push(url);
+      return Promise.resolve(options.opens ?? true);
+    },
     randomToken: () => RANDOM_TOKEN,
     platform,
     homedir: options.homedir ?? "/home/ada",

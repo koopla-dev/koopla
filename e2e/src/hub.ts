@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type {
   App,
   AuditPage,
+  Consent,
   EventDetail,
   EventReceipt,
   ManifestSummary,
@@ -165,6 +166,25 @@ export class Hub {
       "PUT",
       `/api/v1/tokens/${encodeURIComponent(id)}/server-credential`,
       { bearer },
+    );
+  }
+
+  /**
+   * POST /api/v1/tokens/{id}/consents: an OAuth sign-in for the MCP server
+   * the token serves (ADR-0034 §7).
+   */
+  startConsent(id: string): Promise<Consent> {
+    return this.api<Consent>(
+      "POST",
+      `/api/v1/tokens/${encodeURIComponent(id)}/consents`,
+    );
+  }
+
+  /** GET /api/v1/consents/{id}: how a sign-in stands. */
+  consent(id: string): Promise<Consent> {
+    return this.api<Consent>(
+      "GET",
+      `/api/v1/consents/${encodeURIComponent(id)}`,
     );
   }
 

@@ -1,0 +1,11 @@
+429 Too Many Requests
+Content-Type: application/problem+json
+Retry-After: 540
+
+{
+  "type": "https://koopla.dev/docs/errors/too-many-attempts",
+  "title": "Too many sign-ins",
+  "status": 429,
+  "detail": "This pairing code has started as many sign-ins as it may. Finish one of them, or try again in 540 seconds.",
+  "code": "too_many_attempts"
+}

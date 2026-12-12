@@ -252,6 +252,50 @@ func TestNewCredentialSetAuditEntry(t *testing.T) {
 	})
 }
 
+func TestNewCredentialSetAuditEntryNamesTheIssuer(t *testing.T) {
+	t.Parallel()
+	token := domain.Token{ID: "tok_5be27a10c9d3e865", Kind: domain.TokenApp, App: "mailer", Prefix: "kpl_live_3f9a"}
+	label := domain.CredentialLabel{Token: token.ID, Origin: "https://mailer.acme.internal"}
+	sealed := domain.SealGrant(testKey, [domain.NonceBytes]byte{}, label,
+		domain.OAuthGrant{Access: "sentinel-access", Issuer: "https://auth.acme.internal"}, auditAt, time.Hour)
+	e, err := domain.NewCredentialSetAuditEntry(auditID, operator, token, sealed)
+	checkEntry(t, "credential set", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"mailer"},
+		Action: domain.AuditTokenCredentialSet,
+		Detail: `{"token":"tok_5be27a10c9d3e865","prefix":"kpl_live_3f9a","kind":"oauth","origin":"https://mailer.acme.internal","issuer":"https://auth.acme.internal"}`,
+	})
+}
+
+func TestNewTokenRevokedAuditEntryNamesAnOAuthGrant(t *testing.T) {
+	t.Parallel()
+	token := domain.Token{ID: "tok_5be27a10c9d3e865", Kind: domain.TokenApp, App: "mailer", Prefix: "kpl_live_3f9a"}
+	e, err := domain.NewTokenRevokedAuditEntry(auditID, auditAt, operator, token, domain.CredentialOAuth)
+	checkEntry(t, "revoked", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"mailer"},
+		Action: domain.AuditTokenRevoked, Detail: `{"token":"tok_5be27a10c9d3e865","prefix":"kpl_live_3f9a","serverCredential":"oauth"}`,
+	})
+}
+
+func TestNewConsentLapsedAuditEntry(t *testing.T) {
+	t.Parallel()
+	token := domain.Token{ID: "tok_5be27a10c9d3e865", Kind: domain.TokenApp, App: "mailer", Prefix: "kpl_live_3f9a"}
+	e, err := domain.NewConsentLapsedAuditEntry(auditID, token, "https://auth.acme.internal",
+		domain.RefreshFailure{At: auditAt, Failure: domain.RefreshRefused, Error: "invalid_grant"})
+	checkEntry(t, "refused", e, err, wantEntry{
+		Actor: domain.AuditByHub, Apps: []domain.AppID{"mailer"}, Action: domain.AuditTokenConsentLapsed,
+		Detail: `{"token":"tok_5be27a10c9d3e865","prefix":"kpl_live_3f9a","issuer":"https://auth.acme.internal","failure":"refused","error":"invalid_grant"}`,
+	})
+	e, err = domain.NewConsentLapsedAuditEntry(auditID, token, "https://auth.acme.internal",
+		domain.RefreshFailure{At: auditAt, Failure: domain.RefreshNoToken})
+	checkEntry(t, "no refresh token", e, err, wantEntry{
+		Actor: domain.AuditByHub, Apps: []domain.AppID{"mailer"}, Action: domain.AuditTokenConsentLapsed,
+		Detail: `{"token":"tok_5be27a10c9d3e865","prefix":"kpl_live_3f9a","issuer":"https://auth.acme.internal","failure":"no_refresh_token","error":null}`,
+	})
+	if e.Action.Kind() != "token" {
+		t.Errorf("kind = %q", e.Action.Kind())
+	}
+}
+
 func TestNewOperatorCreatedAuditEntry(t *testing.T) {
 	t.Parallel()
 	token := domain.Token{ID: "tok_5be27a10c9d3e865", Kind: domain.TokenOperator, CreatedAt: auditAt}

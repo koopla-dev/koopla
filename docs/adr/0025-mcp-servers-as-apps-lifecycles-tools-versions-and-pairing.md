@@ -319,6 +319,8 @@ An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` w
 ### 7. Pairing an MCP server
 
 > The `mcp` form takes an optional `bearer`. Re-pairing supersedes the app's older tokens, and `mcp_unreachable` carries a `reason` (`authorization`, `authorization_refused`, …) ([ADR-0030 §5](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#5-revocation-re-pairing-and-rotation), [ADR-0030 §6](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#6-presenting-it-endpoint-the-adapter-and-egress)).
+>
+> The `mcp` form also takes `oauth`: it starts a consent and answers `202` until the OAuth callback pairs the server ([ADR-0034 §6](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#6-pairing-a-server-that-needs-oauth)).
 
 **The request.** `PairingRequest` becomes one of:
 

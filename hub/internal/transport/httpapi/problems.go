@@ -29,8 +29,15 @@ type problem struct {
 	Revision *int          `json:"revision,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
 	Rule     string        `json:"rule,omitempty"`
-	// Reason says why mcp_unreachable.
+	// Reason says why mcp_unreachable, oauth_unavailable or
+	// consent_failed.
 	Reason string `json:"reason,omitempty"`
+	// AuthorizationServer is the issuer the hub can sign in to, for
+	// mcp_unreachable and oauth_unavailable (ADR-0034 §6).
+	AuthorizationServer string `json:"authorizationServer,omitempty"`
+	// Error is the authorization server's error code, for consent_failed
+	// with the reason refused.
+	Error string `json:"error,omitempty"`
 	// Digest is the active rule's digest for draft_stale: a JSON string,
 	// or null when there is none.
 	Digest json.RawMessage `json:"digest,omitempty"`
@@ -97,6 +104,9 @@ func problemFor(err error) (p problem, known bool) {
 		return p, true
 	}
 	if p, ok := mcpProblem(err); ok {
+		return p, true
+	}
+	if p, ok := consentProblem(err); ok {
 		return p, true
 	}
 	if p, ok := socketProblem(err); ok {
