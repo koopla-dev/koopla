@@ -8,7 +8,7 @@ import {
 } from "react";
 import { createSession } from "../api/client.js";
 import { ApiError, NetworkError } from "../api/errors.js";
-import { useRecheck, useSignedIn } from "../live/live.js";
+import { useHubStatus, useRecheck, useSignedIn } from "../live/live.js";
 import { Icon } from "../ui/Icon.js";
 import { PageHeader } from "../ui/PageHeader.js";
 import { readOperatorToken, type TokenProblem } from "./operatorToken.js";
@@ -48,6 +48,21 @@ function failureText(error: unknown): string {
   throw error;
 }
 
+/**
+ * The error line when the hub refused the sign-in link the page was opened
+ * with (ADR-0033 §9). Provisional words: the Designer adds this case to the
+ * copy table of dashboard-sign-in.md §3.
+ */
+export const signInLinkRefused =
+  "That sign-in link has expired or was already used. Sign in with the operator token instead.";
+
+/** What the error line says when the hub refused a sign-in link. */
+function linkFailureText(error: unknown): string {
+  return error instanceof ApiError && error.status === 401
+    ? signInLinkRefused
+    : failureText(error);
+}
+
 interface Failure {
   text: ReactNode;
   /** Counts failures, so a repeated message is announced again. */
@@ -59,15 +74,18 @@ interface Failure {
  * page while the dashboard is signed out. It trades the operator token for a
  * session cookie and keeps the token no longer than that request. focusField
  * puts focus in the field on mount: on a first load, not after a session
- * ended (spec §4, §5).
+ * ended (spec §4, §5). A refused sign-in link shows as its first error.
  */
 export function SignIn({ focusField }: { focusField: boolean }) {
   const signedIn = useSignedIn();
   const recheck = useRecheck();
+  const { refusedLink } = useHubStatus();
   const [value, setValue] = useState("");
   const [shown, setShown] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [failure, setFailure] = useState<Failure | undefined>(undefined);
+  const [failure, setFailure] = useState<Failure | undefined>(() =>
+    refusedLink ? { text: linkFailureText(refusedLink), n: 1 } : undefined,
+  );
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const ids = {
