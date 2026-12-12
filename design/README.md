@@ -71,21 +71,22 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 | `koopla replay`: the plan, skips, the confirmation, the wait, the result, errors, help                                  | `specs/cli-replay.md`        | BORG-410                                                  |
 | `koopla rules pull`: written, conflicts, outside the folder, out of date, nothing to pull, errors                       | `specs/cli-rules-pull.md`    | BORG-484                                                  |
 | `koopla test`: the failing case, every outcome, a large manifest, errors, `--format github`, drift                      | `specs/cli-test.md`          | BORG-409, BORG-481                                        |
+| `koopla daemon link`, `unlink`, the link in `daemon status`, and `koopla links`: states, prompts, errors                | `specs/cli-link.md`          | BORG-524                                                  |
 | `install.sh`: the first install, the signature, replacing a version, the PATH, errors, plain                            | `specs/install-sh.md`        | BORG-418                                                  |
 
 ### Specs that extend a board
 
-| Screen                                                                                                                       | Spec                                            | Built in                                    |
-| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------- |
-| Events, and Overview's Event stream and Live events panels                                                                   | `specs/dashboard-events.md`                     | BORG-405; replay (§12) BORG-410             |
-| Audit log, and `koopla audit verify`                                                                                         | `specs/dashboard-audit.md`                      | BORG-411; `replay.started` (§3.14) BORG-410 |
-| Settings › Pairing and tokens: Create CI token                                                                               | `specs/dashboard-settings-ci-token.md`          | BORG-482                                    |
-| Settings › Pairing and tokens: an MCP server's bearer token                                                                  | `specs/dashboard-settings-server-credential.md` | BORG-486                                    |
-| Contracts                                                                                                                    | `specs/dashboard-contracts.md`                  | BORG-413                                    |
-| Rules: editing, drafts and export, the preview, pauses and pins                                                              | `specs/dashboard-rules.md`                      | BORG-412                                    |
-| GitHub README: copy, the demo, light and dark, badges, topics                                                                | `specs/readme.md`                               | BORG-417                                    |
-| koopla.dev landing page: the caught breaking change, motion and pausing, small screens, states                               | `specs/site-landing.md`                         | BORG-415                                    |
-| Site: Docs, Spec and Changelog, and the pages without a board: schema reference, CLI command, error page, search dialog, 404 | `specs/site-docs.md`                            | BORG-416                                    |
+| Screen                                                                                                                       | Spec                                            | Built in                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Events, and Overview's Event stream and Live events panels                                                                   | `specs/dashboard-events.md`                     | BORG-405; replay (§12) BORG-410                                                     |
+| Audit log, and `koopla audit verify`                                                                                         | `specs/dashboard-audit.md`                      | BORG-411; `replay.started` (§3.14) BORG-410; `link` actor (§3.15 to §3.17) BORG-524 |
+| Settings › Pairing and tokens: Create CI token                                                                               | `specs/dashboard-settings-ci-token.md`          | BORG-482                                                                            |
+| Settings › Pairing and tokens: an MCP server's bearer token                                                                  | `specs/dashboard-settings-server-credential.md` | BORG-486                                                                            |
+| Contracts                                                                                                                    | `specs/dashboard-contracts.md`                  | BORG-413                                                                            |
+| Rules: editing, drafts and export, the preview, pauses and pins                                                              | `specs/dashboard-rules.md`                      | BORG-412                                                                            |
+| GitHub README: copy, the demo, light and dark, badges, topics                                                                | `specs/readme.md`                               | BORG-417                                                                            |
+| koopla.dev landing page: the caught breaking change, motion and pausing, small screens, states                               | `specs/site-landing.md`                         | BORG-415                                                                            |
+| Site: Docs, Spec and Changelog, and the pages without a board: schema reference, CLI command, error page, search dialog, 404 | `specs/site-docs.md`                            | BORG-416                                                                            |
 
 ### Reading an artboard
 

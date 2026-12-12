@@ -261,8 +261,9 @@ sequenceDiagram
 | `E-LINK-NOT-FOUND`       | 1    | `links revoke` names a link the team hub doesn't have                                      |
 | `W-LINK-RECONNECTING`    | n/a  | linked, but not `linked` within 15 s: the daemon keeps trying                              |
 | `W-LINK-FORCED`          | n/a  | `unlink --force`: the token is still active on the team hub                                |
+| `W-LINK-REVOKED`         | n/a  | `daemon status` after the team hub refused the link's credential: `unlinked`, `revoked`    |
 
-Reused: `E-BAD-ARGUMENT`. Each new code gets its catalogue row, its error page and its snapshots (ADR-0006 §5, ADR-0028 §6).
+Reused: `E-BAD-ARGUMENT`, `E-NEEDS-ANSWER`, `E-TOO-MANY-ATTEMPTS`, and for `links` `E-HUB-UNREACHABLE` and the operator-token errors ([`design/specs/cli-link.md`](../../design/specs/cli-link.md) §6.2). Each new code gets its catalogue row, its error page and its snapshots (ADR-0006 §5, ADR-0028 §6).
 
 **The words are the Designer's.** No artboard shows linking. Before the build, the Designer writes `design/specs/cli-link.md`: the three states and their reasons, `daemon link`'s prompt and output, `daemon status`'s link block, the `links` commands and every code above. The words live in `commands/daemon/copy.ts` and `commands/links/copy.ts`, and the Designer reviews the snapshots on the PR.
 
