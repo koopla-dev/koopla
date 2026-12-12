@@ -7,7 +7,13 @@ version = "1.2.0"
 description = "Creates invoices when another app calls its create_invoice action through Koopla."
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["koopla", "fastapi>=0.115", "uvicorn>=0.30", "pydantic[email]>=2.9"]
+dependencies = [
+    "koopla",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic[email]>=2.9",
+    "python-dotenv>=1.0",
+]
 classifiers = ["Private :: Do Not Upload"]
 
 [build-system]

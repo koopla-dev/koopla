@@ -152,18 +152,44 @@ describe("a code block", () => {
     );
   });
 
+  it("colours Python with the theme's colours (BORG-422)", async () => {
+    const f = dom(
+      await renderCodeBlock({
+        lang: "py",
+        code: [
+          "from koopla import Call, Koopla",
+          "",
+          'app = Koopla(name="invoicer")  # c',
+          "",
+          '@app.action("create_invoice")',
+          "def create_invoice(input: CreateInvoiceInput, call: Call) -> Invoice:",
+          '    """Create an invoice."""',
+          "    return invoices.create(input, call.id)",
+        ].join("\n"),
+      }),
+    );
+    const byText = (t: string) =>
+      [...f.querySelectorAll("code span")].find((s) => s.textContent === t)
+        ?.className;
+    expect(byText("def")).toBe("text-status-info");
+    expect(byText("# c")).toBe("text-text-subtle");
+  });
+
   it("labels each language by default", async () => {
     const labels = await Promise.all(
-      ["json", "yaml", "ts", "js", "sh", "text", "http"].map(async (lang) => {
-        const f = dom(await renderCodeBlock({ lang, code: "x" }));
-        return f.querySelector("[data-code-label]")?.textContent;
-      }),
+      ["json", "yaml", "ts", "js", "py", "sh", "text", "http"].map(
+        async (lang) => {
+          const f = dom(await renderCodeBlock({ lang, code: "x" }));
+          return f.querySelector("[data-code-label]")?.textContent;
+        },
+      ),
     );
     expect(labels).toEqual([
       "JSON",
       "YAML",
       "TypeScript",
       "JavaScript",
+      "Python",
       "Shell",
       "Text",
       "HTTP",

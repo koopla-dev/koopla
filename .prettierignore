@@ -18,3 +18,7 @@ cli/test/fixtures/python/scans/
 # What Next.js generates for the example shop (examples/shop/.gitignore).
 examples/shop/.next/
 examples/shop/next-env.d.ts
+
+# import-linter's cache: it ignores itself with its own .gitignore, which
+# Prettier does not read.
+.import_linter_cache/

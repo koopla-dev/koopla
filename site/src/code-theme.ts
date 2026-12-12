@@ -153,6 +153,7 @@ export const codeLangs = [
   "yaml",
   "typescript",
   "javascript",
+  "python",
   "shellscript",
   "http",
 ] as const;
@@ -186,6 +187,10 @@ export async function highlight(
   const lines = (await highlighter).codeToTokensBase(code.trimEnd(), {
     lang,
     theme: codeTheme,
+    // No time limit: past Shiki's default 500ms, the rest of a line comes back
+    // untokenized, and the first block also compiles the grammars. The build
+    // must colour a block the same way however busy the machine is.
+    tokenizeTimeLimit: 0,
   });
   return lines.map((line) => {
     const merged: { text: string; className: string }[] = [];

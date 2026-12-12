@@ -55,13 +55,16 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Tests assert, use magic values and reach into private modules on purpose.
-# Tests also use characters that look alike, and made-up keys.
 "scripts/*.py" = ["INP001"]
-# A handler's parameters declare its input, so tests' handlers often ignore them.
 # The scanner reads other programs' objects (apps, routes, Pydantic's core
 # schemas), whose types it can't know.
 "cli/python/koopla_scan/*" = ["ANN401"]
+# An action's first parameter is named input, as the SDK's docs name it. The
+# quickstart shows this file as it is, so the reason lives here, not on the line.
+"examples/invoicer-py/invoicer/actions.py" = ["A002"]
+# Tests assert, use magic values and reach into private modules on purpose.
+# Tests also use characters that look alike, and made-up keys. A handler's
+# parameters declare its input, so tests' handlers often ignore them.
 "**/tests/**" = ["S101", "PLR2004", "SLF001", "INP001", "ANN401", "FBT", "RUF001", "S105", "S106", "ARG001"]
 
 [tool.ruff.lint.pydocstyle]
