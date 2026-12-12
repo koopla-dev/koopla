@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--bearer-stdin read something that isn't a bearer token",
+    "why": "A bearer token is 1 to 4,096 visible ASCII characters with no spaces. Nothing was sent.",
+    "try": [
+      {
+        "label": "pipe it in",
+        "command": "printf %s \"$MCP_TOKEN\" | koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code <code> --bearer-stdin"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--bearer-stdin",
+    "problem": "invalid"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

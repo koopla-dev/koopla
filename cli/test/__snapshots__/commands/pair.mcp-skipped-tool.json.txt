@@ -36,7 +36,8 @@
         "message": "\"2fa-verify\" becomes \"2fa_verify\", which starts with a digit"
       }
     ],
-    "relaxed": []
+    "relaxed": [],
+    "credential": null
   },
   "dashboard": "http://localhost:7400/apps/mailer",
   "warnings": [

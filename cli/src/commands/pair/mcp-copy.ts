@@ -2,6 +2,7 @@
 // when; this file decides the words.
 import type { ManifestSummary, McpSync } from "@koopla/spec/types";
 import { count, t, type Text, type Warning } from "../../kit/index.js";
+import type { BearerProblem } from "./bearer.js";
 import { APP_ID_ADVICE } from "./errors.js";
 
 /** The header (§9.1): the app id isn't known yet when it prints. */
@@ -84,3 +85,61 @@ export function relaxedFix(n: number): Text {
 export function mcpClosing(app: string): Text {
   return `The hub checks ${app}'s tools every 30 seconds and publishes each change.`;
 }
+
+/**
+ * The server as the bearer token's copy names it (§9.7.1): its host when
+ * it's https://, its whole origin otherwise, as §2.1 writes addresses.
+ */
+export function serverHost(server: string): string {
+  const url = new URL(server);
+  return url.protocol === "https:" ? url.host : url.origin;
+}
+
+/** The aside before the prompt (§9.7.1): why it asks, and that it's free. */
+export function bearerAside(server: string): Text {
+  return [
+    t.subject(serverHost(server)),
+    " needs a bearer token. The code isn't spent.",
+  ];
+}
+
+/** The secret prompt (§9.7.1). */
+export const BEARER_PROMPT = {
+  message: "Bearer token",
+  hint: "nothing shows as you type",
+} as const;
+
+/** Why a typed token isn't one, asked again in place (§9.7.2). */
+export function bearerReason(problem: BearerProblem): Text {
+  switch (problem) {
+    case "empty":
+      return ["No token given", t.detail("paste it, or press Ctrl-C to stop")];
+    case "prefixed":
+      return ['That has "Bearer " in front', t.detail("paste the token alone")];
+    case "invalid":
+      return [
+        "That isn't a bearer token",
+        t.detail("it has spaces or characters a header can't carry"),
+      ];
+    case "too_long":
+      return [
+        "That's too long for a bearer token",
+        t.detail("it can be up to 4,096 characters"),
+      ];
+  }
+}
+
+/** The server refused the token the hub sent, asked again in place (§9.7.2). */
+export function refusedReason(server: string): Text {
+  return [
+    t.subject(serverHost(server)),
+    " refused that token",
+    t.detail("check it and paste it again"),
+  ];
+}
+
+/** The paired block's credential row (§9.7.1): never the token itself. */
+export const CREDENTIAL_ROW: Text = [
+  "bearer token",
+  t.detail("sealed by the hub"),
+];

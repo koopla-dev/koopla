@@ -124,6 +124,11 @@ export interface Context<F extends FlagSpecs> {
   /** Sends an HTTP request. Commands hand it to hub/'s client. */
   readonly fetch: Fetch;
   /**
+   * Reads stdin to its end, for a flag that takes a secret from a pipe, such
+   * as pair's --bearer-stdin; undefined when stdin is a terminal.
+   */
+  readonly readStdin: () => Promise<string | undefined>;
+  /**
    * --yes was given. Prompts answer it themselves: a command reads it only
    * where --yes's answer isn't the interactive default (ADR-0014 §5).
    */

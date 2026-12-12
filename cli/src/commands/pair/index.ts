@@ -41,6 +41,7 @@ import { ENV_FILE, parseEnvFile } from "../../env-file.js";
 import { ENV_FILE_MODE, planEnvFile, type EnvPlan } from "./env-file.js";
 import {
   appWithoutServer,
+  bearerWithoutServer,
   EnvFileTrackedError,
   FileUnwritableError,
   ManifestMissingError,
@@ -77,6 +78,7 @@ async function session(ctx: Context<Flags>): Promise<Outcome<PairResult>> {
 
   // 1. koopla.json, with KOOPLA_APP_URL applied, and the flags' values.
   if (given.app !== undefined) throw appWithoutServer();
+  if (given["bearer-stdin"] === true) throw bearerWithoutServer();
   const envFile = parseEnvFile(await readOptional(root, ENV_FILE));
   const manifest = await readAppManifest(
     root,

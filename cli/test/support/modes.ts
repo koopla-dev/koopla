@@ -28,6 +28,13 @@ export interface Invocation {
   /** A fresh fetch for each mode, such as a scripted hub's. */
   readonly fetch?: () => NonNullable<FakeOptions["fetch"]>;
   readonly answers?: readonly string[];
+  /** What's piped to stdin, which then isn't a terminal. */
+  readonly piped?: string;
+  /**
+   * A secret, such as a token typed or piped: no write on stdout or stderr
+   * may contain it, in any mode, escape sequences and redraws included.
+   */
+  readonly secret?: string;
   readonly columns?: number;
   readonly env?: Readonly<Record<string, string>>;
   /** The clock, read after fetch() is made, so a script can move it. */
@@ -62,6 +69,7 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
     ...(invocation.answers === undefined
       ? {}
       : { answers: invocation.answers }),
+    ...(invocation.piped === undefined ? {} : { piped: invocation.piped }),
     ...(invocation.cwd === undefined ? {} : { cwd: invocation.cwd() }),
     ...(invocation.exec === undefined ? {} : { exec: invocation.exec }),
     ...(invocation.fetch === undefined ? {} : { fetch: invocation.fetch() }),
@@ -81,6 +89,12 @@ export async function capture(
   const running = run(args, VERSION, host, invocation.commands ?? []);
   invocation.during?.(host);
   const exit = await running;
+  if (invocation.secret !== undefined)
+    for (const stream of ["stdout", "stderr"] as const)
+      expect(
+        host.text(stream),
+        `${stream} never shows the secret, in ${mode}`,
+      ).not.toContain(invocation.secret);
   return { exit, host };
 }
 

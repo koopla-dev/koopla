@@ -58,12 +58,14 @@ import {
 import {
   AppManagedError,
   HubError,
+  McpAuthorizationError,
   McpUnreachableError,
   NotAHubError,
   PairingCodeExpiredError,
   PairingCodeInvalidError,
   PairingCodeUsedError,
   ScopeMissingError,
+  ServerAuthorizationError,
   TooManyAttemptsError,
   VersionConflictError,
 } from "../../src/hub/index.js";
@@ -430,6 +432,15 @@ describe("the code catalogue (ADR-0006 §5)", () => {
         code: "KPL-7Q4-M2X",
       },
       "It didn't answer.",
+    ),
+    new McpAuthorizationError(
+      {
+        server: "https://mailer.acme.internal/mcp",
+        app: "mailer",
+        code: "KPL-7Q4-M2X",
+      },
+      new ServerAuthorizationError("authorization", "It answered 401."),
+      "no-terminal",
     ),
     new AppManagedError({
       server: "https://mailer.acme.internal/mcp",

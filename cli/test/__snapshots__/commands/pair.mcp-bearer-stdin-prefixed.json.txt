@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--bearer-stdin read \"Bearer \" in front of the token",
+    "why": "Pipe the token alone. Nothing was sent.",
+    "try": [
+      {
+        "label": "pipe it in",
+        "command": "printf %s \"$MCP_TOKEN\" | koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code <code> --bearer-stdin"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--bearer-stdin",
+    "problem": "prefixed"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

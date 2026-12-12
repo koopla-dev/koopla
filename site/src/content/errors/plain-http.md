@@ -8,7 +8,7 @@ The hub's address starts with `http://`, and the hub isn't on this machine. Ever
 
 The warning names the token at risk:
 
-- `koopla pair` sends the pairing code and gets the app token back.
+- `koopla pair` sends the pairing code and gets the app token back. With `--mcp`, it may also send the MCP server's bearer token.
 - `koopla test` sends the app or CI token.
 - `koopla rules apply`, `rules rollback`, `rules pull`, `replay` and `audit verify` send the operator token, which can change every rule.
 

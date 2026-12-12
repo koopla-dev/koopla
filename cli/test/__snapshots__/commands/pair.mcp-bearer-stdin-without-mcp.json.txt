@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--bearer-stdin only goes with --mcp",
+    "why": "It reads an MCP server's bearer token. An app's own pairing sends none.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--bearer-stdin"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

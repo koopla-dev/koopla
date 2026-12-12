@@ -1,0 +1,15 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+
+  {r}✕{/} {w}Can't ask: Pairing code{/}
+    {d}There's no terminal to ask in.{/}
+
+    {w}Try{/}
+    {d}·{/} answer it with: {g}--code <value>{/}
+
+  {d}E-NEEDS-ANSWER · koopla.dev/docs/errors/needs-answer{/}
+
+[exit 2]

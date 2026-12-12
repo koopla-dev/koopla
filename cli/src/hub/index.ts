@@ -32,6 +32,9 @@ export {
   PairingCodeInvalidError,
   PairingCodeUsedError,
   ScopeMissingError,
+  McpAuthorizationError,
+  PIPED_TOKEN,
+  ServerAuthorizationError,
   TooManyAttemptsError,
   VersionConflictError,
   pairingError,
@@ -47,4 +50,6 @@ export type {
   McpFacts,
   PairingFacts,
   ReplayConflict,
+  ServerAuthorization,
+  TokenSource,
 } from "./errors.js";

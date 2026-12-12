@@ -36,7 +36,8 @@
         "at": "/actions/send_email/input/properties/to/pattern",
         "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
       }
-    ]
+    ],
+    "credential": null
   },
   "dashboard": "http://localhost:7400/apps/mailer",
   "warnings": [

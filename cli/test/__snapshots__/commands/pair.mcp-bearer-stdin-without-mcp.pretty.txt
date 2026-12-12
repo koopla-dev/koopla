@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}--bearer-stdin{/} {w}only goes with --mcp{/}
+    {d}It reads an MCP server's bearer token. An app's own pairing sends none.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]
