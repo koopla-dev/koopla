@@ -1,9 +1,10 @@
 // Edits a rule file's text from one rule document to another (ADR-0026 §3),
 // keeping everything the change doesn't touch: comments, blank lines, key
 // order, quoting, spacing, line endings and the final newline. YAML goes
-// through `yaml`'s document API, JSON through its parsed object; then only
-// the lines the edit changed replace the original's. Pure.
-import type { Document } from "yaml";
+// through `yaml`'s document API, a changed sequence item by item, JSON
+// through its parsed object; then only the lines the edit changed replace
+// the original's. Pure.
+import type { Document, YAMLSeq } from "yaml";
 import type { JsonObject, JsonValue } from "../kit/index.js";
 import { diffRules, type Change } from "./diff.js";
 
@@ -78,12 +79,111 @@ function editYaml(
     yaml.parseDocument(text, { version: "1.2", schema: "core" });
   const options = { lineWidth: 0 } as const;
   const doc = parse();
+  editIn(yaml, doc, doc, changes, after);
+  return [parse().toString(options), doc.toString(options)];
+}
+
+/** Where editIn edits: the document, or a map in it. */
+type Target = Pick<Document, "getIn" | "setIn" | "deleteIn">;
+
+/**
+ * Makes each change in target, whose value becomes after. A sequence
+ * changed into another is edited item by item.
+ */
+function editIn(
+  yaml: Yaml,
+  doc: Document,
+  target: Target,
+  changes: readonly Change[],
+  after: JsonValue,
+): void {
   for (const change of changes) {
     const path = segments(change.at);
-    if (change.after === undefined) doc.deleteIn(emptied(path, after));
-    else doc.setIn(path, change.after);
+    const node: unknown = target.getIn(path, true);
+    if (
+      yaml.isSeq(node) &&
+      Array.isArray(change.before) &&
+      Array.isArray(change.after)
+    )
+      editSeq(yaml, doc, node, change.before, change.after);
+    else if (change.after === undefined) target.deleteIn(emptied(path, after));
+    else target.setIn(path, change.after);
   }
-  return [parse().toString(options), doc.toString(options)];
+}
+
+/**
+ * Edits a sequence from before to after item by item, so the items the
+ * change keeps stay the file's nodes, with their comments. A changed item
+ * keeps its node, as a map entry does, when it was and stays a scalar, or
+ * was and stays a map, which is then edited the same way; any other
+ * changed or added item is a new node.
+ */
+function editSeq(
+  yaml: Yaml,
+  doc: Document,
+  seq: YAMLSeq,
+  before: readonly JsonValue[],
+  after: readonly JsonValue[],
+): void {
+  const items: unknown[] = [];
+  let run: Step[] = [];
+  // A changed item is a drop and an add in one run: they pair in order.
+  const flush = (): void => {
+    const dropped = run.flatMap((s) => (s.kind === "drop" ? [s.from] : []));
+    for (const s of run) {
+      if (s.kind !== "add") continue;
+      const from = dropped.shift();
+      items.push(
+        from === undefined
+          ? doc.createNode(after[s.to] ?? null)
+          : changedItem(
+              yaml,
+              doc,
+              seq.items[from],
+              before[from] ?? null,
+              after[s.to] ?? null,
+            ),
+      );
+    }
+    run = [];
+  };
+  for (const step of lcsDiff(before, after, sameDocument)) {
+    if (step.kind !== "same") {
+      run.push(step);
+      continue;
+    }
+    flush();
+    items.push(seq.items[step.from]);
+  }
+  flush();
+  seq.items = items;
+}
+
+/** An item's node changed from was to value: the same node where it can be. */
+function changedItem(
+  yaml: Yaml,
+  doc: Document,
+  node: unknown,
+  was: JsonValue,
+  value: JsonValue,
+): unknown {
+  if (yaml.isScalar(node) && !isCollection(value)) {
+    node.value = value;
+    return node;
+  }
+  if (yaml.isMap(node) && isMap(was) && isMap(value)) {
+    editIn(yaml, doc, node, diffRules(was, value), value);
+    return node;
+  }
+  return doc.createNode(value);
+}
+
+function isCollection(value: JsonValue): boolean {
+  return typeof value === "object" && value !== null;
+}
+
+function isMap(value: JsonValue): value is JsonObject {
+  return isCollection(value) && !Array.isArray(value);
 }
 
 function editJson(
@@ -106,7 +206,7 @@ function editJson(
  * Where a removal starts: the shortest part of path that after has
  * nothing at, so a map the draft dropped goes whole, not left empty.
  */
-function emptied(path: readonly string[], after: JsonObject): string[] {
+function emptied(path: readonly string[], after: JsonValue): string[] {
   for (let n = 1; n < path.length; n++)
     if (valueAt(after, path.slice(0, n)) === undefined) return path.slice(0, n);
   return [...path];
@@ -180,7 +280,7 @@ export function mergeLines(
   const to = edited.split("\n");
   const matched = new Map<number, number>();
   let k = 0;
-  for (const step of lineDiff(from.map(squeezed), was.map(squeezed))) {
+  for (const step of lcsDiff(from.map(squeezed), was.map(squeezed))) {
     if (step.kind === "same") matched.set(step.from, k++);
     else if (step.kind === "add") k++;
   }
@@ -190,7 +290,7 @@ export function mergeLines(
     out.push(...was.slice(next, line));
     next = line + 1;
   };
-  for (const step of lineDiff(from, to)) {
+  for (const step of lcsDiff(from, to)) {
     if (step.kind === "add") {
       out.push(to[step.to] ?? "");
       continue;
@@ -214,8 +314,15 @@ type Step =
   | { readonly kind: "add"; readonly to: number }
   | { readonly kind: "drop"; readonly from: number };
 
-/** A line diff by longest common subsequence: rule files are short. */
-function lineDiff(a: readonly string[], b: readonly string[]): Step[] {
+/**
+ * A diff of lines, or of a sequence's items, by longest common
+ * subsequence: rule files and their sequences are short.
+ */
+function lcsDiff<T>(
+  a: readonly T[],
+  b: readonly T[],
+  same: (x: T, y: T) => boolean = Object.is,
+): Step[] {
   const n = a.length;
   const m = b.length;
   // lcs[i * (m + 1) + j]: the longest common run of a[i..] and b[j..].
@@ -223,15 +330,14 @@ function lineDiff(a: readonly string[], b: readonly string[]): Step[] {
   const at = (i: number, j: number): number => lcs[i * (m + 1) + j] ?? 0;
   for (let i = n - 1; i >= 0; i--)
     for (let j = m - 1; j >= 0; j--)
-      lcs[i * (m + 1) + j] =
-        a[i] === b[j]
-          ? at(i + 1, j + 1) + 1
-          : Math.max(at(i + 1, j), at(i, j + 1));
+      lcs[i * (m + 1) + j] = same(a[i] as T, b[j] as T)
+        ? at(i + 1, j + 1) + 1
+        : Math.max(at(i + 1, j), at(i, j + 1));
   const steps: Step[] = [];
   let i = 0;
   let j = 0;
   while (i < n || j < m) {
-    if (i < n && j < m && a[i] === b[j]) {
+    if (i < n && j < m && same(a[i] as T, b[j] as T)) {
       steps.push({ kind: "same", from: i });
       i++;
       j++;
