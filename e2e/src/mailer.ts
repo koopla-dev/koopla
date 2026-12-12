@@ -58,6 +58,15 @@ export interface HttpMailer {
 }
 
 /**
+ * What else the mailer does over HTTP: demand a bearer token
+ * (MAILER_BEARER) and log each request it answers (MAILER_REQUESTS).
+ */
+export interface HttpMailerOptions {
+  bearer?: string;
+  requests?: string;
+}
+
+/**
  * Starts the mailer with --http on port, serving tools, and waits until it
  * prints the URL it listens on.
  */
@@ -67,6 +76,7 @@ export async function startHttpMailer(
   outbox: string,
   tools: readonly Tool[],
   cwd: string,
+  options: HttpMailerOptions = {},
 ): Promise<HttpMailer> {
   const child = Child.start(
     name,
@@ -74,7 +84,14 @@ export async function startHttpMailer(
     [main, "--http", String(port)],
     {
       cwd,
-      env: childEnv({ MAILER_OUTBOX: outbox, MAILER_TOOLS: tools.join(",") }),
+      env: childEnv({
+        MAILER_OUTBOX: outbox,
+        MAILER_TOOLS: tools.join(","),
+        ...(options.bearer !== undefined && { MAILER_BEARER: options.bearer }),
+        ...(options.requests !== undefined && {
+          MAILER_REQUESTS: options.requests,
+        }),
+      }),
     },
   );
   let url: string | undefined;
@@ -93,6 +110,24 @@ export async function startHttpMailer(
     [child],
   );
   return { child, url: url ?? "" };
+}
+
+/** One line of the request log: an HTTP request the mailer answered. */
+export interface MailerRequest {
+  method: string;
+  path: string;
+  status: number;
+  bearer: "none" | "ok" | "wrong";
+  at: string;
+}
+
+/** Every request the mailer has answered, oldest first. */
+export async function mailerRequests(file: string): Promise<MailerRequest[]> {
+  const text = await readFile(file, "utf8").catch(() => "");
+  return text
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line) as MailerRequest);
 }
 
 /** Every call the mailer has taken, oldest first. A missing file is none. */
