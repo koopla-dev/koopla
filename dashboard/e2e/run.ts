@@ -10,6 +10,7 @@
 //   ONLY=audit pnpm --filter @koopla/dashboard e2e
 //   ONLY=contracts pnpm --filter @koopla/dashboard e2e
 //   ONLY=rules pnpm --filter @koopla/dashboard e2e
+//   ONLY=credentials pnpm --filter @koopla/dashboard e2e
 //
 // Events, the Overview event panels, the smoothness check and the Audit page
 // run on a fake hub (e2e/fake-hub.ts) that serves the dashboard's build;
@@ -17,6 +18,8 @@
 // ONLY=contracts runs the Contracts page on its own hub, seeded through the
 // API from e2e/contracts-fixtures.ts. ONLY=rules runs the Rules page on the
 // real hub, whose preview and drafts it tests, and on a seeded board.
+// ONLY=credentials runs an MCP server's bearer token on Settings on the fake
+// hub, with the PUT and DELETE it sends answered by page.route.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -41,9 +44,14 @@ import {
 } from "playwright-core";
 import { isDeepStrictEqual } from "node:util";
 import type {
+  App,
   DeliveryDetail,
   DeliverySummary,
+  McpSync,
+  Problem,
   RuleSet,
+  ServerCredential,
+  Token,
 } from "@koopla/spec/types";
 import { parse as parseYaml } from "yaml";
 import { FakeHub, noReplays } from "./fake-hub.ts";
@@ -2547,6 +2555,10 @@ async function main() {
     await fakeOnly(only === "events" ? eventsPages : auditPages);
     return;
   }
+  if (only === "credentials") {
+    await fakeOnly(credentialsPages);
+    return;
+  }
   if (only === "contracts") {
     await contractsOnly();
     return;
@@ -2889,6 +2901,274 @@ async function contractsOnly() {
   note(`\naxe violations and page errors: ${String(bad)}`);
   writeFileSync(join(out, "report.md"), `${log.join("\n")}\n`);
   if (bad > 0) process.exitCode = 1;
+}
+
+/**
+ * Eight apps with four MCP servers that hold each state of a bearer token
+ * (credential spec §2): mailer none, docs set, tickets unreadable, wiki for
+ * an old address. Hosts follow the spec's sample, acme.internal.
+ */
+function credentialHub(now: number): FixtureHub {
+  const base = eightApps(now);
+  const mailer = base.apps.find((a) => a.app === "mailer");
+  if (mailer === undefined) throw new Error("eightApps has no mailer");
+  const server = (id: string): App => ({
+    ...mailer,
+    app: id,
+    transport: { kind: "mcp", url: `https://${id}.acme.internal/mcp` },
+    current: { ...mailer.current, app: id },
+  });
+  const stored = (
+    state: ServerCredential["state"],
+    origin: string,
+  ): ServerCredential => ({
+    kind: "bearer",
+    origin,
+    setAt: new Date(now - 3 * 24 * 60 * MIN_MS).toISOString(),
+    state,
+  });
+  const servers: [string, number, ServerCredential | null][] = [
+    ["mailer", 0xc1a8, null],
+    ["docs", 0xd0c5, stored("ok", "https://docs.acme.internal")],
+    ["tickets", 0x71c4, stored("unreadable", "https://tickets.acme.internal")],
+    ["wiki", 0x91f1, stored("other_origin", "https://old-wiki.acme.internal")],
+  ];
+  const tokens: Token[] = servers.map(([id, n, serverCredential]) => ({
+    id: `tok_${n.toString(16)}000000000000`,
+    kind: "app",
+    app: id,
+    prefix: `kpl_live_${n.toString(16)}`,
+    scopes: ["actions:serve"],
+    createdAt: new Date(now - 5 * 24 * 60 * MIN_MS).toISOString(),
+    lastUsedAt: new Date(now - 2 * MIN_MS).toISOString(),
+    serverCredential,
+  }));
+  return {
+    ...base,
+    apps: [
+      ...base.apps.filter((a) => a.app !== "mailer"),
+      ...servers.map(([id]) => server(id)),
+    ].sort((a, b) => (a.app < b.app ? -1 : 1)),
+    tokens: [...base.tokens.filter((t) => t.app !== "mailer"), ...tokens].sort(
+      (a, b) => (a.app < b.app ? -1 : 1),
+    ),
+  };
+}
+
+const MIN_MS = 60_000;
+
+/**
+ * ONLY=credentials: an MCP server's bearer token on Settings › Pairing and
+ * tokens (credential spec §7), on the fake hub in both themes: the four
+ * states of the line, the panel for Set and for Replace from unreadable,
+ * checking, a refused token, saved with a paused rule, the confirmation row
+ * with a credential and the revoked row, and the panel at 375px. The PUT
+ * and DELETE are page.route'd; axe runs on each state.
+ */
+async function credentialsPages(browser: Browser): Promise<number> {
+  let bad = 0;
+  const now = Date.now();
+  const fake = new FakeHub(credentialHub(now), noEvents(now));
+  await fake.start();
+  const json = (route: Route, status: number, body: unknown) =>
+    route.fulfill({
+      status,
+      contentType:
+        status >= 400 ? "application/problem+json" : "application/json",
+      body: JSON.stringify(body),
+    });
+  try {
+    for (const theme of themes) {
+      note(`\n## Settings, an MCP server's bearer token, ${theme}`);
+      fake.apps = credentialHub(now);
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: HEIGHT },
+        colorScheme: theme,
+        // The panel rises in; screenshots want it settled.
+        reducedMotion: "reduce",
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const card = page.locator("section.tokens-host");
+      const panel = page.getByRole("region", { name: /^Bearer token for/ });
+      const capture = async (name: string) => {
+        await shot(page, `${name}-${theme}`, "full");
+        await card.screenshot({ path: join(out, `${name}-card-${theme}.png`) });
+        note(`  screenshot ${name}-card-${theme}.png`);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+
+      await visit(page, `${fake.base}/settings/pairing`);
+      await card.getByText("No bearer token", { exact: true }).waitFor();
+      await capture("credential-states");
+      await sideBySide(
+        context,
+        `credential-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `credential-states-${theme}.png`)],
+        [
+          "Artboard (dark only)",
+          join(root, "design/artboards/dashboard/settings.png"),
+        ],
+      );
+
+      note("\n### The panel");
+      await page
+        .getByRole("button", { name: "Set bearer token for mailer" })
+        .click();
+      await capture("credential-panel-set");
+      await panel.getByRole("button", { name: "Cancel" }).click();
+      await page
+        .getByRole("button", { name: "Replace bearer token for tickets" })
+        .click();
+      await capture("credential-panel-replace-unreadable");
+      await page.keyboard.press("Escape");
+      await page
+        .getByRole("button", { name: "Replace bearer token for wiki" })
+        .click();
+      await capture("credential-panel-replace-other-origin");
+      await page.keyboard.press("Escape");
+
+      note("\n### Checking, refused, saved with a paused rule");
+      let held: Route | undefined;
+      await page.route("**/api/v1/tokens/*/server-credential", (route) => {
+        held = route;
+      });
+      await page
+        .getByRole("button", { name: "Set bearer token for mailer" })
+        .click();
+      await panel
+        .getByLabel("Bearer token", { exact: true })
+        .fill("sk_live_4f9c2a7e");
+      await panel.getByRole("button", { name: "Save token" }).click();
+      await panel.getByText("Checking it with").waitFor();
+      await capture("credential-checking");
+      if (held === undefined) throw new Error("no PUT was held");
+      await json(held, 502, {
+        type: "https://koopla.dev/docs/errors/mcp_unreachable",
+        title: "The hub can't reach the MCP server.",
+        status: 502,
+        detail: "It answered 401 to the bearer token the hub sent.",
+        code: "mcp_unreachable",
+        reason: "authorization_refused",
+      } satisfies Problem);
+      await panel.getByText("refused this token").waitFor();
+      await capture("credential-refused");
+      await page.unroute("**/api/v1/tokens/*/server-credential");
+
+      await page.route("**/api/v1/tokens/*/server-credential", (route) => {
+        // Stored: the refetch after the PUT lists it, as the hub would.
+        fake.apps.tokens = fake.apps.tokens.map((t) =>
+          t.app === "mailer"
+            ? {
+                ...t,
+                serverCredential: {
+                  kind: "bearer",
+                  origin: "https://mailer.acme.internal",
+                  setAt: new Date().toISOString(),
+                  state: "ok",
+                },
+              }
+            : t,
+        );
+        return json(route, 200, {
+          app: "mailer",
+          outcome: "published",
+          version: "2.0.0",
+          previous: "1.0.0",
+          tools: 2,
+          skipped: [],
+          relaxed: [],
+          rules: {
+            using: 1,
+            paused: [
+              {
+                rule: "receipt-on-order",
+                on: "shop.order.paid",
+                call: "mailer.send_receipt",
+                findings: [
+                  {
+                    code: "required_added",
+                    effect: "breaking",
+                    at: "/actions/send_receipt/input",
+                    path: ["locale"],
+                    reason: "is now required",
+                    rules: [{ rule: "receipt-on-order", fields: [] }],
+                  },
+                ],
+              },
+            ],
+          },
+        } satisfies McpSync);
+      });
+      await panel.getByRole("button", { name: "Save token" }).click();
+      await panel.getByRole("button", { name: "Done" }).waitFor();
+      await capture("credential-saved-paused");
+      await panel.getByRole("button", { name: "Done" }).click();
+      await page.unroute("**/api/v1/tokens/*/server-credential");
+      await capture("credential-saved");
+
+      note("\n### Revoke with a credential");
+      await page.route("**/api/v1/tokens/*", (route) => {
+        if (route.request().method() !== "DELETE") return route.fallback();
+        const id = route.request().url().split("/").at(-1) ?? "";
+        fake.apps.tokens = fake.apps.tokens.filter((t) => t.id !== id);
+        return route.fulfill({ status: 204 });
+      });
+      await page
+        .getByRole("button", { name: /^Revoke token for docs / })
+        .click();
+      await capture("credential-revoke-confirm");
+      await page
+        .getByRole("button", { name: "Revoke token", exact: true })
+        .click();
+      await card.getByText("Bearer token deleted", { exact: true }).waitFor();
+      await capture("credential-revoked");
+      await context.close();
+
+      note("\n### 375px");
+      fake.apps = credentialHub(now);
+      const narrow = await browser.newContext({
+        viewport: { width: 375, height: 812 },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+      });
+      const small = await narrow.newPage();
+      small.on("pageerror", (e) => errors.push(e.message));
+      await visit(small, `${fake.base}/settings/pairing`);
+      await small
+        .getByRole("button", { name: "Replace bearer token for tickets" })
+        .click();
+      await small
+        .getByRole("region", { name: /^Bearer token for/ })
+        .screenshot({
+          path: join(out, `credential-375-panel-${theme}.png`),
+        });
+      note(`  screenshot credential-375-panel-${theme}.png`);
+      await small.screenshot({
+        path: join(out, `credential-375-${theme}.png`),
+        fullPage: true,
+      });
+      note(`  screenshot credential-375-${theme}.png`);
+      bad += await axe(small, `credential 375px ${theme}`);
+      const sideways = await small.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      note(
+        `  the page scrolls sideways at 375px: ${sideways ? "yes ✗" : "no"}`,
+      );
+      if (sideways) bad++;
+      await narrow.close();
+
+      note(
+        `  page errors: ${errors.length === 0 ? "none" : errors.join("; ")}`,
+      );
+      bad += errors.length;
+    }
+  } finally {
+    await fake.stop();
+  }
+  return bad;
 }
 
 /**

@@ -14,21 +14,54 @@ export interface TokenWording {
 }
 
 /**
- * The words for an app token (BORG-438 spec §3) or a CI token (BORG-482
- * spec §3). One function, so the row, the confirmation row and the
+ * The words for an app token (BORG-438 spec §3), a CI token (BORG-482
+ * spec §3) or an MCP server's token, with or without the bearer token the
+ * hub keeps for it (credential spec §5). mcp says the token's app is an MCP
+ * server. One function, so the row, the confirmation row and the
  * announcement can't disagree.
  */
-export function tokenWording(token: Token): TokenWording {
+export function tokenWording(token: Token, mcp = false): TokenWording {
   const prefix = `${token.prefix}…`;
   switch (token.kind) {
-    case "app":
-      return {
-        revokeLabel: `Revoke token for ${token.app} (${prefix})`,
-        subject: `${token.app}'s token`,
-        consequence:
-          "The app can't reach the hub with it from its next request. To reconnect, pair the app again.",
-        revoked: `Token for ${token.app} revoked.`,
-      };
+    case "app": {
+      const revokeLabel = `Revoke token for ${token.app} (${prefix})`;
+      const subject = `${token.app}'s token`;
+      if (!mcp && token.serverCredential === null)
+        return {
+          revokeLabel,
+          subject,
+          consequence:
+            "The app can't reach the hub with it from its next request. To reconnect, pair the app again.",
+          revoked: `Token for ${token.app} revoked.`,
+        };
+      const pair = <code className="font-mono">koopla pair --mcp</code>;
+      return token.serverCredential === null
+        ? {
+            revokeLabel,
+            subject,
+            consequence: (
+              <>
+                The hub stops calling {token.app}'s tools from the next call,
+                and rules that call them are refused. To connect it again, pair
+                the server with {pair}.
+              </>
+            ),
+            revoked: `Token for ${token.app} revoked.`,
+          }
+        : {
+            revokeLabel,
+            subject,
+            consequence: (
+              <>
+                The hub stops calling {token.app}'s tools from the next call,
+                and deletes the bearer token it keeps for {token.app}. To
+                connect it again, pair the server with {pair} and give the token
+                again.
+              </>
+            ),
+            revoked: `Token for ${token.app} revoked, and its bearer token deleted.`,
+          };
+    }
     case "ci":
       return {
         revokeLabel: `Revoke CI token for ${token.app} (${prefix})`,

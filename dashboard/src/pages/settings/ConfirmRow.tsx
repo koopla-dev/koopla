@@ -4,6 +4,8 @@ import { tokenWording } from "./wording.js";
 
 interface ConfirmRowProps {
   token: Token;
+  /** The token's app is an MCP server: tokenWording says so. */
+  mcp: boolean;
   /** The DELETE is in flight: both buttons are aria-disabled. */
   pending: boolean;
   /** Why the last try failed. Revoke token then tries again. */
@@ -19,6 +21,7 @@ interface ConfirmRowProps {
  */
 export function ConfirmRow({
   token,
+  mcp,
   pending,
   error,
   onCancel,
@@ -45,7 +48,7 @@ export function ConfirmRow({
     };
   }, [onCancel, pending]);
 
-  const words = tokenWording(token);
+  const words = tokenWording(token, mcp);
   const button = "focus-ring h-compact rounded-7 px-12 text-12";
   return (
     <tr ref={row} className="grid">

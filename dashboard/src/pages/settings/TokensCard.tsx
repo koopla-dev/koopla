@@ -18,9 +18,12 @@ import { useClock } from "../../ui/clock.js";
 import { useDelayed } from "../../ui/delayed.js";
 import { CI_PANEL_ID, CITokenPanel } from "./CITokenPanel.js";
 import { ConfirmRow } from "./ConfirmRow.js";
+import { hostOf, originOf, savedAnnouncement } from "./credential.js";
+import { CredentialLine, type CredentialLineKind } from "./CredentialLine.js";
+import { CredentialPanel } from "./CredentialPanel.js";
 import type { Announce } from "../../features/pairing/announce.js";
 import { TokenRowView } from "./TokenRow.js";
-import { tokenRows } from "./tokens.js";
+import { servingTokens, tokenRows } from "./tokens.js";
 import { tokenWording } from "./wording.js";
 
 const LAST_USED_PERIOD = 30_000;
@@ -34,8 +37,16 @@ interface TokensCardProps {
   fallbackFocus: RefObject<HTMLButtonElement | null>;
 }
 
-/** A row's Revoke button, Create pairing code, or Create CI token. */
-type FocusTarget = { row: string } | typeof CREATE | typeof CI | undefined;
+/**
+ * A row's Revoke button, its Set or Replace bearer token button, Create
+ * pairing code, or Create CI token.
+ */
+type FocusTarget =
+  | { row: string }
+  | { credential: string }
+  | typeof CREATE
+  | typeof CI
+  | undefined;
 const CREATE = "create";
 const CI = "ci";
 
@@ -47,7 +58,8 @@ type Confirm =
 
 /**
  * "App tokens" (Settings.dc.html; BORG-438 spec §3), with Create CI token
- * and its panel (BORG-482 spec §1, §2).
+ * and its panel (BORG-482 spec §1, §2), and an MCP server's bearer token
+ * under its token's row (credential spec §1).
  */
 export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
   const queryClient = useQueryClient();
@@ -59,6 +71,16 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
       .filter((app) => app.transport.kind === "mcp")
       .map((app) => app.app),
   );
+  // The current host of each MCP server the hub reaches at a url: only
+  // their serving tokens can take a bearer token (credential spec §1).
+  const hosts = new Map<string, string>();
+  for (const app of apps.data ?? []) {
+    const origin =
+      app.transport.kind === "mcp" && app.transport.url !== undefined
+        ? originOf(app.transport.url)
+        : undefined;
+    if (origin !== undefined) hosts.set(app.app, hostOf(origin));
+  }
   const now = useClock(LAST_USED_PERIOD);
   const showLoading = useDelayed(tokens.isPending);
 
@@ -72,12 +94,38 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
   const [confirm, setConfirm] = useState<Confirm>();
   const [panelOpen, setPanelOpen] = useState(false);
   const ciButton = useRef<HTMLButtonElement>(null);
+  // The token whose bearer token panel is open: one at a time (spec §3).
+  const [credentialFor, setCredentialFor] = useState<string>();
 
   const rows = tokenRows(tokens.data ?? [], revoked);
-  const active = (tokens.data ?? []).filter((t) => !revoked.has(t.id)).length;
+  const active = (tokens.data ?? []).filter((t) => !revoked.has(t.id));
+  // Until the apps load, no row is known to serve an MCP server (spec §1).
+  const serving =
+    apps.data === undefined
+      ? new Set<string>()
+      : servingTokens(active, (app) => hosts.has(app));
+
+  /** The token's app is an MCP server, for its words (spec §5). */
+  const isMcp = (token: Token) =>
+    token.kind === "app" &&
+    (mcpApps.has(token.app) || token.serverCredential !== null);
+
+  /** What the token's credential line shows, if it has one (spec §1). */
+  const lineOf = (
+    token: Token,
+    isRevoked: boolean,
+  ): CredentialLineKind | undefined => {
+    if (isRevoked)
+      return token.serverCredential === null ? undefined : { kind: "deleted" };
+    if (serving.has(token.id)) return { kind: "serving" };
+    if (token.serverCredential !== null) return { kind: "state" };
+    return undefined;
+  };
 
   // Revoke buttons by token id, for focus after the confirmation row.
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // Set or Replace bearer token buttons by token id, for focus after the panel.
+  const credentialButtons = useRef(new Map<string, HTMLButtonElement>());
   // Where focus goes once the next render is in the DOM: a row's Revoke
   // button, or Create pairing code.
   const focusTarget = useRef<FocusTarget>(undefined);
@@ -92,7 +140,9 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
       ? fallbackFocus.current
       : target === CI
         ? ciButton.current
-        : buttons.current.get(target.row)
+        : "credential" in target
+          ? credentialButtons.current.get(target.credential)
+          : buttons.current.get(target.row)
     )?.focus();
   });
 
@@ -116,8 +166,9 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
     onSuccess: (_, token) => {
       setRevoked((m) => new Map(m).set(token.id, token));
       setConfirm(undefined);
+      setCredentialFor((id) => (id === token.id ? undefined : id));
       focusAfterRemoving(token.id);
-      announce(tokenWording(token).revoked);
+      announce(tokenWording(token, isMcp(token)).revoked);
     },
     onError: (err, token) => {
       if (err instanceof ApiError && err.code === "token_not_found") {
@@ -162,7 +213,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
         <div className="flex items-center gap-12 tokens-narrow:w-full tokens-narrow:justify-between">
           {tokens.isSuccess && (
             <span className="text-12-5 text-text-subtle">
-              {String(active)} active
+              {String(active.length)} active
             </span>
           )}
           {/* Gone while the panel is open: it has its own Cancel or Done,
@@ -265,43 +316,94 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
             )}
             {rows.flatMap(({ token, revoked: isRevoked }) => {
               const open = confirm?.id === token.id ? confirm : undefined;
-              const row = (
+              const line = lineOf(token, isRevoked);
+              const credentialOpen =
+                line?.kind === "serving" && credentialFor === token.id;
+              const closeCredential = () => {
+                setCredentialFor(undefined);
+                setFocusTarget({ credential: token.id });
+              };
+              return [
                 <TokenRowView
                   key={token.id}
                   token={token}
                   mcp={token.kind === "app" && mcpApps.has(token.app)}
                   revoked={isRevoked}
+                  joined={line !== undefined}
                   now={now}
                   expanded={expanded.has(token.id)}
                   onToggleScopes={() => {
                     toggleScopes(token.id);
                   }}
                   onRevoke={() => {
+                    // Revoke closes the row's panel and drops its value.
+                    if (credentialOpen) setCredentialFor(undefined);
                     setConfirm({ id: token.id, phase: "asking" });
                   }}
                   buttonRef={(el) => {
                     if (el) buttons.current.set(token.id, el);
                     else buttons.current.delete(token.id);
                   }}
-                />
-              );
-              if (open === undefined || isRevoked) return [row];
-              return [
-                row,
-                <ConfirmRow
-                  key={`${token.id}-confirm`}
-                  token={token}
-                  pending={open.phase === "revoking" || revoke.isPending}
-                  error={open.phase === "failed" ? open.error : undefined}
-                  onCancel={() => {
-                    cancel(token.id);
-                  }}
-                  onConfirm={() => {
-                    if (revoke.isPending) return;
-                    setConfirm({ id: token.id, phase: "revoking" });
-                    revoke.mutate(token);
-                  }}
                 />,
+                line && (
+                  <CredentialLine
+                    key={`${token.id}-credential`}
+                    token={token}
+                    line={line}
+                    host={hosts.get(token.app)}
+                    now={now}
+                    open={credentialOpen}
+                    onOpen={() => {
+                      setCredentialFor(token.id);
+                      if (open !== undefined && open.phase !== "revoking")
+                        setConfirm(undefined);
+                    }}
+                    buttonRef={(el) => {
+                      if (el) credentialButtons.current.set(token.id, el);
+                      else credentialButtons.current.delete(token.id);
+                    }}
+                  />
+                ),
+                credentialOpen && (
+                  <CredentialPanel
+                    key={`${token.id}-panel`}
+                    token={token}
+                    host={hosts.get(token.app)}
+                    announce={announce}
+                    onClose={closeCredential}
+                    onSaved={(sync) => {
+                      closeCredential();
+                      announce(savedAnnouncement(token.app, sync));
+                    }}
+                    onGone={() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: queryKeys.tokens,
+                      });
+                      setCredentialFor(undefined);
+                      focusAfterRemoving(token.id);
+                      announce(
+                        "That token is no longer active, so nothing was stored.",
+                      );
+                    }}
+                  />
+                ),
+                open !== undefined && !isRevoked && (
+                  <ConfirmRow
+                    key={`${token.id}-confirm`}
+                    token={token}
+                    mcp={isMcp(token)}
+                    pending={open.phase === "revoking" || revoke.isPending}
+                    error={open.phase === "failed" ? open.error : undefined}
+                    onCancel={() => {
+                      cancel(token.id);
+                    }}
+                    onConfirm={() => {
+                      if (revoke.isPending) return;
+                      setConfirm({ id: token.id, phase: "revoking" });
+                      revoke.mutate(token);
+                    }}
+                  />
+                ),
               ];
             })}
           </tbody>
