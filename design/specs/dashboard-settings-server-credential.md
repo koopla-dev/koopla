@@ -1,4 +1,4 @@
-# Dashboard: an MCP server's bearer token on Settings › Pairing and tokens (BORG-486)
+# Dashboard: an MCP server's bearer token or OAuth sign-in on Settings › Pairing and tokens (BORG-486, BORG-507)
 
 No artboard draws this. It extends the Settings board (`source/Settings.dc.html`, `artboards/dashboard/settings.png`), the BORG-438 build of its token table (`dashboard/src/pages/settings/`) and the Create CI token panel ([`dashboard-settings-ci-token.md`](dashboard-settings-ci-token.md), BORG-482), whose shape the new panel copies. This spec covers the credential line under an MCP server's token, the Set and Replace panel, what Revoke says for an MCP token, every state, keyboard use and WCAG 2.1 AA. "Known issues in the canvas" in [`../README.md`](../README.md) lists it for the board.
 
@@ -235,3 +235,192 @@ The confirmation row's layout, buttons, focus, Esc and errors stay exactly as BO
 - **Screenshots** at 1440×900 next to `artboards/dashboard/settings.png`: an MCP token row in each of the four states; the panel for Set, for Replace from `unreadable`, while checking, with a refused token, and saved with a paused rule; the MCP confirmation row with a credential; a revoked row's "Bearer token deleted". Add the panel at 375px, in both themes.
 - **Tests:** the four states and which rows get a line (§1's table, including apps loading); the serving-token rule matches the hub's cases (none, one, several, revoked, a CI token); each check in §3.2 sends nothing; each failure in §3.5 with its copy and its ending for Set and Replace; the paused result and its links; every focus target in §4; the wording in §5; the secret in neither the query cache nor the mutation cache, and dropped on every path in §3.6; a sentinel token in no rendered text after a save; and an axe pass on each state of the line and the panel.
 - **The board:** "Known issues in the canvas" in `design/README.md` has the line for this spec.
+
+---
+
+## 8. OAuth sign-ins (BORG-507)
+
+[ADR-0034](../../docs/adr/0034-mcp-oauth-discovery-registration-callback-and-refresh.md) §7 and §13 let the hub keep an OAuth grant for an MCP server's serving token instead of a bearer token, and let the operator start the sign-in from this line. This section adds the grant's states to the credential line (§2), the actions for each state, the sign-in panel, and Revoke's wording. Everything above still holds for bearer tokens. The public page the browser lands on after the sign-in is [`dashboard-oauth-result.md`](dashboard-oauth-result.md).
+
+**Contract additions** (ADR-0034 §11):
+
+- `Token.serverCredential` may be `{ kind: "oauth", origin, setAt, state, issuer, expiresAt, refreshFailure }`. `state` adds `needs_consent`. `refreshFailure` is `null` or `{ at, failure, error }`, with `failure` one of `refused`, `unreachable` and `no_refresh_token`.
+- `POST /api/v1/tokens/{id}/consents` (operator) answers `201` with a `Consent`: `{ id, app, token, issuer, authorizationUrl, redirectUri, expiresAt, state, reason, error }`. It fails with `404 token_not_found`, `409 not_serving_token`, `502 mcp_unreachable`, or `502 oauth_unavailable` with a `reason`.
+- `GET /api/v1/consents/{id}` (operator) reads it, `404 consent_not_found` once the hub has forgotten it. The stream's `consents` topic says one has finished.
+
+**Words.** The page says **sign in** and **sign-in**, as the CLI does (`cli-pair.md` §9.8): the operator signs in at the authorization server and allows access. "Consent" is the API's word and never shows. "OAuth" names what the hub keeps, beside "Bearer token". Hosts are written as §2 writes them; the authorization server's host comes from `serverCredential.issuer` or the consent's `issuer` (`auth.acme.internal`).
+
+### 8.1 The credential line's OAuth states
+
+Text and styles as §2. In the order the hub ranks them (ADR-0034 §11): the first that applies is the one shown.
+
+| `serverCredential` (`kind: "oauth"`)                    | Line                                                                                               | Style                                                                                                                          |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `state: "unreadable"`                                   | "OAuth sign-in unreadable · sealed with another key file"                                          | as §2's unreadable: the `info` icon and "OAuth sign-in unreadable" in `status.warning`, the rest `text.muted`                  |
+| `state: "other_origin"`                                 | "OAuth sign-in for `old.acme.internal` · mailer moved to `mailer.acme.internal`, so it isn't sent" | as §2's `other_origin`                                                                                                         |
+| `state: "needs_consent"`, `failure: "refused"`          | "Sign in again · `auth.acme.internal` refused to refresh the hub's access (`invalid_grant`)"       | the `info` icon and "Sign in again" in `status.warning`; the rest `text.muted`, the host and the error code `font-mono` 11.5px |
+| `state: "needs_consent"`, `failure: "no_refresh_token"` | "Sign in again · the hub's access at `auth.acme.internal` ended, and it can't renew it on its own" | as above                                                                                                                       |
+| `state: "ok"`, `refreshFailure.failure: "unreachable"`  | "OAuth at `auth.acme.internal` · couldn't refresh since 14:02, retrying"                           | the `info` icon and "couldn't refresh since 14:02" in `status.warning`; the rest `text.muted`                                  |
+| `state: "ok"`                                           | "OAuth at `auth.acme.internal` · signed in Dec 12"                                                 | `text.muted`. The date is a `<time>` with `shortDate`, and `fullDateTime` in its `title`, as §2's                              |
+| revoked on this visit, had one                          | "OAuth sign-in deleted"                                                                            | `text.subtle`                                                                                                                  |
+
+- **"Sign in again" leads,** because it is what to do: the line names the action first, then why. The hub keeps sending the old access token until the server refuses it (ADR-0034 §9), so the line doesn't say calls have stopped. If they have, Overview and Apps show the server as offline, as now.
+- **`refused` shows the error code** the authorization server gave (`refreshFailure.error`), since it's what the server's owner will ask for. Without one, the brackets go.
+- **Retrying is a warning, and doesn't ask for anything.** An outage at the authorization server isn't the operator's to fix here. The time is the `<time>` of `refreshFailure.at`: the time of day (`14:02`, 24-hour, as Events shows times) when it's today, `shortDate` otherwise, `fullDateTime` in its `title`. A refresh that works clears it on the next `tokens` refetch.
+- **`expiresAt` isn't shown.** The hub refreshes ahead of it with nobody present, so a countdown would only invite worry.
+- **Long hosts and error codes** wrap as §2's, `break-all` inside `<bdi>`.
+
+### 8.2 Which actions show
+
+The line keeps one action group at its right edge, now up to two buttons, gap `8`, both the §2 secondary style. They wrap under the text together, aligned right.
+
+| The serving token's credential | Buttons, in order                            |
+| ------------------------------ | -------------------------------------------- |
+| none                           | "Sign in with OAuth", "Set bearer token"     |
+| a bearer token, any state      | "Sign in with OAuth", "Replace bearer token" |
+| OAuth, `needs_consent`         | "Sign in again"                              |
+| OAuth, any other state         | "Sign in again", "Use a bearer token"        |
+
+- **Sign-in comes first** where it's offered beside a bearer token, since most hosted servers that need anything want OAuth, and it needs nothing pasted. Neither is primary: the line doesn't know which the server takes. A server that takes neither answers with a clear failure (§8.6).
+- **`needs_consent` shows only "Sign in again".** One action, the one the line asks for. Switching to a bearer token is still possible from `ok`, and from here by signing in or re-pairing.
+- **"Use a bearer token"** opens §3's panel. With an OAuth grant, its Replace line reads "The current sign-in stays until this one works.", and its failure ending reads "Nothing was stored, and the current sign-in stays." Its heading and everything else are §3's.
+- **Accessible names** add the app and start with the visible text: "Sign in with OAuth for mailer", "Sign in again for mailer", "Use a bearer token for mailer". Both buttons have `aria-expanded={false}` and `aria-controls` the row's one panel id: one panel at a time per row, whichever opened it.
+- **Rows without buttons** (§1's table) show the state only, as now.
+- **While either panel is open,** both buttons are gone, as §3 says for one.
+
+### 8.3 The sign-in panel
+
+The same `section` as §3: padding `16 20`, `bg.canvas`, `border.row` above and below, `rise`, `aria-labelledby` its heading, the row's panel id. It shares §3's rules: one credential panel at a time across rows, and Revoke on the row closes it.
+
+It moves through four phases. Focus goes to the heading when the panel opens (`tabIndex={-1}`), and §8.5 says where it goes after.
+
+**1. Starting.** Opening the panel sends `POST /api/v1/tokens/{id}/consents` at once. The heading shows, and after the 200 ms loading delay a line, 13px `text.muted`: "Finding where **mailer.acme.internal** signs in…". The live region says the same once. The section has `aria-busy="true"`. Cancel (secondary) closes the panel. The hub may take up to 10 seconds to discover and register (ADR-0034 §4).
+
+**2. Ready, then waiting.**
+
+```text
+  Sign in to mailer with OAuth
+  The hub signs in at auth.acme.internal as you, and calls mailer's tools
+  with the access you allow. The current bearer token stays until it works.
+
+  [ Open auth.acme.internal ↗ ]                                   [ Close ]
+  Opens in a new tab, and works once, until 14:32.
+
+  ◌ Waiting for you to sign in at auth.acme.internal…
+```
+
+| Part             | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Heading**      | `h3` "Sign in to **mailer** with OAuth", as §3.1's, the app id `font-mono` in `<bdi>`. Kept from phase 1                                                                                                                                                                                                                                                                                                                                    |
+| **Line**         | 13px `text.muted`, `mt-4`. "The hub signs in at **auth.acme.internal** as you, and calls mailer's tools with the access you allow." The host `text.primary`. Then by the current credential: none, nothing more; a bearer token, "The current bearer token stays until it works."; OAuth, "The current sign-in stays until the new one works."                                                                                              |
+| **Address note** | only when the redirect is elsewhere (below), `mt-10`, as §3.1's state note                                                                                                                                                                                                                                                                                                                                                                  |
+| **The link**     | an `<a href={authorizationUrl} target="_blank" rel="noopener noreferrer">` styled as §3.1's primary button (Save token): "Open **auth.acme.internal**", then ` ↗` in an `aria-hidden` span, as the CI panel's workflow link does. After it, an `sr-only` " to sign in (opens in a new tab)", as the CI panel's link has, so the name is "Open auth.acme.internal to sign in (opens in a new tab)" and starts with the visible text. `mt-14` |
+| **Close**        | secondary, `ml-auto`, on the link's row. "Cancel" in phase 1, "Close" from here: once the page is open, closing the panel doesn't stop the sign-in (below)                                                                                                                                                                                                                                                                                  |
+| **Help**         | 12px `text.subtle`, `mt-6`: "Opens in a new tab, and works once, until 14:32." The time is `expiresAt`, as §8.1 writes times, in a `<time>`                                                                                                                                                                                                                                                                                                 |
+| **Waiting**      | 12px `text.muted`, `mt-10`, shown once the link has been clicked or the window has lost focus: "Waiting for you to sign in at **auth.acme.internal**…". No spinner, as elsewhere on the page. It isn't announced: the person is in the other tab                                                                                                                                                                                            |
+
+- **A link, not `window.open`** (ADR-0034 §13): browsers block a window opened after an `await`, and `noopener` keeps the authorization server's page from reaching the dashboard. `noreferrer` keeps the dashboard's address out of its logs. Middle-click and "copy link" work, so the address can be opened in another browser on purpose.
+- **The link stays** after it's clicked, so a tab closed by mistake can be opened again until the sign-in finishes or expires.
+- **Waiting:** the panel refetches the consent (`GET /api/v1/consents/{id}`) on each `consents` message and when the window gets focus back (ADR-0034 §13), and once more when `expiresAt` passes. A `404 consent_not_found` is phase 4's `expired`.
+- **Close doesn't stop the sign-in.** The hub stores the grant at the callback whether or not the panel is open (ADR-0034 §7). So Close closes the panel, and if the sign-in finishes within the time anyway, the `tokens` topic updates the line, and the live region says "Signed in to mailer with OAuth." The Help line already says the link works only until a time; nothing more is promised.
+- **Esc** works as Cancel or Close.
+
+**Address note.** When the consent's `redirectUri` isn't at the dashboard's own origin (`127.0.0.1`, `localhost` and `[::1]` on one port count as one, as in `cli-pair.md` §9.8.1), the browser may be sent where the hub isn't:
+
+- Loopback redirect: "After the sign-in, your browser goes to **127.0.0.1:7400**, the hub's own machine, but this dashboard is open at **hub.acme.internal**. If this browser isn't on that machine, restart the hub with `--public-url https://hub.acme.internal`."
+- Any other redirect: "After the sign-in, your browser goes to **hub-old.acme.internal**, but this dashboard is open at **hub.acme.internal**. If this browser can't reach the hub there, restart the hub with `--public-url https://hub.acme.internal`."
+
+The `info` icon in `status.warning`, 13px `text.primary`, hosts bold, the flag `font-mono` 12px `text.secondary`, as §3.1's notes. The URL in the flag is `window.location.origin` plus the dashboard's base path. It doesn't stop the link: a tunnel works, and the page can't tell.
+
+**3. Done.** When the consent is `done`:
+
+```text
+  ✓ Signed in to mailer with OAuth
+  The hub now calls mailer's tools with access from auth.acme.internal.
+                                                                    [ Done ]
+```
+
+- **The panel stays open,** as §3.4's paused result does: the operator comes back from another tab and should see what happened where they left it.
+- **Heading** `h3` with the ✓ in `accent.fg`, `aria-hidden`, as §3.4's. **Line** 13px `text.secondary`. **Done** secondary, aligned right, `mt-14`.
+- The tokens and apps queries are refetched first (the callback published a sync), and phase 3 shows once the tokens have the new `serverCredential`, so the line under the row has already changed.
+- The live region says "Signed in to mailer with OAuth." once. Focus goes to the heading.
+- **Rules a sync paused** aren't listed: the `Consent` carries no sync. If the new grant published a breaking version, the rule pauses as with any sync, and Rules and Overview show it.
+
+**4. Failed.** The panel keeps its heading and shows the error line (§3.1's: `role="alert"`, 12px `status.danger`, `mt-8`) in place of the line, link, help and waiting text. Two buttons on one row: "Try again" (primary, §3.1's Save token style) and "Close" (secondary), aligned right. Try again starts a new sign-in: back to phase 1, focus on the heading. Every message ends with what happened to the stored credential: none, "Nothing was stored."; a bearer token, "The current bearer token stays."; OAuth, "The current sign-in stays."
+
+| Cause                                                                                  | Message                                                                                                                                                          |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| consent `failed`, `denied`                                                             | "You denied access at **auth.acme.internal**." + ending                                                                                                          |
+| consent `failed`, `refused`                                                            | "**auth.acme.internal** refused the sign-in (`invalid_scope`)." + ending. No code: the brackets go                                                               |
+| consent `failed`, `token_request_failed`                                               | "**auth.acme.internal** didn't give the hub a token after the sign-in." + ending                                                                                 |
+| consent `failed`, `tools_unlisted`                                                     | "The hub signed in, but **mailer.acme.internal** didn't list its tools with that access. Check that the account can use them." + ending                          |
+| consent `failed`, `expired`; `404 consent_not_found`; `expiresAt` passed while pending | "The sign-in wasn't finished in time, or the hub restarted." + ending                                                                                            |
+| start: `502 oauth_unavailable`, `no_metadata`                                          | "**mailer.acme.internal** answered without the OAuth details the hub needs, so it can't sign in. If it takes a bearer token, use one." + ending                  |
+| start: `502 oauth_unavailable`, `metadata_invalid`                                     | "**mailer.acme.internal**'s OAuth details aren't valid: {detail}" + ending. `{detail}` as §3.5's                                                                 |
+| start: `502 oauth_unavailable`, `no_pkce`                                              | "**auth.acme.internal** doesn't offer PKCE with S256, and the hub won't sign in without it." + ending                                                            |
+| start: `502 oauth_unavailable`, `no_registration`                                      | "**auth.acme.internal** doesn't let the hub register itself, and the hub can't sign in any other way yet. If the server takes a bearer token, use one." + ending |
+| start: `502 oauth_unavailable`, `registration_refused`                                 | "**auth.acme.internal** refused to register the hub." + ending                                                                                                   |
+| start: `502 oauth_unavailable`, `unreachable`                                          | "The hub couldn't reach **auth.acme.internal**." + ending                                                                                                        |
+| start: `502 mcp_unreachable`                                                           | "The hub couldn't reach **mailer.acme.internal**: {detail}" + ending, as §3.5's                                                                                  |
+| start: `409 not_serving_token`                                                         | §3.5's, with "This token no longer calls mailer…" + ending. Queries invalidated                                                                                  |
+| start: `404 token_not_found`                                                           | §3.5's: the panel closes, and the live region says "That token is no longer active, so nothing was stored."                                                      |
+| `NetworkError`, starting or reading                                                    | "Couldn't reach the hub. Try again." Reading: the tokens query is invalidated too, since the sign-in may have finished                                           |
+| `401`                                                                                  | the shell's signed-out handling                                                                                                                                  |
+| any other `ApiError` or a broken answer                                                | "Couldn't start the sign-in: {message}." as §3.5's                                                                                                               |
+
+- The authorization server's host comes from the consent; for start failures, from `problem.authorizationServer` when present, else "The server's authorization server".
+- "If it takes a bearer token, use one." appears only where "Set bearer token" or "Use a bearer token" is on the row once the panel closes, which is every state but `needs_consent`.
+- `reason`, never `detail`, picks the row. Hub text is shown as text.
+- The live region doesn't repeat the alert.
+
+### 8.4 Nothing secret on the page
+
+- **The authorization URL** carries a state and a PKCE challenge, not the verifier (ADR-0034 §14). It is in the link's `href` and in the consent query's cache while the panel is open, and dropped when the panel closes: the consent query uses `gcTime: 0` and is removed on close. It never goes in a URL of the dashboard's own, `localStorage`, `sessionStorage` or a log.
+- **Tokens and codes** never reach the dashboard. The `Token` and the `Consent` carry neither.
+
+### 8.5 Keyboard and focus
+
+Additions to §4's table:
+
+| Moment                                             | Focus goes to                                                          |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| "Sign in with OAuth" or "Sign in again" is pressed | the panel's heading                                                    |
+| the sign-in is ready (phase 2)                     | the "Open auth.acme.internal" link                                     |
+| the link is followed                               | stays on the link (the new tab takes the window's focus)               |
+| done (phase 3)                                     | the "Signed in to mailer with OAuth" heading                           |
+| failed (phase 4)                                   | the "Try again" button. The alert line is announced                    |
+| Cancel, Close, Done or Esc                         | the row's first button, "Sign in again" after a sign-in                |
+| closed while the sign-in finishes                  | unchanged: the line updates under it, and the live region announces it |
+| `404 token_not_found` while starting               | as §4's `404`                                                          |
+
+- **Tab order:** the token row, the line's buttons, then the panel: the link and Close; or Done; or Try again and Close.
+- **Moving focus to the link** when it's ready is safe: it was the heading a moment ago, and the panel is where the operator just acted. The link doesn't open on its own.
+- **Nothing is trapped,** as §4.
+
+### 8.6 Revoke: the confirmation row
+
+§5's table gains a row, and `tokenWording` takes the credential's kind:
+
+| Token                    | Question | Second line                                                                                                                                                                                                                                      | Announcement                                               |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| MCP, with an OAuth grant | as §5's  | "The hub stops calling mailer's tools from the next call, and deletes its OAuth sign-in for mailer. It also asks **auth.acme.internal** to revoke that access. To connect it again, pair the server with `koopla pair --mcp` and sign in again." | "Token for mailer revoked, and its OAuth sign-in deleted." |
+
+- The host is `font-mono` 11.5px in `<bdi>`, as §2's hosts.
+- "asks … to revoke" is exact: the hub's request to the authorization server is best effort (ADR-0034 §10), and the line doesn't promise it worked.
+- After a revoke the credential line reads "OAuth sign-in deleted" (§8.1).
+
+### 8.7 WCAG 2.1 AA
+
+§6 holds, and:
+
+- **Contrast:** no new pairs. The link uses `text.on-accent` on `accent.default`, the warning states `status.warning`, as §6 checks.
+- **Not colour alone** (1.4.1): each OAuth state leads with words. "Sign in again" is a phrase, not a tone.
+- **Links** (2.4.4): the link names the site it opens and says it opens a new tab, in its accessible name and in the Help line under it (3.2.5's advice for new windows).
+- **Status messages** (4.1.3): starting, done and a sign-in finished after Close go through the polite region; failures are `role="alert"`. Waiting isn't announced: the person is in the other tab, and finding the panel unchanged on return is the right signal.
+- **Timing** (2.2.1): the sign-in's 10 minutes belong to its security, since the state is a single-use credential (ADR-0034 §5), so the hub can't extend it. The panel says when it ends before anyone starts, and an expiry loses nothing typed: Try again starts a new one with one press.
+- **Reflow** (1.4.10): at 320px the two line buttons, the link and Close wrap as §3's buttons do, and the hosts wrap.
+
+### 8.8 For the PR
+
+- **Screenshots** at 1440×900 next to `artboards/dashboard/settings.png`: the line in each state of §8.1, with its buttons; the panel starting, ready with and without the address note, waiting, done, `denied`, `expired` and `no_registration`; the confirmation row for an OAuth grant; "OAuth sign-in deleted". Add the ready panel at 375px, in both themes.
+- **Tests:** §8.1's states in their order, with and without an error code; §8.2's buttons for each credential; the panel's phases; the link's `href`, `target`, `rel` and name; refetching on the `consents` topic, on focus and at `expiresAt`; every failure row with its ending for none, bearer and OAuth; the address note for loopback, another address, and `localhost` against `127.0.0.1` (none); Close followed by the line updating; every focus target in §8.5; the revoke wording; the consent query removed on close; and an axe pass on each state and phase.
