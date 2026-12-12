@@ -99,8 +99,8 @@ func (t Token) Principal() Principal {
 // SecretBytes is how many random bytes a token's secret holds.
 const SecretBytes = 32
 
-// Secret is a new token's secret with what the hub stores of it.
-type Secret struct {
+// TokenSecret is a new token's secret with what the hub stores of it.
+type TokenSecret struct {
 	// Text is the secret itself, returned once and never stored.
 	Text   string
 	Hash   string
@@ -109,11 +109,11 @@ type Secret struct {
 
 // NewSecret makes a secret of kind from random bytes: the kind's prefix and
 // 64 lowercase hex characters (ADR-0007 §2).
-func NewSecret(kind TokenKind, random [SecretBytes]byte) Secret {
+func NewSecret(kind TokenKind, random [SecretBytes]byte) TokenSecret {
 	prefix := secretPrefix(kind)
 	digits := hex.EncodeToString(random[:])
 	text := prefix + digits
-	return Secret{Text: text, Hash: HashSecret(text), Prefix: prefix + digits[:4]}
+	return TokenSecret{Text: text, Hash: HashSecret(text), Prefix: prefix + digits[:4]}
 }
 
 func secretPrefix(kind TokenKind) string {

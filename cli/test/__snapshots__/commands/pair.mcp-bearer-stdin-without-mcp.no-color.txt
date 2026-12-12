@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error --bearer-stdin only goes with --mcp
+      why: It reads an MCP server's bearer token. An app's own pairing sends none.
+      try: see its arguments and flags: npx koopla pair --help
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

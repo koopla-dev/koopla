@@ -51,6 +51,32 @@ func (a *api) syncApp(w http.ResponseWriter, r *http.Request, who domain.Princip
 	writeJSON(w, http.StatusOK, mcpSync(s))
 }
 
+// setServerCredential sets or replaces the bearer token the hub presents to
+// the MCP server a token serves (ADR-0030 §7). The hub lists the server's
+// tools with it first and stores it only when that works. The operator's:
+// core checks that.
+func (a *api) setServerCredential(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	body, ok := a.readBody(w, r)
+	if !ok {
+		return
+	}
+	req, err := domain.ParseServerCredentialRequest(body)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	s, err := a.mcp.SetCredential(r.Context(), who, domain.TokenID(r.PathValue("id")), req.Bearer)
+	var unreachable *domain.MCPUnreachableError
+	switch {
+	case errors.As(err, &unreachable):
+		writeProblem(w, unreachableProblem(unreachable, "Nothing was stored."))
+	case err != nil:
+		a.fail(w, r, err)
+	default:
+		writeJSON(w, http.StatusOK, mcpSync(s))
+	}
+}
+
 // mcpSyncBody is McpSync.
 type mcpSyncBody struct {
 	App     string `json:"app"`
@@ -102,12 +128,24 @@ func mcpProblem(err error) (problem, bool) {
 		managed     *domain.AppManagedError
 		notMCP      *domain.NotMCPError
 		unreachable *domain.MCPUnreachableError
+		credential  *domain.InvalidServerCredentialRequestError
+		notServing  *domain.NotServingTokenError
 	)
 	switch {
+	case errors.As(err, &credential):
+		p := newProblem(http.StatusUnprocessableEntity, "server_credential_invalid",
+			"The server credential is invalid",
+			`The request breaks ServerCredentialRequest in hub-api.schema.json: it takes {"bearer": "<token>"}, printable ASCII without spaces, up to 4096 characters. Nothing was stored.`)
+		p.Problems = problemItems(credential.Problems)
+		return p, true
+	case errors.As(err, &notServing):
+		return newProblem(http.StatusConflict, "not_serving_token",
+			"Not the serving token",
+			fmt.Sprintf("The hub calls a paired MCP server under its newest app token with actions:serve, and %s isn't one. Set the credential on that token.", notServing.Token)), true
 	case errors.As(err, &request):
 		p := newProblem(http.StatusUnprocessableEntity, "pairing_request_invalid",
 			"The pairing request is invalid",
-			`The request breaks PairingRequest in hub-api.schema.json: it takes {"code", "manifest"} or {"code", "mcp": {"app", "url"}}. The code was not spent.`)
+			`The request breaks PairingRequest in hub-api.schema.json: it takes {"code", "manifest"} or {"code", "mcp": {"app", "url", "bearer"}}, where bearer is optional. The code was not spent.`)
 		p.Problems = problemItems(request.Problems)
 		return p, true
 	case errors.As(err, &managed):
@@ -123,9 +161,7 @@ func mcpProblem(err error) (problem, bool) {
 		p.App = string(notMCP.App)
 		return p, true
 	case errors.As(err, &unreachable):
-		return newProblem(http.StatusBadGateway, "mcp_unreachable",
-			"The MCP server can't be reached",
-			sentence(unreachable.Error())+". Nothing was published."), true
+		return unreachableProblem(unreachable, "Nothing was published."), true
 	case errors.Is(err, domain.ErrNotServing):
 		return newProblem(http.StatusConflict, "not_serving",
 			"The app may not receive calls",
@@ -133,6 +169,16 @@ func mcpProblem(err error) (problem, bool) {
 	default:
 		return problem{}, false
 	}
+}
+
+// unreachableProblem is mcp_unreachable, with what the hub didn't do
+// because of it.
+func unreachableProblem(err *domain.MCPUnreachableError, nothing string) problem {
+	p := newProblem(http.StatusBadGateway, "mcp_unreachable",
+		"The MCP server can't be reached",
+		sentence(err.Error())+". "+nothing)
+	p.Reason = string(err.Reason)
+	return p
 }
 
 // sentence starts s with a capital, as a problem's detail does.

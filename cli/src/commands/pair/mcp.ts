@@ -1,10 +1,19 @@
 // koopla pair --mcp <url>: pairs an MCP server reached over streamable HTTP
 // (ADR-0025 §7, spec cli-pair §9). The hub lists its tools and publishes
-// them as the app's actions, so this sends only an app id and the address.
-// It reads no koopla.json and writes no file: no secret comes back.
+// them as the app's actions, so this sends only an app id and the address,
+// and the server's bearer token when it needs one (ADR-0030 §8). It reads
+// no koopla.json and writes no file: no secret comes back.
 import { localDaemon } from "../../daemon/index.js";
-import { mcpArgv } from "../../hub/index.js";
-import { t } from "../../kit/index.js";
+import {
+  isLoopback,
+  McpAuthorizationError,
+  mcpArgv,
+  ServerAuthorizationError,
+  type HubClient,
+  type McpFacts,
+  type McpPairing,
+} from "../../hub/index.js";
+import { t, type Text, type Ui } from "../../kit/index.js";
 import { isAppId } from "../../manifest/index.js";
 import { readEnvFile } from "../../env-file.js";
 import {
@@ -24,18 +33,27 @@ import {
   printRules,
   registry,
 } from "./connect.js";
+import { bearerProblem, pipedBearer } from "./bearer.js";
+import { normaliseCode, plainHttpWarning } from "./copy.js";
 import {
   badApp,
+  BearerStdinError,
   RulesIncompatibleError,
+  type PipedFacts,
   ServerAddressError,
 } from "./errors.js";
 import type { Flags } from "./flags.js";
 import {
   appHint,
   appReason,
+  BEARER_PROMPT,
+  bearerAside,
+  bearerReason,
+  CREDENTIAL_ROW,
   MCP_HEADER,
   mcpClosing,
   publishedLine,
+  refusedReason,
   relaxedFix,
   relaxedWarning,
   skippedFix,
@@ -56,8 +74,18 @@ export async function mcpSession(
   const server = parsed.url;
   if (given.app !== undefined && !isAppId(given.app)) throw badApp(given.app);
   checkHubAndCode(given);
+  const piped =
+    given["bearer-stdin"] === true
+      ? await readBearer(ctx, {
+          server,
+          app: given.app,
+          code:
+            given.code === undefined ? undefined : normaliseCode(given.code),
+        })
+      : undefined;
 
-  // 2. The hub, found as for an app, then "App id" and "Pairing code".
+  // 2. The hub, found as for an app, then "App id" and "Pairing code". A
+  // piped token is a secret going to the hub, so plain HTTP is said here.
   const again = ["pair", "--mcp", server];
   const daemon = await localDaemon(ctx);
   const client = await findHub(
@@ -67,6 +95,7 @@ export async function mcpSession(
     { name: "pair", argv: again },
     daemon,
   );
+  if (piped !== undefined) warnPlainHttp(ctx, client.hub);
   const suggested = suggestedApp(server);
   const app = await ui.input({
     message: "App id",
@@ -81,12 +110,21 @@ export async function mcpSession(
     argv: again,
   });
 
-  // 3. The exchange: the hub lists the tools, and the code is spent.
-  const pairing = await ui.step("Checking the code", () =>
-    client.pair(
-      { request: { code, mcp: { app, url: server } }, code, app },
-      exchangeOptions(mcpArgv({ server, app })),
-    ),
+  // 3. The exchange: the hub lists the tools, and the code is spent. A
+  // server that wants a token spends nothing, so pair asks for one and
+  // sends the same code again.
+  const facts: McpFacts = { server, app, code };
+  const exchange = exchangeWith(ui, client, facts);
+  const pairing = await exchange("Checking the code", piped).catch(
+    async (error: unknown) => {
+      if (!(error instanceof ServerAuthorizationError)) throw error;
+      if (piped !== undefined)
+        throw new McpAuthorizationError(facts, error, "stdin");
+      const unaskable = ui.unaskable();
+      if (unaskable !== undefined)
+        throw new McpAuthorizationError(facts, error, unaskable);
+      return askBearer(ctx, client.hub, facts, exchange);
+    },
   );
   const { manifest, mcp: sync, rules } = pairing;
   printCode(ui, made);
@@ -103,11 +141,14 @@ export async function mcpSession(
   printRules(ui, app, manifest.version, rules);
   ui.blank();
 
-  // 4. The paired block: no token line, since nothing holds the secret.
+  // 4. The paired block: no token line, since nothing holds the secret,
+  // and a credential row when the hub stored the server's token.
   const hub = client.hub;
   const dashboard = dashboardOf(hub, app);
+  const credential = pairing.token.serverCredential;
   printPaired(ui, app, pairing.hub.name, [
     ["server", t.link(server)],
+    ...(credential === null ? [] : [["credential", CREDENTIAL_ROW] as const]),
     ["scopes", { list: pairing.token.scopes }],
     ["dashboard", t.link(dashboard)],
   ]);
@@ -115,7 +156,7 @@ export async function mcpSession(
     ...pairedResult(app, hub, pairing),
     env_file: null,
     gitignore: null,
-    mcp: mcpResult(server, sync),
+    mcp: mcpResult(server, sync, credential),
     dashboard,
   };
 
@@ -135,4 +176,93 @@ export async function mcpSession(
     );
   ui.note(mcpClosing(app));
   return done(result);
+}
+
+/** Sends the pairing under a spinner, with the server's token or without. */
+type Exchange = (
+  label: string,
+  bearer: string | undefined,
+) => Promise<McpPairing>;
+
+function exchangeWith(
+  ui: Ui<keyof Flags>,
+  client: HubClient,
+  facts: McpFacts,
+): Exchange {
+  return (label, bearer) =>
+    ui.step(label, () =>
+      client.pair(
+        {
+          request: {
+            code: facts.code,
+            mcp: {
+              app: facts.app,
+              url: facts.server,
+              ...(bearer === undefined ? {} : { bearer }),
+            },
+          },
+          code: facts.code,
+          app: facts.app,
+        },
+        exchangeOptions(mcpArgv(facts)),
+      ),
+    );
+}
+
+/**
+ * --bearer-stdin (§9.7.3): stdin to its end, less one trailing line break,
+ * checked before anything is asked or sent. Its errors never say what was
+ * read.
+ */
+async function readBearer(
+  ctx: Context<Flags>,
+  facts: PipedFacts,
+): Promise<string> {
+  const read = await ctx.readStdin();
+  if (read === undefined) throw new BearerStdinError(facts, "tty");
+  const bearer = pipedBearer(read);
+  const problem = bearerProblem(bearer);
+  if (problem !== undefined) throw new BearerStdinError(facts, problem);
+  return bearer;
+}
+
+/** W-PLAIN-HTTP for the bearer token (§9.7.4), on a hub that isn't loopback. */
+function warnPlainHttp(ctx: Context<Flags>, hub: string): void {
+  if (new URL(hub).protocol === "http:" && !isLoopback(hub))
+    ctx.ui.warn(plainHttpWarning(hub, "bearer token"));
+}
+
+/**
+ * The server wants a token and the run can ask (§9.7.1, §9.7.2): the
+ * aside, W-PLAIN-HTTP once, then the secret prompt, sent with the same code
+ * under "Checking the token". A refused or invalid token is asked for again
+ * in place, with no limit: each try costs a tools/list and no attempt on
+ * the code. Any other answer ends the run as it would without a token.
+ */
+async function askBearer(
+  ctx: Context<Flags>,
+  hub: string,
+  facts: McpFacts,
+  exchange: Exchange,
+): Promise<McpPairing> {
+  const { ui } = ctx;
+  ui.aside(bearerAside(facts.server));
+  warnPlainHttp(ctx, hub);
+  let refused: Text | undefined;
+  for (;;) {
+    const bearer = await ui.secret({
+      ...BEARER_PROMPT,
+      validate: (value) => {
+        const problem = bearerProblem(value);
+        return problem === undefined ? undefined : bearerReason(problem);
+      },
+      ...(refused === undefined ? {} : { refused }),
+    });
+    try {
+      return await exchange("Checking the token", bearer);
+    } catch (error) {
+      if (!(error instanceof ServerAuthorizationError)) throw error;
+      refused = refusedReason(facts.server);
+    }
+  }
 }

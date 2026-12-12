@@ -24,6 +24,11 @@
       "flag": "--app",
       "type": "string",
       "help": "The MCP server's app id, with --mcp"
+    },
+    {
+      "flag": "--bearer-stdin",
+      "type": "boolean",
+      "help": "Read the MCP server's bearer token from stdin, with --mcp"
     }
   ],
   "docs": "https://koopla.dev/docs/cli/pair",

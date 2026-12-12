@@ -83,22 +83,24 @@ No change to `core`, `domain`, the store or the HTTP API. The daemon is the hub,
 ```text
 <dir>/                 created 0700 when missing
 ├── hub.db             the database (and its -wal and -shm)
+├── hub.db.key         the sealing key of ADR-0030 §3, 0600: --sealing-key-file's default, from hub.db's path
 ├── operator-token     the operator token and a newline, 0600
 ├── hub.json           LocalHub: this process, while it serves
 ├── hub.lock           held while a hub serves this home
 └── hub.log, hub.log.1 the log
 ```
 
-| Concern                  | Without `--home` (unchanged)      | With `--home`                                                                                                                  |
-| ------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Database                 | `--db`, default `./koopla-hub.db` | `<dir>/hub.db`. `--db` with `--home` exits 2                                                                                   |
-| Listen address           | `--listen`, any address           | `--listen` must be loopback (`127.0.0.0/8`, `[::1]`, `localhost`), else exit 2. Default `127.0.0.1:7400`                       |
-| Operator token           | printed once to stderr            | written to `operator-token`, never printed. Stderr and the log say only its path                                               |
-| `--reset-operator-token` | prints the new token              | rewrites `operator-token` and prints its path. Still works while the hub runs                                                  |
-| One process per store    | not enforced                      | an exclusive lock on `hub.lock`. A second hub on the same home exits 1, naming the pid in `hub.json`                           |
-| State                    | none                              | `hub.json`, written atomically once the listener is bound, removed after a clean shutdown                                      |
-| Log                      | `slog` to stderr                  | `slog` to `hub.log`, appended. One line on stderr says where. `debug.SetCrashOutput` sends panics to the same file             |
-| Windows console          | n/a                               | when the console belongs to this process alone (the login entry made it), the hub calls `FreeConsole`, which closes the window |
+| Concern                  | Without `--home` (unchanged)                             | With `--home`                                                                                                                  |
+| ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Database                 | `--db`, default `./koopla-hub.db`                        | `<dir>/hub.db`. `--db` with `--home` exits 2                                                                                   |
+| Listen address           | `--listen`, any address                                  | `--listen` must be loopback (`127.0.0.0/8`, `[::1]`, `localhost`), else exit 2. Default `127.0.0.1:7400`                       |
+| Operator token           | printed once to stderr                                   | written to `operator-token`, never printed. Stderr and the log say only its path                                               |
+| `--reset-operator-token` | prints the new token                                     | rewrites `operator-token` and prints its path. Still works while the hub runs                                                  |
+| One process per store    | not enforced                                             | an exclusive lock on `hub.lock`. A second hub on the same home exits 1, naming the pid in `hub.json`                           |
+| State                    | none                                                     | `hub.json`, written atomically once the listener is bound, removed after a clean shutdown                                      |
+| Sealing key (ADR-0030)   | read or created before the store opens, logged to stderr | read or created in the home once the log is open, so stderr keeps its one line. `--sealing-key-file` still replaces it         |
+| Log                      | `slog` to stderr                                         | `slog` to `hub.log`, appended. One line on stderr says where. `debug.SetCrashOutput` sends panics to the same file             |
+| Windows console          | n/a                                                      | when the console belongs to this process alone (the login entry made it), the hub calls `FreeConsole`, which closes the window |
 
 - **Loopback only.** A single-user hub serves the person at the keyboard. On a network, it would offer a hub over plain HTTP whose operator is whoever is signed in to the laptop. Someone who wants a shared hub runs a normal one.
 - **The operator token file is the operator's credential.** At each start, before listening:

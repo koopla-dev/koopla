@@ -2,7 +2,13 @@
 // §6. Each class builds its copy from facts. Every problem the client can
 // meet maps here, so a later command adds its own beside these.
 import type { CheckProblem, Problem } from "@koopla/spec/types";
-import { BadArgumentError, CliError, t, type Try } from "../kit/index.js";
+import {
+  BadArgumentError,
+  CliError,
+  t,
+  type Span,
+  type Try,
+} from "../kit/index.js";
 import {
   DEFAULT_HUB,
   isLoopback,
@@ -263,6 +269,85 @@ export class McpUnreachableError extends CliError {
   }
 }
 
+/** Why an MCP server wouldn't list its tools to the hub (ADR-0030 §6). */
+export type ServerAuthorization = "authorization" | "authorization_refused";
+
+/**
+ * The MCP server answered 401 or 403 when the hub listed its tools:
+ * mcp_unreachable with the reason authorization (the hub sent no bearer
+ * token) or authorization_refused (it sent one). The code isn't spent. Not
+ * a CliError: pair asks for a token, or says how to give one (ADR-0030 §8).
+ */
+export class ServerAuthorizationError extends Error {
+  readonly reason: ServerAuthorization;
+  /** The problem's detail, which carries the server's status. */
+  readonly detail: string;
+  constructor(reason: ServerAuthorization, detail: string) {
+    super(`the MCP server wants authorization (${reason})`);
+    this.name = "ServerAuthorizationError";
+    this.reason = reason;
+    this.detail = detail;
+  }
+}
+
+/**
+ * How pair could have given the token, for E-MCP-AUTHORIZATION's tries:
+ * from --bearer-stdin, or not at all because the run can't ask (--json,
+ * --yes or no terminal).
+ */
+export type TokenSource = "stdin" | "json" | "yes" | "no-terminal";
+
+/** What --bearer-stdin is piped, in a try: the token from a variable. */
+export const PIPED_TOKEN = 'printf %s "$MCP_TOKEN"';
+
+/** pair --mcp with its answers and --bearer-stdin, the token piped in. */
+function pipedPair(facts: McpFacts): Span {
+  return {
+    ...t.koopla(...mcpArgv(facts), "--code", facts.code, "--bearer-stdin"),
+    pipe: PIPED_TOKEN,
+  };
+}
+
+/**
+ * The MCP server needs a bearer token, or refused the one given, and pair
+ * couldn't ask for one (ADR-0030 §8, spec cli-pair §9.7.5). The code isn't
+ * spent.
+ */
+export class McpAuthorizationError extends CliError {
+  readonly code = "E-MCP-AUTHORIZATION";
+  constructor(
+    facts: McpFacts,
+    answer: ServerAuthorizationError,
+    source: TokenSource,
+  ) {
+    const needs = answer.reason === "authorization";
+    const ask =
+      source === "json"
+        ? "or run it without --json in a terminal, and pair asks for the token"
+        : source === "yes"
+          ? "or run it without --yes in a terminal, and pair asks for the token"
+          : "or run it in a terminal, and pair asks for the token";
+    super({
+      title: [
+        "The MCP server at ",
+        facts.server,
+        needs ? " needs a bearer token" : " refused the bearer token",
+      ],
+      why: `${sentence(answer.detail)} The code isn't spent.`,
+      tries: needs
+        ? [
+            { label: "pipe the token in", command: pipedPair(facts) },
+            ...(source === "stdin" ? [] : [{ label: ask }]),
+          ]
+        : [
+            { label: "check the token with whoever runs the server" },
+            { label: "then pipe it in again", command: pipedPair(facts) },
+          ],
+      details: { reason: answer.reason, url: facts.server },
+    });
+  }
+}
+
 /** The hub's MCP config declares the app: app_managed (ADR-0025 §7). */
 export class AppManagedError extends CliError {
   readonly code = "E-APP-MANAGED";
@@ -349,7 +434,7 @@ export interface PairingFacts {
 export function pairingError(
   problem: Problem,
   facts: PairingFacts,
-): CliError | ManifestRefusedError {
+): CliError | ManifestRefusedError | ServerAuthorizationError {
   const mcp: McpFacts | undefined =
     facts.server === undefined
       ? undefined
@@ -381,6 +466,12 @@ export function pairingError(
         return new ScopeMissingError(problem.scope, facts.app, mcp);
       break;
     case "mcp_unreachable":
+      if (
+        mcp !== undefined &&
+        (problem.reason === "authorization" ||
+          problem.reason === "authorization_refused")
+      )
+        return new ServerAuthorizationError(problem.reason, problem.detail);
       if (mcp !== undefined)
         return new McpUnreachableError(mcp, problem.detail);
       break;

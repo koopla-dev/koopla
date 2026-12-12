@@ -107,9 +107,12 @@ const (
 	// MCPHTTPStatus means the server answered with an HTTP status other
 	// than 2xx, 401 and 403.
 	MCPHTTPStatus MCPUnreachableReason = "http_status"
-	// MCPNeedsAuthorization means the server answered 401 or 403
-	// (BORG-486).
+	// MCPNeedsAuthorization means the server answered 401 or 403 to a
+	// request that carried no bearer token (ADR-0030 §6).
 	MCPNeedsAuthorization MCPUnreachableReason = "authorization"
+	// MCPAuthorizationRefused means the server answered 401 or 403 to the
+	// bearer token the hub sent.
+	MCPAuthorizationRefused MCPUnreachableReason = "authorization_refused"
 	// MCPNotServer means the address answered, but not as an MCP server
 	// with tools.
 	MCPNotServer MCPUnreachableReason = "not_mcp"
@@ -129,8 +132,8 @@ const (
 // §4).
 type MCPUnreachableError struct {
 	Reason MCPUnreachableReason
-	// HTTPStatus is the server's status for MCPHTTPStatus and
-	// MCPNeedsAuthorization, and 0 otherwise.
+	// HTTPStatus is the server's status for MCPHTTPStatus,
+	// MCPNeedsAuthorization and MCPAuthorizationRefused, and 0 otherwise.
 	HTTPStatus int
 	// Err is the underlying error, when there was one.
 	Err error
@@ -148,7 +151,9 @@ func (e *MCPUnreachableError) Error() string {
 	case MCPHTTPStatus:
 		msg = fmt.Sprintf("the MCP server answered with HTTP status %d", e.HTTPStatus)
 	case MCPNeedsAuthorization:
-		msg = fmt.Sprintf("the MCP server needs authorization (HTTP status %d), which the hub doesn't support yet", e.HTTPStatus)
+		msg = fmt.Sprintf("the MCP server needs a bearer token (HTTP status %d)", e.HTTPStatus)
+	case MCPAuthorizationRefused:
+		msg = fmt.Sprintf("the MCP server refused the bearer token (HTTP status %d)", e.HTTPStatus)
 	case MCPNotServer:
 		msg = "the address answered, but not as an MCP server with tools"
 	case MCPEgressRefused:

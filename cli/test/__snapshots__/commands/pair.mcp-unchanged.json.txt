@@ -30,7 +30,8 @@
     "previous": "1.0.0",
     "tools": 2,
     "skipped": [],
-    "relaxed": []
+    "relaxed": [],
+    "credential": null
   },
   "dashboard": "http://localhost:7400/apps/mailer",
   "warnings": [],

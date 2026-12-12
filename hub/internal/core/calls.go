@@ -17,7 +17,9 @@ import (
 // Caller sends one attempt of a call to an app and returns its answer
 // (ADR-0009 §4). transport/jsonrpc implements it for "http" apps,
 // transport/mcp for "mcp" apps (ADR-0025 §6), and transport/websocket for
-// "websocket" apps (ADR-0031 §6).
+// "websocket" apps (ADR-0031 §6). to is the app's transport from its current
+// manifest, with the bearer token the hub presents to a paired MCP server,
+// which only transport/mcp sends (ADR-0030 §6).
 //
 // Send returns an Answer when the app answered with a JSON-RPC response to
 // this call, whatever the response says. Otherwise it returns a
@@ -32,7 +34,7 @@ import (
 //
 // The adapter checks the protocol; Calls checks the contract.
 type Caller interface {
-	Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error)
+	Send(ctx context.Context, to domain.Endpoint, req domain.CallRequest) (domain.Answer, error)
 }
 
 // pruneLimit is how many records past retention each recorded attempt
@@ -55,14 +57,17 @@ type Calls struct {
 	randomMu  sync.Mutex
 	log       *slog.Logger
 	contracts *contracts
+	// key opens the server credentials the hub presents (ADR-0030 §6).
+	key domain.SealingKey
 }
 
 // NewCalls returns Calls on store, sending through one caller per transport
 // kind. feed gets TopicTokens when a call is a paired MCP app's token's use.
 // now and random are as for NewAccess. log gets one line for each attempt
-// that isn't ok, never with a body.
+// that isn't ok, never with a body. key opens the bearer tokens the hub
+// presents to paired MCP servers.
 func NewCalls(store Store, feed *Feed, callers map[domain.TransportKind]Caller, now func() time.Time, random io.Reader,
-	log *slog.Logger,
+	log *slog.Logger, key domain.SealingKey,
 ) *Calls {
 	return &Calls{
 		store:     store,
@@ -72,6 +77,7 @@ func NewCalls(store Store, feed *Feed, callers map[domain.TransportKind]Caller, 
 		random:    random,
 		log:       log,
 		contracts: newContracts(),
+		key:       key,
 	}
 }
 
@@ -174,6 +180,10 @@ type target struct {
 	// pinned to one (ADR-0022 §5), and nil otherwise.
 	pinned  *domain.ManifestRecord
 	serving bool
+	// credential is what the hub presents to a paired MCP server, read in
+	// the View that read the tokens, so a revoke and its deleted
+	// credential are seen together (ADR-0030 §6).
+	credential *domain.SealedCredential
 }
 
 func (c *Calls) target(ctx context.Context, app domain.AppID, pinned domain.Version, now time.Time) (target, error) {
@@ -203,7 +213,8 @@ func (c *Calls) target(ctx context.Context, app domain.AppID, pinned domain.Vers
 			return err
 		}
 		t.serving = domain.CanReceiveCalls(t.manifest.Transport, tokens, now)
-		return nil
+		t.credential, err = presentable(ctx, tx, t.manifest.Transport, tokens, now)
+		return err
 	})
 	return t, err
 }
@@ -256,7 +267,7 @@ func (c *Calls) attempt(ctx context.Context, t target, req domain.CallRequest, r
 	callCtx, cancel := context.WithTimeoutCause(ctx, action.Timeout, errActionTimeout)
 	defer cancel()
 	sent := c.now()
-	answer, err := caller.Send(callCtx, t.manifest.Transport, req)
+	answer, err := caller.Send(callCtx, endpoint(c.key, t.manifest.Transport, t.credential), req)
 	rec.Duration = max(0, c.now().Sub(sent)).Truncate(time.Millisecond)
 	if err != nil {
 		return failed(callCtx, err, rec)

@@ -222,10 +222,33 @@ func TestNewCICreatedAuditEntry(t *testing.T) {
 func TestNewTokenRevokedAuditEntry(t *testing.T) {
 	t.Parallel()
 	token := domain.Token{ID: "tok_5be27a10c9d3e865", Kind: domain.TokenApp, App: "shop", Prefix: "kpl_live_3f9a", Hash: "secret"}
-	e, err := domain.NewTokenRevokedAuditEntry(auditID, auditAt, operator, token)
+	e, err := domain.NewTokenRevokedAuditEntry(auditID, auditAt, operator, token, "")
 	checkEntry(t, "revoked", e, err, wantEntry{
 		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"shop"},
 		Action: domain.AuditTokenRevoked, Detail: `{"token":"tok_5be27a10c9d3e865","prefix":"kpl_live_3f9a"}`,
+	})
+}
+
+func TestNewTokenRevokedAuditEntryNamesTheCredentialItDeleted(t *testing.T) {
+	t.Parallel()
+	token := domain.Token{ID: "tok_5be27a10c9d3e865", Kind: domain.TokenApp, App: "mailer", Prefix: "kpl_live_3f9a"}
+	e, err := domain.NewTokenRevokedAuditEntry(auditID, auditAt, operator, token, domain.CredentialBearer)
+	checkEntry(t, "revoked", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"mailer"},
+		Action: domain.AuditTokenRevoked, Detail: `{"token":"tok_5be27a10c9d3e865","prefix":"kpl_live_3f9a","serverCredential":"bearer"}`,
+	})
+}
+
+func TestNewCredentialSetAuditEntry(t *testing.T) {
+	t.Parallel()
+	token := domain.Token{ID: "tok_5be27a10c9d3e865", Kind: domain.TokenApp, App: "mailer", Prefix: "kpl_live_3f9a"}
+	label := domain.CredentialLabel{Token: token.ID, Kind: domain.CredentialBearer, Origin: "https://mailer.acme.internal"}
+	sealed := domain.SealCredential(testKey, [domain.NonceBytes]byte{}, label, "sentinel-bearer-token", auditAt)
+	e, err := domain.NewCredentialSetAuditEntry(auditID, operator, token, sealed)
+	checkEntry(t, "credential set", e, err, wantEntry{
+		Actor: domain.AuditByOperator, Token: operator.Token, Apps: []domain.AppID{"mailer"},
+		Action: domain.AuditTokenCredentialSet,
+		Detail: `{"token":"tok_5be27a10c9d3e865","prefix":"kpl_live_3f9a","kind":"bearer","origin":"https://mailer.acme.internal"}`,
 	})
 }
 

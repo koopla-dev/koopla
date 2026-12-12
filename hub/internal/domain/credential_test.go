@@ -59,7 +59,7 @@ func TestNewSecret(t *testing.T) {
 	}
 	for _, tt := range tests {
 		got := domain.NewSecret(tt.kind, random)
-		want := domain.Secret{Text: tt.text, Hash: domain.HashSecret(tt.text), Prefix: tt.wantPrefix}
+		want := domain.TokenSecret{Text: tt.text, Hash: domain.HashSecret(tt.text), Prefix: tt.wantPrefix}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("NewSecret(%s) mismatch (-want +got):\n%s", tt.kind, diff)
 		}

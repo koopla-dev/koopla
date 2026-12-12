@@ -126,6 +126,12 @@
       },
       "summary": "The hub may not call the MCP app: its token was revoked, or the hub's MCP config no longer declares it."
     },
+    "not_serving_token": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The token isn't the one the hub calls a paired MCP server under, so it takes no server credential."
+    },
     "not_websocket": {
       "status": {
         "hub": 409
@@ -245,6 +251,12 @@
         "hub": 422
       },
       "summary": "The hub doesn't grant this scope."
+    },
+    "server_credential_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The server credential request isn't valid, such as a bearer token with spaces or over 4,096 characters."
     },
     "signature_invalid": {
       "status": {

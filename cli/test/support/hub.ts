@@ -78,6 +78,7 @@ export function paired(
         scopes: [...(options.scopes ?? SCOPES)],
         createdAt: "2026-12-06T15:21:40.502Z",
         lastUsedAt: null,
+        serverCredential: null,
       },
       manifest: {
         app: String(manifest["app"]),
@@ -115,7 +116,9 @@ export function pairedMcp(
   } = {},
 ): (request: Request) => Answer {
   return (request) => {
-    const { app } = (request.body as { mcp: { app: string } }).mcp;
+    const { app, url, bearer } = (
+      request.body as { mcp: { app: string; url: string; bearer?: string } }
+    ).mcp;
     const actions = options.actions ?? 2;
     const skipped = [...(options.skipped ?? [])];
     const version = options.version ?? "1.0.0";
@@ -132,6 +135,16 @@ export function pairedMcp(
         scopes: ["actions:serve"],
         createdAt: "2026-12-07T09:12:03.118Z",
         lastUsedAt: null,
+        // The hub stores a bearer only when the pairing sent one (ADR-0030 §7).
+        serverCredential:
+          bearer === undefined
+            ? null
+            : {
+                kind: "bearer",
+                origin: new URL(url).origin,
+                setAt: "2026-12-07T09:12:03.118Z",
+                state: "ok",
+              },
       },
       manifest: {
         app,

@@ -680,7 +680,7 @@ func TestCallErrNotSent(t *testing.T) {
 
 	failing := &faultyStore{Store: h.store}
 	failing.failView.Store(true)
-	calls := core.NewCalls(failing, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger())
+	calls := core.NewCalls(failing, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger(), testSealingKey)
 	if _, err := calls.Call(t.Context(), h.operator, createInvoice(domain.CallMeta{})); !errors.Is(err, errStoreDown) || !errors.Is(err, domain.ErrNotSent) {
 		t.Errorf("a store that fails before sending: %v, want its error and ErrNotSent", err)
 	}
@@ -827,14 +827,14 @@ func newCallsHubFor(t *testing.T, kinds ...domain.TransportKind) *callsHub {
 	feed := core.NewFeed()
 	t.Cleanup(feed.Close)
 	h.registry = core.NewRegistry(store, feed, h.clock.Now, streamRandom(1), core.Hooks{})
-	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{}, core.Hooks{})
+	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{}, core.Hooks{}, testSealingKey)
 	h.caller = &fakeCaller{clock: h.clock}
 	logger := slog.New(slog.NewTextHandler(h.log, nil))
 	callers := map[domain.TransportKind]core.Caller{}
 	for _, kind := range kinds {
 		callers[kind] = h.caller
 	}
-	h.calls = core.NewCalls(store, core.NewFeed(), callers, h.clock.Now, &counterRandom{}, logger)
+	h.calls = core.NewCalls(store, core.NewFeed(), callers, h.clock.Now, &counterRandom{}, logger, testSealingKey)
 
 	if h.secret, _, err = h.access.EnsureOperator(t.Context()); err != nil {
 		t.Fatal(err)
@@ -871,7 +871,7 @@ func (h *callsHub) pair(t *testing.T, scopes []domain.Scope, manifest []byte) do
 	if err != nil {
 		t.Fatalf("Pair: %v", err)
 	}
-	return paired.Token
+	return paired.Token.Token
 }
 
 func (h *callsHub) publish(t *testing.T, manifest []byte) {
@@ -916,7 +916,7 @@ type fakeCaller struct {
 	fn    func(req domain.CallRequest) (domain.Answer, error)
 	serve func(ctx context.Context, req domain.CallRequest) (domain.Answer, error)
 	sent  []domain.CallRequest
-	to    []domain.Transport
+	to    []domain.Endpoint
 	until time.Time
 	has   bool
 }
@@ -935,7 +935,7 @@ func (f *fakeCaller) serveWith(fn func(ctx context.Context, req domain.CallReque
 	f.serve = fn
 }
 
-func (f *fakeCaller) Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error) {
+func (f *fakeCaller) Send(ctx context.Context, to domain.Endpoint, req domain.CallRequest) (domain.Answer, error) {
 	f.mu.Lock()
 	f.sent = append(f.sent, req)
 	f.to = append(f.to, to)
@@ -964,7 +964,22 @@ func (f *fakeCaller) requests() []domain.CallRequest {
 func (f *fakeCaller) transports() []domain.Transport {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]domain.Transport(nil), f.to...)
+	out := make([]domain.Transport, len(f.to))
+	for i, to := range f.to {
+		out[i] = to.Transport
+	}
+	return out
+}
+
+// bearers returns the bearer token each call presented, "" for none.
+func (f *fakeCaller) bearers() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]string, len(f.to))
+	for i, to := range f.to {
+		out[i] = to.Bearer.Reveal()
+	}
+	return out
 }
 
 func (f *fakeCaller) deadline() (time.Time, bool) {

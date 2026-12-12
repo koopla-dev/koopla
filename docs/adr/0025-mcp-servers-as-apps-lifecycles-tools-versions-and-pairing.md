@@ -45,7 +45,7 @@ This ADR decides:
 - how `koopla pair` pairs a server
 - which reference servers the tests use
 
-**Not decided here:** MCP servers that need authorization (BORG-486), resources and prompts, and MCP servers as event sources. In 0.1 an `mcp` app has no events.
+**Not decided here:** MCP servers that need authorization (BORG-486, decided in [ADR-0030](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md)), resources and prompts, and MCP servers as event sources. In 0.1 an `mcp` app has no events.
 
 ## Decision
 
@@ -281,6 +281,8 @@ func NextVersion(highest *Version, report CompatReport) Version
 
 ### 6. Calls
 
+> A paired server with a server credential gets `Authorization: Bearer` on every request, and a `401` or `403` is `unreachable` with that status ([ADR-0030 §6](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#6-presenting-it-endpoint-the-adapter-and-egress)).
+
 `transport/mcp` is `core.Caller` for `mcp`. `core.Calls` doesn't change, except where its step 3 checks who may receive calls:
 
 - **A paired app** (`mcp` with a `url`) needs an active `actions:serve` token, as an `http` app does (`domain.CanReceiveCalls`).
@@ -316,6 +318,8 @@ An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` w
 
 ### 7. Pairing an MCP server
 
+> The `mcp` form takes an optional `bearer`. Re-pairing supersedes the app's older tokens, and `mcp_unreachable` carries a `reason` (`authorization`, `authorization_refused`, …) ([ADR-0030 §5](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#5-revocation-re-pairing-and-rotation), [ADR-0030 §6](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#6-presenting-it-endpoint-the-adapter-and-egress)).
+
 **The request.** `PairingRequest` becomes one of:
 
 ```json
@@ -344,6 +348,8 @@ An action that isn't in the adapter's latest list gets `Answer.Error` `-32601` w
 - **New errors:** `E-MCP-UNREACHABLE` (exit 1, `why` from the problem's `detail`, with tries to check the address from where the hub runs and, for `http://` on another host, `--allow-http-apps`) and `E-APP-MANAGED` (exit 1). Each gets its catalogue row, its class and its snapshots (ADR-0006 §5). A paused rule is `E-RULES-INCOMPATIBLE`, as for any app.
 
 ### 8. The API
+
+> `PUT /api/v1/tokens/{id}/server-credential` sets or replaces an MCP server's bearer token, and `Token.serverCredential` shows it without its value ([ADR-0030 §7](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#7-the-api)).
 
 | Route                          | Who      | Body → answer              | Fails with                                                                                                                                            |
 | ------------------------------ | -------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |

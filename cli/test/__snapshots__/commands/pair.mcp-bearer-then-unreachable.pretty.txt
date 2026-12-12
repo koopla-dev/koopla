@@ -1,0 +1,21 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+  {w}mailer.acme.internal{/} needs a bearer token. The code isn't spent.
+{g}›{/} Bearer token {d}(nothing shows as you type){/} {d}entered{/}
+
+  {r}✕{/} {w}The hub can't reach the MCP server at https://mailer.acme.internal/mcp{/}
+    {d}The server didn't answer within 10 seconds. The code isn't spent.{/}
+
+    {w}Try{/}
+    {d}·{/} check that the server answers there from where the hub runs
+    {d}·{/} then run it again:
+      {g}npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code{/}
+{g} KPL-7Q4-M2X{/}
+
+  {d}E-MCP-UNREACHABLE · koopla.dev/docs/errors/mcp-unreachable{/}
+
+[exit 1]

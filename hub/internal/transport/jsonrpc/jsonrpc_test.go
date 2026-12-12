@@ -93,7 +93,7 @@ func send(t *testing.T, c *jsonrpc.Caller, to domain.Transport, req domain.CallR
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	return c.Send(ctx, to, req)
+	return c.Send(ctx, domain.Endpoint{Transport: to}, req)
 }
 
 // TestRequestFixtures rebuilds each valid request fixture from its fields
@@ -294,7 +294,7 @@ func TestDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	_, err := jsonrpc.New(jsonrpc.Options{Key: hubKey}).Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: slow.URL}, call())
+	_, err := jsonrpc.New(jsonrpc.Options{Key: hubKey}).Send(ctx, domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportHTTP, URL: slow.URL}}, call())
 
 	if err == nil || ctx.Err() == nil {
 		t.Errorf("Send = %v with ctx error %v, want an error once the deadline passed", err, ctx.Err())
@@ -325,7 +325,7 @@ func TestSendGoesThroughEgress(t *testing.T) {
 	sendTo := func(c *jsonrpc.Caller, url string) error {
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
-		_, err := c.Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: url}, call())
+		_, err := c.Send(ctx, domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportHTTP, URL: url}}, call())
 		return err
 	}
 	strict := jsonrpc.New(jsonrpc.Options{Key: hubKey})

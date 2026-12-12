@@ -14,6 +14,7 @@ import type { Announce } from "../../features/pairing/announce.js";
 import { CopyButton } from "../../features/pairing/CopyButton.js";
 import { copyShortcut } from "../../features/pairing/format.js";
 import { useDelayed } from "../../ui/delayed.js";
+import { PRIMARY, SECONDARY } from "./buttons.js";
 
 /** The panel's id, for the header button's aria-controls. */
 export const CI_PANEL_ID = "ci-token-panel";
@@ -21,11 +22,6 @@ export const CI_PANEL_ID = "ci-token-panel";
 /** Where the next step's link goes until the docs site exists (spec §2.3). */
 const SETUP_URL =
   "https://github.com/koopla-dev/koopla/tree/main/cli#contract-tests-in-ci";
-
-const SECONDARY =
-  "focus-ring h-compact rounded-7 border border-border-control bg-bg-surface px-12 text-12 text-text-secondary transition-colors duration-200 hover:bg-bg-hover";
-const PRIMARY =
-  "focus-ring h-compact rounded-7 bg-accent-default px-12 text-12 font-semibold text-text-on-accent transition duration-200 hover:brightness-110 aria-disabled:cursor-progress";
 
 /** The token just created, with the only copy of its secret. */
 interface Created {
@@ -159,7 +155,7 @@ export function CITokenPanel({
       ref={panel}
       id={CI_PANEL_ID}
       aria-labelledby={headingId}
-      className="animate-ci-panel border-b border-border-row bg-bg-canvas px-20 py-16 motion-reduce:animate-none"
+      className="animate-token-panel border-b border-border-row bg-bg-canvas px-20 py-16 motion-reduce:animate-none"
     >
       {created ? (
         <Secret

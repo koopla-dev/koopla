@@ -159,6 +159,8 @@ The rules:
 
 ### 4. The Caller port and the JSON-RPC adapter
 
+> `Send` now takes a `domain.Endpoint`: the transport and the bearer token to present, which only an MCP server with a server credential has ([ADR-0030 §6](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#6-presenting-it-endpoint-the-adapter-and-egress)).
+
 ```go
 package core
 
@@ -317,6 +319,8 @@ DeleteCallRecords(ctx context.Context, startedBefore time.Time, limit int) error
 The tests read records back with `CallRecords`. BORG-397 uses it to find a call's last attempt.
 
 ### 8. Signed calls (BORG-444)
+
+> The call key below is the one secret the hub stores as it is. MCP servers' bearer tokens are sealed under a key outside the database ([ADR-0030 §3](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#3-sealing-the-hubs-sealing-key)).
 
 The hub signs every call with [Standard Webhooks 1.0.0](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md), using its asymmetric `v2a` signature (Ed25519). An app checks the signature with the hub's public key, which it reads with its own token.
 

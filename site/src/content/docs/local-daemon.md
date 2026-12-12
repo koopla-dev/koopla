@@ -88,6 +88,7 @@ Whoever can read the home folder holds the operator token, as with `~/.ssh`. Ano
 The hub keeps these files there, readable only by you:
 
 - `hub.db`: the database
+- `hub.db.key`: the key that seals MCP servers' bearer tokens ([Self-hosting](/docs/self-hosting/#the-sealing-key))
 - `operator-token`: the operator token, renewed when it is missing or the hub doesn't accept it
 - `hub.json`: the running hub's pid, address, version and start time, removed when it stops
 - `hub.log`: its log, rotated at 10 MiB to `hub.log.1`

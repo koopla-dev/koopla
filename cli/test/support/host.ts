@@ -18,6 +18,8 @@ export interface FakeOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** One chunk per prompt, sent when the prompt starts reading. */
   readonly answers?: readonly string[];
+  /** What's piped to stdin, then its end: stdin isn't a terminal. */
+  readonly piped?: string;
   /** The working directory: a fixture app's copy. */
   readonly cwd?: string;
   /** What each program run exits with: exit 0 and no output by default. */
@@ -75,10 +77,11 @@ export const CTRL_C = "\u0003";
 class FakeStdin extends PassThrough {
   readonly isTTY: boolean;
   #answers: string[];
-  constructor(isTTY: boolean, answers: readonly string[]) {
+  constructor(isTTY: boolean, answers: readonly string[], piped?: string) {
     super();
     this.isTTY = isTTY;
     this.#answers = [...answers];
+    if (piped !== undefined) this.end(piped);
     this.on("newListener", (event) => {
       if (event !== "keypress") return;
       setImmediate(() => {
@@ -113,7 +116,11 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     kills,
     stdout: stream("stdout", options.stdoutTTY ?? false),
     stderr: stream("stderr", options.stderrTTY ?? false),
-    stdin: new FakeStdin(options.stdinTTY ?? false, options.answers ?? []),
+    stdin: new FakeStdin(
+      options.piped === undefined && (options.stdinTTY ?? false),
+      options.answers ?? [],
+      options.piped,
+    ),
     env: options.env ?? {},
     cwd: options.cwd ?? "/work/shop",
     exec: (command, args, { cwd }) => {

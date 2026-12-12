@@ -87,6 +87,7 @@ const token = (id: string, app: string, createdAt: string): Token => ({
   scopes: ["actions:serve"],
   createdAt,
   lastUsedAt: null,
+  serverCredential: null,
 });
 
 describe("tokenRows", () => {

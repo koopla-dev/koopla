@@ -117,7 +117,7 @@ func signCall(secretKey, endpoint, id string, timestamp time.Time, body []byte) 
 		ID: domain.CallID(id), App: domain.AppID(endpoint), Action: f.Method, Params: f.Params,
 		Meta: domain.CallMeta{Rule: f.Meta.Rule, Event: f.Meta.Event, Attempt: f.Meta.Attempt},
 	}
-	if _, err := caller.Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: app.URL}, req); err != nil {
+	if _, err := caller.Send(ctx, domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportHTTP, URL: app.URL}}, req); err != nil {
 		return "", err
 	}
 
@@ -161,12 +161,15 @@ func receiveCall(checkRequest func([]byte) error) func([]byte) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		req := domain.CallRequest{ID: id, App: "app", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
-		_, err := caller.Send(ctx, domain.Transport{Kind: domain.TransportHTTP, URL: app.URL}, req)
+		_, err := caller.Send(ctx, domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportHTTP, URL: app.URL}}, req)
 		return err
 	}
 }
 
 // actionSchema matches the JSON Pointer of an action's input or output.
+// testSealingKey seals the server credentials of the hub under test.
+var testSealingKey = domain.NewSealingKey([domain.SealingKeyBytes]byte{0x5e, 0xa1})
+
 var actionSchema = regexp.MustCompile(`^/actions/([^/]+)/(input|output)$`)
 
 // eventSchema matches the JSON Pointer of an event's payload. An event's
@@ -378,7 +381,7 @@ func (h hubs) withStore(servers core.MCPServers, fn func(ctx context.Context, st
 	now := func() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 	feed := core.NewFeed()
 	log := slog.New(slog.DiscardHandler)
-	access := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{})
+	access := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{}, testSealingKey)
 	token, _, err := access.EnsureOperator(ctx)
 	if err != nil {
 		return err

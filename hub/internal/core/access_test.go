@@ -649,7 +649,7 @@ func newHub(t *testing.T) *hub {
 	feed := core.NewFeed()
 	h := &hub{
 		registry: core.NewRegistry(store, feed, c.Now, streamRandom(1), core.Hooks{}),
-		access:   core.NewAccess(store, feed, c.Now, &counterRandom{}, core.Hooks{}),
+		access:   core.NewAccess(store, feed, c.Now, &counterRandom{}, core.Hooks{}, testSealingKey),
 		feed:     feed,
 		clock:    c,
 	}

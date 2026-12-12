@@ -42,6 +42,8 @@ func TestHomeFirstStart(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		wantMode(t, dir, 0o700|fs.ModeDir)
 		wantMode(t, tokenFile, 0o600)
+		// The sealing key sits beside hub.db, in the home (ADR-0030 §3).
+		wantMode(t, filepath.Join(dir, "hub.db.key"), 0o600)
 	}
 	if code := h.request(t, http.MethodGet, "/api/v1/apps", h.token, ""); code != http.StatusOK {
 		t.Errorf("GET /api/v1/apps with the file's token: %d, want 200", code)
@@ -67,7 +69,7 @@ func TestHomeFirstStart(t *testing.T) {
 		t.Errorf("hub.json after a clean shutdown: %v, want it gone", err)
 	}
 	logged := readFile(t, filepath.Join(dir, "hub.log"))
-	for _, want := range []string{`msg="operator token created"`, `msg="koopla-hub listening"`, `msg="koopla-hub shutting down"`} {
+	for _, want := range []string{`msg="koopla-hub created its sealing key`, `msg="operator token created"`, `msg="koopla-hub listening"`, `msg="koopla-hub shutting down"`} {
 		if !strings.Contains(logged, want) {
 			t.Errorf("hub.log has no %s:\n%s", want, logged)
 		}

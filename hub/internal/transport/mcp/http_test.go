@@ -18,8 +18,9 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/mcp"
 )
 
-func paired(url string) domain.Transport {
-	return domain.Transport{Kind: domain.TransportMCP, URL: url}
+// paired is the endpoint of a paired server at url, with no bearer token.
+func paired(url string) domain.Endpoint {
+	return domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportMCP, URL: url}}
 }
 
 func TestListToolsOverHTTP(t *testing.T) {
@@ -30,7 +31,7 @@ func TestListToolsOverHTTP(t *testing.T) {
 			ts := serveHTTP(t, newServer(&serverHooks{}), rev.stateless, nil)
 			a := newAdapter(t, mcp.Options{})
 
-			tools, err := a.ListTools(t.Context(), "mailer", ts.URL)
+			tools, err := a.ListTools(t.Context(), "mailer", paired(ts.URL))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -59,7 +60,7 @@ func TestListToolsNone(t *testing.T) {
 	ts := serveHTTP(t, srv, true, nil)
 	a := newAdapter(t, mcp.Options{})
 
-	tools, err := a.ListTools(t.Context(), "empty", ts.URL)
+	tools, err := a.ListTools(t.Context(), "empty", paired(ts.URL))
 	if err != nil || len(tools) != 0 {
 		t.Errorf("ListTools = %v, %v; want no tools", tools, err)
 	}
@@ -165,7 +166,7 @@ func TestSendDeadlineCancels(t *testing.T) {
 			ts := serveHTTP(t, newServer(hooks), rev.stateless, nil)
 			t.Cleanup(func() { close(hooks.release) })
 			a := newAdapter(t, mcp.Options{})
-			if _, err := a.ListTools(t.Context(), "mailer", ts.URL); err != nil {
+			if _, err := a.ListTools(t.Context(), "mailer", paired(ts.URL)); err != nil {
 				t.Fatal(err)
 			}
 
@@ -221,7 +222,7 @@ func TestListChangedOverHTTP(t *testing.T) {
 			ts := serveHTTP(t, newServer(&serverHooks{}), rev.stateless, nil)
 			c := newChanges()
 			a := newAdapter(t, mcp.Options{OnChange: c.record})
-			if _, err := a.ListTools(t.Context(), "mailer", ts.URL); err != nil {
+			if _, err := a.ListTools(t.Context(), "mailer", paired(ts.URL)); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := a.Send(t.Context(), paired(ts.URL), call("mailer", "remove_email", `{}`)); err != nil {
@@ -232,7 +233,7 @@ func TestListChangedOverHTTP(t *testing.T) {
 			}
 			c.none(t, 300*time.Millisecond)
 
-			tools, err := a.ListTools(t.Context(), "mailer", ts.URL)
+			tools, err := a.ListTools(t.Context(), "mailer", paired(ts.URL))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -263,7 +264,7 @@ func TestListToolsLimits(t *testing.T) {
 			t.Parallel()
 			ts := serveHTTP(t, manyTools(tt.tools, tt.pageSize), true, nil)
 			a := newAdapter(t, mcp.Options{})
-			_, err := a.ListTools(t.Context(), "mailer", ts.URL)
+			_, err := a.ListTools(t.Context(), "mailer", paired(ts.URL))
 			var unreachable *domain.MCPUnreachableError
 			if !errors.As(err, &unreachable) || unreachable.Reason != domain.MCPListTooLong {
 				t.Errorf("ListTools = %v, want too_long", err)
@@ -274,7 +275,7 @@ func TestListToolsLimits(t *testing.T) {
 		t.Parallel()
 		ts := serveHTTP(t, manyTools(20, 1), true, nil)
 		a := newAdapter(t, mcp.Options{})
-		tools, err := a.ListTools(t.Context(), "mailer", ts.URL)
+		tools, err := a.ListTools(t.Context(), "mailer", paired(ts.URL))
 		if err != nil || len(tools) != 20 {
 			t.Errorf("ListTools = %d tools, %v, want 20", len(tools), err)
 		}

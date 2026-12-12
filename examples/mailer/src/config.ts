@@ -9,6 +9,16 @@ export interface Config {
   outbox: string;
   /** The tools to register, in the order given. */
   tools: readonly ToolName[];
+  /**
+   * The bearer token every HTTP request must carry, from `MAILER_BEARER`.
+   * stdio ignores it.
+   */
+  bearer?: string;
+  /**
+   * The file each HTTP request is appended to once answered, from
+   * `MAILER_REQUESTS`: one JSON line each, never the token.
+   */
+  requests?: string;
 }
 
 /** The command line or the environment is wrong. Its message says how. */
@@ -20,8 +30,9 @@ const USAGE = "usage: node dist/main.js --stdio | --http <port>";
 
 /**
  * Reads the config from the arguments after the script and the environment:
- * `--stdio` or `--http <port>`, `MAILER_OUTBOX` (required) and `MAILER_TOOLS`
- * (comma-separated, default every tool).
+ * `--stdio` or `--http <port>`, `MAILER_OUTBOX` (required), `MAILER_TOOLS`
+ * (comma-separated, default every tool), and over HTTP `MAILER_BEARER` and
+ * `MAILER_REQUESTS` (both optional; empty is unset).
  */
 export function readConfig(
   args: readonly string[],
@@ -33,7 +44,23 @@ export function readConfig(
       "MAILER_OUTBOX is not set: name the file each call is appended to.",
     );
   }
-  return { listen: readListen(args), outbox, tools: readTools(env) };
+  const config: Config = {
+    listen: readListen(args),
+    outbox,
+    tools: readTools(env),
+  };
+  const bearer = env["MAILER_BEARER"];
+  if (bearer !== undefined && bearer !== "") {
+    if (!/^[!-~]+$/.test(bearer)) {
+      throw new ConfigError(
+        "MAILER_BEARER must be visible ASCII characters with no spaces, as a header carries it.",
+      );
+    }
+    config.bearer = bearer;
+  }
+  const requests = env["MAILER_REQUESTS"];
+  if (requests !== undefined && requests !== "") config.requests = requests;
+  return config;
 }
 
 function readListen(args: readonly string[]): Listen {

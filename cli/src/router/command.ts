@@ -153,6 +153,11 @@ export interface Context<F extends FlagSpecs> {
   /** Signals a process, or tests that it is alive. */
   readonly kill: Kill;
   /**
+   * Reads stdin to its end, for a flag that takes a secret from a pipe, such
+   * as pair's --bearer-stdin; undefined when stdin is a terminal.
+   */
+  readonly readStdin: () => Promise<string | undefined>;
+  /**
    * --yes was given. Prompts answer it themselves: a command reads it only
    * where --yes's answer isn't the interactive default (ADR-0014 §5).
    */

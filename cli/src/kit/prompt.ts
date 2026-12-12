@@ -54,23 +54,36 @@ export function promptPieces(
 /**
  * Reads one line. Ctrl-C, end of input or the run's signal cancel it.
  * Returns the line as typed; the caller rewrites the prompt with the answer.
+ * secret: nothing typed or pasted is echoed, not even its length, and the
+ * line is kept in no history (ADR-0030 §8).
  */
 export function readLine(
   terminal: Terminal,
   prompt: readonly Piece[],
+  secret = false,
 ): Promise<string> {
   const { stdin, stderr, look, signal } = terminal;
+  // Once a secret's prompt is drawn, readline's echo and its redraws are
+  // dropped. Only the line break that Enter writes gets through, so the
+  // cursor ends where it does after any other prompt.
+  let muted = false;
   const output = Object.assign(
     new Writable({
       write(chunk: Buffer | string, _encoding, callback) {
-        stderr.write(chunk.toString());
+        const text = chunk.toString();
+        if (!muted || text === "\r\n") stderr.write(text);
         callback();
       },
     }),
     { columns: look.width ?? 80, isTTY: true },
   );
   return new Promise<string>((resolve, reject) => {
-    const rl = createInterface({ input: stdin, output, terminal: true });
+    const rl = createInterface({
+      input: stdin,
+      output,
+      terminal: true,
+      ...(secret ? { historySize: 0 } : {}),
+    });
     let settled = false;
     const finish = (outcome: () => void): void => {
       if (settled) return;
@@ -102,6 +115,7 @@ export function readLine(
     });
     rl.setPrompt(`${paintPieces(prompt, look)} `);
     rl.prompt();
+    muted = secret;
   });
 }
 
