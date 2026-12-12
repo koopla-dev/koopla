@@ -136,12 +136,21 @@ func (r *Refresher) round(ctx context.Context) time.Duration {
 	r.mu.Lock()
 	asked := r.asked
 	r.asked = map[domain.TokenID]bool{}
+	isDue := make(map[domain.TokenID]bool, len(due))
 	var tokens []domain.TokenID
 	for _, c := range due {
+		isDue[c.Token] = true
 		if b, ok := r.backoff[c.Token]; ok && now.Before(b.until) && !asked[c.Token] {
 			continue
 		}
 		tokens = append(tokens, c.Token)
+	}
+	// A grant that isn't due any more was revoked, replaced or needs
+	// consent: its backoff ended with it, and next mustn't wait for it.
+	for token := range r.backoff {
+		if !isDue[token] {
+			delete(r.backoff, token)
+		}
 	}
 	for token := range asked {
 		tokens = append(tokens, token)
@@ -267,13 +276,17 @@ func (r *Refresher) store(ctx context.Context, prev domain.SealedCredential, gra
 	}
 	next := domain.SealGrant(a.key, nonce, prev.CredentialLabel, grant, now, expiresIn)
 	next.SetAt = prev.SetAt
+	// The authorization server may have rotated the refresh token already,
+	// so the write outlives a shutdown that starts meanwhile: without it the
+	// row would keep a refresh token the server no longer takes.
+	write := context.WithoutCancel(ctx)
 	var kept bool
-	err := a.store.Update(ctx, func(tx Tx) error {
-		cur, err := storedCredential(ctx, tx, prev.Token)
+	err := a.store.Update(write, func(tx Tx) error {
+		cur, err := storedCredential(write, tx, prev.Token)
 		if kept = err == nil && cur != nil && bytes.Equal(cur.Sealed, prev.Sealed); !kept {
 			return err
 		}
-		return tx.PutServerCredential(ctx, next)
+		return tx.PutServerCredential(write, next)
 	})
 	switch {
 	case err != nil:

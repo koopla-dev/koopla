@@ -50,6 +50,21 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+/**
+ * fetch on a fresh connection each time. A restarted mailer listens on the
+ * port its first run used, and a socket Node's fetch kept from that run can
+ * be handed to the next request before the client sees the server closed
+ * it, which fails as ECONNRESET or "other side closed".
+ */
+function request(
+  input: URL | string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Connection", "close");
+  return fetch(input, { ...init, headers });
+}
+
 function base(server: HttpMailer): string {
   return new URL("/", server.url).href;
 }
@@ -63,7 +78,7 @@ async function register(
   server: HttpMailer,
   body: Record<string, unknown> = HUB_CLIENT,
 ): Promise<Response> {
-  return fetch(new URL("/register", server.url), {
+  return request(new URL("/register", server.url), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -105,7 +120,7 @@ function authorize(server: HttpMailer, params: Authorize): Promise<Response> {
   const resource = params.resource === undefined ? server.url : params.resource;
   if (resource !== null) query["resource"] = resource;
   url.search = new URLSearchParams(query).toString();
-  return fetch(url, { redirect: "manual" });
+  return request(url, { redirect: "manual" });
 }
 
 /** Posts a form to the token or revocation endpoint. */
@@ -114,7 +129,7 @@ function post(
   path: "/token" | "/revoke",
   form: Record<string, string>,
 ): Promise<Response> {
-  return fetch(new URL(path, server.url), {
+  return request(new URL(path, server.url), {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(form).toString(),
@@ -182,7 +197,7 @@ function refresh(
 }
 
 function listTools(server: HttpMailer, token?: string): Promise<Response> {
-  return fetch(server.url, {
+  return request(server.url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -214,7 +229,7 @@ async function requestLog(): Promise<{
 
 describe("the mailer with MAILER_OAUTH", () => {
   it("publishes protected resource metadata for /mcp", async () => {
-    const response = await fetch(
+    const response = await request(
       new URL("/.well-known/oauth-protected-resource/mcp", mailer.url),
     );
 
@@ -226,7 +241,7 @@ describe("the mailer with MAILER_OAUTH", () => {
   });
 
   it("publishes authorization server metadata the hub can use", async () => {
-    const response = await fetch(
+    const response = await request(
       new URL("/.well-known/oauth-authorization-server", mailer.url),
     );
     const metadata = (await response.json()) as Record<string, unknown>;
@@ -250,7 +265,7 @@ describe("the mailer with MAILER_OAUTH", () => {
     for (const response of [
       await listTools(mailer),
       await listTools(mailer, "not-a-token"),
-      await fetch(mailer.url),
+      await request(mailer.url),
     ]) {
       expect(response.status).toBe(401);
       const challenge = response.headers.get("www-authenticate") ?? "";

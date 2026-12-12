@@ -316,6 +316,57 @@ func TestRefreshOvertaken(t *testing.T) {
 	})
 }
 
+// TestRefreshOutlivesShutdown: a refresh whose round is cancelled while
+// the authorization server answers still stores the rotated tokens, since
+// the server no longer takes the old refresh token (ADR-0034 §9 step 3).
+func TestRefreshOutlivesShutdown(t *testing.T) {
+	t.Parallel()
+	h := newOAuthHub(t)
+	token := h.pairWithOAuth(t).Token.ID
+	ctx, cancel := context.WithCancel(t.Context())
+	h.auth.set(func(f *fakeAuth) {
+		refresh := f.refresh
+		f.refresh = func(g domain.OAuthGrant) (domain.OAuthTokens, error) {
+			cancel()
+			return refresh(g)
+		}
+	})
+	h.clock.Advance(55 * time.Minute)
+	core.RefresherRound(ctx, h.refresher)
+	if _, g := h.grant(t, token); g.Refresh.Reveal() != refreshTwo {
+		t.Errorf("after a shutdown mid-refresh the grant's refresh token is %q, want the rotated %q", g.Refresh.Reveal(), refreshTwo)
+	}
+}
+
+// TestRefresherForgetsRevokedBackoff: a grant revoked while it backed off
+// leaves no backoff behind, so a later grant backing off makes the
+// refresher wait for that one, not poll every second.
+func TestRefresherForgetsRevokedBackoff(t *testing.T) {
+	t.Parallel()
+	h := newOAuthHub(t)
+	first := h.pairWithOAuth(t).Token.ID
+	h.auth.set(func(f *fakeAuth) {
+		f.refresh = func(domain.OAuthGrant) (domain.OAuthTokens, error) {
+			return domain.OAuthTokens{}, &domain.TokenRequestError{Err: errors.New("dial tcp: connection refused")}
+		}
+	})
+	h.clock.Advance(55 * time.Minute)
+	h.round(t)
+	if err := h.oAccess.RevokeToken(t.Context(), h.operator, first); err != nil {
+		t.Fatalf("RevokeToken: %v", err)
+	}
+	h.clock.Advance(2 * time.Minute)
+	h.pairWithOAuth(t)
+	h.clock.Advance(55 * time.Minute)
+
+	if wait := h.round(t); wait != 30*time.Second {
+		t.Errorf("with the second grant backing off for a minute the refresher waits %s, want 30s", wait)
+	}
+	if got := len(h.refreshes()); got != 2 {
+		t.Errorf("%d refreshes, want one per grant", got)
+	}
+}
+
 // TestRefresherRuns: Run refreshes a due grant at once, and returns when
 // its context ends.
 func TestRefresherRuns(t *testing.T) {

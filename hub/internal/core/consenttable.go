@@ -36,19 +36,30 @@ type consentEntry struct {
 	// paired is what a pairing's sign-in paired, for each repeat of the
 	// pairing request.
 	paired *Paired
+	// keepUntil is when prune may forget the sign-in: its expiry, or a
+	// minute after its callback finished when that was later.
+	keepUntil time.Time
 }
+
+// finishedGrace is how long a sign-in whose callback finished after it
+// expired is kept, so the pairing's next poll, 2 seconds later, reads what
+// the callback did rather than expired.
+const finishedGrace = time.Minute
 
 func newConsentTable() *consentTable {
 	return &consentTable{entries: map[domain.ConsentID]*consentEntry{}, byState: map[string]*consentEntry{}}
 }
 
-// prune forgets every sign-in that has expired at now. The caller holds mu.
+// prune forgets every sign-in that has expired at now, unless its callback
+// is still running or finished less than finishedGrace ago. The caller
+// holds mu.
 func (t *consentTable) prune(now time.Time) {
 	for id, e := range t.entries {
-		if !now.Before(e.consent.ExpiresAt) {
-			delete(t.entries, id)
-			delete(t.byState, e.consent.State.Reveal())
+		if e.inCallback() || now.Before(e.consent.ExpiresAt) || now.Before(e.keepUntil) {
+			continue
 		}
+		delete(t.entries, id)
+		delete(t.byState, e.consent.State.Reveal())
 	}
 }
 
@@ -146,9 +157,24 @@ func (t *consentTable) claim(state domain.Secret, now time.Time) (e consentEntry
 	return *found, true, nil, true
 }
 
-// finish ends a claimed sign-in with outcome, and what it paired, and
-// releases callbacks that wait for it. It returns the sign-in as it ended.
-func (t *consentTable) finish(id domain.ConsentID, outcome domain.ConsentOutcome, paired *Paired) domain.Consent {
+// inCallback reports whether a callback has claimed the sign-in and not
+// finished it yet.
+func (e *consentEntry) inCallback() bool {
+	if e.running == nil {
+		return false
+	}
+	select {
+	case <-e.running:
+		return false
+	default:
+		return true
+	}
+}
+
+// finish ends a claimed sign-in at now with outcome, and what it paired,
+// and releases callbacks that wait for it. It returns the sign-in as it
+// ended.
+func (t *consentTable) finish(id domain.ConsentID, outcome domain.ConsentOutcome, paired *Paired, now time.Time) domain.Consent {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	e, ok := t.entries[id]
@@ -156,6 +182,7 @@ func (t *consentTable) finish(id domain.ConsentID, outcome domain.ConsentOutcome
 		return domain.Consent{ID: id, Outcome: outcome}
 	}
 	e.consent.Outcome, e.paired = outcome, paired
+	e.keepUntil = now.Add(finishedGrace)
 	if e.running != nil {
 		close(e.running)
 	}

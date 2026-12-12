@@ -326,6 +326,50 @@ func TestSignInEndsWithItsCode(t *testing.T) {
 	}
 }
 
+// TestCallbackPastExpiry: a callback that claims a sign-in just before it
+// expires and finishes just after keeps it, through a read that prunes
+// meanwhile, and the next read gets what the callback did, not
+// consent_not_found. A minute after it finished, it is forgotten.
+func TestCallbackPastExpiry(t *testing.T) {
+	t.Parallel()
+	h := newOAuthHub(t)
+	paired, err := h.oMCP.Pair(t.Context(), h.code(t), domain.MCPPairing{App: "mailer", URL: mailerURL, Bearer: bearerA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.servers.needBearer("mailer", bearerA)
+	c, err := h.consents.Start(t.Context(), h.operator, paired.Token.ID)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	h.servers.needBearer("mailer", accessOne)
+	h.clock.Advance(domain.ConsentLifetime - time.Second)
+	var during error
+	h.auth.set(func(f *fakeAuth) {
+		exchange := f.exchange
+		f.exchange = func(code domain.Secret) (domain.OAuthTokens, error) {
+			h.clock.Advance(5 * time.Second)
+			_, during = h.consents.Consent(t.Context(), h.operator, c.ID)
+			return exchange(code)
+		}
+	})
+
+	if r := h.callback(t, c); r.Outcome.State != domain.ConsentDone {
+		t.Fatalf("Callback = %+v, want done", r)
+	}
+	if during != nil {
+		t.Errorf("Consent while the callback ran past the expiry = %v, want the sign-in", during)
+	}
+	got, err := h.consents.Consent(t.Context(), h.operator, c.ID)
+	if err != nil || got.Outcome.State != domain.ConsentDone {
+		t.Errorf("Consent after the callback = %+v, %v; want done", got.Outcome, err)
+	}
+	h.clock.Advance(time.Minute)
+	if _, err := h.consents.Consent(t.Context(), h.operator, c.ID); !errors.As(err, new(*domain.ConsentNotFoundError)) {
+		t.Errorf("Consent a minute later = %v, want consent_not_found", err)
+	}
+}
+
 // TestAtMostFiveSignInsPerCode: a code starts at most 5 sign-ins, one per
 // app and url; the sixth fails with too many (ADR-0034 §5).
 func TestAtMostFiveSignInsPerCode(t *testing.T) {

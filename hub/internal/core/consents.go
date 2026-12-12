@@ -360,7 +360,7 @@ func (c *Consents) Callback(ctx context.Context, answer domain.CallbackAnswer) (
 		return CallbackResult{App: e.consent.For.App, Outcome: e.consent.Outcome}, nil
 	}
 	outcome, paired, err := c.finish(ctx, e, answer)
-	consent := a.consents.finish(e.consent.ID, outcome, paired)
+	consent := a.consents.finish(e.consent.ID, outcome, paired, a.now())
 	a.feed.Publish(TopicConsents)
 	return CallbackResult{App: e.consent.For.App, Outcome: consent.Outcome}, err
 }
