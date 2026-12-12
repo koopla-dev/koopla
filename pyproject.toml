@@ -7,7 +7,7 @@ required-version = "==0.10.12"
 package = false
 
 [tool.uv.workspace]
-members = ["spec", "sdk-py"]
+members = ["spec", "sdk-py", "examples/invoicer-py"]
 
 # The spec's files come with koopla-spec only in a built wheel (ADR-0033 §10).
 [tool.uv.sources]
@@ -75,7 +75,7 @@ warn_required_dynamic_aliases = true
 
 [tool.mypy]
 # Each member's source and tests, so modules get the names they import by.
-mypy_path = ["spec/python", "sdk-py/src", "sdk-py/tests"]
+mypy_path = ["spec/python", "sdk-py/src", "sdk-py/tests", "examples/invoicer-py"]
 explicit_package_bases = true
 strict = true
 plugins = ["pydantic.mypy"]
@@ -103,7 +103,7 @@ xfail_strict = true
 
 # import-linter, the depguard of Python (ADR-0033 §11).
 [tool.importlinter]
-root_packages = ["koopla_spec", "koopla"]
+root_packages = ["koopla_spec", "koopla", "invoicer"]
 include_external_packages = true
 exclude_type_checking_imports = true
 
@@ -261,3 +261,23 @@ layers = [
   "_config",
   "_errors",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Examples use the public koopla only"
+type = "forbidden"
+source_modules = ["invoicer"]
+forbidden_modules = [
+  "koopla._app",
+  "koopla._call",
+  "koopla._config",
+  "koopla._errors",
+  "koopla._hub",
+  "koopla._manifest",
+  "koopla._replay",
+  "koopla._runtime",
+  "koopla._serve",
+  "koopla._socket",
+  "koopla._types",
+  "koopla_spec",
+]
+allow_indirect_imports = true
