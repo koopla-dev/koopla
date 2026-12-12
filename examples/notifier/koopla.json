@@ -1,0 +1,39 @@
+{
+  "koopla": "0.1",
+  "app": "notifier",
+  "version": "1.0.0",
+  "transport": {
+    "kind": "websocket"
+  },
+  "actions": {
+    "show_notification": {
+      "description": "Show a notification on the desktop, or nothing more when this call already showed it",
+      "input": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": ["title", "body"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean"
+          }
+        },
+        "required": ["shown"]
+      },
+      "idempotent": true
+    }
+  },
+  "events": {}
+}

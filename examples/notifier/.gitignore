@@ -1,0 +1,3 @@
+# koopla pair writes the app's token here. Never commit it.
+.env.local
+node_modules/

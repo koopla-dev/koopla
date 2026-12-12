@@ -18,24 +18,24 @@ On Windows, use WSL.
 
 `make` is the single entry point, and CI runs the same targets.
 
-| Target             | What it does                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------- |
-| `make`             | `install`, `build`, `test` and `conformance`: builds and tests all                                |
-| `make install`     | `pnpm install --frozen-lockfile`                                                                  |
-| `make build`       | `tsc -b`, the dashboard and site builds, `go build`, the hub with the dashboard embedded          |
-| `make test`        | Unit tests for every package, without conformance                                                 |
-| `make conformance` | The conformance suites, which run against `spec/fixtures`                                         |
-| `make e2e`         | The quickstart and MCP apps end to end, on the hub, the CLI and the examples (ADR-0018, ADR-0025) |
-| `make readme-demo` | Captures the README's demo from a real run and redraws its images. Not run in CI                  |
-| `make site`        | Builds koopla.dev into `site/dist/` and checks the built pages (ADR-0027)                         |
-| `make lighthouse`  | `make site`, then Lighthouse CI on `site/dist/`. Needs Google Chrome                              |
-| `make lint`        | golangci-lint, `tsc -b`, `astro check`, ESLint, Prettier, shellcheck and `check-todos.sh`         |
-| `make fmt`         | Rewrites Go, TS and other files in their canonical format                                         |
-| `make check`       | `lint`, `make`, `e2e` and `lighthouse`: everything CI enforces. Run it before you push.           |
-| `make clean`       | Removes build outputs                                                                             |
-| `make dist`        | Every release artefact in `dist/`, for `KOOPLA_VERSION` (ADR-0029 §4)                             |
-| `make smoke`       | Installs and runs every artefact in `dist/` on this machine (ADR-0029 §8)                         |
-| `make draft-notes` | Drafts `site/src/content/releases/<VERSION>.md` from the PRs merged since the last tag (§11)      |
+| Target             | What it does                                                                                                               |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `make`             | `install`, `build`, `test` and `conformance`: builds and tests all                                                         |
+| `make install`     | `pnpm install --frozen-lockfile`                                                                                           |
+| `make build`       | `tsc -b`, the dashboard and site builds, `go build`, the hub with the dashboard embedded                                   |
+| `make test`        | Unit tests for every package, without conformance                                                                          |
+| `make conformance` | The conformance suites, which run against `spec/fixtures`                                                                  |
+| `make e2e`         | The quickstart, MCP apps and a desktop app end to end, on the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031) |
+| `make readme-demo` | Captures the README's demo from a real run and redraws its images. Not run in CI                                           |
+| `make site`        | Builds koopla.dev into `site/dist/` and checks the built pages (ADR-0027)                                                  |
+| `make lighthouse`  | `make site`, then Lighthouse CI on `site/dist/`. Needs Google Chrome                                                       |
+| `make lint`        | golangci-lint, `tsc -b`, `astro check`, ESLint, Prettier, shellcheck and `check-todos.sh`                                  |
+| `make fmt`         | Rewrites Go, TS and other files in their canonical format                                                                  |
+| `make check`       | `lint`, `make`, `e2e` and `lighthouse`: everything CI enforces. Run it before you push.                                    |
+| `make clean`       | Removes build outputs                                                                                                      |
+| `make dist`        | Every release artefact in `dist/`, for `KOOPLA_VERSION` (ADR-0029 §4)                                                      |
+| `make smoke`       | Installs and runs every artefact in `dist/` on this machine (ADR-0029 §8)                                                  |
+| `make draft-notes` | Drafts `site/src/content/releases/<VERSION>.md` from the PRs merged since the last tag (§11)                               |
 
 ## Guides for coding agents
 
