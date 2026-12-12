@@ -18,6 +18,7 @@ import {
 /** What the UI needs from the connection. Tests pass a fake. */
 export type Live = Pick<
   Connection,
+  | "start"
   | "getStatus"
   | "subscribe"
   | "subscribeActivity"
@@ -67,6 +68,17 @@ export function useActivity(listener: ActivityListener): void {
       }),
     [live],
   );
+}
+
+/**
+ * Opens the hub's stream once the shell renders, so a page outside it, such
+ * as /oauth/result, makes no request (dashboard-oauth-result.md §1).
+ */
+export function useStartLive(): void {
+  const { start } = useLive();
+  useEffect(() => {
+    start();
+  }, [start]);
 }
 
 /** Tries to reconnect at once. */

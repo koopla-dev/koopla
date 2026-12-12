@@ -163,7 +163,9 @@ describe("the credential line: which rows get one (spec §1)", () => {
     hub.tokens = [mailer(), older];
     await open();
     await within(table()).findByText(MAILER);
-    expect(within(lineOf(MAILER)).getByRole("button")).toBe(credentialButton());
+    expect(within(lineOf(MAILER)).getAllByRole("button")).toContain(
+      credentialButton(),
+    );
     const old = lineOf("kpl_live_0b0b…");
     expect(old.textContent).toMatch(/^Bearer token · set Dec 12/);
     expect(within(old).queryByRole("button")).toBeNull();

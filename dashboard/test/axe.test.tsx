@@ -421,6 +421,142 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
     });
   });
 
+  describe("with an MCP server's OAuth sign-in (credential spec §8.7)", () => {
+    const mailerApp: App = {
+      ...app("mailer", "mcp"),
+      transport: { kind: "mcp", url: "https://mailer.acme.internal/mcp" },
+    };
+    const SET_AT = "2026-12-12T10:00:00.000Z";
+    const grant = (
+      state: ServerCredential["state"],
+      refreshFailure: ServerCredential["refreshFailure"] = null,
+    ): ServerCredential => ({
+      kind: "oauth",
+      origin:
+        state === "other_origin"
+          ? "https://old.acme.internal"
+          : "https://mailer.acme.internal",
+      setAt: SET_AT,
+      state,
+      issuer: "https://auth.acme.internal",
+      expiresAt: null,
+      refreshFailure,
+    });
+    const withLine = async (
+      serverCredential: ServerCredential | null,
+      hub = new FakeHubApi(),
+    ) => {
+      hub.tokens = [
+        token(
+          "mailer",
+          { scopes: ["actions:serve"], serverCredential },
+          0xc1a8,
+        ),
+      ];
+      document.documentElement.dataset["theme"] = theme;
+      const rendered = await renderDashboard({
+        path: "/settings/pairing",
+        api: hub.handle,
+        apps: [mailerApp],
+      });
+      await screen.findByText("kpl_live_c1a8…");
+      return { hub, rendered };
+    };
+    const panel = () => screen.getByRole("region", { name: /Sign(ed)? in to/ });
+    const signIn = () =>
+      screen.getByRole("button", { name: /^Sign in (with OAuth|again) for/ });
+
+    it.each([
+      grant("ok"),
+      grant("ok", { at: SET_AT, failure: "unreachable", error: null }),
+      grant("needs_consent", {
+        at: SET_AT,
+        failure: "refused",
+        error: "invalid_grant",
+      }),
+      grant("needs_consent", {
+        at: SET_AT,
+        failure: "no_refresh_token",
+        error: null,
+      }),
+      grant("unreadable"),
+      grant("other_origin"),
+    ])("has no violations on the line: %j", async (credential) => {
+      await withLine(credential);
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations starting, ready with the address note, waiting and done", async () => {
+      const user = userEvent.setup();
+      const hub = new FakeHubApi();
+      hub.consentAnswer = "never";
+      await withLine(null, hub);
+      await user.click(signIn());
+      expect(await violations()).toEqual([]);
+      cleanup();
+
+      const ready = new FakeHubApi();
+      ready.consentPatch = {
+        redirectUri: "http://127.0.0.1:7400/api/v1/oauth/callback",
+      };
+      const { rendered } = await withLine(grant("ok"), ready);
+      await user.click(signIn());
+      await within(panel()).findByRole("link");
+      await within(panel()).findByText(/^After the sign-in/);
+      window.dispatchEvent(new Event("blur"));
+      await within(panel()).findByText(/^Waiting for you/);
+      expect(await violations()).toEqual([]);
+
+      ready.finish("cs_0000000000000001", {
+        state: "done",
+        reason: null,
+        error: null,
+      });
+      await rendered.queryClient.invalidateQueries({ queryKey: ["consents"] });
+      await within(panel()).findByRole("button", { name: "Done" });
+      expect(await violations()).toEqual([]);
+    });
+
+    it("has no violations failed, confirming a revoke, and with the line deleted", async () => {
+      const user = userEvent.setup();
+      const hub = new FakeHubApi();
+      hub.consentAnswer = problem(502, "oauth_unavailable", "No.", {
+        reason: "no_registration",
+        authorizationServer: "https://auth.acme.internal",
+      });
+      await withLine(grant("ok"), hub);
+      await user.click(signIn());
+      await within(panel()).findByRole("button", { name: "Try again" });
+      expect(await violations()).toEqual([]);
+      await user.click(within(panel()).getByRole("button", { name: "Close" }));
+      await user.click(
+        screen.getByRole("button", { name: /^Revoke token for mailer/ }),
+      );
+      await screen.findByRole("button", { name: "Cancel" });
+      expect(await violations()).toEqual([]);
+      await user.click(screen.getByRole("button", { name: "Revoke token" }));
+      await screen.findByText("OAuth sign-in deleted");
+      expect(await violations()).toEqual([]);
+    });
+  });
+
+  describe("on /oauth/result (result spec §4)", () => {
+    it.each([
+      "?outcome=connected&app=mailer",
+      "?outcome=connected",
+      "?outcome=failed&reason=denied&app=mailer",
+      "?outcome=failed&reason=refused",
+      "?outcome=failed&reason=token_request_failed&app=mailer",
+      "?outcome=failed&reason=tools_unlisted&app=mailer",
+      "?outcome=failed&reason=expired",
+      "?outcome=what",
+    ])("has no violations at %s", async (query) => {
+      document.documentElement.dataset["theme"] = theme;
+      await renderDashboard({ path: `/oauth/result${query}` });
+      expect(await violations()).toEqual([]);
+    });
+  });
+
   describe("on Events (spec §6)", () => {
     /** A delivered event, a failed one and a retrying one. */
     const board = () => {

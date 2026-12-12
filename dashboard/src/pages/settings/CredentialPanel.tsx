@@ -101,7 +101,7 @@ export function CredentialPanel({
       const failure = saveFailure(err, {
         app: token.app,
         host,
-        replace: stored !== null,
+        stored: stored?.kind,
       });
       if (failure.kind === "signedOut") return;
       if (failure.kind === "gone") {
@@ -234,9 +234,12 @@ export function CredentialPanel({
                 The hub sends it to {at} with every request, and keeps it
                 sealed: nobody can read it back, here or through the API.
                 {stored !== null &&
-                  " The current token stays until this one works."}
+                  (stored.kind === "oauth"
+                    ? " The current sign-in stays until this one works."
+                    : " The current token stays until this one works.")}
               </p>
-              {stored !== null && stored.state !== "ok" && (
+              {(stored?.state === "unreadable" ||
+                stored?.state === "other_origin") && (
                 <StateNote stored={stored} app={token.app} host={host} />
               )}
               <form noValidate onSubmit={onSubmit}>

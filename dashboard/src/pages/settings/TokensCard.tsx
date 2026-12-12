@@ -2,6 +2,7 @@ import type { Token } from "@koopla/spec/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,8 +20,14 @@ import { useDelayed } from "../../ui/delayed.js";
 import { CI_PANEL_ID, CITokenPanel } from "./CITokenPanel.js";
 import { ConfirmRow } from "./ConfirmRow.js";
 import { hostOf, originOf, savedAnnouncement } from "./credential.js";
-import { CredentialLine, type CredentialLineKind } from "./CredentialLine.js";
+import {
+  CredentialLine,
+  type CredentialLineKind,
+  type PanelKind,
+} from "./CredentialLine.js";
 import { CredentialPanel } from "./CredentialPanel.js";
+import { signedInAnnouncement } from "./oauth.js";
+import { SignInPanel, type PendingSignIn } from "./SignInPanel.js";
 import type { Announce } from "../../features/pairing/announce.js";
 import { TokenRowView } from "./TokenRow.js";
 import { servingTokens, tokenRows } from "./tokens.js";
@@ -38,12 +45,12 @@ interface TokensCardProps {
 }
 
 /**
- * A row's Revoke button, its Set or Replace bearer token button, Create
+ * A row's Revoke button, the credential line's button for a panel, Create
  * pairing code, or Create CI token.
  */
 type FocusTarget =
   | { row: string }
-  | { credential: string }
+  | { credential: string; panel: PanelKind }
   | typeof CREATE
   | typeof CI
   | undefined;
@@ -56,10 +63,18 @@ type Confirm =
   | { id: string; phase: "revoking" }
   | { id: string; phase: "failed"; error: string };
 
+/** The credential panel open under a row: one at a time (spec §3, §8.3). */
+interface OpenPanel {
+  token: string;
+  panel: PanelKind;
+}
+
+const buttonKey = (token: string, panel: PanelKind) => `${token} ${panel}`;
+
 /**
  * "App tokens" (Settings.dc.html; BORG-438 spec §3), with Create CI token
- * and its panel (BORG-482 spec §1, §2), and an MCP server's bearer token
- * under its token's row (credential spec §1).
+ * and its panel (BORG-482 spec §1, §2), and an MCP server's bearer token or
+ * OAuth sign-in under its token's row (credential spec §1, §8).
  */
 export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
   const queryClient = useQueryClient();
@@ -94,8 +109,30 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
   const [confirm, setConfirm] = useState<Confirm>();
   const [panelOpen, setPanelOpen] = useState(false);
   const ciButton = useRef<HTMLButtonElement>(null);
-  // The token whose bearer token panel is open: one at a time (spec §3).
-  const [credentialFor, setCredentialFor] = useState<string>();
+  // The row whose credential panel is open, and which: one at a time (spec §3).
+  const [credentialFor, setCredentialFor] = useState<OpenPanel>();
+  // Sign-ins whose panel closed while they were pending, by token: the hub
+  // still finishes them, and the line and the live region say so (§8.3).
+  const pendingSignIns = useRef(new Map<string, PendingSignIn>());
+  useEffect(() => {
+    const signIns = pendingSignIns.current;
+    for (const [id, pending] of signIns) {
+      if (Date.now() > pending.until) {
+        signIns.delete(id);
+        continue;
+      }
+      const token = tokens.data?.find((t) => t.id === id);
+      const credential = token?.serverCredential;
+      if (
+        token === undefined ||
+        credential?.kind !== "oauth" ||
+        credential.setAt === pending.before
+      )
+        continue;
+      signIns.delete(id);
+      announce(signedInAnnouncement(token.app));
+    }
+  }, [tokens.data, announce]);
 
   const rows = tokenRows(tokens.data ?? [], revoked);
   const active = (tokens.data ?? []).filter((t) => !revoked.has(t.id));
@@ -124,7 +161,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
 
   // Revoke buttons by token id, for focus after the confirmation row.
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  // Set or Replace bearer token buttons by token id, for focus after the panel.
+  // The credential lines' buttons by token id and panel, for focus after it.
   const credentialButtons = useRef(new Map<string, HTMLButtonElement>());
   // Where focus goes once the next render is in the DOM: a row's Revoke
   // button, or Create pairing code.
@@ -141,7 +178,9 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
       : target === CI
         ? ciButton.current
         : "credential" in target
-          ? credentialButtons.current.get(target.credential)
+          ? credentialButtons.current.get(
+              buttonKey(target.credential, target.panel),
+            )
           : buttons.current.get(target.row)
     )?.focus();
   });
@@ -166,7 +205,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
     onSuccess: (_, token) => {
       setRevoked((m) => new Map(m).set(token.id, token));
       setConfirm(undefined);
-      setCredentialFor((id) => (id === token.id ? undefined : id));
+      setCredentialFor((open) => (open?.token === token.id ? undefined : open));
       focusAfterRemoving(token.id);
       announce(tokenWording(token, isMcp(token)).revoked);
     },
@@ -317,11 +356,26 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
             {rows.flatMap(({ token, revoked: isRevoked }) => {
               const open = confirm?.id === token.id ? confirm : undefined;
               const line = lineOf(token, isRevoked);
-              const credentialOpen =
-                line?.kind === "serving" && credentialFor === token.id;
-              const closeCredential = () => {
+              const panel =
+                line?.kind === "serving" && credentialFor?.token === token.id
+                  ? credentialFor.panel
+                  : undefined;
+              const credentialOpen = panel !== undefined;
+              const closeCredential = (closed: PanelKind) => {
                 setCredentialFor(undefined);
-                setFocusTarget({ credential: token.id });
+                // The sign-in's Close goes to the line's first button,
+                // which is always the sign-in's (spec §8.5).
+                setFocusTarget({ credential: token.id, panel: closed });
+              };
+              const onGone = () => {
+                void queryClient.invalidateQueries({
+                  queryKey: queryKeys.tokens,
+                });
+                setCredentialFor(undefined);
+                focusAfterRemoving(token.id);
+                announce(
+                  "That token is no longer active, so nothing was stored.",
+                );
               };
               return [
                 <TokenRowView
@@ -353,38 +407,50 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
                     host={hosts.get(token.app)}
                     now={now}
                     open={credentialOpen}
-                    onOpen={() => {
-                      setCredentialFor(token.id);
+                    onOpen={(opened) => {
+                      // A new sign-in panel speaks for its own sign-in.
+                      if (opened === "oauth")
+                        pendingSignIns.current.delete(token.id);
+                      setCredentialFor({ token: token.id, panel: opened });
                       if (open !== undefined && open.phase !== "revoking")
                         setConfirm(undefined);
                     }}
-                    buttonRef={(el) => {
-                      if (el) credentialButtons.current.set(token.id, el);
-                      else credentialButtons.current.delete(token.id);
+                    buttonRef={(kind) => (el) => {
+                      const key = buttonKey(token.id, kind);
+                      if (el) credentialButtons.current.set(key, el);
+                      else credentialButtons.current.delete(key);
                     }}
                   />
                 ),
-                credentialOpen && (
+                panel === "bearer" && (
                   <CredentialPanel
                     key={`${token.id}-panel`}
                     token={token}
                     host={hosts.get(token.app)}
                     announce={announce}
-                    onClose={closeCredential}
+                    onClose={() => {
+                      closeCredential("bearer");
+                    }}
                     onSaved={(sync) => {
-                      closeCredential();
+                      closeCredential("bearer");
                       announce(savedAnnouncement(token.app, sync));
                     }}
-                    onGone={() => {
-                      void queryClient.invalidateQueries({
-                        queryKey: queryKeys.tokens,
-                      });
-                      setCredentialFor(undefined);
-                      focusAfterRemoving(token.id);
-                      announce(
-                        "That token is no longer active, so nothing was stored.",
-                      );
+                    onGone={onGone}
+                  />
+                ),
+                panel === "oauth" && (
+                  <SignInPanel
+                    key={`${token.id}-sign-in`}
+                    token={token}
+                    host={hosts.get(token.app)}
+                    now={now}
+                    announce={announce}
+                    onClose={(pending) => {
+                      if (pending)
+                        pendingSignIns.current.set(token.id, pending);
+                      closeCredential("oauth");
                     }}
+                    onGone={onGone}
                   />
                 ),
                 open !== undefined && !isRevoked && (
