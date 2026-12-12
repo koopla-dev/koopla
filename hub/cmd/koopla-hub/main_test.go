@@ -50,7 +50,7 @@ func TestRunFlags(t *testing.T) {
 			t.Parallel()
 
 			var stdout, stderr bytes.Buffer
-			code := run(t.Context(), tt.args, noEnv, &stdout, &stderr)
+			code := run(t.Context(), tt.args, noEnv, nil, &stdout, &stderr)
 
 			if code != tt.wantCode {
 				t.Errorf("run(%q) = %d, want %d", tt.args, code, tt.wantCode)
@@ -72,7 +72,7 @@ func TestRunDefaults(t *testing.T) {
 	t.Parallel()
 
 	var stderr bytes.Buffer
-	run(t.Context(), []string{"--help"}, noEnv, io.Discard, &stderr)
+	run(t.Context(), []string{"--help"}, noEnv, nil, io.Discard, &stderr)
 	host, err := os.Hostname()
 	if err != nil {
 		host = "koopla-hub"
@@ -84,6 +84,7 @@ func TestRunDefaults(t *testing.T) {
 		`-reset-operator-token`,
 		`-mcp-config string`,
 		`-home string`,
+		`-stop-with-stdin`, `stop, as on SIGTERM, when standard input ends`,
 	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("--help does not show %s:\n%s", want, stderr.String())
@@ -145,7 +146,7 @@ func TestRunName(t *testing.T) {
 			t.Parallel()
 
 			db := filepath.Join(t.TempDir(), "hub.db")
-			h := launch(t, env, append([]string{"--listen", "127.0.0.1:0", "--db", db}, tt.args...))
+			h := launch(t, env, nil, append([]string{"--listen", "127.0.0.1:0", "--db", db}, tt.args...))
 			defer h.stop(t)
 			if _, _, body := h.fetch(t, "/api/v1/hub", h.token); !strings.Contains(body, tt.want) {
 				t.Errorf("GET /api/v1/hub: %s, want %s", body, tt.want)
@@ -204,6 +205,62 @@ func TestRunServes(t *testing.T) {
 	}
 }
 
+// TestStopWithStdin: with --stop-with-stdin the hub serves while its
+// standard input is open, and stops as on SIGTERM, a stream open included,
+// once it closes (ADR-0033 §2). Without the flag, stdin is never read.
+func TestStopWithStdin(t *testing.T) {
+	t.Parallel()
+
+	t.Run("closing stdin stops the hub", func(t *testing.T) {
+		t.Parallel()
+		h := startWithStdin(t, filepath.Join(t.TempDir(), "hub.db"))
+		if code := h.request(t, http.MethodGet, "/api/v1/hub", h.token, ""); code != http.StatusOK {
+			t.Fatalf("GET /api/v1/hub while stdin is open: %d, want 200", code)
+		}
+		stream := h.open(t, "/api/v1/stream", h.token)
+		defer func() { _ = stream.Body.Close() }()
+		if first, err := bufio.NewReader(stream.Body).ReadString('\n'); err != nil || !strings.HasPrefix(first, `data: {"type":"hub"`) {
+			t.Fatalf("the stream's first line: %q, %v", first, err)
+		}
+		h.closeStdin(t)
+	})
+
+	// A parent that is gone before the hub listens: the hub stops as a
+	// SIGTERM during its start stops it.
+	t.Run("stdin at its end from the start", func(t *testing.T) {
+		t.Parallel()
+		args := func() []string {
+			return []string{"--listen", "127.0.0.1:0", "--db", filepath.Join(t.TempDir(), "hub.db")}
+		}
+		terminated, cancel := context.WithCancel(t.Context())
+		cancel()
+		want := run(terminated, args(), noEnv, nil, io.Discard, io.Discard)
+
+		exit := make(chan int, 1)
+		go func() {
+			exit <- run(t.Context(), append(args(), "--stop-with-stdin"), noEnv, strings.NewReader(""), io.Discard, io.Discard)
+		}()
+		select {
+		case code := <-exit:
+			if code != want {
+				t.Errorf("run = %d, want %d, as when SIGTERM comes during the start", code, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the hub did not stop with its stdin already at its end")
+		}
+	})
+
+	t.Run("without the flag", func(t *testing.T) {
+		t.Parallel()
+		db := filepath.Join(t.TempDir(), "hub.db")
+		h := launch(t, noEnv, strings.NewReader(""), []string{"--listen", "127.0.0.1:0", "--db", db})
+		defer h.stop(t)
+		if code := h.request(t, http.MethodGet, "/api/v1/hub", h.token, ""); code != http.StatusOK {
+			t.Errorf("GET /api/v1/hub with stdin at its end and no flag: %d, want 200", code)
+		}
+	})
+}
+
 // TestOperatorToken checks the token's life: printed on the first start
 // only, and replaced by --reset-operator-token while the hub runs.
 func TestOperatorToken(t *testing.T) {
@@ -230,7 +287,7 @@ func TestOperatorToken(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token"}, noEnv, &stdout, &stderr); code != 0 {
+	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token"}, noEnv, nil, &stdout, &stderr); code != 0 {
 		t.Fatalf("--reset-operator-token = %d; stderr:\n%s", code, stderr.String())
 	}
 	fresh := operatorToken.FindStringSubmatch(stderr.String())
@@ -258,6 +315,9 @@ type runningHub struct {
 	stderr *bytes.Buffer // what it wrote before it listened
 	cancel context.CancelFunc
 	exit   chan int
+	// stdin is the write end of the hub's standard input, with
+	// --stop-with-stdin.
+	stdin *io.PipeWriter
 }
 
 // noEnv is an environment with nothing set, so a variable in the test's own
@@ -268,12 +328,22 @@ func noEnv(string) string { return "" }
 // and waits until it listens.
 func start(t *testing.T, db string, flags ...string) *runningHub {
 	t.Helper()
-	return launch(t, noEnv, append([]string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, flags...))
+	return launch(t, noEnv, nil, append([]string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test"}, flags...))
 }
 
-// launch runs the hub with args and the environment getenv reads, and
-// waits until it listens.
-func launch(t *testing.T, getenv func(string) string, args []string) *runningHub {
+// startWithStdin is start with --stop-with-stdin, and a pipe as the hub's
+// standard input, which the hub's closeStdin closes.
+func startWithStdin(t *testing.T, db string) *runningHub {
+	t.Helper()
+	stdin, w := io.Pipe()
+	h := launch(t, noEnv, stdin, []string{"--listen", "127.0.0.1:0", "--db", db, "--name", "hub.test", "--stop-with-stdin"})
+	h.stdin = w
+	return h
+}
+
+// launch runs the hub with args, the environment getenv reads and stdin as
+// its standard input, and waits until it listens.
+func launch(t *testing.T, getenv func(string) string, stdin io.Reader, args []string) *runningHub {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	logs, logw := io.Pipe()
@@ -284,7 +354,7 @@ func launch(t *testing.T, getenv func(string) string, args []string) *runningHub
 		exit:   make(chan int, 1),
 	}
 	go func() {
-		h.exit <- run(ctx, args, getenv, io.Discard, logw)
+		h.exit <- run(ctx, args, getenv, stdin, io.Discard, logw)
 		_ = logw.Close()
 	}()
 
@@ -306,14 +376,28 @@ func launch(t *testing.T, getenv func(string) string, args []string) *runningHub
 	return h
 }
 
-// stop closes the client's idle connections, cancels the hub's context and
-// waits for a clean exit. An idle connection the hub has never read a request
-// on would hold Shutdown for Go's 5-second grace period, so it is closed
-// first, and the limit is well below that.
+// stop closes the client's idle connections, cancels the hub's context, as
+// SIGTERM does, and waits for a clean exit. An idle connection the hub has
+// never read a request on would hold Shutdown for Go's 5-second grace
+// period, so it is closed first, and the limit is well below that.
 func (h *runningHub) stop(t *testing.T) {
 	t.Helper()
-	h.client.CloseIdleConnections()
+	h.stopBy(t, h.cancel)
+}
+
+// closeStdin stops a hub started with --stop-with-stdin as its parent does:
+// it closes the hub's standard input, and waits for a clean exit as stop
+// does.
+func (h *runningHub) closeStdin(t *testing.T) {
+	t.Helper()
+	h.stopBy(t, func() { _ = h.stdin.Close() })
 	h.cancel()
+}
+
+func (h *runningHub) stopBy(t *testing.T, stop func()) {
+	t.Helper()
+	h.client.CloseIdleConnections()
+	stop()
 	select {
 	case code := <-h.exit:
 		if code != 0 {
@@ -337,7 +421,7 @@ func TestRunRefusesBadDatabase(t *testing.T) {
 	} {
 		args, explains := tt.args, tt.explains
 		var stderr bytes.Buffer
-		code := run(t.Context(), append(strings.Fields(args), "--db", db), noEnv, io.Discard, &stderr)
+		code := run(t.Context(), append(strings.Fields(args), "--db", db), noEnv, nil, io.Discard, &stderr)
 		if code != 1 {
 			t.Errorf("run %s with a file that is not a database = %d, want 1; stderr:\n%s", args, code, stderr.String())
 		}
@@ -405,7 +489,7 @@ func TestAllowHTTPAppsReachesTheAdapters(t *testing.T) {
 	t.Parallel()
 
 	var stderr bytes.Buffer
-	run(t.Context(), []string{"--help"}, noEnv, io.Discard, &stderr)
+	run(t.Context(), []string{"--help"}, noEnv, nil, io.Discard, &stderr)
 	if !strings.Contains(stderr.String(), "-allow-http-apps") {
 		t.Errorf("--help does not show -allow-http-apps:\n%s", stderr.String())
 	}
@@ -491,8 +575,26 @@ func TestCallKeyKeptAcrossStarts(t *testing.T) {
 // closes (ADR-0013 §7).
 func TestShutdownDrainsCalls(t *testing.T) {
 	t.Parallel()
-	db := filepath.Join(t.TempDir(), "hub.db")
-	h := start(t, db)
+	for _, how := range []struct {
+		name  string
+		start func(t *testing.T, db string) *runningHub
+		stop  func(h *runningHub, t *testing.T)
+	}{
+		{"SIGTERM", func(t *testing.T, db string) *runningHub { return start(t, db) }, (*runningHub).stop},
+		// ADR-0033 §2: closing stdin stops the hub as SIGTERM does.
+		{"stdin closed", startWithStdin, (*runningHub).closeStdin},
+	} {
+		t.Run(how.name, func(t *testing.T) {
+			t.Parallel()
+			db := filepath.Join(t.TempDir(), "hub.db")
+			h := how.start(t, db)
+			testShutdownDrainsCalls(t, h, db, func() { how.stop(h, t) })
+		})
+	}
+}
+
+func testShutdownDrainsCalls(t *testing.T, h *runningHub, db string, stop func()) {
+	t.Helper()
 
 	arrived := make(chan struct{})
 	var once sync.Once
@@ -533,7 +635,7 @@ func TestShutdownDrainsCalls(t *testing.T) {
 	}
 
 	<-arrived
-	h.stop(t)
+	stop()
 
 	store, err := sqlite.Open(t.Context(), db)
 	if err != nil {

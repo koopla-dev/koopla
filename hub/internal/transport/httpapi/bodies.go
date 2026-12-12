@@ -511,6 +511,13 @@ type createdTokenBody struct {
 	Token  tokenBody `json:"token"`
 }
 
+// signInLinkBody is SignInLink: a one-time link's secret, shown only here,
+// and when it expires (ADR-0033 §9).
+type signInLinkBody struct {
+	Secret    string `json:"secret"`
+	ExpiresAt string `json:"expiresAt"`
+}
+
 // contractCheckBody is ContractCheck (ADR-0021 §2).
 type contractCheckBody struct {
 	App         string              `json:"app"`

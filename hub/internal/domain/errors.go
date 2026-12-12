@@ -128,3 +128,10 @@ type PairingCodeNotFoundError struct {
 func (e *PairingCodeNotFoundError) Error() string {
 	return fmt.Sprintf("pairing code %q not found", e.ID)
 }
+
+// SignInLinkNotFoundError reports a sign-in link the hub does not have, or
+// no longer has (ADR-0033 §9). Links are looked up by hash only, so it names
+// nothing.
+type SignInLinkNotFoundError struct{}
+
+func (e *SignInLinkNotFoundError) Error() string { return "sign-in link not found" }

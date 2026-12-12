@@ -140,6 +140,19 @@ func TestGoldenAccess(t *testing.T) {
 		{"session-deleted", notInSpec, func(t *testing.T, e *env) request {
 			return request{method: http.MethodDelete, path: "/api/v1/session", cookie: e.signIn(t)}
 		}},
+		{"sign-in-link-created", "SignInLink", func(_ *testing.T, e *env) request {
+			return post("/api/v1/sign-in-links", "").as(e.operator)
+		}},
+		{"session-created-with-link", notInSpec, func(t *testing.T, e *env) request {
+			return request{method: http.MethodPost, path: "/api/v1/session", bearer: e.signInLink(t)}
+		}},
+		{"session-link-used", "Problem", func(t *testing.T, e *env) request {
+			link := e.signInLink(t)
+			if rec := e.do(request{method: http.MethodPost, path: "/api/v1/session", bearer: link}); rec.Code != http.StatusNoContent {
+				t.Fatalf("the first sign-in with the link: %d %s", rec.Code, rec.Body)
+			}
+			return request{method: http.MethodPost, path: "/api/v1/session", bearer: link}
+		}},
 		{"unauthenticated", "Problem", func(_ *testing.T, _ *env) request {
 			return get("/api/v1/apps")
 		}},
@@ -198,6 +211,7 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 		post("/api/v1/tokens", `{"kind":"ci","app":"notes"}`),
 		del("/api/v1/tokens/tok_0000000000000000"),
 		{method: http.MethodPost, path: "/api/v1/session"},
+		{method: http.MethodPost, path: "/api/v1/sign-in-links"},
 	}
 	others := []request{
 		post("/api/v1/manifests", notes),
@@ -212,6 +226,7 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 			"no credential":        r,
 			"Basic authentication": {method: r.method, path: r.path, contentType: r.contentType, body: r.body, header: http.Header{"Authorization": {"Basic b3A6b3A="}}},
 			"an unknown token":     r.as("kpl_live_" + strings.Repeat("0", 64)),
+			"an unknown link":      r.as("kpl_link_" + strings.Repeat("0", 64)),
 			"an unknown cookie":    {method: r.method, path: r.path, contentType: r.contentType, body: r.body, cookie: "kpl_sess_nope"},
 		} {
 			rec := e.do(anonymous)
@@ -415,6 +430,7 @@ func TestSecretsNeverLogged(t *testing.T) {
 	code, _ := e.createCode(t)
 	app := e.pair(t, code, notes).Secret
 	session := e.signIn(t)
+	link := e.signInLink(t)
 	e.do(post("/api/v1/apps/notes/heartbeat", "").as(app))
 	e.do(get("/api/v1/apps").as(app))
 	e.do(request{method: http.MethodGet, path: "/api/v1/apps", cookie: session})
@@ -427,6 +443,7 @@ func TestSecretsNeverLogged(t *testing.T) {
 		get("/api/v1/apps").as(operator),
 		{method: http.MethodGet, path: "/api/v1/apps", cookie: session},
 		post("/api/v1/pairings", `{"code":"`+code+`","manifest":`+notes+`}`),
+		{method: http.MethodPost, path: "/api/v1/session", bearer: link},
 	} {
 		if rec := e.do(r); rec.Code != http.StatusInternalServerError {
 			t.Errorf("%s %s on a closed store: %d, want 500", r.method, r.path, rec.Code)
@@ -438,6 +455,7 @@ func TestSecretsNeverLogged(t *testing.T) {
 	normalized := strings.ReplaceAll(strings.TrimPrefix(code, "KPL-"), "-", "")
 	for name, secret := range map[string]string{
 		"the operator token": operator, "the app token": app, "the session": session, "the pairing code": normalized,
+		"the sign-in link": link,
 	} {
 		if strings.Contains(logs.String(), secret) {
 			t.Errorf("the log holds %s:\n%s", name, logs.String())
@@ -486,6 +504,20 @@ func (e *env) pair(t *testing.T, code, manifest string) paired {
 	var out paired
 	decode(t, rec, &out)
 	return out
+}
+
+// signInLink creates a sign-in link as the operator and returns its secret.
+func (e *env) signInLink(t *testing.T) string {
+	t.Helper()
+	rec := e.do(post("/api/v1/sign-in-links", "").as(e.operator))
+	var body struct {
+		Secret string `json:"secret"`
+	}
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create a sign-in link: %d %s", rec.Code, rec.Body)
+	}
+	decode(t, rec, &body)
+	return body.Secret
 }
 
 // signIn signs the dashboard in and returns the session cookie's value.

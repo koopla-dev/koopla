@@ -163,7 +163,7 @@ func TestHomeOneHubAtATime(t *testing.T) {
 	logBefore := readFile(t, filepath.Join(dir, "hub.log"))
 
 	var stderr bytes.Buffer
-	code := run(t.Context(), []string{"--home", dir, "--listen", "127.0.0.1:0"}, noEnv, io.Discard, &stderr)
+	code := run(t.Context(), []string{"--home", dir, "--listen", "127.0.0.1:0"}, noEnv, nil, io.Discard, &stderr)
 	if code != 1 {
 		t.Errorf("a second hub on the same home = %d, want 1", code)
 	}
@@ -197,7 +197,7 @@ func TestHomeFlags(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
 			var stderr bytes.Buffer
-			code := run(t.Context(), append([]string{"--home", dir}, tt.args...), noEnv, io.Discard, &stderr)
+			code := run(t.Context(), append([]string{"--home", dir}, tt.args...), noEnv, nil, io.Discard, &stderr)
 			if code != 2 || !strings.Contains(stderr.String(), tt.want) {
 				t.Errorf("run(--home %v) = %d, %q; want 2 and %q", tt.args, code, stderr.String(), tt.want)
 			}
@@ -263,7 +263,7 @@ func TestHomeResetWhileServing(t *testing.T) {
 	defer h.stop(t)
 
 	var stdout, stderr bytes.Buffer
-	if code := run(t.Context(), []string{"--home", dir, "--reset-operator-token"}, noEnv, &stdout, &stderr); code != 0 {
+	if code := run(t.Context(), []string{"--home", dir, "--reset-operator-token"}, noEnv, nil, &stdout, &stderr); code != 0 {
 		t.Fatalf("--reset-operator-token --home = %d; stderr:\n%s", code, stderr.String())
 	}
 	if strings.Contains(stderr.String(), "kpl_op_") || !strings.Contains(stderr.String(), filepath.Join(dir, "operator-token")) {
@@ -294,7 +294,7 @@ func startHome(t *testing.T, dir string) *runningHub {
 		exit:   make(chan int, 1),
 	}
 	go func() {
-		h.exit <- run(ctx, []string{"--home", dir, "--listen", "127.0.0.1:0", "--name", "hub.test"}, noEnv, io.Discard, stderr)
+		h.exit <- run(ctx, []string{"--home", dir, "--listen", "127.0.0.1:0", "--name", "hub.test"}, noEnv, nil, io.Discard, stderr)
 	}()
 
 	deadline := time.Now().Add(10 * time.Second)
@@ -360,4 +360,49 @@ func (b *lockedBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
+}
+
+// TestHomeStopsWithStdin runs the hub as koopla dev does (ADR-0033 §2):
+// --home with --stop-with-stdin. Closing stdin stops it cleanly, and it
+// removes hub.json on the way out, as on SIGTERM.
+func TestHomeStopsWithStdin(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	stdin, parent := io.Pipe()
+	exit := make(chan int, 1)
+	stderr := &lockedBuffer{}
+	go func() {
+		exit <- run(t.Context(), []string{"--home", dir, "--listen", "127.0.0.1:0", "--stop-with-stdin"}, noEnv, stdin, io.Discard, stderr)
+	}()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, err := home(dir).readState(); err == nil {
+			break
+		}
+		select {
+		case code := <-exit:
+			t.Fatalf("the hub exited with %d before it served:\n%s", code, stderr.String())
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no hub.json after 10 s:\n%s", stderr.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if err := parent.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case code := <-exit:
+		if code != 0 {
+			t.Errorf("run = %d after stdin closed, want 0:\n%s", code, stderr.String())
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("the hub did not stop when its stdin closed")
+	}
+	if _, err := home(dir).readState(); err == nil {
+		t.Error("hub.json is still there after the hub stopped")
+	}
 }
