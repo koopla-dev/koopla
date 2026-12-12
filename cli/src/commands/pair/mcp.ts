@@ -3,6 +3,7 @@
 // them as the app's actions, so this sends only an app id and the address,
 // and the server's bearer token when it needs one (ADR-0030 §8). It reads
 // no koopla.json and writes no file: no secret comes back.
+import { localDaemon } from "../../daemon/index.js";
 import {
   isLoopback,
   McpAuthorizationError,
@@ -22,11 +23,12 @@ import {
   type Outcome,
 } from "../../router/index.js";
 import {
-  askCode,
   checkHubAndCode,
+  codeFor,
   dashboardOf,
   exchangeOptions,
   findHub,
+  printCode,
   printPaired,
   printRules,
   registry,
@@ -85,11 +87,13 @@ export async function mcpSession(
   // 2. The hub, found as for an app, then "App id" and "Pairing code". A
   // piped token is a secret going to the hub, so plain HTTP is said here.
   const again = ["pair", "--mcp", server];
+  const daemon = await localDaemon(ctx);
   const client = await findHub(
     ctx,
     (await readEnvFile(ctx.cwd)).values["KOOPLA_HUB"],
     MCP_HEADER,
     { name: "pair", argv: again },
+    daemon,
   );
   if (piped !== undefined) warnPlainHttp(ctx, client.hub);
   const suggested = suggestedApp(server);
@@ -101,7 +105,10 @@ export async function mcpSession(
     answer: "subject",
     validate: (value) => (isAppId(value) ? undefined : appReason()),
   });
-  const code = await askCode(ui);
+  const { code, made } = await codeFor(ctx, client.hub, daemon, {
+    name: "pair",
+    argv: again,
+  });
 
   // 3. The exchange: the hub lists the tools, and the code is spent. A
   // server that wants a token spends nothing, so pair asks for one and
@@ -120,7 +127,7 @@ export async function mcpSession(
     },
   );
   const { manifest, mcp: sync, rules } = pairing;
-  ui.line("done", "Code accepted", ["single use, now spent"]);
+  printCode(ui, made);
   const published = publishedLine(app, manifest, sync);
   ui.line("done", published.text, published.details);
   ui.warnUnder(

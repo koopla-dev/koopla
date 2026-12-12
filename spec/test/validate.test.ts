@@ -212,6 +212,22 @@ describe("checkHubAPI", () => {
     }
   });
 
+  it("checks a local hub's hub.json", () => {
+    const local = {
+      pid: 4242,
+      url: "http://127.0.0.1:7400",
+      version: "0.2.0",
+      startedAt: "2026-12-12T09:14:03.120Z",
+    };
+    expect(checkHubAPI("LocalHub", local)).toEqual([]);
+    expect(
+      checkHubAPI("LocalHub", { ...local, url: "https://127.0.0.1:7400" }),
+    ).toContainEqual(expect.objectContaining({ code: "schema", at: "/url" }));
+    expect(checkHubAPI("LocalHub", { ...local, pid: 0 })).toContainEqual(
+      expect.objectContaining({ code: "schema", at: "/pid" }),
+    );
+  });
+
   it("throws for a definition that doesn't exist", () => {
     expect(() => checkHubAPI("Nope", {})).toThrow(UnknownDefinitionError);
     expect(() => checkHubAPI("toString", {})).toThrow(UnknownDefinitionError);

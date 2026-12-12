@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "running": true,
+  "change": "started",
+  "url": "http://localhost:7400",
+  "pid": 4242,
+  "version": "0.1.0",
+  "started_at": "2026-12-12T09:14:03.120Z",
+  "home": "/tmp/koopla-test-ada/.config/koopla",
+  "log": "/tmp/koopla-test-ada/.config/koopla/hub.log",
+  "operator_token": "/tmp/koopla-test-ada/.config/koopla/operator-token",
+  "autostart": {
+    "kind": null,
+    "entry": null,
+    "installed": false,
+    "binary": null
+  },
+  "dashboard": "http://localhost:7400",
+  "warnings": [
+    {
+      "code": "W-NO-AUTOSTART",
+      "message": "The local hub won't start at the next login. Run koopla daemon start after you sign in, or turn on systemd for your user"
+    }
+  ],
+  "next": [
+    "koopla pair",
+    "http://localhost:7400"
+  ]
+}
+
+[exit 0]

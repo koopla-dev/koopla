@@ -1,0 +1,13 @@
+
+  {r}✕{/} {w}/tmp/koopla-test-ada/.local/bin/koopla-hub isn't a Koopla hub{/}
+    {d}koopla-hub --version exited with 2. It said:{/}
+
+    {d}usage: koopla-hub [flags]{/}
+
+    {w}Try{/}
+    {d}·{/} point at the koopla-hub binary: {g}koopla daemon start --bin "<path>"{/}
+    {d}·{/} or install it again: {g}curl -fsSL https://koopla.dev/install.sh | sh{/}
+
+  {d}E-HUB-BINARY-INVALID · koopla.dev/docs/errors/hub-binary-invalid{/}
+
+[exit 1]

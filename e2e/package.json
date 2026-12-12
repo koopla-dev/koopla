@@ -9,9 +9,11 @@
     "e2e": "vitest run"
   },
   "devDependencies": {
-    "koopla": "workspace:*",
+    "@koopla/sdk": "workspace:*",
     "@koopla/spec": "workspace:*",
+    "@standard-schema/spec": "1.1.0",
     "@types/node": "24.19.4",
+    "koopla": "workspace:*",
     "vitest": "5.1.2"
   }
 }

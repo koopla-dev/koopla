@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error Something else serves localhost:7400
+      why: The local hub runs on port 7400, the address every app tries first, and what answers there isn't a Koopla hub.
+      try: see what listens there: lsof -nP -iTCP:7400 -sTCP:LISTEN
+      try: stop it, then run: koopla daemon start
+      code: E-PORT-IN-USE  docs: https://koopla.dev/docs/errors/port-in-use
+
+[exit 1]

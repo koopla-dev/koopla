@@ -8,7 +8,6 @@ import type {
   ReplayPlan,
   ReplayStarted,
 } from "@koopla/spec/types";
-import { readEnvFile } from "../../env-file.js";
 import {
   HubClient,
   ReplayRefusedError,
@@ -31,7 +30,7 @@ import {
 } from "../../kit/index.js";
 import {
   asOperator,
-  operatorOf,
+  operatorFor,
   warnPlainHttp,
   type TokenSource,
 } from "../../operator.js";
@@ -380,11 +379,9 @@ async function connect(
   ctx: Context<Flags>,
   input: ReplayInput,
 ): Promise<Connection> {
-  const envFile = await readEnvFile(ctx.cwd);
-  const operator = operatorOf(
+  const operator = await operatorFor(
+    ctx,
     ctx.flags.hub,
-    ctx.env,
-    envFile,
     "replay",
     "replay calls",
   );

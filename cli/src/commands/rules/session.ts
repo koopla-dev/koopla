@@ -8,7 +8,6 @@ import type {
   RuleSet,
   RuleSetRequest,
 } from "@koopla/spec/types";
-import { readEnvFile } from "../../env-file.js";
 import {
   HubClient,
   RulesConflictError,
@@ -47,7 +46,7 @@ import {
 import { ruleAt } from "./invalid.js";
 import {
   asOperator as asOperatorOf,
-  operatorOf,
+  operatorFor,
   type TokenSource,
 } from "../../operator.js";
 import { ContractsChangedError, RulesChangedError } from "./errors.js";
@@ -82,8 +81,7 @@ export async function connect<F extends FlagSpecs>(
   /** What only the operator can do, for a missing token's why. */
   job?: string,
 ): Promise<Connection> {
-  const envFile = await readEnvFile(ctx.cwd);
-  const operator = operatorOf(hubFlag, ctx.env, envFile, name, job);
+  const operator = await operatorFor(ctx, hubFlag, name, job);
   const client = new HubClient(operator.candidate.hub, {
     fetch: ctx.fetch,
     signal: ctx.signal,

@@ -1,0 +1,6 @@
+
+{g}✓{/} The local hub won't start at login{d} · it wasn't running{/}
+
+{g}koopla daemon start{/}{d} runs it again, now and at every login{/}
+
+[exit 0]

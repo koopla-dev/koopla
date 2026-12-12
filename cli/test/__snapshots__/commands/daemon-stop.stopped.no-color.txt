@@ -1,0 +1,8 @@
+--- stdout
+ok    Stopped the local hub, it won't start at login
+
+koopla daemon start runs it again, now and at every login
+--- stderr
+(nothing)
+
+[exit 0]

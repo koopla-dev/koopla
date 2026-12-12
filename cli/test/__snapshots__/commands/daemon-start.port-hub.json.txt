@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PORT-IN-USE",
+    "message": "Another hub already serves localhost:7400",
+    "why": "The local hub runs on port 7400, the address every app tries first, and another Koopla hub is there.",
+    "try": [
+      {
+        "label": "pair with that hub instead",
+        "command": "koopla pair"
+      },
+      {
+        "label": "or stop it first, then run",
+        "command": "koopla daemon start"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/port-in-use",
+    "kind": "hub",
+    "url": "http://localhost:7400"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

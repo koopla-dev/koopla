@@ -373,9 +373,15 @@ importers:
 
   e2e:
     devDependencies:
+      '@koopla/sdk':
+        specifier: workspace:*
+        version: link:../sdk-js
       '@koopla/spec':
         specifier: workspace:*
         version: link:../spec
+      '@standard-schema/spec':
+        specifier: 1.1.0
+        version: 1.1.0
       '@types/node':
         specifier: 24.19.4
         version: 24.19.4
