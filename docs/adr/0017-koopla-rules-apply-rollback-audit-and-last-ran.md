@@ -62,6 +62,8 @@ Nothing is asked. The artboard goes straight from the command to "Reading rule f
 | The hub        | `--hub`, `KOOPLA_HUB` in the environment, then in `.env.local` of the current folder: `candidateOf` (ADR-0016 §2) | `http://localhost:7400`                                                                 |
 | Operator token | `KOOPLA_OPERATOR_TOKEN` in the environment, then in `.env.local`                                                  | `E-OPERATOR-TOKEN-MISSING`, whose try names the variable and where the token comes from |
 
+> [ADR-0032 §7](0032-local-daemon-single-user-hub-autostart-and-discovery.md#7-finding-the-daemon): when the hub is the local daemon, the operator token has a third source after these two: the daemon's `operator-token` file.
+
 - **A separate variable.** `KOOPLA_TOKEN` is an app's token in its `.env.local`. Running `rules apply` in an app's folder must never send it as the operator.
 - **No flag for the token.** A secret in argv shows in `ps` and shell history (ADR-0007, Options).
 - **The format is checked before any request:** `kpl_op_` and 64 hex characters. An app token, or anything else, is `E-OPERATOR-TOKEN-INVALID`, naming what it looks like without printing it. The hub's `401 unauthenticated` gets the same code, with "it may have been reset" as the cause.

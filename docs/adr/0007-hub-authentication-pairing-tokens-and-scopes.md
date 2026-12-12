@@ -85,6 +85,8 @@ Lost it? Run: koopla-hub --db koopla-hub.db --reset-operator-token
 - It works while the hub is running. It is a second process on the same SQLite file in WAL mode, and its writer waits through `busy_timeout`.
 - Every request checks the store (§7), so the running hub rejects the old token on its next request.
 
+> [ADR-0032 §2](0032-local-daemon-single-user-hub-autostart-and-discovery.md#2-the-hubs-single-user-mode---home-dir): a hub started with `--home <dir>` (the local daemon) never prints the operator token. It writes it to `<dir>/operator-token` (`0600`), and `--reset-operator-token --home <dir>` rewrites that file. At each start it renews the token when the file is missing or no longer authenticates.
+
 There is exactly one active operator token. Members (BORG-427) bring per-person sign-in and their own ADR.
 
 **Dashboard sessions.** The dashboard should not keep the operator token in JavaScript. It renders strings that apps supply, such as manifest descriptions and event payloads, so a single XSS bug would leak the hub's master credential. Instead:
