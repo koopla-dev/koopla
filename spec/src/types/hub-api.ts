@@ -349,7 +349,7 @@ export interface App {
     url?: string;
   };
   /**
-   * Whether the app is reachable: online until 90 seconds after its lastSeenAt, its last publish or heartbeat.
+   * Whether the app is reachable. An http or mcp app is online until 90 seconds after its lastSeenAt, its last publish or heartbeat. A websocket app is online while it has a connection open to the hub (README §7, Over WebSocket).
    */
   presence: {
     status: "online" | "offline";

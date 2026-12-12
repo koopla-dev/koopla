@@ -25,7 +25,7 @@ retry:
 ## The parts
 
 - **The hub,** `koopla-hub`: one Go binary with its data in one SQLite file. It keeps the apps and their versions, takes in events, runs the rules, calls actions with retries, and serves the dashboard on port 7400.
-- **The SDK,** `@koopla/sdk`: what a JavaScript or TypeScript web app uses to publish its manifest, serve calls and publish events.
+- **The SDK,** `@koopla/sdk`: what a JavaScript or TypeScript web or desktop app uses to publish its manifest, serve calls and publish events.
 - **The CLI,** `koopla`: describes an app (`koopla init`), pairs it with a hub (`koopla pair`), applies rules from git (`koopla rules apply`) and tests contracts in CI (`koopla test`).
 - **The spec:** the manifest, the call messages, the rules and the hub's API, with JSON Schemas for each. See the [spec](/spec/0.1/).
 
@@ -38,7 +38,7 @@ MCP servers can join as apps too: their tools become actions that rules call ([M
 - Contract checks on every publish, `koopla test` in CI, and rules paused automatically when a change breaks them
 - Retries, an offline queue, replay of failed calls, and a tamper-evident audit log
 
-Desktop apps over WebSocket, a local daemon and a Python SDK come in 0.2.
+Desktop apps over WebSocket come in 0.2 ([Desktop apps](/docs/desktop-apps/)). A local daemon and a Python SDK come later.
 
 ## Licences
 

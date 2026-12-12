@@ -292,7 +292,7 @@ One PR, [#59](https://github.com/koopla-dev/koopla/pull/59), in this order:
 
 - Each page has one source: the spec's README and schemas, the CLI's registry and codes, `spec/problem-codes.json`, `examples/`, and the release files. The tests in §12 fail when a page and its source disagree, and every URL the repo prints is checked against the build.
 - A new CLI command, error code or problem code now needs a docs page in the same PR. Without one, the content test fails.
-- `spec/problem-codes.json` makes the list of codes part of the 0.1 contract, while 0.1 can still change in place. After the release, a new code is a minor spec change.
+- `spec/problem-codes.json` makes the list of codes part of the 0.1 contract, while 0.1 can still change in place. After the release, a new code is added to the current spec in place, because it changes no document schema ([ADR-0003 §2](0003-spec-layout-versioning-and-consumption.md#2-versioning), as amended by [ADR-0031 §8](0031-websocket-transport-sessions-offline-hold-and-sdk.md#8-the-spec-and-spec-versions-after-01)).
 - The site has a small Markdown toolchain of our own: the directives, code blocks, spec rendering and Mermaid subset. Each plugin is tested on its own, but someone has to maintain them. An Astro major that changes the Markdown processor touches them.
 - The site is built from `main`, so the docs describe `main`. While releases follow `main` closely, that is what readers need. If releases start to lag behind `main`, docs for released versions become their own decision.
 - Search, copy, tabs and filters need JavaScript. Without it, every page still reads in full.

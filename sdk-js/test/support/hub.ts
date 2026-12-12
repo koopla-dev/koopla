@@ -1,6 +1,6 @@
 // A fake hub for the SDK's tests (ADR-0011 §10): an HTTP server on a free
-// port with the four endpoints the SDK calls, and a key that signs calls the
-// way the hub does.
+// port with the four endpoints the SDK calls, a key that signs calls the way
+// the hub does, and the socket route websocket apps open (ADR-0031 §2).
 import { sign } from "@koopla/spec/callsig";
 import type { CallKeyList, ManifestSummary, Problem } from "@koopla/spec/types";
 import {
@@ -8,7 +8,8 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Socket } from "node:net";
+import { WebSocketServer, type WebSocket } from "ws";
 
 /** One request the fake hub received. */
 export interface Received {
@@ -64,16 +65,112 @@ export interface CallOptions {
   readonly signal?: AbortSignal;
 }
 
+/** One handshake on the socket route, accepted or not. */
+export interface Upgrade {
+  readonly path: string;
+  readonly authorization: string | undefined;
+  readonly protocols: readonly string[];
+}
+
+/** How the hub closes a connection it accepted. */
+export interface Close {
+  readonly code: number;
+  readonly reason: string;
+}
+
+/** An open connection from a websocket app, as the hub sees it. */
+export class FakeSocket {
+  /** Every frame the app sent, parsed, pings included. */
+  readonly frames: unknown[] = [];
+  /** Resolves when the connection closes, from either side. */
+  readonly closed: Promise<Close>;
+  private readonly waiting: ((frame: unknown) => void)[] = [];
+
+  constructor(
+    readonly path: string,
+    private readonly ws: WebSocket,
+    private readonly answerPings: () => boolean,
+  ) {
+    this.closed = new Promise((resolve) => {
+      ws.on("close", (code, reason) => {
+        resolve({ code, reason: reason.toString("utf8") });
+      });
+    });
+    ws.on("message", (data) => {
+      const frame = JSON.parse((data as Buffer).toString("utf8")) as unknown;
+      this.frames.push(frame);
+      const message = frame as { id?: unknown; method?: unknown };
+      if (message.method === "ping") {
+        if (this.answerPings()) {
+          ws.send(
+            JSON.stringify({ jsonrpc: "2.0", id: message.id, result: {} }),
+          );
+        }
+        return;
+      }
+      this.waiting.shift()?.(frame);
+    });
+  }
+
+  /** The frames that aren't pings: the app's answers. */
+  answers(): unknown[] {
+    return this.frames.filter(
+      (f) => (f as { method?: unknown }).method !== "ping",
+    );
+  }
+
+  /** The app's pings. */
+  pings(): unknown[] {
+    return this.frames.filter(
+      (f) => (f as { method?: unknown }).method === "ping",
+    );
+  }
+
+  /** Sends a text frame, and resolves with the next answer that isn't a ping. */
+  send(text: string): Promise<unknown> {
+    const next = new Promise<unknown>((resolve) => {
+      this.waiting.push(resolve);
+    });
+    this.ws.send(text);
+    return next;
+  }
+
+  /** Sends a text frame and expects nothing back. */
+  sendOnly(data: string | Buffer): void {
+    this.ws.send(data);
+  }
+
+  /** Closes the connection as the hub would, with a code. */
+  close(code: number, reason = ""): void {
+    this.ws.close(code, reason);
+  }
+
+  /** Drops the connection without a close frame, as a lost network does. */
+  drop(): void {
+    this.ws.terminate();
+  }
+}
+
 export class FakeHub {
   readonly received: Received[] = [];
   readonly answers = new Map<Endpoint, Answer>();
   /** The keys GET /api/v1/call-keys lists. */
   publicKeys: string[];
+  /** Every handshake on the socket route, in order. */
+  readonly upgrades: Upgrade[] = [];
+  /** Every connection the hub accepted, in order. */
+  readonly sockets: FakeSocket[] = [];
+  /** The status a handshake is refused with, or undefined to accept it. */
+  refuseUpgrades: number | undefined;
+  /** Whether the hub answers the apps' pings. */
+  answerPings = true;
+  private readonly socketWaiters: ((socket: FakeSocket) => void)[] = [];
 
   private constructor(
     readonly url: string,
     readonly keys: KeyPair,
     private readonly server: ReturnType<typeof createServer>,
+    private readonly wss: WebSocketServer,
   ) {
     this.publicKeys = [keys.publicKey];
   }
@@ -85,16 +182,36 @@ export class FakeHub {
     const server = createServer((req, res) => {
       void ref.hub?.handle(req, res);
     });
+    const wss = new WebSocketServer({ noServer: true });
+    server.on("upgrade", (req, socket: Socket, head) => {
+      ref.hub?.upgrade(req, socket, head);
+    });
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
     });
     const { port } = server.address() as AddressInfo;
-    const hub = new FakeHub(`http://127.0.0.1:${String(port)}`, keys, server);
+    const hub = new FakeHub(
+      `http://127.0.0.1:${String(port)}`,
+      keys,
+      server,
+      wss,
+    );
     ref.hub = hub;
     return hub;
   }
 
+  /** Resolves with the next connection the hub accepts. */
+  nextSocket(): Promise<FakeSocket> {
+    return new Promise((resolve) => {
+      this.socketWaiters.push(resolve);
+    });
+  }
+
   async stop(): Promise<void> {
+    for (const client of this.wss.clients) {
+      client.terminate();
+    }
+    this.wss.close();
     this.server.closeAllConnections();
     await new Promise<void>((resolve) => {
       this.server.close(() => {
@@ -155,6 +272,39 @@ export class FakeHub {
       meta,
     });
     return this.signedRequest(app, body, options);
+  }
+
+  private upgrade(req: IncomingMessage, socket: Socket, head: Buffer): void {
+    const path = req.url ?? "";
+    const protocols = (req.headers["sec-websocket-protocol"] ?? "")
+      .split(",")
+      .map((p) => p.trim())
+      .filter((p) => p !== "");
+    this.upgrades.push({
+      path,
+      authorization: req.headers.authorization,
+      protocols,
+    });
+    if (
+      this.refuseUpgrades !== undefined ||
+      !/^\/api\/v1\/apps\/[^/]+\/socket$/.test(path)
+    ) {
+      const status = this.refuseUpgrades ?? 404;
+      // A problem, as the hub refuses an upgrade before upgrading.
+      const body = JSON.stringify(problem(status, "unauthenticated"));
+      socket.end(
+        `HTTP/1.1 ${String(status)} Refused\r\nConnection: close\r\n` +
+          `Content-Type: application/problem+json\r\n` +
+          `Content-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`,
+        () => socket.destroy(),
+      );
+      return;
+    }
+    this.wss.handleUpgrade(req, socket, head, (ws) => {
+      const accepted = new FakeSocket(path, ws, () => this.answerPings);
+      this.sockets.push(accepted);
+      this.socketWaiters.shift()?.(accepted);
+    });
   }
 
   private async handle(

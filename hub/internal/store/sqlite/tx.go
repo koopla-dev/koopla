@@ -12,7 +12,7 @@ import (
 )
 
 // appColumns are an app's stored columns, which PutApp writes.
-const appColumns = `app, current_version, last_seen_at, unreached_at`
+const appColumns = `app, current_version, last_seen_at, unreached_at, kind, connected_at`
 
 // appSelect is what scanApp reads: the stored columns, then first_seen_at,
 // computed from the app's manifests through their primary key (ADR-0012
@@ -101,14 +101,35 @@ func (r readTx) Manifests(ctx context.Context, id domain.AppID) ([]domain.Manife
 
 func (w writeTx) PutApp(ctx context.Context, app domain.App) error {
 	_, err := w.tx.ExecContext(ctx,
-		`INSERT INTO apps (`+appColumns+`) VALUES (?, ?, ?, ?)
+		`INSERT INTO apps (`+appColumns+`) VALUES (?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (app) DO UPDATE SET
 		   current_version = excluded.current_version,
 		   last_seen_at = excluded.last_seen_at,
-		   unreached_at = excluded.unreached_at`,
-		string(app.ID), app.Current.String(), app.LastSeen.UnixMilli(), nullMillis(app.UnreachedAt))
+		   unreached_at = excluded.unreached_at,
+		   kind = excluded.kind,
+		   connected_at = excluded.connected_at`,
+		string(app.ID), app.Current.String(), app.LastSeen.UnixMilli(), nullMillis(app.UnreachedAt),
+		string(kindOrHTTP(app.Kind)), nullMillis(app.ConnectedAt))
 	if err != nil {
 		return fmt.Errorf("sqlite: put app %s: %w", app.ID, err)
+	}
+	return nil
+}
+
+// kindOrHTTP stores an app whose kind was never set as http, the column's
+// default.
+func kindOrHTTP(k domain.TransportKind) domain.TransportKind {
+	if k == "" {
+		return domain.TransportHTTP
+	}
+	return k
+}
+
+// ClearSessions forgets every app's sessions: none survives a restart
+// (ADR-0031 §3).
+func (w writeTx) ClearSessions(ctx context.Context) error {
+	if _, err := w.tx.ExecContext(ctx, `UPDATE apps SET connected_at = NULL WHERE connected_at IS NOT NULL`); err != nil {
+		return fmt.Errorf("sqlite: clear sessions: %w", err)
 	}
 	return nil
 }
@@ -130,9 +151,11 @@ func scanApp(s scanner) (domain.App, error) {
 		id, current string
 		lastSeen    int64
 		unreachedAt sql.NullInt64
+		kind        string
+		connectedAt sql.NullInt64
 		firstSeen   int64
 	)
-	if err := s.Scan(&id, &current, &lastSeen, &unreachedAt, &firstSeen); err != nil {
+	if err := s.Scan(&id, &current, &lastSeen, &unreachedAt, &kind, &connectedAt, &firstSeen); err != nil {
 		return domain.App{}, err
 	}
 	version, err := domain.ParseVersion(current)
@@ -144,6 +167,8 @@ func scanApp(s scanner) (domain.App, error) {
 		Current:     version,
 		LastSeen:    fromMillis(lastSeen),
 		UnreachedAt: fromNullMillis(unreachedAt),
+		Kind:        domain.TransportKind(kind),
+		ConnectedAt: fromNullMillis(connectedAt),
 		FirstSeen:   fromMillis(firstSeen),
 	}, nil
 }

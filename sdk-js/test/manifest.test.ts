@@ -13,6 +13,7 @@ import {
   loadContract,
   prepareContract,
   publishedDocument,
+  transportKind,
 } from "../src/manifest.js";
 import { catchError, shopManifest } from "./support/app.js";
 
@@ -51,15 +52,20 @@ describe("prepareContract", () => {
     expect(contract.app).toBe("shop");
   });
 
-  it.each(["websocket", "mcp"])("refuses a %s transport", (kind) => {
+  it("accepts a websocket transport (ADR-0031 §7)", () => {
+    const doc = { ...shopManifest(), transport: { kind: "websocket" } };
+
+    const contract = prepareContract(doc, "shop", declared);
+
+    expect(transportKind(contract)).toBe("websocket");
+  });
+
+  it("refuses an mcp transport", () => {
     const doc: Record<string, unknown> = {
       ...shopManifest(),
-      transport:
-        kind === "websocket"
-          ? { kind }
-          : { kind, url: "https://shop.example/mcp" },
+      transport: { kind: "mcp", url: "https://shop.example/mcp" },
     };
-    if (kind === "mcp") delete doc["events"];
+    delete doc["events"];
 
     const error = catchError(() => prepareContract(doc, "shop", declared));
 

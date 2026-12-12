@@ -153,6 +153,8 @@ export const VERSION: string;
 - **Everything is declared before `connect()` starts.** Declaring later, or twice, throws a `DeclarationError` (§7).
 - **`koopla()` never throws for a missing environment variable.** Modules that build the app are imported at build time too, for example by `next build`, so the check waits for `connect()`.
 
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §7 adds `app.connection`, `app.onConnection()` and the `ConnectionState` type. A `websocket` app takes its calls on the connection it opens, and never mounts `app.fetch`.
+
 ### 2. Schemas: types at build time, the contract in `koopla.json`, parsers in code
 
 There are three jobs, and each has one home:
@@ -237,6 +239,8 @@ The rules:
   - Anything else is a warning, and the next beat tries again.
 - **`close()`** stops the heartbeat and marks the app disconnected. Calls in progress finish.
 - **On serverless hosts** timers don't run between requests, so heartbeats stop while the function sleeps. Answered calls still count towards presence (ADR-0009 §2).
+
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §7: for a `websocket` app, `connect()` publishes the manifest, then opens the session, and keeps it open with backoff until `close()`. It sends no heartbeat: the session's `ping` replaces it.
 
 ### 5. Serving calls: the core and the adapters
 

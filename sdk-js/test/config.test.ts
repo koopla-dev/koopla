@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkConfig, defaultHub, readConfig } from "../src/config.js";
+import {
+  checkAppURL,
+  checkConfig,
+  defaultHub,
+  readConfig,
+} from "../src/config.js";
 import { ConfigError, koopla } from "../src/index.js";
 import { catchError } from "./support/app.js";
 
@@ -83,27 +88,29 @@ describe("readConfig", () => {
 describe("checkConfig", () => {
   const base = readConfig({ name: "shop", token: "kpl_t" }, {});
 
-  it("returns the hub as a URL, the token and the app URL", () => {
+  it("returns the hub as a URL and the token", () => {
     expect(
       checkConfig({ ...base, url: "https://shop.example/koopla" }),
     ).toEqual({
       hub: new URL(defaultHub),
       token: "kpl_t",
-      url: "https://shop.example/koopla",
     });
   });
 
-  it.each([
-    ["hub", "localhost:7400"],
-    ["hub", "ftp://hub.example"],
-    ["hub", "/relative"],
-    ["url", "shop.example/koopla"],
-    ["url", "ws://shop.example/koopla"],
-  ] as const)("refuses a %s of %s", (setting, value) => {
-    const error = catchError(() => checkConfig({ ...base, [setting]: value }));
+  it.each(["localhost:7400", "ftp://hub.example", "/relative"])(
+    "refuses a hub of %s",
+    (value) => {
+      const error = catchError(() => checkConfig({ ...base, hub: value }));
 
-    expect(error).toBeInstanceOf(ConfigError);
-    expect(error).toMatchObject({ code: "config_invalid", setting });
+      expect(error).toBeInstanceOf(ConfigError);
+      expect(error).toMatchObject({ code: "config_invalid", setting: "hub" });
+    },
+  );
+
+  it("leaves the app's URL to checkAppURL", () => {
+    expect(() =>
+      checkConfig({ ...base, url: "shop.example/koopla" }),
+    ).not.toThrow();
   });
 
   it("refuses a missing token, naming KOOPLA_TOKEN", () => {
@@ -113,6 +120,26 @@ describe("checkConfig", () => {
     expect(error).toMatchObject({ setting: "token" });
     expect((error as Error).message).toContain("KOOPLA_TOKEN");
   });
+});
+
+describe("checkAppURL", () => {
+  it("returns an absolute http: or https: URL, or none", () => {
+    expect(checkAppURL("https://shop.example/koopla")).toBe(
+      "https://shop.example/koopla",
+    );
+    expect(checkAppURL(undefined)).toBeUndefined();
+  });
+
+  it.each(["shop.example/koopla", "ws://shop.example/koopla"])(
+    "refuses %s, naming KOOPLA_APP_URL",
+    (value) => {
+      const error = catchError(() => checkAppURL(value));
+
+      expect(error).toBeInstanceOf(ConfigError);
+      expect(error).toMatchObject({ code: "config_invalid", setting: "url" });
+      expect((error as Error).message).toContain("KOOPLA_APP_URL");
+    },
+  );
 });
 
 describe("koopla()", () => {

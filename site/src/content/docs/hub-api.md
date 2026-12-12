@@ -19,7 +19,7 @@ $ curl -H "Authorization: Bearer $KOOPLA_OPERATOR_TOKEN" http://localhost:7400/a
 ```
 
 - **Most routes are the operator's:** reading apps and events, rules, tokens, the audit log and replays. Use the operator token.
-- **An app's token** may publish its own manifest, send its heartbeat, publish its events and read the call keys, as its scopes allow ([Security](/docs/security/#tokens-and-scopes)).
+- **An app's token** may publish its own manifest, send its heartbeat, publish its events and read the call keys, as its scopes allow ([Security](/docs/security/#tokens-and-scopes)). A desktop app's token with `actions:serve` also opens its connection, `GET /api/v1/apps/{app}/socket` ([WebSocket connections](#websocket-connections)).
 - **A CI token** may only check its app's contract, with `POST /api/v1/manifests/check`.
 - **`POST /api/v1/pairings`** is the one route without a token: the pairing code in its body is the credential.
 
@@ -50,6 +50,10 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem, se
 - **Branch on `code`,** never on `title` or `detail`, which are for people and may change.
 - **`type`** links to the code's page under [Errors](/docs/errors/), which says why it happens and what to try.
 - Some problems carry more members, such as `app` above, `scope` on a `403` `forbidden`, or `problems` on a `422`: a list of `{ code, at, message }`, where `at` is a JSON Pointer into the request.
+
+## WebSocket connections
+
+`GET /api/v1/apps/{app}/socket` is where a desktop app opens its connection, as a WebSocket with the subprotocol `koopla.v1`, and takes its calls on it ([Desktop apps](/docs/desktop-apps/)). Only the app's own token with `actions:serve` opens one, sent as `Authorization: Bearer`; the operator token can't. The hub checks the request before it upgrades, and refuses it with a problem: `401`, `403` `forbidden`, `404` `app_not_found`, or `409` [`not_websocket`](/docs/errors/not-websocket/) when the app's current manifest has another transport. [Spec §7, "Over WebSocket"](/spec/0.1/#over-websocket) describes the messages and the close codes.
 
 ## The live stream
 

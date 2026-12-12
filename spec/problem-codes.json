@@ -126,6 +126,12 @@
       },
       "summary": "The hub may not call the MCP app: its token was revoked, or the hub's MCP config no longer declares it."
     },
+    "not_websocket": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The app's current manifest has another transport, so it can't open a WebSocket session."
+    },
     "nothing_to_replay": {
       "status": {
         "hub": 409

@@ -70,12 +70,14 @@ conformance: build-spec
 	go test $(GO_TEST_FLAGS) -v $(CONFORMANCE_PKGS)
 	pnpm -r --if-present conformance
 
-## e2e: the quickstart and MCP apps end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025).
+## e2e: the quickstart, MCP apps and a desktop app end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031).
 # The hub is built without the dashboard: the test uses only /api/.
 e2e: build-cli
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
 	pnpm --filter @koopla-examples/shop build
 	pnpm --filter @koopla-examples/mailer build
+	pnpm --filter @koopla-examples/notifier build
+	pnpm --filter @koopla-examples/notifier exec install-electron
 	pnpm --filter @koopla/e2e e2e
 
 ## readme-demo: capture the README's demo from a real run, then redraw its SVGs (design/specs/readme.md §4.3).
@@ -156,6 +158,6 @@ check: lint all e2e lighthouse
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin dist spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.astro site/.lighthouseci examples/shop/.next examples/mailer/dist $(DASHBOARD_EMBED)
+	rm -rf bin dist spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.astro site/.lighthouseci examples/shop/.next examples/mailer/dist examples/notifier/dist $(DASHBOARD_EMBED)
 	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

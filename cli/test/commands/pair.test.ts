@@ -222,6 +222,18 @@ describe("koopla pair: the board", () => {
     });
   });
 
+  it("leaves a websocket manifest's transport alone when KOOPLA_APP_URL is set", async () => {
+    const desktop = { ...MANIFEST, transport: { kind: "websocket" } };
+    const hub = scriptedHub(routes());
+    const { exit } = await capture(["pair", ...BOARD_JSON, "--json"], "json", {
+      ...invocation({ app: app({ manifest: desktop }) }),
+      env: { KOOPLA_APP_URL: "https://shop.example/koopla" },
+      fetch: () => hub.fetch,
+    });
+    expect(exit).toBe(0);
+    expect(hub.requests[1]?.body).toEqual({ code: CODE, manifest: desktop });
+  });
+
   it("unreachable: the help board's error, before anything is asked", async () => {
     await state("unreachable", { hub: {} });
   });

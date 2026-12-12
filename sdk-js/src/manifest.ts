@@ -50,12 +50,15 @@ export function loadContract(doc: unknown): Contract {
   };
 }
 
+/** The transports this SDK carries (ADR-0031 §7). */
+export type TransportKind = "http" | "websocket";
+
 /**
- * Runs connect()'s local steps on koopla.json: the spec's checker, the http
- * transport, and the names against the declarations.
+ * Runs connect()'s local steps on koopla.json: the spec's checker, an http or
+ * websocket transport, and the names against the declarations.
  *
  * @throws {ManifestInvalidError} if the checker refuses it.
- * @throws {ConfigError} if its transport isn't http.
+ * @throws {ConfigError} if its transport is neither http nor websocket.
  * @throws {ManifestMismatchError} if name or the declared names differ.
  */
 export function prepareContract(
@@ -64,11 +67,11 @@ export function prepareContract(
   declared: Declared,
 ): Contract {
   const contract = loadContract(doc);
-  const transport = contract.document["transport"] as { kind: string };
-  if (transport.kind !== "http") {
+  const { kind } = contract.document["transport"] as { kind: string };
+  if (kind !== "http" && kind !== "websocket") {
     throw new ConfigError(
       "manifest",
-      `koopla.json's transport is "${transport.kind}". This SDK serves "http" only.`,
+      `koopla.json's transport is "${kind}". This SDK serves "http" and "websocket" only.`,
     );
   }
 
@@ -95,9 +98,16 @@ export function prepareContract(
   return contract;
 }
 
+/** koopla.json's transport kind, which prepareContract checked. */
+export function transportKind(contract: Contract): TransportKind {
+  return (contract.document["transport"] as { kind: TransportKind }).kind;
+}
+
 /**
  * The document connect() publishes: koopla.json as it is, with transport.url
- * replaced when url is set and nothing else changed (ADR-0011 §3).
+ * replaced when url is set and nothing else changed (ADR-0011 §3). Only an
+ * http transport has a url: the caller passes none for a websocket app
+ * (ADR-0031 §7).
  */
 export function publishedDocument(
   contract: Contract,

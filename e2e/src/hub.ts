@@ -11,6 +11,7 @@ import type {
   PairingCode,
   Problem,
   RuleStates,
+  Traffic,
 } from "@koopla/spec/types";
 import { Child } from "./child.ts";
 import { childEnv } from "./env.ts";
@@ -134,6 +135,11 @@ export class Hub {
   /** GET /api/v1/rules/state: each active rule, running or paused. */
   ruleStates(): Promise<RuleStates> {
     return this.api<RuleStates>("GET", "/api/v1/rules/state");
+  }
+
+  /** GET /api/v1/traffic: each app's and rule's calls and failing calls. */
+  traffic(): Promise<Traffic> {
+    return this.api<Traffic>("GET", "/api/v1/traffic");
   }
 
   /**

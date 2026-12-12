@@ -178,7 +178,7 @@ If the shop says the order wasn't paid, it also says why: the hub isn't running,
 :::cards
 
 - [Manifest spec](/spec/) Every field an app can declare.
-- [Rules and JSONata](/docs/rules/) Map an event's fields onto an action.
+- [Desktop apps](/docs/desktop-apps/) Connect apps that dial out.
 - [Contract tests](/docs/contracts/) Catch breaking changes in CI.
 
 :::

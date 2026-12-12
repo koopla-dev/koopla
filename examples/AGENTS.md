@@ -2,13 +2,14 @@
 
 Example apps that talk to each other through Koopla, one folder per app, and the quickstart in [`README.md`](README.md). MIT, because they are meant to be copied. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides how they sit in the workspace and what the end-to-end test relies on.
 
-| Folder                            | Job                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------- |
-| [`shop/`](shop/AGENTS.md)         | `@koopla-examples/shop`: Next.js, publishes `order.paid`                  |
-| [`invoicer/`](invoicer/AGENTS.md) | `@koopla-examples/invoicer`: Express 5, serves `create_invoice`           |
-| [`mailer/`](mailer/AGENTS.md)     | `@koopla-examples/mailer`: an MCP server, `send_receipt` and `send_email` |
-| `rules/invoice-on-order.yaml`     | The rule between them, the spec README's. Not a package                   |
-| `README.md`                       | The quickstart. [`e2e/`](../e2e/AGENTS.md) runs its steps in CI           |
+| Folder                            | Job                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [`shop/`](shop/AGENTS.md)         | `@koopla-examples/shop`: Next.js, publishes `order.paid`                                             |
+| [`invoicer/`](invoicer/AGENTS.md) | `@koopla-examples/invoicer`: Express 5, serves `create_invoice`                                      |
+| [`mailer/`](mailer/AGENTS.md)     | `@koopla-examples/mailer`: an MCP server, `send_receipt` and `send_email`                            |
+| [`notifier/`](notifier/AGENTS.md) | `@koopla-examples/notifier`: Electron, over WebSocket, serves `show_notification`, with its own rule |
+| `rules/invoice-on-order.yaml`     | The rule between them, the spec README's. Not a package                                              |
+| `README.md`                       | The quickstart. [`e2e/`](../e2e/AGENTS.md) runs its steps in CI                                      |
 
 ## Commands
 
@@ -30,6 +31,7 @@ make check                               # before you push
 - Add its `tsconfig.json` to the references in the root `tsconfig.json`, so `tsc -b` and `make lint` check it.
 - Write its `koopla.json` with `pnpm koopla init`, commit it, and list `.env.local` in its own `.gitignore`.
 - Give it an `AGENTS.md` with its commands, and a `CLAUDE.md` that holds only `@AGENTS.md`.
+- A desktop app, like `notifier/`, has transport `websocket` and no URL. It passes `manifest` itself, because a packaged app's working directory isn't its folder, and keeps its rule in its own `rules/`, because the quickstart applies `examples/rules/` and would refuse a rule to an app it never pairs ([ADR-0031 §9](../docs/adr/0031-websocket-transport-sessions-offline-hold-and-sdk.md#9-the-electron-example-examplesnotifier)).
 - An MCP server, like `mailer/`, is the exception to the SDK, CLI and `koopla.json` steps: the hub reads its tools, and `koopla pair --mcp` pairs it (ADR-0025).
 
 ## Boundaries

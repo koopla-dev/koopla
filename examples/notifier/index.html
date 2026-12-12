@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- No script runs in the page: src/preload.cts draws it. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>Notifier</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #1a1a1a;
+        --muted: #5c5c5c;
+        --line: #e2e2e2;
+        --online: #1a7f37;
+        --waiting: #9a6700;
+        --stopped: #cf222e;
+        font-family: system-ui, sans-serif;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #161616;
+          --fg: #f0f0f0;
+          --muted: #a8a8a8;
+          --line: #333333;
+          --online: #3fb950;
+          --waiting: #d29922;
+          --stopped: #f85149;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      #status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        margin: 0;
+      }
+      #status::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+      #status[data-state="online"]::before {
+        background: var(--online);
+      }
+      #status[data-state="connecting"]::before,
+      #status[data-state="offline"]::before {
+        background: var(--waiting);
+      }
+      #status[data-state="closed"]::before {
+        background: var(--stopped);
+      }
+      #status-detail {
+        flex-basis: 100%;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      #status-detail:empty {
+        display: none;
+      }
+      main {
+        padding: 8px 20px 20px;
+      }
+      h2 {
+        margin: 8px 0;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      li p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .title {
+        font-weight: 600;
+      }
+      time {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      #empty {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Notifier</h1>
+      <p id="status" role="status" data-state="idle">
+        <span id="status-label">Starting</span>
+        <span id="status-detail"></span>
+      </p>
+    </header>
+    <main>
+      <h2 id="received">Notifications</h2>
+      <p id="empty">
+        Nothing yet. Each order paid in the shop shows up here and on your
+        desktop.
+      </p>
+      <ol id="notifications" aria-labelledby="received" aria-live="polite"></ol>
+    </main>
+  </body>
+</html>

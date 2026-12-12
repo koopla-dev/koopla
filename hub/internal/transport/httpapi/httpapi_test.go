@@ -293,6 +293,8 @@ type env struct {
 	// servers are the MCP servers behind the API's MCP, which declares
 	// mailer-local as a stdio server.
 	servers *fakeServers
+	// sockets records the sessions the API hands over (ADR-0031 §6).
+	sockets *fakeSockets
 }
 
 func newEnv(t *testing.T) *env {
@@ -331,6 +333,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	rulesStore := &hookStore{Store: store}
 	activity := core.NewActivity(store, feed, log)
 	servers := newFakeServers("mailer-local")
+	sockets := &fakeSockets{}
 	handler := httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, c.Now, streamRandom(1), core.Hooks{}),
 		Access:    access,
@@ -343,6 +346,8 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		Audit:     core.NewAudit(store, feed, c.Now, streamRandom(3)),
 		Replays:   core.NewReplays(store, c.Now, streamRandom(4), feed, func() {}, activity.Changed),
 		MCP:       core.NewMCP(access, servers),
+		Sessions:  core.NewSessions(store, feed, core.Hooks{}, c.Now),
+		Sockets:   sockets,
 		Now:       c.Now,
 		Feed:      feed,
 		Monitor:   monitor,
@@ -353,7 +358,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	})
 	return &env{
 		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor, activity: activity,
-		rulesStore: rulesStore, store: store, path: path, servers: servers,
+		rulesStore: rulesStore, store: store, path: path, servers: servers, sockets: sockets,
 	}
 }
 
