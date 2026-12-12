@@ -10,7 +10,7 @@ $ koopla daemon stop
 koopla daemon start runs it again, now and at every login
 ```
 
-When neither the hub nor its entry is there, it says `The local hub isn't running · nothing to stop` and exits 0.
+When only the login entry was there, it removes it and says `✓ The local hub won't start at login · it wasn't running`. When neither the hub nor its entry is there, it says `The local hub isn't running · nothing to stop` and exits 0.
 
 ### Exit codes
 

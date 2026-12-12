@@ -9,8 +9,8 @@ warn  The local hub won't start at the next login  no systemd user manager
       log     /tmp/koopla-test-ada/.config/koopla/hub.log
       token   /tmp/koopla-test-ada/.config/koopla/operator-token
 
-next  1  Pair an app                  koopla pair
-next  2  Sign in to the dashboard     http://localhost:7400
+next  1  Pair an app                     koopla pair
+next  2  Sign in with the token file     http://localhost:7400
 --- stderr
 (nothing)
 

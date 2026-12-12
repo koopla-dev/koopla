@@ -190,15 +190,11 @@ export class OperatorTokenInvalidError extends CliError {
     super(
       why.kind === "refused" && why.source === "daemon"
         ? {
-            title: [
-              "The hub at ",
-              why.hub,
-              " doesn't accept the local hub's operator token",
-            ],
-            why: "Its operator-token file holds an older token. The local hub renews it when it starts.",
+            title: "The local hub doesn't accept its operator-token file",
+            why: "The file holds an older token, as after koopla-hub --reset-operator-token. Starting the local hub writes the current one.",
             tries: [
               {
-                label: "renew it",
+                label: "restart it to renew the file",
                 command: t.koopla("daemon", "start"),
               },
             ],

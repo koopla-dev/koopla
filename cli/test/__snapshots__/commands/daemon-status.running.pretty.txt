@@ -9,7 +9,7 @@
     {b}/tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token{/}
 
 {g}┃{/} {w}Next{/}
-{g}┃{/} {d}1{/}  Pair an app                  {g}koopla pair{/}
-{g}┃{/} {d}2{/}  Sign in to the dashboard     {b}http://localhost:7400{/}
+{g}┃{/} {d}1{/}  Pair an app                     {g}koopla pair{/}
+{g}┃{/} {d}2{/}  Sign in with the token file     {b}http://localhost:7400{/}
 
 [exit 0]

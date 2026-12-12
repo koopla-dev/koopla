@@ -23,6 +23,7 @@ import {
   badCode,
   codeLine,
   codeReason,
+  daemonTokenRefused,
   hubHint,
   isPairingCode,
   normaliseCode,
@@ -121,6 +122,7 @@ export async function codeFor(
         }),
     );
     if (code !== undefined) return { code, made: true };
+    ui.warn(daemonTokenRefused());
   }
   return { code: await askCode(ui), made: false };
 }

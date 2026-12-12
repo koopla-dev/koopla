@@ -262,6 +262,22 @@ export function closing(devRegistered: boolean): Text {
     : "The SDK connects when your app starts, so restart it if it's running.";
 }
 
+/**
+ * Before "Pairing code" on the local daemon, when it refused its own token
+ * file: why a code is asked after all (ADR-0032 §7).
+ */
+export function daemonTokenRefused(): Warning {
+  return {
+    code: "W-DAEMON-TOKEN-REFUSED",
+    message: "The local hub didn't accept its operator-token file",
+    fix: [
+      "Run ",
+      t.koopla("daemon", "start"),
+      " to renew it, or enter a code from the dashboard",
+    ],
+  };
+}
+
 /** The first line after the exchange: the code someone gave, or the daemon's. */
 export function codeLine(made: boolean): Text {
   return made ? "Made a code on the local hub" : "Code accepted";

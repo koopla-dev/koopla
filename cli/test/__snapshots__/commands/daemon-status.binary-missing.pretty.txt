@@ -1,5 +1,5 @@
 
-{d}○{/} The local hub isn't running{d} · it starts at the next login{/}
+{d}○{/} The local hub isn't running{d} · the next login can't start it{/}
 {y}!{/} The login entry runs a koopla-hub that no longer exists  {d}/opt/old/koopla-hub{/}
     Run {g}koopla daemon start{/} to use the koopla-hub installed now
 

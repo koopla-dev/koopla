@@ -31,8 +31,8 @@ $ koopla daemon start
     token   ~/Library/Application Support/Koopla/operator-token
 
 ┃ Next
-┃ 1  Pair an app                  koopla pair
-┃ 2  Sign in to the dashboard     http://localhost:7400
+┃ 1  Pair an app                     koopla pair
+┃ 2  Sign in with the token file     http://localhost:7400
 ```
 
 Run it once. It looks for `koopla-hub` in `--bin`, `KOOPLA_HUB_BIN`, the `PATH`, then `~/.local/bin`, and warns when the hub and the CLI are different versions. Running it again is safe: it changes nothing when the hub already runs as it should, and restarts it on a new binary or version. [`koopla daemon start`](/docs/cli/daemon-start/) has every flag and output.

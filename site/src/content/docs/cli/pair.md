@@ -2,7 +2,7 @@ Run `koopla pair` once per app, in the folder that holds its `koopla.json`. It t
 
 Get a code from the hub's dashboard, under Settings › Pairing. A code works once, for 10 minutes.
 
-On the [local daemon](/docs/local-daemon/), there is no code to get: `pair` makes one itself with the daemon's operator token, and says `Made a code on the local hub`. `--code` still wins, and when the daemon refuses its token file, `pair` asks for a code as it does on any hub.
+On the [local daemon](/docs/local-daemon/), there is no code to get: `pair` makes one itself with the daemon's operator token, and says `Made a code on the local hub`. `--code` still wins, and when the daemon refuses its token file, `pair` warns with [`W-DAEMON-TOKEN-REFUSED`](/docs/errors/daemon-token-refused/) and asks for a code as it does on any hub.
 
 ## Examples
 

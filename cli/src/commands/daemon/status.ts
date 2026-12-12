@@ -39,10 +39,11 @@ async function showStatus(
   const installed = now.installed?.loaded === true;
   const binary = now.installed?.binary;
 
+  const binaryGone = binary !== undefined && !(await exists(binary));
   if (running !== undefined) ui.line("live", RUNNING, processDetails(running));
-  else ui.line("offline", NOT_RUNNING, [notRunningDetail(installed)]);
-  if (binary !== undefined && !(await exists(binary)))
-    ui.warn(binaryMissing(binary));
+  else
+    ui.line("offline", NOT_RUNNING, [notRunningDetail(installed, binaryGone)]);
+  if (binaryGone) ui.warn(binaryMissing(binary));
   ui.blank();
   ui.fields(
     fields({

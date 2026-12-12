@@ -23,6 +23,9 @@ export const STARTED = "Started the local hub";
 export const RESTARTED = "Restarted the local hub";
 export const ALREADY_RUNNING = "The local hub is already running";
 export const STOPPED = "Stopped the local hub";
+/** stop's line when only the login entry was there. */
+export const NOT_AT_LOGIN_NOW = "The local hub won't start at login";
+export const WASNT_RUNNING = "it wasn't running";
 export const RUNNING = "The local hub is running";
 export const NOT_RUNNING = "The local hub isn't running";
 export const NOTHING_TO_STOP = "nothing to stop";
@@ -35,8 +38,15 @@ export function wasVersion(before: string): Text {
 /** Under stop's line: whether it starts at login now. */
 export const NOT_AT_LOGIN = "it won't start at login";
 
-/** Under status's line when it isn't running. */
-export function notRunningDetail(installed: boolean): Text {
+/**
+ * Under status's line when it isn't running: binaryGone, the entry runs a
+ * koopla-hub that no longer exists, so the next login can't start it.
+ */
+export function notRunningDetail(
+  installed: boolean,
+  binaryGone: boolean,
+): Text {
+  if (installed && binaryGone) return "the next login can't start it";
   return installed
     ? "it starts at the next login"
     : "not set to start at login";
@@ -83,7 +93,7 @@ export function fields(facts: {
 export function runningSteps(dashboard: string): readonly NextStep[] {
   return [
     { label: "Pair an app", command: t.koopla("pair") },
-    { label: "Sign in to the dashboard", command: t.link(dashboard) },
+    { label: "Sign in with the token file", command: t.link(dashboard) },
   ];
 }
 

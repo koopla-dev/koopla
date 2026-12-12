@@ -9,11 +9,13 @@ import {
 } from "../../router/index.js";
 import {
   NOT_AT_LOGIN,
+  NOT_AT_LOGIN_NOW,
   NOT_RUNNING,
   NOTHING_TO_STOP,
   STOPPED,
   STOPPED_NOTE,
   STOPPING,
+  WASNT_RUNNING,
 } from "./copy.js";
 import { DaemonStopFailedError } from "./errors.js";
 import { look, machineOf, waitFor } from "./machine.js";
@@ -62,7 +64,8 @@ async function stopDaemon(
     );
     if (!gone) throw new DaemonStopFailedError(machine.platform, state.pid);
   });
-  ui.line("done", STOPPED, [NOT_AT_LOGIN]);
+  if (before.running) ui.line("done", STOPPED, [NOT_AT_LOGIN]);
+  else ui.line("done", NOT_AT_LOGIN_NOW, [WASNT_RUNNING]);
   ui.blank();
   ui.note(STOPPED_NOTE);
   return done(result("stopped"));

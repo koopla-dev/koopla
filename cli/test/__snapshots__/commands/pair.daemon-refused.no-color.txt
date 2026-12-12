@@ -1,6 +1,8 @@
 --- stdout
   Pair notes with a hub
 
+warn  The local hub didn't accept its operator-token file
+      Run npx koopla daemon start to renew it, or enter a code from the dashboard
 ok    Code accepted, single use, now spent
 ok    Published notes@0.3.0  1 action, 0 events
 ok    No rules use notes yet

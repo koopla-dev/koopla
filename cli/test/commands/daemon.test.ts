@@ -150,6 +150,11 @@ describe("koopla daemon stop", () => {
     await state("stop.unchanged", ["stop"]);
   });
 
+  it("entry-only: removes the login entry of a hub that wasn't running", async () => {
+    await state("stop.entry-only", ["stop"], { installed: {} });
+    expect(existsSync(new FakeMachine().entry)).toBe(false);
+  });
+
   it("failed: the process outlives the stop", async () => {
     await state("stop.failed", ["stop"], {
       platform: "linux",

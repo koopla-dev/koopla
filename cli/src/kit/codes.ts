@@ -298,6 +298,10 @@ export const warningCodes = {
     summary:
       "The login entry runs a koopla-hub binary that no longer exists, so the local hub won't start at the next login.",
   },
+  "W-DAEMON-TOKEN-REFUSED": {
+    summary:
+      "The local hub didn't accept its operator-token file, so koopla pair asks for a pairing code.",
+  },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 
 export type ErrorCode = keyof typeof errorCodes;

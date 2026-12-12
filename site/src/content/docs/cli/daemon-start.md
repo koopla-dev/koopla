@@ -44,8 +44,8 @@ $ koopla daemon start
     token   ~/Library/Application Support/Koopla/operator-token
 
 ┃ Next
-┃ 1  Pair an app                  koopla pair
-┃ 2  Sign in to the dashboard     http://localhost:7400
+┃ 1  Pair an app                     koopla pair
+┃ 2  Sign in with the token file     http://localhost:7400
 ```
 
 The first line says `Restarted the local hub` when it replaced a running one, and `The local hub is already running` when nothing changed. The operator token is in the `token` file: paste it into the dashboard to sign in. `koopla pair`, `rules apply`, `replay` and `audit verify` read it from there themselves.

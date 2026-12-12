@@ -62,7 +62,10 @@ export class HubBinaryInvalidError extends CliError {
   constructor(binary: string, reason: InvalidReason, output: string) {
     super({
       title: [t.subject(binary), " isn't a Koopla hub"],
-      why: whyInvalid(reason),
+      why:
+        lastLines(output).length > 0
+          ? `${whyInvalid(reason)} It said:`
+          : whyInvalid(reason),
       output: lastLines(output),
       tries: [
         {

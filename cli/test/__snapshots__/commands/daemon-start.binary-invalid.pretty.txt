@@ -1,6 +1,6 @@
 
   {r}✕{/} {w}/tmp/koopla-test-ada/.local/bin/koopla-hub isn't a Koopla hub{/}
-    {d}koopla-hub --version exited with 2.{/}
+    {d}koopla-hub --version exited with 2. It said:{/}
 
     {d}usage: koopla-hub [flags]{/}
 

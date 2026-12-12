@@ -1,5 +1,5 @@
 --- stdout
-off   The local hub isn't running, it starts at the next login
+off   The local hub isn't running, the next login can't start it
 warn  The login entry runs a koopla-hub that no longer exists  /opt/old/koopla-hub
       Run koopla daemon start to use the koopla-hub installed now
 

@@ -3,7 +3,7 @@
   "error": {
     "code": "E-HUB-BINARY-INVALID",
     "message": "/tmp/koopla-test-ada/.local/bin/koopla-hub isn't a Koopla hub",
-    "why": "koopla-hub --version exited with 2.",
+    "why": "koopla-hub --version exited with 2. It said:",
     "try": [
       {
         "label": "point at the koopla-hub binary",

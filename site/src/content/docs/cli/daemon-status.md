@@ -14,7 +14,7 @@ $ koopla daemon status
     token   ~/Library/Application Support/Koopla/operator-token
 ```
 
-When it doesn't run, the first line says `The local hub isn't running`, then whether it starts at the next login, and the Next block offers `koopla daemon start`. When the login entry runs a `koopla-hub` that is no longer there, it warns with [`W-DAEMON-BINARY-MISSING`](/docs/errors/daemon-binary-missing/).
+When it doesn't run, the first line says `The local hub isn't running`, then whether it starts at the next login (`the next login can't start it` when the entry's binary is gone), and the Next block offers `koopla daemon start`. When the login entry runs a `koopla-hub` that is no longer there, it warns with [`W-DAEMON-BINARY-MISSING`](/docs/errors/daemon-binary-missing/).
 
 ### Exit codes
 
