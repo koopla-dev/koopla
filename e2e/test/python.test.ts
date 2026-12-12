@@ -202,4 +202,27 @@ describe("the FastAPI invoicer", () => {
     });
     expect(await invoices(base.invoicer)).toEqual([invoice]);
   });
+
+  it("4. koopla init reads the invoicer's code in its Python, and changes nothing", async () => {
+    // The real scanner imports the real app: the committed koopla.json and
+    // AGENTS.md are what init writes from its code (ADR-0033 §13).
+    const init = run.cli(
+      await koopla(["init", "--dry-run", "--yes"], {
+        cwd: join(examples, folder.invoicer),
+      }),
+    );
+    expect(init.exitCode).toBe(0);
+    expect(init.result).toMatchObject({
+      ok: true,
+      app: "invoicer",
+      version: "1.2.0",
+      dry_run: true,
+      frameworks: [{ id: "fastapi" }],
+      package_manager: "uv",
+      files: { "koopla.json": "unchanged", "AGENTS.md": "unchanged" },
+      changes: [],
+      sdk: "present",
+      python: { environment: "../../.venv", target: "invoicer.main:api" },
+    });
+  });
 });

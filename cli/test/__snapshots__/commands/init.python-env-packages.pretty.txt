@@ -1,0 +1,15 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}FastAPI 0.115{/}  {d}Python · uv{/}
+
+  {r}✕{/} {w}This app's packages aren't installed in .venv{/}
+    {d}fastapi doesn't import in its Python 3.13, so init can't load the app.{/}
+
+    {w}Try{/}
+    {d}·{/} install them: {g}uv sync{/}
+    {d}·{/} then run init again: {g}npx koopla init{/}
+
+  {d}E-PYTHON-ENV · koopla.dev/docs/errors/python-env{/}
+
+[exit 1]

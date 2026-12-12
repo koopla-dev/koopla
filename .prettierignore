@@ -11,6 +11,10 @@ design/source/canvas.json
 cli/test/fixtures/apps/
 cli/test/__snapshots__/
 
+# The Python scanner's recorded scans: cli/python's tests write them
+# (KOOPLA_SCAN_RECORD=1) and fail when one is stale (ADR-0033 §12).
+cli/test/fixtures/python/scans/
+
 # What Next.js generates for the example shop (examples/shop/.gitignore).
 examples/shop/.next/
 examples/shop/next-env.d.ts

@@ -97,8 +97,15 @@ export interface ExecResult {
 export type Exec = (
   command: string,
   args: readonly string[],
-  options: { readonly cwd: string; readonly signal: AbortSignal },
+  options: ExecOptions,
 ) => Promise<ExecResult>;
+
+export interface ExecOptions {
+  readonly cwd: string;
+  readonly signal: AbortSignal;
+  /** The program's whole environment, when it isn't koopla's own. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
+}
 
 /**
  * Sends an HTTP request: the WHATWG fetch, which main.ts passes. Tests answer

@@ -7,7 +7,7 @@ required-version = "==0.10.12"
 package = false
 
 [tool.uv.workspace]
-members = ["spec", "sdk-py", "examples/invoicer-py"]
+members = ["spec", "sdk-py", "cli/python", "examples/invoicer-py"]
 
 # The spec's files come with koopla-spec only in a built wheel (ADR-0033 §10).
 [tool.uv.sources]
@@ -32,7 +32,8 @@ target-version = "py311"
 line-length = 100
 # Prettier formats Markdown, code blocks included. The quickstart's sample is
 # the Docs artboard's code as it is.
-extend-exclude = ["build", "*.md", "sdk-py/tests/quickstart/shop/app.py"]
+# init's Python fixture apps are user code, whose line numbers are in snapshots.
+extend-exclude = ["build", "*.md", "sdk-py/tests/quickstart/shop/app.py", "cli/test/fixtures"]
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -58,6 +59,9 @@ ignore = [
 # Tests also use characters that look alike, and made-up keys.
 "scripts/*.py" = ["INP001"]
 # A handler's parameters declare its input, so tests' handlers often ignore them.
+# The scanner reads other programs' objects (apps, routes, Pydantic's core
+# schemas), whose types it can't know.
+"cli/python/koopla_scan/*" = ["ANN401"]
 "**/tests/**" = ["S101", "PLR2004", "SLF001", "INP001", "ANN401", "FBT", "RUF001", "S105", "S106", "ARG001"]
 
 [tool.ruff.lint.pydocstyle]
@@ -75,7 +79,14 @@ warn_required_dynamic_aliases = true
 
 [tool.mypy]
 # Each member's source and tests, so modules get the names they import by.
-mypy_path = ["spec/python", "sdk-py/src", "sdk-py/tests", "examples/invoicer-py"]
+mypy_path = [
+  "spec/python",
+  "sdk-py/src",
+  "sdk-py/tests",
+  "cli/python",
+  "cli/python/tests",
+  "examples/invoicer-py",
+]
 explicit_package_bases = true
 strict = true
 plugins = ["pydantic.mypy"]
@@ -96,14 +107,15 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib"]
-# The SDK's tests import their fake hub as support.hub.
-pythonpath = ["sdk-py/tests"]
+# The SDK's tests import their fake hub as support.hub, and the scanner's
+# tests their runner as scanning.
+pythonpath = ["sdk-py/tests", "cli/python/tests"]
 filterwarnings = ["error"]
 xfail_strict = true
 
 # import-linter, the depguard of Python (ADR-0033 §11).
 [tool.importlinter]
-root_packages = ["koopla_spec", "koopla", "invoicer"]
+root_packages = ["koopla_spec", "koopla", "koopla_scan", "invoicer"]
 include_external_packages = true
 exclude_type_checking_imports = true
 
@@ -261,6 +273,26 @@ layers = [
   "_config",
   "_errors",
 ]
+
+[[tool.importlinter.contracts]]
+name = "koopla_scan imports only the public koopla"
+type = "forbidden"
+source_modules = ["koopla_scan"]
+forbidden_modules = [
+  "koopla._app",
+  "koopla._call",
+  "koopla._config",
+  "koopla._errors",
+  "koopla._hub",
+  "koopla._manifest",
+  "koopla._replay",
+  "koopla._runtime",
+  "koopla._serve",
+  "koopla._socket",
+  "koopla._types",
+  "koopla_spec",
+]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Examples use the public koopla only"

@@ -1,0 +1,13 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+--- stderr
+
+error This app's Python is 3.9, and init needs 3.11 or later
+      why: init imports the app in its own Python, the one in .venv.
+      try: make one: uv sync --python 3.11
+      try: then run init again: npx koopla init
+      code: E-PYTHON-ENV  docs: https://koopla.dev/docs/errors/python-env
+
+[exit 1]

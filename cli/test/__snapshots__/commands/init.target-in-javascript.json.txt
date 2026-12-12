@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--target names a Python app object, and this app is JavaScript",
+    "why": "init reads a JavaScript app's code without running it, so there is nothing to choose.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla init --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--target"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

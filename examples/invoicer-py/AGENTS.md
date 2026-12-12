@@ -42,3 +42,36 @@ Change one of these and update `e2e/test/python.test.ts` in the same PR (ADR-001
 ## Designs
 
 None: it has no UI. `GET /invoices` answers JSON.
+
+<!-- koopla:begin -->
+
+## Koopla
+
+This app works with other apps through a [Koopla](https://koopla.dev/docs) hub. `koopla.json` is its contract: other apps rely on every action and event in it, so keep it true. `npx koopla init` writes this section; edit outside the markers.
+
+### Serve the contract with `koopla`
+
+Declare every action and event in `koopla.json` in code, with the same name. The app can't connect while the two disagree.
+
+    # app/koopla.py
+    from koopla import Call, Koopla
+
+    app = Koopla(name="<the app in koopla.json>")
+
+    @app.action("refund_order")
+    def refund_order(input: RefundInput, call: Call) -> Refund: …
+
+    order_paid = app.event("order.paid", OrderPaid)
+
+- Type each input, output and payload with a Pydantic model, a dataclass or a `TypedDict`. `koopla init` builds the schemas in `koopla.json` from these types.
+- Publish an event after the change it reports is saved: `order_paid.publish(payload)`, or `await order_paid.apublish(payload)` in async code.
+- Hub calls arrive through `api.include_router(router(app))`, from `koopla.fastapi`. Call `app.connect()` in the app's lifespan and `app.close()` when it ends.
+- The SDK reads `KOOPLA_HUB` and `KOOPLA_TOKEN` from the environment, never from `.env` files: load `.env.local` when you start the app.
+
+### When you change the code
+
+- After adding an endpoint or changing the types a handler takes or returns, declare it with the SDK, then run `npx koopla init --yes`. It imports the app to read its types, so run it with the app's virtual environment active. It updates `koopla.json` and keeps what was edited there by hand.
+- Fix a `W-SCHEMA-ANY` warning by giving the value a real type in code, or by setting its schema in `koopla.json`.
+- Bump `version` in `koopla.json` whenever the contract changes. Removing or renaming an action, event or field, or making an input stricter, breaks other apps: bump the major version.
+
+<!-- koopla:end -->

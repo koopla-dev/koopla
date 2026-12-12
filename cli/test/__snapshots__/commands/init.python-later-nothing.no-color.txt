@@ -1,0 +1,22 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.168  Python, uv
+ok    Read koopla.json  invoicer@1.2.0, 1 action, 0 events
+ok    Imported invoicer.main:api  Python 3.14, .venv
+ok    Found 1 action declared with the SDK and 1 route  in <0.1s
+
+
+ok    Built 2 schemas
+
+ok    koopla.json is up to date  1 action, 0 events, 2 schemas
+ok    AGENTS.md is up to date
+
+Docs koopla.dev/docs/cli/init, add --json for machine-readable output
+--- stderr
+Which of these should other apps be able to call?
+      [x] create_invoice    app.action, invoicer/actions.py:11
+      [ ] list_invoices     GET /invoices
+ask   1 of 2 selected ok
+
+[exit 0]

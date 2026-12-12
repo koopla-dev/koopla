@@ -1,0 +1,95 @@
+{
+  "//": "Scans of the fixture apps here, recorded by the real scanner, which init's command tests answer with (ADR-0033 §12). cli/python/tests/test_recordings.py fails when one is stale; KOOPLA_SCAN_RECORD=1 rewrites them. app is relative to this folder.",
+  "recordings": [
+    {
+      "name": "fastapi-orders.discover",
+      "app": "fastapi-orders",
+      "args": ["--discover"]
+    },
+    {
+      "name": "fastapi-orders",
+      "app": "fastapi-orders",
+      "args": ["--framework", "fastapi"]
+    },
+    {
+      "name": "fastapi-orders.target-missing",
+      "app": "fastapi-orders",
+      "args": ["--framework", "fastapi", "--target", "app.mian:app"]
+    },
+    {
+      "name": "fastapi-sdk.discover",
+      "app": "fastapi-sdk",
+      "args": ["--discover"]
+    },
+    {
+      "name": "fastapi-sdk",
+      "app": "fastapi-sdk",
+      "args": ["--framework", "fastapi"]
+    },
+    {
+      "name": "flask-shop.discover",
+      "app": "flask-shop",
+      "args": ["--discover"]
+    },
+    {
+      "name": "flask-shop",
+      "app": "flask-shop",
+      "args": ["--framework", "flask"]
+    },
+    {
+      "name": "fastapi-two.discover",
+      "app": "fastapi-two",
+      "args": ["--discover"]
+    },
+    {
+      "name": "fastapi-two.target",
+      "app": "fastapi-two",
+      "args": ["--framework", "fastapi", "--target", "shop.main:api"]
+    },
+    {
+      "name": "fastapi-unsupported.discover",
+      "app": "fastapi-unsupported",
+      "args": ["--discover"]
+    },
+    {
+      "name": "fastapi-unsupported",
+      "app": "fastapi-unsupported",
+      "args": ["--framework", "fastapi"]
+    },
+    {
+      "name": "fastapi-empty.discover",
+      "app": "fastapi-empty",
+      "args": ["--discover"]
+    },
+    {
+      "name": "fastapi-empty",
+      "app": "fastapi-empty",
+      "args": ["--framework", "fastapi"]
+    },
+    {
+      "name": "fastapi-broken.discover",
+      "app": "fastapi-broken",
+      "args": ["--discover"]
+    },
+    {
+      "name": "fastapi-broken",
+      "app": "fastapi-broken",
+      "args": ["--framework", "fastapi"]
+    },
+    {
+      "name": "fastapi-none.discover",
+      "app": "fastapi-none",
+      "args": ["--discover"]
+    },
+    {
+      "name": "invoicer-py.discover",
+      "app": "../../../../examples/invoicer-py",
+      "args": ["--discover"]
+    },
+    {
+      "name": "invoicer-py",
+      "app": "../../../../examples/invoicer-py",
+      "args": ["--framework", "fastapi"]
+    }
+  ]
+}

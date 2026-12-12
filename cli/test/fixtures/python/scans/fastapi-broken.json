@@ -1,0 +1,15 @@
+{
+  "error": {
+    "exception": {
+      "file": "app/db.py",
+      "line": 8,
+      "message": "'DATABASE_URL'",
+      "type": "KeyError"
+    },
+    "reason": "import_failed",
+    "target": "app.main:app"
+  },
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "error"
+}

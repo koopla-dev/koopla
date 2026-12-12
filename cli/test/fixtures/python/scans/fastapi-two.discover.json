@@ -1,0 +1,25 @@
+{
+  "error": {
+    "candidates": [
+      {
+        "factory": false,
+        "file": "shop/admin.py",
+        "framework": "fastapi",
+        "line": 5,
+        "target": "shop.admin:admin"
+      },
+      {
+        "factory": false,
+        "file": "shop/main.py",
+        "framework": "fastapi",
+        "line": 6,
+        "target": "shop.main:api"
+      }
+    ],
+    "reason": "ambiguous",
+    "target": null
+  },
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "error"
+}

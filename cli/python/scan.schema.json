@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koopla.dev/schemas/koopla-scan.json",
+  "title": "koopla_scan's output",
+  "description": "The one document python -m koopla_scan prints, after the marker \\u001ekoopla-scan, for koopla init (ADR-0033 §12). The CLI checks it before use.",
+  "type": "object",
+  "required": ["koopla_scan", "python", "result"],
+  "properties": {
+    "koopla_scan": { "const": 1 },
+    "python": { "$ref": "#/$defs/version" },
+    "result": { "enum": ["discovered", "scanned", "error"] }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "result": { "const": "discovered" },
+        "files": { "$ref": "#/$defs/count" },
+        "target": { "$ref": "#/$defs/found" }
+      },
+      "required": ["files", "target"]
+    },
+    {
+      "properties": {
+        "result": { "const": "scanned" },
+        "target": { "type": "string", "minLength": 1 },
+        "framework": { "$ref": "#/$defs/framework" },
+        "files": { "$ref": "#/$defs/count" },
+        "koopla": {
+          "type": "boolean",
+          "description": "Whether koopla imports in the app's Python."
+        },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+        "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
+        "schemas": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$" },
+          "additionalProperties": { "type": "object" }
+        },
+        "gaps": { "type": "array", "items": { "$ref": "#/$defs/gap" } }
+      },
+      "required": [
+        "target",
+        "framework",
+        "files",
+        "koopla",
+        "actions",
+        "events",
+        "schemas",
+        "gaps"
+      ]
+    },
+    {
+      "properties": {
+        "result": { "const": "error" },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "required": ["error"]
+    }
+  ],
+  "$defs": {
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+" },
+    "count": { "type": "integer", "minimum": 0 },
+    "line": { "type": "integer", "minimum": 0 },
+    "file": {
+      "type": "string",
+      "description": "Relative to the app root, with /. Empty when unknown."
+    },
+    "framework": { "enum": ["fastapi", "flask"] },
+    "found": {
+      "type": "object",
+      "required": ["target", "factory", "framework", "file", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "target": { "type": "string", "pattern": "^[\\w.]+:\\w+$" },
+        "factory": { "type": "boolean" },
+        "framework": { "$ref": "#/$defs/framework" },
+        "file": { "$ref": "#/$defs/file" },
+        "line": { "$ref": "#/$defs/line" }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "required": ["finder", "file", "line"],
+      "properties": {
+        "finder": { "enum": ["sdk", "fastapi-routes", "flask-routes"] },
+        "name": { "type": "string" },
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": {
+          "type": "string",
+          "description": "As the app writes it: {order_id} or <int:order_id>."
+        },
+        "file": { "$ref": "#/$defs/file" },
+        "line": { "$ref": "#/$defs/line" },
+        "description": { "type": "string" },
+        "idempotent": { "const": true }
+      }
+    },
+    "action": {
+      "allOf": [{ "$ref": "#/$defs/candidate" }],
+      "required": ["input", "output"],
+      "properties": {
+        "input": { "type": "object" },
+        "output": { "type": "object" }
+      }
+    },
+    "event": {
+      "allOf": [{ "$ref": "#/$defs/candidate" }],
+      "required": ["name", "payload"],
+      "properties": {
+        "finder": { "const": "sdk" },
+        "payload": { "type": "object" }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "required": ["in", "at", "path", "reason", "file", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "in": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["kind", "index", "place"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "enum": ["action", "event"] },
+                "index": { "$ref": "#/$defs/count" },
+                "place": { "enum": ["input", "output", "payload"] }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "name"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "const": "schema" },
+                "name": { "type": "string" }
+              }
+            }
+          ]
+        },
+        "at": {
+          "type": "string",
+          "description": "A JSON Pointer from the place or the named schema; empty at its root."
+        },
+        "path": { "type": "string" },
+        "reason": { "enum": ["any", "unsupported", "missing", "recursive"] },
+        "type": {
+          "type": "string",
+          "description": "The type's name as the code writes it: Any, Callable, deque."
+        },
+        "body": {
+          "const": true,
+          "description": "A Flask request body, which Flask never types."
+        },
+        "file": { "$ref": "#/$defs/file" },
+        "line": { "$ref": "#/$defs/line" }
+      }
+    },
+    "exception": {
+      "type": "object",
+      "required": ["type", "message", "file", "line"],
+      "properties": {
+        "type": { "type": "string" },
+        "message": { "type": "string" },
+        "file": { "type": ["string", "null"] },
+        "line": { "type": ["integer", "null"] },
+        "module": { "type": "string" }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["reason"],
+      "properties": {
+        "reason": {
+          "enum": [
+            "old_python",
+            "packages_missing",
+            "koopla_missing",
+            "not_found",
+            "ambiguous",
+            "import_failed",
+            "several_sdk_apps"
+          ]
+        },
+        "python": { "$ref": "#/$defs/version" },
+        "module": { "type": "string" },
+        "file": { "type": ["string", "null"] },
+        "target": { "type": ["string", "null"] },
+        "files": { "$ref": "#/$defs/count" },
+        "missing": { "enum": ["module", "attribute", "type"] },
+        "found": { "type": "string" },
+        "discovered": { "type": ["string", "null"] },
+        "candidates": { "type": "array", "items": { "$ref": "#/$defs/found" } },
+        "exception": { "$ref": "#/$defs/exception" },
+        "apps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "line"],
+            "properties": {
+              "file": { "$ref": "#/$defs/file" },
+              "line": { "$ref": "#/$defs/line" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

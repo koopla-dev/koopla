@@ -1,0 +1,13 @@
+{
+  "actions": [],
+  "events": [],
+  "files": 2,
+  "framework": "fastapi",
+  "gaps": [],
+  "koopla": true,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "scanned",
+  "schemas": {},
+  "target": "app.main:app"
+}

@@ -1,0 +1,33 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-APP",
+    "message": "This app has 2 FastAPI objects, and init imports one",
+    "why": "Choose the one your server runs.",
+    "try": [
+      {
+        "label": "choose one",
+        "command": "koopla init --target shop.admin:admin"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-app",
+    "reason": "ambiguous",
+    "target": null,
+    "candidates": [
+      {
+        "target": "shop.admin:admin",
+        "file": "shop/admin.py",
+        "line": 5
+      },
+      {
+        "target": "shop.main:api",
+        "file": "shop/main.py",
+        "line": 6
+      }
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

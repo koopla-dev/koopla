@@ -1,0 +1,136 @@
+{
+  "actions": [
+    {
+      "file": "shop/__init__.py",
+      "finder": "flask-routes",
+      "idempotent": true,
+      "input": {
+        "properties": {
+          "order_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
+      "line": 21,
+      "method": "GET",
+      "output": {
+        "$ref": "#/schemas/Order"
+      },
+      "path": "/orders/<int:order_id>"
+    },
+    {
+      "file": "shop/__init__.py",
+      "finder": "flask-routes",
+      "input": {
+        "type": "object"
+      },
+      "line": 25,
+      "method": "POST",
+      "output": {
+        "$ref": "#/schemas/Refund"
+      },
+      "path": "/orders/<int:order_id>/refund"
+    },
+    {
+      "file": "shop/__init__.py",
+      "finder": "flask-routes",
+      "input": {
+        "properties": {
+          "order_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
+      "line": 30,
+      "method": "PUT",
+      "output": {
+        "$ref": "#/schemas/Order"
+      },
+      "path": "/orders/<int:order_id>/note"
+    },
+    {
+      "file": "shop/__init__.py",
+      "finder": "flask-routes",
+      "input": {
+        "properties": {
+          "order_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
+      "line": 30,
+      "method": "DELETE",
+      "output": {
+        "$ref": "#/schemas/Order"
+      },
+      "path": "/orders/<int:order_id>/note"
+    }
+  ],
+  "events": [],
+  "files": 1,
+  "framework": "flask",
+  "gaps": [
+    {
+      "at": "",
+      "body": true,
+      "file": "shop/__init__.py",
+      "in": {
+        "index": 1,
+        "kind": "action",
+        "place": "input"
+      },
+      "line": 25,
+      "path": "",
+      "reason": "missing"
+    }
+  ],
+  "koopla": true,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "scanned",
+  "schemas": {
+    "Order": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "Refund": {
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "order_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "order_id",
+        "amount"
+      ],
+      "type": "object"
+    }
+  },
+  "target": "shop:create_app()"
+}

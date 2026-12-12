@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-APP",
+    "message": "No module app.mian in this app",
+    "why": "Python can't find it from the app root.",
+    "try": [
+      {
+        "label": "use the one init found",
+        "command": "koopla init --target app.main:app"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-app",
+    "reason": "not_found",
+    "target": "app.mian:app",
+    "files": 2,
+    "missing": "module"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

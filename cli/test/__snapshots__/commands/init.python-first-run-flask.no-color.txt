@@ -1,0 +1,34 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected Flask 3  Python, pip
+ok    Imported shop:create_app()  Python 3.14, .venv
+ok    Found 4 routes  in <0.1s
+
+
+Events, none declared with app.event
+
+ok    Built 2 schemas  1 needs a look
+warn  refund_order.input has no type  shop/__init__.py:25
+      Flask doesn't type request bodies. Declare it with @app.action, or set it in koopla.json.
+
+ok    wrote koopla.json       3 actions, 0 events, 2 schemas
+ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
+
+  Your code doesn't serve these yet. AGENTS.md tells your coding tool how.
+  pip doesn't record dependencies, so add koopla to pyproject.toml's dependencies too.
+
+next  1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
+next  2  Pair this app     npx koopla pair
+
+Docs koopla.dev/docs/quickstart, add --json for machine-readable output
+--- stderr
+Which of these should other apps be able to call?
+      [x] get_order             GET    /orders/<int:order_id>
+      [x] refund_order          POST   /orders/<int:order_id>/refund
+      [x] put_orders_note       PUT    /orders/<int:order_id>/note
+      [ ] delete_orders_note    DELETE /orders/<int:order_id>/note
+      space to toggle, a for all, enter to confirm
+ask   3 of 4 selected ok
+
+[exit 0]

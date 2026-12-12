@@ -1,0 +1,12 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+--- stderr
+
+error init can't find the app's FastAPI object
+      why: It looks for a module-level FastAPI(…). None of the 2 .py files has one.
+      try: name it as uvicorn takes it: npx koopla init --target main:app
+      code: E-PYTHON-APP  docs: https://koopla.dev/docs/errors/python-app
+
+[exit 1]
