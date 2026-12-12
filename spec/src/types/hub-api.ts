@@ -256,7 +256,7 @@ export type PairingRequest = ManifestPairingRequest | McpPairingRequest;
  */
 export type BearerToken = string;
 /**
- * The name a team hub's operator gives a link, which prefixes its apps' ids there: ada in ada--notes (ADR-0035 §3). Lowercase letters and digits in groups joined by single hyphens, starting with a letter, so it never contains -- and never ends in -.
+ * The name a team hub's operator gives a link, which prefixes its apps' ids there: ada in ada-notes (ADR-0035 §3). Lowercase letters and digits, starting with a letter, with no hyphen, so a linked id splits at its first hyphen.
  */
 export type LinkName = string;
 /**
@@ -1877,7 +1877,7 @@ export interface LinkCreated {
   link: Link;
 }
 /**
- * A link with an active token, as GET /api/v1/links lists it (ADR-0035 §4): its name, its token without the secret, and the apps it published on this hub, each <name>--<app>.
+ * A link with an active token, as GET /api/v1/links lists it (ADR-0035 §4): its name, its token without the secret, and the apps it published on this hub, each <name>-<app>.
  */
 export interface Link {
   name: LinkName;
@@ -1921,7 +1921,7 @@ export interface UpstreamRequest {
    */
   code?: string;
   /**
-   * The local apps to share, each at most 41 characters long.
+   * The local apps to share, each at most 42 characters long.
    *
    * @minItems 1
    * @maxItems 32

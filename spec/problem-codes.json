@@ -4,7 +4,7 @@
       "status": {
         "hub": 422
       },
-      "summary": "App ids that contain -- are reserved for apps linked from a local hub, so a pairing can't use one."
+      "summary": "The app id starts with a link's name and a hyphen, so only that link can create it."
     },
     "app_managed": {
       "status": {
@@ -88,7 +88,13 @@
       "status": {
         "hub": 422
       },
-      "summary": "The link's name isn't lowercase letters and digits joined by single hyphens, starting with a letter, up to 20 characters."
+      "summary": "The link's name isn't lowercase letters and digits starting with a letter, up to 20 characters."
+    },
+    "link_name_taken": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The hub has apps whose ids start with this name and a hyphen, so a link can't take the name."
     },
     "link_not_found": {
       "status": {
