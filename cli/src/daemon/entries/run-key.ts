@@ -3,7 +3,7 @@
 // restart it after a crash, and a stop is a hard stop.
 import type { LocalHub } from "@koopla/spec/types";
 import type { Home } from "../home.js";
-import { powershell, quoted, strict } from "../powershell.js";
+import { powershell, printed, quoted, strict } from "../powershell.js";
 import {
   EntryStepError,
   hubArgs,
@@ -62,7 +62,14 @@ if ($null -eq $p) { exit 0 }
 if (@(${binaries.map(quoted).join(", ")}) -notcontains $p.Path) { exit ${String(NOT_THE_HUB)} }
 Stop-Process -Id ${String(pid)} -Force`);
 
-export function runKey(host: EntryHost, home: Home): Autostart {
+export function runKey(entryHost: EntryHost, home: Home): Autostart {
+  const host: EntryHost = {
+    ...entryHost,
+    exec: async (command, args, options) => {
+      const result = await entryHost.exec(command, args, options);
+      return { ...result, output: printed(result.output) };
+    },
+  };
   const run = async (script: string) => {
     const { command, args } = powershell(script);
     return host.exec(command, args, { cwd: host.cwd, signal: host.signal });

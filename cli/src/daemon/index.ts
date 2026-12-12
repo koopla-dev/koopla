@@ -41,5 +41,5 @@ export {
   type DaemonPlatform,
   type Home,
 } from "./home.js";
-export { powershell, quoted } from "./powershell.js";
+export { powershell, PRELUDE, printed, quoted } from "./powershell.js";
 export { readLocalHub, readOperatorToken, readOptional } from "./state.js";

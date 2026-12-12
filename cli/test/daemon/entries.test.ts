@@ -11,6 +11,8 @@ import {
   EntryStepError,
   homeOf,
   powershell,
+  PRELUDE,
+  printed,
   quoted,
   type EntryHost,
   type Home,
@@ -83,9 +85,25 @@ describe("powershell", () => {
     ]);
     expect(args[3]).toMatch(/^[A-Za-z0-9+/=]+$/u);
     expect(Buffer.from(args[3] ?? "", "base64").toString("utf16le")).toBe(
-      script,
+      `${PRELUDE}${script}`,
     );
     expect(quoted("O'Brien")).toBe("'O''Brien'");
+  });
+});
+
+describe("what a PowerShell script printed", () => {
+  const record =
+    '#< CLIXML\r\n<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><Obj S="progress" RefId="0"><TN RefId="0"><T>System.Management.Automation.PSCustomObject</T></TN><MS><I64 N="SourceId">1</I64><PR N="Record"><AV>Preparing modules for first use.</AV></PR></MS></Obj></Objs>\r\n';
+  it.each([
+    ["before the value", `${record}"C:\\hub.exe" --home x`],
+    ["after the value", `"C:\\hub.exe" --home x${record}`],
+    ["twice", `${record}"C:\\hub.exe" --home x${record}`],
+  ])("drops CLIXML %s", (_, output) => {
+    expect(printed(output)).toBe('"C:\\hub.exe" --home x');
+  });
+
+  it("keeps an error's own line", () => {
+    expect(printed(`${record}Access denied.\r\n`)).toBe("Access denied.\r\n");
   });
 });
 
@@ -114,7 +132,9 @@ function machine(homedir: string, answer: Answer = () => undefined) {
     exec: (command, args) => {
       const step =
         command === "powershell.exe"
-          ? `ps: ${Buffer.from(args[3] ?? "", "base64").toString("utf16le")}`
+          ? `ps: ${Buffer.from(args[3] ?? "", "base64")
+              .toString("utf16le")
+              .slice(PRELUDE.length)}`
           : [command, ...args].join(" ");
       steps.push(step);
       return Promise.resolve(answer(step) ?? { exitCode: 0, output: "" });
@@ -339,6 +359,22 @@ describe("the Run key", () => {
     expect(entry?.entry).toBe(
       "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\KooplaHub",
     );
+    await expect(entry?.read()).resolves.toEqual({
+      content: value(BIN),
+      binary: BIN,
+      loaded: true,
+    });
+  });
+
+  it("reads the value past the CLIXML PowerShell writes to stderr", async () => {
+    const clixml =
+      '#< CLIXML\r\n<Objs Version="1.1.0.1"><Obj S="progress" RefId="0"></Obj></Objs>\r\n';
+    const m = machine(homedir, (step) =>
+      step === `ps: ${runKey.readScript()}`
+        ? { exitCode: 0, output: `${clixml}${value(BIN)}` }
+        : undefined,
+    );
+    const entry = await autostartOf("win32", m.host, wHome);
     await expect(entry?.read()).resolves.toEqual({
       content: value(BIN),
       binary: BIN,
