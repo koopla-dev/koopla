@@ -16,10 +16,11 @@ title: Operator token isn't accepted
 
 **The hub refused it.** It has the right shape, but the hub answered `401`. The usual reason is that the token was reset with `koopla-hub --reset-operator-token`, or that it belongs to another hub.
 
-The error says whether the token came from the environment or from `.env.local`. The environment wins when both have one. It can come from `koopla rules apply`, `rules rollback`, `rules pull`, `koopla replay` or `koopla audit verify`.
+The error says whether the token came from the environment, from `.env.local` or from the [local daemon](/docs/local-daemon/)'s `operator-token` file, in that order. On the daemon, a refused file holds an older token, such as one from before `koopla-hub --reset-operator-token`. It can come from `koopla rules apply`, `rules rollback`, `rules pull`, `koopla replay` or `koopla audit verify`.
 
 ## What to try
 
+- On the local daemon, run `koopla daemon start`: it restarts the hub, which writes the current token to the file.
 - Set `KOOPLA_OPERATOR_TOKEN` to the token the hub printed when it first started, or the one it printed when it was last reset.
 - If an old value in your shell hides the one in `.env.local`, `unset KOOPLA_OPERATOR_TOKEN`.
 - Check that `--hub` or `KOOPLA_HUB` points at the hub the token belongs to.

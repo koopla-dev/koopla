@@ -11,6 +11,7 @@ import type {
   McpPairingRequest,
   McpSync,
   Pairing,
+  PairingCode,
   PairingRequest,
   Problem,
   Replay,
@@ -207,6 +208,33 @@ export class HubClient {
       retryAfter: retryAfterOf(response),
       command: this.options.command,
     });
+  }
+
+  /**
+   * POST /api/v1/pairing-codes as the operator, with the default scopes: a
+   * code for one pairing, as Settings › Pairing makes (ADR-0032 §7). Fails
+   * with TokenRefusedError on 401 unauthenticated.
+   */
+  async createPairingCode(options: RequestOptions): Promise<string> {
+    const response = await this.send(
+      "/api/v1/pairing-codes",
+      { method: "POST", body: "{}" },
+      options,
+    );
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    const code =
+      response.status === 201 && checkHubAPI("PairingCode", body).length === 0
+        ? (body as PairingCode).code
+        : undefined;
+    if (code !== undefined) return code;
+    if (problemOf(body)?.code === "unauthenticated")
+      throw new TokenRefusedError(this.hub);
+    throw this.problemError(
+      response,
+      body,
+      "The hub couldn't make a pairing code",
+    );
   }
 
   /**

@@ -21,6 +21,8 @@ export interface Request {
   readonly method: string;
   readonly body: unknown;
   readonly redirect: RequestInit["redirect"];
+  /** The bearer token sent, if any. */
+  readonly token: string | undefined;
 }
 
 export type Route = Answer | ((request: Request) => Answer);
@@ -180,6 +182,7 @@ export function scriptedHub(
           ? (JSON.parse(init.body) as unknown)
           : undefined,
       redirect: init.redirect,
+      token: bearerOf(init.headers),
     };
     requests.push(request);
     const route = routes[url] ?? { fail: "refused" };
@@ -215,6 +218,11 @@ export function scriptedHub(
   return { fetch, requests };
 }
 
+function bearerOf(headers: RequestInit["headers"]): string | undefined {
+  const value = new Headers(headers).get("authorization");
+  return value?.startsWith("Bearer ") === true ? value.slice(7) : undefined;
+}
+
 /** Checks a scripted body against the schema, as the hub's tests do. */
 function checked(
   request: Request,
@@ -239,6 +247,8 @@ function success(request: Request, status: number): HubAPIDef | undefined {
     return status === 201 ? "Pairing" : undefined;
   if (path === "/api/v1/replays")
     return status === 201 ? "ReplayStarted" : undefined;
+  if (path === "/api/v1/pairing-codes")
+    return status === 201 ? "PairingCode" : undefined;
   if (status !== 200) return undefined;
   if (path === "/api/v1/replays/plan") return "ReplayPlan";
   if (path.startsWith("/api/v1/replays/")) return "Replay";

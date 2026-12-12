@@ -2,6 +2,7 @@
 // (ADR-0025 §7, spec cli-pair §9). The hub lists its tools and publishes
 // them as the app's actions, so this sends only an app id and the address.
 // It reads no koopla.json and writes no file: no secret comes back.
+import { localDaemon } from "../../daemon/index.js";
 import { mcpArgv } from "../../hub/index.js";
 import { t } from "../../kit/index.js";
 import { isAppId } from "../../manifest/index.js";
@@ -13,11 +14,12 @@ import {
   type Outcome,
 } from "../../router/index.js";
 import {
-  askCode,
   checkHubAndCode,
+  codeFor,
   dashboardOf,
   exchangeOptions,
   findHub,
+  printCode,
   printPaired,
   printRules,
   registry,
@@ -57,11 +59,13 @@ export async function mcpSession(
 
   // 2. The hub, found as for an app, then "App id" and "Pairing code".
   const again = ["pair", "--mcp", server];
+  const daemon = await localDaemon(ctx);
   const client = await findHub(
     ctx,
     (await readEnvFile(ctx.cwd)).values["KOOPLA_HUB"],
     MCP_HEADER,
     { name: "pair", argv: again },
+    daemon,
   );
   const suggested = suggestedApp(server);
   const app = await ui.input({
@@ -72,7 +76,10 @@ export async function mcpSession(
     answer: "subject",
     validate: (value) => (isAppId(value) ? undefined : appReason()),
   });
-  const code = await askCode(ui);
+  const { code, made } = await codeFor(ctx, client.hub, daemon, {
+    name: "pair",
+    argv: again,
+  });
 
   // 3. The exchange: the hub lists the tools, and the code is spent.
   const pairing = await ui.step("Checking the code", () =>
@@ -82,7 +89,7 @@ export async function mcpSession(
     ),
   );
   const { manifest, mcp: sync, rules } = pairing;
-  ui.line("done", "Code accepted", ["single use, now spent"]);
+  printCode(ui, made);
   const published = publishedLine(app, manifest, sync);
   ui.line("done", published.text, published.details);
   ui.warnUnder(

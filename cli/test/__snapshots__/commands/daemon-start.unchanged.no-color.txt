@@ -1,0 +1,15 @@
+--- stdout
+ok    The local hub is already running, koopla-hub 0.1.0, pid 4242
+
+      url     http://localhost:7400
+      login   starts it · LaunchAgent dev.koopla.hub
+      home    /tmp/koopla-test-ada/Library/Application Support/Koopla
+      log     /tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log
+      token   /tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token
+
+next  1  Pair an app                  koopla pair
+next  2  Sign in to the dashboard     http://localhost:7400
+--- stderr
+(nothing)
+
+[exit 0]

@@ -2,7 +2,6 @@
 // reports every break by entry (ADR-0019 §5, spec dashboard-audit §9). The
 // hub verifies; the command only words the answer.
 import type { AuditBreak, AuditVerification } from "@koopla/spec/types";
-import { readEnvFile } from "../../env-file.js";
 import {
   HubClient,
   TIMEOUTS,
@@ -11,7 +10,7 @@ import {
   type RequestOptions,
 } from "../../hub/index.js";
 import { t, type JsonObject } from "../../kit/index.js";
-import { asOperator, operatorOf, warnPlainHttp } from "../../operator.js";
+import { asOperator, operatorFor, warnPlainHttp } from "../../operator.js";
 import {
   defineCommand,
   done,
@@ -56,8 +55,7 @@ export const verify = defineCommand({
 
 async function check(ctx: Context<Flags>) {
   const { ui } = ctx;
-  const envFile = await readEnvFile(ctx.cwd);
-  const operator = operatorOf(ctx.flags.hub, ctx.env, envFile, "audit verify");
+  const operator = await operatorFor(ctx, ctx.flags.hub, "audit verify");
   const { hub } = operator.candidate;
   const client = new HubClient(hub, {
     fetch: ctx.fetch,

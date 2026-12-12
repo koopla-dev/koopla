@@ -1,0 +1,6 @@
+--- stdout
+ok    The local hub isn't running, nothing to stop
+--- stderr
+(nothing)
+
+[exit 0]

@@ -1,0 +1,13 @@
+
+{d}○{/} The local hub isn't running{d} · it starts at the next login{/}
+
+    {d}login{/}   starts it · LaunchAgent {w}dev.koopla.hub{/}
+    {d}home{/}    {b}/tmp/koopla-test-ada/Library/Application Support/Koopla{/}
+    {d}log{/}     {b}/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log{/}
+    {d}token{/}
+    {b}/tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token{/}
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Start it     {g}koopla daemon start{/}
+
+[exit 0]

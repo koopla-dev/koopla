@@ -1,0 +1,13 @@
+
+  {r}✕{/} {w}The local hub didn't start{/}
+    {d}It didn't answer on localhost:7400 within 15 seconds. Its log is empty.{/}
+
+    {w}Try{/}
+    {d}·{/} read its log:
+      {g}tail -n 50 "/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.lo{/}
+{g}g"{/}
+    {d}·{/} then try again: {g}koopla daemon start{/}
+
+  {d}E-DAEMON-START-FAILED · koopla.dev/docs/errors/daemon-start-failed{/}
+
+[exit 1]

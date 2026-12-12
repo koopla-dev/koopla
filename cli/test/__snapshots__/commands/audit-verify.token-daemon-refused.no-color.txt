@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error The hub at http://localhost:7400 doesn't accept the local hub's operator token
+      why: Its operator-token file holds an older token. The local hub renews it when it starts.
+      try: renew it: npx koopla daemon start
+      code: E-OPERATOR-TOKEN-INVALID  docs: https://koopla.dev/docs/errors/operator-token-invalid
+
+[exit 1]

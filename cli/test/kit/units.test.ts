@@ -45,6 +45,16 @@ import {
   OperatorTokenMissingError,
 } from "../../src/operator.js";
 import { AuditChainBrokenError } from "../../src/commands/audit/errors.js";
+import {
+  DaemonStartFailedError,
+  DaemonStopFailedError,
+  PortInUseError,
+} from "../../src/commands/daemon/errors.js";
+import {
+  HubBinaryInvalidError,
+  HubBinaryMissingError,
+  PlatformUnsupportedError,
+} from "../../src/daemon/index.js";
 import { notWrittenFailure } from "../../src/commands/rules/pull-copy.js";
 import {
   ReplayFailedError,
@@ -469,6 +479,12 @@ describe("the code catalogue (ADR-0006 §5)", () => {
       source: "env",
     }),
     new TokenOtherAppError("budget", "invoicer", "env_file"),
+    new PlatformUnsupportedError("freebsd"),
+    new HubBinaryMissingError(false, []),
+    new HubBinaryInvalidError("/bin/true", { kind: "timeout" }, ""),
+    new PortInUseError("hub", "linux"),
+    new DaemonStartFailedError("linux", "/home/ada/.config/koopla/hub.log", []),
+    new DaemonStopFailedError("linux", 4242),
   ];
 
   /** Codes a command returns only as its check's failure, with its copy. */

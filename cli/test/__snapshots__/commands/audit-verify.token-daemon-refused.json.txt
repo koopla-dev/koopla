@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-OPERATOR-TOKEN-INVALID",
+    "message": "The hub at http://localhost:7400 doesn't accept the local hub's operator token",
+    "why": "Its operator-token file holds an older token. The local hub renews it when it starts.",
+    "try": [
+      {
+        "label": "renew it",
+        "command": "koopla daemon start"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/operator-token-invalid",
+    "hub": "http://localhost:7400",
+    "source": "daemon"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

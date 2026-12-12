@@ -1,0 +1,18 @@
+--- stdout
+  Pair notes with a hub
+
+ok    Made a code on the local hub, single use, now spent
+ok    Published notes@0.3.0  1 action, 0 events
+ok    No rules use notes yet
+
+ok    token saved to .env.local as KOOPLA_TOKEN, already in .gitignore
+
+ok    notes is paired with ada-laptop
+      scopes      actions:serve, contracts:publish, events:publish
+      dashboard   http://localhost:7400/apps/notes
+
+The SDK connects when your app starts, so restart it if it's running.
+--- stderr
+ask   Hub address (found the local hub on localhost:7400) http://localhost:7400
+
+[exit 0]

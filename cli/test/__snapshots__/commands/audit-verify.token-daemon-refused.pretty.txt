@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}The hub at http://localhost:7400 doesn't accept the local hub's operator{/}
+    {w}token{/}
+    {d}Its operator-token file holds an older token. The local hub renews it when{/}
+    {d}it starts.{/}
+
+    {w}Try{/}
+    {d}·{/} renew it: {g}npx koopla daemon start{/}
+
+  {d}E-OPERATOR-TOKEN-INVALID · koopla.dev/docs/errors/operator-token-invalid{/}
+
+[exit 1]

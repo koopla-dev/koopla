@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PORT-IN-USE",
+    "message": "Something else serves localhost:7400",
+    "why": "The local hub runs on port 7400, the address every app tries first, and what answers there isn't a Koopla hub.",
+    "try": [
+      {
+        "label": "see what listens there",
+        "command": "lsof -nP -iTCP:7400 -sTCP:LISTEN"
+      },
+      {
+        "label": "stop it, then run",
+        "command": "koopla daemon start"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/port-in-use",
+    "kind": "other",
+    "url": "http://localhost:7400"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -2,23 +2,26 @@
 // --hub and --code, finding the hub, the code, the exchange's step and the
 // lines after it. index.ts pairs this app; mcp.ts an MCP server.
 import type { AppRules } from "@koopla/spec/types";
+import type { LocalDaemon } from "../../daemon/index.js";
 import { t, type FieldValue, type Text, type Ui } from "../../kit/index.js";
 import {
   badAddress,
   candidateOf,
   hostOf,
+  HubClient,
   parseHubAddress,
   probe,
   TIMEOUTS,
+  TokenRefusedError,
   type Candidate,
   type CommandLine,
-  type HubClient,
   type RequestOptions,
 } from "../../hub/index.js";
 import type { Context, FlagValues } from "../../router/index.js";
 import {
   addressReason,
   badCode,
+  codeLine,
   codeReason,
   hubHint,
   isPairingCode,
@@ -42,13 +45,15 @@ export function checkHubAndCode(given: FlagValues<Flags>): void {
  * Finds the hub (spec cli-pair §2): probes the one candidate, prints the
  * header once a hub answers, asks "Hub address", and probes a typed answer
  * that differs. envHub: KOOPLA_HUB from .env.local; command: what the
- * errors say to run again.
+ * errors say to run again; daemon: the local daemon, whose hub the hint
+ * names.
  */
 export async function findHub(
   ctx: Context<Flags>,
   envHub: string | undefined,
   header: Text,
   command: CommandLine,
+  daemon?: LocalDaemon,
 ): Promise<HubClient> {
   const { ui } = ctx;
   const options = { fetch: ctx.fetch, signal: ctx.signal, command };
@@ -66,7 +71,7 @@ export async function findHub(
   ui.blank();
   const address = await ui.input({
     message: "Hub address",
-    hint: hubHint(read.candidate),
+    hint: hubHint(read.candidate, daemon?.serves(read.candidate.hub) === true),
     default: read.candidate.hub,
     flag: "hub",
     answer: "link",
@@ -84,6 +89,45 @@ export async function findHub(
   return ui.step(`Looking for a hub at ${hostOf(address)}`, () =>
     probe(typed, options),
   );
+}
+
+/**
+ * The code to pair with (ADR-0032 §7): on the local daemon with its
+ * operator token and no --code, one the daemon makes, under the exchange's
+ * step label; otherwise, or when the daemon refuses its file's token,
+ * "Pairing code". made: the daemon made it.
+ */
+export async function codeFor(
+  ctx: Context<Flags>,
+  hub: string,
+  daemon: LocalDaemon | undefined,
+  command: CommandLine,
+): Promise<{ readonly code: string; readonly made: boolean }> {
+  const { ui } = ctx;
+  const token = daemon?.serves(hub) === true ? daemon.token : undefined;
+  if (ctx.flags.code === undefined && token !== undefined) {
+    const client = new HubClient(hub, {
+      fetch: ctx.fetch,
+      signal: ctx.signal,
+      command,
+      token,
+    });
+    const code = await ui.step("Checking the code", () =>
+      client
+        .createPairingCode({ timeout: TIMEOUTS.read })
+        .catch((error: unknown) => {
+          if (error instanceof TokenRefusedError) return undefined;
+          throw error;
+        }),
+    );
+    if (code !== undefined) return { code, made: true };
+  }
+  return { code: await askCode(ui), made: false };
+}
+
+/** The line that says the code was spent. */
+export function printCode(ui: Ui<keyof Flags>, made: boolean): void {
+  ui.line("done", codeLine(made), ["single use, now spent"]);
 }
 
 /** "Pairing code", answered by --code (spec cli-pair §5). */

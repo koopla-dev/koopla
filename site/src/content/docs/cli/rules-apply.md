@@ -1,6 +1,6 @@
 Run `koopla rules apply` to make the hub run the rules in your git repository. It reads every rule file in the folder, asks the hub to check each mapping against the live contracts, shows the plan, and changes nothing until you say yes. The folder is the whole set: a rule the hub runs that isn't in the folder is removed.
 
-It needs the operator token in `KOOPLA_OPERATOR_TOKEN`, from the environment or `.env.local`. The hub prints that token once, the first time it starts. See [rules](/docs/rules/) for what goes in a rule file.
+It needs the operator token in `KOOPLA_OPERATOR_TOKEN`, from the environment or `.env.local`, or on the [local daemon](/docs/local-daemon/) from its `operator-token` file. The hub prints that token once, the first time it starts. See [rules](/docs/rules/) for what goes in a rule file.
 
 ## Examples
 

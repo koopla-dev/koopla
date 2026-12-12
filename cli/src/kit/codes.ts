@@ -183,6 +183,32 @@ export const errorCodes = {
     exit: ExitCode.Failed,
     summary: "KOOPLA_TOKEN belongs to another app than koopla.json's.",
   },
+  "E-PLATFORM-UNSUPPORTED": {
+    exit: ExitCode.Failed,
+    summary: "The local hub runs only on macOS, Linux and Windows.",
+  },
+  "E-HUB-BINARY-MISSING": {
+    exit: ExitCode.Failed,
+    summary: "koopla daemon start can't find the koopla-hub binary.",
+  },
+  "E-HUB-BINARY-INVALID": {
+    exit: ExitCode.Failed,
+    summary:
+      "The file found as koopla-hub doesn't answer --version as a Koopla hub.",
+  },
+  "E-PORT-IN-USE": {
+    exit: ExitCode.Failed,
+    summary:
+      "Another hub or another program already serves port 7400, where the local hub runs.",
+  },
+  "E-DAEMON-START-FAILED": {
+    exit: ExitCode.Failed,
+    summary: "The local hub didn't answer within 15 seconds of its start.",
+  },
+  "E-DAEMON-STOP-FAILED": {
+    exit: ExitCode.Failed,
+    summary: "The local hub was still running 10 seconds after its stop.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -254,6 +280,17 @@ export const warningCodes = {
   "W-MANIFEST-DRIFT": {
     summary:
       "koopla.json is behind the code, so koopla test checked an older contract than the one the app serves.",
+  },
+  "W-NO-AUTOSTART": {
+    summary:
+      "There is no systemd user manager, so the local hub runs now but won't start at the next login.",
+  },
+  "W-VERSION-SKEW": {
+    summary: "The koopla-hub binary isn't the same version as the koopla CLI.",
+  },
+  "W-DAEMON-BINARY-MISSING": {
+    summary:
+      "The login entry runs a koopla-hub binary that no longer exists, so the local hub won't start at the next login.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

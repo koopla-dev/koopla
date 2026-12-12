@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-BINARY-INVALID",
+    "message": "/tmp/koopla-test-ada/.local/bin/koopla-hub isn't a Koopla hub",
+    "why": "koopla-hub --version exited with 2.",
+    "try": [
+      {
+        "label": "point at the koopla-hub binary",
+        "command": "koopla daemon start --bin \"<path>\""
+      },
+      {
+        "label": "or install it again",
+        "command": "curl -fsSL https://koopla.dev/install.sh | sh"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-binary-invalid",
+    "binary": "/tmp/koopla-test-ada/.local/bin/koopla-hub",
+    "reason": "exit",
+    "exit_code": 2
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

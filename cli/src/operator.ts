@@ -1,8 +1,14 @@
 // The hub and the operator token (ADR-0017 §2, ADR-0019 §5), for every
 // command the operator runs: rules apply, rules rollback and audit verify.
 // Nothing is asked: the hub comes from --hub, KOOPLA_HUB or localhost, and
-// the token only from KOOPLA_OPERATOR_TOKEN, never from a flag.
-import type { EnvFile } from "./env-file.js";
+// the token from KOOPLA_OPERATOR_TOKEN, never from a flag, or on the local
+// daemon from its operator-token file (ADR-0032 §7).
+import {
+  localDaemon,
+  type DaemonHost,
+  type LocalDaemon,
+} from "./daemon/index.js";
+import { readEnvFile, type EnvFile } from "./env-file.js";
 import {
   candidateOf,
   hostOf,
@@ -23,7 +29,7 @@ const OPERATOR_TOKEN = /^kpl_op_[0-9a-f]{64}$/u;
 const APP_TOKEN = "kpl_live_";
 
 /** Where the operator token came from. */
-export type TokenSource = "env" | "env_file";
+export type TokenSource = "env" | "env_file" | "daemon";
 
 export interface Operator {
   readonly candidate: Candidate;
@@ -32,8 +38,31 @@ export interface Operator {
 }
 
 /**
+ * operatorOf, with .env.local read from the working directory and the local
+ * daemon looked for.
+ */
+export async function operatorFor(
+  host: DaemonHost & { readonly cwd: string },
+  flag: string | undefined,
+  command: string,
+  job?: string,
+): Promise<Operator> {
+  const envFile = await readEnvFile(host.cwd);
+  return operatorOf(
+    flag,
+    host.env,
+    envFile,
+    command,
+    job,
+    await localDaemon(host),
+  );
+}
+
+/**
  * The hub to use and the operator token, checked before any request.
- * command names the command whose help a bad --hub suggests.
+ * command names the command whose help a bad --hub suggests. The token
+ * comes from the environment, then .env.local, then the local daemon's
+ * file when the hub is the daemon.
  */
 export function operatorOf(
   flag: string | undefined,
@@ -42,6 +71,7 @@ export function operatorOf(
   command: string,
   /** What only the operator can do, for E-OPERATOR-TOKEN-MISSING's why. */
   job?: string,
+  daemon?: LocalDaemon,
 ): Operator {
   const read = candidateOf({
     flag,
@@ -57,9 +87,16 @@ export function operatorOf(
     );
   const fromEnv = present(env[TOKEN_VARIABLE]);
   const fromFile = present(envFile.values[TOKEN_VARIABLE]);
-  const token = fromEnv ?? fromFile;
+  const fromDaemon =
+    daemon?.serves(read.candidate.hub) === true ? daemon.token : undefined;
+  const token = fromEnv ?? fromFile ?? fromDaemon;
   if (token === undefined) throw new OperatorTokenMissingError(job);
-  const tokenSource: TokenSource = fromEnv === undefined ? "env_file" : "env";
+  const tokenSource: TokenSource =
+    fromEnv !== undefined
+      ? "env"
+      : fromFile !== undefined
+        ? "env_file"
+        : "daemon";
   if (!OPERATOR_TOKEN.test(token))
     throw new OperatorTokenInvalidError({
       kind: token.startsWith(APP_TOKEN) ? "app-token" : "other",
@@ -111,6 +148,7 @@ export function plainHttpWarning(hub: string): Warning {
 const WHERE: Readonly<Record<TokenSource, string>> = {
   env: "the environment",
   env_file: ".env.local",
+  daemon: "the local hub's operator-token file",
 };
 
 const RESET = {
@@ -150,34 +188,50 @@ export class OperatorTokenInvalidError extends CliError {
   ) {
     const where = WHERE[why.source];
     super(
-      why.kind === "refused"
+      why.kind === "refused" && why.source === "daemon"
         ? {
             title: [
               "The hub at ",
               why.hub,
-              " doesn't accept this operator token",
+              " doesn't accept the local hub's operator token",
             ],
-            why: `It may have been reset. KOOPLA_OPERATOR_TOKEN comes from ${where}.`,
+            why: "Its operator-token file holds an older token. The local hub renews it when it starts.",
             tries: [
-              { label: "set it to the hub's current operator token" },
-              RESET,
+              {
+                label: "renew it",
+                command: t.koopla("daemon", "start"),
+              },
             ],
             details: { hub: why.hub, source: why.source },
           }
-        : {
-            title: "KOOPLA_OPERATOR_TOKEN isn't an operator token",
-            why:
-              why.kind === "app-token"
-                ? `The one in ${where} looks like an app's token (kpl_live_). Operator tokens start with kpl_op_.`
-                : `The one in ${where} doesn't look like a Koopla token. Operator tokens start with kpl_op_.`,
-            tries: [
-              {
-                label:
-                  "set it to the token the hub printed when it first started",
-              },
-            ],
-            details: { source: why.source, looks_like: why.kind },
-          },
+        : why.kind === "refused"
+          ? {
+              title: [
+                "The hub at ",
+                why.hub,
+                " doesn't accept this operator token",
+              ],
+              why: `It may have been reset. KOOPLA_OPERATOR_TOKEN comes from ${where}.`,
+              tries: [
+                { label: "set it to the hub's current operator token" },
+                RESET,
+              ],
+              details: { hub: why.hub, source: why.source },
+            }
+          : {
+              title: "KOOPLA_OPERATOR_TOKEN isn't an operator token",
+              why:
+                why.kind === "app-token"
+                  ? `The one in ${where} looks like an app's token (kpl_live_). Operator tokens start with kpl_op_.`
+                  : `The one in ${where} doesn't look like a Koopla token. Operator tokens start with kpl_op_.`,
+              tries: [
+                {
+                  label:
+                    "set it to the token the hub printed when it first started",
+                },
+              ],
+              details: { source: why.source, looks_like: why.kind },
+            },
     );
   }
 }

@@ -94,6 +94,11 @@ export async function run(
       version,
       exec: host.exec,
       fetch: host.fetch,
+      platform: host.platform,
+      homedir: host.homedir,
+      uid: host.uid,
+      spawnDetached: host.spawnDetached,
+      kill: host.kill,
       yes: globals.yes,
     });
     if (host.signal.aborted) return cancelled(signalOf(host.signal));

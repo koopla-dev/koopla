@@ -27,9 +27,14 @@ export function header(app: string): Text {
   return t.subject(`Pair ${app} with a hub`);
 }
 
-/** "Hub address"'s hint, per source (§2.1). */
-export function hubHint(candidate: Candidate): string {
-  const found = `found one running on ${shortAddress(candidate.hub)}`;
+/**
+ * "Hub address"'s hint, per source (§2.1). daemon: the hub is the local
+ * daemon (ADR-0032 §7).
+ */
+export function hubHint(candidate: Candidate, daemon = false): string {
+  const found = daemon
+    ? `found the local hub on ${shortAddress(candidate.hub)}`
+    : `found one running on ${shortAddress(candidate.hub)}`;
   switch (candidate.source) {
     case "default":
     case "answer":
@@ -249,4 +254,9 @@ export function closing(devRegistered: boolean): Text {
         " to watch traffic.",
       ]
     : "The SDK connects when your app starts, so restart it if it's running.";
+}
+
+/** The first line after the exchange: the code someone gave, or the daemon's. */
+export function codeLine(made: boolean): Text {
+  return made ? "Made a code on the local hub" : "Code accepted";
 }

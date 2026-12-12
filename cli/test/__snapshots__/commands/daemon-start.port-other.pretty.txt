@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}Something else serves localhost:7400{/}
+    {d}The local hub runs on port 7400, the address every app tries first, and what{/}
+    {d}answers there isn't a Koopla hub.{/}
+
+    {w}Try{/}
+    {d}·{/} see what listens there: {g}lsof -nP -iTCP:7400 -sTCP:LISTEN{/}
+    {d}·{/} stop it, then run: {g}koopla daemon start{/}
+
+  {d}E-PORT-IN-USE · koopla.dev/docs/errors/port-in-use{/}
+
+[exit 1]

@@ -4,11 +4,12 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { run } from "./cli.js";
 import type { Host } from "./host.js";
 import { ExitCode, type OutputStream } from "./kit/index.js";
-import type { Exec } from "./router/index.js";
+import type { Exec, Kill, SpawnDetached } from "./router/index.js";
 
 function packageVersion(): string {
   const raw = readFileSync(new URL("../package.json", import.meta.url), "utf8");
@@ -71,6 +72,34 @@ const exec: Exec = (command, args, { cwd, signal }) =>
     });
   });
 
+/**
+ * Starts a program that outlives koopla: detached, no stdio, no console
+ * window and no shell, so a path with spaces needs no quoting (ADR-0032 §6).
+ */
+const spawnDetached: SpawnDetached = (command, args) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      shell: false,
+    });
+    child.once("error", reject);
+    child.once("spawn", () => {
+      child.unref();
+      resolve(child.pid ?? 0);
+    });
+  });
+
+/** process.kill: a process that exists but isn't ours is alive too. */
+const kill: Kill = (pid, signal) => {
+  try {
+    return process.kill(pid, signal);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
+
 const controller = new AbortController();
 const onSignal = (signal: "SIGINT" | "SIGTERM") => () => {
   // A second Ctrl-C exits at once.
@@ -94,6 +123,11 @@ const host: Host = {
   exec,
   fetch: (url, init) => fetch(url, init),
   randomToken: () => randomUUID(),
+  platform: process.platform,
+  homedir: homedir(),
+  uid: process.getuid?.(),
+  spawnDetached,
+  kill,
 };
 
 process.exitCode = await run(process.argv.slice(2), packageVersion(), host);

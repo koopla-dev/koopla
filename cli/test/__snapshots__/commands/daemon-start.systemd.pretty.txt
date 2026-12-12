@@ -1,0 +1,14 @@
+
+{g}✓{/} Started the local hub{d} · koopla-hub 0.1.0 · pid 4242{/}
+
+    {d}url{/}     {b}http://localhost:7400{/}
+    {d}login{/}   starts it · systemd user unit {w}koopla-hub.service{/}
+    {d}home{/}    {b}/tmp/koopla-test-ada/.config/koopla{/}
+    {d}log{/}     {b}/tmp/koopla-test-ada/.config/koopla/hub.log{/}
+    {d}token{/}   {b}/tmp/koopla-test-ada/.config/koopla/operator-token{/}
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Pair an app                  {g}koopla pair{/}
+{g}┃{/} {d}2{/}  Sign in to the dashboard     {b}http://localhost:7400{/}
+
+[exit 0]

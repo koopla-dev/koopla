@@ -36,6 +36,14 @@ export interface Invocation {
   readonly sleep?: (ms: number) => Promise<void>;
   /** Called once the run has started, e.g. to abort it. */
   readonly during?: (host: FakeHost) => void;
+  /** The OS, its home directory and its processes (ADR-0032 §6). */
+  readonly platform?: string;
+  readonly homedir?: string;
+  readonly spawnDetached?: FakeOptions["spawnDetached"];
+  /** A fresh kill for each mode, as fetch. */
+  readonly kill?: () => NonNullable<FakeOptions["kill"]>;
+  /** Runs before each mode's run, such as to set a machine up again. */
+  readonly before?: () => void;
 }
 
 export interface Captured {
@@ -67,6 +75,16 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
     ...(invocation.fetch === undefined ? {} : { fetch: invocation.fetch() }),
     ...(invocation.now === undefined ? {} : { now: invocation.now }),
     ...(invocation.sleep === undefined ? {} : { sleep: invocation.sleep }),
+    ...(invocation.platform === undefined
+      ? {}
+      : { platform: invocation.platform }),
+    ...(invocation.homedir === undefined
+      ? {}
+      : { homedir: invocation.homedir }),
+    ...(invocation.spawnDetached === undefined
+      ? {}
+      : { spawnDetached: invocation.spawnDetached }),
+    ...(invocation.kill === undefined ? {} : { kill: invocation.kill() }),
   };
   return fakeHost(options);
 }
@@ -76,6 +94,7 @@ export async function capture(
   mode: ModeName,
   invocation: Invocation = {},
 ): Promise<Captured> {
+  invocation.before?.();
   const host = hostFor(mode, invocation);
   const args = mode === "json" ? [...argv, "--json"] : argv;
   const running = run(args, VERSION, host, invocation.commands ?? []);

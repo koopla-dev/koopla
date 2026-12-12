@@ -1,0 +1,11 @@
+--- stdout
+(nothing)
+--- stderr
+error /tmp/koopla-test-ada/.local/bin/koopla-hub isn't a Koopla hub
+      why: koopla-hub --version exited with 2.
+      out: usage: koopla-hub [flags]
+      try: point at the koopla-hub binary: koopla daemon start --bin "<path>"
+      try: or install it again: curl -fsSL https://koopla.dev/install.sh | sh
+      code: E-HUB-BINARY-INVALID  docs: https://koopla.dev/docs/errors/hub-binary-invalid
+
+[exit 1]
