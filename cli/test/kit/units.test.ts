@@ -27,12 +27,12 @@ import {
   InstallFailedError,
   NoPackageJsonError,
 } from "../../src/commands/init/errors.js";
+import { RulesIncompatibleError } from "../../src/commands/pair/errors.js";
 import {
   EnvFileTrackedError,
   FileUnwritableError,
   ManifestMissingError,
-  RulesIncompatibleError,
-} from "../../src/commands/pair/errors.js";
+} from "../../src/commands/shared/pairing-errors.js";
 import {
   ContractsChangedError,
   NothingToRollBackError,

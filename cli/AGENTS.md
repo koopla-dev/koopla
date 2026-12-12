@@ -24,22 +24,24 @@ make check                               # before you push
 
 ```text
 src/main.ts      the only file that touches process: builds the Host, signals, exit code
-src/host.ts      Host: what main.ts hands to run(), and what tests fake; with the platform, the home directory, the uid, a detached spawn and kill for the daemon (ADR-0032 §6)
+src/host.ts      Host: what main.ts hands to run(), and what tests fake; with the platform, the home directory, the uid, a detached spawn and kill for the daemon (ADR-0032 §6), and spawn, a child koopla waits for (the dev hub, an editor), and its own pid (ADR-0033 §2)
 src/cli.ts       run(): global flags, modes, routing, the one place that catches
 src/reference.ts koopla/reference: the registry, flags and codes as plain data for the docs site (ADR-0028 §6)
 src/kit/         the output kit; other folders import only kit/index.ts
 src/router/      defineCommand, routing, did-you-mean and generated help; the last argument may repeat, shown as [id...]
-src/commands/    one defineCommand per file or folder, listed in commands/index.ts; commands/test/ is koopla test (ADR-0021 §4); commands/pair/ has an app's session in index.ts, an MCP server's in mcp.ts (bearer.ts checks its token against the spec's BearerToken), and the steps both share in connect.ts
-src/commands/shared/  what several commands say, defining no command: plan.ts words a change to koopla.json for init's plan and test's drift (ADR-0021 §11.4)
+src/commands/    one defineCommand per file or folder, listed in commands/index.ts; commands/test/ is koopla test (ADR-0021 §4); commands/pair/ has an app's session in index.ts, an MCP server's in mcp.ts (bearer.ts checks its token against the spec's BearerToken), and the steps both share in connect.ts; commands/dev/rules.ts merges the rules folder into the dev hub's set by source, and builds t's preview request (ADR-0033 §7)
+src/commands/shared/  what several commands say or do, defining no command: plan.ts words a change to koopla.json for init's plan and test's drift (ADR-0021 §11.4); pairing.ts is pairing an app with its koopla.json, step by step, for pair and dev, with its errors, its files and the .gitignore check in pairing-*.ts; rule-problems.ts is where a hub's rule problem points and what an unreadable rule file says, for rules and dev (ADR-0033 §4, §7)
 src/manifest/    turns an app's code into koopla.json: finders, schemas, merge (ADR-0014 §1); offers.ts, what init offers and chooses by default; drift.ts, what init --yes would change, for koopla test (ADR-0021 §11)
 src/hub/         the hub client: addresses, the probe, requests and the hub's problems as errors (ADR-0016 §1, ADR-0017 §1, ADR-0021 §4, ADR-0024 §10); an MCP server that wants authorization is ServerAuthorizationError, which pair words (ADR-0030 §8)
 src/rules/       the rules folder: reads, parses and checks rule files, locates problems, asks git, diffs rules (ADR-0017 §1); pull.ts writes drafts into it, and edit.ts changes a file's document keeping every line the change doesn't touch (ADR-0026 §3)
 src/locate.ts    a pointer → its line and column in a parsed YAML or JSON file, for rules/ and test (ADR-0021 §4)
-src/env-file.ts  reads .env.local, for pair and the operator's commands
+src/env-file.ts  reads .env.local, for pair and the operator's commands; koopla dev's block: writes its values with a comment line saying what they replaced, puts them back, and writes the file atomically (ADR-0033 §4)
 src/daemon/      the local daemon on this machine, with no Ui: its home, the hub binary, each OS's login entry (entries/), hub.json and the token file, and whether a hub address is the daemon (ADR-0032 §3–§5, §7); commands/daemon/ words it
+src/devhub/      koopla dev's hub, with no Ui: owns one as a child in a throwaway home, or joins another koopla dev's through the pointer <Koopla home>/dev-hub.json, clears a stale pointer, stops it; DevHubStartError, which commands/dev words (ADR-0033 §2, §3)
 src/operator.ts  the hub and the operator token for the rules, audit and replay commands: operatorOf, with the daemon's file as its last source, its errors, W-PLAIN-HTTP (ADR-0017 §2, ADR-0032 §7)
 test/support/    the fake Host, its clock, its sleep, its random token and what's piped to its stdin, the screen replay, the five-mode snapshot helper (whose `secret` fails a run that writes it anywhere), fixture-app copies, a scripted hub (which also answers an MCP pairing), a rules hub that plans from the documents sent and lists and lands drafts, and a replay hub that answers each read in turn
 test/support/machine.ts  a scripted machine for koopla daemon: a home at a fixed path, launchctl, systemctl, the hub binary, its processes and port 7400
+test/support/dev-hub.ts  a scripted machine for devhub/: the Koopla home, the temp folder, the hub binary's children as FakeChilds that write hub.json and stop when their stdin closes, port 7400, and a clock its sleep moves
 test/daemon/     daemon/'s unit tests; golden/ holds the plist, the unit and the PowerShell scripts for a home that needs every kind of quoting
 test/fixtures/apps/  apps init and test's drift check run on, with real types from the dev dependencies; their line numbers are in snapshots. copyApp() can leave packages out of an app's node_modules, or give it none, as express-orders-js runs without @types/express
 test/__snapshots__/  <name>.<mode>.txt: colour written as {g}✓{/}, like the artboard scripts

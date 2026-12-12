@@ -26,13 +26,13 @@ import {
   checkHubAndCode,
   codeFor,
   dashboardOf,
-  exchangeOptions,
   findHub,
   printCode,
   printPaired,
   printRules,
   registry,
 } from "./connect.js";
+import { exchangeOptions } from "../shared/pairing.js";
 import { bearerProblem, pipedBearer } from "./bearer.js";
 import { normaliseCode, plainHttpWarning } from "./copy.js";
 import {

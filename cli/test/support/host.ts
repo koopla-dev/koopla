@@ -1,9 +1,15 @@
 // A fake Host (ADR-0006 §7): captured streams, TTY flags and width per
 // stream, env, scripted answers on stdin, a clock and an abortable
-// signal.
+// signal, and scripted children.
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
-import type { ExecResult, Fetch } from "../../src/router/index.js";
+import type {
+  Child,
+  ExecResult,
+  Fetch,
+  Sleep,
+  SpawnOptions,
+} from "../../src/router/index.js";
 
 export interface Write {
   readonly stream: "stdout" | "stderr";
@@ -29,7 +35,7 @@ export interface FakeOptions {
   /** The clock, in milliseconds: 0 for ever by default. */
   readonly now?: () => number;
   /** Waits on the clock: at once by default. A test moves its clock here. */
-  readonly sleep?: (ms: number) => Promise<void>;
+  readonly sleep?: Sleep;
   /** The OS: linux by default. */
   readonly platform?: string;
   /** The home directory: /home/ada by default. */
@@ -40,6 +46,80 @@ export interface FakeOptions {
   readonly spawnDetached?: (command: string, args: readonly string[]) => number;
   /** Whether a pid is alive, or a signal reached it: none is by default. */
   readonly kill?: (pid: number, signal: "SIGTERM" | 0) => boolean;
+  /**
+   * Starts a child: a FakeChild the test scripts, or an error it can't
+   * start with. By default a child with pid 5151 that exits 0 when its
+   * stdin closes.
+   */
+  readonly spawn?: (
+    command: string,
+    args: readonly string[],
+    options: SpawnOptions,
+  ) => Child | Error;
+  /** koopla's own pid: 4100 by default. */
+  readonly pid?: number;
+}
+
+export interface ChildCall {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly options: SpawnOptions;
+}
+
+export interface FakeChildOptions {
+  readonly pid?: number;
+  /** What closing its stdin does: exit 0 (the default), or nothing. */
+  readonly onStdinClosed?: "exit" | "ignore";
+}
+
+/**
+ * A child a test scripts: it runs until the test calls exit(), its stdin
+ * closes (unless told to ignore that) or it is killed, which exits null.
+ */
+export class FakeChild implements Child {
+  readonly pid: number;
+  readonly exited: Promise<number | null>;
+  stdinClosed = false;
+  killed = false;
+  /** Its exit code once it has exited; undefined while it runs. */
+  exitCode: number | null | undefined = undefined;
+  readonly #onStdinClosed: "exit" | "ignore";
+  #exit: (code: number | null) => void = () => undefined;
+  readonly #listeners: ((code: number | null) => void)[] = [];
+
+  constructor(options: FakeChildOptions = {}) {
+    this.pid = options.pid ?? 5151;
+    this.#onStdinClosed = options.onStdinClosed ?? "exit";
+    this.exited = new Promise((resolve) => {
+      this.#exit = resolve;
+    });
+  }
+
+  get running(): boolean {
+    return this.exitCode === undefined;
+  }
+
+  /** Runs listener when the child exits, before exited resolves. */
+  onExit(listener: (code: number | null) => void): void {
+    this.#listeners.push(listener);
+  }
+
+  exit(code: number | null): void {
+    if (!this.running) return;
+    this.exitCode = code;
+    for (const listener of this.#listeners) listener(code);
+    this.#exit(code);
+  }
+
+  closeStdin(): void {
+    this.stdinClosed = true;
+    if (this.#onStdinClosed === "exit") this.exit(0);
+  }
+
+  kill(): void {
+    this.killed = true;
+    this.exit(null);
+  }
 }
 
 export interface SpawnCall {
@@ -64,6 +144,8 @@ export interface FakeHost extends Host {
   readonly spawns: SpawnCall[];
   /** Every signal sent, not the alive tests. */
   readonly kills: KillCall[];
+  /** Every child spawn() started, or tried to. */
+  readonly children: ChildCall[];
   text(stream: "stdout" | "stderr"): string;
   abort(reason: "SIGINT" | "SIGTERM"): void;
 }
@@ -100,6 +182,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
   const execs: ExecCall[] = [];
   const spawns: SpawnCall[] = [];
   const kills: KillCall[] = [];
+  const children: ChildCall[] = [];
   const platform = options.platform ?? "linux";
   const controller = new AbortController();
   const stream = (name: Write["stream"], isTTY: boolean) => ({
@@ -114,6 +197,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     execs,
     spawns,
     kills,
+    children,
     stdout: stream("stdout", options.stdoutTTY ?? false),
     stderr: stream("stderr", options.stderrTTY ?? false),
     stdin: new FakeStdin(
@@ -146,6 +230,15 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       if (signal !== 0) kills.push({ pid, signal });
       return options.kill?.(pid, signal) ?? false;
     },
+    spawn: (command, args, spawnOptions) => {
+      children.push({ command, args, options: spawnOptions });
+      const child =
+        options.spawn?.(command, args, spawnOptions) ?? new FakeChild();
+      return child instanceof Error
+        ? Promise.reject(child)
+        : Promise.resolve(child);
+    },
+    pid: options.pid ?? 4100,
     signal: controller.signal,
     text: (name) =>
       writes

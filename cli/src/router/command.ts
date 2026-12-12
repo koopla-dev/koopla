@@ -110,6 +110,53 @@ export type SpawnDetached = (
   args: readonly string[],
 ) => Promise<number>;
 
+/** How a child started with Spawn is wired to koopla (ADR-0033 §2). */
+export interface SpawnOptions {
+  readonly cwd: string;
+  /**
+   * In its own process group on Unix, so Ctrl-C at the terminal reaches only
+   * koopla, which stops it in order. Windows has no groups: it is hidden.
+   */
+  readonly detached: boolean;
+  /**
+   * "stdin": stdin is a pipe koopla never writes to, which closeStdin ends,
+   * and stdout and stderr are ignored: the dev hub, which stops when its
+   * stdin ends. "inherit": the terminal's three, as an editor needs.
+   */
+  readonly stdio: "stdin" | "inherit";
+}
+
+/** A child koopla started and waits for, unlike SpawnDetached's. */
+export interface Child {
+  readonly pid: number;
+  /** Ends the child's stdin: --stop-with-stdin's graceful stop. */
+  closeStdin(): void;
+  /** Its exit code once it has exited; null when a signal ended it. */
+  readonly exited: Promise<number | null>;
+  /** Ends it at once (SIGKILL on Unix). */
+  kill(): void;
+}
+
+/**
+ * Starts a child with no shell, so a path with spaces needs no quoting.
+ * Resolves once it has started; rejects when it can't start.
+ */
+export type Spawn = (
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions,
+) => Promise<Child>;
+
+/**
+ * Waits ms milliseconds. The run's signal ends the wait early, unless
+ * ignoreSignal: a stop that must still wait after Ctrl-C, such as the dev
+ * hub's (ADR-0033 §2).
+ */
+export type Sleep = (
+  ms: number,
+  options?: { readonly ignoreSignal?: boolean },
+) => Promise<void>;
+
 /**
  * Sends a signal to a process: 0 only tests that it is alive. False when
  * there is no such process.
@@ -135,7 +182,7 @@ export interface Context<F extends FlagSpecs> {
   /** Aborted on Ctrl-C or SIGTERM. */
   readonly signal: AbortSignal;
   /** Waits ms milliseconds on the host's clock. Tests move a fake one. */
-  readonly sleep: (ms: number) => Promise<void>;
+  readonly sleep: Sleep;
   /** koopla's own version, as the header prints it. */
   readonly version: string;
   /** Runs a program, such as the package manager. */
@@ -152,6 +199,10 @@ export interface Context<F extends FlagSpecs> {
   readonly spawnDetached: SpawnDetached;
   /** Signals a process, or tests that it is alive. */
   readonly kill: Kill;
+  /** Starts a child koopla waits for: the dev hub, an editor (ADR-0033 §2). */
+  readonly spawn: Spawn;
+  /** koopla's own process id. */
+  readonly pid: number;
   /**
    * Reads stdin to its end, for a flag that takes a secret from a pipe, such
    * as pair's --bearer-stdin; undefined when stdin is a terminal.

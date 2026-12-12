@@ -43,7 +43,7 @@ import {
   removedDetail,
   resultDetail,
 } from "./copy.js";
-import { ruleAt } from "./invalid.js";
+import { ruleAt } from "../shared/rule-problems.js";
 import {
   asOperator as asOperatorOf,
   operatorFor,

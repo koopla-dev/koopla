@@ -18,7 +18,7 @@ import {
   type Candidate,
 } from "../../hub/index.js";
 import type { EnvPlan, Replaced } from "./env-file.js";
-import type { GitignorePlan } from "./gitignore.js";
+import type { GitignorePlan } from "../shared/pairing-gitignore.js";
 
 export const CODE_SAMPLE = "KPL-7Q4-M2X";
 

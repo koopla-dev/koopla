@@ -100,6 +100,8 @@ export async function run(
       uid: host.uid,
       spawnDetached: host.spawnDetached,
       kill: host.kill,
+      spawn: host.spawn,
+      pid: host.pid,
       readStdin: () => readPiped(host.stdin, host.signal),
       yes: globals.yes,
     });

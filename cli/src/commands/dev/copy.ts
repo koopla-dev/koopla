@@ -797,12 +797,18 @@ export const RULE_FOOTER = "esc back · t test · e edit in $EDITOR";
 /** "rules/invoice-to-budget.yaml didn't load" (§8.1). */
 export const didntLoad = (file: string): string => `${file} didn't load`;
 
-/** "line 12 · /map/amount: $.total isn't in shop.order.paid" (§8.1). */
+/**
+ * "line 12 · /map/amount: $.total isn't in shop.order.paid" (§8.1). A file
+ * the parser can't read has no pointer: "line 2 · bad indentation".
+ */
 export const fileProblem = (
   line: number,
   at: string,
   message: string,
-): Text[] => [`line ${String(line)}`, `${at}: ${message}`];
+): Text[] => [
+  `line ${String(line)}`,
+  at === "" ? message : `${at}: ${message}`,
+];
 
 /** The last line of a file's block (§8.1). */
 export const keptRules = (since: ClockTime | null): string =>
@@ -900,6 +906,12 @@ export const TEST = {
   unchecked: "The input wasn't checked: the rule fails the check.",
   failed: (problem: string): Said =>
     said("failed", "Couldn't run the test", problem),
+} as const;
+
+/** The title of a problem the dev hub answers an apply or a test with. */
+export const RULES_FAILED = {
+  apply: "The dev hub couldn't apply the rules",
+  test: "The dev hub couldn't test the rule",
 } as const;
 
 /** A test step: what it says, and its problems, one per line, red. */

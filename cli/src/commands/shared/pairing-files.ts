@@ -1,17 +1,10 @@
-// Checking and writing the files pair changes (ADR-0016 §5, §6, §7).
+// Checking and writing the files pairing changes (ADR-0016 §5, §6, §7), for
+// pair and koopla dev (ADR-0033 §4).
 import { constants } from "node:fs";
-import {
-  access,
-  chmod,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
-import type { Unwritable } from "./errors.js";
+import { access, readFile, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { targetOf, writeAtomic } from "../../write-atomic.js";
+import type { Unwritable } from "./pairing-errors.js";
 
 /** A file's text, or undefined when it doesn't exist. */
 export async function readOptional(
@@ -36,7 +29,7 @@ export async function unwritable(
   root: string,
   file: string,
 ): Promise<Unwritable | undefined> {
-  const path = await target(join(root, file));
+  const path = await targetOf(join(root, file));
   try {
     const found = await stat(path);
     if (found.isDirectory()) return "folder";
@@ -48,43 +41,7 @@ export async function unwritable(
   return (await can(dirname(path))) ? undefined : "folder-read-only";
 }
 
-/**
- * Writes a file atomically: a temp file in its folder, then a rename. An
- * existing file keeps its mode, a new one gets newMode. A symlink is
- * written through to its target.
- */
-export async function writeAtomic(
-  path: string,
-  text: string,
-  newMode: number,
-): Promise<void> {
-  const to = await target(path);
-  let mode = newMode;
-  try {
-    mode = (await stat(to)).mode & 0o777;
-  } catch (error) {
-    if (!isMissing(error)) throw error;
-  }
-  const temp = join(dirname(to), `.${basename(to)}.${String(Date.now())}.tmp`);
-  try {
-    await writeFile(temp, text, { encoding: "utf8", mode });
-    // The umask may have taken bits off.
-    await chmod(temp, mode);
-    await rename(temp, to);
-  } finally {
-    await rm(temp, { force: true });
-  }
-}
-
-/** Where a path really is: its symlink's target, or itself. */
-async function target(path: string): Promise<string> {
-  try {
-    return await realpath(path);
-  } catch (error) {
-    if (isMissing(error)) return path;
-    throw error;
-  }
-}
+export { writeAtomic };
 
 async function can(path: string): Promise<boolean> {
   try {

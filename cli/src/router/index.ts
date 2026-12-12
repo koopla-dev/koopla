@@ -2,6 +2,7 @@
 export { defineCommand, done, failed, groups, nameOf } from "./command.js";
 export type {
   ArgSpec,
+  Child,
   Command,
   CommandSpec,
   Context,
@@ -18,7 +19,10 @@ export type {
   Outcome,
   Platform,
   Result,
+  Sleep,
+  Spawn,
   SpawnDetached,
+  SpawnOptions,
 } from "./command.js";
 export {
   commandDocsUrl,

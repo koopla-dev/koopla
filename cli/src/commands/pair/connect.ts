@@ -1,6 +1,7 @@
 // The steps both forms of pair share (ADR-0016 §7, ADR-0025 §7): checking
-// --hub and --code, finding the hub, the code, the exchange's step and the
-// lines after it. index.ts pairs this app; mcp.ts an MCP server.
+// --hub and --code, finding the hub, the code and the lines after the
+// exchange, whose options are commands/shared/pairing.ts's. index.ts pairs
+// this app; mcp.ts an MCP server.
 import type { AppRules } from "@koopla/spec/types";
 import type { LocalDaemon } from "../../daemon/index.js";
 import { t, type FieldValue, type Text, type Ui } from "../../kit/index.js";
@@ -15,7 +16,6 @@ import {
   TokenRefusedError,
   type Candidate,
   type CommandLine,
-  type RequestOptions,
 } from "../../hub/index.js";
 import type { Context, FlagValues } from "../../router/index.js";
 import {
@@ -142,32 +142,6 @@ export function askCode(ui: Ui<keyof Flags>): Promise<string> {
     validate: (value) => (isPairingCode(value) ? undefined : codeReason()),
     normalize: normaliseCode,
   });
-}
-
-/**
- * The exchange's request options (ADR-0016 §3): 30 s, and what to say when
- * the hub doesn't answer. again: the koopla command line that runs it
- * again, such as ["pair"].
- */
-export function exchangeOptions(again: readonly string[]): RequestOptions {
-  const runAgain = { label: "run it again", command: t.koopla(...again) };
-  return {
-    timeout: TIMEOUTS.exchange,
-    unreachable: (reason) =>
-      reason === "timeout"
-        ? {
-            why: "The code may be spent.",
-            tries: [
-              runAgain,
-              {
-                label:
-                  "if the code is spent, get a new one in Settings › Pairing",
-              },
-            ],
-            details: { source: "exchange" },
-          }
-        : { tries: [runAgain], details: { source: "exchange" } },
-  };
 }
 
 /** The rules line under the published one (spec cli-pair §1, §3). */

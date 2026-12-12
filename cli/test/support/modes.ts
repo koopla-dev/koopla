@@ -49,6 +49,10 @@ export interface Invocation {
   readonly spawnDetached?: FakeOptions["spawnDetached"];
   /** A fresh kill for each mode, as fetch. */
   readonly kill?: () => NonNullable<FakeOptions["kill"]>;
+  /** A fresh spawn for each mode, as fetch: the children it starts (ADR-0033 §2). */
+  readonly spawn?: () => NonNullable<FakeOptions["spawn"]>;
+  /** koopla's own pid. */
+  readonly pid?: number;
   /** Runs before each mode's run, such as to set a machine up again. */
   readonly before?: () => void;
   /** What a snapshot shows of the output, such as a temporary path made fixed. */
@@ -95,6 +99,8 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
       ? {}
       : { spawnDetached: invocation.spawnDetached }),
     ...(invocation.kill === undefined ? {} : { kill: invocation.kill() }),
+    ...(invocation.spawn === undefined ? {} : { spawn: invocation.spawn() }),
+    ...(invocation.pid === undefined ? {} : { pid: invocation.pid }),
   };
   return fakeHost(options);
 }

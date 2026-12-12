@@ -59,7 +59,7 @@ cli/src/
 ├── devhub/                  new: start, find, join and stop the dev hub; the pointer file (§2, §3)
 ├── hub/                     + stream.ts: the live stream as typed messages; the reads §5 and §10 need
 ├── env-file.ts              + the dev block: write, put back, recover (§4)
-├── commands/shared/         + pairing.ts (pair's steps, moved), rule-problems.ts (rules' words, moved)
+├── commands/shared/         + pairing.ts (pair's steps, moved; their errors, files and .gitignore check in pairing-*.ts), rule-problems.ts (rules' words, moved)
 └── commands/dev/
     ├── index.ts             the defineCommand: flags, which view, start and stop
     ├── copy.ts              every string in the spec
@@ -89,9 +89,9 @@ koopla-hub --home <session dir> --listen 127.0.0.1:<port> --name "koopla dev" --
 - **Ready** means `hub.json` names the child's pid, and the probe of its `url` answers as a hub, within 15 seconds. The CLI then reads `operator-token`. Every request the session makes uses it.
 - **`--stop-with-stdin`** is the only new hub flag: when stdin reaches end of file, the hub stops as it does on SIGTERM. The CLI keeps the child's stdin open as a pipe and never writes to it. A CLI that crashes or is killed closes the pipe, so no hub outlives its `koopla dev`, on any OS. It is also the graceful stop on Windows, which has no SIGTERM.
 - **Its own process group.** The child is spawned detached on Unix, and hidden on Windows, with stdout and stderr ignored (its log is `hub.log`). Ctrl-C at the terminal then reaches only the CLI, which stops the hub in order.
-- **Stopping:** close stdin, wait up to 15 seconds (the hub drains for 10, ADR-0013 §7), then kill. Then delete the session dir.
+- **Stopping:** close stdin, wait up to 15 seconds (the hub drains for 10, ADR-0013 §7), then kill. Then delete the session dir. The wait runs after Ctrl-C too, so it uses `sleep(ms, { ignoreSignal: true })`: the Host's sleep otherwise ends at once once the signal has aborted.
 - **The why of a failure** (spec §2) is the hub's last `level=ERROR` line in `hub.log`, its `msg` and `error`, or the exit code when there is none.
-- **The Host** gains `spawn(command, args, { cwd, detached })`, returning `{ pid, closeStdin(), exited: Promise<number | null>, kill() }`, beside ADR-0032's `spawnDetached` and `kill`. The fake host scripts a child.
+- **The Host** gains `spawn(command, args, { cwd, detached, stdio })`, resolving once the child has started to `{ pid, closeStdin(), exited: Promise<number | null>, kill() }`, beside ADR-0032's `spawnDetached` and `kill`. `stdio` is `"stdin"` for the hub (a pipe never written to, stdout and stderr ignored) or `"inherit"` for the editor (§8). It also gains `pid`, the CLI's own, which the pointer (§3) and the `.env.local` block (§4) name. The fake host scripts a child (`FakeChild`), and `test/support/dev-hub.ts` a machine whose hubs write `hub.json` and stop when their stdin closes.
 
 **Never the daemon.** `koopla dev` doesn't use a daemon on 7400, or any other running hub that isn't a dev hub. A rule file saved in `koopla dev` replaces the rule set (§7), and the daemon keeps its rules and tokens. Mixing the two would change a hub the user relies on. A daemon only makes 7400 taken, and the spec's "7400 is in use" line covers it.
 

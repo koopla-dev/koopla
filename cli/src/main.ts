@@ -9,7 +9,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import { run } from "./cli.js";
 import type { Host } from "./host.js";
 import { ExitCode, type OutputStream } from "./kit/index.js";
-import type { Exec, Kill, SpawnDetached } from "./router/index.js";
+import type {
+  Child,
+  Exec,
+  Kill,
+  Spawn,
+  SpawnDetached,
+} from "./router/index.js";
 
 function packageVersion(): string {
   const raw = readFileSync(new URL("../package.json", import.meta.url), "utf8");
@@ -91,6 +97,44 @@ const spawnDetached: SpawnDetached = (command, args) =>
     });
   });
 
+/**
+ * Starts a child koopla waits for (ADR-0033 §2), with no shell. The dev
+ * hub's stdin is a pipe that is never written to: when koopla ends, however
+ * it ends, the pipe closes and --stop-with-stdin stops the hub. An error
+ * writing to it after the child has gone is expected, and ignored.
+ */
+const spawnChild: Spawn = (command, args, { cwd, detached, stdio }) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd,
+      // Windows has no process groups: there, detached opens a console.
+      detached: detached && process.platform !== "win32",
+      windowsHide: detached,
+      stdio: stdio === "stdin" ? ["pipe", "ignore", "ignore"] : "inherit",
+      shell: false,
+    });
+    child.stdin?.on("error", () => undefined);
+    const exited = new Promise<number | null>((done) => {
+      child.once("exit", (code) => {
+        done(code);
+      });
+    });
+    child.once("error", reject);
+    child.once("spawn", () => {
+      const started: Child = {
+        pid: child.pid ?? 0,
+        closeStdin: () => {
+          child.stdin?.end();
+        },
+        exited,
+        kill: () => {
+          child.kill("SIGKILL");
+        },
+      };
+      resolve(started);
+    });
+  });
+
 /** process.kill: a process that exists but isn't ours is alive too. */
 const kill: Kill = (pid, signal) => {
   try {
@@ -117,8 +161,12 @@ const host: Host = {
   cwd: process.cwd(),
   now: () => Date.now(),
   // A signal ends the wait early: the step around it reports the cancel.
-  sleep: (ms) =>
-    delay(ms, undefined, { signal: controller.signal }).catch(() => undefined),
+  sleep: (ms, options) =>
+    options?.ignoreSignal === true
+      ? delay(ms)
+      : delay(ms, undefined, { signal: controller.signal }).catch(
+          () => undefined,
+        ),
   signal: controller.signal,
   exec,
   fetch: (url, init) => fetch(url, init),
@@ -128,6 +176,8 @@ const host: Host = {
   uid: process.getuid?.(),
   spawnDetached,
   kill,
+  spawn: spawnChild,
+  pid: process.pid,
 };
 
 process.exitCode = await run(process.argv.slice(2), packageVersion(), host);

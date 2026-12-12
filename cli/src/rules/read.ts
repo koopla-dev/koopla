@@ -72,6 +72,26 @@ export interface Folder {
 
 /** Reads every rule file under the folder, sorted by path. */
 export async function readRules(folder: Folder): Promise<RulesRead> {
+  const { files, unreadable, problems } = await readEach(folder);
+  if (unreadable.length > 0) return { kind: "unreadable", files: unreadable };
+  if (problems.length > 0) return { kind: "invalid", problems };
+  return { kind: "read", files };
+}
+
+/**
+ * Every rule file under the folder, each in one of three lists: read and
+ * checked, unreadable, or with the checker's problems. readRules keeps only
+ * what stops a set; koopla dev shows the files that did read beside the
+ * ones that didn't (ADR-0033 §7).
+ */
+export interface EachRead {
+  readonly files: readonly RuleFile[];
+  readonly unreadable: readonly Unreadable[];
+  readonly problems: readonly FileProblem[];
+}
+
+/** Reads every rule file under the folder, sorted by path, keeping each. */
+export async function readEach(folder: Folder): Promise<EachRead> {
   const yaml = await import("yaml");
   const paths = await ruleFiles(folder.path);
   const files: RuleFile[] = [];
@@ -101,9 +121,7 @@ export async function readRules(folder: Folder): Promise<RulesRead> {
       locate: parsed.locate,
     });
   }
-  if (unreadable.length > 0) return { kind: "unreadable", files: unreadable };
-  if (problems.length > 0) return { kind: "invalid", problems };
-  return { kind: "read", files };
+  return { files, unreadable, problems };
 }
 
 type Yaml = typeof import("yaml");
