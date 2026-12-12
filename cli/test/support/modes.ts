@@ -197,7 +197,12 @@ export async function snapshot(
 ): Promise<void> {
   for (const mode of modes) {
     const captured = await capture(argv, mode, invocation);
-    const text = render(mode, captured, invocation.columns, invocation.jsonStderr);
+    const text = render(
+      mode,
+      captured,
+      invocation.columns,
+      invocation.jsonStderr,
+    );
     await expect(invocation.shown?.(text) ?? text).toMatchFileSnapshot(
       `../__snapshots__/${name}.${mode}.txt`,
     );
