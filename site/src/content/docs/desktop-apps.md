@@ -5,6 +5,8 @@ description: Connect a desktop app, such as an Electron app, that dials out to i
 
 A desktop app has no address the hub can call. It opens a WebSocket to its hub instead and takes its calls on that connection. It uses `@koopla/sdk` as a web app does ([Web apps](/docs/web-apps/)): this page covers only what differs. The examples come from the notifier, an Electron app in the repo's `examples/` folder that shows a desktop notification for each order paid in the shop.
 
+Desktop apps need the hub and `@koopla/sdk` 0.2 or later.
+
 ## Set the transport
 
 In `koopla.json`, set the transport to `websocket`, with no URL:

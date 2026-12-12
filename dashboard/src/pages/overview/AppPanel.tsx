@@ -274,7 +274,7 @@ function OneThing({
           </Title>
           <Text>
             Last seen {hoursMinutes(Date.parse(app.presence.lastSeenAt))}. Calls
-            to it wait in the retry queue.
+            to it wait at the hub until it's back.
           </Text>
         </Box>
       );

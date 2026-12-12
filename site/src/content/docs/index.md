@@ -34,12 +34,11 @@ MCP servers can join as apps too: their tools become actions that rules call ([M
 ## What 0.1 covers
 
 - Web apps, called over HTTPS with JSON-RPC 2.0, through the JavaScript SDK
-- Desktop apps, such as Electron apps, which open a WebSocket to the hub and take their calls on it, through the same SDK
 - MCP servers, over streamable HTTP or stdio
 - Contract checks on every publish, `koopla test` in CI, and rules paused automatically when a change breaks them
 - Retries, an offline queue, replay of failed calls, and a tamper-evident audit log
 
-A local daemon and a Python SDK come later.
+Desktop apps over WebSocket come in 0.2 ([Desktop apps](/docs/desktop-apps/)). A local daemon and a Python SDK come later.
 
 ## Licences
 
