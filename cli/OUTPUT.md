@@ -26,6 +26,18 @@ These glyphs come from the other boards. They are allowed only in the role shown
 - Inside an active multi-select prompt only: `◉` selected (green) and `◯` not selected (bright black, whole row). Under a list that scrolls, `↑ 3 more · ↓ 43 more` in bright black says what's hidden (plain: `3 more above, 43 more below`).
 - Separators: `·` between details (plain: `, `). The spinner frames are in §6.
 
+These are allowed in `koopla dev` only, its full screen and its log ([`cli-dev.md`](../design/specs/cli-dev.md) §12.1):
+
+| Glyph             | Meaning                                        | Colour       | Plain word |
+| ----------------- | ---------------------------------------------- | ------------ | ---------- |
+| `◌`               | waiting: sending, or queued for an offline app | bright black | `wait`     |
+| `❚`               | paused                                         | bright black | `pause`    |
+| `–`               | nothing happened: no rule, not checked         | bright black | `none`     |
+| `▁▂▃▄▅▆▇█`        | sparkline, scaled to its own maximum           | as its row   | hidden     |
+| `╭╮╰╯─│ ┏┓┗┛━┃ │` | pane frames and the status bar's separators    | as §2's note | `+ - \|`   |
+
+`┃` in a frame is a frame, not the Next mark: the full screen never shows a Next block. Without UTF-8 the focused pane's frame is `+`, `|` and `=` for its top and bottom.
+
 Nothing else. A new glyph goes into this table and the ADR first.
 
 ## 2. Colour: 16 ANSI colours, mapped to `design/tokens.json`
@@ -43,7 +55,8 @@ Nothing else. A new glyph goes into this table and the ADR first.
 Decisions:
 
 - **"Bold white" is printed as bold in the default foreground, never SGR 37.** White on a light terminal theme is invisible. On dark themes, bold default looks the same as the artboard.
-- Only the five colours above plus bold. No backgrounds, no 256-colour or truecolor (even where the terminal supports it), no italics or underline. The user's theme decides the real hues, so the CLI stays readable on every theme. Font weight 500 on the boards (symbols, coloured words) is normal weight. Weight 600 is bold.
+- Only the five colours above plus bold. No backgrounds (one exception below), no 256-colour or truecolor (even where the terminal supports it), no italics or underline. The user's theme decides the real hues, so the CLI stays readable on every theme. Font weight 500 on the boards (symbols, coloured words) is normal weight. Weight 600 is bold.
+- **The exception: `koopla dev`'s full screen** ([`cli-dev.md`](../design/specs/cli-dev.md) §12) has a status bar and a selected row in black on a green background (SGR 30 and 42), the bar's `koopla dev` segment in green on black (32 and 40), and key caps in reverse video (7). Only ANSI green and black, so the user's theme still decides the hue. With `NO_COLOR` or `--no-color` the bar is reverse video and bold, the selection reverse video, the segment bold, and frames keep their weight without colour. Nothing else uses a background.
 - Every styled span closes with its own reset before the next span and before every newline. Colour never carries across lines, so `grep` and `less -R` stay clean.
 - Meaning never relies on colour alone: every coloured line starts with a symbol (pretty) or a word (plain).
 - Per ADR-0002 §4 the CLI hardcodes the ANSI names and does not import `@koopla/design`. A snapshot test asserts the role → ANSI table above, so a change to the tokens' roles shows up in review.
@@ -310,6 +323,7 @@ Each block below needs a pretty, plain and JSON snapshot, and each pretty one a 
    ```
    Groups are Start, Rules, Contracts and Hub, in that order. The group title is bold, the command name default fg at indent 4 in a 17-wide column, and the description bright black. **Only commands that exist are listed.** In P1 that is init, pair and rules apply, and empty groups are hidden. Per-command help (no artboard yet) uses the same parts: a header `koopla pair · Connect this app to a hub`, a bold `Usage` line, an aligned `Options` section, then `Docs koopla.dev/docs/cli/pair`.
 10. **Global flags**, on every command: `--json`, `--yes`, `--no-color`, `--help`/`-h`, `--version`/`-v`. `--format` is not global: only a command that declares formats has it (§4.1).
+11. **Log line** (`ui.logLine`), for a command that streams, on stdout: `koopla dev`'s log ([`cli-dev.md`](../design/specs/cli-dev.md) §13). Plain is `{word}{HH:MM:SS.mmm}  {subject}  {detail}  {event id}`, fields 2 spaces apart, detail parts joined by `, `, then each problem as `      problem: {at}: {message}`. Pretty is the symbol, the time as `HH:MM:SS` in bright black, the subject in default fg and the detail parts joined by `·`, bright black except after `✕`, `↻` and `!`, with no id; problems are `·` items at indent 4, and details drop from the end with `…` (§8). Start and stop lines have no time. In `--json` it prints nothing: the command writes **records** instead (`ui.record`), one JSON object per line on stdout, nothing on stderr, the last one ending the run ([ADR-0033 §11](../docs/adr/0033-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md#11-the-log-and-json-lines)).
 
 ## 10. Snapshot matrix (for the Engineer, tests first)
 

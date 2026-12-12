@@ -1,0 +1,26 @@
+--- stdout
+ok    Started a hub on localhost:7400  throwaway, nothing is kept after you quit
+ok    Paired shop with localhost:7400  3 actions, 2 events, token in .env.local
+ok    Loaded 14 rules from rules/  watching for changes
+live  14:28:01.002  budget connected  v3.1.0, desktop
+ok    14:28:03.255  shop.order.paid -> invoicer.create_invoice  delivered in 41 ms  evt_01KC2D4F6H8J0K2M4N6P8Q0R2S
+retry 14:28:04.002  notes.entry.saved -> crm.upsert_contact  unreachable, retry 2 of 5 at 14:28:34  evt_01KC2D5A7B9C1D3E5F7G9H1J3K
+fail  14:28:05.120  invoicer.invoice.created -> budget.add_row  output breaks contract v3.1.0, gave up after 5 of 5  evt_01KC2D6C8D0E2F4G6H8J0K2M4N
+      problem: /amount: must be a number
+none  14:28:06.300  stock.level.low  no rule listens for it  evt_01KC2D7E9F1G3H5J7K9M1N3P5Q
+fail  14:28:07.010  shop.order.paid  breaks shop's contract v2.4.1, not routed  evt_01KC2D8G0H2J4K6M8N0P2Q4R6S
+      problem: /total: must be a number
+ok    14:28:09.400  shop.order.paid -> invoicer.create_invoice  delivered in 38 ms, attempt 3 of 5, replayed  evt_01KC2D4F6H8J0K2M4N6P8Q0R2S
+off   14:29:00.000  budget went offline  its calls wait until it's back
+live  14:29:40.500  budget is back online  3 held calls going out
+fail  14:29:41.000  budget v3.1.0 breaks 2 rules  paused invoice-to-budget
+      problem: add_row.output.amount: number -> string
+      problem: add_row.output.currency: removed
+ok    14:30:00.310  Applied rules/invoice-to-budget.yaml  1 rule changed
+fail  14:30:05.020  rules/invoice-to-budget.yaml didn't load  line 12
+      problem: /map/amount: $.total isn't in shop.order.paid
+ok    Stopped the hub on localhost:7400  1204 events in 12m 4s, 41 failed
+--- stderr
+(nothing)
+
+[exit 0]

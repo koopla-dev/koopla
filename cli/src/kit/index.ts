@@ -67,3 +67,24 @@ export { envelope, errorJson, failureJson } from "./envelope.js";
 export type { CheckFailure } from "./envelope.js";
 export { runnerOf } from "./runner.js";
 export { readPiped } from "./stdin.js";
+export { clockText, clockTime } from "./log.js";
+export type { ClockTime, LogLine, LogProblem } from "./log.js";
+export { sparkline } from "./symbols.js";
+// The full screen (ADR-0033 §6): knows nothing about Koopla.
+export { Grid, measure, PLAIN } from "./screen/grid.js";
+export type {
+  Cell,
+  CellStyle,
+  Ground,
+  GridOptions,
+  Rect,
+  WriteOptions,
+} from "./screen/grid.js";
+export { drawFrame, innerOf, linesOf } from "./screen/frame.js";
+export type { FrameOptions } from "./screen/frame.js";
+export type { FrameLines } from "./symbols.js";
+export { paintScreen, attributesOf } from "./screen/paint.js";
+export type { Attributes, PaintOptions } from "./screen/paint.js";
+export { KeyDecoder, ESCAPE_WAIT_MS } from "./screen/keys.js";
+export type { Key, KeyName } from "./screen/keys.js";
+export { FrameClock, FRAME_MS } from "./screen/clock.js";
