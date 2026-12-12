@@ -1,0 +1,37 @@
+# koopla, the Python SDK (ADR-0033). MIT, as every SDK is (LICENSING.md).
+
+[project]
+name = "koopla"
+version = "0.0.0"
+description = "Join a Koopla hub from a Python app: publish its manifest, serve its actions and publish its events."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["koopla-spec", "pydantic>=2.9,<3", "httpx>=0.27,<1", "websockets>=14"]
+classifiers = [
+  # PyPI refuses this classifier, so nothing is published by accident until
+  # the release pipeline turns publishing on (BORG-473, BORG-419).
+  "Private :: Do Not Upload",
+  "Framework :: FastAPI",
+  "Framework :: Flask",
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://koopla.dev"
+Documentation = "https://koopla.dev/docs"
+Repository = "https://github.com/koopla-dev/koopla"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/koopla"]
+
+[dependency-groups]
+# The integrations import their frameworks only when an app imports them, so
+# the frameworks are the tests' (ADR-0033 §6).
+dev = ["fastapi==0.168.0", "flask==3.1.3", "uvicorn==0.56.0"]

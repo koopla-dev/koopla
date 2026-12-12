@@ -16,11 +16,11 @@ CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 # The Python workspace (ADR-0033 §11). uv installs the Python that
 # .python-version pins. make test runs each member's tests but the conformance
 # ones, which make conformance runs.
-PY_SRC := spec/python
-PY_TESTS := spec/python/tests
-PY_CONFORMANCE := spec/python/tests/test_conformance.py
+PY_SRC := spec/python sdk-py
+PY_TESTS := spec/python/tests sdk-py/tests
+PY_CONFORMANCE := spec/python/tests/test_conformance.py sdk-py/tests/conformance
 # The distributions make build-py builds into build/python/ and smoke-tests.
-PY_DISTS := koopla-spec
+PY_DISTS := koopla-spec koopla
 # How Python tools run. CI's Python 3.11 job syncs its own environment first.
 UV_RUN := uv run --frozen
 

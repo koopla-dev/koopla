@@ -7,11 +7,12 @@ required-version = "==0.10.12"
 package = false
 
 [tool.uv.workspace]
-members = ["spec"]
+members = ["spec", "sdk-py"]
 
 # The spec's files come with koopla-spec only in a built wheel (ADR-0033 §10).
 [tool.uv.sources]
 koopla-spec = { workspace = true, editable = false }
+koopla = { workspace = true }
 
 [dependency-groups]
 # Dev tools are pinned exactly; the packages' own dependencies are ranges.
@@ -23,13 +24,15 @@ dev = [
   "anyio==4.16.0",
   "types-jsonschema==4.26.0.20261006",
   "koopla-spec",
+  "koopla",
 ]
 
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-# Prettier formats Markdown, code blocks included.
-extend-exclude = ["build", "*.md"]
+# Prettier formats Markdown, code blocks included. The quickstart's sample is
+# the Docs artboard's code as it is.
+extend-exclude = ["build", "*.md", "sdk-py/tests/quickstart/shop/app.py"]
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -43,7 +46,7 @@ ignore = [
   "D213",
   # Docstrings are for the public API. Private modules and tests explain themselves in comments.
   "D1",
-  # A TODO names its issue, which scripts/check-todos.sh enforces for every file.
+  # Every marker names its issue, which scripts/check-todos.sh enforces for every file.
   "TD",
   "FIX",
   # Each package's LICENSE covers its files; LICENSING.md says which applies where.
@@ -54,15 +57,36 @@ ignore = [
 # Tests assert, use magic values and reach into private modules on purpose.
 # Tests also use characters that look alike, and made-up keys.
 "scripts/*.py" = ["INP001"]
-"**/tests/**" = ["S101", "PLR2004", "SLF001", "INP001", "ANN401", "FBT", "RUF001", "S105", "S106"]
+# A handler's parameters declare its input, so tests' handlers often ignore them.
+"**/tests/**" = ["S101", "PLR2004", "SLF001", "INP001", "ANN401", "FBT", "RUF001", "S105", "S106", "ARG001"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+# Typed errors take a short discriminator before their message, such as
+# ConfigError("token", msg). Messages are longer than this.
+[tool.ruff.lint.flake8-errmsg]
+max-string-length = 20
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
 [tool.mypy]
+# Each member's source and tests, so modules get the names they import by.
+mypy_path = ["spec/python", "sdk-py/src", "sdk-py/tests"]
+explicit_package_bases = true
 strict = true
+plugins = ["pydantic.mypy"]
 python_version = "3.11"
 warn_unreachable = true
+
+# The Docs artboard's Python sample, as it is: its handler has no hints.
+[[tool.mypy.overrides]]
+module = ["quickstart.shop.app"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
 
 # jsonschema-specifications ships the meta-schemas as data and no types.
 [[tool.mypy.overrides]]
@@ -72,12 +96,14 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib"]
+# The SDK's tests import their fake hub as support.hub.
+pythonpath = ["sdk-py/tests"]
 filterwarnings = ["error"]
 xfail_strict = true
 
 # import-linter, the depguard of Python (ADR-0033 §11).
 [tool.importlinter]
-root_packages = ["koopla_spec"]
+root_packages = ["koopla_spec", "koopla"]
 include_external_packages = true
 exclude_type_checking_imports = true
 
@@ -121,3 +147,117 @@ source_modules = [
   "koopla_spec.validate",
 ]
 forbidden_modules = ["koopla_spec.conformance"]
+
+# The SDK (ADR-0033 §11). Each library has one module that imports it; the
+# others may reach it through that module only.
+[[tool.importlinter.contracts]]
+name = "Only koopla._hub imports httpx"
+type = "forbidden"
+source_modules = [
+  "koopla._app",
+  "koopla._call",
+  "koopla._config",
+  "koopla._errors",
+  "koopla._manifest",
+  "koopla._replay",
+  "koopla._runtime",
+  "koopla._serve",
+  "koopla._socket",
+  "koopla._types",
+  "koopla.fastapi",
+  "koopla.flask",
+]
+forbidden_modules = ["httpx"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only koopla._socket imports websockets"
+type = "forbidden"
+source_modules = [
+  "koopla._app",
+  "koopla._call",
+  "koopla._config",
+  "koopla._errors",
+  "koopla._hub",
+  "koopla._manifest",
+  "koopla._replay",
+  "koopla._runtime",
+  "koopla._serve",
+  "koopla._types",
+  "koopla.fastapi",
+  "koopla.flask",
+]
+forbidden_modules = ["websockets"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only koopla.fastapi imports FastAPI and Starlette"
+type = "forbidden"
+source_modules = [
+  "koopla._app",
+  "koopla._call",
+  "koopla._config",
+  "koopla._errors",
+  "koopla._hub",
+  "koopla._manifest",
+  "koopla._replay",
+  "koopla._runtime",
+  "koopla._serve",
+  "koopla._socket",
+  "koopla._types",
+  "koopla.flask",
+]
+forbidden_modules = ["fastapi", "starlette"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only koopla.flask imports Flask and Werkzeug"
+type = "forbidden"
+source_modules = [
+  "koopla._app",
+  "koopla._call",
+  "koopla._config",
+  "koopla._errors",
+  "koopla._hub",
+  "koopla._manifest",
+  "koopla._replay",
+  "koopla._runtime",
+  "koopla._serve",
+  "koopla._socket",
+  "koopla._types",
+  "koopla.fastapi",
+]
+forbidden_modules = ["flask", "werkzeug"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The integrations import only the public koopla and _serve's body limit"
+type = "forbidden"
+source_modules = ["koopla.fastapi", "koopla.flask"]
+forbidden_modules = [
+  "koopla._app",
+  "koopla._call",
+  "koopla._config",
+  "koopla._errors",
+  "koopla._hub",
+  "koopla._manifest",
+  "koopla._replay",
+  "koopla._runtime",
+  "koopla._socket",
+  "koopla._types",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The SDK's modules are layered as ADR-0033 §11's tree reads"
+type = "layers"
+containers = ["koopla"]
+layers = [
+  "fastapi | flask",
+  "_app",
+  "_serve | _socket | _hub | _manifest | _runtime",
+  "_call",
+  "_types | _replay",
+  "_config",
+  "_errors",
+]
