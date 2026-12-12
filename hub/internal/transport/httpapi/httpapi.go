@@ -9,7 +9,9 @@
 // Events feed, whose rows also stream as activity messages (ADR-0015),
 // preview rules, keep drafts of them and read one rule's revisions
 // (ADR-0026), read, verify and export the audit log and set its webhook
-// (ADR-0019), and pair MCP servers and sync MCP apps' tools (ADR-0025 §8).
+// (ADR-0019), pair MCP servers and sync MCP apps' tools (ADR-0025 §8), and
+// admit websocket apps' sessions, which transport/websocket then runs
+// (ADR-0031 §6).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -64,6 +66,10 @@ type Config struct {
 	Replays   *core.Replays
 	// MCP pairs MCP servers and syncs MCP apps (ADR-0025 §8).
 	MCP *core.MCP
+	// Sessions admits websocket apps' sessions, and Sockets runs them
+	// (ADR-0031 §6). With no Sockets, the socket route answers not_found.
+	Sessions *core.Sessions
+	Sockets  Sockets
 	// Now is the hub's clock, which names the audit export's file. Nil
 	// means time.Now.
 	Now func() time.Time
@@ -94,6 +100,8 @@ type api struct {
 	audit         *core.Audit
 	replays       *core.Replays
 	mcp           *core.MCP
+	sessions      *core.Sessions
+	sockets       Sockets
 	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
@@ -123,6 +131,8 @@ func New(cfg Config) http.Handler {
 		audit:     cfg.Audit,
 		replays:   cfg.Replays,
 		mcp:       cfg.MCP,
+		sessions:  cfg.Sessions,
+		sockets:   cfg.Sockets,
 		now:       cfg.Now,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
@@ -148,6 +158,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /api/v1/manifests/check", a.authenticated(a.checkManifest))
 	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
 	mux.Handle("POST /api/v1/apps/{app}/events", a.authenticated(a.publishEvent))
+	mux.Handle("GET /api/v1/apps/{app}/socket", a.authenticated(a.socket))
 	mux.Handle("GET /api/v1/rules", a.authenticated(a.activeRules))
 	mux.Handle("GET /api/v1/rules/revisions", a.authenticated(a.ruleRevisions))
 	mux.Handle("GET /api/v1/rules/revisions/{revision}", a.authenticated(a.ruleRevision))

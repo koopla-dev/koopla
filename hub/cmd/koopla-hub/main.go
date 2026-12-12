@@ -41,6 +41,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 	"github.com/koopla-dev/koopla/hub/internal/transport/mcp"
 	"github.com/koopla-dev/koopla/hub/internal/transport/webhook"
+	"github.com/koopla-dev/koopla/hub/internal/transport/websocket"
 )
 
 // version is set at release time with -ldflags "-X main.version=...".
@@ -160,7 +161,8 @@ func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 // client, so --allow-http-apps covers each the same way (ADR-0019 §8,
 // ADR-0025 §2): its callers by transport kind, JSON-RPC over HTTPS for
 // "http" apps (ADR-0009 §4) and MCP for "mcp" apps, the MCP adapter that
-// also lists MCP servers' tools, and the audit webhook's sender. The
+// also lists MCP servers' tools, and the audit webhook's sender. serve adds
+// the WebSocket caller for "websocket" apps, which dial in. The
 // JSON-RPC caller and the webhook sign with the hub's call key.
 type outbound struct {
 	callers map[domain.TransportKind]core.Caller
@@ -261,8 +263,24 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		err = errors.Join(err, reach.mcp.Close())
 	}()
 
+	// Websocket apps' sessions (ADR-0031 §6). No session survives a
+	// restart, so the stored ones are forgotten before the hub serves. A
+	// session that opens wakes the dispatcher, which is built below and
+	// assigned before the hub serves. The sessions stay open while the
+	// dispatcher drains, so calls in flight on them are answered; then they
+	// close with 1001, and each app's close commits before the store closes
+	// (ADR-0031 §3). http.Server.Shutdown doesn't track them.
+	var dispatcher *core.Dispatcher
+	sessions := core.NewSessions(store, feed, core.Hooks{Wake: func() { dispatcher.Notify() }}, now)
+	if err := sessions.Reset(ctx); err != nil {
+		return err
+	}
+	sockets := websocket.New(websocket.Options{Sessions: sessions, Now: now, Log: log})
+	defer func() { err = errors.Join(err, sockets.Close()) }()
+	reach.callers[domain.TransportWebSocket] = sockets
+
 	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log)
-	dispatcher := core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
+	dispatcher = core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
 	dispatching.Go(func() { dispatcher.Run(dispatchCtx, shutdownTimeout) })
@@ -318,6 +336,8 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 		Audit:     core.NewAudit(store, feed, now, rand.Reader),
 		Replays:   core.NewReplays(store, now, rand.Reader, feed, dispatcher.Notify, activity.Changed),
 		MCP:       mcpApps,
+		Sessions:  sessions,
+		Sockets:   sockets,
 		Feed:      feed,
 		Monitor:   monitor,
 		Name:      cfg.name,

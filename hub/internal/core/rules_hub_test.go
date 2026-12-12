@@ -40,7 +40,14 @@ type ruleHub struct {
 
 func newRuleHub(t *testing.T) *ruleHub {
 	t.Helper()
-	h := &ruleHub{callsHub: newCallsHub(t), feed: core.NewFeed()}
+	return newRuleHubFor(t, domain.TransportHTTP)
+}
+
+// newRuleHubFor is newRuleHub, with the fake caller registered for each of
+// kinds.
+func newRuleHubFor(t *testing.T, kinds ...domain.TransportKind) *ruleHub {
+	t.Helper()
+	h := &ruleHub{callsHub: newCallsHubFor(t, kinds...), feed: core.NewFeed()}
 	t.Cleanup(h.feed.Close)
 	h.activity = core.NewActivity(h.store, h.feed, h.logger())
 	h.dispatcher = core.NewDispatcher(h.store, h.calls, h.clock.Now, zeros{}, h.logger(), 2, h.activity.Changed)

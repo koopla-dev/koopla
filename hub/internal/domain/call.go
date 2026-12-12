@@ -284,3 +284,10 @@ var ErrURLNotAllowed = errors.New("the hub does not call this URL")
 // a stdio MCP server the hub's MCP config doesn't declare. Nothing was sent,
 // and core records the attempt as refused with not_serving.
 var ErrNotServing = errors.New("the app may not receive calls")
+
+// ErrSessionClosed is returned, wrapped, by the WebSocket Caller when the
+// session a call was written on closed before its answer. The app may have
+// run it, so core records the attempt as interrupted, and doesn't mark the
+// app unreached: the session's close already holds its calls
+// (ADR-0031 §4).
+var ErrSessionClosed = errors.New("the app's session closed after the call was sent")
