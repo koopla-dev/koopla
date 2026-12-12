@@ -297,6 +297,9 @@ type env struct {
 	// servers are the MCP servers behind the API's MCP, which declares
 	// mailer-local as a stdio server.
 	servers *fakeServers
+	// auth is the authorization servers behind the API's sign-ins, which
+	// find none until a test sets one.
+	auth *fakeAuth
 	// logs holds everything the hub logged.
 	logs *logBuffer
 	// sockets records the sessions the API hands over (ADR-0031 §6).
@@ -340,7 +343,13 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	rulesStore := &hookStore{Store: store}
 	activity := core.NewActivity(store, feed, log)
 	servers := newFakeServers("mailer-local")
+	auth := &fakeAuth{}
 	sockets := &fakeSockets{}
+	mcpApps := core.NewMCP(access, servers)
+	redirect, err := domain.ParsePublicURL(testPublicURL)
+	if err != nil {
+		t.Fatal(err)
+	}
 	handler := httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, c.Now, streamRandom(1), core.Hooks{}),
 		Access:    access,
@@ -352,7 +361,8 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		EventLog:  core.NewEventLog(store, c.Now),
 		Audit:     core.NewAudit(store, feed, c.Now, streamRandom(3)),
 		Replays:   core.NewReplays(store, c.Now, streamRandom(4), feed, func() {}, activity.Changed),
-		MCP:       core.NewMCP(access, servers),
+		MCP:       mcpApps,
+		Consents:  core.NewConsents(mcpApps, auth, redirect, "hub.local"),
 		Sessions:  core.NewSessions(store, feed, core.Hooks{}, c.Now),
 		Sockets:   sockets,
 		Now:       c.Now,
@@ -365,7 +375,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	})
 	return &env{
 		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor, activity: activity,
-		rulesStore: rulesStore, store: store, path: path, servers: servers, sockets: sockets, logs: logs,
+		rulesStore: rulesStore, store: store, path: path, servers: servers, auth: auth, sockets: sockets, logs: logs,
 	}
 }
 
