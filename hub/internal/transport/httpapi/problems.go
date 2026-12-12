@@ -29,6 +29,8 @@ type problem struct {
 	Revision *int          `json:"revision,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
 	Rule     string        `json:"rule,omitempty"`
+	// Reason says why mcp_unreachable.
+	Reason string `json:"reason,omitempty"`
 	// Digest is the active rule's digest for draft_stale: a JSON string,
 	// or null when there is none.
 	Digest json.RawMessage `json:"digest,omitempty"`
@@ -115,7 +117,8 @@ func problemFor(err error) (p problem, known bool) {
 		return problemManifestInvalid(invalid), true
 	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
 		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
-		errors.Is(err, domain.ErrReplayNotJSON), errors.Is(err, domain.ErrPairingRequestNotJSON):
+		errors.Is(err, domain.ErrReplayNotJSON), errors.Is(err, domain.ErrPairingRequestNotJSON),
+		errors.Is(err, domain.ErrServerCredentialRequestNotJSON):
 		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",

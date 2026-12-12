@@ -187,6 +187,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))
 	mux.Handle("POST /api/v1/tokens", a.authenticated(a.createToken))
 	mux.Handle("DELETE /api/v1/tokens/{id}", a.authenticated(a.revokeToken))
+	mux.Handle("PUT /api/v1/tokens/{id}/server-credential", a.authenticated(a.setServerCredential))
 	mux.Handle("POST /api/v1/session", a.authenticated(a.signIn))
 	mux.Handle("DELETE /api/v1/session", a.authenticated(a.signOut))
 	mux.Handle("/api/", a.authenticated(a.notFound))
@@ -465,7 +466,7 @@ func (a *api) createToken(w http.ResponseWriter, r *http.Request, who domain.Pri
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, createdTokenBody{Secret: created.Secret, Token: token(created.Token)})
+	writeJSON(w, http.StatusCreated, createdTokenBody{Secret: created.Secret, Token: token(core.ListedToken{Token: created.Token})})
 }
 
 func (a *api) revokeToken(w http.ResponseWriter, r *http.Request, who domain.Principal) {

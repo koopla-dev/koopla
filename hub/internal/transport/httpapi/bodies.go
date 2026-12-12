@@ -437,6 +437,17 @@ type tokenBody struct {
 	CreatedAt string   `json:"createdAt"`
 	// LastUsedAt is null until the token authenticates a request.
 	LastUsedAt *string `json:"lastUsedAt"`
+	// ServerCredential is null when the hub presents none under the token
+	// (ADR-0030 §7).
+	ServerCredential *serverCredentialBody `json:"serverCredential"`
+}
+
+// serverCredentialBody is ServerCredential: never its value.
+type serverCredentialBody struct {
+	Kind   string `json:"kind"`
+	Origin string `json:"origin"`
+	SetAt  string `json:"setAt"`
+	State  string `json:"state"`
 }
 
 type pairedBody struct {
@@ -558,7 +569,8 @@ func pairingCode(s core.CodeStatus) pairingCodeBody {
 	return body
 }
 
-func token(t domain.Token) tokenBody {
+func token(listed core.ListedToken) tokenBody {
+	t := listed.Token
 	body := tokenBody{
 		ID:        string(t.ID),
 		Kind:      string(t.Kind),
@@ -570,6 +582,11 @@ func token(t domain.Token) tokenBody {
 	if !t.LastUsedAt.IsZero() {
 		used := timestamp(t.LastUsedAt)
 		body.LastUsedAt = &used
+	}
+	if c := listed.Credential; c != nil {
+		body.ServerCredential = &serverCredentialBody{
+			Kind: string(c.Kind), Origin: c.Origin, SetAt: timestamp(c.SetAt), State: string(c.State),
+		}
 	}
 	return body
 }

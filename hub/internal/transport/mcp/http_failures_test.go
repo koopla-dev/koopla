@@ -35,7 +35,7 @@ func TestUnreachableServer(t *testing.T) {
 	ts.Close()
 	a := newAdapter(t, mcp.Options{})
 
-	_, err := a.ListTools(t.Context(), "mailer", url)
+	_, err := a.ListTools(t.Context(), "mailer", paired(url))
 	var list *domain.MCPUnreachableError
 	if !errors.As(err, &list) || list.Reason != domain.MCPNoConnection {
 		t.Errorf("ListTools = %v, want no_connection", err)
@@ -58,7 +58,7 @@ func TestHTTPStatusAndReconnect(t *testing.T) {
 			ts := serveHTTP(t, newServer(&serverHooks{}), rev.stateless, failing(http.StatusServiceUnavailable, &down))
 			c := newChanges()
 			a := newAdapter(t, mcp.Options{OnChange: c.record})
-			if _, err := a.ListTools(t.Context(), "mailer", ts.URL); err != nil {
+			if _, err := a.ListTools(t.Context(), "mailer", paired(ts.URL)); err != nil {
 				t.Fatal(err)
 			}
 
@@ -68,7 +68,7 @@ func TestHTTPStatusAndReconnect(t *testing.T) {
 			if !errors.As(err, &unreachable) || unreachable.HTTPStatus != http.StatusServiceUnavailable {
 				t.Errorf("Send = %v, want unreachable with 503", err)
 			}
-			_, err = a.ListTools(t.Context(), "mailer", ts.URL)
+			_, err = a.ListTools(t.Context(), "mailer", paired(ts.URL))
 			var list *domain.MCPUnreachableError
 			if !errors.As(err, &list) || list.Reason != domain.MCPHTTPStatus || list.HTTPStatus != http.StatusServiceUnavailable {
 				t.Errorf("ListTools = %v, want http_status 503", err)
@@ -93,7 +93,7 @@ func TestNeedsAuthorization(t *testing.T) {
 	ts := serveHTTP(t, newServer(&serverHooks{}), true, failing(http.StatusUnauthorized, &down))
 	a := newAdapter(t, mcp.Options{})
 
-	_, err := a.ListTools(t.Context(), "mailer", ts.URL)
+	_, err := a.ListTools(t.Context(), "mailer", paired(ts.URL))
 	var list *domain.MCPUnreachableError
 	if !errors.As(err, &list) || list.Reason != domain.MCPNeedsAuthorization || list.HTTPStatus != http.StatusUnauthorized {
 		t.Errorf("ListTools = %v, want authorization with 401", err)
@@ -124,7 +124,7 @@ func TestNoRedirects(t *testing.T) {
 	})
 	a := newAdapter(t, mcp.Options{})
 
-	_, err := a.ListTools(t.Context(), "mailer", redirect.URL)
+	_, err := a.ListTools(t.Context(), "mailer", paired(redirect.URL))
 	var list *domain.MCPUnreachableError
 	if !errors.As(err, &list) || list.Reason != domain.MCPHTTPStatus || list.HTTPStatus != http.StatusTemporaryRedirect {
 		t.Errorf("ListTools = %v, want http_status 307", err)
@@ -155,7 +155,7 @@ func TestEgressRefusals(t *testing.T) {
 			t.Parallel()
 			a := newAdapter(t, mcp.Options{Egress: egress.New(tt.opts)})
 
-			_, err := a.ListTools(t.Context(), "mailer", tt.url)
+			_, err := a.ListTools(t.Context(), "mailer", paired(tt.url))
 			var list *domain.MCPUnreachableError
 			if !errors.As(err, &list) || list.Reason != domain.MCPEgressRefused || !errors.Is(err, domain.ErrURLNotAllowed) {
 				t.Errorf("ListTools = %v, want an egress refusal matching ErrURLNotAllowed", err)
@@ -212,7 +212,7 @@ func TestNotMCPServer(t *testing.T) {
 	})
 	a := newAdapter(t, mcp.Options{})
 
-	_, err := a.ListTools(t.Context(), "mailer", ts.URL)
+	_, err := a.ListTools(t.Context(), "mailer", paired(ts.URL))
 	var list *domain.MCPUnreachableError
 	if !errors.As(err, &list) || list.Reason != domain.MCPNotServer {
 		t.Errorf("ListTools = %v, want not_mcp", err)
@@ -222,7 +222,7 @@ func TestNotMCPServer(t *testing.T) {
 func TestSendRefusesAnotherTransport(t *testing.T) {
 	t.Parallel()
 	a := newAdapter(t, mcp.Options{})
-	_, err := a.Send(t.Context(), domain.Transport{Kind: domain.TransportHTTP, URL: "https://a.example"}, call("mailer", "x", `{}`))
+	_, err := a.Send(t.Context(), domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportHTTP, URL: "https://a.example"}}, call("mailer", "x", `{}`))
 	var unreachable *domain.UnreachableError
 	if err == nil || errors.As(err, &unreachable) {
 		t.Errorf("Send over http = %v, want a plain error", err)
@@ -233,13 +233,13 @@ func TestClosed(t *testing.T) {
 	t.Parallel()
 	ts := serveHTTP(t, newServer(&serverHooks{}), true, nil)
 	a := newAdapter(t, mcp.Options{})
-	if _, err := a.ListTools(t.Context(), "mailer", ts.URL); err != nil {
+	if _, err := a.ListTools(t.Context(), "mailer", paired(ts.URL)); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.ListTools(t.Context(), "mailer", ts.URL); !errors.Is(err, mcp.ErrClosed) {
+	if _, err := a.ListTools(t.Context(), "mailer", paired(ts.URL)); !errors.Is(err, mcp.ErrClosed) {
 		t.Errorf("ListTools after Close = %v, want ErrClosed", err)
 	}
 }

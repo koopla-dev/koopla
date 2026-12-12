@@ -418,7 +418,7 @@ func TestAllowHTTPAppsReachesTheAdapters(t *testing.T) {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-		_, callErr := reach.callers[domain.TransportHTTP].Send(ctx, to, req)
+		_, callErr := reach.callers[domain.TransportHTTP].Send(ctx, domain.Endpoint{Transport: to}, req)
 		sendErr := reach.audit.Send(ctx, to.URL, entry)
 		cancel()
 		for name, err := range map[string]error{"call": callErr, "audit entry": sendErr} {
@@ -453,7 +453,7 @@ func TestCallersSign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reach.callers[domain.TransportHTTP].Send(t.Context(), to, req); err != nil {
+	if _, err := reach.callers[domain.TransportHTTP].Send(t.Context(), domain.Endpoint{Transport: to}, req); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	keys := []callsig.PublicKey{testCallKey.Public().Key}

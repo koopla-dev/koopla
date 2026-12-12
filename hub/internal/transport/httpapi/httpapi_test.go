@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -31,6 +32,9 @@ import (
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files in testdata/")
+
+// testSealingKey seals the server credentials of the hub under test.
+var testSealingKey = domain.NewSealingKey([domain.SealingKeyBytes]byte{0x5e, 0xa1})
 
 var t0 = time.Date(2026, 12, 6, 15, 20, 15, 91_000_000, time.UTC)
 
@@ -205,7 +209,7 @@ func TestGoldenInternal(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	handler := httpapi.New(httpapi.Config{
 		Registry: core.NewRegistry(failingStore{}, feed, now, &counterRandom{}, core.Hooks{}),
-		Access:   core.NewAccess(failingStore{}, feed, now, &counterRandom{}, core.Hooks{}),
+		Access:   core.NewAccess(failingStore{}, feed, now, &counterRandom{}, core.Hooks{}, testSealingKey),
 		Traffic:  core.NewTraffic(failingStore{}, now),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(failingStore{}, feed, now, log),
@@ -293,6 +297,8 @@ type env struct {
 	// servers are the MCP servers behind the API's MCP, which declares
 	// mailer-local as a stdio server.
 	servers *fakeServers
+	// logs holds everything the hub logged.
+	logs *logBuffer
 }
 
 func newEnv(t *testing.T) *env {
@@ -316,12 +322,13 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	})
 	c := &clock{now: t0}
 	feed := core.NewFeed()
-	access := core.NewAccess(store, feed, c.Now, &counterRandom{}, core.Hooks{})
+	access := core.NewAccess(store, feed, c.Now, &counterRandom{}, core.Hooks{}, testSealingKey)
 	operator, _, err := access.EnsureOperator(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := slog.New(slog.NewTextHandler(testWriter{t}, nil))
+	logs := &logBuffer{}
+	log := slog.New(slog.NewTextHandler(io.MultiWriter(testWriter{t}, logs), &slog.HandlerOptions{Level: slog.LevelDebug}))
 	var monitored core.Store = store
 	if wrap != nil {
 		monitored = wrap(store)
@@ -353,7 +360,7 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	})
 	return &env{
 		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor, activity: activity,
-		rulesStore: rulesStore, store: store, path: path, servers: servers,
+		rulesStore: rulesStore, store: store, path: path, servers: servers, logs: logs,
 	}
 }
 
@@ -508,6 +515,24 @@ func (r *counterRandom) Read(p []byte) (int, error) {
 		i += copy(p[i:], sum[:])
 	}
 	return len(p), nil
+}
+
+// logBuffer is a log anyone may write while a test reads it.
+type logBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *logBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *logBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 type testWriter struct{ t *testing.T }

@@ -26,6 +26,9 @@ import (
 
 // TestEndToEndInvalidInputNeverReachesTheApp: a call with invalid input
 // never reaches the target app.
+// testSealingKey seals the server credentials of the hub under test.
+var testSealingKey = domain.NewSealingKey([domain.SealingKeyBytes]byte{0x5e, 0xa1})
+
 func TestEndToEndInvalidInputNeverReachesTheApp(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, http.StatusOK, `{}`)
@@ -129,7 +132,7 @@ func newE2E(t *testing.T, a *app) *e2e {
 	}
 	feed := core.NewFeed()
 	t.Cleanup(feed.Close)
-	access := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{})
+	access := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{}, testSealingKey)
 	secret, _, err := access.EnsureOperator(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +152,7 @@ func newE2E(t *testing.T, a *app) *e2e {
 	callers := map[domain.TransportKind]core.Caller{domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: "test", Key: hubKey})}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return &e2e{
-		store: store, path: path, calls: core.NewCalls(store, core.NewFeed(), callers, now, rand.Reader, log), access: access, now: now,
+		store: store, path: path, calls: core.NewCalls(store, core.NewFeed(), callers, now, rand.Reader, log, testSealingKey), access: access, now: now,
 		operator: operator, invoicer: paired.Token.Principal(), ahead: ahead,
 	}
 }

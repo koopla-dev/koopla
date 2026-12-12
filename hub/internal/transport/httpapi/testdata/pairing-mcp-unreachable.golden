@@ -5,6 +5,7 @@ Content-Type: application/problem+json
   "type": "https://koopla.dev/docs/errors/mcp-unreachable",
   "title": "The MCP server can't be reached",
   "status": 502,
-  "detail": "The MCP server needs authorization (HTTP status 401), which the hub doesn't support yet. Nothing was published.",
-  "code": "mcp_unreachable"
+  "detail": "The MCP server needs a bearer token (HTTP status 401). Nothing was published.",
+  "code": "mcp_unreachable",
+  "reason": "authorization"
 }

@@ -394,7 +394,7 @@ func TestSecretsNeverLogged(t *testing.T) {
 	}
 	c := &clock{now: t0}
 	feed := core.NewFeed()
-	access := core.NewAccess(store, feed, c.Now, &counterRandom{}, core.Hooks{})
+	access := core.NewAccess(store, feed, c.Now, &counterRandom{}, core.Hooks{}, testSealingKey)
 	operator, _, err := access.EnsureOperator(ctx)
 	if err != nil {
 		t.Fatal(err)

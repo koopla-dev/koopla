@@ -17,7 +17,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/mcp"
 )
 
-var stdio = domain.Transport{Kind: domain.TransportMCP}
+var stdio = domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportMCP}}
 
 // stdioServer declares this test binary as app's stdio server, in mode.
 func stdioServer(t *testing.T, app domain.AppID, mode string, env map[string]string) domain.MCPServer {
@@ -77,7 +77,7 @@ func TestStdioServes(t *testing.T) {
 	r := runStdio(t, []domain.MCPServer{stdioServer(t, "mailer-local", modeServe, nil)}, nil)
 	r.started(t)
 
-	tools, err := r.ListTools(t.Context(), "mailer-local", "")
+	tools, err := r.ListTools(t.Context(), "mailer-local", stdio)
 	if err != nil || len(tools) == 0 {
 		t.Fatalf("ListTools = %d tools, %v", len(tools), err)
 	}
@@ -110,7 +110,7 @@ func TestStdioServes(t *testing.T) {
 func TestStdioNotDeclared(t *testing.T) {
 	t.Parallel()
 	a := newAdapter(t, mcp.Options{})
-	if _, err := a.ListTools(t.Context(), "mailer-local", ""); !errors.Is(err, domain.ErrNotServing) {
+	if _, err := a.ListTools(t.Context(), "mailer-local", stdio); !errors.Is(err, domain.ErrNotServing) {
 		t.Errorf("ListTools = %v, want ErrNotServing", err)
 	}
 	if _, err := a.Send(t.Context(), stdio, call("mailer-local", "send_email", `{}`)); !errors.Is(err, domain.ErrNotServing) {
@@ -131,7 +131,7 @@ func TestStdioNotRunning(t *testing.T) {
 		t.Errorf("Runs and Configured = %t, %v", a.Runs("mailer-local"), a.Configured())
 	}
 
-	_, err := a.ListTools(t.Context(), "mailer-local", "")
+	_, err := a.ListTools(t.Context(), "mailer-local", stdio)
 	var list *domain.MCPUnreachableError
 	if !errors.As(err, &list) || list.Reason != domain.MCPNotRunning {
 		t.Errorf("ListTools = %v, want not_running", err)
