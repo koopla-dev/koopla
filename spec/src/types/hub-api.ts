@@ -6,7 +6,7 @@
  */
 export type Timestamp = string;
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
@@ -151,7 +151,7 @@ export type DeliveryDetail = {
   calls: CallAttempt[];
 };
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
@@ -225,7 +225,7 @@ export type Fields = string[];
  */
 export type Unchecked = string[];
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
@@ -251,6 +251,10 @@ export type PairingCodeText = string;
  * The request of POST /api/v1/pairings: exchanges a pairing code for an app token, and either publishes the app's manifest (ADR-0007 §4) or pairs an MCP server reached over streamable HTTP, whose tools the hub lists and publishes as the app's manifest (ADR-0025 §7). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.
  */
 export type PairingRequest = ManifestPairingRequest | McpPairingRequest;
+/**
+ * A static bearer token the hub presents to an MCP server as Authorization: Bearer <token> (RFC 6750). 1 to 4,096 visible ASCII characters with no spaces, so no CR or LF can reach a header. Without the Bearer scheme.
+ */
+export type BearerToken = string;
 /**
  * A lowercase hex SHA-256 (README §8, the audit log).
  */
@@ -474,6 +478,20 @@ export interface Problem {
    * The active rule's digest, for draft_stale: null when the active set has no rule with that id.
    */
   digest?: string | null;
+  /**
+   * Why the hub couldn't list the MCP server's tools, for mcp_unreachable (ADR-0025 §7, ADR-0030 §6). authorization: the server answered 401 or 403 to a request without a bearer token. authorization_refused: it answered 401 or 403 to the bearer token the hub sent.
+   */
+  reason?:
+    | "no_connection"
+    | "tls"
+    | "timeout"
+    | "http_status"
+    | "authorization"
+    | "authorization_refused"
+    | "not_mcp"
+    | "egress"
+    | "not_running"
+    | "too_long";
 }
 /**
  * One problem a checker found in a document: its code, an RFC 6901 pointer into the document, and a message for people.
@@ -1489,7 +1507,7 @@ export interface RuleRevisions {
   revisions: RuleRevision[];
 }
 /**
- * An app or CI token, as GET /api/v1/tokens lists it. The secret itself is never shown again after it is created: prefix is its kind and first 4 hex characters.
+ * An app or CI token, as GET /api/v1/tokens lists it. The secret itself is never shown again after it is created: prefix is its kind and first 4 hex characters. A paired MCP server's serving token carries the bearer token the hub presents to the server, never its value (ADR-0030 §4).
  */
 export interface Token {
   id: string;
@@ -1511,6 +1529,31 @@ export interface Token {
    * When the token last authenticated a request or, for an MCP app, when the hub last listed or called its tools under it, to the minute; null until it has.
    */
   lastUsedAt: Timestamp | null;
+  /**
+   * The credential the hub presents to the MCP server this token serves, without its value; null when it has none, as for every CI token and every app token of an app that isn't a paired MCP server.
+   */
+  serverCredential: ServerCredential | null;
+}
+/**
+ * A credential the hub stores, sealed, for an MCP server it calls under an app token, and sends only to the origin it was given for (README §7, ADR-0030 §4). Its value is never shown.
+ */
+export interface ServerCredential {
+  /**
+   * bearer: sent as Authorization: Bearer on every request to the server.
+   */
+  kind: "bearer";
+  /**
+   * The scheme, host and port of the url it was given for, such as https://mailer.acme.internal.
+   */
+  origin: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  setAt: string;
+  /**
+   * ok: the hub sends it. unreadable: it was sealed with another sealing key, so the hub can't open it and sends nothing. other_origin: the app's server has moved to another origin since, so the hub sends nothing. Either way the server answers as if it had none until the credential is replaced.
+   */
+  state: "ok" | "unreadable" | "other_origin";
 }
 /**
  * GET /api/v1/tokens: the active app and CI tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.
@@ -1639,7 +1682,7 @@ export interface ManifestPairingRequest {
   };
 }
 /**
- * A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7).
+ * A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7). With bearer, the hub presents it to the server, and stores it sealed for the new token (ADR-0030 §7).
  */
 export interface McpPairingRequest {
   code: string;
@@ -1652,6 +1695,10 @@ export interface McpPairingRequest {
      * The server's streamable HTTP endpoint, which follows the manifest's transport url.
      */
     url: string;
+    /**
+     * The bearer token the server takes, when it needs one. The hub lists the tools with it, and stores it only when the pairing succeeds.
+     */
+    bearer?: string;
   };
 }
 /**
@@ -1781,6 +1828,12 @@ export interface AppRules1 {
    * The rules this app's contract pauses after the publish, by id.
    */
   paused: PausedRule[];
+}
+/**
+ * The request of PUT /api/v1/tokens/{id}/server-credential (operator): a bearer token for the MCP server the token serves, set or replaced. The hub lists the server's tools with it first, stores it only when that works, and answers the McpSync of that list (ADR-0030 §7).
+ */
+export interface ServerCredentialRequest {
+  bearer: BearerToken;
 }
 /**
  * The 200 of POST /api/v1/manifests/check: what publishing the manifest in the body would do, without storing anything (ADR-0021 §2).
