@@ -3,7 +3,9 @@ import type { Server } from "node:http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { Response } from "express";
+import type { NextFunction, Request, Response } from "express";
+import { timingSafeEqual } from "node:crypto";
+import type { RequestEntry, RequestLog } from "./requests.js";
 
 const HOST = "127.0.0.1";
 
@@ -13,19 +15,54 @@ export interface HttpMailer {
   close(): Promise<void>;
 }
 
+export interface HttpOptions {
+  /**
+   * The bearer token every request must carry. Without it, or with another,
+   * a request is answered 401 with `WWW-Authenticate: Bearer`.
+   */
+  bearer?: string;
+  /** Where each answered request is logged. */
+  requests?: RequestLog;
+}
+
 /**
  * Serves streamable HTTP at `/mcp` on 127.0.0.1, stateless: each POST gets a
  * fresh server and transport, as the SDK's stateless example does. With no
  * session there is no stream to open or end, so GET and DELETE answer 405.
  * The SDK's app checks the Host header, against DNS rebinding. Port 0 picks
- * a free port, which `url` names.
+ * a free port, which `url` names. options may demand a bearer token and log
+ * each request.
  */
 export async function serveHttp(
   makeServer: () => McpServer,
   port: number,
   log: (line: string) => void,
+  options: HttpOptions = {},
 ): Promise<HttpMailer> {
   const app = createMcpExpressApp({ host: HOST });
+  const { bearer, requests } = options;
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const seen = bearerOf(req, bearer);
+    res.on("finish", () => {
+      const entry: RequestEntry = {
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        bearer: seen,
+        at: new Date().toISOString(),
+      };
+      requests?.append(entry).catch((error: unknown) => {
+        log(`mailer: could not log a request: ${String(error)}`);
+      });
+    });
+    if (bearer !== undefined && seen !== "ok") {
+      res.setHeader("WWW-Authenticate", 'Bearer realm="mailer"');
+      rpcError(res, 401, -32001, "Unauthorized.");
+      return;
+    }
+    next();
+  });
 
   app.post("/mcp", async (req, res) => {
     const server = makeServer();
@@ -70,6 +107,22 @@ export async function serveHttp(
         });
       }),
   };
+}
+
+/** Whether req carries want as its bearer token. */
+function bearerOf(
+  req: Request,
+  want: string | undefined,
+): RequestEntry["bearer"] {
+  const header = req.headers.authorization;
+  if (header === undefined) return "none";
+  const [scheme, token] = header.split(" ", 2);
+  if (want === undefined || scheme?.toLowerCase() !== "bearer") return "wrong";
+  const got = Buffer.from(token ?? "");
+  const expected = Buffer.from(want);
+  return got.length === expected.length && timingSafeEqual(got, expected)
+    ? "ok"
+    : "wrong";
 }
 
 function rpcError(
