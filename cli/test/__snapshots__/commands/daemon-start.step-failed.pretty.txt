@@ -1,0 +1,18 @@
+
+  {r}✕{/} {w}The local hub didn't start{/}
+    {d}launchctl bootstrap gui/501{/}
+    {d}/tmp/koopla-test-ada/Library/LaunchAgents/dev.koopla.hub.plist exited with{/}
+    {d}5. It said:{/}
+
+    {d}Bootstrap failed: 5: Input/output error{/}
+    {d}Try re-running the command as root for richer errors.{/}
+
+    {w}Try{/}
+    {d}·{/} read its log:
+      {g}tail -n 50 "/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.lo{/}
+{g}g"{/}
+    {d}·{/} then try again: {g}koopla daemon start{/}
+
+  {d}E-DAEMON-START-FAILED · koopla.dev/docs/errors/daemon-start-failed{/}
+
+[exit 1]

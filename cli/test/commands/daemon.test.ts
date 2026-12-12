@@ -90,6 +90,13 @@ describe("koopla daemon start", () => {
     await state("start.failed", ["start"], { hubStarts: false });
   });
 
+  it("step-failed: launchctl refuses the entry, and says why", async () => {
+    await state("start.step-failed", ["start"], {
+      bootstrapFails:
+        "\nBootstrap failed: 5: Input/output error\nTry re-running the command as root for richer errors.\n",
+    });
+  });
+
   it("no-autostart: Linux without a systemd user manager", async () => {
     await state("start.no-autostart", ["start"], {
       platform: "linux",

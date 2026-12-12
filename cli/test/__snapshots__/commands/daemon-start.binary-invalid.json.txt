@@ -17,7 +17,10 @@
     "docs": "https://koopla.dev/docs/errors/hub-binary-invalid",
     "binary": "/tmp/koopla-test-ada/.local/bin/koopla-hub",
     "reason": "exit",
-    "exit_code": 2
+    "exit_code": 2,
+    "output": [
+      "usage: koopla-hub [flags]"
+    ]
   },
   "warnings": [],
   "next": []

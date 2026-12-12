@@ -3,6 +3,7 @@
 // and launchctl, systemctl, the hub binary, its processes and port 7400
 // as scripts. Starting the hub through any of them writes hub.json and
 // the operator token as the real hub does.
+import { randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hub, LocalHub } from "@koopla/spec/types";
@@ -13,8 +14,15 @@ import type { ExecResult } from "../../src/router/index.js";
 import { HUB, problem, scriptedHub, type Route } from "./hub.js";
 import type { Invocation } from "./modes.js";
 
-/** The fake user's home directory: fixed, so snapshots don't change. */
-export const HOMEDIR = "/tmp/koopla-test-ada";
+/** The fake user's home directory as snapshots show it. */
+export const SHOWN_HOMEDIR = "/tmp/koopla-test-ada";
+
+/**
+ * The fake user's home directory: one per test file, since files run in
+ * parallel and each machine empties its home before every mode. It is as
+ * long as SHOWN_HOMEDIR, so the pretty snapshots wrap the same way.
+ */
+export const HOMEDIR = `/tmp/koopla-${randomBytes(2).toString("hex")}-ada`;
 
 /** The operator token the scripted hub writes and accepts. */
 export const DAEMON_TOKEN = `kpl_op_${"5e".repeat(32)}`;
@@ -33,6 +41,8 @@ export interface MachineOptions {
   readonly gui?: boolean;
   /** Linux has a systemd user manager. */
   readonly systemd?: boolean;
+  /** launchctl bootstrap fails, printing this. */
+  readonly bootstrapFails?: string;
   /** Whether a started hub ever answers. */
   readonly hubStarts?: boolean;
   /** Whether its process exits when it is told to. */
@@ -124,6 +134,7 @@ export class FakeMachine {
       platform: this.platform,
       homedir: HOMEDIR,
       before: this.reset,
+      shown: (text) => text.replaceAll(HOMEDIR, SHOWN_HOMEDIR),
       exec: (command, args) => this.exec(command, args),
       spawnDetached: () => this.startHub(),
       kill: () => (pid, signal) => {
@@ -196,6 +207,8 @@ export class FakeMachine {
         return ok();
       }
       if (verb === "bootstrap") {
+        const { bootstrapFails } = this.options;
+        if (bootstrapFails !== undefined) return no(5, bootstrapFails);
         this.loaded = true;
         this.startHubFrom();
         return ok();

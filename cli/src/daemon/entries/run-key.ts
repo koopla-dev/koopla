@@ -3,7 +3,7 @@
 // restart it after a crash, and a stop is a hard stop.
 import type { LocalHub } from "@koopla/spec/types";
 import type { Home } from "../home.js";
-import { powershell, quoted } from "../powershell.js";
+import { powershell, quoted, strict } from "../powershell.js";
 import {
   EntryStepError,
   hubArgs,
@@ -40,9 +40,14 @@ export const readScript = (): string =>
 if ($null -eq $v) { exit ${String(NO_VALUE)} }
 [Console]::Out.Write($v)`;
 
-/** Writes the value, replacing any. */
+/**
+ * Writes the value, replacing any. A new user profile may have no Run key
+ * yet, so it is made first when missing: only then, since New-Item -Force on
+ * a key that exists would drop the user's other startup values.
+ */
 export const writeScript = (value: string): string =>
-  `New-ItemProperty -Path ${quoted(RUN_KEY)} -Name ${quoted(VALUE)} -PropertyType String -Value ${quoted(value)} -Force | Out-Null`;
+  strict(`if (-not (Test-Path -Path ${quoted(RUN_KEY)})) { New-Item -Path ${quoted(RUN_KEY)} | Out-Null }
+New-ItemProperty -Path ${quoted(RUN_KEY)} -Name ${quoted(VALUE)} -PropertyType String -Value ${quoted(value)} -Force | Out-Null`);
 
 export const deleteScript = (): string =>
   `Remove-ItemProperty -Path ${quoted(RUN_KEY)} -Name ${quoted(VALUE)} -ErrorAction SilentlyContinue`;
@@ -52,19 +57,21 @@ export const deleteScript = (): string =>
  * another program is never killed: exits 4 then, and 0 when it is gone.
  */
 export const stopScript = (pid: number, binaries: readonly string[]): string =>
-  `$p = Get-Process -Id ${String(pid)} -ErrorAction SilentlyContinue
+  strict(`$p = Get-Process -Id ${String(pid)} -ErrorAction SilentlyContinue
 if ($null -eq $p) { exit 0 }
 if (@(${binaries.map(quoted).join(", ")}) -notcontains $p.Path) { exit ${String(NOT_THE_HUB)} }
-Stop-Process -Id ${String(pid)} -Force`;
+Stop-Process -Id ${String(pid)} -Force`);
 
 export function runKey(host: EntryHost, home: Home): Autostart {
   const run = async (script: string) => {
     const { command, args } = powershell(script);
     return host.exec(command, args, { cwd: host.cwd, signal: host.signal });
   };
-  const ps = (script: string) => {
+  // An encoded script says nothing to a reader: a failed step is named by
+  // what it does to the value.
+  const ps = (script: string, does: string) => {
     const { command, args } = powershell(script);
-    return must(host, command, args);
+    return must(host, command, args, `PowerShell ${does} ${RUN_KEY}\\${VALUE}`);
   };
   const read = async () => {
     const { exitCode, output } = await run(readScript());
@@ -81,7 +88,11 @@ export function runKey(host: EntryHost, home: Home): Autostart {
     const { exitCode, output } = await run(script);
     if (exitCode === NOT_THE_HUB) return "not-the-hub";
     if (exitCode !== 0)
-      throw new EntryStepError("Stop-Process", exitCode, output);
+      throw new EntryStepError(
+        `PowerShell stopping pid ${String(running.pid)}`,
+        exitCode,
+        output,
+      );
     return "stopped";
   };
   return {
@@ -91,13 +102,13 @@ export function runKey(host: EntryHost, home: Home): Autostart {
     read,
     start: async (bin, running) => {
       const before = await read();
-      await ps(writeScript(runValue(bin, home)));
+      await ps(writeScript(runValue(bin, home)), "writing");
       await stopRunning(running, binariesOf(bin, before?.binary));
       await host.spawnDetached(bin, hubArgs(home));
     },
     stop: async (running) => {
       const before = await read();
-      await ps(deleteScript());
+      await ps(deleteScript(), "removing");
       return stopRunning(running, binariesOf(before?.binary));
     },
   };

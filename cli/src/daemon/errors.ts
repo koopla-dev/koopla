@@ -78,6 +78,9 @@ export class HubBinaryInvalidError extends CliError {
         binary,
         reason: reason.kind,
         ...(reason.kind === "exit" ? { exit_code: reason.exitCode } : {}),
+        ...(lastLines(output).length === 0
+          ? {}
+          : { output: lastLines(output) }),
       },
     });
   }

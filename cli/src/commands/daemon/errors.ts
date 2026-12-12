@@ -70,7 +70,11 @@ export class DaemonStartFailedError extends CliError {
         },
         { label: "then try again", command: t.koopla("daemon", "start") },
       ],
-      details: { log, ...(step === undefined ? {} : { step }) },
+      details: {
+        log,
+        ...(step === undefined ? {} : { step }),
+        ...(output.length === 0 ? {} : { output }),
+      },
     });
   }
 }

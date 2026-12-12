@@ -358,7 +358,7 @@ describe("the Run key", () => {
 
   it("leaves a pid alone that another program has now", async () => {
     const m = machine(homedir, (step) =>
-      step.startsWith("ps: $p = Get-Process")
+      step.includes("Get-Process")
         ? { exitCode: 4, output: "" }
         : installed(BIN)(step),
     );
@@ -366,16 +366,36 @@ describe("the Run key", () => {
     await expect(entry?.stop(RUNNING)).resolves.toBe("not-the-hub");
   });
 
-  it("reports a refused write", async () => {
+  it("reports a refused write by what it did, with what PowerShell said", async () => {
     const m = machine(homedir, (step) =>
-      step.startsWith("ps: New-ItemProperty")
+      step.includes("New-ItemProperty")
         ? fail("Requested registry access is not allowed.")
         : installed(undefined)(step),
     );
     const entry = await autostartOf("win32", m.host, wHome);
-    await expect(entry?.start(BIN, undefined)).rejects.toBeInstanceOf(
-      EntryStepError,
-    );
+    const error: unknown = await entry
+      ?.start(BIN, undefined)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(EntryStepError);
+    expect(error).toMatchObject({
+      message:
+        "PowerShell writing HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\KooplaHub exited with 1",
+      output: "Requested registry access is not allowed.",
+    });
     expect(m.spawned).toEqual([]);
+  });
+
+  it("makes the Run key only when it is missing, and stops at an error", () => {
+    const script = runKey.writeScript(value(BIN));
+    expect(script).toMatch(/^\$ErrorActionPreference = 'Stop'\ntry \{\n/u);
+    expect(script).toContain(
+      "if (-not (Test-Path -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run')) { New-Item -Path",
+    );
+    expect(script).not.toContain(
+      "New-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Force",
+    );
+    expect(script).toMatch(
+      /\} catch \{\n {2}\[Console\]::Error\.WriteLine\(\$_\.Exception\.Message\)\n {2}exit 1\n\}$/u,
+    );
   });
 });

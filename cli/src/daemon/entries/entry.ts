@@ -70,18 +70,21 @@ export class EntryStepError extends Error {
   }
 }
 
-/** Runs a step and throws EntryStepError unless it exits 0. */
+/**
+ * Runs a step and throws EntryStepError unless it exits 0, named by step or
+ * else by its command line.
+ */
 export async function must(
   host: EntryHost,
   command: string,
   args: readonly string[],
+  step = [command, ...args].join(" "),
 ): Promise<string> {
   const { exitCode, output } = await host.exec(command, args, {
     cwd: host.cwd,
     signal: host.signal,
   });
-  if (exitCode !== 0)
-    throw new EntryStepError([command, ...args].join(" "), exitCode, output);
+  if (exitCode !== 0) throw new EntryStepError(step, exitCode, output);
   return output;
 }
 

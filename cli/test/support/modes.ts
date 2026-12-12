@@ -51,6 +51,8 @@ export interface Invocation {
   readonly kill?: () => NonNullable<FakeOptions["kill"]>;
   /** Runs before each mode's run, such as to set a machine up again. */
   readonly before?: () => void;
+  /** What a snapshot shows of the output, such as a temporary path made fixed. */
+  readonly shown?: (text: string) => string;
 }
 
 export interface Captured {
@@ -167,8 +169,9 @@ export async function snapshot(
 ): Promise<void> {
   for (const mode of modes) {
     const captured = await capture(argv, mode, invocation);
-    await expect(
-      render(mode, captured, invocation.columns),
-    ).toMatchFileSnapshot(`../__snapshots__/${name}.${mode}.txt`);
+    const text = render(mode, captured, invocation.columns);
+    await expect(invocation.shown?.(text) ?? text).toMatchFileSnapshot(
+      `../__snapshots__/${name}.${mode}.txt`,
+    );
   }
 }

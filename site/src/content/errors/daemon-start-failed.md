@@ -4,7 +4,7 @@ title: The local hub didn't start
 
 ## Why it happens
 
-`koopla daemon start` wrote the login entry and started the hub, then waited for it. Either a step of the OS refused, such as `launchctl bootstrap` or `systemctl --user enable`, and the error shows what it said, or the hub didn't answer on `localhost:7400` within 15 seconds, and the error shows the last lines of its log.
+`koopla daemon start` wrote the login entry and started the hub, then waited for it. Either a step of the OS refused, such as `launchctl bootstrap`, `systemctl --user enable` or PowerShell writing the Run key, and the error shows what it said, or the hub didn't answer on `localhost:7400` within 15 seconds, and the error shows the last lines of its log. With `--json`, the error's `step` names the step and `output` holds those lines.
 
 The usual causes are in the log: a database the hub can't open, a home folder it can't write, or another hub already holding the same home.
 

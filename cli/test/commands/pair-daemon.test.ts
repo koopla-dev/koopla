@@ -3,6 +3,7 @@
 // the local hub, and audit verify, rules and replay take the token from the
 // daemon's file. The Designer reviews the pretty snapshots.
 import type { PairingCode } from "@koopla/spec/types";
+import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { verify } from "../../src/commands/audit/verify.js";
 import { pair } from "../../src/commands/pair/index.js";
@@ -15,7 +16,7 @@ import {
   type Request,
   type Route,
 } from "../support/hub.js";
-import { DAEMON_TOKEN, FakeMachine } from "../support/machine.js";
+import { DAEMON_TOKEN, FakeMachine, HOMEDIR } from "../support/machine.js";
 import { capture, snapshot, type Invocation } from "../support/modes.js";
 
 const LOCAL = "http://localhost:7400";
@@ -88,7 +89,10 @@ function onDaemon(
   return { machine, invocation };
 }
 
-afterAll(cleanApps);
+afterAll(() => {
+  cleanApps();
+  rmSync(HOMEDIR, { recursive: true, force: true });
+});
 
 describe("koopla pair on the local daemon", () => {
   it("daemon: finds the local hub and makes the code itself", async () => {

@@ -165,17 +165,21 @@ describe.runIf(posix)("findBinary on macOS and Linux", () => {
     [
       "exits non-zero",
       { exitCode: 2, output: "flag provided but not defined: -version\n" },
-      { reason: "exit", exit_code: 2 },
+      {
+        reason: "exit",
+        exit_code: 2,
+        output: ["flag provided but not defined: -version"],
+      },
     ],
     [
       "prints something else",
       { exitCode: 0, output: "Python 3.12.1\n" },
-      { reason: "output" },
+      { reason: "output", output: ["Python 3.12.1"] },
     ],
     [
       "prints a hub line among others",
       { exitCode: 0, output: "hello\nkoopla-hub 0.2.0\n" },
-      { reason: "output" },
+      { reason: "output", output: ["hello", "koopla-hub 0.2.0"] },
     ],
   ])("refuses a binary that %s", async (_, answer, details) => {
     const bin = file("home/.local/bin/koopla-hub");
