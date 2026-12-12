@@ -53,6 +53,12 @@ type ReadTx interface {
 	// AppTokens returns one app's tokens, revoked ones included, in any
 	// order.
 	AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error)
+	// ServerCredential returns the sealed server credential of a token, or
+	// a *domain.CredentialNotFoundError when it has none (ADR-0030 §4).
+	ServerCredential(ctx context.Context, token domain.TokenID) (domain.SealedCredential, error)
+	// ServerCredentials returns every sealed server credential, in any
+	// order.
+	ServerCredentials(ctx context.Context) ([]domain.SealedCredential, error)
 
 	// CallRecords returns every attempt of one call, in any order. It
 	// returns none, and no error, for a call it does not have.
@@ -197,6 +203,12 @@ type Tx interface {
 	// PutToken inserts the token or replaces it. An app token's app must
 	// exist.
 	PutToken(ctx context.Context, t domain.Token) error
+	// PutServerCredential inserts the token's server credential or
+	// replaces it. The token must exist.
+	PutServerCredential(ctx context.Context, c domain.SealedCredential) error
+	// DeleteServerCredential deletes the token's server credential.
+	// Nothing to delete is not an error.
+	DeleteServerCredential(ctx context.Context, token domain.TokenID) error
 	// PutPairingCode inserts the code or replaces it. A used code's token
 	// must exist. Its App is ignored: stores derive it from the token.
 	PutPairingCode(ctx context.Context, c domain.PairingCode) error

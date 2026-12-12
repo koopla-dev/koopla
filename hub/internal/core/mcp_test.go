@@ -329,7 +329,7 @@ func TestSyncStartsOverWhenTheAppMoves(t *testing.T) {
 	h.pairMCP(t, mailerURL)
 	const moved = "https://mailer.example/v2/mcp"
 	store := &onUpdate{Store: h.store, before: func() { h.pairMCP(t, moved) }}
-	mcp := core.NewMCP(core.NewAccess(store, h.feed, h.clock.Now, streamRandom(6), core.Hooks{}), h.servers)
+	mcp := core.NewMCP(core.NewAccess(store, h.feed, h.clock.Now, streamRandom(6), core.Hooks{}, testSealingKey), h.servers)
 
 	got, err := mcp.Sync(t.Context(), h.operator, "mailer")
 	if err != nil {

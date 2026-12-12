@@ -68,16 +68,19 @@ func (m *MCP) Sync(ctx context.Context, who domain.Principal, app domain.AppID) 
 
 func (m *MCP) sync(ctx context.Context, app domain.AppID) (domain.MCPSync, error) {
 	a := m.access
-	var url string
+	var (
+		to     domain.Transport
+		sealed *domain.SealedCredential
+	)
 	err := a.store.View(ctx, func(tx ReadTx) error {
 		var err error
-		url, err = m.target(ctx, tx, app, a.now())
+		to, sealed, err = m.target(ctx, tx, app, a.now())
 		return err
 	})
 	if err != nil {
 		return domain.MCPSync{}, err
 	}
-	draft, err := m.draft(ctx, app, url)
+	draft, err := m.draft(ctx, app, endpoint(a.key, to, sealed))
 	if err != nil {
 		return domain.MCPSync{}, err
 	}
@@ -91,11 +94,11 @@ func (m *MCP) sync(ctx context.Context, app domain.AppID) (domain.MCPSync, error
 	var used bool
 	err = a.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
-		moved, err := m.target(ctx, tx, app, now)
+		moved, _, err := m.target(ctx, tx, app, now)
 		switch {
 		case err != nil:
 			return err
-		case moved != url:
+		case moved.URL != to.URL:
 			return errTargetMoved
 		}
 		if step, err = publishMCP(ctx, tx, a.holds, draft, now, nil, ids); err != nil {
@@ -117,33 +120,41 @@ func (m *MCP) sync(ctx context.Context, app domain.AppID) (domain.MCPSync, error
 	return step.sync, nil
 }
 
-// target returns the url app's server is listed at, "" for a stdio one, if
-// a sync may list it at now.
-func (m *MCP) target(ctx context.Context, tx ReadTx, app domain.AppID, now time.Time) (string, error) {
+// target returns the transport app's server is listed at, with no url for
+// a stdio one, if a sync may list it at now, and the sealed credential the
+// hub presents there, nil for none (ADR-0030 §4).
+func (m *MCP) target(ctx context.Context, tx ReadTx, app domain.AppID, now time.Time) (domain.Transport, *domain.SealedCredential, error) {
+	stdio := domain.Transport{Kind: domain.TransportMCP}
 	current, err := currentManifest(ctx, tx, app)
 	switch {
 	case err != nil:
-		return "", err
+		return domain.Transport{}, nil, err
 	case current == nil && m.servers.Runs(app):
-		return "", nil // a configured stdio server's first sync
+		return stdio, nil, nil // a configured stdio server's first sync
 	case current == nil:
-		return "", &domain.NotFoundError{App: app}
+		return domain.Transport{}, nil, &domain.NotFoundError{App: app}
 	case current.Transport.Kind != domain.TransportMCP:
-		return "", &domain.NotMCPError{App: app, Kind: current.Transport.Kind}
+		return domain.Transport{}, nil, &domain.NotMCPError{App: app, Kind: current.Transport.Kind}
+	case current.Transport.Stdio():
+		if !m.servers.Runs(app) {
+			return domain.Transport{}, nil, fmt.Errorf("sync %s: %w", app, domain.ErrNotServing)
+		}
+		return stdio, nil, nil
 	}
-	serving, err := m.serving(ctx, tx, current.Manifest, now)
+	tokens, err := tx.AppTokens(ctx, app)
 	if err != nil {
-		return "", err
+		return domain.Transport{}, nil, err
 	}
-	if !serving {
-		return "", fmt.Errorf("sync %s: %w", app, domain.ErrNotServing)
+	if !domain.CanReceiveCalls(current.Transport, tokens, now) {
+		return domain.Transport{}, nil, fmt.Errorf("sync %s: %w", app, domain.ErrNotServing)
 	}
-	return current.Transport.URL, nil
+	sealed, err := presentable(ctx, tx, current.Transport, tokens, now)
+	return current.Transport, sealed, err
 }
 
 // serving reports whether the app of an mcp manifest may receive calls, and
-// so be synced: a paired one with an active actions:serve token, and a
-// stdio one while the hub's MCP config declares it (ADR-0025 §2).
+// so be synced: a paired one with a serving token, and a stdio one while
+// the hub's MCP config declares it (ADR-0025 §2).
 func (m *MCP) serving(ctx context.Context, tx ReadTx, current domain.Manifest, now time.Time) (bool, error) {
 	if current.Transport.Stdio() {
 		return m.servers.Runs(current.App), nil
@@ -155,19 +166,19 @@ func (m *MCP) serving(ctx context.Context, tx ReadTx, current domain.Manifest, n
 	return domain.CanReceiveCalls(current.Transport, tokens, now), nil
 }
 
-// draft lists the tools of app's server at url, outside any transaction,
+// draft lists the tools of app's server at to, outside any transaction,
 // and makes their manifest.
-func (m *MCP) draft(ctx context.Context, app domain.AppID, url string) (domain.MCPDraft, error) {
+func (m *MCP) draft(ctx context.Context, app domain.AppID, to domain.Endpoint) (domain.MCPDraft, error) {
 	listCtx, cancel := context.WithTimeout(ctx, m.listTimeout)
 	defer cancel()
-	tools, err := m.servers.ListTools(listCtx, app, url)
+	tools, err := m.servers.ListTools(listCtx, app, to)
 	if err != nil {
 		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
 			err = &domain.MCPUnreachableError{Reason: domain.MCPTimeout, Err: err}
 		}
 		return domain.MCPDraft{}, err
 	}
-	return domain.NewMCPDraft(app, url, tools)
+	return domain.NewMCPDraft(app, to.Transport.URL, tools)
 }
 
 // watched returns the apps MCPWatch syncs, sorted: every app whose current

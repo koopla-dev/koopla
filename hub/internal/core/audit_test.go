@@ -46,7 +46,7 @@ func newAuditHub(t *testing.T) *auditHub {
 	h := &auditHub{path: path, store: store, feed: core.NewFeed(), clock: &clock{now: t0}}
 	t.Cleanup(h.feed.Close)
 	h.registry = core.NewRegistry(store, h.feed, h.clock.Now, streamRandom(1), core.Hooks{})
-	h.access = core.NewAccess(store, h.feed, h.clock.Now, &counterRandom{}, core.Hooks{})
+	h.access = core.NewAccess(store, h.feed, h.clock.Now, &counterRandom{}, core.Hooks{}, testSealingKey)
 	h.audit = core.NewAudit(store, h.feed, h.clock.Now, streamRandom(2))
 	secret, _, err := h.access.EnsureOperator(t.Context())
 	if err != nil {
@@ -225,7 +225,7 @@ func TestAuditEntryRollsBackWithItsChange(t *testing.T) {
 	h := newAuditHub(t)
 	before := len(h.entries(t))
 	failing := failAfterAudit{Store: h.store}
-	access := core.NewAccess(failing, h.feed, h.clock.Now, streamRandom(5), core.Hooks{})
+	access := core.NewAccess(failing, h.feed, h.clock.Now, streamRandom(5), core.Hooks{}, testSealingKey)
 	if _, err := access.CreatePairingCode(t.Context(), h.operator, nil); !errors.Is(err, errAfterAudit) {
 		t.Fatalf("CreatePairingCode = %v, want the injected failure", err)
 	}
