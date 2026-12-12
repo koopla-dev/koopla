@@ -1,0 +1,10 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+  {w}mailer.acme.internal{/} needs a bearer token. The code isn't spent.
+{g}›{/} Bearer token {d}(nothing shows as you type){/}
+
+[exit 130]

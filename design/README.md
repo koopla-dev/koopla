@@ -62,29 +62,30 @@ Export: canvas version `1796558068-dd3d`, taken 2026-12-06 (BORG-433). One chang
 
 ### Specs beyond the boards
 
-| Screen                                                                                             | Spec                         | Built in           |
-| -------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------ |
-| Dashboard sign-in and the signed-out hub card                                                      | `specs/dashboard-sign-in.md` | BORG-445           |
-| `koopla init`: later runs, the plan, `--dry-run`, errors, warnings, AGENTS.md                      | `specs/cli-init.md`          | BORG-400           |
-| `koopla pair`: where the hub was found, a paused rule, re-pairing, warnings, errors                | `specs/cli-pair.md`          | BORG-401           |
-| `koopla rules apply` and `rollback`: wording the plan, check failures, conflicts, rollback, errors | `specs/cli-rules.md`         | BORG-402           |
-| `koopla replay`: the plan, skips, the confirmation, the wait, the result, errors, help             | `specs/cli-replay.md`        | BORG-410           |
-| `koopla rules pull`: written, conflicts, outside the folder, out of date, nothing to pull, errors  | `specs/cli-rules-pull.md`    | BORG-484           |
-| `koopla test`: the failing case, every outcome, a large manifest, errors, `--format github`, drift | `specs/cli-test.md`          | BORG-409, BORG-481 |
-| `install.sh`: the first install, the signature, replacing a version, the PATH, errors, plain       | `specs/install-sh.md`        | BORG-418           |
+| Screen                                                                                                                  | Spec                         | Built in                                                  |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------- |
+| Dashboard sign-in and the signed-out hub card                                                                           | `specs/dashboard-sign-in.md` | BORG-445                                                  |
+| `koopla init`: later runs, the plan, `--dry-run`, errors, warnings, AGENTS.md                                           | `specs/cli-init.md`          | BORG-400                                                  |
+| `koopla pair`: where the hub was found, a paused rule, re-pairing, warnings, errors, MCP servers and their bearer token | `specs/cli-pair.md`          | BORG-401; MCP (§9) BORG-414; bearer token (§9.7) BORG-486 |
+| `koopla rules apply` and `rollback`: wording the plan, check failures, conflicts, rollback, errors                      | `specs/cli-rules.md`         | BORG-402                                                  |
+| `koopla replay`: the plan, skips, the confirmation, the wait, the result, errors, help                                  | `specs/cli-replay.md`        | BORG-410                                                  |
+| `koopla rules pull`: written, conflicts, outside the folder, out of date, nothing to pull, errors                       | `specs/cli-rules-pull.md`    | BORG-484                                                  |
+| `koopla test`: the failing case, every outcome, a large manifest, errors, `--format github`, drift                      | `specs/cli-test.md`          | BORG-409, BORG-481                                        |
+| `install.sh`: the first install, the signature, replacing a version, the PATH, errors, plain                            | `specs/install-sh.md`        | BORG-418                                                  |
 
 ### Specs that extend a board
 
-| Screen                                                                                                                       | Spec                                   | Built in                                    |
-| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------- |
-| Events, and Overview's Event stream and Live events panels                                                                   | `specs/dashboard-events.md`            | BORG-405; replay (§12) BORG-410             |
-| Audit log, and `koopla audit verify`                                                                                         | `specs/dashboard-audit.md`             | BORG-411; `replay.started` (§3.14) BORG-410 |
-| Settings › Pairing and tokens: Create CI token                                                                               | `specs/dashboard-settings-ci-token.md` | BORG-482                                    |
-| Contracts                                                                                                                    | `specs/dashboard-contracts.md`         | BORG-413                                    |
-| Rules: editing, drafts and export, the preview, pauses and pins                                                              | `specs/dashboard-rules.md`             | BORG-412                                    |
-| GitHub README: copy, the demo, light and dark, badges, topics                                                                | `specs/readme.md`                      | BORG-417                                    |
-| koopla.dev landing page: the caught breaking change, motion and pausing, small screens, states                               | `specs/site-landing.md`                | BORG-415                                    |
-| Site: Docs, Spec and Changelog, and the pages without a board: schema reference, CLI command, error page, search dialog, 404 | `specs/site-docs.md`                   | BORG-416                                    |
+| Screen                                                                                                                       | Spec                                            | Built in                                    |
+| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------- |
+| Events, and Overview's Event stream and Live events panels                                                                   | `specs/dashboard-events.md`                     | BORG-405; replay (§12) BORG-410             |
+| Audit log, and `koopla audit verify`                                                                                         | `specs/dashboard-audit.md`                      | BORG-411; `replay.started` (§3.14) BORG-410 |
+| Settings › Pairing and tokens: Create CI token                                                                               | `specs/dashboard-settings-ci-token.md`          | BORG-482                                    |
+| Settings › Pairing and tokens: an MCP server's bearer token                                                                  | `specs/dashboard-settings-server-credential.md` | BORG-486                                    |
+| Contracts                                                                                                                    | `specs/dashboard-contracts.md`                  | BORG-413                                    |
+| Rules: editing, drafts and export, the preview, pauses and pins                                                              | `specs/dashboard-rules.md`                      | BORG-412                                    |
+| GitHub README: copy, the demo, light and dark, badges, topics                                                                | `specs/readme.md`                               | BORG-417                                    |
+| koopla.dev landing page: the caught breaking change, motion and pausing, small screens, states                               | `specs/site-landing.md`                         | BORG-415                                    |
+| Site: Docs, Spec and Changelog, and the pages without a board: schema reference, CLI command, error page, search dialog, 404 | `specs/site-docs.md`                            | BORG-416                                    |
 
 ### Reading an artboard
 
@@ -167,6 +168,7 @@ Forcing `prefers-reduced-motion` instead is not enough. The artboards turn every
 - Settings, Pairing and tokens: the token rows show display names ("Invoicer"). Spec 0.1 has no display name, so BORG-438 shows the app id. The board also collapses scopes after 2, so a default token's 3 scopes would read "+1 more"; BORG-438 shows up to 3 and collapses only longer lists to 2.
 - Dashboard: Overview: the app panel's "Connected via" for the sample `mailer` reads `MCP tools, read-only wiring`. That predates ADR-0025, which makes MCP tools callable by rules, so it's false now. BORG-414 shows `MCP · <host>` for a paired server, like `HTTP · <host>`, and `MCP · stdio, run by the hub` for a server the hub's MCP config runs ([ADR-0025 §2](../docs/adr/0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#2-two-transports-two-lifecycles)). Fix the board.
 - Settings, Pairing and tokens: the board labels the MCP token's row `Mailer (MCP)`. The page lists app ids (above), so BORG-414 shows `mailer` followed by `(MCP)` in `color.text.muted`, from the app's transport kind. Its "Last used" counts the hub's syncs and calls under the token, since nothing presents it ([ADR-0025 §7](../docs/adr/0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#7-pairing-an-mcp-server)). Fix the board's label.
+- Settings, Pairing and tokens: the MCP token's row has nothing for a server that needs a bearer token. ADR-0030 lets the hub keep one for an MCP server's token, so BORG-486 adds a credential line under that row (no bearer token, set on a date, unreadable with this hub's key, given for another address) with Set or Replace bearer token, the inline panel it opens with its checking, saved and failed states, and Revoke's wording for an MCP token, from [`specs/dashboard-settings-server-credential.md`](specs/dashboard-settings-server-credential.md). Add them to the board.
 - Dashboard: Overview and Apps: offline apps are drawn at `opacity: .6` in `#9BA1AC`-on-dark grey, which fails WCAG 1.4.11 and drops the sub line below 4.5:1. BORG-404 keeps offline chips at full opacity with a dashed border and a hollow dot. Fix the canvas.
 - Dashboard: Overview: chip and cluster names don't truncate and overflow their boxes with long names. BORG-404 gives them one line with an ellipsis and the full name in `title`. Fix the canvas.
 - Dashboard: Apps (Focus, Rule lanes, Table): no way to pair an app and no empty-hub state. BORG-404 adds a "Pair an app" button with the Settings pairing panel, and "No apps yet" with that panel. Add both to the boards.

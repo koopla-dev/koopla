@@ -190,8 +190,10 @@ var errNoSession = errors.New("the app has no open WebSocket session")
 //   - ctx's error when ctx ended first
 //
 // A request the hub builds that breaks call.schema.json is a bug in the hub,
-// and comes back as a plain error.
-func (a *Adapter) Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error) {
+// and comes back as a plain error. endpoint's bearer token is never sent:
+// only an MCP server is given one (ADR-0030 §6).
+func (a *Adapter) Send(ctx context.Context, endpoint domain.Endpoint, req domain.CallRequest) (domain.Answer, error) {
+	to := endpoint.Transport
 	if to.Kind != domain.TransportWebSocket {
 		return domain.Answer{}, fmt.Errorf("websocket: the transport %q is not websocket", to.Kind)
 	}

@@ -154,6 +154,7 @@ describe("checkHubAPI", () => {
         scopes: ["actions:serve"],
         createdAt: "2026-12-06T15:21:40.502Z",
         lastUsedAt: null,
+        serverCredential: null,
       },
       manifest: app.current,
       hub: { name: "hub.local" },
@@ -185,6 +186,23 @@ describe("checkHubAPI", () => {
     expect(
       checkHubAPI("Pairing", { ...pairing, rules: { using: 0 } }),
     ).toContainEqual(expect.objectContaining({ code: "schema", at: "/rules" }));
+  });
+
+  it("checks a bearer token for an MCP server", () => {
+    expect(checkHubAPI("ServerCredentialRequest", { bearer: "a!b~c" })).toEqual(
+      [],
+    );
+    for (const bearer of ["", "Bearer abc", "a\r\nb", "a".repeat(4097)]) {
+      expect(checkHubAPI("ServerCredentialRequest", { bearer })).not.toEqual(
+        [],
+      );
+    }
+    expect(
+      checkHubAPI("PairingRequest", {
+        code: "KPL-7Q4-M2X",
+        mcp: { app: "mailer", url: "https://mailer.example/mcp", bearer: "t" },
+      }),
+    ).toEqual([]);
   });
 
   it("knows a pairing code's canonical form", () => {

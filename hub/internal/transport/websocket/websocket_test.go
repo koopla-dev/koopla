@@ -188,7 +188,11 @@ func call(id string) domain.CallRequest {
 	}
 }
 
-var desktop = domain.Transport{Kind: domain.TransportWebSocket}
+// desktop is a websocket app's endpoint. Its bearer token is one the
+// adapter must never send (ADR-0030 §6).
+var desktop = domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportWebSocket}, Bearer: bearerSentinel}
+
+const bearerSentinel = "ws-sentinel-bearer-61c2"
 
 type sent struct {
 	answer domain.Answer
@@ -247,7 +251,7 @@ func TestSendWithNoSessionIsUnreachable(t *testing.T) {
 	if !errors.As(err, &unreachable) {
 		t.Errorf("Send = %v, want a *domain.UnreachableError", err)
 	}
-	if _, err := h.adapter.Send(t.Context(), domain.Transport{Kind: domain.TransportHTTP, URL: "https://x.example"}, call("call_1")); err == nil || errors.As(err, &unreachable) {
+	if _, err := h.adapter.Send(t.Context(), domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportHTTP, URL: "https://x.example"}}, call("call_1")); err == nil || errors.As(err, &unreachable) {
 		t.Errorf("Send to an http app = %v, want an internal error", err)
 	}
 }
@@ -259,7 +263,11 @@ func TestCallIsAnsweredByID(t *testing.T) {
 	h.waitOpen(t, 1)
 
 	first := h.sendAsync(t.Context(), call("call_1"))
-	id1 := requestID(t, a.next(t))
+	frame := a.next(t)
+	if strings.Contains(string(frame), bearerSentinel) {
+		t.Errorf("the call holds the endpoint's bearer token: %s", frame)
+	}
+	id1 := requestID(t, frame)
 	second := h.sendAsync(t.Context(), call("call_2"))
 	id2 := requestID(t, a.next(t))
 	// Answers may come in any order.

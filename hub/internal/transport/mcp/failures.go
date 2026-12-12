@@ -67,11 +67,35 @@ func connectionGone(err error) bool {
 	return errors.Is(err, sdk.ErrConnectionClosed) || errors.Is(err, sdk.ErrSessionMissing)
 }
 
+// listKind is what a connect or a tools/list went to: a stdio server, or
+// an HTTP one with or without a bearer token.
+type listKind uint8
+
+const (
+	listHTTP listKind = iota
+	listHTTPWithBearer
+	listStdio
+)
+
+// listOf returns what a list to to goes to.
+func listOf(to domain.Endpoint) listKind {
+	switch {
+	case to.Transport.Stdio():
+		return listStdio
+	case to.Bearer != "":
+		return listHTTPWithBearer
+	default:
+		return listHTTP
+	}
+}
+
 // listFailure reads why a connect or a tools/list failed. ctx is the
-// caller's and listCtx the list's own, bounded by listTimeout. It returns
-// ctx's error once ctx has ended, and a *domain.MCPUnreachableError
-// otherwise.
-func listFailure(ctx, listCtx context.Context, err error, ex *exchange, stdio bool) error {
+// caller's and listCtx the list's own, bounded by listTimeout. A 401 or 403
+// is authorization_refused when the list sent a bearer token, and
+// authorization otherwise (ADR-0030 §6). It returns ctx's error once ctx
+// has ended, and a *domain.MCPUnreachableError otherwise.
+func listFailure(ctx, listCtx context.Context, err error, ex *exchange, kind listKind) error {
+	stdio := kind == listStdio
 	unreachable := func(reason domain.MCPUnreachableReason, status int) error {
 		return &domain.MCPUnreachableError{Reason: reason, HTTPStatus: status, Err: err}
 	}
@@ -86,6 +110,8 @@ func listFailure(ctx, listCtx context.Context, err error, ex *exchange, stdio bo
 		return unreachable(domain.MCPListTooLong, 0)
 	case errors.Is(err, domain.ErrURLNotAllowed):
 		return unreachable(domain.MCPEgressRefused, 0)
+	case (status == http.StatusUnauthorized || status == http.StatusForbidden) && kind == listHTTPWithBearer:
+		return unreachable(domain.MCPAuthorizationRefused, status)
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return unreachable(domain.MCPNeedsAuthorization, status)
 	case status != 0:

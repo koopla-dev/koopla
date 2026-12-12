@@ -12,7 +12,7 @@ import (
 
 const (
 	okListEntry = `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a",
-		"scopes": ["actions:serve", "contracts:publish", "events:publish"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`
+		"scopes": ["actions:serve", "contracts:publish", "events:publish"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null, "serverCredential": null}`
 	okCode = `"id": "pc_4be27a10c9d3e865", "scopes": ["actions:serve"],
 		"createdAt": "2026-12-06T15:20:15.091Z", "expiresAt": "2026-12-06T15:30:15.091Z"`
 )
@@ -78,9 +78,17 @@ const (
 	"rules": [{"rule": "invoice-to-budget", "on": "invoicer.invoice.paid", "call": "budget.add_row", "map": {"amount": "$.total"}}]}`
 )
 
+// okMCPToken is a paired MCP server's serving token, with the bearer token
+// the hub presents to it.
+//
+//nolint:gosec // G101: a made-up token's listing, which holds no secret
+const okMCPToken = `{"id": "tok_5d1c0b7e9a2f4c13", "kind": "app", "app": "mailer", "prefix": "kpl_live_8e21",
+	"scopes": ["actions:serve"], "createdAt": "2026-12-12T10:21:40.502Z", "lastUsedAt": null,
+	"serverCredential": {"kind": "bearer", "origin": "https://mailer.acme.internal", "setAt": "2026-12-12T10:21:40.502Z", "state": "ok"}}`
+
 //nolint:gosec // G101: a made-up CI token's listing, which holds no secret
 const okCIToken = `{"id": "tok_5d1c0b7e9a2f4c12", "kind": "ci", "app": "budget", "prefix": "kpl_ci_55f1",
-	"scopes": ["contracts:check"], "createdAt": "2026-12-07T10:21:40.502Z", "lastUsedAt": null}`
+	"scopes": ["contracts:check"], "createdAt": "2026-12-07T10:21:40.502Z", "lastUsedAt": null, "serverCredential": null}`
 
 const okHub = `{"name": "hub.local", "version": "0.1.0", "health": {"status": "ok", "checks": [{"name": "store", "status": "ok"}]}}`
 
@@ -111,7 +119,7 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "ContractComparisonQuery", doc: `{"from": "1.2.0", "to": "10.12.3-beta.4+build.77"}`},
 		{def: "TokenList", doc: `{"tokens": [` + okListEntry + `]}`},
 		{def: "Token", doc: `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a",
-			"scopes": ["actions:call:notes"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": "2026-12-06T15:22:00.000Z"}`},
+			"scopes": ["actions:call:notes"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": "2026-12-06T15:22:00.000Z", "serverCredential": null}`},
 		{def: "PairingCode", doc: `{` + okCode + `, "code": "KPL-7Q4-M2X", "status": "active"}`},
 		{def: "PairingCode", doc: `{` + okCode + `, "status": "active"}`},
 		{def: "PairingCode", doc: `{` + okCode + `, "status": "expired"}`},
@@ -137,6 +145,15 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "TokenRequest", doc: `{"kind": "ci", "app": "budget"}`},
 		{def: "CreatedToken", doc: `{"secret": "kpl_ci_55f1` + zeros60 + `", "token": ` + okCIToken + `}`},
 		{def: "Token", doc: okCIToken},
+		{def: "Token", doc: okMCPToken},
+		{def: "Token", doc: strings.Replace(okMCPToken, `"ok"`, `"unreadable"`, 1)},
+		{def: "Token", doc: strings.Replace(okMCPToken, `"ok"`, `"other_origin"`, 1)},
+		{def: "PairingRequest", doc: `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "https://mailer.acme.internal/mcp",
+			"bearer": "made-up.bearer_4f9a~token"}}`},
+		{def: "ServerCredentialRequest", doc: `{"bearer": "a!b#c$d%e&f*g+h/i=j?k^l|m~n"}`},
+		{def: "ServerCredentialRequest", doc: `{"bearer": "` + strings.Repeat("~", 4096) + `"}`},
+		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/mcp-unreachable", "title": "MCP server unreachable", "status": 502,
+			"detail": "The MCP server refused the bearer token (HTTP status 401).", "code": "mcp_unreachable", "reason": "authorization_refused"}`},
 		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/forbidden", "title": "Forbidden", "status": 403,
 			"detail": "No.", "code": "forbidden", "scope": "actions:serve"}`},
 	} {
@@ -248,13 +265,13 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 		{
 			name: "a token without lastUsedAt",
 			def:  "Token",
-			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z"}`,
+			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z", "serverCredential": null}`,
 			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'lastUsedAt'"}},
 		},
 		{
 			name: "a token that shows its secret",
 			def:  "Token",
-			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a2c0000", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null}`,
+			doc:  `{"id": "tok_5d1c0b7e9a2f4c11", "kind": "app", "app": "shop", "prefix": "kpl_live_3f9a2c0000", "scopes": ["actions:serve"], "createdAt": "2026-12-06T15:21:40.502Z", "lastUsedAt": null, "serverCredential": null}`,
 		},
 		{
 			name: "a pairing code in lower case",
@@ -316,6 +333,57 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			def:  "McpSync",
 			doc:  strings.Replace(okMCPSync, `"relaxed": [], `, "", 1),
 			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'relaxed'"}},
+		},
+		{
+			name: "a token without its server credential",
+			def:  "Token",
+			doc:  strings.Replace(okListEntry, `, "serverCredential": null`, "", 1),
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'serverCredential'"}},
+		},
+		{
+			name: "a server credential that shows its value",
+			def:  "Token",
+			doc:  strings.Replace(okMCPToken, `"state": "ok"`, `"state": "ok", "bearer": "secret"`, 1),
+		},
+		{
+			name: "a server credential for a url, not an origin",
+			def:  "Token",
+			doc:  strings.Replace(okMCPToken, `"https://mailer.acme.internal"`, `"https://mailer.acme.internal/mcp"`, 1),
+		},
+		{
+			name: "a server credential in a state of no kind",
+			def:  "Token",
+			doc:  strings.Replace(okMCPToken, `"ok"`, `"expired"`, 1),
+		},
+		{
+			name: "an empty bearer token",
+			def:  "ServerCredentialRequest",
+			doc:  `{"bearer": ""}`,
+		},
+		{
+			name: "a bearer token with its scheme",
+			def:  "ServerCredentialRequest",
+			doc:  `{"bearer": "Bearer abc"}`,
+		},
+		{
+			name: "a bearer token with a line break",
+			def:  "BearerToken",
+			doc:  `"abc\r\nX-Injected: 1"`,
+		},
+		{
+			name: "a bearer token over 4,096 characters",
+			def:  "BearerToken",
+			doc:  `"` + strings.Repeat("a", 4097) + `"`,
+		},
+		{
+			name: "an MCP pairing request with an empty bearer token",
+			def:  "McpPairingRequest",
+			doc:  `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "https://mailer.example/mcp", "bearer": ""}}`,
+		},
+		{
+			name: "a problem with a reason of no kind",
+			def:  "Problem",
+			doc:  `{"type": "https://koopla.dev/docs/errors/mcp-unreachable", "title": "t", "status": 502, "detail": "d", "code": "mcp_unreachable", "reason": "unauthorized"}`,
 		},
 		{
 			name: "a pairing without its rules",

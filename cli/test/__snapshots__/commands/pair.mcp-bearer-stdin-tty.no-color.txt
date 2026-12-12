@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error --bearer-stdin has nothing piped to it
+      why: It reads the token from a pipe, so the token isn't typed where it shows. Nothing was sent.
+      try: pipe it in: printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin
+      try: or leave out --bearer-stdin, and pair asks when the server needs a token
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

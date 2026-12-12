@@ -54,11 +54,11 @@ type mcpHub struct {
 func newMCPHub(t *testing.T, configured ...domain.AppID) *mcpHub {
 	t.Helper()
 	h := &mcpHub{ruleHub: newRuleHub(t), servers: newFakeServers(configured...)}
-	h.mcpAccess = core.NewAccess(h.store, h.feed, h.clock.Now, streamRandom(5), core.Hooks{Wake: func() { h.woke.Add(1) }})
+	h.mcpAccess = core.NewAccess(h.store, h.feed, h.clock.Now, streamRandom(5), core.Hooks{Wake: func() { h.woke.Add(1) }}, testSealingKey)
 	h.mcp = core.NewMCP(h.mcpAccess, h.servers)
 	h.mcpCaller = &fakeCaller{clock: h.clock}
 	h.mcpCalls = core.NewCalls(h.store, h.feed, map[domain.TransportKind]core.Caller{domain.TransportMCP: h.mcpCaller},
-		h.clock.Now, &counterRandom{}, h.logger())
+		h.clock.Now, &counterRandom{}, h.logger(), testSealingKey)
 	return h
 }
 
@@ -129,14 +129,17 @@ func (h *mcpHub) auditHead(t *testing.T) int {
 
 // fakeServers is core.MCPServers with a tool list per app. A stdio list
 // (url "") of an app it doesn't run fails with ErrNotServing, as the port
-// says. While gate is set, each list waits for it to close.
+// says. While gate is set, each list waits for it to close. A server that
+// needs a bearer token answers 401 to a list without it.
 type fakeServers struct {
 	mu         sync.Mutex
 	configured []domain.AppID
 	tools      map[domain.AppID][]domain.MCPTool
 	fail       map[domain.AppID]error
+	need       map[domain.AppID]string // the bearer token a server needs
 	gate       chan struct{}
 	listed     []string // "app url" of each list
+	bearers    []string // the bearer token each list presented
 	inFlight   int
 	most       int // the most lists in flight at once
 }
@@ -146,6 +149,7 @@ func newFakeServers(configured ...domain.AppID) *fakeServers {
 		configured: slices.Sorted(slices.Values(configured)),
 		tools:      map[domain.AppID][]domain.MCPTool{},
 		fail:       map[domain.AppID]error{},
+		need:       map[domain.AppID]string{},
 	}
 }
 
@@ -176,9 +180,25 @@ func (f *fakeServers) hold() (release func()) {
 	}
 }
 
-func (f *fakeServers) ListTools(ctx context.Context, app domain.AppID, url string) ([]domain.MCPTool, error) {
+// needBearer makes app's server answer 401 unless a list presents bearer.
+func (f *fakeServers) needBearer(app domain.AppID, bearer string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.need[app] = bearer
+}
+
+// presented returns the bearer token each list presented, "" for none.
+func (f *fakeServers) presented() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.bearers)
+}
+
+func (f *fakeServers) ListTools(ctx context.Context, app domain.AppID, to domain.Endpoint) ([]domain.MCPTool, error) {
+	url := to.Transport.URL
 	f.mu.Lock()
 	f.listed = append(f.listed, string(app)+" "+url)
+	f.bearers = append(f.bearers, to.Bearer.Reveal())
 	f.inFlight++
 	f.most = max(f.most, f.inFlight)
 	gate := f.gate
@@ -203,6 +223,13 @@ func (f *fakeServers) ListTools(ctx context.Context, app domain.AppID, url strin
 	}
 	if err := f.fail[app]; err != nil {
 		return nil, err
+	}
+	if need, ok := f.need[app]; ok && to.Bearer.Reveal() != need {
+		reason := domain.MCPNeedsAuthorization
+		if to.Bearer != "" {
+			reason = domain.MCPAuthorizationRefused
+		}
+		return nil, &domain.MCPUnreachableError{Reason: reason, HTTPStatus: 401}
 	}
 	return slices.Clone(f.tools[app]), nil
 }

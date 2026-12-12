@@ -93,7 +93,7 @@ func receiveCallOverSocket(checkRequest func([]byte) error) func([]byte) error {
 			return ctx.Err()
 		}
 		req := domain.CallRequest{ID: id, App: "app", Action: "act", Params: []byte(`{}`), Meta: domain.CallMeta{Attempt: 1}}
-		_, err = adapter.Send(ctx, domain.Transport{Kind: domain.TransportWebSocket}, req)
+		_, err = adapter.Send(ctx, domain.Endpoint{Transport: domain.Transport{Kind: domain.TransportWebSocket}}, req)
 		return err
 	}
 }

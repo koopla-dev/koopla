@@ -21,6 +21,12 @@ export const flags = {
     value: "<id>",
     help: "The MCP server's app id, with --mcp",
   },
+  // No flag takes the token as a value: arguments show up in ps, shell
+  // history and CI logs (ADR-0030 §8).
+  "bearer-stdin": {
+    type: "boolean",
+    help: "Read the MCP server's bearer token from stdin, with --mcp",
+  },
 } as const;
 
 export type Flags = typeof flags;

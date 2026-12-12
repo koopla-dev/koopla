@@ -192,6 +192,7 @@ function build(
       scopes: [...(s.scopes ?? DEFAULT_SCOPES)].sort(),
       createdAt: publishedAt,
       lastUsedAt: s.noCalls ? null : iso(now - 4_000),
+      serverCredential: null,
     });
     manifests[s.id] = {
       app: s.id,

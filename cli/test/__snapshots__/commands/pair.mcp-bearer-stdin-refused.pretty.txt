@@ -1,0 +1,19 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(found one running on localhost:7400){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from mailer.acme.internal){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+
+  {r}✕{/} {w}The MCP server at https://mailer.acme.internal/mcp refused the bearer token{/}
+    {d}The server answered 401 Unauthorized. The code isn't spent.{/}
+
+    {w}Try{/}
+    {d}·{/} check the token with whoever runs the server
+    {d}·{/} then pipe it in again:
+      {g}printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.interna{/}
+{g}l/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin{/}
+
+  {d}E-MCP-AUTHORIZATION · koopla.dev/docs/errors/mcp-authorization{/}
+
+[exit 1]

@@ -1,0 +1,11 @@
+--- stdout
+  Pair an MCP server with a hub
+
+  mailer.acme.internal needs a bearer token. The code isn't spent.
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   App id (from mailer.acme.internal) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+ask   Bearer token (nothing shows as you type)
+
+[exit 130]

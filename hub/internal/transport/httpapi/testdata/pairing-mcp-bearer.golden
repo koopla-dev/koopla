@@ -1,0 +1,62 @@
+201 Created
+Content-Type: application/json
+
+{
+  "token": {
+    "id": "tok_aae89fc0f03e2959",
+    "kind": "app",
+    "app": "mailer",
+    "prefix": "kpl_live_6cc1",
+    "scopes": [
+      "actions:serve"
+    ],
+    "createdAt": "2026-12-06T15:21:15.091Z",
+    "lastUsedAt": null,
+    "serverCredential": {
+      "kind": "bearer",
+      "origin": "https://mailer.example",
+      "setAt": "2026-12-06T15:21:15.091Z",
+      "state": "ok"
+    }
+  },
+  "manifest": {
+    "app": "mailer",
+    "version": "1.0.0",
+    "digest": "sha256:00161abb34ca5c71a6aab8a9be9546fe3952fc82e737a2c61284a9a663d2a2b6",
+    "publishedAt": "2026-12-06T15:21:15.091Z",
+    "actions": 2,
+    "events": 0
+  },
+  "hub": {
+    "name": "hub.local"
+  },
+  "rules": {
+    "using": 0,
+    "paused": []
+  },
+  "mcp": {
+    "app": "mailer",
+    "outcome": "published",
+    "version": "1.0.0",
+    "previous": null,
+    "tools": 3,
+    "skipped": [
+      {
+        "tool": "9lives",
+        "code": "name_invalid",
+        "message": "\"9lives\" becomes \"9lives\", which starts with a digit"
+      }
+    ],
+    "relaxed": [
+      {
+        "tool": "send_email",
+        "at": "/actions/send_email/input/properties/to/pattern",
+        "message": "must be a portable pattern: \"(?!\" at character 2 is a lookahead"
+      }
+    ],
+    "rules": {
+      "using": 0,
+      "paused": []
+    }
+  }
+}

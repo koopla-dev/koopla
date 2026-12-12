@@ -16,7 +16,7 @@ func (h *mcpHub) lastUsed(t *testing.T, id domain.TokenID) time.Time {
 	if err != nil {
 		t.Fatal(err)
 	}
-	i := slices.IndexFunc(tokens, func(tok domain.Token) bool { return tok.ID == id })
+	i := slices.IndexFunc(tokens, func(tok core.ListedToken) bool { return tok.ID == id })
 	if i < 0 {
 		t.Fatalf("no token %s", id)
 	}

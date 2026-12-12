@@ -76,13 +76,13 @@ func openDesktopHub(t *testing.T, path string) *desktopHub {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	feed := core.NewFeed()
-	h := &desktopHub{store: store, access: core.NewAccess(store, feed, now, rand.Reader, core.Hooks{})}
+	h := &desktopHub{store: store, access: core.NewAccess(store, feed, now, rand.Reader, core.Hooks{}, domain.SealingKey{})}
 	h.sessions = &crashable{Sessions: core.NewSessions(store, feed, core.Hooks{Wake: func() { h.dispatcher.Notify() }}, now)}
 	if err := h.sessions.Reset(ctx); err != nil {
 		t.Fatal(err)
 	}
 	h.adapter = ws.New(ws.Options{Sessions: h.sessions, Now: now, Log: log})
-	calls := core.NewCalls(store, feed, map[domain.TransportKind]core.Caller{domain.TransportWebSocket: h.adapter}, now, rand.Reader, log)
+	calls := core.NewCalls(store, feed, map[domain.TransportKind]core.Caller{domain.TransportWebSocket: h.adapter}, now, rand.Reader, log, domain.SealingKey{})
 	h.dispatcher = core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, func(domain.EventID) {})
 	h.events = core.NewEvents(store, now, rand.Reader, h.dispatcher.Notify, func(domain.EventID) {})
 	h.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -12,6 +12,7 @@ Content-Type: application/json
       "contracts:check"
     ],
     "createdAt": "2026-12-06T15:24:15.091Z",
-    "lastUsedAt": null
+    "lastUsedAt": null,
+    "serverCredential": null
   }
 }

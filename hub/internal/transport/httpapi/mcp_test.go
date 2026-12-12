@@ -145,17 +145,29 @@ func (e *env) sync(t *testing.T, app string) {
 }
 
 // fakeServers is core.MCPServers with a tool list or a failure per app,
-// and some apps it runs as stdio servers.
+// some apps it runs as stdio servers, and the bearer token an app needs.
 type fakeServers struct {
 	configured []domain.AppID
 
 	mu    sync.Mutex
 	tools map[domain.AppID][]domain.MCPTool
 	errs  map[domain.AppID]error
+	need  map[domain.AppID]domain.Secret
 }
 
 func newFakeServers(configured ...domain.AppID) *fakeServers {
-	return &fakeServers{configured: configured, tools: map[domain.AppID][]domain.MCPTool{}, errs: map[domain.AppID]error{}}
+	return &fakeServers{
+		configured: configured, tools: map[domain.AppID][]domain.MCPTool{}, errs: map[domain.AppID]error{},
+		need: map[domain.AppID]domain.Secret{},
+	}
+}
+
+// mailerNeeds makes mailer answer 401 to a list without bearer, and 403 to
+// one with another.
+func (f *fakeServers) mailerNeeds(bearer domain.Secret) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.need["mailer"] = bearer
 }
 
 // serve makes app list mailerTools.
@@ -175,14 +187,20 @@ func (f *fakeServers) fail(app domain.AppID, err error) {
 	f.errs[app] = err
 }
 
-func (f *fakeServers) ListTools(_ context.Context, app domain.AppID, url string) ([]domain.MCPTool, error) {
+func (f *fakeServers) ListTools(_ context.Context, app domain.AppID, to domain.Endpoint) ([]domain.MCPTool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if url == "" && !f.Runs(app) {
+	if to.Transport.Stdio() && !f.Runs(app) {
 		return nil, fmt.Errorf("no stdio server %s: %w", app, domain.ErrNotServing)
 	}
 	if err := f.errs[app]; err != nil {
 		return nil, err
+	}
+	switch need, ok := f.need[app]; {
+	case ok && to.Bearer == "":
+		return nil, &domain.MCPUnreachableError{Reason: domain.MCPNeedsAuthorization, HTTPStatus: http.StatusUnauthorized}
+	case ok && to.Bearer != need:
+		return nil, &domain.MCPUnreachableError{Reason: domain.MCPAuthorizationRefused, HTTPStatus: http.StatusForbidden}
 	}
 	return slices.Clone(f.tools[app]), nil
 }

@@ -296,7 +296,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid and pairing_request_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -316,6 +316,21 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "reason": {
+          "description": "Why the hub couldn't list the MCP server's tools, for mcp_unreachable (ADR-0025 §7, ADR-0030 §6). authorization: the server answered 401 or 403 to a request without a bearer token. authorization_refused: it answered 401 or 403 to the bearer token the hub sent.",
+          "enum": [
+            "no_connection",
+            "tls",
+            "timeout",
+            "http_status",
+            "authorization",
+            "authorization_refused",
+            "not_mcp",
+            "egress",
+            "not_running",
+            "too_long"
           ]
         }
       }
@@ -2517,7 +2532,7 @@
       }
     },
     "Token": {
-      "description": "An app or CI token, as GET /api/v1/tokens lists it. The secret itself is never shown again after it is created: prefix is its kind and first 4 hex characters.",
+      "description": "An app or CI token, as GET /api/v1/tokens lists it. The secret itself is never shown again after it is created: prefix is its kind and first 4 hex characters. A paired MCP server's serving token carries the bearer token the hub presents to the server, never its value (ADR-0030 §4).",
       "type": "object",
       "required": [
         "id",
@@ -2526,7 +2541,8 @@
         "prefix",
         "scopes",
         "createdAt",
-        "lastUsedAt"
+        "lastUsedAt",
+        "serverCredential"
       ],
       "additionalProperties": false,
       "properties": {
@@ -2563,6 +2579,42 @@
               "type": "null"
             }
           ]
+        },
+        "serverCredential": {
+          "description": "The credential the hub presents to the MCP server this token serves, without its value; null when it has none, as for every CI token and every app token of an app that isn't a paired MCP server.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerCredential"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ServerCredential": {
+      "description": "A credential the hub stores, sealed, for an MCP server it calls under an app token, and sends only to the origin it was given for (README §7, ADR-0030 §4). Its value is never shown.",
+      "type": "object",
+      "required": ["kind", "origin", "setAt", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "bearer: sent as Authorization: Bearer on every request to the server.",
+          "const": "bearer"
+        },
+        "origin": {
+          "description": "The scheme, host and port of the url it was given for, such as https://mailer.acme.internal.",
+          "type": "string",
+          "pattern": "^https?://[^/\\s]+$"
+        },
+        "setAt": {
+          "description": "When it was set, by a pairing or PUT /api/v1/tokens/{id}/server-credential.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "state": {
+          "description": "ok: the hub sends it. unreadable: it was sealed with another sealing key, so the hub can't open it and sends nothing. other_origin: the app's server has moved to another origin since, so the hub sends nothing. Either way the server answers as if it had none until the credential is replaced.",
+          "enum": ["ok", "unreadable", "other_origin"]
         }
       }
     },
@@ -2812,7 +2864,7 @@
       }
     },
     "McpPairingRequest": {
-      "description": "A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7).",
+      "description": "A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7). With bearer, the hub presents it to the server, and stores it sealed for the new token (ADR-0030 §7).",
       "type": "object",
       "required": ["code", "mcp"],
       "additionalProperties": false,
@@ -2837,10 +2889,21 @@
               "format": "uri",
               "maxLength": 2048,
               "pattern": "^https?://[^\\s]+$"
+            },
+            "bearer": {
+              "description": "The bearer token the server takes, when it needs one. The hub lists the tools with it, and stores it only when the pairing succeeds.",
+              "$ref": "#/$defs/BearerToken"
             }
           }
         }
       }
+    },
+    "BearerToken": {
+      "description": "A static bearer token the hub presents to an MCP server as Authorization: Bearer <token> (RFC 6750). 1 to 4,096 visible ASCII characters with no spaces, so no CR or LF can reach a header. Without the Bearer scheme.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^[!-~]+$"
     },
     "Pairing": {
       "description": "The 201 of POST /api/v1/pairings: the new app token, the manifest it published, the hub's name, and the rules that use the app, with those its contract paused (ADR-0016 §4, ADR-0022 §3). A manifest pairing has the token's secret; an MCP pairing has none, since nothing presents the token, and has the sync that published its tools (ADR-0025 §7).",
@@ -3036,6 +3099,17 @@
         "rules": {
           "description": "The rules that use the app, with those a published version paused. paused is empty when unchanged.",
           "$ref": "#/$defs/AppRules"
+        }
+      }
+    },
+    "ServerCredentialRequest": {
+      "description": "The request of PUT /api/v1/tokens/{id}/server-credential (operator): a bearer token for the MCP server the token serves, set or replaced. The hub lists the server's tools with it first, stores it only when that works, and answers the McpSync of that list (ADR-0030 §7).",
+      "type": "object",
+      "required": ["bearer"],
+      "additionalProperties": false,
+      "properties": {
+        "bearer": {
+          "$ref": "#/$defs/BearerToken"
         }
       }
     },

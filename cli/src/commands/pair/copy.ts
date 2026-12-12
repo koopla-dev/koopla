@@ -87,11 +87,17 @@ function sentence(advice: string): string {
   return `${advice.charAt(0).toUpperCase()}${advice.slice(1)}.`;
 }
 
-/** W-PLAIN-HTTP (§2.3). */
-export function plainHttpWarning(hub: string): Warning {
+/**
+ * W-PLAIN-HTTP (§2.3, §9.7.4): the app's token coming back, or an MCP
+ * server's bearer token going to the hub.
+ */
+export function plainHttpWarning(
+  hub: string,
+  token: "token" | "bearer token" = "token",
+): Warning {
   return {
     code: "W-PLAIN-HTTP",
-    message: "The token will cross the network unencrypted",
+    message: `The ${token} will cross the network unencrypted`,
     context: [`plain HTTP to ${hostOf(hub)}`],
     fix: "Fine on a network you trust. Otherwise serve the hub over HTTPS first.",
     details: { hub },

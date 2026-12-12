@@ -11,6 +11,7 @@ import type {
   PairingCode,
   Problem,
   RuleStates,
+  TokenList,
   Traffic,
 } from "@koopla/spec/types";
 import { Child } from "./child.ts";
@@ -150,12 +151,47 @@ export class Hub {
     return this.api<AuditPage>("GET", `/api/v1/audit${query}`);
   }
 
+  /** GET /api/v1/tokens: every app and CI token, with its serverCredential. */
+  tokens(): Promise<TokenList> {
+    return this.api<TokenList>("GET", "/api/v1/tokens");
+  }
+
+  /**
+   * PUT /api/v1/tokens/{id}/server-credential: the bearer token the hub
+   * presents to the MCP server the token serves (ADR-0030 §7).
+   */
+  setServerCredential(id: string, bearer: string): Promise<McpSync> {
+    return this.api<McpSync>(
+      "PUT",
+      `/api/v1/tokens/${encodeURIComponent(id)}/server-credential`,
+      { bearer },
+    );
+  }
+
+  /** DELETE /api/v1/tokens/{id}: revokes an app or CI token. */
+  async revokeToken(id: string): Promise<void> {
+    await this.raw("DELETE", `/api/v1/tokens/${encodeURIComponent(id)}`);
+  }
+
+  /** GET path as the operator, as text, such as the audit export's CSV. */
+  async text(path: string): Promise<string> {
+    return (await this.raw("GET", path)).text();
+  }
+
   /** Calls the API with the operator token, and fails unless it's a 2xx. */
   private async api<T>(
     method: string,
     path: string,
     body?: unknown,
   ): Promise<T> {
+    return (await (await this.raw(method, path, body)).json()) as T;
+  }
+
+  private async raw(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<Response> {
     const res = await fetch(`${this.url}${path}`, {
       method,
       headers: {
@@ -169,6 +205,6 @@ export class Hub {
         `${method} ${path}: ${String(res.status)} ${await res.text()}`,
       );
     }
-    return (await res.json()) as T;
+    return res;
   }
 }

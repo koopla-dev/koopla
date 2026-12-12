@@ -55,7 +55,9 @@ export type {
   ConfirmPrompt,
   InputPrompt,
   LineOptions,
+  SecretPrompt,
   Step,
+  Unaskable,
   Ui,
   UiOptions,
   UiSession,
@@ -64,3 +66,4 @@ export type {
 export { envelope, errorJson, failureJson } from "./envelope.js";
 export type { CheckFailure } from "./envelope.js";
 export { runnerOf } from "./runner.js";
+export { readPiped } from "./stdin.js";

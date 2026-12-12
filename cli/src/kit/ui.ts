@@ -164,6 +164,35 @@ export interface InputPrompt<F extends string> {
    */
   readonly normalize?: (value: string) => string;
 }
+/**
+ * A question whose answer is a secret, such as a token (ADR-0030 §8). It
+ * echoes nothing, has no default, and no flag answers it: a command that
+ * takes the secret another way, such as from a pipe, doesn't ask. Its
+ * answered line says "entered", never the value or its length.
+ */
+export interface SecretPrompt {
+  readonly message: Text;
+  readonly hint?: Text;
+  /**
+   * The reason an answer is refused, or undefined: called with every answer,
+   * the empty one included, trimmed of spaces and line breaks around it. The
+   * reason is shown without the value.
+   */
+  readonly validate: (value: string) => Text | undefined;
+  /**
+   * Why the last answer was refused after it was given, such as by a server
+   * that checked it: printed as the ✕ line before the question is asked
+   * again in place.
+   */
+  readonly refused?: Text;
+}
+
+/**
+ * Why a question no flag answers can't be asked: --json, --yes, or no
+ * terminal to ask in (OUTPUT.md §7).
+ */
+export type Unaskable = "json" | "yes" | "no-terminal";
+
 export interface ChoosePrompt<T, F extends string> {
   readonly message: Text;
   readonly choices: readonly Choice<T>[];
@@ -232,6 +261,13 @@ export interface Ui<FlagName extends string = string> {
   confirm(prompt: ConfirmPrompt): Promise<boolean>;
   input(prompt: InputPrompt<FlagName>): Promise<string>;
   choose<T>(prompt: ChoosePrompt<T, FlagName>): Promise<readonly T[]>;
+  /** Asks only when unaskable() is undefined: the command checks first. */
+  secret(prompt: SecretPrompt): Promise<string>;
+  /**
+   * Why a question that no flag or default answers can't be asked in this
+   * run, or undefined when it can. The command words what to do instead.
+   */
+  unaskable(): Unaskable | undefined;
 }
 
 export interface UiOptions {
@@ -402,6 +438,14 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
     err.print(answerLines(message, hint, answer, look));
   };
   const flag = (name: string): unknown => options.flags[name];
+  const unaskable = (): Unaskable | undefined =>
+    modes.stdout.kind === "json"
+      ? "json"
+      : options.yes
+        ? "yes"
+        : modes.interactive
+          ? undefined
+          : "no-terminal";
 
   const ui: Ui<F> = {
     header(tagline) {
@@ -702,6 +746,37 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
         return pick(picked);
       });
     },
+
+    async secret(prompt) {
+      return exclusive("a prompt", async () => {
+        if (unaskable() !== undefined)
+          throw new Error("a secret prompt can't be asked in this run");
+        const term = terminal();
+        const asked = promptPieces(prompt.message, prompt.hint, term.look);
+        let problem = prompt.refused;
+        for (;;) {
+          if (problem !== undefined)
+            err.print(
+              lineLines("failed", problem, [], term.look, 2, false, true),
+            );
+          const value = (await readLine(term, asked, true)).trim();
+          rewriteAnswered(
+            options.stderr,
+            answerLines(
+              prompt.message,
+              prompt.hint,
+              value === "" ? [] : t.detail("entered"),
+              term.look,
+            ),
+            promptRows(asked, "", term.look),
+          );
+          problem = prompt.validate(value);
+          if (problem === undefined) return value;
+        }
+      });
+    },
+
+    unaskable,
   };
 
   return {

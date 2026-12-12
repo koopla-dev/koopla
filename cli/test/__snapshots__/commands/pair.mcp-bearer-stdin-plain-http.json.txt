@@ -1,0 +1,47 @@
+{
+  "ok": true,
+  "app": "mailer",
+  "version": "1.0.0",
+  "hub": {
+    "url": "http://hub.lan:7400",
+    "name": "hub.local"
+  },
+  "published": {
+    "actions": 2,
+    "events": 0
+  },
+  "rules": {
+    "using": 0,
+    "compatible": 0,
+    "paused": []
+  },
+  "token": {
+    "id": "tok_8e2a4c6f0b1d3e57",
+    "prefix": "kpl_live_c1a8",
+    "scopes": [
+      "actions:serve"
+    ]
+  },
+  "env_file": null,
+  "gitignore": null,
+  "mcp": {
+    "url": "https://mailer.acme.internal/mcp",
+    "outcome": "published",
+    "previous": null,
+    "tools": 2,
+    "skipped": [],
+    "relaxed": [],
+    "credential": "bearer"
+  },
+  "dashboard": "http://hub.lan:7400/apps/mailer",
+  "warnings": [
+    {
+      "code": "W-PLAIN-HTTP",
+      "message": "The bearer token will cross the network unencrypted. Fine on a network you trust. Otherwise serve the hub over HTTPS first.",
+      "hub": "http://hub.lan:7400"
+    }
+  ],
+  "next": []
+}
+
+[exit 0]

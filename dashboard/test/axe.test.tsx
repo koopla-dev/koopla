@@ -1,7 +1,7 @@
 // axe-core on the shell in both themes (ADR-0008 §10). jsdom computes no
 // styles, so colour contrast is checked by design/test/themes.test.ts here,
 // and in a real browser by the e2e script.
-import type { App } from "@koopla/spec/types";
+import type { App, ServerCredential } from "@koopla/spec/types";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -18,6 +18,7 @@ import {
   ciToken,
   FakeEventsApi,
   FakeHubApi,
+  mcpSync,
   problem,
   token,
 } from "./hub-api.js";
@@ -273,6 +274,148 @@ describe.each(["light", "dark"])("in the %s theme", (theme) => {
         cleanup();
         await withPanel([]);
         await within(panel()).findByText(/^No apps yet/);
+        expect(await violations()).toEqual([]);
+      });
+    });
+    describe("with an MCP server's bearer token (credential spec §6)", () => {
+      const URL = "https://mailer.acme.internal/mcp";
+      const mailerApp: App = {
+        ...app("mailer", "mcp"),
+        transport: { kind: "mcp", url: URL },
+      };
+      const stored = (
+        state: "ok" | "unreadable" | "other_origin",
+      ): ServerCredential => ({
+        kind: "bearer",
+        origin:
+          state === "other_origin"
+            ? "https://old.acme.internal"
+            : "https://mailer.acme.internal",
+        setAt: "2026-12-12T10:00:00.000Z",
+        state,
+      });
+      const mailer = (serverCredential: ServerCredential | null) =>
+        token(
+          "mailer",
+          { scopes: ["actions:serve"], serverCredential },
+          0xc1a8,
+        );
+      const withLine = async (
+        serverCredential: ServerCredential | null,
+        hub = new FakeHubApi(),
+      ) => {
+        hub.tokens = [token("budget", {}, 1), mailer(serverCredential)];
+        document.documentElement.dataset["theme"] = theme;
+        await renderDashboard({
+          path: "/settings/pairing",
+          api: hub.handle,
+          apps: [app("budget"), mailerApp],
+        });
+        await screen.findByText("kpl_live_c1a8…");
+        return hub;
+      };
+      const credentialButton = () =>
+        screen.getByRole("button", { name: /bearer token for mailer$/ });
+      const panel = () =>
+        screen.getByRole("region", { name: /^Bearer token for mailer/ });
+      const save = async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(within(panel()).getByLabelText("Bearer token"));
+        await user.paste("sk_live_axe");
+        await user.click(
+          within(panel()).getByRole("button", { name: "Save token" }),
+        );
+      };
+
+      it.each([
+        null,
+        stored("ok"),
+        stored("unreadable"),
+        stored("other_origin"),
+      ])(
+        "has no violations with the line and its open panel: %j",
+        async (credential) => {
+          const user = userEvent.setup();
+          await withLine(credential);
+          expect(await violations()).toEqual([]);
+          await user.click(credentialButton());
+          expect(await violations()).toEqual([]);
+          await user.click(
+            within(panel()).getByRole("button", { name: "Save token" }),
+          );
+          await within(panel()).findByText("Paste the bearer token first.");
+          expect(await violations()).toEqual([]);
+        },
+      );
+
+      it("has no violations while checking and after a failure", async () => {
+        const user = userEvent.setup();
+        const hub = new FakeHubApi();
+        hub.credentialAnswer = "never";
+        await withLine(null, hub);
+        await user.click(credentialButton());
+        await save(user);
+        await within(panel()).findByText("Checking it with", { exact: false });
+        expect(await violations()).toEqual([]);
+        cleanup();
+
+        const failing = new FakeHubApi();
+        failing.credentialAnswer = problem(
+          502,
+          "mcp_unreachable",
+          "It answered 401.",
+          { reason: "authorization_refused" },
+        );
+        await withLine(stored("ok"), failing);
+        await user.click(credentialButton());
+        await save(user);
+        await within(panel()).findByText(/refused this token/);
+        expect(await violations()).toEqual([]);
+      });
+
+      it("has no violations saved with a paused rule", async () => {
+        const user = userEvent.setup();
+        const hub = new FakeHubApi();
+        hub.credentialSync = mcpSync("mailer", {
+          outcome: "published",
+          version: "2.0.0",
+          rules: {
+            using: 1,
+            paused: [
+              {
+                rule: "receipt-on-order",
+                on: "shop.order.paid",
+                call: "mailer.send",
+                findings: [
+                  {
+                    code: "field_removed",
+                    effect: "breaking",
+                    at: "/actions/send/input",
+                    path: ["to"],
+                    reason: "was removed",
+                    rules: [{ rule: "receipt-on-order", fields: ["to"] }],
+                  },
+                ],
+              },
+            ],
+          },
+        });
+        await withLine(null, hub);
+        await user.click(credentialButton());
+        await save(user);
+        await within(panel()).findByRole("button", { name: "Done" });
+        expect(await violations()).toEqual([]);
+      });
+
+      it("has no violations confirming a revoke, and with the line deleted", async () => {
+        const user = userEvent.setup();
+        await withLine(stored("ok"));
+        await user.click(
+          screen.getByRole("button", { name: /^Revoke token for mailer/ }),
+        );
+        await screen.findByRole("button", { name: "Cancel" });
+        expect(await violations()).toEqual([]);
+        await user.click(screen.getByRole("button", { name: "Revoke token" }));
+        await screen.findByText("Bearer token deleted");
         expect(await violations()).toEqual([]);
       });
     });

@@ -74,7 +74,10 @@ func New(opts Options) *Caller {
 // returns its answer. It implements core.Caller: see there for what each
 // error means. A request the hub builds that breaks call.schema.json, or
 // that it can't sign, is a bug in the hub, and comes back as a plain error.
-func (c *Caller) Send(ctx context.Context, to domain.Transport, req domain.CallRequest) (domain.Answer, error) {
+// An http app is reached by its signature, never a bearer token, so
+// to.Bearer is ignored (ADR-0030 §6).
+func (c *Caller) Send(ctx context.Context, endpoint domain.Endpoint, req domain.CallRequest) (domain.Answer, error) {
+	to := endpoint.Transport
 	if to.Kind != domain.TransportHTTP {
 		return domain.Answer{}, fmt.Errorf("jsonrpc: the transport %q is not http", to.Kind)
 	}

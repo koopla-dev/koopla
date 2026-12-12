@@ -28,6 +28,24 @@ describe("readConfig", () => {
     expect(config.tools).toEqual(["send_email"]);
   });
 
+  it("reads MAILER_BEARER and MAILER_REQUESTS, and treats empty as unset", () => {
+    const config = readConfig(["--http", "7410"], {
+      ...env,
+      MAILER_BEARER: "s3cret-token",
+      MAILER_REQUESTS: "/tmp/requests.jsonl",
+    });
+    expect(config.bearer).toBe("s3cret-token");
+    expect(config.requests).toBe("/tmp/requests.jsonl");
+
+    const unset = readConfig(["--http", "7410"], {
+      ...env,
+      MAILER_BEARER: "",
+      MAILER_REQUESTS: "",
+    });
+    expect(unset).not.toHaveProperty("bearer");
+    expect(unset).not.toHaveProperty("requests");
+  });
+
   it.each([
     [["--stdio"], {}, "MAILER_OUTBOX is not set"],
     [["--stdio"], { MAILER_OUTBOX: "" }, "MAILER_OUTBOX is not set"],
@@ -41,6 +59,7 @@ describe("readConfig", () => {
       { ...env, MAILER_TOOLS: "send_fax" },
       'unknown tool "send_fax"',
     ],
+    [["--stdio"], { ...env, MAILER_BEARER: "two words" }, "MAILER_BEARER"],
   ])("refuses %j with %j", (args, environment, message) => {
     expect(() => readConfig(args, environment)).toThrow(ConfigError);
     expect(() => readConfig(args, environment)).toThrow(message);
