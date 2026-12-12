@@ -143,6 +143,8 @@ The rules for turning validator output into problems, the §5 checks and compili
 | runner  | `spec/conformance` (package `conformance`) | `@koopla/spec/conformance` |
 | source  | `spec/validate/`, `spec/conformance/`      | `spec/src/`, `spec/test/`  |
 
+> Python has the same in `spec/python/`: `koopla_spec.validate` and `koopla_spec.conformance` ([ADR-0033 §10](0033-python-sdk-api-schemas-transports-packaging-and-init.md#10-koopla-spec-the-python-checker-signatures-and-runner-in-spec)).
+
 **The checker is production code.** The hub, SDK and CLI check manifests, calls and values with it, and wrap its problems in their own typed errors. The hub core, SDK and CLI ADRs decide how they wrap them. In both languages it offers:
 
 - checking a manifest, which returns either every problem or the manifest's compiled schemas, ready to check a value against an action's input or output or an event's payload
@@ -243,6 +245,8 @@ A package's test is then `it.each(conformanceCases(subject))("$name", ({ check }
 | SDK     | `sdk-js/test/conformance`                   | the checker: manifests, calls, payloads | BORG-398                                                                                                                                                                                                      |
 | CLI     | `cli/test/conformance`, new                 | the checker: manifests                  | BORG-400 (manifests). Never for compat: `koopla test` asks the hub ([ADR-0020 §1](0020-compatibility-checker-findings-and-rule-use.md#1-one-go-package-speccompat))                                           |
 
+> [ADR-0033 §14](0033-python-sdk-api-schemas-transports-packaging-and-init.md#14-conformance-and-tests) adds `koopla-spec`'s run (`spec/python/tests`) and the Python SDK's (`sdk-py/tests/conformance`), which uses the SDK's own code from its first PR.
+
 - Until a package has its own code for a kind, its subject for that kind is the checker, so the wiring already runs in CI. When a PR gives a package its own path for a kind, such as the hub's publish endpoint decoding into domain types after the check, it switches that kind's subject in the same PR. Until then, each stand-in is marked with the issue that replaces it, such as `TODO(BORG-393)`, and QA checks for it.
 - `make conformance` runs `./spec/conformance`, `./hub/internal/conformance` and the `conformance` script of every package, now including `@koopla/spec` and `@koopla/cli`. `make test` leaves them out. CI's `conformance` job already runs `make conformance`.
 - `spec_test.go` keeps its `$id` and README checks. Its valid-fixture and folder checks move into the runner, which now runs them in both languages.
@@ -270,4 +274,4 @@ A package's test is then `it.each(conformanceCases(subject))("$name", ({ check }
 - Until a package switches its subject, its conformance run proves only the wiring and the fixtures, not the package's own behaviour. §5 lists the issues that switch them.
 - Go builds the validator from our fork's copy of upstream PR #260 until upstream releases a fix for #276. The fork carries only that commit and needs no other upkeep; when a release lands, we move to it and can archive the fork.
 - Go and TypeScript accept the same patterns and match them the same way, because both checkers allow only the portable syntax and Go rewrites the three tokens whose meaning differs (ADR-0003 §3). Fixtures cover each construct the syntax refuses and each token the rewrite changes.
-- Other implementations, such as the Python SDK in P4 or third-party hubs, can run the fixtures with a runner of their own, because the format is language-neutral.
+- Other implementations, such as the Python SDK in P4 or third-party hubs, can run the fixtures with a runner of their own, because the format is language-neutral. [ADR-0033 §10](0033-python-sdk-api-schemas-transports-packaging-and-init.md#10-koopla-spec-the-python-checker-signatures-and-runner-in-spec) adds Python's checker and runner to `spec/` as `koopla-spec`, and §14 runs the Python SDK's own code against the fixtures.
