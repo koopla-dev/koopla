@@ -135,11 +135,11 @@ The `<title>` names the page first: "Quickstart · Koopla docs", "koopla rules a
 | Group           | Pages                                            |
 | --------------- | ------------------------------------------------ |
 | GETTING STARTED | Introduction, Quickstart, Concepts               |
-| GUIDES          | Web apps, MCP servers                            |
+| GUIDES          | Web apps, Desktop apps, MCP servers              |
 | REFERENCE       | Manifest, Rules, Contracts, CLI, Errors, Hub API |
 | RUNNING KOOPLA  | Self-hosting, Security, Upgrading                |
 
-- The board's Desktop apps, Adapters and OS bridges are left out until their features exist (P4, Later).
+- The board's Adapters and OS bridges are left out until their features exist (Later). Desktop apps came back with BORG-420, as the board has it.
 - Contracts and Errors are new: `koopla test` and every error already link to them.
 - "MCP servers" is added last, when #51 has merged (ADR §14). Until then the group holds Web apps alone.
 - "Rules" covers rules and JSONata, as the issue names them. "Hub API" links to its own docs page, which points at spec §8 and the `hub-api` schema reference rather than repeating them.
@@ -272,7 +272,7 @@ The hub is a single binary. …
 
 ### 3.4 What the quickstart's cards are
 
-The board's "Desktop apps" card goes (§12). The three are Manifest spec (`/spec/`), Rules and JSONata (`/docs/rules/`) and Contract tests (`/docs/contracts/`), with the copy above.
+The board's three: Manifest spec (`/spec/`), Desktop apps (`/docs/desktop-apps/`) and Contract tests (`/docs/contracts/`), with the board's copy. Until BORG-420 brought desktop apps, Rules and JSONata (`/docs/rules/`) stood in for Desktop apps.
 
 ### 3.5 Why no other directives
 
@@ -792,8 +792,8 @@ The build PR adds each of these to "Known issues in the canvas" in `design/READM
 
 **Content (ADR §13):**
 
-1. **Docs nav:** no Desktop apps, Adapters or OS bridges; Contracts and Errors added; MCP servers when #51 merges (§2.2).
-2. **Quickstart:** "Before you start" says Node 24+ for the CLI and Node 22+ for the SDK (BORG-495), and drops Python; no `pip` or Python tabs; "Add the SDK" shows the line that serves calls; Docker and binary commands use BORG-418's names, not `koopla/hub:0.1`; the "Desktop apps" card becomes "Rules and JSONata" (§3.4). Code comes from `examples/` (`file=`), so it may differ from the board's sample.
+1. **Docs nav:** no Adapters or OS bridges (Desktop apps since BORG-420); Contracts and Errors added; MCP servers when #51 merges (§2.2).
+2. **Quickstart:** "Before you start" says Node 24+ for the CLI and Node 22+ for the SDK (BORG-495), and drops Python; no `pip` or Python tabs; "Add the SDK" shows the line that serves calls; Docker and binary commands use BORG-418's names, not `koopla/hub:0.1`; the cards are the board's since BORG-420 (§3.4). Code comes from `examples/` (`file=`), so it may differ from the board's sample.
 3. **Spec:** the `koopla.yaml` tab goes (`E-MANIFEST-YAML`). The page renders the real README, so it has nine sections and appendix A, and §6's table has 15 rows, not 7.
 4. **Changelog:** the board's v0.0.7 to v0.0.9 are sample data. The page starts at the first real release, and shows §6.7's empty state until then.
 5. **Feedback and Subscribe:** §11.

@@ -143,6 +143,8 @@ CREATE INDEX calls_by_app ON calls (app, started_at);
 - **`group`** is the current manifest's `group` (§4). Like `transport.url`, it is left out when the manifest has none.
 - Both members are additive (ADR-0005 §7).
 
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §5: a `websocket` app's `presence` is online while it has a session open, whatever its `lastSeenAt`.
+
 ### 4. Groups: an optional `group` in the manifest
 
 ```json
