@@ -1,0 +1,24 @@
+{Kw} koopla dev {/}{Gw}│ localhost:7400 ● online │ 8 apps · 1 offline │ 14 rules · 3 paused │ 1.0 ev/s         {/}
+ {d}╭─ [1] Apps ───────────────╮{/} {g}┏━ {/}{gw}[3] Rules{/}{g} ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓{/}
+ {d}│{/} {g}●{/} shop              {d}65/m{/} {d}│{/} {g}┃{/}{G} ● invoice-on-order                                           24/m {/}{g}┃{/}
+ {d}│{/} {g}●{/} invoicer          {d}82/m{/} {d}│{/} {g}┃{/} {g}●{/} receipt-on-paid                                            {d}19/m{/} {g}┃{/}
+ {d}│{/} {g}●{/} notes             {d}23/m{/} {d}│{/} {g}┃{/} ↻ notes-to-crm                                           {d}retrying{/} {g}┃{/}
+ {d}│{/} {d}○{/} crm            {d}offline{/} {d}│{/} {g}┃{/} {d}❚{/} low-stock-reminder                                       {d}paused{/} {g}┃{/}
+ {d}│{/} {g}●{/} mailer            {d}39/m{/} {d}│{/} {g}┃{/} {r}✕{/} invoice-to-budget                                        {r}paused{/} {g}┃{/}
+ {d}│{/}{G} ● budget        contract {/}{d}│{/} {g}┃{/} {g}●{/} refund-void                                                {d}20/m{/} {g}┃{/}
+ {d}│{/} {g}●{/} stock             {d}41/m{/} {d}│{/} {g}┃{/} {g}●{/} reply-to-notes                                             {d}20/m{/} {g}┃{/}
+ {d}│{/} {g}●{/} calendar          {d}20/m{/} {d}│{/} {g}┃{/} {g}●{/} stock-flag                                                  {d}1/m{/} {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/} {g}●{/} order-to-stock                                             {d}20/m{/} {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/} {g}●{/} low-stock-calendar                                         {d}20/m{/} {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/} {r}✕{/} budget-sync                                              {r}paused{/} {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/} {g}●{/} refund-note                                                 {d}0/m{/} {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/} {g}●{/} contact-receipt                                             {d}0/m{/} {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/} {g}●{/} paid-note                                                   {d}0/m{/} {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/}                                                                   {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/}                                                                   {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/}                                                                   {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/}                                                                   {g}┃{/}
+ {d}│{/}                          {d}│{/} {g}┃{/}                                                                   {g}┃{/}
+ {d}│{/} {d}↑↓ select · enter open{/}   {d}│{/} {g}┃{/} {d}t test · e edit in $EDITOR · enter open{/}                           {g}┃{/}
+ {d}╰──────────────────────────╯{/} {g}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛{/}
+ {v} 1 {/} apps  {v} 2 {/} events  {v} 3 {/}{w} rules{/}  {v} / {/} filter  {v} p {/} pause  {v} r {/} replay  {v} o {/} open  {v} ? {/} help  {v} q {/} quit

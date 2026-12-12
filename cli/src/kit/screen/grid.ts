@@ -61,6 +61,16 @@ export interface WriteOptions {
   readonly tone?: Role;
 }
 
+export interface WrapOptions {
+  /** Later lines start this many cells in: the caller writes them there. */
+  readonly hang?: number;
+  /** Break at the width wherever it falls, rather than at the last space. */
+  readonly edge?: boolean;
+  readonly ground?: Ground;
+  readonly bold?: boolean;
+  readonly tone?: Role;
+}
+
 /** A run of text in one style, as the kit's own blocks lay it out. */
 export interface StyledRun {
   readonly text: string;
@@ -147,14 +157,68 @@ export class Grid {
     options: Pick<WriteOptions, "ground" | "bold" | "tone"> = {},
   ): StyledRun[] {
     const base = options.tone === undefined ? null : roleColor[options.tone];
-    return piecesOf(visible(text), this.#look, base).map((piece) => ({
-      text: piece.text,
-      style: {
-        color: piece.color,
-        bold: options.bold === true,
-        ground: options.ground ?? null,
-      },
-    }));
+    return piecesOf(visible(text, this.#look.glyphs), this.#look, base).map(
+      (piece) => ({
+        text: piece.text,
+        style: {
+          color: piece.color,
+          bold: options.bold === true,
+          ground: options.ground ?? null,
+        },
+      }),
+    );
+  }
+
+  /**
+   * Text as lines no wider than width, never cut: the first line takes
+   * width, each later one width - hang, since the caller writes it hang
+   * cells in. Lines break at the last space that fits, or with edge at the
+   * width itself; a wide character that would straddle it moves to the
+   * next line.
+   */
+  wrap(text: Text, width: number, options: WrapOptions = {}): StyledRun[][] {
+    const cells = this.runsOf(text, options).flatMap((run) =>
+      graphemes(run.text).map((g) => ({ ...g, style: run.style })),
+    );
+    const hang = options.hang ?? 0;
+    const lines: StyledCell[][] = [];
+    let line: StyledCell[] = [];
+    let used = 0;
+    const room = (): number =>
+      Math.max(1, lines.length === 0 ? width : width - hang);
+    for (const cell of cells) {
+      if (used + cell.width <= room() || line.length === 0) {
+        line.push(cell);
+        used += cell.width;
+        continue;
+      }
+      // A space where the line breaks is dropped.
+      if (options.edge !== true && cell.text === " ") {
+        lines.push(line);
+        line = [];
+        used = 0;
+        continue;
+      }
+      const space = options.edge === true ? -1 : lastSpace(line);
+      if (space > 0) {
+        lines.push(line.slice(0, space));
+        line = line.slice(space + 1);
+      } else {
+        lines.push(line);
+        line = [];
+      }
+      line.push(cell);
+      used = line.reduce((sum, c) => sum + c.width, 0);
+      // What was carried over may itself be too wide for a later line.
+      while (used > room() && line.length > 1) {
+        const fits = fitting(line, room());
+        lines.push(line.slice(0, fits));
+        line = line.slice(fits);
+        used = line.reduce((sum, c) => sum + c.width, 0);
+      }
+    }
+    lines.push(line);
+    return lines.map(joinCells);
   }
 
   /** Lays out styled runs at (row, col), as write() does. */
@@ -238,10 +302,21 @@ export function measure(text: Text, options: GridOptions = {}): number {
     );
 }
 
-/** Tabs and newlines in data show as \t and \n (spec cli-dev §15). */
-function visible(text: Text): Text {
+/**
+ * Tabs and newlines in data show as \t and \n (spec cli-dev §15). Without
+ * UTF-8, · → and … in text become , -> and ... (spec cli-dev §12).
+ */
+function visible(text: Text, glyphs: boolean): Text {
+  const plain = (s: string): string =>
+    glyphs
+      ? s
+      : s
+          .replaceAll(" · ", ", ")
+          .replaceAll("·", ",")
+          .replaceAll("→", "->")
+          .replaceAll("…", "...");
   const show = (s: string): string =>
-    s.replaceAll("\t", "\\t").replaceAll("\n", "\\n");
+    plain(s.replaceAll("\t", "\\t").replaceAll("\n", "\\n"));
   return itemsOf(text).map((item): string | Span =>
     typeof item === "string"
       ? show(item)
@@ -273,6 +348,44 @@ function graphemes(text: string): Grapheme[] {
     out.push({ text: segment, width: width >= 2 ? 2 : 1 });
   }
   return out;
+}
+
+interface StyledCell extends Grapheme {
+  readonly style: CellStyle;
+}
+
+/** Where the last space of a line is, or -1. */
+function lastSpace(line: readonly StyledCell[]): number {
+  for (let i = line.length - 1; i >= 0; i--)
+    if (line[i]?.text === " ") return i;
+  return -1;
+}
+
+/** How many of the cells fit in width, at least one. */
+function fitting(line: readonly StyledCell[], width: number): number {
+  let used = 0;
+  let n = 0;
+  for (const cell of line) {
+    if (used + cell.width > width) break;
+    used += cell.width;
+    n += 1;
+  }
+  return Math.max(1, n);
+}
+
+/** Cells back to runs, one per change of style. */
+function joinCells(line: readonly StyledCell[]): StyledRun[] {
+  const runs: StyledRun[] = [];
+  for (const cell of line) {
+    const last = runs.at(-1);
+    if (last !== undefined && sameStyle(last.style, cell.style))
+      runs[runs.length - 1] = {
+        text: last.text + cell.text,
+        style: last.style,
+      };
+    else runs.push({ text: cell.text, style: cell.style });
+  }
+  return runs;
 }
 
 /** Runs as cells, cut at max with the ellipsis when they're wider. */

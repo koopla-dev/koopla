@@ -44,13 +44,54 @@ export const marks = {
   // A choose list's hidden rows: "↑ 3 more · ↓ 43 more" (spec cli-init §3.4).
   above: { glyph: "↑", color: "bright-black", word: "above" },
   below: { glyph: "↓", color: "bright-black", word: "below" },
+  // The text cursor of a full-screen input, such as koopla dev's filter.
+  cursor: { glyph: "▌", color: null, word: "_" },
 } as const satisfies Record<string, SymbolLook>;
+
+export type MarkName = keyof typeof marks;
+
+/** A mark as text: its glyph, or its word without UTF-8. */
+export function markText(name: MarkName, glyphs: boolean): string {
+  return glyphs ? marks[name].glyph : marks[name].word;
+}
+
+/**
+ * Hidden rows of a list, in OUTPUT.md §1's list form: "↑ 3 more · ↓ 43
+ * more", or "3 more above, 43 more below" without UTF-8. Only the parts
+ * that aren't 0; "" when nothing is hidden.
+ */
+export function hiddenCounts(
+  above: number,
+  below: number,
+  glyphs: boolean,
+): string {
+  const parts = glyphs
+    ? [
+        above > 0 ? `${marks.above.glyph} ${String(above)} more` : "",
+        below > 0 ? `${marks.below.glyph} ${String(below)} more` : "",
+      ]
+    : [
+        above > 0 ? `${String(above)} more ${marks.above.word}` : "",
+        below > 0 ? `${String(below)} more ${marks.below.word}` : "",
+      ];
+  return parts
+    .filter((part) => part !== "")
+    .join(markText("separator", glyphs));
+}
 
 /** Spinner frames (OUTPUT.md §6), and the ASCII ones used without UTF-8. */
 export const spinnerFrames = {
   glyphs: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
   words: ["-", "\\", "|", "/"],
 } as const;
+
+/** The spinner's frame at a step, for a screen that draws it itself. */
+export function spinnerFrame(step: number, glyphs: boolean): string {
+  const frames = glyphs ? spinnerFrames.glyphs : spinnerFrames.words;
+  const at =
+    ((Math.floor(step) % frames.length) + frames.length) % frames.length;
+  return frames[at] ?? frames[0];
+}
 
 /** A sparkline's eight heights, lowest first (spec cli-dev §12.1). */
 export const SPARK_BLOCKS = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"] as const;

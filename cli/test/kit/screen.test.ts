@@ -10,8 +10,11 @@ import {
   drawFrame,
   linesOf,
   measure,
+  hiddenCounts,
+  markText,
   paintScreen,
   sparkline,
+  spinnerFrame,
   t,
   type Key,
 } from "../../src/kit/index.js";
@@ -44,6 +47,55 @@ describe("the grid (ADR-0033 §6)", () => {
     const grid = new Grid(14, 1, { glyphs: false });
     grid.write(0, 0, [t.symbol("waiting"), " shop.order.paid"]);
     expect(grid.text(0)).toBe("wait shop.o...");
+  });
+
+  it("without UTF-8, prints · → and … in text as , -> and ...", () => {
+    const grid = new Grid(40, 1, { glyphs: false });
+    grid.write(0, 0, ["a · b → c…", t.detail(" x·y")]);
+    expect(grid.text(0).trimEnd()).toBe("a, b -> c... x,y");
+  });
+
+  describe("wrap", () => {
+    const lines = (grid: Grid, runs: { text: string }[][]): string[] =>
+      runs.map((line) => line.map((run) => run.text).join(""));
+
+    it("breaks at the last space that fits, dropping it", () => {
+      const grid = new Grid(0, 0);
+      expect(lines(grid, grid.wrap("one two three four", 9))).toEqual([
+        "one two",
+        "three",
+        "four",
+      ]);
+    });
+
+    it("breaks at the edge, later lines hang-cells narrower", () => {
+      const grid = new Grid(0, 0);
+      expect(
+        lines(
+          grid,
+          grid.wrap('"key": "abcdefghij"', 8, { edge: true, hang: 2 }),
+        ),
+      ).toEqual(['"key": "', "abcdef", 'ghij"']);
+    });
+
+    it("breaks a word wider than the line, and never splits a wide character", () => {
+      const grid = new Grid(0, 0);
+      expect(lines(grid, grid.wrap("abcdefgh", 3))).toEqual([
+        "abc",
+        "def",
+        "gh",
+      ]);
+      expect(lines(grid, grid.wrap("ab漢字", 3))).toEqual(["ab", "漢", "字"]);
+    });
+
+    it("keeps each run's style", () => {
+      const grid = new Grid(0, 0);
+      const [first] = grid.wrap([t.subject("key"), " value"], 20);
+      expect(first?.map((r) => [r.text, r.style.color])).toEqual([
+        ["key", "bold-white"],
+        [" value", null],
+      ]);
+    });
   });
 
   it("right-aligns within max", () => {
@@ -241,6 +293,23 @@ describe("frames (spec cli-dev §3.2, §12)", () => {
       },
     );
     expect(grid.text(0)).toBe("╭─ shop.or… ─╮");
+  });
+});
+
+describe("marks a screen draws (spec cli-dev §3.2, §6.5, §7.1)", () => {
+  it("counts hidden rows in OUTPUT.md §1's list form", () => {
+    expect(hiddenCounts(3, 12, true)).toBe("↑ 3 more · ↓ 12 more");
+    expect(hiddenCounts(0, 12, true)).toBe("↓ 12 more");
+    expect(hiddenCounts(3, 0, false)).toBe("3 more above");
+    expect(hiddenCounts(0, 0, true)).toBe("");
+  });
+
+  it("has a cursor and spinner frames, with plain forms", () => {
+    expect(markText("cursor", true)).toBe("▌");
+    expect(markText("cursor", false)).toBe("_");
+    expect(spinnerFrame(2, true)).toBe("⠹");
+    expect(spinnerFrame(12, true)).toBe("⠹");
+    expect(spinnerFrame(1, false)).toBe("\\");
   });
 });
 

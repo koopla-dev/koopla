@@ -1,5 +1,6 @@
 // A small dev hub for the model's key and update tests: three apps, two
 // rules from one file, and three events, the newest on top.
+import type { EventSummary } from "@koopla/spec/types";
 import type { RuleFileInfo } from "../../../src/commands/dev/model/index.js";
 import {
   RPL,
@@ -11,6 +12,7 @@ import {
   delivery,
   event,
   evt,
+  iso,
   ruleSet,
 } from "./fixtures.js";
 
@@ -117,4 +119,48 @@ export function world(more: Parameters<typeof config>[0] = {}): Run {
   run.activity(delivered, failed, unmatched);
   run.take();
   return run;
+}
+
+/**
+ * Event n of a busy minute (ADR-0033 §13), received at ms, with two
+ * deliveries: one delivered, one queued.
+ */
+export function busy(n: number, ms: number): EventSummary {
+  return event({
+    id: evt(1000 + n),
+    receivedAt: iso(ms),
+    changes: 1,
+    status: "pending",
+    deliveries: [
+      {
+        ...invoiceOnOrder,
+        state: "delivered",
+        attempts: 1,
+        last: attempt(1, ms + 5),
+      },
+      { ...invoiceToBudget, state: "pending", dueAt: iso(ms + 1000) },
+    ],
+  });
+}
+
+/**
+ * A minute at 50 events a second from start, as the stream sends it: four
+ * activity messages a second of 12 or 13 events each.
+ */
+export function busyMinute(
+  start: number,
+  seconds = 60,
+): { readonly at: number; readonly events: EventSummary[] }[] {
+  const batches: { at: number; events: EventSummary[] }[] = [];
+  let n = 0;
+  for (let s = 0; s < seconds; s++)
+    for (let m = 0; m < 4; m++) {
+      const at = start + s * 1000 + m * 250;
+      const size = m % 2 === 0 ? 13 : 12;
+      batches.push({
+        at,
+        events: Array.from({ length: size }, () => busy(n++, at)),
+      });
+    }
+  return batches;
 }

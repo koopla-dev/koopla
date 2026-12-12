@@ -1,0 +1,24 @@
+{Kw} koopla dev {/}{Gw}│ localhost:7400 ● online │ 8 apps · 1 offline │ 14 rules · 3 paused │ 1.0 ev/s         {/}
+ {g}┏━ {/}{gw}[1] Apps{/}{g} ━━━━━━━━━━━━━━━┓{/} {d}╭─ [2] Live events ─────────────────────────────────────────────────╮{/}
+ {g}┃{/} {g}●{/} shop              {d}65/m{/} {g}┃{/} {d}│{/} {d}14:28:04{/}  notes.entry.sav…{d} → {/}crm.upsert_contact  ↻ retry 2/5      {d}│{/}
+ {g}┃{/} {g}●{/} invoicer          {d}82/m{/} {g}┃{/} {d}│{/} {d}14:28:03{/}  shop.order…{d} → {/}invoicer.create_invoice  {g}✓ 41 ms{/}          {d}│{/}
+ {g}┃{/} {g}●{/} notes             {d}23/m{/} {g}┃{/} {d}│{/} {d}14:28:02{/}  shop.order…{d} → {/}invoicer.create_invoice  {g}✓ 38 ms{/}          {d}│{/}
+ {g}┃{/} {d}○{/} crm            {d}offline{/} {g}┃{/} {d}│{/} {d}14:28:01{/}  stock.level.…{d} → {/}calendar.create_event  {g}✓ 51 ms{/}          {d}│{/}
+ {g}┃{/} {g}●{/} mailer            {d}39/m{/} {g}┃{/} {d}│{/} {d}14:28:00{/}  mailer.reply.re…{d} → {/}notes.create_entry  {g}✓ 112 ms{/}         {d}│{/}
+ {g}┃{/}{G} ● budget        contract {/}{g}┃{/} {d}│{/} {d}14:27:58{/}  shop.order…{d} → {/}invoicer.create_invoice  {g}✓ 38 ms{/}          {d}│{/}
+ {g}┃{/} {g}●{/} stock             {d}41/m{/} {g}┃{/} {d}│{/} {d}14:27:56{/}  shop.order…{d} → {/}invoicer.create_invoice  {g}✓ 41 ms{/}          {d}│{/}
+ {g}┃{/} {g}●{/} calendar          {d}20/m{/} {g}┃{/} {d}│{/} {d}14:27:55{/}  notes.entry.sav…{d} → {/}crm.upsert_contact  ↻ retry 2/5      {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:53{/}  invoicer.invoi…{d} → {/}mailer.send_receipt  {g}✓ 64 ms{/}          {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:51{/}  stock.level.low{d} → {/}shop.set_stock_flag  {g}✓ 17 ms{/}          {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:50{/}  shop.refund.…{d} → {/}invoicer.void_invoice  {g}✓ 29 ms{/}          {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:48{/}  invoicer.invoice.cr…{d} → {/}budget.add_row  {r}✕ schema{/}         {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:46{/}  shop.order.paid{d} → {/}stock.reserve_item   {g}✓ 22 ms{/}          {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:45{/}  mailer.reply.re…{d} → {/}notes.create_entry  {g}✓ 112 ms{/}         {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:43{/}  stock.level.…{d} → {/}calendar.create_event  {g}✓ 51 ms{/}          {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:41{/}  shop.order…{d} → {/}invoicer.create_invoice  {g}✓ 38 ms{/}          {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:39{/}  shop.order…{d} → {/}invoicer.create_invoice  {g}✓ 41 ms{/}          {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:38{/}  notes.entry.sav…{d} → {/}crm.upsert_contact  ↻ retry 2/5      {d}│{/}
+ {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:36{/}  shop.refund.…{d} → {/}invoicer.void_invoice  {g}✓ 74 ms{/}          {d}│{/}
+ {g}┃{/} {d}↑↓ select · enter open{/}   {g}┃{/} {d}│{/} {d}↑↓ select · enter open{/}                                 {d}↓ 279 more{/} {d}│{/}
+ {g}┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛{/} {d}╰───────────────────────────────────────────────────────────────────╯{/}
+ {g}→{/} {g}Opened http://localhost:7400/apps/budget{/}                                      {v} ? {/} help  {v} q {/} quit

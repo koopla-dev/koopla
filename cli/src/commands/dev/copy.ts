@@ -9,8 +9,10 @@ import type {
   CallOutcome,
   CompatFinding,
   DeliverySummary,
+  CheckProblem,
   ReplayFailure,
   ReplaySkip,
+  RulePreview,
 } from "@koopla/spec/types";
 import {
   clockText,
@@ -290,15 +292,15 @@ export const PANES = {
 export const paneTitle = (key: string, name: string): string =>
   `[${key}] ${name}`;
 
-/** "↑ 3 more · ↓ 12 more" (§3.2), only the parts that aren't 0. */
-export function scrollCounts(above: number, below: number): Text[] {
-  return [
-    ...(above > 0 ? [`↑ ${String(above)} more`] : []),
-    ...(below > 0 ? [`↓ ${String(below)} more`] : []),
-  ];
-}
-
 export const APPS_FOOTER = "↑↓ select · enter open";
+/**
+ * Live events' footer: its keys, as each pane's footer names them (§14).
+ * The board draws none; the Designer reviews it.
+ */
+export const EVENTS_FOOTER = "↑↓ select · enter open";
+
+/** The right pane's title for an app: "Budget details" (§4). */
+export const detailsTitle = (app: string): string => `${app} details`;
 
 /** An app's meta column (§5.1), besides its /m. */
 export const APP_META = {
@@ -789,6 +791,8 @@ export const EVENT_FOOTER = "esc back · r replay failed · e edit rule";
 export const RULE_META = { retrying: "retrying", paused: "paused" } as const;
 
 export const RULES_FOOTER = "t test · e edit in $EDITOR · enter open";
+/** One rule's footer: its keys (§14). The board has no rule detail. */
+export const RULE_FOOTER = "esc back · t test · e edit in $EDITOR";
 
 /** "rules/invoice-to-budget.yaml didn't load" (§8.1). */
 export const didntLoad = (file: string): string => `${file} didn't load`;
@@ -890,9 +894,107 @@ export const TEST = {
   nothingSent: (app: string): Said =>
     said("none", `Nothing was sent to ${app}.`),
   noInput: "No input: the rule couldn't run on this event.",
+  /** Why a step couldn't run (dashboard-rules §8). */
+  missing: "The rule couldn't run: its app or event is missing.",
+  noMap: "No input to check: the map failed.",
+  unchecked: "The input wasn't checked: the rule fails the check.",
   failed: (problem: string): Said =>
     said("failed", "Couldn't run the test", problem),
 } as const;
+
+/** A test step: what it says, and its problems, one per line, red. */
+export interface TestStep {
+  readonly said: Said;
+  readonly problems: readonly string[];
+}
+
+/** "invoicer.create_invoice" → ["invoicer", "create_invoice"]. */
+function addressParts(address: string): readonly [string, string] {
+  const dot = address.indexOf(".");
+  return dot < 0
+    ? [address, ""]
+    : [address.slice(0, dot), address.slice(dot + 1)];
+}
+
+/**
+ * The steps of a rule's test (§8.3), as the Test run tab derives them from
+ * the preview (dashboard-rules §8): the check, the event, the map, the
+ * input, and nothing sent. fields: how many the rule's map names;
+ * received: the event's time, as a local time.
+ */
+export function testSteps(
+  rule: {
+    readonly on: string;
+    readonly call: string;
+    readonly fields: number;
+  },
+  preview: RulePreview,
+  received: ClockTime | null,
+): TestStep[] {
+  const [onApp] = addressParts(rule.on);
+  const [callApp, action] = addressParts(rule.call);
+  const { check, run, against } = preview;
+  const where = (p: CheckProblem): string => `${p.at}: ${p.message}`;
+  const step = (said: Said, problems: readonly string[] = []): TestStep => ({
+    said,
+    problems,
+  });
+  const steps: TestStep[] = [
+    check.problems.length === 0
+      ? step(TEST.checkPasses)
+      : step(TEST.checkFails(check.problems.length), check.problems.map(where)),
+  ];
+  if (against === undefined) {
+    steps.push(step(TEST.notRun(TEST.missing)));
+  } else {
+    steps.push(
+      step(
+        against.sample !== undefined
+          ? TEST.sample(onApp, against.version)
+          : against.valid === false
+            ? TEST.eventBreaks(onApp, against.version)
+            : received === null
+              ? said("done", `Event matched ${rule.on}`)
+              : TEST.matched(rule.on, received),
+      ),
+    );
+    const problems = run?.problems ?? [];
+    const mapped = problems.filter((p) => p.at.startsWith("/map/"));
+    const inputs = problems.filter((p) => p.at.startsWith("/input"));
+    const version = check.to?.split("@")[1];
+    if (run === undefined) steps.push(step(TEST.notRun(TEST.noMap)));
+    else if (mapped.length > 0)
+      steps.push(
+        step(
+          TEST.mapFailed(
+            mapped.map((p) => p.at.slice("/map/".length)),
+            Math.max(rule.fields, mapped.length),
+          ),
+          mapped.map((p) => p.message),
+        ),
+        step(TEST.notRun(TEST.noMap)),
+      );
+    else {
+      steps.push(step(TEST.mapped(Object.keys(run.input).length, run.missing)));
+      const [first, ...rest] = inputs;
+      if (first !== undefined)
+        steps.push(
+          step(
+            TEST.inputFails(
+              action,
+              `${first.at.slice("/input".length)} ${first.message}`,
+            ),
+            rest.map((p) => `${p.at.slice("/input".length)}: ${p.message}`),
+          ),
+        );
+      else if (check.problems.length > 0 && version === undefined)
+        steps.push(step(TEST.notRun(TEST.unchecked)));
+      else steps.push(step(TEST.inputMatches(action, callApp, version ?? "?")));
+    }
+  }
+  steps.push(step(TEST.nothingSent(callApp)));
+  return steps;
+}
 
 // ------------------------------------------------------------------- toasts
 

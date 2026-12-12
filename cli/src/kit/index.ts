@@ -69,7 +69,8 @@ export { runnerOf } from "./runner.js";
 export { readPiped } from "./stdin.js";
 export { clockText, clockTime } from "./log.js";
 export type { ClockTime, LogLine, LogProblem } from "./log.js";
-export { sparkline } from "./symbols.js";
+export { hiddenCounts, markText, sparkline, spinnerFrame } from "./symbols.js";
+export type { MarkName } from "./symbols.js";
 // The full screen (ADR-0033 §6): knows nothing about Koopla.
 export { Grid, measure, PLAIN } from "./screen/grid.js";
 export type {
@@ -78,6 +79,8 @@ export type {
   Ground,
   GridOptions,
   Rect,
+  StyledRun,
+  WrapOptions,
   WriteOptions,
 } from "./screen/grid.js";
 export { drawFrame, innerOf, linesOf } from "./screen/frame.js";

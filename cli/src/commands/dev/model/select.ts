@@ -1,18 +1,25 @@
 // What the screen and the keys read from the state (spec cli-dev §3–§10).
 // Pure; the costly reads remember their last answer for the same inputs,
 // so a frame at 10 a second doesn't redo them.
-import type { App, DeliverySummary, EventSummary } from "@koopla/spec/types";
+import type {
+  ActiveRule,
+  App,
+  DeliverySummary,
+  EventSummary,
+} from "@koopla/spec/types";
 import { statusTerms, type ReplayScope } from "../copy.js";
 import { appState, isWaiting, type AppDetail, type AppState } from "./apps.js";
 import { deliveryOf, type Row, type RowStore } from "./rows.js";
 import {
   notLoaded,
   pausedCount,
+  placeOf,
   ruleItems,
   type RuleItem,
+  type RulePlace,
   type RulesState,
 } from "./rules.js";
-import type { Opened, RightView, State } from "./state.js";
+import type { Opened, RightView, State, TestView } from "./state.js";
 import { deliveryStatus, eventStatus, type RowStatus } from "./status.js";
 import { spark, total, type LastFive } from "./windows.js";
 
@@ -269,6 +276,46 @@ export function ruleLines(state: State): readonly RuleLine[] {
 export function selectedRuleItem(state: State): RuleItem | undefined {
   const items = ruleItems(state.rules);
   return items.find((i) => i.key === state.ui.rule) ?? items[0];
+}
+
+export interface RuleDetails {
+  readonly rule: ActiveRule;
+  readonly place: RulePlace | null;
+  readonly state: RuleRowState;
+  /** The app version whose breaking change paused it, for "budget v3.1.0 breaks it". */
+  readonly breaker: { readonly app: string; readonly version: string } | null;
+  readonly pinned: string | null;
+  /** The active rule set's revision. */
+  readonly revision: number;
+  readonly lastFive: LastFive | undefined;
+  /** Its test, when one was run on it. */
+  readonly test: TestView | null;
+}
+
+/** One rule, as the right pane shows it (spec §8.2, §8.3). */
+export function ruleDetails(state: State, id: string): RuleDetails | undefined {
+  const set = state.rules.set;
+  const rule = set?.rules.find((r) => r.rule === id);
+  if (set === null || rule === undefined) return undefined;
+  const s = state.rules.states.get(id);
+  const pause = s?.pauses.find((p) => p.cause === "contract");
+  const [app] = rule.call.split(".");
+  return {
+    rule,
+    place: placeOf(state.rules, id),
+    state: ruleState(state, id),
+    breaker:
+      pause === undefined
+        ? null
+        : {
+            app: pause.app ?? app ?? "",
+            version: pause.broken ?? "",
+          },
+    pinned: s?.pins[0]?.version ?? null,
+    revision: set.revision,
+    lastFive: state.lastFive.get(`rule:${id}`),
+    test: state.test?.rule === id ? state.test : null,
+  };
 }
 
 // ------------------------------------------------------------- right pane
