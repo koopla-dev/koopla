@@ -11,6 +11,8 @@ import {
   codeCreated,
   contractPublished,
   entry,
+  linkCreated,
+  linkRevoked,
   operatorCreated,
   ruleApplied,
   rulePaused,
@@ -120,6 +122,35 @@ describe("the log (spec §2, §3)", () => {
     expect(
       within(log()).getByText("That's every entry since the log began."),
     ).toBeTruthy();
+    expect(await violations()).toEqual([]);
+  });
+
+  it("names a link 'Link ada', its name in <bdi>, with its own avatar (§2, §3.15)", async () => {
+    hub.entries = [
+      { ...linkRevoked(2, "link"), at: at(10 * MIN) },
+      { ...linkCreated(1), at: at(20 * MIN) },
+    ];
+    await open();
+    const sentence = await screen.findByText(/linked a local hub/);
+    const item = sentence.closest("li");
+    if (!item) throw new Error("no entry");
+    expect(item.textContent).toContain("Link ada linked a local hub");
+    const name = within(item).getByText("ada", { selector: "bdi" });
+    expect(name.parentElement?.textContent).toBe("Link ada");
+    const avatar = item.querySelector('[aria-hidden="true"]');
+    expect(avatar?.textContent).toBe("A");
+    expect(avatar?.className).toContain("border-border-control");
+    const items = within(log()).getAllByRole("listitem");
+    expect(items[0]?.textContent).toContain("Link ada unlinked its local hub");
+    expect(
+      within(log()).getAllByRole("button", { name: "Show only link changes" }),
+    ).toHaveLength(2);
+    const group = screen.getByRole("group", { name: "Who made the change" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Everyone", "People", "Apps", "Hub"]);
     expect(await violations()).toEqual([]);
   });
 
@@ -497,7 +528,7 @@ describe("states (spec §8)", () => {
     hub.stats = {
       ...hub.stats,
       total: 0,
-      byActor: { operator: 0, app: 0, hub: 0 },
+      byActor: { operator: 0, app: 0, hub: 0, link: 0 },
     };
     await open();
     expect(

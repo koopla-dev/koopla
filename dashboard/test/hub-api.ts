@@ -491,7 +491,7 @@ export class FakeAuditApi {
   stats: AuditStats = {
     since: "2026-12-07T00:00:00.000Z",
     total: 41,
-    byActor: { operator: 23, app: 11, hub: 7 },
+    byActor: { operator: 23, app: 11, hub: 7, link: 0 },
   };
   webhook: AuditWebhook = {
     url: null,
