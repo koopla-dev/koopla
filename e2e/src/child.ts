@@ -8,6 +8,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 /** How long a child has to exit after SIGTERM before it gets SIGKILL. */
 const stopGraceMs = 5_000;
 
+const windows = process.platform === "win32";
+
 /** How many lines of each child's output the failure report shows. */
 const reportLines = 100;
 
@@ -38,7 +40,9 @@ export class Child {
 
   /**
    * Starts a command in its own process group, so stop() also stops what it
-   * starts: pnpm's node, and Next.js's server.
+   * starts: pnpm's node, and Next.js's server. Windows has no process
+   * groups: there it is an ordinary child, which only the daemon's test
+   * starts, and only as node itself.
    */
   static start(
     name: string,
@@ -49,7 +53,8 @@ export class Child {
     const proc = spawn(command, args, {
       cwd: options.cwd,
       env: options.env,
-      detached: true,
+      detached: !windows,
+      windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
     return new Child(name, proc);
@@ -104,6 +109,10 @@ export class Child {
   }
 
   private signal(signal: NodeJS.Signals): void {
+    if (windows) {
+      this.proc.kill(signal);
+      return;
+    }
     try {
       process.kill(-(this.proc.pid ?? 0), signal);
     } catch {

@@ -1,0 +1,29 @@
+{
+  "koopla": "0.1",
+  "app": "receiver",
+  "version": "1.0.0",
+  "transport": {
+    "kind": "websocket"
+  },
+  "actions": {
+    "record": {
+      "description": "Append the message to the outbox",
+      "input": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string", "minLength": 1 }
+        },
+        "required": ["message"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "recorded": { "type": "boolean" }
+        },
+        "required": ["recorded"]
+      },
+      "idempotent": true
+    }
+  },
+  "events": {}
+}

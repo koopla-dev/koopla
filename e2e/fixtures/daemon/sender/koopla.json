@@ -1,0 +1,22 @@
+{
+  "koopla": "0.1",
+  "app": "sender",
+  "version": "1.0.0",
+  "transport": {
+    "kind": "http",
+    "url": "http://localhost:3000/koopla"
+  },
+  "actions": {},
+  "events": {
+    "ping.sent": {
+      "description": "Someone asked the sender to send a ping",
+      "payload": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string", "minLength": 1 }
+        },
+        "required": ["message"]
+      }
+    }
+  }
+}
