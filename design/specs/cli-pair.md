@@ -579,7 +579,7 @@ And when the hub refused the token `--bearer-stdin` sent:
 
 - **The headline** says which: `needs a bearer token` for the reason `authorization`, `refused the bearer token` for `authorization_refused`. pair branches on the `reason`, never on the `detail` (ADR-0030 §6).
 - **The why** is the problem's `detail` as a sentence, cleaned (OUTPUT.md §8), then `The code isn't spent.`, as `E-MCP-UNREACHABLE`'s. The hub's detail carries the status, `401` or `403`.
-- **The tries** keep `--mcp`, `--app` and the code, which is still good. The command wraps with the kit's hanging indent (OUTPUT.md §8). With `--json` the second try of the first case is `· or run it without --json in a terminal, and pair asks for the token`.
+- **The tries** keep `--mcp`, `--app` and the code, which is still good. The command wraps with the kit's hanging indent (OUTPUT.md §8). With `--json` the second try of the first case is `· or run it without --json in a terminal, and pair asks for the token`, and with `--yes` in a terminal it is `· or run it without --yes in a terminal, and pair asks for the token`: a secret has no default for `--yes` to take.
 - **Exit 1,** as `E-MCP-UNREACHABLE`: the hub answered.
 - **Catalogue summary:** `The MCP server needs a bearer token, or refused the one given, and pair couldn't ask for one.`
 - **JSON:** the kit's `error` object, with `"reason": "authorization"` or `"authorization_refused"` and `"url"`, the server's address. No token, even when one was sent.
@@ -608,5 +608,5 @@ Each gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/c
 
 - **Prompt** (pretty, no-color): `mcp-bearer-prompt`, `mcp-bearer-refused-in-place`, `mcp-bearer-empty-in-place`, `mcp-bearer-prefixed-in-place`, `mcp-bearer-invalid-in-place`, `mcp-bearer-too-long-in-place`, `mcp-bearer-plain-http`, `mcp-bearer-then-unreachable` (`E-MCP-UNREACHABLE` on the second request), `mcp-bearer-ctrl-c`.
 - **`--bearer-stdin`:** `mcp-bearer-stdin`, `mcp-bearer-stdin-not-needed` (a server that needs none still stores it), `mcp-bearer-stdin-plain-http`, `mcp-bearer-stdin-refused`, `mcp-bearer-stdin-without-mcp`, `mcp-bearer-stdin-tty` (pretty, no-color), `mcp-bearer-stdin-empty`, `mcp-bearer-stdin-prefixed`, `mcp-bearer-stdin-invalid`, `mcp-bearer-stdin-needs-answer` (no `--code`).
-- **Can't ask:** `mcp-authorization-needed` (piped and json), `mcp-authorization-needed-json-tty`.
+- **Can't ask:** `mcp-authorization-needed` (piped and json), `mcp-authorization-needed-json-tty`, `mcp-authorization-needed-yes` (pretty, no-color).
 - **The token in no output:** every state above runs with the sentinel token `mcp-sentinel-7f3c9a`, and a test fails if it appears in any snapshot, on stdout or on stderr.

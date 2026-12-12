@@ -50,7 +50,7 @@ An MCP server's token keeps its row. A **credential line** sits under it, inside
   The serving token is the app's newest active app token with `actions:serve`: the hub's `ServingToken` rule (ADR-0030 §4). One function in `tokens.ts` picks it, so the table and the hub agree. Since re-pairing revokes an MCP server's older tokens (§5 of the ADR), it is usually the app's only token.
 
 - **While the apps are loading or failed,** the page can't tell which apps are MCP servers. A token with a `serverCredential` shows its state with no button. Every other token shows no line. Once the apps load, the lines and buttons appear. Nothing else waits for the apps.
-- **Below 640px** the table scrolls sideways inside its region (BORG-438). The credential line's cell and the panel's cell are `sticky left-0` and as wide as the card (`max-w-[100cqw]` against `tokens-host`), so the button and the form stay in view and never scroll off with the table.
+- **Below 640px** the table scrolls sideways inside its region (BORG-438). The credential line's cell and the panel's cell are `sticky left-0` and as wide as the card (the `tokens-span` utility: `100cqw` against `tokens-host`), so the button and the form stay in view and never scroll off with the table.
 
 ## 2. The credential line: four states
 
@@ -97,7 +97,7 @@ The button opens a panel under the credential line. Like the CI panel it isn't a
 | **Line**       | 13px `text.muted`, `mt-4`. Set: "The hub sends it to **mailer.acme.internal** with every request, and keeps it sealed: nobody can read it back, here or through the API." Replace adds: "The current token stays until this one works." The host is the app's current one, as §2 writes it, in `text.primary` |
 | **State note** | only for `unreadable` and `other_origin`, `mt-10`: the `info` icon in `status.warning` and 13px `text.primary`, copy below                                                                                                                                                                                    |
 | **Label**      | a visible `<label for>` "Bearer token", 12px `text.muted`, `mt-14`, `mb-6`. Linked by `for`/`id`, so Show's text doesn't join the input's name (as sign-in)                                                                                                                                                   |
-| **Input**      | `type="password"`, `h-32`, radius `8`, 1px `border.field`, `bg.canvas`, padding `0 10`, `font-mono` 12.5px `text.primary`, placeholder "Paste the token" in `text.subtle`. `flex-1`, `min-w-0`, at most `--width-bearer-field: 360px` at `wide` and above                                                     |
+| **Input**      | `type="password"`, `h-32`, radius `8`, 1px `border.field`, `bg.canvas`, padding `0 10`, `font-mono` 12.5px `text.primary`, placeholder "Paste the token" in `text.subtle`. `flex-1`, `min-w-0`; at `wide` and above it is `--width-bearer-field: 360px` wide (`wide:w-bearer-field`)                          |
 | **Show**       | the sign-in Show button at the row's height: `h-32`, padding `0 12`, radius `8`, 1px `border.control`, no fill, 12px `text.secondary`, `hover:bg.hover`. "Show", or "Hide" while the token shows                                                                                                              |
 | **Cancel**     | secondary, as the row's button                                                                                                                                                                                                                                                                                |
 | **Save token** | primary, as Create token: `h-compact`, padding `0 12`, radius `7`, `accent.default`, 12px weight 600 `text.on-accent`, `hover:brightness-110`                                                                                                                                                                 |
@@ -157,7 +157,7 @@ Counts pluralise: "1 tool". Calls the hub held while the server refused it go ou
 ```
 
 - **Heading** `h3`, as §3.1's, with a ✓ in `accent.fg` before it, `aria-hidden`. Focus goes to it.
-- **Line** 13px `text.secondary`. "paused 1 rule that calls mailer" or "paused 2 rules that call mailer".
+- **Line** 13px `text.secondary`. "That version paused 1 rule that calls mailer, and its events are held until it's fixed." Several: "That version paused 2 rules that call mailer, and their events are held until they're fixed."
 - **Rules** a `ul`, `mt-10`, 12.5px. Each rule's name is `font-mono`, a link to `/rules/$id` in `accent.fg` with an underline, as Contracts links rules. No new tab: nothing on this panel is lost by leaving.
 - **Done** secondary, aligned right, `mt-14`. It closes the panel and focuses the row's button. Esc does the same here: there's no secret left to lose.
 
