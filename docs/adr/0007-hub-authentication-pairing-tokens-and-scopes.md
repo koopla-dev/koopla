@@ -67,6 +67,7 @@ Every credential is a bearer secret. Only one request needs no credential: the p
 - **Ids.** Tokens have ids `tok_` + 16 hex characters, and codes `pc_` + 16 hex characters. The API names tokens and codes by id, never by secret or hash.
 - **Where a secret appears.** Only in the response that creates it, the `Authorization` header, the session cookie, and the body of the pairing exchange. Never in a URL, a log line, a problem's `detail` or a list.
 - **An MCP server's bearer token** ([ADR-0030 §3](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#3-sealing-the-hubs-sealing-key)) is a third party's secret the hub must present, so it is sealed rather than hashed. It appears only in the pairing's `mcp.bearer`, the body of `PUT /api/v1/tokens/{id}/server-credential`, and the `Authorization` header the hub sends that server.
+- **An MCP server's OAuth grant** ([ADR-0034 §8](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#8-the-sealed-grant-and-the-schema)) is sealed the same way. The authorization code and the state appear only in the query of the hub's OAuth callback, which the hub never logs.
 
 ### 3. The operator
 
@@ -244,6 +245,7 @@ flowchart LR
   - A missing or rejected credential gets `401 unauthenticated`.
   - The transport never looks at scopes.
   - Its public routes are listed in one place: in P1 that is only `POST /api/v1/pairings`. Adding a public route means updating this ADR.
+  - [ADR-0034 §5](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#5-consents) adds the second: `GET /api/v1/oauth/callback`, where a single-use `state` is the credential.
 - **`core` authorises.** Every use case takes `who domain.Principal` as the argument after `ctx` and checks it before doing anything else, using pure `domain` functions: `who.Allows(scope)` and `who.ActsFor(app)`. The registry's methods become `Publish(ctx, who, doc)`, `Heartbeat(ctx, who, app)`, `Apps(ctx, who)` and so on.
   - `Publish` checks `contracts:publish` before it parses.
   - After parsing, it checks the app and the scopes for declared actions and events. That way an app without the scope can't use the hub as a free validator.
