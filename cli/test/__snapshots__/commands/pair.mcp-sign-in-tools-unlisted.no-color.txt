@@ -1,0 +1,17 @@
+--- stdout
+  Pair an MCP server with a hub
+--- stderr
+ask   Hub address (from --hub) http://localhost:7400
+ask   App id (from --app) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+  Opening the sign-in page in your browser. If nothing opens, go to:
+  https://auth.acme.internal/authorize?client_id=c_19f2&state=st-sentinel-5e1b
+  Waiting for the sign-in at auth.acme.internal, for up to 10 minutes
+
+error The sign-in for mailer didn't finish
+      why: The hub signed in, but mailer.acme.internal didn't list its tools with that access. The code isn't spent.
+      try: check that the account you signed in with can use mailer's tools
+      try: run it again: npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --oauth
+      code: E-MCP-SIGN-IN  docs: https://koopla.dev/docs/errors/mcp-sign-in
+
+[exit 1]

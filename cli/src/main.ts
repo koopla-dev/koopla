@@ -7,7 +7,12 @@ import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { run } from "./cli.js";
 import type { Host } from "./host.js";
-import { ExitCode, type OutputStream } from "./kit/index.js";
+import {
+  ExitCode,
+  openBrowser,
+  type Launch,
+  type OutputStream,
+} from "./kit/index.js";
 import type { Exec } from "./router/index.js";
 
 function packageVersion(): string {
@@ -71,6 +76,39 @@ const exec: Exec = (command, args, { cwd, signal }) =>
     });
   });
 
+/** How long an opener may run before it counts as started. */
+const LAUNCH_SETTLE_MS = 1000;
+
+/**
+ * Starts a browser opener detached, with no shell and no output (ADR-0034
+ * §12). It started when it exits 0, or is still running after a second, as
+ * xdg-open can be while the browser starts. It failed when it can't start
+ * or exits with another code, as xdg-open does with no display.
+ */
+const launch: Launch = (command, args) =>
+  new Promise((resolve) => {
+    const child = spawn(command, args, {
+      detached: true,
+      stdio: "ignore",
+      shell: false,
+      windowsHide: true,
+    });
+    const settled = setTimeout(() => {
+      resolve(true);
+    }, LAUNCH_SETTLE_MS);
+    const end = (started: boolean): void => {
+      clearTimeout(settled);
+      resolve(started);
+    };
+    child.once("error", () => {
+      end(false);
+    });
+    child.once("exit", (code) => {
+      end(code === 0);
+    });
+    child.unref();
+  });
+
 const controller = new AbortController();
 const onSignal = (signal: "SIGINT" | "SIGTERM") => () => {
   // A second Ctrl-C exits at once.
@@ -93,6 +131,7 @@ const host: Host = {
   signal: controller.signal,
   exec,
   fetch: (url, init) => fetch(url, init),
+  openBrowser: (url) => openBrowser(url, process.platform, launch),
   randomToken: () => randomUUID(),
 };
 

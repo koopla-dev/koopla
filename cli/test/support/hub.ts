@@ -111,11 +111,15 @@ export function pairedMcp(
     readonly relaxed?: McpSync["relaxed"];
     readonly using?: number;
     readonly paused?: readonly PausedRule[];
+    /** The issuer of the grant a sign-in left, when the request had oauth. */
+    readonly issuer?: string;
   } = {},
 ): (request: Request) => Answer {
   return (request) => {
-    const { app, url, bearer } = (
-      request.body as { mcp: { app: string; url: string; bearer?: string } }
+    const { app, url, bearer, oauth } = (
+      request.body as {
+        mcp: { app: string; url: string; bearer?: string; oauth?: object };
+      }
     ).mcp;
     const actions = options.actions ?? 2;
     const skipped = [...(options.skipped ?? [])];
@@ -133,16 +137,27 @@ export function pairedMcp(
         scopes: ["actions:serve"],
         createdAt: "2026-12-07T09:12:03.118Z",
         lastUsedAt: null,
-        // The hub stores a bearer only when the pairing sent one (ADR-0030 §7).
+        // The hub stores a bearer only when the pairing sent one (ADR-0030
+        // §7), and a grant only when it signed in (ADR-0034 §6).
         serverCredential:
-          bearer === undefined
-            ? null
-            : {
+          bearer !== undefined
+            ? {
                 kind: "bearer",
                 origin: new URL(url).origin,
                 setAt: "2026-12-07T09:12:03.118Z",
                 state: "ok",
-              },
+              }
+            : oauth !== undefined && options.issuer !== undefined
+              ? {
+                  kind: "oauth",
+                  origin: new URL(url).origin,
+                  setAt: "2026-12-07T09:12:03.118Z",
+                  state: "ok",
+                  issuer: options.issuer,
+                  expiresAt: "2026-12-07T10:12:03.118Z",
+                  refreshFailure: null,
+                }
+              : null,
       },
       manifest: {
         app,
@@ -249,7 +264,11 @@ function checked(
 function success(request: Request, status: number): HubAPIDef | undefined {
   const path = new URL(request.url).pathname;
   if (path === "/api/v1/pairings")
-    return status === 201 ? "Pairing" : undefined;
+    return status === 201
+      ? "Pairing"
+      : status === 202
+        ? "PairingPending"
+        : undefined;
   if (path === "/api/v1/replays")
     return status === 201 ? "ReplayStarted" : undefined;
   if (status !== 200) return undefined;

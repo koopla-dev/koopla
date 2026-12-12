@@ -78,3 +78,33 @@ export function shortAddress(address: string): string {
     ? address.slice(url.protocol.length + 2)
     : address;
 }
+
+/**
+ * A site as copy names it, such as an MCP server or an authorization
+ * server: its host when it's https://, its whole origin otherwise
+ * (mailer.acme.internal, http://127.0.0.1:4101), as spec cli-pair §2.1
+ * writes addresses.
+ */
+export function siteOf(address: string): string {
+  const url = URL.parse(address);
+  if (url === null) return address;
+  return url.protocol === "https:" ? url.host : url.origin;
+}
+
+/** The names of this machine that count as one (ADR-0034 §12). */
+const THIS_MACHINE = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/**
+ * Whether two addresses are at the same origin: the same scheme, port and
+ * host, where 127.0.0.1, localhost and [::1] are one host.
+ */
+export function sameOrigin(a: string, b: string): boolean {
+  const key = (address: string): string | undefined => {
+    const url = URL.parse(address);
+    if (url === null) return undefined;
+    const host = THIS_MACHINE.has(url.hostname) ? "localhost" : url.hostname;
+    return `${url.protocol}//${host}:${portOf(address)}`;
+  };
+  const first = key(a);
+  return first !== undefined && first === key(b);
+}

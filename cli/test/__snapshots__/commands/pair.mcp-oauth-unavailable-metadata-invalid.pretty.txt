@@ -1,0 +1,21 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(from --hub){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from --app){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+
+  {r}✕{/} {w}The hub can't sign in to the MCP server at https://mailer.acme.internal/mcp{/}
+    {d}The server's OAuth details aren't valid: The protected resource metadata{/}
+    {d}names https://other.acme.internal/mcp, not this server. The code isn't{/}
+    {d}spent.{/}
+
+    {w}Try{/}
+    {d}·{/} if the server takes a bearer token, pipe it in:
+      {g}printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.interna{/}
+{g}l/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin{/}
+    {d}·{/} or run it again without --oauth, and answer no to use a bearer token
+
+  {d}E-MCP-AUTHORIZATION · koopla.dev/docs/errors/mcp-authorization{/}
+
+[exit 1]

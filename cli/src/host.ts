@@ -17,6 +17,11 @@ export interface Host {
   readonly exec: Exec;
   /** Sends an HTTP request: globalThis.fetch (ADR-0016 §1). */
   readonly fetch: Fetch;
+  /**
+   * Opens an address in the system's browser (kit/browser.ts), with no
+   * shell: whether the opener started. Never throws.
+   */
+  readonly openBrowser: (url: string) => Promise<boolean>;
   /** A fresh random token, such as the github format's stop-commands token. */
   readonly randomToken: () => string;
 }

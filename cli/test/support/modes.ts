@@ -31,10 +31,22 @@ export interface Invocation {
   /** What's piped to stdin, which then isn't a terminal. */
   readonly piped?: string;
   /**
-   * A secret, such as a token typed or piped: no write on stdout or stderr
-   * may contain it, in any mode, escape sequences and redraws included.
+   * Secrets, such as a token typed or piped: no write on stdout or stderr
+   * may contain one, in any mode, escape sequences and redraws included.
    */
-  readonly secret?: string;
+  readonly secret?: string | readonly string[];
+  /**
+   * The one string that may carry a secret, such as a sign-in address with
+   * its state: every copy of it is taken out before the check.
+   */
+  readonly carrier?: string;
+  /**
+   * --json may write one line on stderr: a sign-in's address (OUTPUT.md
+   * §2). The json snapshot then shows stderr too.
+   */
+  readonly jsonStderr?: boolean;
+  /** Whether the browser opener starts: it does by default. */
+  readonly opens?: boolean;
   readonly columns?: number;
   readonly env?: Readonly<Record<string, string>>;
   /** The clock, read after fetch() is made, so a script can move it. */
@@ -75,6 +87,7 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
     ...(invocation.fetch === undefined ? {} : { fetch: invocation.fetch() }),
     ...(invocation.now === undefined ? {} : { now: invocation.now }),
     ...(invocation.sleep === undefined ? {} : { sleep: invocation.sleep }),
+    ...(invocation.opens === undefined ? {} : { opens: invocation.opens }),
   };
   return fakeHost(options);
 }
@@ -89,12 +102,19 @@ export async function capture(
   const running = run(args, VERSION, host, invocation.commands ?? []);
   invocation.during?.(host);
   const exit = await running;
-  if (invocation.secret !== undefined)
-    for (const stream of ["stdout", "stderr"] as const)
+  const secrets =
+    invocation.secret === undefined ? [] : [invocation.secret].flat();
+  for (const stream of ["stdout", "stderr"] as const) {
+    const text =
+      invocation.carrier === undefined
+        ? host.text(stream)
+        : host.text(stream).replaceAll(invocation.carrier, "");
+    for (const secret of secrets)
       expect(
-        host.text(stream),
+        text,
         `${stream} never shows the secret, in ${mode}`,
-      ).not.toContain(invocation.secret);
+      ).not.toContain(secret);
+  }
   return { exit, host };
 }
 
@@ -103,6 +123,7 @@ export function render(
   mode: ModeName,
   { exit, host }: Captured,
   columns = 80,
+  jsonStderr = false,
 ): string {
   const footer = `[exit ${String(exit)}]\n`;
   if (mode === "pretty") {
@@ -114,7 +135,12 @@ export function render(
   }
   if (mode === "json") {
     const stdout = host.text("stdout");
-    expect(host.text("stderr"), "--json leaves stderr silent").toBe("");
+    const stderr = host.text("stderr");
+    if (jsonStderr)
+      expect(stderr, "--json writes at most one line on stderr").toMatch(
+        /^(?:[^\n]*\n)?$/u,
+      );
+    else expect(stderr, "--json leaves stderr silent").toBe("");
     if (exit === 130 || exit === 143) {
       expect(stdout, "a signal stops the run without writing anything").toBe(
         "",
@@ -125,7 +151,9 @@ export function render(
       () => JSON.parse(stdout) as unknown,
       "--json prints one JSON object",
     ).not.toThrow();
-    return `${stdout}\n${footer}`;
+    return jsonStderr
+      ? `${stdout}\n--- stderr\n${stderr === "" ? "(nothing)\n" : stderr}\n${footer}`
+      : `${stdout}\n${footer}`;
   }
   const stream = (name: "stdout" | "stderr"): string => {
     const text = host.text(name);
@@ -149,7 +177,7 @@ export async function snapshot(
   for (const mode of modes) {
     const captured = await capture(argv, mode, invocation);
     await expect(
-      render(mode, captured, invocation.columns),
+      render(mode, captured, invocation.columns, invocation.jsonStderr),
     ).toMatchFileSnapshot(`../__snapshots__/${name}.${mode}.txt`);
   }
 }

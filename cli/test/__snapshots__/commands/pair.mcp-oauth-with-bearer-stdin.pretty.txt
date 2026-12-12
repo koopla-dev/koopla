@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}--oauth{/} {w}and --bearer-stdin don't go together{/}
+    {d}Each is a way for the hub to sign in to the server. Pick one.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla pair --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

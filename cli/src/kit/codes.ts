@@ -113,7 +113,12 @@ export const errorCodes = {
   "E-MCP-AUTHORIZATION": {
     exit: ExitCode.Failed,
     summary:
-      "The MCP server needs a bearer token, or refused the one given, and pair couldn't ask for one.",
+      "The MCP server needs a sign-in or a bearer token, refused the one given, or signs in at a server the hub can't use.",
+  },
+  "E-MCP-SIGN-IN": {
+    exit: ExitCode.Failed,
+    summary:
+      "The browser sign-in for an MCP server was denied, refused, or didn't finish.",
   },
   "E-APP-MANAGED": {
     exit: ExitCode.Failed,
@@ -225,6 +230,10 @@ export const warningCodes = {
   "W-PLAIN-HTTP": {
     summary:
       "A token crosses plain HTTP to or from a hub that isn't on this machine.",
+  },
+  "W-CALLBACK-ADDRESS": {
+    summary:
+      "After an OAuth sign-in, the browser is sent to a hub address other than the one pair used.",
   },
   "W-ENV-SHADOWED": {
     summary:

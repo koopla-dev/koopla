@@ -61,6 +61,7 @@ export async function run(
       yes: globals.yes,
       flags,
       signal: host.signal,
+      openBrowser: host.openBrowser,
       format:
         format === "text"
           ? { kind: "text" }
