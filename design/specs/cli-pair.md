@@ -107,7 +107,7 @@ Prints after the "Hub address" line and before "Pairing code", so the user can s
 - The warning line names the risk, the detail names the host. The fix line is default fg at indent 4, the kit's warning-with-fix shape (OUTPUT.md §9.3).
 - It doesn't ask to continue: a LAN or Docker hub is plain HTTP until P3 (ADR-0016 §2), and a question would only teach people to press Enter.
 - JSON: `{ "code": "W-PLAIN-HTTP", "message": "The token will cross the network unencrypted. Fine on a network you trust. Otherwise serve the hub over HTTPS first.", "hub": "http://hub.lan:7400" }`.
-- Catalogue summary: `The token comes back over plain HTTP from a hub that isn't on this machine.`
+- Catalogue summary: `A token crosses plain HTTP to or from a hub that isn't on this machine.` An MCP server's bearer token gets the same code with its own message (§9.7.4).
 
 ## 3. A rule the new version pauses
 
@@ -209,20 +209,21 @@ Prints right after the token line, one warning per variable, each with its fix l
 
 The ADR's names stay: `--hub` and `--code` say what they answer, and `--hub` is already on the help board.
 
-| Flag            | Answers                            | Notes                                                                                                                                                             |
-| --------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--hub <url>`   | "Hub address". Probed, never asked | an invalid address is `E-BAD-ARGUMENT` (exit 2): headline `--hub hub.acme.internal?x=1 isn't a hub address`, why `Use http:// or https://, with no query.`        |
-| `--code <code>` | "Pairing code"                     | normalised and checked locally first (ADR-0016 §4). Invalid: `E-BAD-ARGUMENT`, headline `--code KPL-7Q4 isn't a pairing code`, why `Codes look like KPL-7Q4-M2X.` |
-| `--yes`         | "Hub address" with the hub found   | global. Doesn't answer the code, which has no default: without `--code` it's `E-NEEDS-ANSWER`                                                                     |
-| `--mcp <url>`   | nothing: it pairs an MCP server    | §9. With it, pair reads no `koopla.json` and writes no file                                                                                                       |
-| `--app <id>`    | "App id", with `--mcp` only        | §9.1. Without `--mcp`: `E-BAD-ARGUMENT`, headline `--app only names an MCP server`, why `Use it with --mcp <url>. This app's id comes from its koopla.json.`      |
+| Flag             | Answers                            | Notes                                                                                                                                                             |
+| ---------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--hub <url>`    | "Hub address". Probed, never asked | an invalid address is `E-BAD-ARGUMENT` (exit 2): headline `--hub hub.acme.internal?x=1 isn't a hub address`, why `Use http:// or https://, with no query.`        |
+| `--code <code>`  | "Pairing code"                     | normalised and checked locally first (ADR-0016 §4). Invalid: `E-BAD-ARGUMENT`, headline `--code KPL-7Q4 isn't a pairing code`, why `Codes look like KPL-7Q4-M2X.` |
+| `--yes`          | "Hub address" with the hub found   | global. Doesn't answer the code, which has no default: without `--code` it's `E-NEEDS-ANSWER`                                                                     |
+| `--mcp <url>`    | nothing: it pairs an MCP server    | §9. With it, pair reads no `koopla.json` and writes no file                                                                                                       |
+| `--app <id>`     | "App id", with `--mcp` only        | §9.1. Without `--mcp`: `E-BAD-ARGUMENT`, headline `--app only names an MCP server`, why `Use it with --mcp <url>. This app's id comes from its koopla.json.`      |
+| `--bearer-stdin` | "Bearer token", with `--mcp` only  | §9.7.3. Reads the MCP server's bearer token from a pipe. No flag takes the token as a value                                                                       |
 
 **Invalid answers in place** (OUTPUT.md §7), never spending one of the hub's attempts:
 
 - `✕ hub.acme.internal?x=1 isn't a hub address · use http:// or https://, with no query`
 - `✕ KPL-7Q4 isn't a pairing code · codes look like KPL-7Q4-M2X`
 
-**Per-command help** (`koopla pair --help`) is the router's generated help, as for every command: `Options` lists `--hub <url>` (`The hub's address, instead of looking for one`), `--code <code>` (`The pairing code from Settings › Pairing`), `--mcp <url>` (`Pair the MCP server at this address instead of this app`) and `--app <id>` (`The MCP server's app id, with --mcp`), and `Global options` lists the kit's global flags.
+**Per-command help** (`koopla pair --help`) is the router's generated help, as for every command: `Options` lists `--hub <url>` (`The hub's address, instead of looking for one`), `--code <code>` (`The pairing code from Settings › Pairing`), `--mcp <url>` (`Pair the MCP server at this address instead of this app`), `--app <id>` (`The MCP server's app id, with --mcp`) and `--bearer-stdin` (`Read the MCP server's bearer token from stdin, with --mcp`), and `Global options` lists the kit's global flags.
 
 ## 6. Errors
 
@@ -304,7 +305,7 @@ The hub checks mailer's tools every 30 seconds and publishes each change.
   - **`--yes`** takes the suggestion. With none, and without a terminal, it's `E-NEEDS-ANSWER` with `answer it with: --app <value>`.
   - **An invalid answer** is asked again in place (OUTPUT.md §7): `✕ Mailer isn't an app id · use lowercase letters, digits and hyphens, starting with a letter`.
 
-- **No `W-PLAIN-HTTP`:** nothing secret comes back over the connection.
+- **No `W-PLAIN-HTTP`:** nothing secret comes back over the connection. It returns only when a bearer token goes to the hub (§9.7.4).
 - **The published line** counts the actions the hub kept and the tools the server lists: `Published mailer@1.0.0  2 actions from 2 tools`, singular `1 action from 1 tool`. An MCP server has no events, so there is no events detail. The hub picks the version (ADR-0025 §5).
 - **Re-pairing a server whose tools haven't changed** publishes nothing: `✓ Already published mailer@1.0.0  2 actions from 2 tools`. A changed URL alone is a new patch version, and the line reads `Published mailer@1.0.1`.
 - **The rules line** is §1's.
@@ -385,6 +386,7 @@ Each has OUTPUT.md §5's layout. A try that runs pair again repeats `--mcp` and 
 | `E-HUB-ERROR`       | `The hub couldn't pair mailer`                                            | for `pairing_request_invalid`: the problem's `detail`, then `(pairing_request_invalid)`                 | `· run it again: koopla pair --mcp https://mailer.acme.internal/mcp --app mailer`                                                                                                                                                                                                                                |
 
 - **The `--mcp` headline** carries the value as typed. A command (`npx …`) or a bare host isn't an address, and the first try says where a stdio server goes, so nobody tries to pair one.
+- **A server that needs authorization isn't `E-MCP-UNREACHABLE`.** When the problem's `reason` is `authorization` or `authorization_refused`, pair asks for a bearer token, or fails with `E-MCP-AUTHORIZATION` when it can't ask (§9.7). Every other reason stays here.
 - **`E-MCP-UNREACHABLE`** is the hub's view of the network, not the CLI's: a hub in Docker can't reach `127.0.0.1` on the laptop. So the first try says to check from where the hub runs. The code is good, so the last try reuses it. Exit 1, not 3: the hub answered. Catalogue summary: `The hub couldn't list the tools of the MCP server at the address given.`
 - **`E-APP-MANAGED`**: the hub runs that app from its own config, so pairing can't take it over. Its try leaves out `--app`, so the user picks another id. Catalogue summary: `The hub's MCP config declares the app, so only the hub's operator changes it.`
 - **`pairing_request_invalid` is `E-HUB-ERROR`,** with no code of its own. pair checks the app id and the address against the spec before anything is sent, so only a hub on another version of the spec can refuse the request. The why carries the hub's words and code, which is what to report.
@@ -416,7 +418,8 @@ Each has OUTPUT.md §5's layout. A try that runs pair again repeats `--mcp` and 
     "previous": null,
     "tools": 2,
     "skipped": [],
-    "relaxed": []
+    "relaxed": [],
+    "credential": null
   },
   "dashboard": "http://localhost:7400/apps/mailer",
   "warnings": [],
@@ -425,9 +428,185 @@ Each has OUTPUT.md §5's layout. A try that runs pair again repeats `--mcp` and 
 ```
 
 - **`mcp.outcome`** is `published` or `unchanged`, and `previous` the version current before (`null` for the first), as `McpSync` has them. `tools` counts the server's tools, kept or skipped.
+- **`mcp.credential`** is `"bearer"` when the hub stored a bearer token with the pairing, and `null` when it stored none (ADR-0030 §8). The token itself is never in the JSON.
 - **`mcp.skipped`** is `[{ tool, code, message }]` and **`mcp.relaxed`** `[{ tool, at, message }]`, unchanged from the hub. `warnings` repeats each as §9.2's warning.
 - **A paused rule** fills `rules.paused` and `error`, as §3.
 
 ### 9.6 Snapshots for the build
 
 Each state gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/pair.<state>.<mode>.txt`: `mcp-first-pair`, `mcp-unchanged`, `mcp-skipped-tool`, `mcp-relaxed-pattern`, `mcp-skipped-and-relaxed` (pretty and no-color), `mcp-rule-paused`, `mcp-app-flag`, `mcp-no-default`, `mcp-needs-app` (piped and json), `mcp-app-invalid-in-place` (pretty and no-color), `mcp-bad-app-flag`, `app-without-mcp`, `mcp-bad-address`, `mcp-bad-address-credentials`, `mcp-unreachable`, `mcp-unreachable-http`, `mcp-app-managed`, `mcp-code-expired`, `mcp-scope-missing`, `mcp-request-invalid` and `mcp-wrong-form` (json: a `201` without `mcp` is `E-HUB-ERROR`, `response_invalid`).
+
+The bearer token's states are listed in §9.7.7.
+
+### 9.7 Servers that need a bearer token (BORG-486)
+
+[ADR-0030](../../docs/adr/0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md) §8 lets pair give the hub a bearer token for the server. The hub checks it by listing the tools, seals it and sends it with every request to that server. pair never asks up front: most servers need no token. It asks only when the hub says the server needs one, and the token is never printed, in any mode.
+
+The names stay: `--bearer-stdin` says what it reads and where from, as `docker login --password-stdin` does, and `E-MCP-AUTHORIZATION` sits beside `E-MCP-UNREACHABLE`.
+
+#### 9.7.1 The prompt
+
+```text
+
+  Pair an MCP server with a hub
+
+› Hub address (found one running on localhost:7400) http://localhost:7400
+› App id (from mailer.acme.internal) mailer
+› Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+  mailer.acme.internal needs a bearer token. The code isn't spent.
+› Bearer token (nothing shows as you type) entered
+✓ Code accepted · single use, now spent
+✓ Published mailer@1.0.0  2 actions from 2 tools
+✓ No rules use mailer yet
+
+  ✓ mailer is paired with hub.local
+    server       https://mailer.acme.internal/mcp
+    credential   bearer token · sealed by the hub
+    scopes       actions:serve
+    dashboard    http://localhost:7400/apps/mailer
+
+The hub checks mailer's tools every 30 seconds and publishes each change.
+```
+
+- **When it asks.** The first request carries no token. When the hub answers `502` `mcp_unreachable` with the `reason` `authorization` or `authorization_refused`, and the run is interactive (OUTPUT.md §7), the `Checking the code` spinner clears without a line, and the aside and the prompt print. The code isn't spent: a server that can't be listed never spends it (ADR-0025 §7).
+- **The aside** is a line at indent 2 in default fg, with the host bold: `<host> needs a bearer token. The code isn't spent.` It says why a question the user didn't expect has appeared, and that stopping now costs nothing. The host is written as §2.1 writes addresses: no scheme when it's `https://`, the full origin otherwise (`http://127.0.0.1:4101`).
+- **The prompt** is the kit's new secret prompt (`cli/src/kit/prompt.ts`, ADR-0030 §8): `› Bearer token (nothing shows as you type)`. It echoes nothing as it's typed or pasted, and has no default. Enter on nothing is §9.7.2's empty answer.
+- **The answered line** ends with `entered`, dim, in place of the answer, so the screen shows a token was given without showing it or its length. Plain mode has no prompts, so there is no plain form.
+- **The answer** is trimmed of spaces and line breaks around it, since a paste often brings a newline, then checked against `BearerToken` before anything is sent (§9.7.2).
+- **The second request** sends the same code with the token, under the spinner `Checking the token`, which the hub answers once it has listed the tools with it (up to 10 seconds). When it pairs, the output goes on as §9.1's.
+- **The `credential` row** sits between `server` and `scopes`, since both are about the server. Its value is `bearer token` in default fg, then ` · sealed by the hub` dim. With it, the keys pad to `credential` plus 3. Without a stored token there is no row, and the block is §9.1's.
+- **The closing line** is §9.1's. To change the token later, the operator uses Settings or pairs again (ADR-0030 §5).
+- **Ctrl-C at the prompt** prints nothing and exits 130. The code isn't spent.
+
+#### 9.7.2 Asked again in place
+
+A token the hub refuses, or one that fails the local check, is asked for again in place, as OUTPUT.md §7 does for invalid answers. There's no limit: each try costs a `tools/list` and no attempt on the code. If the code expires meanwhile, the run stops with `E-PAIRING-CODE-EXPIRED`, whose try already repeats `--mcp` and `--app` (§9.4).
+
+```text
+› Bearer token (nothing shows as you type) entered
+✕ mailer.acme.internal refused that token · check it and paste it again
+› Bearer token (nothing shows as you type)
+```
+
+| Answer                                                         | The `✕` line                                                                     |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| refused: `reason` `authorization_refused` (or `authorization`) | `✕ <host> refused that token · check it and paste it again`                      |
+| empty                                                          | `✕ No token given · paste it, or press Ctrl-C to stop`                           |
+| starts with `Bearer ` (any case)                               | `✕ That has "Bearer " in front · paste the token alone`                          |
+| a space, or a character outside `!` to `~`                     | `✕ That isn't a bearer token · it has spaces or characters a header can't carry` |
+| over 4,096 characters                                          | `✕ That's too long for a bearer token · it can be up to 4,096 characters`        |
+
+- **The refusal** is the hub's answer to a token it sent, so it's a fact about the server: the host is bold, as the aside's. The hub's `detail` (it carries the status, such as `401`) isn't repeated in place, to keep the loop to one line. `E-MCP-AUTHORIZATION` shows it when pair can't ask.
+- **Any other `mcp_unreachable`** on the second request (the server stopped answering, a timeout) isn't asked again: it ends the run with `E-MCP-UNREACHABLE` (§9.4), and the code isn't spent.
+- **No line repeats the token.**
+
+#### 9.7.3 `--bearer-stdin`
+
+For scripts and CI, where nothing can be asked:
+
+```sh
+printf %s "$MCP_TOKEN" | koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin
+```
+
+- **It reads stdin to the end,** drops one trailing newline (so `echo` works too), checks the token as §9.7.2 does, and sends it with the first request. Nothing is asked about the token.
+- **Stdin is the pipe, so the run isn't interactive** (OUTPUT.md §7). Every other question needs its flag or `--yes`: `--hub` or a hub found, `--app` or a suggestion, and `--code`. A missing one is `E-NEEDS-ANSWER`, as now.
+- **A server that needs no token** still gets it: the hub lists the tools with it, stores it, and the `credential` row prints. Sending one is the operator's choice.
+- **The output** is §9.7.1's with no aside and no prompt line.
+
+Its errors are local, before anything is sent, and exit 2. None prints what was read:
+
+| Case                                  | Headline                                                  | Why                                                                                          | Try                                                                                                                                                                                      |
+| ------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| without `--mcp`                       | `--bearer-stdin only goes with --mcp`                     | `It reads an MCP server's bearer token. An app's own pairing sends none.`                    | `· see its arguments and flags: koopla pair --help`                                                                                                                                      |
+| stdin is a terminal                   | `--bearer-stdin has nothing piped to it`                  | `It reads the token from a pipe, so the token isn't typed where it shows. Nothing was sent.` | `· pipe it in: printf %s "$MCP_TOKEN" \| koopla pair --mcp <url> --app <id> --code <code> --bearer-stdin` · `· or leave out --bearer-stdin, and pair asks when the server needs a token` |
+| empty                                 | `--bearer-stdin read an empty token`                      | `Nothing was sent.`                                                                          | as above, the first only                                                                                                                                                                 |
+| starts with `Bearer `                 | `--bearer-stdin read "Bearer " in front of the token`     | `Pipe the token alone. Nothing was sent.`                                                    | as above, the first only                                                                                                                                                                 |
+| spaces, other characters, or too long | `--bearer-stdin read something that isn't a bearer token` | `A bearer token is 1 to 4,096 visible ASCII characters with no spaces. Nothing was sent.`    | as above, the first only                                                                                                                                                                 |
+
+All are `E-BAD-ARGUMENT`. The tries fill in the run's own `--mcp`, `--app` and `--code` where it has them, as §9.4's do.
+
+#### 9.7.4 Plain HTTP: `W-PLAIN-HTTP`
+
+A bearer token is a secret going to the hub, so §2.3's warning comes back when the hub is `http://` and not loopback (ADR-0016 §5):
+
+```text
+› Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+  mailer.acme.internal needs a bearer token. The code isn't spent.
+! The bearer token will cross the network unencrypted  plain HTTP to hub.lan
+    Fine on a network you trust. Otherwise serve the hub over HTTPS first.
+› Bearer token (nothing shows as you type)
+```
+
+- **With the prompt,** it prints after the aside and before the question, so the user can stop before pasting. It prints once, however often the token is asked for again.
+- **With `--bearer-stdin`,** it prints where §2.3 prints it: after "Hub address" and before "Pairing code".
+- It doesn't ask to continue, as §2.3.
+- JSON: `{ "code": "W-PLAIN-HTTP", "message": "The bearer token will cross the network unencrypted. Fine on a network you trust. Otherwise serve the hub over HTTPS first.", "hub": "http://hub.lan:7400" }`.
+- The hub's own leg to the server is egress's business: `https://` anywhere, `http://` on loopback unless `--allow-http-apps` (ADR-0030 §6). pair doesn't warn about it.
+
+#### 9.7.5 `E-MCP-AUTHORIZATION`
+
+When pair can't ask, because the run isn't interactive or has `--json`, and has no `--bearer-stdin`:
+
+```text
+
+  ✕ The MCP server at https://mailer.acme.internal/mcp needs a bearer token
+    The server answered 401 Unauthorized. The code isn't spent.
+
+    Try
+    · pipe the token in: printf %s "$MCP_TOKEN" | koopla pair --mcp
+      https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X
+      --bearer-stdin
+    · or run it in a terminal, and pair asks for the token
+
+  E-MCP-AUTHORIZATION · koopla.dev/docs/errors/mcp-authorization
+```
+
+And when the hub refused the token `--bearer-stdin` sent:
+
+```text
+
+  ✕ The MCP server at https://mailer.acme.internal/mcp refused the bearer token
+    The server answered 401 Unauthorized. The code isn't spent.
+
+    Try
+    · check the token with whoever runs the server
+    · then pipe it in again: printf %s "$MCP_TOKEN" | koopla pair --mcp
+      https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X
+      --bearer-stdin
+
+  E-MCP-AUTHORIZATION · koopla.dev/docs/errors/mcp-authorization
+```
+
+- **The headline** says which: `needs a bearer token` for the reason `authorization`, `refused the bearer token` for `authorization_refused`. pair branches on the `reason`, never on the `detail` (ADR-0030 §6).
+- **The why** is the problem's `detail` as a sentence, cleaned (OUTPUT.md §8), then `The code isn't spent.`, as `E-MCP-UNREACHABLE`'s. The hub's detail carries the status, `401` or `403`.
+- **The tries** keep `--mcp`, `--app` and the code, which is still good. The command wraps with the kit's hanging indent (OUTPUT.md §8). With `--json` the second try of the first case is `· or run it without --json in a terminal, and pair asks for the token`.
+- **Exit 1,** as `E-MCP-UNREACHABLE`: the hub answered.
+- **Catalogue summary:** `The MCP server needs a bearer token, or refused the one given, and pair couldn't ask for one.`
+- **JSON:** the kit's `error` object, with `"reason": "authorization"` or `"authorization_refused"` and `"url"`, the server's address. No token, even when one was sent.
+
+#### 9.7.6 `--json`
+
+`PairResult` as §9.5's, with `mcp.credential` `"bearer"` when the hub stored one. Its `mcp`:
+
+```json
+{
+  "url": "https://mailer.acme.internal/mcp",
+  "outcome": "published",
+  "previous": null,
+  "tools": 2,
+  "skipped": [],
+  "relaxed": [],
+  "credential": "bearer"
+}
+```
+
+`--json` never prompts, so a server that needs a token is `E-MCP-AUTHORIZATION` unless `--bearer-stdin` gives it. Re-pairing revokes the app's older tokens and their stored bearer tokens on the hub (ADR-0030 §5). Pair doesn't list them: Settings and the audit log do.
+
+#### 9.7.7 Snapshots for the build
+
+Each gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/pair.<state>.<mode>.txt`, unless it says otherwise. Prompts exist only in a terminal, so the prompt states have `pretty` and `no-color` only:
+
+- **Prompt** (pretty, no-color): `mcp-bearer-prompt`, `mcp-bearer-refused-in-place`, `mcp-bearer-empty-in-place`, `mcp-bearer-prefixed-in-place`, `mcp-bearer-invalid-in-place`, `mcp-bearer-too-long-in-place`, `mcp-bearer-plain-http`, `mcp-bearer-then-unreachable` (`E-MCP-UNREACHABLE` on the second request), `mcp-bearer-ctrl-c`.
+- **`--bearer-stdin`:** `mcp-bearer-stdin`, `mcp-bearer-stdin-not-needed` (a server that needs none still stores it), `mcp-bearer-stdin-plain-http`, `mcp-bearer-stdin-refused`, `mcp-bearer-stdin-without-mcp`, `mcp-bearer-stdin-tty` (pretty, no-color), `mcp-bearer-stdin-empty`, `mcp-bearer-stdin-prefixed`, `mcp-bearer-stdin-invalid`, `mcp-bearer-stdin-needs-answer` (no `--code`).
+- **Can't ask:** `mcp-authorization-needed` (piped and json), `mcp-authorization-needed-json-tty`.
+- **The token in no output:** every state above runs with the sentinel token `mcp-sentinel-7f3c9a`, and a test fails if it appears in any snapshot, on stdout or on stderr.
