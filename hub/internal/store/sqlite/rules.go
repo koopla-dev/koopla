@@ -16,7 +16,7 @@ import (
 // changes (ADR-0015 §8).
 
 const (
-	eventColumns    = `id, app, event, version, received_at, payload, problems, rule_set`
+	eventColumns    = `id, app, event, version, received_at, payload, problems, rule_set, idempotency_key`
 	deliveryColumns = `event, rule, rule_set, call, app, params, problems, state, attempts, due_at, reason, changes, base, replay`
 	// deliveryRead is deliveryColumns with the latest replay's at, actor
 	// and against, each through the replays table's primary key.
@@ -221,6 +221,18 @@ func (r readTx) Event(ctx context.Context, id domain.EventID) (domain.EventRecor
 	return e, ds, nil
 }
 
+func (r readTx) EventByIdempotencyKey(ctx context.Context, app domain.AppID, key string) (domain.EventRecord, error) {
+	e, err := scanEvent(r.tx.QueryRowContext(ctx,
+		`SELECT `+eventColumns+` FROM events WHERE app = ? AND idempotency_key = ?`, string(app), key))
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.EventRecord{}, &domain.EventNotFoundError{}
+	}
+	if err != nil {
+		return domain.EventRecord{}, fmt.Errorf("sqlite: event of %s by its key: %w", app, err)
+	}
+	return e, nil
+}
+
 func (w writeTx) AddRuleSet(ctx context.Context, s domain.RuleSetRecord) error {
 	_, err := w.tx.ExecContext(ctx,
 		`INSERT INTO rule_sets (revision, applied_at, applied_by, commit_ref) VALUES (?, ?, ?, ?)`,
@@ -245,9 +257,10 @@ func (w writeTx) AddEvent(ctx context.Context, e domain.EventRecord, ds []domain
 		return fmt.Errorf("sqlite: add event %s: %w", e.ID, err)
 	}
 	_, err = w.tx.ExecContext(ctx,
-		`INSERT INTO events (`+eventColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO events (`+eventColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		string(e.ID), string(e.App), e.Event, e.Version.String(), e.ReceivedAt.UnixMilli(),
-		string(e.Payload), problems, sql.NullInt64{Int64: int64(e.RuleSet), Valid: e.RuleSet != 0})
+		string(e.Payload), problems, sql.NullInt64{Int64: int64(e.RuleSet), Valid: e.RuleSet != 0},
+		nullString(e.IdempotencyKey))
 	if err != nil {
 		return fmt.Errorf("sqlite: add event %s: %w", e.ID, err)
 	}
@@ -369,8 +382,9 @@ func changed(res sql.Result) (bool, error) {
 
 func (w writeTx) DeleteEvents(ctx context.Context, receivedBefore time.Time, limit int) error {
 	// The subquery walks events_by_received; ON DELETE CASCADE takes the
-	// deliveries. An event with a delivery replayed since is kept 7 days
-	// after that replay (ADR-0024 §7).
+	// deliveries and outbox rows. An event with a delivery replayed since is
+	// kept 7 days after that replay (ADR-0024 §7), and one waiting to go to
+	// the team hub until its row expires (ADR-0035 §5).
 	_, err := w.tx.ExecContext(ctx,
 		`DELETE FROM events WHERE id IN (
 		   SELECT id FROM events
@@ -378,6 +392,7 @@ func (w writeTx) DeleteEvents(ctx context.Context, receivedBefore time.Time, lim
 		     AND NOT EXISTS (SELECT 1 FROM deliveries WHERE event = events.id AND state IN ('pending', 'paused', 'sending'))
 		     AND NOT EXISTS (SELECT 1 FROM deliveries d JOIN replays r ON r.id = d.replay
 		                     WHERE d.event = events.id AND r.at >= :before)
+		     AND NOT EXISTS (SELECT 1 FROM upstream_outbox WHERE event = events.id AND state = 'waiting')
 		   ORDER BY received_at LIMIT :limit)`,
 		sql.Named("before", receivedBefore.UnixMilli()), sql.Named("limit", limit))
 	if err != nil {
@@ -390,10 +405,10 @@ func scanEvent(s scanner) (domain.EventRecord, error) {
 	var (
 		id, app, event, version, payload string
 		receivedAt                       int64
-		problems                         sql.NullString
+		problems, key                    sql.NullString
 		ruleSet                          sql.NullInt64
 	)
-	if err := s.Scan(&id, &app, &event, &version, &receivedAt, &payload, &problems, &ruleSet); err != nil {
+	if err := s.Scan(&id, &app, &event, &version, &receivedAt, &payload, &problems, &ruleSet, &key); err != nil {
 		return domain.EventRecord{}, err
 	}
 	v, err := domain.ParseVersion(version)
@@ -403,6 +418,7 @@ func scanEvent(s scanner) (domain.EventRecord, error) {
 	e := domain.EventRecord{
 		ID: domain.EventID(id), App: domain.AppID(app), Event: event, Version: v,
 		ReceivedAt: fromMillis(receivedAt), Payload: []byte(payload), RuleSet: int(ruleSet.Int64),
+		IdempotencyKey: key.String,
 	}
 	if problems.Valid {
 		if e.Problems, err = decodeProblems(problems.String); err != nil {

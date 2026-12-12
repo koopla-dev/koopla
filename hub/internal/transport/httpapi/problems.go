@@ -29,7 +29,8 @@ type problem struct {
 	Revision *int          `json:"revision,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
 	Rule     string        `json:"rule,omitempty"`
-	// Reason says why mcp_unreachable.
+	// Reason says why mcp_unreachable, or that a pairing_code_invalid is
+	// of the other kind (wrong_kind).
 	Reason string `json:"reason,omitempty"`
 	// Digest is the active rule's digest for draft_stale: a JSON string,
 	// or null when there is none.
@@ -70,6 +71,10 @@ func writeProblem(w http.ResponseWriter, p problem) {
 // §8). known is false for errors the API has no problem for; they become
 // internal.
 func problemFor(err error) (p problem, known bool) {
+	// Links before access: a code of the wrong kind is also an invalid one.
+	if p, ok := linkProblem(err); ok {
+		return p, true
+	}
 	if p, ok := accessProblem(err); ok {
 		return p, true
 	}

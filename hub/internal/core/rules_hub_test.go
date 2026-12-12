@@ -52,7 +52,7 @@ func newRuleHubFor(t *testing.T, kinds ...domain.TransportKind) *ruleHub {
 	h.activity = core.NewActivity(h.store, h.feed, h.logger())
 	h.dispatcher = core.NewDispatcher(h.store, h.calls, h.clock.Now, zeros{}, h.logger(), 2, h.activity.Changed)
 	h.registry = core.NewRegistry(h.store, h.feed, h.clock.Now, streamRandom(1), core.Hooks{Wake: h.dispatcher.Notify})
-	h.events = core.NewEvents(h.store, h.clock.Now, &counterRandom{}, h.dispatcher.Notify, h.activity.Changed)
+	h.events = core.NewEvents(h.store, h.clock.Now, &counterRandom{}, h.dispatcher.Notify, h.activity.Changed, nil)
 	h.rules = core.NewRules(h.store, h.feed, h.clock.Now, streamRandom(2), core.Hooks{})
 	h.drafts = core.NewDrafts(h.store, h.feed, h.clock.Now)
 

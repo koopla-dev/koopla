@@ -52,8 +52,11 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 		return Paired{}, err
 	}
 	err = a.store.View(ctx, func(tx ReadTx) error {
-		c, err := activeCode(ctx, tx, normalized, a.now())
+		c, err := activeCode(ctx, tx, normalized, a.now(), false)
 		if err != nil {
+			return err
+		}
+		if err := checkNotReserved(ctx, tx, server.App); err != nil {
 			return err
 		}
 		if !slices.Contains(c.Scopes, domain.ScopeActionsServe) {
@@ -96,8 +99,11 @@ func (m *MCP) pair(ctx context.Context, code string, server domain.MCPPairing) (
 	)
 	err = a.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
-		c, err := activeCode(ctx, tx, normalized, now)
+		c, err := activeCode(ctx, tx, normalized, now, false)
 		if err != nil {
+			return err
+		}
+		if err := checkNotReserved(ctx, tx, server.App); err != nil {
 			return err
 		}
 		if step, err = publishMCP(ctx, tx, a.holds, draft, now, &principal, ids); err != nil {

@@ -214,11 +214,16 @@ func (r CallRecord) ContractFailure() bool {
 
 // CanReceiveCalls reports whether an app reached by to, with these tokens,
 // may be sent calls at now: it has a ServingToken, an active app token with
-// actions:serve (ADR-0007 §7, ADR-0030 §4). A stdio MCP server needs none:
-// its grant is the hub's MCP config, which only the adapter knows, so the
-// adapter refuses an app it doesn't run with ErrNotServing (ADR-0025 §6).
+// actions:serve (ADR-0007 §7, ADR-0030 §4), or it is a linked app whose
+// link has an active token among them (ADR-0035 §4). A stdio MCP server
+// needs none: its grant is the hub's MCP config, which only the adapter
+// knows, so the adapter refuses an app it doesn't run with ErrNotServing
+// (ADR-0025 §6).
 func CanReceiveCalls(to Transport, tokens []Token, now time.Time) bool {
 	if to.Stdio() {
+		return true
+	}
+	if slices.ContainsFunc(tokens, func(t Token) bool { return t.Kind == TokenLink && t.Active(now) }) {
 		return true
 	}
 	_, ok := ServingToken(tokens, now)

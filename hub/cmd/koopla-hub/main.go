@@ -464,7 +464,7 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		Registry:  core.NewRegistry(store, feed, now, rand.Reader, hooks),
 		Access:    access,
 		Contracts: core.NewContracts(store),
-		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
+		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed, nil),
 		Rules:     core.NewRules(store, feed, now, rand.Reader, hooks),
 		Drafts:    core.NewDrafts(store, feed, now),
 		Traffic:   core.NewTraffic(store, now),

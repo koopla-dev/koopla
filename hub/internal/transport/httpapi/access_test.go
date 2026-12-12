@@ -175,7 +175,7 @@ func TestGoldenAccess(t *testing.T) {
 }
 
 // TestEveryEndpointNeedsACredential checks that every route but the pairing
-// exchange answers 401 without a credential, and that app tokens can't use
+// and link exchanges answers 401 without a credential, and that app tokens can't use
 // the operator's routes.
 func TestEveryEndpointNeedsACredential(t *testing.T) {
 	t.Parallel()
@@ -196,6 +196,8 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 		get("/api/v1/pairing-codes/" + codeID),
 		get("/api/v1/tokens"),
 		post("/api/v1/tokens", `{"kind":"ci","app":"notes"}`),
+		get("/api/v1/links"),
+		del("/api/v1/links/ada"),
 		del("/api/v1/tokens/tok_0000000000000000"),
 		{method: http.MethodPost, path: "/api/v1/session"},
 	}

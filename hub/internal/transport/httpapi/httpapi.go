@@ -147,9 +147,10 @@ func New(cfg Config) http.Handler {
 	}
 	mux := http.NewServeMux()
 
-	// The only public route: the pairing code in the body is the credential.
-	// Adding a public route means updating ADR-0007 §6.
+	// The public routes: the code in the body is the credential. Adding a
+	// public route means updating ADR-0007 §6.
 	mux.HandleFunc("POST /api/v1/pairings", a.pair)
+	mux.HandleFunc("POST /api/v1/links", a.link)
 
 	mux.Handle("GET /api/v1/hub", a.authenticated(a.hub))
 	mux.Handle("GET /api/v1/call-keys", a.authenticated(a.callKeys))
@@ -195,6 +196,8 @@ func New(cfg Config) http.Handler {
 	mux.Handle("PUT /api/v1/audit/webhook", a.authenticated(a.setAuditWebhook))
 	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
 	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
+	mux.Handle("GET /api/v1/links", a.authenticated(a.links))
+	mux.Handle("DELETE /api/v1/links/{name}", a.authenticated(a.revokeLink))
 	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))
 	mux.Handle("POST /api/v1/tokens", a.authenticated(a.createToken))
 	mux.Handle("DELETE /api/v1/tokens/{id}", a.authenticated(a.revokeToken))
@@ -295,7 +298,15 @@ func (a *api) publishEvent(w http.ResponseWriter, r *http.Request, who domain.Pr
 	if !ok {
 		return
 	}
-	receipt, err := a.events.Publish(r.Context(), who, domain.AppID(r.PathValue("app")), body)
+	var key string
+	if values := r.Header.Values("Idempotency-Key"); len(values) > 0 {
+		var err error
+		if key, err = domain.ParseIdempotencyKey(strings.Join(values, ",")); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
+	receipt, err := a.events.PublishOnce(r.Context(), who, domain.AppID(r.PathValue("app")), body, key)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -423,11 +434,27 @@ func (a *api) readTraffic(w http.ResponseWriter, r *http.Request, who domain.Pri
 func (a *api) createPairingCode(w http.ResponseWriter, r *http.Request, who domain.Principal) {
 	var req struct {
 		Scopes []string `json:"scopes"`
+		Link   *string  `json:"link"`
 	}
 	if !a.readJSON(w, r, &req) {
 		return
 	}
-	created, err := a.access.CreatePairingCode(r.Context(), who, req.Scopes)
+	var (
+		created core.CreatedCode
+		err     error
+	)
+	switch {
+	case req.Link != nil && req.Scopes != nil:
+		// A link's scopes are fixed (ADR-0035 §4).
+		writeProblem(w, newProblem(http.StatusUnprocessableEntity, "scope_invalid",
+			"The scope is not valid",
+			"A link code grants no scopes: a link may publish its apps' contracts and events and serve their actions, and nothing else. Send link or scopes, not both."))
+		return
+	case req.Link != nil:
+		created, err = a.access.CreateLinkCode(r.Context(), who, *req.Link)
+	default:
+		created, err = a.access.CreatePairingCode(r.Context(), who, req.Scopes)
+	}
 	if err != nil {
 		a.fail(w, r, err)
 		return

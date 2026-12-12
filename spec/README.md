@@ -196,7 +196,7 @@ The hub then checks the event against the app's current manifest:
 
 The hub records every event, with an id that sorts by time: `evt_` and a 26-character [ULID](https://github.com/ulid/spec), such as `evt_01M95W1M3YKGZ538QGFD6HHSN1`. It answers `202` with that id and when it received the event, once the event and the calls its rules make are stored. It doesn't wait for the calls. An event that breaks the manifest is recorded too, so the hub can show why nothing ran, and refused with `422 event_invalid`, its problems and its id.
 
-A publisher may send an `Idempotency-Key` header, 1 to 128 visible ASCII characters that name one event of its app for the event's retention. The hub then records the event only once: the same key again answers `202` with the first event's receipt, and the same key with another body is `409 idempotency_key_reused`.
+A publisher may send an `Idempotency-Key` header, 1 to 128 visible ASCII characters that name one event of its app for the event's retention. The hub then records the event only once: the same key again answers `202` with the first event's receipt, and the same key with another body is `409 idempotency_key_reused`. A key that isn't 1 to 128 visible ASCII characters is `400 idempotency_key_invalid`, and nothing is recorded.
 
 ## 5. Schemas
 

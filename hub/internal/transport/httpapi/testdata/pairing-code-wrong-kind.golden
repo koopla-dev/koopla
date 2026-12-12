@@ -1,0 +1,11 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/pairing-code-invalid",
+  "title": "The pairing code is not valid",
+  "status": 400,
+  "detail": "This is a link code. Pairing an app takes a pairing code for an app; a link code links a local hub, with koopla daemon link. The code isn't spent.",
+  "code": "pairing_code_invalid",
+  "reason": "wrong_kind"
+}

@@ -84,7 +84,7 @@ func openDesktopHub(t *testing.T, path string) *desktopHub {
 	h.adapter = ws.New(ws.Options{Sessions: h.sessions, Now: now, Log: log})
 	calls := core.NewCalls(store, feed, map[domain.TransportKind]core.Caller{domain.TransportWebSocket: h.adapter}, now, rand.Reader, log, domain.SealingKey{})
 	h.dispatcher = core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, func(domain.EventID) {})
-	h.events = core.NewEvents(store, now, rand.Reader, h.dispatcher.Notify, func(domain.EventID) {})
+	h.events = core.NewEvents(store, now, rand.Reader, h.dispatcher.Notify, func(domain.EventID) {}, nil)
 	h.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		secret := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		who, err := h.access.Authenticate(r.Context(), secret)

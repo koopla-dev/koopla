@@ -33,10 +33,13 @@ const (
 	AuditByOperator AuditActor = "operator"
 	AuditByApp      AuditActor = "app"
 	AuditByHub      AuditActor = "hub"
+	// AuditByLink is a link to a local hub, for its own lifecycle only: as
+	// one of its apps it is that app (ADR-0035 §12).
+	AuditByLink AuditActor = "link"
 )
 
 // AuditActors are the actors, in the Audit page's order.
-var AuditActors = []AuditActor{AuditByOperator, AuditByApp, AuditByHub}
+var AuditActors = []AuditActor{AuditByOperator, AuditByApp, AuditByHub, AuditByLink}
 
 // AuditAction is what an audit entry records, as <kind>.<verb>. Each action
 // shapes its own Detail (ADR-0019 §2).
@@ -62,6 +65,10 @@ const (
 	// AuditReplayStarted is a replay that started. How it turns out is
 	// traffic, not a change, so it has no entry (ADR-0024 §6).
 	AuditReplayStarted AuditAction = "replay.started"
+	// AuditLinkCreated is a link code exchanged by a local hub, and
+	// AuditLinkRevoked a link's tokens revoked (ADR-0035 §12).
+	AuditLinkCreated AuditAction = "link.created"
+	AuditLinkRevoked AuditAction = "link.revoked"
 )
 
 // Kind is the action's first segment: the Audit page's tag and its "kind
@@ -111,8 +118,8 @@ func (e AuditEntry) ReadableDetail() json.RawMessage {
 }
 
 // newAuditEntry starts an entry made by who at at, with its detail encoded
-// once. who is the operator or an app; the hub's own entries are built by
-// their constructor.
+// once. who is the operator, an app or a link; the hub's own entries are
+// built by their constructor.
 func newAuditEntry(id AuditID, at time.Time, who Principal, action AuditAction, apps []AppID, detail any) (AuditEntry, error) {
 	e := AuditEntry{ID: id, At: auditTime(at), Token: who.Token, Action: action, Apps: sortedApps(apps)}
 	switch who.Kind {
@@ -121,6 +128,8 @@ func newAuditEntry(id AuditID, at time.Time, who Principal, action AuditAction, 
 	case PrincipalApp:
 		e.Actor, e.App = AuditByApp, who.App
 		e.Apps = sortedApps(append(e.Apps, who.App))
+	case PrincipalLink:
+		e.Actor = AuditByLink
 	case PrincipalCI:
 		// A CI token only checks contracts, which changes nothing.
 		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})
@@ -271,14 +280,48 @@ func NewAppPairedAuditEntry(id AuditID, at time.Time, token Token, code PairingC
 }
 
 // NewCodeCreatedAuditEntry is the entry of a new pairing code. It names
-// the code by id: its text is a secret.
+// the code by id: its text is a secret. A link code has the link's name in
+// place of scopes (ADR-0035 §12).
 func NewCodeCreatedAuditEntry(id AuditID, who Principal, code PairingCode) (AuditEntry, error) {
+	if code.Link != "" {
+		detail := struct {
+			Code      PairingCodeID `json:"code"`
+			Link      LinkName      `json:"link"`
+			ExpiresAt string        `json:"expiresAt"`
+		}{Code: code.ID, Link: code.Link, ExpiresAt: FormatAuditTime(code.ExpiresAt)}
+		return newAuditEntry(id, code.CreatedAt, who, AuditTokenCodeCreated, nil, detail)
+	}
 	detail := struct {
 		Code      PairingCodeID `json:"code"`
 		Scopes    []Scope       `json:"scopes"`
 		ExpiresAt string        `json:"expiresAt"`
 	}{Code: code.ID, Scopes: append([]Scope{}, code.Scopes...), ExpiresAt: FormatAuditTime(code.ExpiresAt)}
 	return newAuditEntry(id, code.CreatedAt, who, AuditTokenCodeCreated, nil, detail)
+}
+
+// NewLinkCreatedAuditEntry is the entry of a link code exchanged by a local
+// hub: the link, acting with the token it was just given, spent code and
+// replaced the link's older active tokens (ADR-0035 §12).
+func NewLinkCreatedAuditEntry(id AuditID, token Token, code PairingCodeID, replaced []TokenID) (AuditEntry, error) {
+	detail := struct {
+		Link     LinkName      `json:"link"`
+		Code     PairingCodeID `json:"code"`
+		Token    TokenID       `json:"token"`
+		Prefix   string        `json:"prefix"`
+		Replaced []TokenID     `json:"replaced"`
+	}{Link: token.Link, Code: code, Token: token.ID, Prefix: token.Prefix, Replaced: append([]TokenID{}, replaced...)}
+	return newAuditEntry(id, token.CreatedAt, token.Principal(), AuditLinkCreated, nil, detail)
+}
+
+// NewLinkRevokedAuditEntry is the entry of a link's tokens revoked, by the
+// operator or by the link itself as it unlinks. apps are the link's apps on
+// the hub (ADR-0035 §12).
+func NewLinkRevokedAuditEntry(id AuditID, at time.Time, who Principal, link LinkName, tokens []TokenID, apps []AppID) (AuditEntry, error) {
+	detail := struct {
+		Link   LinkName  `json:"link"`
+		Tokens []TokenID `json:"tokens"`
+	}{Link: link, Tokens: append([]TokenID{}, tokens...)}
+	return newAuditEntry(id, at, who, AuditLinkRevoked, apps, detail)
 }
 
 // NewCICreatedAuditEntry is the entry of a new CI token, which it names by

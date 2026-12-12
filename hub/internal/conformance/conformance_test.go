@@ -389,7 +389,7 @@ func (h hubs) withStore(servers core.MCPServers, fn func(ctx context.Context, st
 	cfg := httpapi.Config{
 		Registry: core.NewRegistry(store, feed, now, rand.Reader, core.Hooks{}),
 		Access:   access,
-		Events:   core.NewEvents(store, now, rand.Reader, func() {}, func(domain.EventID) {}),
+		Events:   core.NewEvents(store, now, rand.Reader, func() {}, func(domain.EventID) {}, nil),
 		Rules:    core.NewRules(store, feed, now, rand.Reader, core.Hooks{}),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, now, log),

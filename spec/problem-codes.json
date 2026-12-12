@@ -72,6 +72,12 @@
       },
       "summary": "The token lacks a scope, acts for another app, or isn't the operator's."
     },
+    "idempotency_key_invalid": {
+      "status": {
+        "hub": 400
+      },
+      "summary": "The Idempotency-Key header isn't 1 to 128 visible ASCII characters."
+    },
     "idempotency_key_reused": {
       "status": {
         "hub": 409
