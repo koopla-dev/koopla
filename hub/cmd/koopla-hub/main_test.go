@@ -84,6 +84,7 @@ func TestRunDefaults(t *testing.T) {
 		`-reset-operator-token`,
 		`-mcp-config string`,
 		`-public-url string`,
+		`-home string`,
 	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("--help does not show %s:\n%s", want, stderr.String())

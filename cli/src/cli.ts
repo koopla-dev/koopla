@@ -96,6 +96,11 @@ export async function run(
       version,
       exec: host.exec,
       fetch: host.fetch,
+      platform: host.platform,
+      homedir: host.homedir,
+      uid: host.uid,
+      spawnDetached: host.spawnDetached,
+      kill: host.kill,
       readStdin: () => readPiped(host.stdin, host.signal),
       yes: globals.yes,
     });

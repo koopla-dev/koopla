@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}Another hub already serves localhost:7400{/}
+    {d}The local hub runs on port 7400, the address every app tries first, and{/}
+    {d}another Koopla hub is there.{/}
+
+    {w}Try{/}
+    {d}·{/} pair with that hub instead: {g}koopla pair{/}
+    {d}·{/} or stop it first, then run: {g}koopla daemon start{/}
+
+  {d}E-PORT-IN-USE · koopla.dev/docs/errors/port-in-use{/}
+
+[exit 1]

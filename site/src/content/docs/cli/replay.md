@@ -1,6 +1,6 @@
 `koopla replay` runs failed calls again, once you have fixed what made them fail. It finds the failed calls you name, shows the plan, asks, starts the replay and waits up to 30 seconds for the result. Nothing is replayed before you say yes.
 
-A replay sends each call with its original id, so an app that de-duplicates on the id returns what it already did instead of running the action twice. Only failed calls are replayed. It needs the operator token, `KOOPLA_OPERATOR_TOKEN`, from the environment or `.env.local`, and finds the hub in `--hub`, then `KOOPLA_HUB`, then `.env.local`, then `http://localhost:7400`.
+A replay sends each call with its original id, so an app that de-duplicates on the id returns what it already did instead of running the action twice. Only failed calls are replayed. It needs the operator token, `KOOPLA_OPERATOR_TOKEN`, from the environment or `.env.local`, or on the [local daemon](/docs/local-daemon/) from its `operator-token` file, and finds the hub in `--hub`, then `KOOPLA_HUB`, then `.env.local`, then `http://localhost:7400`.
 
 Name the calls to replay: event or call ids (up to 100), a filter, or `--all`. Filters combine: `--app`, `--rule`, `--since` and `--until`. `--since` and `--until` take a time such as `2026-12-07T10:00:00Z`, or a duration back from now: `30m`, `2h` or `3d`.
 

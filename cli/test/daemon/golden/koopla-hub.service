@@ -1,0 +1,11 @@
+[Unit]
+Description=Koopla hub, the local daemon
+Documentation=https://koopla.dev/docs/local-daemon
+
+[Service]
+ExecStart="/opt/Kööpla & co/bin/koopla-hub" "--home" "/home/Zoë O'Brien/\"Kö\" & <100%%> $$HOME" "--listen" "127.0.0.1:7400"
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

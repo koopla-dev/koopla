@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-DAEMON-START-FAILED",
+    "message": "The local hub didn't start",
+    "why": "It didn't answer on localhost:7400 within 15 seconds. Its log is empty.",
+    "try": [
+      {
+        "label": "read its log",
+        "command": "tail -n 50 \"/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log\""
+      },
+      {
+        "label": "then try again",
+        "command": "koopla daemon start"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/daemon-start-failed",
+    "log": "/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

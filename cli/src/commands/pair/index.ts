@@ -9,6 +9,7 @@ import {
   ManifestRefusedError,
   parseHubAddress,
 } from "../../hub/index.js";
+import { localDaemon } from "../../daemon/index.js";
 import { readManifest } from "../../manifest/index.js";
 import {
   defineCommand,
@@ -28,11 +29,12 @@ import {
   tokenShadowed,
 } from "./copy.js";
 import {
-  askCode,
   checkHubAndCode,
+  codeFor,
   dashboardOf,
   exchangeOptions,
   findHub,
+  printCode,
   printPaired,
   printRules,
   registry,
@@ -106,18 +108,20 @@ async function session(ctx: Context<Flags>): Promise<Outcome<PairResult>> {
   }
 
   // 3 and 4. Find the hub, print the header, and ask "Hub address".
+  const daemon = await localDaemon(ctx);
   const client = await findHub(
     ctx,
     envFile.values["KOOPLA_HUB"],
     header(manifest.app),
     "pair",
+    daemon,
   );
   const hub = client.hub;
   if (new URL(hub).protocol === "http:" && !isLoopback(hub))
     ui.warn(plainHttpWarning(hub));
 
-  // 5. "Pairing code".
-  const code = await askCode(ui);
+  // 5. "Pairing code", or one the local daemon makes.
+  const { code, made } = await codeFor(ctx, hub, daemon, "pair");
 
   // 6. The exchange: the code is spent from here on.
   const sent = {
@@ -136,7 +140,7 @@ async function session(ctx: Context<Flags>): Promise<Outcome<PairResult>> {
         : error;
     });
   const { paused } = pairing.rules;
-  ui.line("done", "Code accepted", ["single use, now spent"]);
+  printCode(ui, made);
   ui.line(
     "done",
     ["Published ", t.subject(`${manifest.app}@${pairing.manifest.version}`)],

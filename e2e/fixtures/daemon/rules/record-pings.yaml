@@ -1,0 +1,6 @@
+# Every ping the sender sends, the receiver records (ADR-0032 §9).
+rule: record-pings
+on: sender.ping.sent
+call: receiver.record
+map:
+  message: "$.message"

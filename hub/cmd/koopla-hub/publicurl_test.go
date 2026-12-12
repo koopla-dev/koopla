@@ -2,8 +2,11 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -55,6 +58,39 @@ func TestRunServesTheCallback(t *testing.T) {
 	if !strings.Contains(h.stderr.String(), "redirectUri=https://hub.example/koopla/api/v1/oauth/callback") {
 		t.Errorf("the hub didn't log its redirect URI:\n%s", h.stderr.String())
 	}
+	h.callbackGoesTo(t, "https://hub.example/koopla/oauth/result?outcome=failed&reason=expired")
+	h.stop(t)
+}
+
+// TestHomeServesTheCallback: the local daemon takes --public-url as any
+// hub does, logs its redirect URI to hub.log and serves the public
+// callback; a --public-url it can't use exits 2 before the home is made
+// (ADR-0032 §2, ADR-0034 §3).
+func TestHomeServesTheCallback(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "home")
+	h := startHome(t, dir, "--public-url", "http://localhost:7400")
+	h.callbackGoesTo(t, "http://localhost:7400/oauth/result?outcome=failed&reason=expired")
+	h.stop(t)
+	if log := readFile(t, filepath.Join(dir, "hub.log")); !strings.Contains(log, "redirectUri=http://localhost:7400/api/v1/oauth/callback") {
+		t.Errorf("hub.log has no redirect URI:\n%s", log)
+	}
+
+	fresh := filepath.Join(t.TempDir(), "home")
+	var stderr bytes.Buffer
+	code := run(t.Context(), []string{"--home", fresh, "--listen", "127.0.0.1:0", "--public-url", "http://hub.example"}, noEnv, io.Discard, &stderr)
+	if code != 2 || !strings.Contains(stderr.String(), "--public-url") {
+		t.Errorf("--home with a bad --public-url = %d, want 2 naming the flag; stderr:\n%s", code, stderr.String())
+	}
+	if _, err := os.Stat(fresh); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the refused start made its home: %v", err)
+	}
+}
+
+// callbackGoesTo checks that the hub's public callback, with a state it
+// doesn't know and no credential, answers 303 to want.
+func (h *runningHub) callbackGoesTo(t *testing.T, want string) {
+	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, h.base+"/api/v1/oauth/callback?state=unknown&code=x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
@@ -66,8 +102,7 @@ func TestRunServesTheCallback(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 	client.CloseIdleConnections()
-	if want := "https://hub.example/koopla/oauth/result?outcome=failed&reason=expired"; resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != want {
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != want {
 		t.Errorf("the callback = %d to %s, want 303 to %s", resp.StatusCode, resp.Header.Get("Location"), want)
 	}
-	h.stop(t)
 }

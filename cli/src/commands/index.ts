@@ -2,6 +2,9 @@
 // issue adds it here.
 import type { Command } from "../router/index.js";
 import { verify } from "./audit/verify.js";
+import { start } from "./daemon/start.js";
+import { status } from "./daemon/status.js";
+import { stop } from "./daemon/stop.js";
 import { init } from "./init/index.js";
 import { pair } from "./pair/index.js";
 import { replay } from "./replay/index.js";
@@ -19,4 +22,7 @@ export const commands: readonly Command[] = [
   replay,
   test,
   verify,
+  start,
+  stop,
+  status,
 ];

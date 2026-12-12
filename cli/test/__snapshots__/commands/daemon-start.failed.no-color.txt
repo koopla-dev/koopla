@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error The local hub didn't start
+      why: It didn't answer on localhost:7400 within 15 seconds. Its log is empty.
+      try: read its log: tail -n 50 "/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log"
+      try: then try again: koopla daemon start
+      code: E-DAEMON-START-FAILED  docs: https://koopla.dev/docs/errors/daemon-start-failed
+
+[exit 1]

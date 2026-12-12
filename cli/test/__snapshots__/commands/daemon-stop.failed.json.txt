@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-DAEMON-STOP-FAILED",
+    "message": "The local hub is still running",
+    "why": "Its process, pid 4242, was still alive 10 seconds after the stop. It no longer starts at login.",
+    "try": [
+      {
+        "label": "stop it for good",
+        "command": "kill -9 4242"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/daemon-stop-failed",
+    "pid": 4242
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -16,6 +16,10 @@
 //
 // With --reset-operator-token it replaces the operator token instead, and
 // exits (ADR-0007 §3).
+//
+// With --home it runs in single-user mode, as the local daemon (ADR-0032
+// §2): the database, the operator token file, hub.json, a lock and the log
+// live in that folder, and it serves loopback only.
 package main
 
 import (
@@ -30,6 +34,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -75,6 +81,16 @@ type config struct {
 	// redirectURI is where authorization servers send browsers back to:
 	// --public-url plus the callback path (ADR-0034 §3).
 	redirectURI domain.RedirectURI
+	// home is --home's folder, or "" without it.
+	home home
+}
+
+// startup is what serve does that differs with --home (ADR-0032 §2).
+type startup struct {
+	// operator keeps the operator token, before the hub listens.
+	operator func(ctx context.Context, access *core.Access) error
+	// listening is told the address once the hub listens, if not nil.
+	listening func(addr net.Addr) error
 }
 
 func main() {
@@ -110,6 +126,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		"the key that seals the bearer tokens the hub presents to MCP servers, created on the first start; back it up apart from the database (default the --db path plus "+sealingKeySuffix+")")
 	publicURL := flags.String("public-url", "",
 		"the address browsers reach the hub at, such as https://hub.example.com behind a reverse proxy; MCP servers' sign-ins send the browser back there (default http://127.0.0.1 with the port of --listen)")
+	homeDir := flags.String("home", "",
+		"run for one user, as the local daemon: keep the database, the operator token, hub.json, a lock and the log in this folder, and serve loopback only")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -131,15 +149,35 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return 0
 	}
 
+	cfg := config{listen: *listen, dbPath: *dbPath, name: *name, allowHTTPApps: *allowHTTPApps, sealingKeyFile: *sealingKeyFile}
+	if *homeDir != "" {
+		var err error
+		if cfg.home, err = homeFlags(flags, *homeDir, *listen); err != nil {
+			if _, err := fmt.Fprintf(stderr, "koopla-hub: %v\n", err); err != nil {
+				return 1
+			}
+			return 2
+		}
+		cfg.dbPath = cfg.home.path(homeDB)
+	}
+	if cfg.sealingKeyFile == "" {
+		cfg.sealingKeyFile = cfg.dbPath + sealingKeySuffix
+	}
+
 	log := slog.New(slog.NewTextHandler(stderr, nil))
 	if *resetOperator {
-		if err := reset(ctx, stderr, *dbPath); err != nil {
-			log.Error("koopla-hub could not reset the operator token", "error", err)
+		var resetErr error
+		if cfg.home != "" {
+			resetErr = resetHome(ctx, stderr, cfg.home)
+		} else {
+			resetErr = reset(ctx, stderr, cfg.dbPath)
+		}
+		if resetErr != nil {
+			log.Error("koopla-hub could not reset the operator token", "error", resetErr)
 			return 1
 		}
 		return 0
 	}
-	cfg := config{listen: *listen, dbPath: *dbPath, name: *name, allowHTTPApps: *allowHTTPApps, sealingKeyFile: *sealingKeyFile}
 	redirect, err := redirectURI(*publicURL, cfg.listen)
 	if err != nil {
 		// A public URL the hub can't use is a bad flag value (ADR-0034 §3).
@@ -147,9 +185,47 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return 2
 	}
 	cfg.redirectURI = redirect
-	if cfg.sealingKeyFile == "" {
-		cfg.sealingKeyFile = cfg.dbPath + sealingKeySuffix
+	if *mcpConfig != "" {
+		servers, err := mcp.ReadConfig(*mcpConfig)
+		if err != nil {
+			// A config the hub can't run is a bad flag value, as an
+			// unknown flag is (ADR-0025 §2).
+			log.Error("koopla-hub can't start with this MCP config", "file", *mcpConfig, "error", err)
+			return 2
+		}
+		cfg.mcpServers = servers
 	}
+	if cfg.home != "" {
+		return serveHome(ctx, log, stderr, cfg)
+	}
+	if code := loadKey(&cfg, log); code != 0 {
+		return code
+	}
+	if err := serve(ctx, log, cfg, startup{operator: printNewOperatorToken(stderr, cfg.dbPath)}); err != nil {
+		log.Error("koopla-hub stopped", "error", err)
+		return 1
+	}
+	return 0
+}
+
+// homeFlags checks the flags --home can't go with, and returns the home as
+// an absolute path.
+func homeFlags(flags *flag.FlagSet, dir, listen string) (home, error) {
+	var dbSet bool
+	flags.Visit(func(f *flag.Flag) { dbSet = dbSet || f.Name == "db" })
+	if dbSet {
+		return "", errors.New("--db can't be used with --home: the database is hub.db in the home")
+	}
+	if err := checkLoopback(listen); err != nil {
+		return "", err
+	}
+	abs, err := filepath.Abs(dir)
+	return home(abs), err
+}
+
+// loadKey reads or creates the sealing key into cfg (ADR-0030 §3), and
+// returns the exit code when it can't: 2 for a file that isn't a key.
+func loadKey(cfg *config, log *slog.Logger) int {
 	key, err := loadSealingKey(cfg.sealingKeyFile, rand.Reader, log)
 	var malformed *malformedKeyError
 	switch {
@@ -161,17 +237,52 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return 1
 	}
 	cfg.sealingKey = key
-	if *mcpConfig != "" {
-		servers, err := mcp.ReadConfig(*mcpConfig)
-		if err != nil {
-			// A config the hub can't run is a bad flag value, as an
-			// unknown flag is (ADR-0025 §2).
-			log.Error("koopla-hub can't start with this MCP config", "file", *mcpConfig, "error", err)
-			return 2
-		}
-		cfg.mcpServers = servers
+	return 0
+}
+
+// serveHome serves in single-user mode (ADR-0032 §2). It takes the home's
+// lock before the store opens, sends the log to hub.log, says where on one
+// stderr line, and writes hub.json while it serves. A hub already serving
+// the home is refused on stderr, without touching its log.
+func serveHome(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) int {
+	if err := cfg.home.prepare(); err != nil {
+		log.Error("koopla-hub can't use its home", "home", string(cfg.home), "error", err)
+		return 1
 	}
-	if err := serve(ctx, log, stderr, cfg); err != nil {
+	unlock, err := cfg.home.lock()
+	if err != nil {
+		log.Error("koopla-hub can't start", "error", err)
+		return 1
+	}
+	defer func() { _ = unlock() }()
+	logFile, err := cfg.home.openLog()
+	if err != nil {
+		log.Error("koopla-hub can't open its log", "error", err)
+		return 1
+	}
+	defer func() { _ = logFile.Close() }()
+	if _, err := fmt.Fprintf(stderr, "koopla-hub: logging to %s; the operator token is in %s\n",
+		logFile.Name(), cfg.home.path(homeOperatorToken)); err != nil {
+		return 1
+	}
+	// The console window a login item gets closes now, so nothing writes to
+	// stderr after this.
+	detachConsole()
+	log = slog.New(slog.NewTextHandler(logFile, nil))
+	if err := debug.SetCrashOutput(logFile, debug.CrashOptions{}); err != nil {
+		log.Warn("panics won't reach the log", "error", err)
+	}
+	// In the home, once its log is open: stderr has only the line above.
+	if code := loadKey(&cfg, log); code != 0 {
+		return code
+	}
+
+	err = serve(ctx, log, cfg, startup{
+		operator:  keepOperatorTokenFile(cfg.home, log),
+		listening: func(addr net.Addr) error { return cfg.home.writeState(newLocalHub(addr, now())) },
+	})
+	err = errors.Join(err, cfg.home.removeState())
+	if err != nil {
 		log.Error("koopla-hub stopped", "error", err)
 		return 1
 	}
@@ -241,7 +352,7 @@ func newOutbound(cfg config, key domain.CallKey, log *slog.Logger, onChange func
 	}, nil
 }
 
-func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) (err error) {
+func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (err error) {
 	store, err := sqlite.Open(ctx, cfg.dbPath)
 	if err != nil {
 		return err
@@ -251,14 +362,8 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	feed := core.NewFeed()
 	// The setup steps release no deliveries, so this Access needs no hooks.
 	setup := core.NewAccess(store, feed, now, rand.Reader, core.Hooks{}, cfg.sealingKey)
-	secret, created, err := setup.EnsureOperator(ctx)
-	if err != nil {
+	if err := start.operator(ctx, setup); err != nil {
 		return err
-	}
-	if created {
-		if err := printOperatorToken(stderr, "Operator token (shown once, keep it somewhere safe):", secret, cfg.dbPath); err != nil {
-			return err
-		}
 	}
 	callKey, err := setup.EnsureCallKey(ctx)
 	if err != nil {
@@ -443,6 +548,11 @@ func serve(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg config) 
 	if err != nil {
 		return err
 	}
+	if start.listening != nil {
+		if err := start.listening(ln.Addr()); err != nil {
+			return errors.Join(err, ln.Close())
+		}
+	}
 	// No WriteTimeout: it would cut the stream (ADR-0008 §3).
 	srv := &http.Server{
 		Handler:           mux,
@@ -491,6 +601,59 @@ func reset(ctx context.Context, stderr io.Writer, dbPath string) (err error) {
 	}
 	return printOperatorToken(stderr,
 		"New operator token (the old one and every dashboard session no longer work):", secret, dbPath)
+}
+
+// resetHome replaces the operator token of the hub with this home, writes
+// it to the home's file and says only where it is. Like reset, it takes no
+// lock, so it works while the hub serves (ADR-0007 §3).
+func resetHome(ctx context.Context, stderr io.Writer, h home) (err error) {
+	if err := h.prepare(); err != nil {
+		return err
+	}
+	store, err := sqlite.Open(ctx, h.path(homeDB))
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, store.Close()) }()
+
+	secret, err := core.NewAccess(store, core.NewFeed(), now, rand.Reader, core.Hooks{}, domain.SealingKey{}).ResetOperator(ctx)
+	if err != nil {
+		return err
+	}
+	if err := h.writeOperatorToken(secret); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(stderr, "New operator token in %s (the old one and every dashboard session no longer work)\n",
+		h.path(homeOperatorToken))
+	return err
+}
+
+// printNewOperatorToken creates the operator token on the first start and
+// prints it once.
+func printNewOperatorToken(stderr io.Writer, dbPath string) func(context.Context, *core.Access) error {
+	return func(ctx context.Context, access *core.Access) error {
+		secret, created, err := access.EnsureOperator(ctx)
+		if err != nil || !created {
+			return err
+		}
+		return printOperatorToken(stderr, "Operator token (shown once, keep it somewhere safe):", secret, dbPath)
+	}
+}
+
+// keepOperatorTokenFile keeps the home's operator-token file, and logs its
+// path when it made a new token, never the token (ADR-0032 §2).
+func keepOperatorTokenFile(h home, log *slog.Logger) func(context.Context, *core.Access) error {
+	return func(ctx context.Context, access *core.Access) error {
+		outcome, reason, err := h.keepOperatorToken(ctx, access)
+		switch outcome {
+		case tokenCreated:
+			log.Info("operator token created", "file", h.path(homeOperatorToken))
+		case tokenRenewed:
+			log.Warn("operator token renewed", "reason", reason, "file", h.path(homeOperatorToken))
+		case tokenKept:
+		}
+		return err
+	}
 }
 
 // printOperatorToken shows the operator token once, with fmt rather than the

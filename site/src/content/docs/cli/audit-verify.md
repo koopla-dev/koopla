@@ -1,6 +1,6 @@
 `koopla audit verify` asks the hub to check its audit log. Each entry holds the hash of the one before it, so a chain of hashes runs through the whole log. The hub walks the chain and reports every entry that was changed, rewritten or removed after it was written. The command only words the answer.
 
-Run it when you want proof that nobody edited the hub's database by hand, and keep the head it prints somewhere else. It needs the operator token, `KOOPLA_OPERATOR_TOKEN`, from the environment or `.env.local`. It finds the hub in `--hub`, then `KOOPLA_HUB`, then `.env.local`, then `http://localhost:7400`. See [Security](/docs/security/) for what the audit log records.
+Run it when you want proof that nobody edited the hub's database by hand, and keep the head it prints somewhere else. It needs the operator token, `KOOPLA_OPERATOR_TOKEN`, from the environment or `.env.local`, or on the [local daemon](/docs/local-daemon/) from its `operator-token` file. It finds the hub in `--hub`, then `KOOPLA_HUB`, then `.env.local`, then `http://localhost:7400`. See [Security](/docs/security/) for what the audit log records.
 
 ## Examples
 
