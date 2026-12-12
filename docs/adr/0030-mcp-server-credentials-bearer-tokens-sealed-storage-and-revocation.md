@@ -103,8 +103,9 @@ No new dependency: sealing uses the standard library's `crypto/aes` and `crypto/
 
 ```go
 // SealCredential seals secret for token, as kind, for the server at origin.
-// nonce must be fresh random bytes; core draws them before its Update.
-func SealCredential(key SealingKey, nonce [12]byte, label CredentialLabel, secret Secret) SealedCredential
+// nonce must be fresh random bytes; core draws them before its Update. at
+// is when it was set, which Settings shows (setAt).
+func SealCredential(key SealingKey, nonce [12]byte, label CredentialLabel, secret Secret, at time.Time) SealedCredential
 
 // Open returns the secret, or ErrCredentialUnreadable when key isn't the one
 // it was sealed with, or the sealed bytes or their label were changed.
@@ -173,7 +174,7 @@ So a credential never reaches a server it wasn't given for, even when an operato
 
 **A revoke deletes the credential.** `Access.RevokeToken` deletes the token's server credential in the same `Update` that sets `revoked_at`. `token.revoked`'s detail gains `serverCredential: "bearer"` when it deleted one. The next call is refused `not_serving`, and the next sync lists nothing (ADR-0025 §8), as for any revoked MCP token. That is the second "done when".
 
-**Re-pairing an MCP server supersedes the app's old tokens.** In the pairing's `Update`, the app's other active app tokens are revoked with their credentials, each with a `token.revoked` entry by the pairing's actor. CI tokens stay.
+**Re-pairing an MCP server supersedes the app's old tokens.** In the pairing's `Update`, the app's other active app tokens are revoked with their credentials, each with a `token.revoked` entry by the pairing's actor, written before `app.paired`. CI tokens stay.
 
 - Nothing presents an MCP app's token, so no running process loses its token. An app id that a running app used before now names the MCP server, so that app's tokens go too, as they should.
 - Before this, each re-pairing left one more token in Settings, each showing "Last used". Re-pairing with a new bearer would also have kept the old bearer, sealed, under the old token.
@@ -221,7 +222,7 @@ ListTools(ctx context.Context, app domain.AppID, to domain.Endpoint) ([]domain.M
 | `tools/list` | yes                   | `*domain.MCPUnreachableError`, new reason `authorization_refused`, with the status     |
 | `tools/call` | either                | `unreachable` with the status, as ADR-0025 §6. ADR-0013's offline hold keeps the calls |
 
-- **A fixed credential releases the held calls.** A Set or Replace lists the tools, which is hearing from the app, so the held calls go out without a replay.
+- **A fixed credential releases the held calls.** A Set or Replace lists the tools, which is hearing from the app, so the held calls go out without a replay: at once, or when their backoff ends if that is later (ADR-0013 §5), which is 30 seconds after a first attempt by default.
 - **`mcp_unreachable` gains a `reason` member,** one of the reasons, so the CLI and the dashboard branch on it rather than on `detail`.
 
 ### 7. The API

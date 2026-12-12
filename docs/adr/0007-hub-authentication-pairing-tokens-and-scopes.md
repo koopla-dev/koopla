@@ -66,6 +66,7 @@ Every credential is a bearer secret. Only one request needs no credential: the p
 - **Prefix shown in lists.** The hub also stores the kind prefix plus the first 4 hex characters (`kpl_live_3f9a`) for the token list, as the Settings artboard shows. That reveals 16 of the 256 bits.
 - **Ids.** Tokens have ids `tok_` + 16 hex characters, and codes `pc_` + 16 hex characters. The API names tokens and codes by id, never by secret or hash.
 - **Where a secret appears.** Only in the response that creates it, the `Authorization` header, the session cookie, and the body of the pairing exchange. Never in a URL, a log line, a problem's `detail` or a list.
+- **An MCP server's bearer token** ([ADR-0030 §3](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#3-sealing-the-hubs-sealing-key)) is a third party's secret the hub must present, so it is sealed rather than hashed. It appears only in the pairing's `mcp.bearer`, the body of `PUT /api/v1/tokens/{id}/server-credential`, and the `Authorization` header the hub sends that server.
 
 ### 3. The operator
 
@@ -256,6 +257,7 @@ flowchart LR
   - It answers `204`, also when the token was already revoked, and `404 token_not_found` for an unknown id.
   - It can't be undone. The artboard's "Undo" is BORG-438's job: its confirmation step happens before the request is sent.
   - Revoked tokens stay stored for the audit log (BORG-411) but are never listed.
+- **A revoke deletes the token's server credential** in the same `Update`, and re-pairing an MCP server revokes the app's older tokens with theirs ([ADR-0030 §5](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#5-revocation-re-pairing-and-rotation)).
 - **"Stops working immediately".** Every request authenticates against the store: one lookup by hash on the read pool, with no cache. Any request that starts after the revoke commits gets `401`. Requests already in progress finish.
 - **Long-lived connections**, such as the dashboard's event stream (BORG-403) and WebSockets (P4), re-authenticate at least every 5 seconds and close when that fails. That also covers a reset made by another process.
 - **The hub's calls to the app.** BORG-395 sends a call only to an app that still has an active token with `actions:serve`. Revoking an app's last token therefore also stops the hub from sending it calls. An app that has never paired, such as one only the operator published, gets no calls. P2's MCP apps (BORG-414) settle how they are allowed calls: a paired MCP server by its token, as here, and a stdio server by the hub's MCP config ([ADR-0025 §2](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#2-two-transports-two-lifecycles)). [ADR-0009 §5](0009-hub-calls-to-apps.md#5-who-may-send-a-call-and-who-may-receive-one) decides who may send a call.

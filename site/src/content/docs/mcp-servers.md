@@ -5,7 +5,7 @@ description: An MCP server joins a hub as an app whose tools are its actions. Ru
 
 The hub lists the server's tools, turns each into an action with its schemas, and publishes them as the app's manifest. A rule then names an action, such as `mailer.send_receipt`, and the hub calls the tool with MCP's `tools/call`. The server needs no SDK and writes no manifest.
 
-An MCP app publishes no events, so rules can call its tools but never start from it. Servers that need authorization can't join yet.
+An MCP app publishes no events, so rules can call its tools but never start from it. A server that needs a static bearer token joins with one; servers that accept only OAuth can't join yet.
 
 ## Two ways in
 
@@ -44,7 +44,30 @@ The hub checks mailer's tools every 30 seconds and publishes each change.
 - **`http://` addresses** work only on the hub's own machine, unless the hub runs with `--allow-http-apps`.
 - **The token** holds only `actions:serve`, and its secret is never shown: the server never calls the hub. It is how the hub grants calls, and it is listed in Settings, where revoking it stops the calls and the syncs.
 
-Pairing again with a new code moves the app to a new address.
+Pairing again with a new code moves the app to a new address. It also revokes the app's older tokens, so the app has one.
+
+### Servers that need a bearer token
+
+When the server answers the hub with `401` or `403`, `koopla pair` asks for its token in a terminal, without showing what you type. The code isn't spent while it asks:
+
+```console
+› Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+  mailer.acme.internal needs a bearer token. The code isn't spent.
+› Bearer token (nothing shows as you type) entered
+✓ Code accepted · single use, now spent
+```
+
+In scripts and CI, pipe it in with `--bearer-stdin`:
+
+```console
+$ printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin
+```
+
+- **The hub checks it first.** It lists the tools with the token, and stores it only when that works. A refused token is asked for again; a run that can't ask fails with [`E-MCP-AUTHORIZATION`](/docs/errors/mcp-authorization/).
+- **It is sealed** under the hub's [sealing key](/docs/self-hosting/#the-sealing-key), never shown again, and sent only to the address it was given for, as `Authorization: Bearer`.
+- **To change it,** use **Set bearer token** or **Replace bearer token** under the app's token in **Settings › Pairing and tokens**, or pair again. Calls held while the server refused the old token go out once the new one works.
+- **Revoking the token** deletes the bearer token with it, and the hub sends the server nothing more.
+- **Over plain `http://`** to a hub on another machine, `koopla pair` warns that the token crosses the network unencrypted.
 
 ## Stdio servers
 
