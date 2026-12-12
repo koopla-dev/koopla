@@ -359,7 +359,44 @@ The same call would fail again after -32700, -32600, -32601 or -32602, so the hu
 
 Over HTTPS, the hub sends each request as an HTTP `POST` to the app's `transport.url`, with `Content-Type: application/json`. The app answers with status `200` and the response as a JSON body of at most 1 MiB. Any other status means the app didn't take the call. The hub doesn't follow redirects.
 
-MCP apps are called through MCP's own `tools/call`, not through these messages ([MCP servers](#mcp-servers)). A later draft adds how the messages travel over WebSocket.
+MCP apps are called through MCP's own `tools/call`, not through these messages ([MCP servers](#mcp-servers)).
+
+### Over WebSocket
+
+An app whose `transport.kind` is `websocket` opens a WebSocket to its hub and receives its calls on that connection, as the same messages. It opens it to `GET /api/v1/apps/{app}/socket` on its hub's URL: `ws://` for an `http://` hub, `wss://` for an `https://` one.
+
+- The app **MUST** send its own token as `Authorization: Bearer <token>`, and offer the subprotocol `koopla.v1`.
+- Only the app's own token with `actions:serve` opens a connection, and only while the app's current manifest has the `websocket` transport. The hub refuses an upgrade before upgrading, with a problem ([§8](#8-the-hubs-api)). It accepts a client that doesn't offer `koopla.v1`, then closes the connection with `1002`.
+- Each message is one text frame holding one JSON-RPC message, of at most 1 MiB, in either direction.
+- The hub sends each request with exactly the bytes it would `POST` over HTTPS. The app answers on the same connection with the request's `id`. Several calls may be in flight on one connection, and their answers may come in any order.
+- Requests over WebSocket aren't signed ([Authentication](#authentication)): only the hub can send on a connection that the app opened to its hub with its token. The hub uses TLS whenever its URL is `https://`.
+
+**Keep-alive.** The app **MUST** send a frame at least every 30 seconds. It sends `{"jsonrpc":"2.0","id":"<a string>","method":"ping"}`, and the hub answers at once with `{"jsonrpc":"2.0","id":"<the same>","result":{}}`. A request from the app is always a `ping`, and a request from the hub is always a call, even to an action named `ping`; the hub answers any other request from the app with `-32601`.
+
+| Timer                                           | Value                                                            |
+| ----------------------------------------------- | ---------------------------------------------------------------- |
+| The app sends `ping`                            | every 30 s                                                       |
+| The hub closes a connection with no frame       | after 60 s, with `4008`                                          |
+| The app closes and reconnects (**SHOULD**)      | after 10 s without the answer to its `ping`                      |
+| The app waits before it reconnects (**SHOULD**) | 1 s, doubling up to 60 s, each times a random factor of 0.5 to 1 |
+
+**Which call a response answers.** A response whose `id` is a string answers the call in flight with that `id` on this connection; with no such call, as after the call timed out, the hub drops it. A response with no string `id`, such as the `"id": null` of an error about a request the app couldn't read, answers the connection's only call in flight when exactly one is in flight, and is dropped otherwise. The hub then checks it as it checks a response over HTTPS.
+
+**Close codes.** The hub closes a connection with one of these codes. An app reconnects after any of them but `4001` and `4003`, which mean its token or its manifest must change first:
+
+| Code   | Means                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------- |
+| `1001` | the hub is stopping                                                                               |
+| `1002` | the client didn't offer `koopla.v1`                                                               |
+| `1003` | the app sent a binary frame                                                                       |
+| `1009` | the app sent a frame over 1 MiB                                                                   |
+| `1011` | the hub failed to record the connection                                                           |
+| `4001` | the token no longer authenticates: it was revoked, or the hub was reset                           |
+| `4003` | the connection is no longer allowed: the scope is gone, or the current manifest isn't `websocket` |
+| `4008` | the hub had no frame from the app for 60 seconds                                                  |
+| `4009` | the app opened a ninth connection, and this was its oldest                                        |
+
+A call the hub sent on a connection that closes before its answer may have run: the hub records it as interrupted, and retries it only when the action is `idempotent` ([Retries](#retries)). A call not yet sent waits until the app connects again.
 
 ### Retries
 
@@ -375,7 +412,8 @@ A hub retries a call that failed in a way that can pass, up to the `retry.attemp
 
 - `meta.attempt` grows by one on each attempt, and the hub never sends the same `id` and `meta.attempt` twice.
 - When an attempt can't reach an app, or times out, the hub waits to retry the app's calls until it hears from the app again: a heartbeat, a manifest, an event or an answer to a call. Waiting spends no attempts.
-- An app that takes calls **SHOULD** send `POST /api/v1/apps/{app}/heartbeat` every 30 seconds while it runs, so the hub hears from it as soon as it is back.
+- A `websocket` app is reachable while it has a connection open ([Over WebSocket](#over-websocket)). While it has none, the hub sends it nothing, not even a first attempt, and holds its calls until it connects. Holding spends no attempts, and a held call goes out as attempt 1 when it was never sent.
+- An `http` app that takes calls **SHOULD** send `POST /api/v1/apps/{app}/heartbeat` every 30 seconds while it runs, so the hub hears from it as soon as it is back. A `websocket` app's `ping` replaces it.
 
 A person can **replay** a call that failed, once they have fixed its cause ([§8](#8-the-hubs-api)):
 
@@ -591,6 +629,15 @@ None of them spends the code. The first three each count as a failed attempt.
 | `409`  | `not_mcp`         | the app's current manifest isn't `mcp`                                                           |
 | `409`  | `not_serving`     | the hub may not call the app: its app token was revoked, or the MCP config no longer declares it |
 | `502`  | `mcp_unreachable` | the hub can't list the server's tools, and published nothing. `detail` says why                  |
+
+**WebSocket connections.** `GET /api/v1/apps/{app}/socket` is where a `websocket` app opens its connection ([Over WebSocket](#over-websocket)). It fails before upgrading with one of these problems:
+
+| Status | `code`            | When                                                                                            |
+| ------ | ----------------- | ----------------------------------------------------------------------------------------------- |
+| `401`  | `unauthenticated` | no token, or one the hub doesn't accept                                                         |
+| `403`  | `forbidden`       | the token isn't the app's own with `actions:serve`: the operator's, a CI token or another app's |
+| `404`  | `app_not_found`   | the hub has no such app                                                                         |
+| `409`  | `not_websocket`   | the app's current manifest has another transport, so the hub doesn't call it over WebSocket     |
 
 **Rule sets.** Only the operator reads, plans and applies rules. The hub keeps one active rule set, stored as numbered revisions that never change. `POST /api/v1/rules/plan` checks a whole set against the apps' current manifests and says how each rule changes, without storing anything. `PUT /api/v1/rules` applies it as the next revision, only while `basedOn` is still the active revision. Instead of `rules`, a request may name a revision to `restore`, which is how a rollback applies an older set again, as a new revision with that revision's commit. Each rule of the active set in a plan carries `lastRanAt`, when it last matched an event, and `queued`, its deliveries still to go out. A plan or an apply fails with one of these problems:
 
