@@ -361,6 +361,39 @@ describe("which actions show (spec §8.2)", () => {
       screen.getByRole("button", { name: "Use a bearer token for mailer" }),
     );
   });
+
+  async function bearerPanelFor(
+    user: User,
+    credential: ServerCredential,
+  ): Promise<HTMLElement> {
+    hub.tokens = [mailer(credential)];
+    await open();
+    await within(table()).findByText(MAILER);
+    await user.click(
+      screen.getByRole("button", { name: "Use a bearer token for mailer" }),
+    );
+    return screen.getByRole("region", { name: "Bearer token for mailer" });
+  }
+
+  it("Use a bearer token on an unreadable sign-in: the note speaks of the sign-in", async () => {
+    const region = await bearerPanelFor(userEvent.setup(), oauth("unreadable"));
+    expect(region.textContent).toContain(
+      "The hub can't open the stored sign-in: it was sealed with another key file. If the hub started with the wrong --sealing-key-file, restart it with the right one and the sign-in comes back. Otherwise, paste a bearer token here, or close this and sign in again.",
+    );
+    expect(region.textContent).not.toContain("The stored token");
+    expect(within(region).getByText("--sealing-key-file").tagName).toBe("CODE");
+  });
+
+  it("Use a bearer token on a sign-in for another address: the note speaks of the sign-in", async () => {
+    const region = await bearerPanelFor(
+      userEvent.setup(),
+      oauth("other_origin", null, "https://old.acme.internal"),
+    );
+    expect(region.textContent).toContain(
+      "The stored sign-in was given for old.acme.internal, and mailer is now at mailer.acme.internal, so the hub doesn't send it there. Paste a token for the new address, or close this and sign in again.",
+    );
+    expect(region.textContent).not.toContain("The stored token");
+  });
 });
 
 describe("the sign-in panel: starting (spec §8.3, phase 1)", () => {
@@ -597,7 +630,7 @@ describe("the sign-in panel: done (spec §8.3, phase 3)", () => {
     });
     // Still the link until the tokens have the new credential.
     expect(link()).toBeTruthy();
-    expect(lineText()).toBe("No bearer token");
+    expect(lineText()).toBe("No sign-in or bearer token");
     release();
     const heading = await within(panel()).findByRole("heading", {
       name: "Signed in to mailer with OAuth",

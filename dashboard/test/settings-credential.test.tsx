@@ -204,7 +204,7 @@ describe("the credential line: four states (spec §2)", () => {
   it("no bearer token: quiet, with Set", async () => {
     await open();
     await within(table()).findByText(MAILER);
-    const text = within(lineOf(MAILER)).getByText("No bearer token");
+    const text = within(lineOf(MAILER)).getByText("No sign-in or bearer token");
     expect(text.tagName).toBe("P");
     expect(text.className).toContain("text-text-subtle");
     const button = credentialButton();
@@ -576,7 +576,7 @@ describe("saved (spec §3.4)", () => {
     });
     expect(saveButton().textContent).toBe("Saving…");
     expect(lineOf(MAILER).querySelector("p")?.textContent).toBe(
-      "No bearer token",
+      "No sign-in or bearer token",
     );
     release();
     await closed();

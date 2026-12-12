@@ -27,7 +27,9 @@ export function CredentialState({
   now,
 }: CredentialStateProps) {
   if (credential === null)
-    return <p className="m-0 text-12 text-text-subtle">No bearer token</p>;
+    return (
+      <p className="m-0 text-12 text-text-subtle">No sign-in or bearer token</p>
+    );
   const name = credential.kind === "oauth" ? "OAuth sign-in" : "Bearer token";
   switch (credential.state) {
     case "unreadable":

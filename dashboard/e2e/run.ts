@@ -3079,7 +3079,9 @@ async function credentialsPages(browser: Browser): Promise<number> {
       };
 
       await visit(page, `${fake.base}/settings/pairing`);
-      await card.getByText("No bearer token", { exact: true }).waitFor();
+      await card
+        .getByText("No sign-in or bearer token", { exact: true })
+        .waitFor();
       await capture("credential-states");
       await sideBySide(
         context,
@@ -3490,6 +3492,9 @@ async function oauthPages(browser: Browser): Promise<number> {
         path: join(out, `oauth-375-ready-${theme}.png`),
       });
       note(`  screenshot oauth-375-ready-${theme}.png`);
+      // The panel rises in, and a full-page shot taken before it settles
+      // draws its row blank and clips the last row.
+      await small.waitForTimeout(1_500);
       await small.screenshot({
         path: join(out, `oauth-375-${theme}.png`),
         fullPage: true,
