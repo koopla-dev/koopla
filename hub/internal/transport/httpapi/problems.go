@@ -99,6 +99,9 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := mcpProblem(err); ok {
 		return p, true
 	}
+	if p, ok := socketProblem(err); ok {
+		return p, true
+	}
 	var webhook *domain.InvalidWebhookError
 	if errors.As(err, &webhook) {
 		p := newProblem(http.StatusUnprocessableEntity, "webhook_invalid",

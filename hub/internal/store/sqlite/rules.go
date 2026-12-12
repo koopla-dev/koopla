@@ -140,6 +140,10 @@ func (r readTx) Rule(ctx context.Context, revision int, id domain.RuleID) (domai
 	return rec, nil
 }
 
+// sessionOpen is true for an app the session hold doesn't hold: any app but
+// a websocket app with no session (ADR-0031 §4). It reads apps as a.
+const sessionOpen = `(a.kind <> 'websocket' OR a.connected_at IS NOT NULL)`
+
 // dueQuery reads due deliveries in two parts, each from the apps it needs
 // through an index, so an app's held deliveries are never scanned:
 //
@@ -148,17 +152,21 @@ func (r readTx) Rule(ctx context.Context, revision int, id domain.RuleID) (domai
 //     attempt of a run due earliest, through deliveries_first: its probe.
 //     A replay starts a run, so it goes out as a probe (ADR-0024 §2)
 //
+// A websocket app with no session is in neither part: the session hold
+// keeps everything, probes included, until a session opens (ADR-0031 §4).
 // CROSS JOIN keeps apps as the outer loop (ADR-0013 §9).
 const dueQuery = `
 SELECT ` + deliveryRead + ` FROM (
   SELECT d.*
   FROM apps a CROSS JOIN deliveries d
   WHERE (a.unreached_at IS NULL OR a.unreached_at <= a.last_seen_at)
+    AND ` + sessionOpen + `
     AND d.app = a.app AND d.state = 'pending' AND d.due_at <= :now
   UNION ALL
   SELECT d.*
   FROM apps a CROSS JOIN deliveries d
   WHERE a.unreached_at > a.last_seen_at
+    AND ` + sessionOpen + `
     AND NOT EXISTS (SELECT 1 FROM deliveries s WHERE s.app = a.app AND s.state = 'sending')
     AND d.call = (
       SELECT f.call FROM deliveries f
@@ -275,8 +283,8 @@ func (w writeTx) AddEvent(ctx context.Context, e domain.EventRecord, ds []domain
 }
 
 func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt int, params []byte) (bool, error) {
-	// The hold and the one-probe rule of dueQuery hold here too, in the
-	// write: the caller's read of DueDeliveries may be older than another
+	// The holds and the one-probe rule of dueQuery hold here too, in the
+	// write, the session hold included (ADR-0031 §4): the caller's read of DueDeliveries may be older than another
 	// claim, or than its app becoming unreachable (ADR-0013 §7). The probe
 	// is the first attempt of a run: attempts = base before the claim.
 	// params is the input the caller mapped, stored only where the row has
@@ -286,6 +294,7 @@ func (w writeTx) ClaimDelivery(ctx context.Context, call domain.CallID, attempt 
 		   params = coalesce(params, :params)
 		 WHERE call = :call AND state = 'pending' AND attempts = :attempt - 1
 		   AND (params IS NOT NULL OR :params IS NOT NULL)
+		   AND NOT EXISTS (SELECT 1 FROM apps a WHERE a.app = deliveries.app AND NOT `+sessionOpen+`)
 		   AND (
 		     EXISTS (SELECT 1 FROM apps a WHERE a.app = deliveries.app
 		             AND (a.unreached_at IS NULL OR a.unreached_at <= a.last_seen_at))

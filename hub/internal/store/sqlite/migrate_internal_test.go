@@ -660,8 +660,8 @@ INSERT INTO rules (revision, id, source, digest, document) VALUES (1, 'a', 'rule
 	}
 }
 
-// TestMigrateAddsServerCredentials: a database created by 0015 keeps its
-// tokens, and its tokens take server credentials after 0016 (ADR-0030 §4).
+// TestMigrateAddsServerCredentials: a database created by 0016 keeps its
+// tokens, and its tokens take server credentials after 0017 (ADR-0030 §4).
 func TestMigrateAddsServerCredentials(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -675,7 +675,7 @@ func TestMigrateAddsServerCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := migrate(ctx, db, all[:15]); err != nil {
+	if err := migrate(ctx, db, all[:16]); err != nil {
 		t.Fatal(err)
 	}
 	for _, stmt := range []string{

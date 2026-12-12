@@ -205,6 +205,8 @@ Presence (online for 90 seconds after contact) stays what the dashboard shows. I
 - The dispatcher expires up to 100 deliveries in one `Update`, at most once every 5 seconds of the hub's clock.
 - `sending` deliveries never expire. They finish first.
 
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §4: a `websocket` app with no session open gets a session hold: no first attempt, no retry and no probe, until a session opens. Holding spends no attempts, and a held call goes out as attempt 1.
+
 ### 6. The idempotency key
 
 **The key is the call's `id`.** Nothing new travels on the wire.

@@ -1,0 +1,8 @@
+# When the shop takes a payment, the notifier shows it on the desktop
+# (ADR-0031 §9).
+rule: notify-on-order
+on: shop.order.paid
+call: notifier.show_notification
+map:
+  title: '"Order " & $.order.id & " paid"'
+  body: '$.customer.email & " paid " & $string($.total) & " " & $.currency'

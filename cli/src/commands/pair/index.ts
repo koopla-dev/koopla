@@ -76,7 +76,8 @@ async function session(ctx: Context<Flags>): Promise<Outcome<PairResult>> {
   const { ui, flags: given, env } = ctx;
   const root = ctx.cwd;
 
-  // 1. koopla.json, with KOOPLA_APP_URL applied, and the flags' values.
+  // 1. koopla.json, with KOOPLA_APP_URL applied to an http app, and the
+  // flags' values.
   if (given.app !== undefined) throw appWithoutServer();
   if (given["bearer-stdin"] === true) throw bearerWithoutServer();
   const envFile = parseEnvFile(await readOptional(root, ENV_FILE));
@@ -198,7 +199,11 @@ async function session(ctx: Context<Flags>): Promise<Outcome<PairResult>> {
   return done(result);
 }
 
-/** koopla.json, checked, with transport.url set from KOOPLA_APP_URL. */
+/**
+ * koopla.json, checked, with an http transport's url set from
+ * KOOPLA_APP_URL. A websocket app has no URL, so it is left alone, as the SDK
+ * does (ADR-0031 §7): both publish the same document.
+ */
 async function readAppManifest(
   root: string,
   appUrl: string | undefined,
@@ -221,7 +226,11 @@ async function readAppManifest(
   }
   let document = read.document;
   const transport = document["transport"];
-  if (appUrl !== undefined && isObject(transport))
+  if (
+    appUrl !== undefined &&
+    isObject(transport) &&
+    transport["kind"] === "http"
+  )
     document = { ...document, transport: { ...transport, url: appUrl } };
   return {
     document,

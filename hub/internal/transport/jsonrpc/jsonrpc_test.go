@@ -20,7 +20,6 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/egress"
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 	"github.com/koopla-dev/koopla/spec"
-	"github.com/koopla-dev/koopla/spec/validate"
 )
 
 const callID domain.CallID = "call_8f2k1"
@@ -215,61 +214,17 @@ func TestAnswers(t *testing.T) {
 	}
 }
 
-func TestBadResponses(t *testing.T) {
+// TestBadResponsesKeepTheStatus checks that a response transport/callmsg
+// refuses comes back with the HTTP status it came with. callmsg's own tests
+// hold every way a response can be bad.
+func TestBadResponsesKeepTheStatus(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name     string
-		body     string
-		problems []string // the problems' pointers, when the body breaks the schema
-		keepBody bool
-	}{
-		{"a wrong id", `{"jsonrpc":"2.0","id":"call_other","result":{}}`, nil, true},
-		{"a request sent back", `{"jsonrpc":"2.0","id":"call_8f2k1","method":"create_invoice","params":{},"meta":{"attempt":1}}`, nil, true},
-		{"a body that isn't JSON", `<html>Bad gateway</html>`, nil, false},
-		{"an empty body", ``, nil, false},
-		{"a number id", `{"jsonrpc":"2.0","id":1,"result":{}}`, []string{"/id"}, true},
-		{"a result with a null id", `{"jsonrpc":"2.0","id":null,"result":{}}`, []string{"/id"}, true},
-		{"a result and an error", `{"jsonrpc":"2.0","id":"call_8f2k1","result":{},"error":{"code":1,"message":"m"}}`, []string{""}, true},
-		{"an error code out of range", `{"jsonrpc":"2.0","id":"call_8f2k1","error":{"code":1e300,"message":"m"}}`, nil, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			a := newApp(t, http.StatusOK, tt.body)
-
-			_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), a.transport(), call())
-
-			var bad *domain.BadResponseError
-			if !errors.As(err, &bad) {
-				t.Fatalf("Send error = %v, want *domain.BadResponseError", err)
-			}
-			if bad.HTTPStatus != 200 {
-				t.Errorf("HTTPStatus = %d, want 200", bad.HTTPStatus)
-			}
-			if got := bad.Body != nil; got != tt.keepBody {
-				t.Errorf("Body kept = %t, want %t: the body is kept when it is JSON", got, tt.keepBody)
-			}
-			if len(tt.problems) == 0 {
-				if len(bad.Problems) != 0 || bad.Reason == "" {
-					t.Errorf("BadResponseError = %+v, want a reason and no problems", bad)
-				}
-				return
-			}
-			var invalid *validate.InvalidError
-			if !errors.As(err, &invalid) {
-				t.Fatalf("the error does not unwrap to *validate.InvalidError: %v", err)
-			}
-			for _, at := range tt.problems {
-				found := false
-				for _, p := range invalid.Problems {
-					found = found || p.At == at
-				}
-				if !found {
-					t.Errorf("no problem at %q: %v", at, invalid.Problems)
-				}
-			}
-		})
+	a := newApp(t, http.StatusOK, `{"jsonrpc":"2.0","id":"call_other","result":{}}`)
+	_, err := send(t, jsonrpc.New(jsonrpc.Options{Key: hubKey}), a.transport(), call())
+	var bad *domain.BadResponseError
+	if !errors.As(err, &bad) || bad.HTTPStatus != http.StatusOK {
+		t.Fatalf("Send error = %v, want a *domain.BadResponseError with status 200", err)
 	}
 }
 

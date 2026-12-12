@@ -21,7 +21,11 @@ export interface KooplaOptions {
   readonly hub?: string;
   /** The app's token. Default: KOOPLA_TOKEN. */
   readonly token?: string;
-  /** Where the hub calls the app. Default: KOOPLA_APP_URL. Replaces transport.url. */
+  /**
+   * Where the hub calls the app. Default: KOOPLA_APP_URL. Replaces
+   * transport.url. A websocket app has no URL, so it ignores it with a
+   * warning.
+   */
   readonly url?: string;
   /** Default: console. */
   readonly logger?: Logger;
@@ -72,14 +76,14 @@ export function readConfig(
 export interface Connectable {
   readonly hub: URL;
   readonly token: string;
-  readonly url: string | undefined;
 }
 
 /**
- * Checks the settings connect() needs.
+ * Checks the settings connect() needs. The app's URL is checked on its own,
+ * by checkAppURL, once koopla.json says the app has one.
  *
- * @throws {ConfigError} for a missing token, or a hub or app URL that isn't
- *   an absolute http: or https: URL.
+ * @throws {ConfigError} for a missing token, or a hub URL that isn't an
+ *   absolute http: or https: URL.
  */
 export function checkConfig(config: Config): Connectable {
   if (config.token === undefined || config.token === "") {
@@ -89,10 +93,19 @@ export function checkConfig(config: Config): Connectable {
     );
   }
   const hub = httpURL(config.hub, "hub", "KOOPLA_HUB");
-  if (config.url !== undefined) {
-    httpURL(config.url, "url", "KOOPLA_APP_URL");
+  return { hub, token: config.token };
+}
+
+/**
+ * Checks an http app's URL, when one is set.
+ *
+ * @throws {ConfigError} for a URL that isn't an absolute http: or https: URL.
+ */
+export function checkAppURL(url: string | undefined): string | undefined {
+  if (url !== undefined) {
+    httpURL(url, "url", "KOOPLA_APP_URL");
   }
-  return { hub, token: config.token, url: config.url };
+  return url;
 }
 
 function httpURL(text: string, setting: "hub" | "url", variable: string): URL {

@@ -111,7 +111,9 @@ type ReadTx interface {
 	// (ADR-0013 §5, §9). It leaves out an unreachable app's held
 	// deliveries: it returns only its probe, the first attempt due
 	// earliest, and that only while none of the app's deliveries is
-	// sending. Held deliveries are not read, however many there are.
+	// sending. It leaves out every delivery of a disconnected app
+	// (domain.App.Disconnected), with no probe (ADR-0031 §4). Held
+	// deliveries are not read, however many there are.
 	DueDeliveries(ctx context.Context, now time.Time, limit int) ([]domain.Delivery, error)
 	// SendingDeliveries returns up to limit sending deliveries, oldest
 	// event first: the candidates for orphans (ADR-0013 §7).
@@ -196,8 +198,12 @@ type ReadTx interface {
 type Tx interface {
 	ReadTx
 	// PutApp inserts the app or replaces it. Its FirstSeen is ignored:
-	// stores derive it from the app's manifests.
+	// stores derive it from the app's manifests. A zero Kind is stored as
+	// http.
 	PutApp(ctx context.Context, app domain.App) error
+	// ClearSessions sets every app's ConnectedAt to zero: no WebSocket
+	// session survives a restart (ADR-0031 §3).
+	ClearSessions(ctx context.Context) error
 	// AddManifest stores a new version of an app.
 	AddManifest(ctx context.Context, m domain.ManifestRecord) error
 	// PutToken inserts the token or replaces it. An app token's app must
@@ -255,8 +261,9 @@ type Tx interface {
 	// ClaimDelivery moves the delivery that makes call from pending at
 	// attempt−1 to sending at attempt. While the delivery's app is
 	// unreachable it claims only a first attempt, and only when none of the
-	// app's deliveries is sending: the hold and the one probe of
-	// DueDeliveries, checked again in the write (ADR-0013 §5). params is
+	// app's deliveries is sending, and while it is disconnected it claims
+	// nothing: the holds and the one probe of DueDeliveries, checked again
+	// in the write (ADR-0013 §5, ADR-0031 §4). params is
 	// the input the caller mapped for a delivery that has none, stored in
 	// the same write; nil for one that has (ADR-0022 §6). A delivery with
 	// no input isn't claimed without params.

@@ -30,6 +30,9 @@
       "path": "examples/mailer"
     },
     {
+      "path": "examples/notifier"
+    },
+    {
       "path": "e2e"
     },
     {

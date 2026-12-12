@@ -228,6 +228,8 @@ A scope names one thing an app may do. The token's app is the resource: a token 
 - **Heartbeats** need a token for that app and no particular scope, because every app has presence.
 - **The operator** passes every check.
 
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §3: `actions:serve` also lets an app's own token open its WebSocket session, `GET /api/v1/apps/{app}/socket`. The operator token never opens one, which keeps the dashboard's cookie from opening a session from another site.
+
 ### 6. Layering: transport authenticates, core authorises
 
 ```mermaid
@@ -262,6 +264,8 @@ flowchart LR
 - **Long-lived connections**, such as the dashboard's event stream (BORG-403) and WebSockets (P4), re-authenticate at least every 5 seconds and close when that fails. That also covers a reset made by another process.
 - **The hub's calls to the app.** BORG-395 sends a call only to an app that still has an active token with `actions:serve`. Revoking an app's last token therefore also stops the hub from sending it calls. An app that has never paired, such as one only the operator published, gets no calls. P2's MCP apps (BORG-414) settle how they are allowed calls: a paired MCP server by its token, as here, and a stdio server by the hub's MCP config ([ADR-0025 §2](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#2-two-transports-two-lifecycles)). [ADR-0009 §5](0009-hub-calls-to-apps.md#5-who-may-send-a-call-and-who-may-receive-one) decides who may send a call.
 - **`lastUsedAt`.** `Authenticate` writes it only when the stored value is more than a minute old. That is at most one write per token per minute, not one per request, which is precise enough for the artboard's "just now" and "2 min ago".
+
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §3: a revoked token or a removed scope ends the app's open sessions within 5 seconds, with close code `4001` or `4003`.
 
 ### 8. Errors
 

@@ -19,7 +19,11 @@ export const nav: readonly NavGroup[] = [
   },
   {
     title: "GUIDES",
-    entries: [{ page: "web-apps" }, { page: "mcp-servers" }],
+    entries: [
+      { page: "web-apps" },
+      { page: "desktop-apps" },
+      { page: "mcp-servers" },
+    ],
   },
   {
     title: "REFERENCE",

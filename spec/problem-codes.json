@@ -132,6 +132,12 @@
       },
       "summary": "The token isn't the one the hub calls a paired MCP server under, so it takes no server credential."
     },
+    "not_websocket": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The app's current manifest has another transport, so it can't open a WebSocket session."
+    },
     "nothing_to_replay": {
       "status": {
         "hub": 409

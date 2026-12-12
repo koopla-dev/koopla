@@ -146,7 +146,7 @@
               "$ref": "#/$defs/Timestamp"
             }
           },
-          "description": "Whether the app is reachable: online until 90 seconds after its lastSeenAt, its last publish or heartbeat."
+          "description": "Whether the app is reachable. An http or mcp app is online until 90 seconds after its lastSeenAt, its last publish or heartbeat. A websocket app is online while it has a connection open to the hub (README §7, Over WebSocket)."
         },
         "current": {
           "$ref": "#/$defs/ManifestSummary"

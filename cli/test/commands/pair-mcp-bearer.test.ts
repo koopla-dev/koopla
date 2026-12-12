@@ -197,6 +197,9 @@ describe("koopla pair --mcp: the bearer token prompt", () => {
         modes: PROMPT,
       });
     },
+    // The too-long answer replays 4,097 keystrokes per mode, which takes
+    // past the default 5 s on a loaded machine.
+    20_000,
   );
 
   it("mcp-bearer-plain-http: W-PLAIN-HTTP after the aside, once", async () => {

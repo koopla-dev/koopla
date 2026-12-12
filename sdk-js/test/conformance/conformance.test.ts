@@ -1,7 +1,8 @@
 // Runs the SDK against the shared fixtures in spec/fixtures (ADR-0004 §5,
 // ADR-0011 §9). Every subject is the SDK's own code, except responses: the
 // SDK writes them and never reads them, so they stay on the spec's checker,
-// as the hub's requests do (ADR-0009 §9).
+// as the hub's requests do (ADR-0009 §9). The calls run a second time over
+// WebSocket, sent from the fake hub's socket (ADR-0031 §10).
 import {
   checker,
   conformanceCases,
@@ -12,7 +13,7 @@ import type { Problem } from "@koopla/spec/validate";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { ManifestInvalidError, koopla } from "../../src/index.js";
 import { loadContract } from "../../src/manifest.js";
-import { anything } from "../support/app.js";
+import { anything, recordingLogger } from "../support/app.js";
 import { FakeHub } from "../support/hub.js";
 
 let hub: FakeHub;
@@ -125,6 +126,48 @@ async function verify(request: SignedRequest): Promise<VerifyResult> {
   }
 }
 
+/** A websocket app with the same action, as call()'s testApp. */
+function deskApp(name: string, action: string) {
+  const app = koopla({
+    name,
+    manifest: {
+      koopla: "0.1",
+      app: name,
+      version: "1.0.0",
+      transport: { kind: "websocket" },
+      actions: { [action]: { input: { type: "object" }, output: {} } },
+    },
+    hub: hub.url,
+    token: "kpl_conformance",
+    logger: recordingLogger(),
+  });
+  app.action(action, anything(), () => null);
+  return app;
+}
+
+/**
+ * A request is sent as a frame on a websocket app's connection. It returns
+ * the problems of a -32600, and none for any other answer.
+ */
+async function callOverSocket(doc: unknown): Promise<readonly Problem[]> {
+  if (typeof doc !== "object" || doc === null || !("method" in doc)) {
+    return checker.call(doc);
+  }
+  const app = deskApp("conformance", "create_invoice");
+  try {
+    const socket = hub.nextSocket();
+    await app.connect();
+    const answer = (await (await socket).send(JSON.stringify(doc))) as {
+      error?: { code: number; data?: { problems: Problem[] } };
+    };
+    return answer.error?.code === -32600
+      ? (answer.error.data?.problems ?? [])
+      : [];
+  } finally {
+    app.close();
+  }
+}
+
 describe("the SDK", () => {
   it.each(
     conformanceCases({
@@ -136,5 +179,17 @@ describe("the SDK", () => {
       // reads one, so they stay on the checker, as responses do (§9).
       event: checker.event,
     }),
+  )("$name", ({ check }) => check());
+});
+
+describe("the SDK over WebSocket", () => {
+  it.each(
+    conformanceCases({
+      manifest,
+      call: callOverSocket,
+      payload,
+      verify,
+      event: checker.event,
+    }).filter((c) => c.name.startsWith("calls/")),
   )("$name", ({ check }) => check());
 });

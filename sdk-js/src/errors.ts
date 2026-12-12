@@ -36,12 +36,16 @@ export abstract class KooplaError extends Error {
   }
 }
 
-/** A setting is missing or wrong. setting names the KooplaOptions member. */
+/**
+ * A setting is missing or wrong. setting names the KooplaOptions member, or
+ * "transport" when the runtime can't carry koopla.json's transport, such as
+ * a websocket app where there is no global WebSocket (ADR-0031 §7).
+ */
 export class ConfigError extends KooplaError {
   readonly code = "config_invalid";
 
   constructor(
-    readonly setting: "token" | "hub" | "url" | "manifest",
+    readonly setting: "token" | "hub" | "url" | "manifest" | "transport",
     message: string,
   ) {
     super(message);

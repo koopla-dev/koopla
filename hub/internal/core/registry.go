@@ -196,8 +196,14 @@ func publish(ctx context.Context, tx Tx, holds publishHolds, m domain.Manifest, 
 	default:
 		return publishStep{}, err
 	}
-	// UnreachedAt stays: the new LastSeen makes the app reachable.
-	updated := domain.App{ID: m.App, Current: m.Version, LastSeen: now, UnreachedAt: app.UnreachedAt}
+	// UnreachedAt stays: the new LastSeen makes the app reachable. Kind
+	// follows the version made current, and ConnectedAt stays: only a
+	// session's open and close move it, and a session the new transport no
+	// longer allows closes at its next check (ADR-0031 §3, §4).
+	updated := domain.App{
+		ID: m.App, Current: m.Version, LastSeen: now, UnreachedAt: app.UnreachedAt,
+		Kind: m.Transport.Kind, ConnectedAt: app.ConnectedAt,
+	}
 	if err := tx.PutApp(ctx, updated); err != nil {
 		return publishStep{}, err
 	}

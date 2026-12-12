@@ -24,6 +24,12 @@ type App struct {
 	// started: one that was unreachable or timed out. It is zero when no
 	// attempt ever missed it (ADR-0013 §5).
 	UnreachedAt time.Time
+	// Kind is the current manifest's transport kind. The store keeps it with
+	// the app so the session hold can read it (ADR-0031 §4).
+	Kind TransportKind
+	// ConnectedAt is when the app's open WebSocket sessions began. It is
+	// zero while it has none, and for apps of other kinds.
+	ConnectedAt time.Time
 }
 
 // Unreachable reports whether the hub's last attempt to the app didn't reach
@@ -33,8 +39,20 @@ func (a App) Unreachable() bool {
 	return a.UnreachedAt.After(a.LastSeen)
 }
 
+// Disconnected reports whether the app is a websocket app with no session.
+// The store holds all of its deliveries while it is, first attempts
+// included, and only a session opening releases them (ADR-0031 §4).
+func (a App) Disconnected() bool {
+	return a.Kind == TransportWebSocket && a.ConnectedAt.IsZero()
+}
+
 // Online reports whether the app was seen less than PresenceTimeout before
-// now. Presence is worked out when it is read, never stored.
+// now, and for a websocket app also that it has a session (ADR-0031 §5).
+// Presence is worked out when it is read, never stored.
 func (a App) Online(now time.Time) bool {
-	return now.Sub(a.LastSeen) < PresenceTimeout
+	seen := now.Sub(a.LastSeen) < PresenceTimeout
+	if a.Kind == TransportWebSocket {
+		return !a.ConnectedAt.IsZero() && seen
+	}
+	return seen
 }

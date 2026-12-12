@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Server credentials (ADR-0030 §4, migrations/0016_server_credentials.sql).
+// Server credentials (ADR-0030 §4, migrations/0017_server_credentials.sql).
 // The store keeps them sealed and never opens them.
 
 //nolint:gosec // G101: a list of column names, not a credential

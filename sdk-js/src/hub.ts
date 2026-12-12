@@ -1,7 +1,8 @@
 /**
  * The hub's API as the SDK uses it: publish the manifest, read the call keys,
- * send heartbeats and publish events (ADR-0011 §4, §6). The hub's problems
- * become typed errors by their code (§7).
+ * send heartbeats, publish events (ADR-0011 §4, §6), and where a websocket
+ * app opens its connection (ADR-0031 §2). The hub's problems become typed
+ * errors by their code (§7).
  *
  * @module
  */
@@ -41,6 +42,11 @@ export class HubClient {
     this.name = options.hub.href.replace(/\/$/, "");
   }
 
+  /** The app's token, which a websocket app's handshake sends too. */
+  get token(): string {
+    return this.options.token;
+  }
+
   /** POST /api/v1/manifests. 200 and 201 both succeed. */
   async publishManifest(doc: unknown): Promise<void> {
     await this.request("POST", "/api/v1/manifests", doc);
@@ -66,6 +72,19 @@ export class HubClient {
       `/api/v1/apps/${encodeURIComponent(app)}/heartbeat`,
       {},
     );
+  }
+
+  /**
+   * Where a websocket app opens its connection: GET
+   * /api/v1/apps/{app}/socket, ws: for an http: hub and wss: for https:.
+   */
+  socketURL(app: string): URL {
+    const url = new URL(
+      `/api/v1/apps/${encodeURIComponent(app)}/socket`,
+      this.options.hub,
+    );
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    return url;
   }
 
   /** POST /api/v1/apps/{app}/events. */
@@ -152,7 +171,8 @@ export class HubClient {
     throw problemError(response.status, parsed, event);
   }
 
-  private unreachable(
+  /** The error for a hub that didn't answer as its API does. */
+  unreachable(
     status: number | undefined,
     why: string,
     cause?: unknown,

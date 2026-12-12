@@ -71,6 +71,8 @@ The rules:
 - **Presence.** `PresenceTimeout` is 90 seconds. Every publish and every heartbeat (§7) sets `LastSeen`. SDKs send a heartbeat every 30 seconds, so an app is offline after three missed ones. From BORG-395, an answered call also counts ([ADR-0009 §2](0009-hub-calls-to-apps.md#2-the-call-use-case)). Online or offline is worked out when it is read, never stored, so nothing has to run in the background to mark apps offline. From BORG-397, `App` also keeps `UnreachedAt`, the last call that didn't reach the app, which the dispatcher uses instead of presence ([ADR-0013 §5](0013-delivery-retries-idempotency-and-the-offline-queue.md#5-offline-detecting-it-holding-calls-and-the-reconnect)).
 - **Time** comes from a `func() time.Time` that `cmd` passes in, in UTC and truncated to milliseconds, so stored and read values compare equal in tests.
 
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §4 adds `App.Kind`, the current manifest's transport kind, and `App.ConnectedAt`, set while a `websocket` app has a session open. A `websocket` app is online exactly while it has one.
+
 ### 3. Core: the registry
 
 ```go

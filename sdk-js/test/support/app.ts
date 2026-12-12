@@ -133,3 +133,8 @@ export function catchError(fn: () => unknown): unknown {
   }
   throw new Error("expected an error, and nothing was thrown");
 }
+
+/** The shop as a desktop app: the same contract, over WebSocket. */
+export function deskManifest(): Record<string, unknown> {
+  return { ...shopManifest(), transport: { kind: "websocket" } };
+}

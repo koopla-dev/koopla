@@ -65,6 +65,8 @@ flowchart LR
 - `cmd/koopla-hub` builds the adapter and passes it to `core.NewCalls`.
 - **[ADR-0025 §1](0025-mcp-servers-as-apps-lifecycles-tools-versions-and-pairing.md#1-what-changes-by-package) adds `transport/mcp`:** `core.Caller` for `mcp` apps, beside `transport/jsonrpc`.
 
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §6 adds `transport/websocket`, the `core.Caller` for `websocket` apps, and `transport/callmsg`, the request and answer that it and `jsonrpc` share.
+
 ### 2. The call use case
 
 ```go
@@ -226,6 +228,8 @@ type AppError struct {
 The implementation PR adds this to spec §7. It is the contract the SDK (BORG-398) serves:
 
 > Over HTTPS, the hub sends each request as an HTTP `POST` to the app's `transport.url`, with `Content-Type: application/json`. The app answers with status `200` and the response as a JSON body of at most 1 MiB. Any other status means the app didn't take the call. The hub doesn't follow redirects.
+
+> [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §6: a `websocket` app's session that closes after a call was sent returns `domain.ErrSessionClosed`, recorded as `interrupted`, without marking the app unreached. With no session, `Send` returns an `UnreachableError`, though the store's session hold means the dispatcher never sends one then.
 
 ### 5. Who may send a call, and who may receive one
 

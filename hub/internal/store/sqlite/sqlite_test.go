@@ -24,7 +24,10 @@ func TestRoundTrip(t *testing.T) {
 	v1 := record(t, "invoicer", "1.0.0", t0)
 	v2 := record(t, "invoicer", "1.1.0+build.7", t0.Add(time.Minute))
 	other := record(t, "crm", "0.1.0", t0)
-	app := domain.App{ID: "invoicer", Current: v2.Version, LastSeen: t0.Add(2 * time.Minute), UnreachedAt: t0.Add(3 * time.Minute)}
+	app := domain.App{
+		ID: "invoicer", Current: v2.Version, LastSeen: t0.Add(2 * time.Minute), UnreachedAt: t0.Add(3 * time.Minute),
+		Kind: domain.TransportWebSocket, ConnectedAt: t0.Add(time.Minute),
+	}
 	// FirstSeen is read, never written: the earliest publish.
 	wantApp := app
 	wantApp.FirstSeen = t0

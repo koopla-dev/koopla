@@ -807,6 +807,13 @@ type callsHub struct {
 
 func newCallsHub(t *testing.T) *callsHub {
 	t.Helper()
+	return newCallsHubFor(t, domain.TransportHTTP)
+}
+
+// newCallsHubFor is newCallsHub, with the fake caller registered for each
+// of kinds.
+func newCallsHubFor(t *testing.T, kinds ...domain.TransportKind) *callsHub {
+	t.Helper()
 	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -823,7 +830,11 @@ func newCallsHub(t *testing.T) *callsHub {
 	h.access = core.NewAccess(store, feed, h.clock.Now, &counterRandom{}, core.Hooks{}, testSealingKey)
 	h.caller = &fakeCaller{clock: h.clock}
 	logger := slog.New(slog.NewTextHandler(h.log, nil))
-	h.calls = core.NewCalls(store, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, logger, testSealingKey)
+	callers := map[domain.TransportKind]core.Caller{}
+	for _, kind := range kinds {
+		callers[kind] = h.caller
+	}
+	h.calls = core.NewCalls(store, core.NewFeed(), callers, h.clock.Now, &counterRandom{}, logger, testSealingKey)
 
 	if h.secret, _, err = h.access.EnsureOperator(t.Context()); err != nil {
 		t.Fatal(err)

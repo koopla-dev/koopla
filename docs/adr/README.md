@@ -39,3 +39,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0028](0028-docs-spec-and-changelog-pages.md)                                      | The docs, the spec page and the changelog: content, generation, search and llms.txt                     | Accepted |
 | [0029](0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md)              | The release pipeline: artefacts, keyless signing, dry runs and release notes                            | Accepted |
 | [0030](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md) | MCP server credentials: bearer tokens, sealed storage, the serving token and revocation                 | Accepted |
+| [0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md)                  | The WebSocket transport: sessions, the offline hold for desktop apps, keep-alive and the SDK            | Accepted |

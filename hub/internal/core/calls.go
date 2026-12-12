@@ -15,17 +15,20 @@ import (
 )
 
 // Caller sends one attempt of a call to an app and returns its answer
-// (ADR-0009 §4). transport/jsonrpc implements it for "http" apps, and
-// transport/mcp for "mcp" apps (ADR-0025 §6). to is the app's transport
-// from its current manifest, with the bearer token the hub presents to a
-// paired MCP server, which only transport/mcp sends (ADR-0030 §6).
+// (ADR-0009 §4). transport/jsonrpc implements it for "http" apps,
+// transport/mcp for "mcp" apps (ADR-0025 §6), and transport/websocket for
+// "websocket" apps (ADR-0031 §6). to is the app's transport from its current
+// manifest, with the bearer token the hub presents to a paired MCP server,
+// which only transport/mcp sends (ADR-0030 §6).
 //
 // Send returns an Answer when the app answered with a JSON-RPC response to
 // this call, whatever the response says. Otherwise it returns a
 // *domain.UnreachableError, a *domain.BadResponseError, an error wrapping
 // domain.ErrURLNotAllowed, or one wrapping domain.ErrNotServing for an app
 // the caller may not call, such as a stdio MCP server the hub's MCP config
-// doesn't declare; nothing was sent then. Any error once ctx has ended
+// doesn't declare; nothing was sent then. An error wrapping
+// domain.ErrSessionClosed means the request was sent and its connection
+// closed before the answer. Any error once ctx has ended
 // counts as a timeout or an interruption, and any other error is a bug in
 // the hub.
 //
@@ -314,6 +317,10 @@ func failed(callCtx context.Context, err error, rec *domain.CallRecord) error {
 	)
 	rec.Detail = err.Error()
 	switch {
+	case errors.Is(err, domain.ErrSessionClosed) && callCtx.Err() == nil:
+		// The app may have run it. Interrupted isn't unreached: the
+		// session's close already holds the app's calls (ADR-0031 §4).
+		rec.Outcome, rec.Detail = domain.CallInterrupted, domain.ErrSessionClosed.Error()
 	case callCtx.Err() != nil:
 		rec.Outcome = domain.CallInterrupted
 		if errors.Is(context.Cause(callCtx), errActionTimeout) {

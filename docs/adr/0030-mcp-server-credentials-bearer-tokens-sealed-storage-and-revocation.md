@@ -72,7 +72,7 @@ hub/internal/
 │                           MCPAuthorizationRefused, the audit entry (§3 to §6)
 ├── core/                   Calls and MCP read and open the serving token's credential; MCP.Pair seals it and
 │                           supersedes; MCP.SetCredential; Access.RevokeToken deletes it (§4, §5, §7)
-├── store/sqlite/           migrations/0016_server_credentials.sql and the port's methods (§4)
+├── store/sqlite/           migrations/0017_server_credentials.sql and the port's methods (§4)
 └── transport/
     ├── mcp/                the bearer on every request; one connection per url and bearer; the two 401 reasons (§6)
     ├── jsonrpc/            Send takes a domain.Endpoint and ignores its Bearer (§6)
@@ -124,7 +124,7 @@ func (c SealedCredential) Open(key SealingKey) (Secret, error)
 
 ### 4. The server credential belongs to the serving token
 
-**`migrations/0016_server_credentials.sql`:**
+**`migrations/0017_server_credentials.sql`:**
 
 ```sql
 CREATE TABLE server_credentials (

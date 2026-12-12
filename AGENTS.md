@@ -8,11 +8,12 @@ Koopla is a hub that lets apps use each other's actions and events, with no AI a
 flowchart LR
   appA["App + SDK"] -- "manifest, events" --> hub["Hub"]
   hub -- "action calls (JSON-RPC 2.0)" --> appB["App + SDK"]
+  appC["Desktop app + SDK"] -- "WebSocket it opens" --> hub
   cli["koopla CLI"] -- "rules from git" --> hub
   hub -- "serves" --> dash["Dashboard"]
 ```
 
-An app publishes its manifest when it connects. The hub validates and versions it, checks it against every rule that uses the app, and pauses or refuses rules a new version would break. Rules live in git and reach the hub through the CLI. Each rule wires an event to an action, and the hub calls that action. Nothing at runtime is decided by AI.
+An app publishes its manifest when it connects. The hub validates and versions it, checks it against every rule that uses the app, and pauses or refuses rules a new version would break. Rules live in git and reach the hub through the CLI. Each rule wires an event to an action, and the hub calls that action: a web app at its URL, a desktop app on the WebSocket it keeps open to the hub, which holds its calls while it is closed. Nothing at runtime is decided by AI.
 
 ### Packages
 
@@ -38,7 +39,7 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 These are named here only. Each arrives with its ADR or issue:
 
-- the WebSocket transport, the local daemon and a Python SDK (P4)
+- the local daemon and a Python SDK (P4)
 - `adapters/`, MIT (Later)
 
 The root `README.md` is not a package. It implements `design/artboards/site/github-readme.png` (`design/source/Repo.dc.html`) to [`design/specs/readme.md`](design/specs/readme.md). Its images in `.github/readme/` are generated: `design/` draws them from the tokens and the demo's transcript, which `e2e/readme/capture.ts` records from a real run (`make readme-demo`). `design`'s tests fail when they or the README's captured blocks are stale.

@@ -98,11 +98,11 @@ Schemas are [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). A mani
 
 ## Transport
 
-| `kind`      | Fields          | For                                                                                                          |
-| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `http`      | `url`           | Web apps. The hub `POST`s each call to `url`                                                                 |
-| `mcp`       | `url`, optional | MCP servers. The hub writes this manifest itself from the server's tools ([MCP servers](/docs/mcp-servers/)) |
-| `websocket` | none            | Desktop apps, which open a connection to the hub. The hub doesn't serve them yet: they arrive in 0.2         |
+| `kind`      | Fields          | For                                                                                                               |
+| ----------- | --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `http`      | `url`           | Web apps. The hub `POST`s each call to `url`                                                                      |
+| `mcp`       | `url`, optional | MCP servers. The hub writes this manifest itself from the server's tools ([MCP servers](/docs/mcp-servers/))      |
+| `websocket` | none            | Desktop apps, which open a connection to the hub and take their calls on it ([Desktop apps](/docs/desktop-apps/)) |
 
 An `http` app's `url` is `https://`. The hub calls `http://` addresses only on `localhost`, unless it runs with `--allow-http-apps`. Set `KOOPLA_APP_URL` to publish another `url` than the file's, such as your production address ([Web apps](/docs/web-apps/#configuration)).
 
