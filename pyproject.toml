@@ -1,0 +1,123 @@
+# The uv workspace: every Python distribution in the repo, one lockfile, and
+# the settings of ruff, mypy, pytest and import-linter (ADR-0033 §11). The root
+# is virtual: it is never built or installed.
+
+[tool.uv]
+required-version = "==0.10.12"
+package = false
+
+[tool.uv.workspace]
+members = ["spec"]
+
+# The spec's files come with koopla-spec only in a built wheel (ADR-0033 §10).
+[tool.uv.sources]
+koopla-spec = { workspace = true, editable = false }
+
+[dependency-groups]
+# Dev tools are pinned exactly; the packages' own dependencies are ranges.
+dev = [
+  "ruff==0.17.7",
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "import-linter==2.17",
+  "anyio==4.16.0",
+  "types-jsonschema==4.26.0.20261006",
+  "koopla-spec",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+# Prettier formats Markdown, code blocks included.
+extend-exclude = ["build", "*.md"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  # Conflict with the formatter: https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
+  "COM812",
+  "ISC001",
+  "E501",
+  # D203 and D211, D212 and D213 contradict each other; keep D211 and D213's opposite.
+  "D203",
+  "D213",
+  # Docstrings are for the public API. Private modules and tests explain themselves in comments.
+  "D1",
+  # A TODO names its issue, which scripts/check-todos.sh enforces for every file.
+  "TD",
+  "FIX",
+  # Each package's LICENSE covers its files; LICENSING.md says which applies where.
+  "CPY001",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, use magic values and reach into private modules on purpose.
+# Tests also use characters that look alike, and made-up keys.
+"scripts/*.py" = ["INP001"]
+"**/tests/**" = ["S101", "PLR2004", "SLF001", "INP001", "ANN401", "FBT", "RUF001", "S105", "S106"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+warn_unreachable = true
+
+# jsonschema-specifications ships the meta-schemas as data and no types.
+[[tool.mypy.overrides]]
+module = ["jsonschema_specifications"]
+ignore_missing_imports = true
+
+
+[tool.pytest.ini_options]
+addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib"]
+filterwarnings = ["error"]
+xfail_strict = true
+
+# import-linter, the depguard of Python (ADR-0033 §11).
+[tool.importlinter]
+root_packages = ["koopla_spec"]
+include_external_packages = true
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only koopla_spec's checker imports jsonschema"
+type = "forbidden"
+source_modules = [
+  "koopla_spec._checks",
+  "koopla_spec._messages",
+  "koopla_spec._pattern",
+  "koopla_spec._pointer",
+  "koopla_spec.callsig",
+]
+forbidden_modules = ["jsonschema", "jsonschema_specifications", "referencing"]
+
+[[tool.importlinter.contracts]]
+name = "Only koopla_spec.callsig imports cryptography"
+type = "forbidden"
+source_modules = [
+  "koopla_spec._checks",
+  "koopla_spec._keywords",
+  "koopla_spec._messages",
+  "koopla_spec._pattern",
+  "koopla_spec._pointer",
+  "koopla_spec._problems",
+  "koopla_spec.validate",
+]
+forbidden_modules = ["cryptography"]
+
+[[tool.importlinter.contracts]]
+name = "Only tests import the conformance runner"
+type = "forbidden"
+source_modules = [
+  "koopla_spec._checks",
+  "koopla_spec._keywords",
+  "koopla_spec._messages",
+  "koopla_spec._pattern",
+  "koopla_spec._pointer",
+  "koopla_spec._problems",
+  "koopla_spec.callsig",
+  "koopla_spec.validate",
+]
+forbidden_modules = ["koopla_spec.conformance"]
