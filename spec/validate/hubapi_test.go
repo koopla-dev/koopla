@@ -84,6 +84,8 @@ const okCIToken = `{"id": "tok_5d1c0b7e9a2f4c12", "kind": "ci", "app": "budget",
 
 const okHub = `{"name": "hub.local", "version": "0.1.0", "health": {"status": "ok", "checks": [{"name": "store", "status": "ok"}]}}`
 
+const okLocalHub = `{"pid": 4242, "url": "http://127.0.0.1:7400", "version": "0.2.0", "startedAt": "2026-12-12T09:14:03.120Z"}`
+
 func TestHubAPIAcceptsEachBody(t *testing.T) {
 	t.Parallel()
 
@@ -92,6 +94,8 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "Hub", doc: `{"name": "h", "version": "dev", "health": {"status": "degraded", "checks": [
 			{"name": "store", "status": "failing", "detail": "The database can't be read.", "since": "2026-12-06T14:27:46.120Z"}]}}`},
 		{def: "StreamMessage", doc: `{"type": "hub", "hub": ` + okHub + `}`},
+		{def: "LocalHub", doc: okLocalHub},
+		{def: "LocalHub", doc: `{"pid": 1, "url": "http://[::1]:7400", "version": "dev", "startedAt": "2026-12-12T09:14:03.120Z"}`},
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["apps"]}`},
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["tokens", "pairing-codes"]}`},
 		{def: "TokenList", doc: `{"tokens": []}`},
@@ -372,6 +376,27 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			def:  "CompatFinding",
 			doc:  `{"code": "field_removed", "effect": "breaking", "at": "/actions/add_row/input", "path": ["amount"], "rules": []}`,
 			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'reason'"}},
+		},
+		{
+			name: "a local hub without its pid",
+			def:  "LocalHub",
+			doc:  `{"url": "http://127.0.0.1:7400", "version": "0.2.0", "startedAt": "2026-12-12T09:14:03.120Z"}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'pid'"}},
+		},
+		{
+			name: "a local hub on https",
+			def:  "LocalHub",
+			doc:  strings.Replace(okLocalHub, "http://", "https://", 1),
+		},
+		{
+			name: "a local hub's url with a path",
+			def:  "LocalHub",
+			doc:  strings.Replace(okLocalHub, ":7400", ":7400/api", 1),
+		},
+		{
+			name: "a local hub's pid of zero",
+			def:  "LocalHub",
+			doc:  strings.Replace(okLocalHub, "4242", "0", 1),
 		},
 		{
 			name: "unknown message type",

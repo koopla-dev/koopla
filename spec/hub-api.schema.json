@@ -415,6 +415,32 @@
         }
       }
     },
+    "LocalHub": {
+      "description": "hub.json in a hub's home (koopla-hub --home): the process serving that home. The hub writes it once it listens and removes it after a clean shutdown. It is a file, not a route: the koopla CLI reads it to find the local daemon.",
+      "type": "object",
+      "required": ["pid", "url", "version", "startedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "pid": {
+          "description": "The hub's process id.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "url": {
+          "description": "http:// and the loopback address the hub listens on, such as http://127.0.0.1:7400.",
+          "type": "string",
+          "pattern": "^http://[^/]+$"
+        },
+        "version": {
+          "description": "The hub binary's version, dev in local builds.",
+          "type": "string",
+          "minLength": 1
+        },
+        "startedAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
     "CallKey": {
       "description": "One public key the hub signs its calls to apps with (README §7).",
       "type": "object",

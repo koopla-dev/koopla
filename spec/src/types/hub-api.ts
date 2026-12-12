@@ -516,6 +516,24 @@ export interface Hub {
   };
 }
 /**
+ * hub.json in a hub's home (koopla-hub --home): the process serving that home. The hub writes it once it listens and removes it after a clean shutdown. It is a file, not a route: the koopla CLI reads it to find the local daemon.
+ */
+export interface LocalHub {
+  /**
+   * The hub's process id.
+   */
+  pid: number;
+  /**
+   * http:// and the loopback address the hub listens on, such as http://127.0.0.1:7400.
+   */
+  url: string;
+  /**
+   * The hub binary's version, dev in local builds.
+   */
+  version: string;
+  startedAt: Timestamp;
+}
+/**
  * One public key the hub signs its calls to apps with (README §7).
  */
 export interface CallKey {
