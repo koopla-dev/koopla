@@ -523,3 +523,51 @@ map:
     });
   });
 });
+
+describe("koopla rules pull: a changed sequence keeps its comments (BORG-491)", () => {
+  // Rule 0.1 has no sequence, but a draft's definition is any object
+  // (hub-api.schema.json RuleDraft), so a draft can change one.
+  it("edits only the item that changed and the one appended", async () => {
+    const tagged = (tags: readonly string[]): Doc => ({ ...INVOICE, tags });
+    const file = `rule: invoice-on-order
+on: shop.order.paid
+call: invoicer.create_invoice
+map:
+  billTo: $.customer.email
+  amount: $.total
+tags:
+  - billing    # the team that owns it
+  - orders
+  - "eu"       # quoted on purpose
+`;
+    const dir = repo({ "rules/invoice-on-order.yaml": file })();
+    const hub = rulesHub({
+      history: [
+        {
+          commit: "main@1d0e9aa",
+          rules: stored([
+            ...BEFORE.filter((r) => r["rule"] !== "invoice-on-order"),
+            tagged(["billing", "orders", "eu"]),
+          ]),
+        },
+      ],
+      drafts: [{ rule: tagged(["billing", "invoices", "eu", "refunds"]) }],
+    });
+    const { exit } = await capture(["rules", "pull"], "json", {
+      ...rulesInvocation({}),
+      cwd: () => dir,
+      fetch: () => scriptedHub(hub.routes).fetch,
+      now: hub.now,
+    });
+
+    expect(exit).toBe(0);
+    expect(readFileSync(join(dir, "rules/invoice-on-order.yaml"), "utf8")).toBe(
+      file
+        .replace("  - orders\n", "  - invoices\n")
+        .replace(
+          `  - "eu"       # quoted on purpose\n`,
+          `  - "eu"       # quoted on purpose\n  - refunds\n`,
+        ),
+    );
+  });
+});

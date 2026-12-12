@@ -4,6 +4,7 @@ import * as yaml from "yaml";
 import { describe, expect, it } from "vitest";
 import { editRule, newRuleText } from "../../src/rules/edit.js";
 import { parseRule } from "../../src/rules/read.js";
+import type { JsonValue } from "../../src/kit/index.js";
 
 const BEFORE = {
   rule: "invoice-on-order",
@@ -109,6 +110,92 @@ describe("editRule", () => {
     const flow = `{ rule: invoice-on-order, on: shop.order.paid, call: invoicer.create_invoice,\n  map: { billTo: $.customer.email, amount: $.total },\n  retry: { attempts: 3, backoff: exponential } }\n`;
     const after = { ...BEFORE, retry: { ...BEFORE.retry, attempts: 5 } };
     expect(documentOf(edit(flow, after))).toEqual(after);
+  });
+});
+
+describe("editRule: a changed sequence", () => {
+  // Rule 0.1 has no sequence, but a draft's definition is any object.
+  const RULE = { rule: "r", on: "shop.order.paid", call: "crm.add_contact" };
+  const TAGS = `rule: r
+on: shop.order.paid
+call: crm.add_contact
+tags:
+  - billing    # the team
+  - "orders"   # quoted on purpose
+  - eu
+  - refunds # since June
+`;
+  const tags = (...t: JsonValue[]) => ({ ...RULE, tags: t });
+  const editTags = (text: string, after: object) =>
+    editRule(
+      yaml,
+      text,
+      "yaml",
+      tags("billing", "orders", "eu", "refunds"),
+      after as never,
+    );
+
+  it("drops an item and changes one in place, keeping its comment and quotes", () => {
+    const after = tags("billing", "invoices", "refunds");
+    const out = editTags(TAGS, after);
+    expect(out).toBe(
+      TAGS.replace(
+        `  - "orders"   # quoted on purpose\n  - eu\n`,
+        `  - "invoices" # quoted on purpose\n`,
+      ),
+    );
+    expect(documentOf(out)).toEqual(after);
+  });
+
+  it("inserts at the start and keeps every other item's line", () => {
+    const after = tags("shop", "billing", "orders", "eu", "refunds");
+    const out = editTags(TAGS, after);
+    expect(out).toBe(TAGS.replace("tags:\n", "tags:\n  - shop\n"));
+    expect(documentOf(out)).toEqual(after);
+  });
+
+  it("writes a quoted item changed to a number as a number", () => {
+    const after = tags("billing", 7, "eu", "refunds");
+    const out = editTags(TAGS, after);
+    expect(documentOf(out)).toEqual(after);
+    expect(out).toContain("  - 7 # quoted on purpose\n");
+  });
+
+  it("edits a changed map item in place, keeping every comment", () => {
+    const text = `rule: r
+on: shop.order.paid
+call: crm.add_contact
+steps:
+  - name: a   # first
+  - name: b   # second
+    when: x   # the old rule
+    to: crm
+  - name: c   # last
+`;
+    const before = {
+      ...RULE,
+      steps: [
+        { name: "a" },
+        { name: "b", when: "x", to: "crm" },
+        { name: "c" },
+      ],
+    };
+    const after = {
+      ...RULE,
+      steps: [{ name: "a" }, { name: "b", when: "x" }, { name: "c" }, "d"],
+    };
+    const out = editRule(yaml, text, "yaml", before, after);
+    expect(out).toBe(
+      text.replace("    to: crm\n", "").replace("# last\n", "# last\n  - d\n"),
+    );
+    expect(documentOf(out)).toEqual(after);
+  });
+
+  it("falls back to the serialiser for a file indented with 4 spaces", () => {
+    const four = TAGS.replaceAll("\n  - ", "\n    - ");
+    const after = tags("billing", "invoices", "eu", "refunds", "us");
+    const out = editTags(four, after);
+    expect(documentOf(out)).toEqual(after);
   });
 });
 
