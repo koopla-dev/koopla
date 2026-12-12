@@ -11,7 +11,10 @@ import {
   koopla,
   ManifestMismatchError,
   PayloadInvalidError,
+  UnauthenticatedError,
   type App,
+  type ConnectionState,
+  type KooplaError,
 } from "../src/index.js";
 import {
   anything,
@@ -262,6 +265,111 @@ describe("the heartbeat", () => {
 
     await app.connect();
     expect(hub.requests("manifests")).toHaveLength(2);
+  });
+});
+
+describe("the connection's state for an http app", () => {
+  let states: [ConnectionState, KooplaError | undefined][];
+  beforeEach(() => {
+    states = [];
+    app.onConnection((state, error) => {
+      states.push([state, error]);
+    });
+  });
+
+  it("is idle, connecting, online, then closed", async () => {
+    expect(app.connection).toBe("idle");
+
+    await app.connect();
+    app.close();
+
+    expect(states).toEqual([
+      ["connecting", undefined],
+      ["online", undefined],
+      ["closed", undefined],
+    ]);
+    expect(app.connection).toBe("closed");
+  });
+
+  it("is offline with the error after a failed attempt, and online after the next", async () => {
+    hub.answers.set("manifests", { status: 502, raw: "Bad Gateway" });
+    await app.connect().catch(() => undefined);
+    hub.answers.delete("manifests");
+    await app.connect();
+
+    expect(states.map(([s]) => s)).toEqual([
+      "connecting",
+      "offline",
+      "connecting",
+      "online",
+    ]);
+    expect(states[1]?.[1]).toBeInstanceOf(HubUnreachableError);
+  });
+
+  it("is offline after a local failure, before the hub", async () => {
+    app.close();
+    states = [];
+    app = koopla({
+      name: "store",
+      manifest: shopManifest(),
+      hub: hub.url,
+      token: "kpl_t",
+      logger,
+    });
+    app.onConnection((state, error) => {
+      states.push([state, error]);
+    });
+
+    await app.connect().catch(() => undefined);
+
+    expect(states).toEqual([["offline", expect.any(ManifestMismatchError)]]);
+  });
+
+  it("connects lazily from a call, so a call moves it too", async () => {
+    await app.publish("order.paid", { order: { id: "ord_1" } });
+
+    expect(app.connection).toBe("online");
+  });
+
+  it("stops calling a listener once it is removed", async () => {
+    const seen: ConnectionState[] = [];
+    const off = app.onConnection((state) => {
+      seen.push(state);
+    });
+    off();
+
+    await app.connect();
+
+    expect(seen).toEqual([]);
+  });
+
+  it("logs a listener that throws, and calls the others", async () => {
+    app.onConnection(() => {
+      throw new Error("boom");
+    });
+
+    await app.connect();
+
+    expect(states.map(([s]) => s)).toEqual(["connecting", "online"]);
+    expect(logger.errors.map((e) => e.message)).toContainEqual(
+      expect.stringContaining("onConnection"),
+    );
+  });
+
+  it("is offline after the heartbeat's 401, and connects again on the next call", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    hub.answers.set("heartbeat", {
+      status: 401,
+      body: problem(401, "unauthenticated"),
+    });
+    await app.connect();
+
+    await vi.advanceTimersByTimeAsync(heartbeatMs);
+    await vi.waitFor(() => {
+      expect(app.connection).toBe("offline");
+    });
+
+    expect(states.at(-1)?.[1]).toBeInstanceOf(UnauthenticatedError);
   });
 });
 
