@@ -205,6 +205,47 @@ describe("checkHubAPI", () => {
     ).toEqual([]);
   });
 
+  it("checks an OAuth sign-in for an MCP server", () => {
+    const mcp = { app: "mailer", url: "https://mailer.example/mcp" };
+    const consent = {
+      id: "cs_4f1c09a2e7b3d815",
+      app: "mailer",
+      token: null,
+      issuer: "https://auth.example",
+      authorizationUrl: "https://auth.example/authorize?state=s",
+      redirectUri: "http://127.0.0.1:7400/api/v1/oauth/callback",
+      expiresAt: "2026-12-12T10:31:40.502Z",
+      state: "pending",
+      reason: null,
+      error: null,
+    };
+    expect(
+      checkHubAPI("PairingRequest", {
+        code: "KPL-7Q4-M2X",
+        mcp: { ...mcp, oauth: {} },
+      }),
+    ).toEqual([]);
+    expect(
+      checkHubAPI("PairingRequest", {
+        code: "KPL-7Q4-M2X",
+        mcp: { ...mcp, oauth: {}, bearer: "t" },
+      }),
+    ).not.toEqual([]);
+    expect(checkHubAPI("PairingPending", { consent })).toEqual([]);
+    expect(
+      checkHubAPI("Consent", {
+        ...consent,
+        state: "failed",
+        reason: "refused",
+        error: "invalid_scope",
+      }),
+    ).toEqual([]);
+    expect(checkHubAPI("Consent", { ...consent, state: "failed" })).not.toEqual(
+      [],
+    );
+    expect(checkHubAPI("OAuthErrorCode", 'a"b')).not.toEqual([]);
+  });
+
   it("knows a pairing code's canonical form", () => {
     expect(checkHubAPI("PairingCodeText", "KPL-7Q4-M2X")).toEqual([]);
     for (const code of ["kpl-7q4-m2x", "KPL-7Q4", "KPL-OIL-012", "7Q4-M2X"]) {
