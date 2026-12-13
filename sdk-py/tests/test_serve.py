@@ -8,7 +8,6 @@ import json
 import logging
 import math
 import threading
-import time
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -42,8 +41,12 @@ STRICT = manifest(
 )
 
 
-def echo_app(make_app: Callable[..., Koopla], doc: dict[str, object] | None = None) -> Koopla:
-    app = make_app(doc)
+def echo_app(
+    make_app: Callable[..., Koopla],
+    doc: dict[str, object] | None = None,
+    **options: Any,
+) -> Koopla:
+    app = make_app(doc, **options)
 
     @app.action("create_invoice")
     def create(params: dict[str, Any]) -> object:
@@ -102,17 +105,22 @@ class TestSteps:
     def test_401_for_each_verify_code(
         self, hub: FakeHub, make_app: Callable[..., Koopla], change: dict[str, Any], reason: str
     ) -> None:
-
-        app = echo_app(make_app)
+        # A fixed wall clock: the signature's timestamp is whole seconds, and
+        # the real clock moving past a second boundary between signing and
+        # verifying turned an offset of 301 into 300, which passes.
+        wall = 1_700_000_000
+        app = echo_app(make_app, timers=dataclasses.replace(FAST, wall=lambda: float(wall)))
         body = rpc()
         if "headers" in change:
             headers: dict[str, str] = {}
         elif change.get("timestamp") == "soon":
             headers = {**hub.signed(app.name, body), "webhook-timestamp": "soon"}
         elif "timestamp" in change:
-            headers = hub.signed(app.name, body, timestamp=int(time.time()) + change["timestamp"])
+            headers = hub.signed(app.name, body, timestamp=wall + change["timestamp"])
         else:
-            headers = hub.signed(app.name, body, secret_key=new_key_pair().secret_key)
+            headers = hub.signed(
+                app.name, body, secret_key=new_key_pair().secret_key, timestamp=wall
+            )
         answer = app.serve(body, headers)
         assert answer.status == 401
         problem = body_of(answer)

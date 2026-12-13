@@ -299,15 +299,29 @@ func TestNullIDAnswersTheOnlyCall(t *testing.T) {
 		t.Errorf("the only call = %+v, %v; want the -32700", got.answer, got.err)
 	}
 
-	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	// The callers give up by cancelling once both calls are on the wire, not
+	// by a deadline that a slow machine could pass before they are sent.
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	two, three := h.sendAsync(ctx, call("call_2")), h.sendAsync(ctx, call("call_3"))
 	a.next(t)
 	a.next(t)
 	a.send(t, `{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"the request is not valid JSON"}}`)
+	// The hub reads frames in order: once it answers this ping, it has
+	// handled the null id, and any answer it gave would have arrived.
+	a.send(t, `{"jsonrpc":"2.0","id":"p","method":"ping"}`)
+	a.next(t)
 	for _, ch := range []<-chan sent{two, three} {
-		if got := outcome(t, ch); !errors.Is(got.err, context.DeadlineExceeded) {
-			t.Errorf("with two in flight = %+v, %v; want the deadline: the frame is dropped", got.answer, got.err)
+		select {
+		case got := <-ch:
+			t.Fatalf("with two in flight, a call ended before the callers gave up: %+v, %v", got.answer, got.err)
+		default:
+		}
+	}
+	cancel()
+	for _, ch := range []<-chan sent{two, three} {
+		if got := outcome(t, ch); !errors.Is(got.err, context.Canceled) {
+			t.Errorf("with two in flight = %+v, %v; want the cancel: the frame is dropped", got.answer, got.err)
 		}
 	}
 }
@@ -333,12 +347,16 @@ func TestLateAnswerIsDropped(t *testing.T) {
 	a := h.dial(t)
 	h.waitOpen(t, 1)
 
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	// The caller gives up by cancelling once the call is on the wire. A
+	// deadline would race the write: on a slow machine it could pass first,
+	// and no frame would ever arrive.
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	late := h.sendAsync(ctx, call("call_1"))
 	id := requestID(t, a.next(t))
-	if got := outcome(t, late); !errors.Is(got.err, context.DeadlineExceeded) {
-		t.Fatalf("Send = %v, want the deadline", got.err)
+	cancel()
+	if got := outcome(t, late); !errors.Is(got.err, context.Canceled) {
+		t.Fatalf("Send = %v, want the cancel", got.err)
 	}
 	a.send(t, `{"jsonrpc":"2.0","id":"`+id+`","result":{}}`)
 
@@ -394,12 +412,15 @@ func TestFrameOver1MiBIsClosedWith1009(t *testing.T) {
 
 func TestSilenceIsClosedWith4008(t *testing.T) {
 	t.Parallel()
-	h := newTestHub(t, ws.Options{Silence: 150 * time.Millisecond})
+	// Each gap is a third of Silence, and together they are longer than it:
+	// the session stays open only because each frame starts the count again.
+	// A stall of 2x the gap, not 0.5x as before, is what it takes to fail.
+	const silence, gap = 600 * time.Millisecond, 200 * time.Millisecond
+	h := newTestHub(t, ws.Options{Silence: silence})
 	a := h.dial(t)
 	h.waitOpen(t, 1)
-	// Frames keep it open.
 	for range 4 {
-		time.Sleep(60 * time.Millisecond)
+		time.Sleep(gap)
 		a.send(t, `{"jsonrpc":"2.0","id":"p","method":"ping"}`)
 		a.next(t)
 	}
