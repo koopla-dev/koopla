@@ -1,0 +1,12 @@
+{
+  "error": {
+    "discovered": "app.main:app",
+    "files": 2,
+    "missing": "module",
+    "reason": "not_found",
+    "target": "app.mian:app"
+  },
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "error"
+}

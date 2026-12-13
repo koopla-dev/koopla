@@ -6,7 +6,9 @@
 // their JSON-RPC and MCP callers (ADR-0009, ADR-0025), the rule engine with
 // its dispatcher (ADR-0010), the Events feed with its activity (ADR-0015),
 // the audit log with its webhook stream (ADR-0019), and the MCP watch with
-// the stdio servers the MCP config declares (ADR-0025 §2, §4), creates the
+// the stdio servers the MCP config declares (ADR-0025 §2, §4), MCP servers'
+// OAuth consents with the refresher that keeps their grants fresh
+// (ADR-0034), creates the
 // operator token, the key that signs calls and the key that seals MCP
 // servers' credentials on the first start (ADR-0030 §3), and
 // serves the HTTP API under /api/ and the dashboard at / until SIGINT or
@@ -47,6 +49,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 	"github.com/koopla-dev/koopla/hub/internal/transport/mcp"
+	"github.com/koopla-dev/koopla/hub/internal/transport/oauth"
 	upstreamclient "github.com/koopla-dev/koopla/hub/internal/transport/upstream"
 	"github.com/koopla-dev/koopla/hub/internal/transport/webhook"
 	"github.com/koopla-dev/koopla/hub/internal/transport/websocket"
@@ -76,6 +79,9 @@ type config struct {
 	// and sealingKeyFile is where it is kept.
 	sealingKey     domain.SealingKey
 	sealingKeyFile string
+	// redirectURI is where authorization servers send browsers back to:
+	// --public-url plus the callback path (ADR-0034 §3).
+	redirectURI domain.RedirectURI
 	// home is --home's folder, or "" without it.
 	home home
 }
@@ -119,6 +125,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		"a JSON file of the stdio MCP servers the hub runs as apps, in the mcpServers format MCP hosts share; read once, at start")
 	sealingKeyFile := flags.String("sealing-key-file", "",
 		"the key that seals the bearer tokens the hub presents to MCP servers, created on the first start; back it up apart from the database (default the --db path plus "+sealingKeySuffix+")")
+	publicURL := flags.String("public-url", "",
+		"the address browsers reach the hub at, such as https://hub.example.com behind a reverse proxy; MCP servers' sign-ins send the browser back there (default http://127.0.0.1 with the port of --listen)")
 	homeDir := flags.String("home", "",
 		"run for one user, as the local daemon: keep the database, the operator token, hub.json, a lock and the log in this folder, and serve loopback only")
 
@@ -171,6 +179,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		}
 		return 0
 	}
+	redirect, err := redirectURI(*publicURL, cfg.listen)
+	if err != nil {
+		// A public URL the hub can't use is a bad flag value (ADR-0034 §3).
+		log.Error("koopla-hub can't start with this --public-url", "error", err)
+		return 2
+	}
+	cfg.redirectURI = redirect
 	if *mcpConfig != "" {
 		servers, err := mcp.ReadConfig(*mcpConfig)
 		if err != nil {
@@ -275,6 +290,19 @@ func serveHome(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg conf
 	return 0
 }
 
+// redirectURI is the redirect URI of publicURL, or of the default public
+// URL for a hub listening on listen when publicURL is empty (ADR-0034 §3).
+func redirectURI(publicURL, listen string) (domain.RedirectURI, error) {
+	if publicURL == "" {
+		def, err := domain.DefaultPublicURL(listen)
+		if err != nil {
+			return domain.RedirectURI{}, err
+		}
+		publicURL = def
+	}
+	return domain.ParsePublicURL(publicURL)
+}
+
 // defaultName is $KOOPLA_HUB_NAME when it isn't empty, then the machine's
 // host name, or koopla-hub if neither is set.
 func defaultName(getenv func(string) string, hostname func() (string, error)) string {
@@ -296,12 +324,14 @@ func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 // "http" apps (ADR-0009 §4) and MCP for "mcp" apps, the MCP adapter that
 // also lists MCP servers' tools, and the audit webhook's sender. serve adds
 // the WebSocket caller for "websocket" apps, which dial in. The
-// JSON-RPC caller and the webhook sign with the hub's call key.
+// JSON-RPC caller and the webhook sign with the hub's call key. MCP
+// servers' authorization servers are reached through it too (ADR-0034 §2).
 type outbound struct {
 	egress  *egress.Client
 	callers map[domain.TransportKind]core.Caller
 	mcp     *mcp.Adapter
 	audit   core.AuditSender
+	oauth   *oauth.Servers
 }
 
 // newOutbound builds what the hub reaches out with. The MCP adapter runs
@@ -321,6 +351,7 @@ func newOutbound(cfg config, key domain.CallKey, log *slog.Logger, onChange func
 		},
 		mcp:   adapter,
 		audit: webhook.New(webhook.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
+		oauth: oauth.New(oauth.Options{Version: version, Egress: out}),
 	}, nil
 }
 
@@ -418,7 +449,16 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 	defer func() { err = errors.Join(err, sockets.Close()) }()
 	reach.callers[domain.TransportWebSocket] = sockets
 
-	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log, cfg.sealingKey)
+	// A server that refuses an OAuth access token with 401 triggers a
+	// refresh of its grant (ADR-0034 §9). The refresher needs access, which
+	// is built below; a 401 before then waits for its scheduled refresh.
+	var refreshing atomic.Pointer[core.Refresher]
+	unauthorized := func(token domain.TokenID) {
+		if r := refreshing.Load(); r != nil {
+			r.Trigger(token)
+		}
+	}
+	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log, cfg.sealingKey, core.Hooks{Unauthorized: unauthorized})
 
 	// With --home, the hub may link to a team hub (ADR-0035 §8). Its
 	// sessions there stay open while the dispatcher drains, so the calls
@@ -466,8 +506,13 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 
 	// Publishing, pairing and changing rules can pause or release
 	// deliveries (ADR-0022): the dispatcher wakes for released ones, and
-	// the activity sends the rows of every moved event.
-	hooks := core.Hooks{Wake: dispatcher.Notify, Changed: activity.Changed}
+	// the activity sends the rows of every moved event. A revoked, replaced
+	// or superseded OAuth grant is revoked at its authorization server after
+	// the commit (ADR-0034 §10).
+	hooks := core.Hooks{
+		Wake: dispatcher.Notify, Changed: activity.Changed,
+		Unauthorized: unauthorized, Revoke: core.NewRevoker(reach.oauth, log).Revoke,
+	}
 	access := core.NewAccess(store, feed, now, rand.Reader, hooks, cfg.sealingKey)
 	// MCP pairs with access, so both pairing forms count failed attempts
 	// together. Its watch syncs MCP apps beside the dispatcher; it reads the
@@ -483,6 +528,20 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		watching.Wait()
 	}()
 
+	// The refresher keeps OAuth grants fresh beside the watch, which lists a
+	// grant's tools again once a refresh after a 401 worked, so its held
+	// calls go out (ADR-0034 §9). It reads the store, so it stops before
+	// the store closes.
+	refresher := core.NewRefresher(access, reach.oauth, log, mcpWatch.Trigger)
+	refreshing.Store(refresher)
+	refreshCtx, stopRefresher := context.WithCancel(ctx)
+	var refreshingGrants sync.WaitGroup
+	refreshingGrants.Go(func() { refresher.Run(refreshCtx) })
+	defer func() {
+		stopRefresher()
+		refreshingGrants.Wait()
+	}()
+
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, now, rand.Reader, hooks),
@@ -496,6 +555,7 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		Audit:     core.NewAudit(store, feed, now, rand.Reader),
 		Replays:   core.NewReplays(store, now, rand.Reader, feed, dispatcher.Notify, activity.Changed),
 		MCP:       mcpApps,
+		Consents:  core.NewConsents(mcpApps, reach.oauth, cfg.redirectURI, cfg.name),
 		Sessions:  sessions,
 		Sockets:   sockets,
 		Upstream:  upstream,
@@ -528,7 +588,8 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 	srv.RegisterOnShutdown(feed.Close)
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
-	log.Info("koopla-hub listening", "version", version, "addr", ln.Addr().String(), "db", cfg.dbPath, "name", cfg.name)
+	log.Info("koopla-hub listening", "version", version, "addr", ln.Addr().String(), "db", cfg.dbPath, "name", cfg.name,
+		"redirectUri", cfg.redirectURI.String())
 
 	select {
 	case err := <-served:

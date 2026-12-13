@@ -1,0 +1,11 @@
+502 Bad Gateway
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/oauth-unavailable",
+  "title": "The hub can't sign in to the MCP server",
+  "status": 502,
+  "detail": "The MCP server publishes no OAuth metadata the hub could find. Nothing was stored.",
+  "code": "oauth_unavailable",
+  "reason": "no_metadata"
+}

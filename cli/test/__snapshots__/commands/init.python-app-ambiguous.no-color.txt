@@ -1,0 +1,14 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+--- stderr
+
+error This app has 2 FastAPI objects, and init imports one
+      why: Choose the one your server runs.
+      - shop.admin:admin   shop/admin.py:5
+      - shop.main:api      shop/main.py:6
+      try: choose one: npx koopla init --target shop.admin:admin
+      code: E-PYTHON-APP  docs: https://koopla.dev/docs/errors/python-app
+
+[exit 1]

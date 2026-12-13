@@ -34,6 +34,9 @@ type Access struct {
 	hooks Hooks
 	// key seals and opens server credentials (ADR-0030 §3).
 	key domain.SealingKey
+	// consents are the pending and recent OAuth sign-ins, which Consents
+	// starts and finishes, and a revoke drops (ADR-0034 §5, §10).
+	consents *consentTable
 }
 
 // NewAccess returns an Access on store. Its use cases publish what they
@@ -49,6 +52,7 @@ func NewAccess(store Store, feed *Feed, now func() time.Time, random io.Reader, 
 	return &Access{
 		store: store, feed: feed, now: now, random: random, attempts: newAttempts(),
 		holds: publishHolds{contracts: newContracts(), ruleSets: &ruleSets{}}, hooks: hooks, key: key,
+		consents: newConsentTable(),
 	}
 }
 
@@ -584,7 +588,12 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 // (ADR-0007 §4), or with a *domain.WrongCodeKindError, which matches the
 // first and spends one too (ADR-0035 §4).
 func activeCode(ctx context.Context, tx ReadTx, normalized string, now time.Time, link bool) (domain.PairingCode, error) {
-	c, err := tx.PairingCodeByHash(ctx, domain.HashSecret(normalized))
+	return activeCodeByHash(ctx, tx, domain.HashSecret(normalized), now, link)
+}
+
+// activeCodeByHash is activeCode for the code whose hash is hash.
+func activeCodeByHash(ctx context.Context, tx ReadTx, hash string, now time.Time, link bool) (domain.PairingCode, error) {
+	c, err := tx.PairingCodeByHash(ctx, hash)
 	var notFound *domain.PairingCodeNotFoundError
 	switch {
 	case errors.As(err, &notFound):
@@ -606,11 +615,13 @@ func activeCode(ctx context.Context, tx ReadTx, normalized string, now time.Time
 
 // spendsAttempt reports whether a pairing or a link that failed with err
 // spends one of the hub's attempts: only a code that is unknown, used,
-// expired or of the other kind does (ADR-0007 §4, ADR-0035 §4).
+// expired or of the other kind does (ADR-0007 §4, ADR-0035 §4), and a wait
+// for a sign-in another code started (ADR-0034 §6).
 func spendsAttempt(err error) bool {
 	return errors.Is(err, domain.ErrPairingCodeInvalid) ||
 		errors.Is(err, domain.ErrPairingCodeExpired) ||
-		errors.Is(err, domain.ErrPairingCodeUsed)
+		errors.Is(err, domain.ErrPairingCodeUsed) ||
+		errors.Is(err, errConsentOfAnotherCode)
 }
 
 // Tokens returns the active app and CI tokens, ordered by app id and newest
@@ -658,6 +669,10 @@ func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]ListedToke
 // in the audit log (ADR-0030 §5). Revoking it again changes and records
 // nothing. It fails with a *domain.TokenNotFoundError for an id that is not
 // an app or CI token's.
+//
+// After the commit it drops the token's pending OAuth sign-ins, and asks
+// the authorization server of an OAuth grant it deleted to revoke the
+// grant's tokens, best effort, through Hooks.Revoke (ADR-0034 §10).
 func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error {
 	if err := who.RequireOperator(); err != nil {
 		return err
@@ -667,8 +682,12 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 	if err != nil {
 		return err
 	}
-	revoked := false
+	var (
+		revoked bool
+		removed *domain.SealedCredential
+	)
 	err = a.store.Update(ctx, func(tx Tx) error {
+		revoked, removed = false, nil
 		t, err := tx.Token(ctx, id)
 		if err != nil {
 			return err
@@ -677,11 +696,11 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 			return &domain.TokenNotFoundError{ID: id}
 		}
 		if !t.RevokedAt.IsZero() {
-			revoked = false
 			return nil
 		}
 		revoked = true
-		return revokeWithCredential(ctx, tx, t, who, auditID, now)
+		removed, err = revokeWithCredential(ctx, tx, t, who, auditID, now)
+		return err
 	})
 	if err != nil {
 		return err
@@ -689,6 +708,7 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 	if revoked {
 		a.feed.Publish(TopicTokens)
 		a.feed.Publish(TopicAudit)
+		a.dropped(ctx, []domain.TokenID{id}, removed)
 	}
 	return nil
 }

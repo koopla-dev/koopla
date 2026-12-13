@@ -1,0 +1,29 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-MCP-AUTHORIZATION",
+    "message": "The MCP server at https://mailer.acme.internal/mcp needs a sign-in",
+    "why": "The server answered 401 Unauthorized. It signs in at auth.acme.internal. The code isn't spent.",
+    "try": [
+      {
+        "label": "sign in with a browser",
+        "command": "koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --oauth"
+      },
+      {
+        "label": "or pipe a bearer token in",
+        "command": "printf %s \"$MCP_TOKEN\" | koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/mcp-authorization",
+    "reason": "authorization",
+    "url": "https://mailer.acme.internal/mcp",
+    "authorizationServer": "https://auth.acme.internal"
+  },
+  "warnings": [],
+  "next": []
+}
+
+--- stderr
+(nothing)
+
+[exit 1]

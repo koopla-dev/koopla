@@ -1,0 +1,171 @@
+{
+  "actions": [
+    {
+      "file": "app/main.py",
+      "finder": "fastapi-routes",
+      "idempotent": true,
+      "input": {
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
+      "line": 32,
+      "method": "GET",
+      "output": {},
+      "path": "/orders/{order_id}"
+    },
+    {
+      "description": "Place an order.",
+      "file": "app/main.py",
+      "finder": "fastapi-routes",
+      "input": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/schemas/OrderLine"
+            },
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "type": "object"
+      },
+      "line": 37,
+      "method": "POST",
+      "output": {
+        "$ref": "#/schemas/Order"
+      },
+      "path": "/orders"
+    },
+    {
+      "file": "app/main.py",
+      "finder": "fastapi-routes",
+      "idempotent": true,
+      "input": {
+        "properties": {
+          "limit": {
+            "default": 20,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "line": 45,
+      "method": "GET",
+      "output": {
+        "items": {
+          "$ref": "#/schemas/Order"
+        },
+        "type": "array"
+      },
+      "path": "/orders"
+    },
+    {
+      "file": "app/main.py",
+      "finder": "fastapi-routes",
+      "input": {
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
+      "line": 50,
+      "method": "DELETE",
+      "output": {
+        "type": "null"
+      },
+      "path": "/orders/{order_id}"
+    }
+  ],
+  "events": [],
+  "files": 2,
+  "framework": "fastapi",
+  "gaps": [
+    {
+      "at": "",
+      "file": "app/main.py",
+      "in": {
+        "index": 0,
+        "kind": "action",
+        "place": "output"
+      },
+      "line": 32,
+      "path": "",
+      "reason": "any",
+      "type": "Any"
+    }
+  ],
+  "koopla": true,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "scanned",
+  "schemas": {
+    "Order": {
+      "description": "An order, as the shop keeps it.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/schemas/OrderLine"
+          },
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "paid"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "lines"
+      ],
+      "type": "object"
+    },
+    "OrderLine": {
+      "properties": {
+        "quantity": {
+          "type": "integer"
+        },
+        "sku": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sku",
+        "quantity"
+      ],
+      "type": "object"
+    }
+  },
+  "target": "app.main:app"
+}

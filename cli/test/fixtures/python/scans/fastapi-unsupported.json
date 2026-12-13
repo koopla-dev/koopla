@@ -1,0 +1,63 @@
+{
+  "actions": [
+    {
+      "file": "app/main.py",
+      "finder": "fastapi-routes",
+      "idempotent": true,
+      "input": {
+        "properties": {
+          "job_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "type": "object"
+      },
+      "line": 16,
+      "method": "GET",
+      "output": {
+        "$ref": "#/schemas/Job"
+      },
+      "path": "/jobs/{job_id}"
+    }
+  ],
+  "events": [],
+  "files": 2,
+  "framework": "fastapi",
+  "gaps": [
+    {
+      "at": "/properties/run",
+      "file": "app/main.py",
+      "in": {
+        "kind": "schema",
+        "name": "Job"
+      },
+      "line": 13,
+      "path": ".run",
+      "reason": "unsupported",
+      "type": "Callable"
+    }
+  ],
+  "koopla": true,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "scanned",
+  "schemas": {
+    "Job": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "run": {}
+      },
+      "required": [
+        "id",
+        "run"
+      ],
+      "type": "object"
+    }
+  },
+  "target": "app.main:app"
+}

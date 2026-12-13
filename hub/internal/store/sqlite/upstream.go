@@ -12,7 +12,7 @@ import (
 
 // The local hub's link to a team hub: its one upstream, the revoked link it
 // remembers, the apps it shares and the outbox of their events
-// (ADR-0035 §11, migrations/0018_links.sql).
+// (ADR-0035 §11, migrations/0019_links.sql).
 
 func (r readTx) Upstream(ctx context.Context) (domain.UpstreamLink, bool, error) {
 	var (

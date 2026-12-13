@@ -680,7 +680,7 @@ func TestCallErrNotSent(t *testing.T) {
 
 	failing := &faultyStore{Store: h.store}
 	failing.failView.Store(true)
-	calls := core.NewCalls(failing, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger(), testSealingKey)
+	calls := core.NewCalls(failing, core.NewFeed(), map[domain.TransportKind]core.Caller{domain.TransportHTTP: h.caller}, h.clock.Now, &counterRandom{}, h.logger(), testSealingKey, core.Hooks{})
 	if _, err := calls.Call(t.Context(), h.operator, createInvoice(domain.CallMeta{})); !errors.Is(err, errStoreDown) || !errors.Is(err, domain.ErrNotSent) {
 		t.Errorf("a store that fails before sending: %v, want its error and ErrNotSent", err)
 	}
@@ -834,7 +834,7 @@ func newCallsHubFor(t *testing.T, kinds ...domain.TransportKind) *callsHub {
 	for _, kind := range kinds {
 		callers[kind] = h.caller
 	}
-	h.calls = core.NewCalls(store, core.NewFeed(), callers, h.clock.Now, &counterRandom{}, logger, testSealingKey)
+	h.calls = core.NewCalls(store, core.NewFeed(), callers, h.clock.Now, &counterRandom{}, logger, testSealingKey, core.Hooks{})
 
 	if h.secret, _, err = h.access.EnsureOperator(t.Context()); err != nil {
 		t.Fatal(err)

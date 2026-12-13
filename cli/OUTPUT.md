@@ -83,6 +83,8 @@ The mode is chosen **per stream**: stdout carries results, stderr carries progre
 
 Precedence: `--json` > `--no-color` > `NO_COLOR` > `FORCE_COLOR` > TTY detection.
 
+**One exception to "nothing on stderr":** an address a person must open in a browser, such as `pair --mcp --oauth`'s sign-in page (`ui.browse`), goes to stderr alone on one line in `--json`, so a script can read it (`design/specs/cli-pair.md` §9.8.5). Nothing else does, and the JSON object never holds it. In the other modes it prints on stderr at indent 2 under its lead line, the address whole on a line of its own; an interactive run opens it with the system's opener first (`kit/browser.ts`: `open`, `xdg-open` or `rundll32 url.dll,FileProtocolHandler`, an argument array and no shell, http and https only), and a failed opener isn't an error.
+
 The style guide's sample in all three modes (this is the snapshot fixture):
 
 ```
@@ -246,9 +248,10 @@ Every other runtime failure (a file can't be written, the hub refused the token)
 - Frames `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏` at 90 ms each (the artboard's tick), glyph green, then the label in default fg with no `...` (`⠹ Looking for a hub`). One line, on **stderr**, cursor hidden while it spins.
 - When the step ends, the spinner line is cleared and replaced by its result line: `✓ …` on stdout, or the error block on stderr. A spinner never leaves a trace in scrollback or logs.
 - Show the spinner only after 100 ms, so fast steps don't flash.
-- No spinner when stderr isn't a TTY, with `--json`, with `TERM=dumb`, or with forced colour on a non-TTY. The step's result line still prints, so logs show every step without frames.
+- No spinner when stderr isn't a TTY, with `--json`, with `TERM=dumb`, or with forced colour on a non-TTY. The step's result line still prints, so logs show every step without frames. A long wait can give the step a `still` aside, printed once in bright black on stderr where no spinner shows (`Waiting for the sign-in at auth.acme.internal, for up to 10 minutes`), and never as a countdown.
+- A label may end with a bright black detail after two spaces: `⠋ Waiting for you to sign in at auth.acme.internal  Ctrl-C stops waiting`.
 - Retries are progress lines on stderr: `↻ Can't reach the hub, trying again in 2s (2 of 5)`. In plain: `retry Can't reach the hub, trying again in 2s (2 of 5)`.
-- On exit or a signal (SIGINT, SIGTERM) the kit always clears the transient line and shows the cursor again. Ctrl-C prints nothing more and exits 130.
+- On exit or a signal (SIGINT, SIGTERM) the kit always clears the transient line and shows the cursor again. Ctrl-C prints nothing more and exits 130. The one exception is a wait whose work goes on without the CLI, as `pair --mcp`'s sign-in does at the hub: it prints one bright black aside on stderr saying so (`Stopped waiting. A sign-in finished in the next 10 minutes still pairs mailer.`), then exits 130.
 - No information appears only in the animation. Screen-reader users can set `NO_COLOR=1` to get plain words with no glyph names read aloud; the docs should say so.
 
 ## 7. Prompts

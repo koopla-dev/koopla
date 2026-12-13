@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-ENV",
+    "message": "No Python 3.11 or later for this app",
+    "why": "init imports the app in its own Python, and found none: no active virtual environment, no .venv or venv, and no python3 on PATH.",
+    "try": [
+      {
+        "label": "make one",
+        "command": "uv sync --python 3.11"
+      },
+      {
+        "label": "then run init again",
+        "command": "koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-env",
+    "reason": "no_python",
+    "python": null,
+    "environment": null
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

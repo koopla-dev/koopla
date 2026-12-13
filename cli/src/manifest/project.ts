@@ -1,9 +1,15 @@
-// package.json, the lockfile and tsconfig → Project (ADR-0014 §2). Read
-// without TypeScript, so the "Detected" line prints before the compiler loads.
+// package.json, the lockfile and tsconfig → Project (ADR-0014 §2), or a
+// Python project's files → PythonProject (ADR-0033 §12). Read without
+// TypeScript or Python, so the "Detected" line prints before either runs.
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import manifestSchema from "@koopla/spec/manifest.schema.json" with { type: "json" };
+import {
+  isPythonFolder,
+  readPythonProject,
+  type PythonProject,
+} from "./python-project.js";
 
 export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 export type Language = "TypeScript" | "JavaScript";
@@ -42,7 +48,11 @@ export interface Project {
 
 export type ProjectRead =
   | { readonly kind: "found"; readonly project: Project }
-  /** above: the nearest folder above with a package.json, relative to cwd. */
+  | { readonly kind: "python"; readonly project: PythonProject }
+  /**
+   * above: the nearest folder above with a package.json or a Python marker,
+   * relative to cwd.
+   */
   | { readonly kind: "no-package-json"; readonly above: string | undefined };
 
 const LOCKFILES: readonly (readonly [string, PackageManager])[] = [
@@ -53,17 +63,37 @@ const LOCKFILES: readonly (readonly [string, PackageManager])[] = [
   ["package-lock.json", "npm"],
 ];
 
+/**
+ * The app in cwd. A folder with package.json and Python markers is a
+ * JavaScript app when a JavaScript framework applies, and a Python app when
+ * only a Python framework does (ADR-0033 §12).
+ */
 export async function readProject(cwd: string): Promise<ProjectRead> {
-  const file = join(cwd, "package.json");
-  if (!existsSync(file)) {
-    const above = findUp(dirname(cwd), (dir) =>
-      existsSync(join(dir, "package.json")),
+  const javascript = existsSync(join(cwd, "package.json"));
+  const python = isPythonFolder(cwd);
+  if (!javascript && !python) {
+    const above = findUp(
+      dirname(cwd),
+      (dir) => existsSync(join(dir, "package.json")) || isPythonFolder(dir),
     );
     return {
       kind: "no-package-json",
       above: above === undefined ? undefined : relativeDir(cwd, above),
     };
   }
+  if (!javascript)
+    return { kind: "python", project: await readPythonProject(cwd) };
+  const found = await readJavaScriptProject(cwd);
+  if (!python || found.frameworks.length > 0)
+    return { kind: "found", project: found };
+  const pythonProject = await readPythonProject(cwd);
+  return pythonProject.frameworks.length > 0
+    ? { kind: "python", project: pythonProject }
+    : { kind: "found", project: found };
+}
+
+async function readJavaScriptProject(cwd: string): Promise<Project> {
+  const file = join(cwd, "package.json");
   const raw = parseObject(await readFile(file, "utf8"));
   const dependencies = new Set([
     ...Object.keys(record(raw["dependencies"])),
@@ -100,17 +130,14 @@ export async function readProject(cwd: string): Promise<ProjectRead> {
   }
   const tsconfig = join(cwd, "tsconfig.json");
   return {
-    kind: "found",
-    project: {
-      root: cwd,
-      packageJson,
-      dependencies,
-      packageManager: packageManagerOf(cwd, packageJson),
-      language: existsSync(tsconfig) ? "TypeScript" : "JavaScript",
-      tsconfig: existsSync(tsconfig) ? tsconfig : undefined,
-      frameworks,
-      appDir: appDir?.split(sep).join("/"),
-    },
+    root: cwd,
+    packageJson,
+    dependencies,
+    packageManager: packageManagerOf(cwd, packageJson),
+    language: existsSync(tsconfig) ? "TypeScript" : "JavaScript",
+    tsconfig: existsSync(tsconfig) ? tsconfig : undefined,
+    frameworks,
+    appDir: appDir?.split(sep).join("/"),
   };
 }
 
@@ -134,13 +161,20 @@ export function isAppId(value: string): boolean {
  * The app id from package.json's name: the name without its scope when it
  * fits the spec, and otherwise the name made to fit, offered as a default.
  */
-export function appIdOf(project: Project):
+export function appIdOf(project: Project): AppIdOf {
+  return appIdFrom(project.packageJson.name);
+}
+
+export type AppIdOf =
   | { readonly fits: true; readonly id: string }
   | {
       readonly fits: false;
       readonly suggestion: string | undefined;
-    } {
-  const name = (project.packageJson.name ?? "").replace(/^@[^/]+\//u, "");
+    };
+
+/** The app id from a project's name: package.json's, or pyproject.toml's. */
+export function appIdFrom(projectName: string | undefined): AppIdOf {
+  const name = (projectName ?? "").replace(/^@[^/]+\//u, "");
   if (isAppId(name)) return { fits: true, id: name };
   const made = name
     .toLowerCase()
@@ -153,7 +187,11 @@ export function appIdOf(project: Project):
 
 /** package.json's version when it is semver, and 0.1.0 otherwise. */
 export function versionOfApp(project: Project): string {
-  const version = project.packageJson.version;
+  return versionFrom(project.packageJson.version);
+}
+
+/** A project's version when it is semver, and 0.1.0 otherwise. */
+export function versionFrom(version: string | undefined): string {
   return version !== undefined && versionPattern.test(version)
     ? version
     : "0.1.0";

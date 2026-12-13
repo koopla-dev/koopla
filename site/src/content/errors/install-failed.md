@@ -4,7 +4,7 @@ title: Couldn't add the SDK
 
 ## Why it happens
 
-At the end of a run, `koopla init` adds `@koopla/sdk` with the app's package manager: `pnpm add`, `yarn add`, `bun add` or `npm install`. That command exited with an error.
+At the end of a run, `koopla init` adds the SDK with the app's package manager: `@koopla/sdk` with `pnpm add`, `yarn add`, `bun add` or `npm install`, and in a Python app `koopla` with `uv add`, `poetry add` or `pdm add`. That command exited with an error. Init never runs pip, which can't record a dependency: with pip, the Next block gives the command instead.
 
 By then `koopla.json` and `AGENTS.md` are already written, and the error says so. Only the SDK is missing. Under the error, init prints the last lines the package manager printed. In `--json` output, `command`, `exit_code` and the whole `output` are in `error`.
 
@@ -26,4 +26,4 @@ To have init write the files and leave the install to you, for example in a lock
 $ npx koopla init --no-install
 ```
 
-Init skips this step on its own when `@koopla/sdk` is already a dependency.
+Init skips this step on its own when the SDK is already a dependency.

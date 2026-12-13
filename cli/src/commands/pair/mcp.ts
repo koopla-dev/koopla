@@ -1,7 +1,8 @@
 // koopla pair --mcp <url>: pairs an MCP server reached over streamable HTTP
 // (ADR-0025 §7, spec cli-pair §9). The hub lists its tools and publishes
 // them as the app's actions, so this sends only an app id and the address,
-// and the server's bearer token when it needs one (ADR-0030 §8). It reads
+// and the server's bearer token when it needs one (ADR-0030 §8), or has
+// the hub sign in to it in a browser (ADR-0034 §12, sign-in.ts). It reads
 // no koopla.json and writes no file: no secret comes back.
 import { localDaemon } from "../../daemon/index.js";
 import {
@@ -13,6 +14,7 @@ import {
   type McpFacts,
   type McpPairing,
 } from "../../hub/index.js";
+import type { ServerCredential } from "@koopla/spec/types";
 import { t, type Text, type Ui } from "../../kit/index.js";
 import { isAppId } from "../../manifest/index.js";
 import { readEnvFile } from "../../env-file.js";
@@ -38,6 +40,7 @@ import { normaliseCode, plainHttpWarning } from "./copy.js";
 import {
   badApp,
   BearerStdinError,
+  oauthWithBearer,
   RulesIncompatibleError,
   type PipedFacts,
   ServerAddressError,
@@ -61,6 +64,12 @@ import {
 } from "./mcp-copy.js";
 import { mcpResult, pairedResult, type PairResult } from "./result.js";
 import { parseServer, suggestedApp } from "./server.js";
+import { signIn } from "./sign-in.js";
+import {
+  oauthCredentialRow,
+  SIGN_IN_PROMPT,
+  signInAside,
+} from "./sign-in-copy.js";
 
 export async function mcpSession(
   ctx: Context<Flags>,
@@ -74,6 +83,8 @@ export async function mcpSession(
   const server = parsed.url;
   if (given.app !== undefined && !isAppId(given.app)) throw badApp(given.app);
   checkHubAndCode(given);
+  if (given.oauth === true && given["bearer-stdin"] === true)
+    throw oauthWithBearer();
   const piped =
     given["bearer-stdin"] === true
       ? await readBearer(ctx, {
@@ -111,21 +122,28 @@ export async function mcpSession(
   });
 
   // 3. The exchange: the hub lists the tools, and the code is spent. A
-  // server that wants a token spends nothing, so pair asks for one and
-  // sends the same code again.
+  // server that wants authorization spends nothing, so pair asks how the
+  // hub should sign in, or for a token, and sends the same code again.
+  // --oauth signs in from the start.
   const facts: McpFacts = { server, app, code };
   const exchange = exchangeWith(ui, client, facts);
-  const pairing = await exchange("Checking the code", piped).catch(
-    async (error: unknown) => {
-      if (!(error instanceof ServerAuthorizationError)) throw error;
-      if (piped !== undefined)
-        throw new McpAuthorizationError(facts, error, "stdin");
-      const unaskable = ui.unaskable();
-      if (unaskable !== undefined)
-        throw new McpAuthorizationError(facts, error, unaskable);
-      return askBearer(ctx, client.hub, facts, exchange);
-    },
-  );
+  const pairing =
+    given.oauth === true
+      ? await signIn(
+          ctx,
+          client,
+          facts,
+          ui.interactive() ? "flag-in-terminal" : "flag",
+          "Checking the code",
+        )
+      : await exchange("Checking the code", piped).catch(
+          async (error: unknown) => {
+            if (!(error instanceof ServerAuthorizationError)) throw error;
+            if (piped !== undefined)
+              throw new McpAuthorizationError(facts, error, "stdin");
+            return authorize(ctx, client, facts, exchange, error);
+          },
+        );
   const { manifest, mcp: sync, rules } = pairing;
   printCode(ui, made);
   const published = publishedLine(app, manifest, sync);
@@ -142,13 +160,16 @@ export async function mcpSession(
   ui.blank();
 
   // 4. The paired block: no token line, since nothing holds the secret,
-  // and a credential row when the hub stored the server's token.
+  // and a credential row when the hub stored a token or grant for the
+  // server.
   const hub = client.hub;
   const dashboard = dashboardOf(hub, app);
   const credential = pairing.token.serverCredential;
   printPaired(ui, app, pairing.hub.name, [
     ["server", t.link(server)],
-    ...(credential === null ? [] : [["credential", CREDENTIAL_ROW] as const]),
+    ...(credential === null
+      ? []
+      : [["credential", credentialRow(credential)] as const]),
     ["scopes", { list: pairing.token.scopes }],
     ["dashboard", t.link(dashboard)],
   ]);
@@ -232,21 +253,58 @@ function warnPlainHttp(ctx: Context<Flags>, hub: string): void {
     ctx.ui.warn(plainHttpWarning(hub, "bearer token"));
 }
 
+/** The paired block's credential row: what the hub keeps, never its value. */
+function credentialRow(credential: ServerCredential): Text {
+  return credential.kind === "oauth"
+    ? oauthCredentialRow(credential.issuer)
+    : CREDENTIAL_ROW;
+}
+
+/**
+ * The server wants authorization and nothing was piped (§9.7, §9.8.1).
+ * When it names an authorization server and a person is at the terminal,
+ * pair asks how the hub should sign in: a browser by default, or a bearer
+ * token. Otherwise it asks for a token, or says how to give one when it
+ * can't ask.
+ */
+async function authorize(
+  ctx: Context<Flags>,
+  client: HubClient,
+  facts: McpFacts,
+  exchange: Exchange,
+  answer: ServerAuthorizationError,
+): Promise<McpPairing> {
+  const { ui } = ctx;
+  const issuer = answer.authorizationServer;
+  if (issuer !== undefined && ui.interactive()) {
+    ui.aside(signInAside(facts.server, issuer));
+    if (await ui.confirm(SIGN_IN_PROMPT))
+      return signIn(ctx, client, facts, "choice", "Starting the sign-in");
+    return askBearer(ctx, client.hub, facts, exchange, false);
+  }
+  const unaskable = ui.unaskable();
+  if (unaskable !== undefined)
+    throw new McpAuthorizationError(facts, answer, unaskable);
+  return askBearer(ctx, client.hub, facts, exchange, true);
+}
+
 /**
  * The server wants a token and the run can ask (§9.7.1, §9.7.2): the
- * aside, W-PLAIN-HTTP once, then the secret prompt, sent with the same code
- * under "Checking the token". A refused or invalid token is asked for again
- * in place, with no limit: each try costs a tools/list and no attempt on
- * the code. Any other answer ends the run as it would without a token.
+ * aside, unless the choice before said why, W-PLAIN-HTTP once, then the
+ * secret prompt, sent with the same code under "Checking the token". A
+ * refused or invalid token is asked for again in place, with no limit:
+ * each try costs a tools/list and no attempt on the code. Any other answer
+ * ends the run as it would without a token.
  */
 async function askBearer(
   ctx: Context<Flags>,
   hub: string,
   facts: McpFacts,
   exchange: Exchange,
+  aside: boolean,
 ): Promise<McpPairing> {
   const { ui } = ctx;
-  ui.aside(bearerAside(facts.server));
+  if (aside) ui.aside(bearerAside(facts.server));
   warnPlainHttp(ctx, hub);
   let refused: Text | undefined;
   for (;;) {

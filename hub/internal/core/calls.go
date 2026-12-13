@@ -59,15 +59,20 @@ type Calls struct {
 	contracts *contracts
 	// key opens the server credentials the hub presents (ADR-0030 §6).
 	key domain.SealingKey
+	// hooks reports an OAuth grant's access token a server refused
+	// (ADR-0034 §9).
+	hooks Hooks
 }
 
 // NewCalls returns Calls on store, sending through one caller per transport
 // kind. feed gets TopicTokens when a call is a paired MCP app's token's use.
 // now and random are as for NewAccess. log gets one line for each attempt
-// that isn't ok, never with a body. key opens the bearer tokens the hub
-// presents to paired MCP servers.
+// that isn't ok, never with a body. key opens the bearer tokens and OAuth
+// grants the hub presents to paired MCP servers. Of hooks, Calls uses
+// Unauthorized: a paired MCP server that answers 401 to the access token of
+// an OAuth grant gets it refreshed (ADR-0034 §9).
 func NewCalls(store Store, feed *Feed, callers map[domain.TransportKind]Caller, now func() time.Time, random io.Reader,
-	log *slog.Logger, key domain.SealingKey,
+	log *slog.Logger, key domain.SealingKey, hooks Hooks,
 ) *Calls {
 	return &Calls{
 		store:     store,
@@ -78,6 +83,7 @@ func NewCalls(store Store, feed *Feed, callers map[domain.TransportKind]Caller, 
 		log:       log,
 		contracts: newContracts(),
 		key:       key,
+		hooks:     hooks,
 	}
 }
 
@@ -270,7 +276,13 @@ func (c *Calls) attempt(ctx context.Context, t target, req domain.CallRequest, r
 	answer, err := caller.Send(callCtx, endpoint(c.key, t.manifest.Transport, t.credential), req)
 	rec.Duration = max(0, c.now().Sub(sent)).Truncate(time.Millisecond)
 	if err != nil {
-		return failed(callCtx, err, rec)
+		if err := failed(callCtx, err, rec); err != nil {
+			return err
+		}
+		if token := oauthToken(t.credential); token != "" && rec.Unauthorized() {
+			c.hooks.unauthorized(token)
+		}
+		return nil
 	}
 
 	rec.HTTPStatus, rec.Response = answer.HTTPStatus, answer.Body

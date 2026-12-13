@@ -1,0 +1,29 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}FastAPI 0.115{/}  {d}Python · uv{/}
+{g}✓{/} Imported {w}shop.main:api{/}  {d}Python 3.14 · .venv{/}
+{g}✓{/} Found {w}1{/} route  {d}in <0.1s{/}
+
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} get_product    {d}GET /products/{sku}{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 1 of 1 selected {g}✓{/}
+
+{w}Events{/}{d} · none declared with app.event{/}
+
+{g}✓{/} Built {w}1{/} schema
+
+{g}✓{/} wrote {w}koopla.json{/}       {d}1 action · 0 events · 1 schema{/}
+{g}✓{/} wrote {w}AGENTS.md{/}         {d}tells your coding tool to keep the manifest current{/}
+{g}✓{/} added {w}koopla{/}            {d}uv add · <0.1s{/}
+
+  Your code doesn't serve these yet. {b}AGENTS.md{/} tells your coding tool how.
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Run a hub         {g}docker run -p 127.0.0.1:7400:7400 koopla/hub{/}
+{g}┃{/} {d}2{/}  Pair this app     {g}npx koopla pair{/}
+
+{d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}
+
+[exit 0]

@@ -1,0 +1,12 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/consent-failed",
+  "title": "The sign-in failed",
+  "status": 409,
+  "detail": "The authorization server refused the sign-in (invalid_scope). The code was not spent: start a new sign-in.",
+  "code": "consent_failed",
+  "reason": "refused",
+  "error": "invalid_scope"
+}

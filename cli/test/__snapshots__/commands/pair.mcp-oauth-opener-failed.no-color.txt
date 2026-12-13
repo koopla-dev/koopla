@@ -1,0 +1,26 @@
+--- stdout
+  Pair an MCP server with a hub
+
+  mailer.acme.internal needs a sign-in at auth.acme.internal, or a bearer token. The code isn't spent.
+ok    Signed in at auth.acme.internal
+ok    Code accepted, single use, now spent
+ok    Published mailer@1.0.0  2 actions from 2 tools
+ok    No rules use mailer yet
+
+ok    mailer is paired with hub.local
+      server       https://mailer.acme.internal/mcp
+      credential   OAuth, auth.acme.internal, sealed by the hub
+      scopes       actions:serve
+      dashboard    http://localhost:7400/apps/mailer
+
+The hub checks mailer's tools every 30 seconds and publishes each change.
+--- stderr
+ask   Hub address (found one running on localhost:7400) http://localhost:7400
+ask   App id (from mailer.acme.internal) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+ask   Sign in with a browser? (Y/n) yes
+  Open this address in a browser to sign in:
+  https://auth.acme.internal/authorize?client_id=c_19f2&state=st-sentinel-5e1b
+  Waiting for the sign-in at auth.acme.internal, for up to 10 minutes
+
+[exit 0]

@@ -27,6 +27,10 @@ export const flags = {
     type: "boolean",
     help: "Read the MCP server's bearer token from stdin, with --mcp",
   },
+  oauth: {
+    type: "boolean",
+    help: "Sign the hub in to the MCP server in a browser, with --mcp",
+  },
 } as const;
 
 export type Flags = typeof flags;

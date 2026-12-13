@@ -13,8 +13,9 @@ if (root === null) {
 }
 
 const queryClient = newQueryClient();
+// The shell opens the stream when it renders (useStartLive): the public
+// /oauth/result page renders outside it and reaches nothing.
 const connection = connectToHub(queryClient);
-connection.start();
 const router = newRouter();
 
 createRoot(root).render(

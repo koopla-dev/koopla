@@ -101,7 +101,7 @@ export function CredentialPanel({
       const failure = saveFailure(err, {
         app: token.app,
         host,
-        replace: stored !== null,
+        stored: stored?.kind,
       });
       if (failure.kind === "signedOut") return;
       if (failure.kind === "gone") {
@@ -234,9 +234,12 @@ export function CredentialPanel({
                 The hub sends it to {at} with every request, and keeps it
                 sealed: nobody can read it back, here or through the API.
                 {stored !== null &&
-                  " The current token stays until this one works."}
+                  (stored.kind === "oauth"
+                    ? " The current sign-in stays until this one works."
+                    : " The current token stays until this one works.")}
               </p>
-              {stored !== null && stored.state !== "ok" && (
+              {(stored?.state === "unreadable" ||
+                stored?.state === "other_origin") && (
                 <StateNote stored={stored} app={token.app} host={host} />
               )}
               <form noValidate onSubmit={onSubmit}>
@@ -335,8 +338,13 @@ interface StateNoteProps {
   host: string | undefined;
 }
 
-/** Why the stored token isn't sent, for unreadable and other_origin (§3.1). */
+/**
+ * Why the stored credential isn't sent, for unreadable and other_origin:
+ * §3.1's words for a bearer token, §8.2's for a sign-in.
+ */
 function StateNote({ stored, app, host }: StateNoteProps) {
+  const signIn = stored.kind === "oauth";
+  const what = signIn ? "sign-in" : "token";
   return (
     <p className="m-0 mt-10 flex items-start gap-6 text-13 text-text-primary">
       <span className="mt-2 text-status-warning">
@@ -344,17 +352,19 @@ function StateNote({ stored, app, host }: StateNoteProps) {
       </span>
       {stored.state === "unreadable" ? (
         <span className="min-w-0">
-          The hub can't open the stored token: it was sealed with another key
+          The hub can't open the stored {what}: it was sealed with another key
           file. If the hub started with the wrong{" "}
           <code className="font-mono text-12 text-text-secondary">
             --sealing-key-file
           </code>
-          , restart it with the right one and the token comes back. If the key
-          file is lost, paste the token again here.
+          , restart it with the right one and the {what} comes back.{" "}
+          {signIn
+            ? "Otherwise, paste a bearer token here, or close this and sign in again."
+            : "If the key file is lost, paste the token again here."}
         </span>
       ) : (
         <span className="min-w-0 break-words">
-          The stored token was given for{" "}
+          The stored {what} was given for{" "}
           <bdi className={STRONG}>{hostOf(stored.origin)}</bdi>, and {app}{" "}
           {host === undefined ? (
             "has moved"
@@ -363,7 +373,8 @@ function StateNote({ stored, app, host }: StateNoteProps) {
               is now at <bdi className={STRONG}>{host}</bdi>
             </>
           )}
-          , so the hub doesn't send it there. Paste a token for the new address.
+          , so the hub doesn't send it there. Paste a token for the new address
+          {signIn ? ", or close this and sign in again." : "."}
         </span>
       )}
     </p>

@@ -12,6 +12,8 @@
         --app <id>        {d}The MCP server's app id, with --mcp{/}
         --bearer-stdin    {d}Read the MCP server's bearer token from stdin, with{/}
                           {d}--mcp{/}
+        --oauth           {d}Sign the hub in to the MCP server in a browser, with{/}
+                          {d}--mcp{/}
 
   {w}Global options{/}
         --json            {d}Print one JSON object on stdout{/}

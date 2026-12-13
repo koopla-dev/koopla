@@ -23,6 +23,8 @@ This ADR sets the boundaries that every later issue builds on. It does not cover
 ```text
 koopla/
 ├── go.mod, go.sum          one Go module for the whole repo (§2)
+├── pyproject.toml, uv.lock one uv workspace for the Python packages (ADR-0033 §11)
+├── .python-version         Python for development and CI (ADR-0033 §11)
 ├── package.json            private workspace root: dev tooling only
 ├── pnpm-workspace.yaml     workspace packages and pnpm settings (§3)
 ├── Makefile                the single entry point (§5)
@@ -39,6 +41,7 @@ koopla/
 ├── spec/                   manifest and protocol schemas and fixtures: a Go package and an npm package
 ├── hub/                    the hub binary (Go)
 ├── sdk-js/                 @koopla/sdk
+├── sdk-py/                 koopla, the Python SDK (ADR-0033)
 ├── cli/                    koopla, the CLI: bin `koopla` (ADR-0029 §10)
 ├── dashboard/              @koopla/dashboard (React, Vite, Tailwind), embedded in the hub
 ├── site/                   @koopla/site: koopla.dev, the website and docs (Astro), a static build (ADR-0027)
@@ -47,7 +50,7 @@ koopla/
 └── release/                @koopla/release: builds, smoke-tests and publishes the artefacts, drafts release notes (ADR-0029)
 ```
 
-Product folders sit at the top level, without `packages/` or `apps/` grouping. With five packages, grouping adds path depth and nothing else, and one folder per licence keeps §7 easy to read. `adapters/` is reserved for MIT adapters. Adding any other top-level folder needs an update to this ADR.
+Product folders sit at the top level, without `packages/` or `apps/` grouping. With five packages, grouping adds path depth and nothing else, and one folder per licence keeps §7 easy to read. `adapters/` is reserved for MIT adapters. Adding any other top-level folder needs an update to this ADR. [ADR-0033](0033-python-sdk-api-schemas-transports-packaging-and-init.md) added `sdk-py/` and the Python workspace files.
 
 ### 2. Go: one module at the root
 
@@ -128,6 +131,8 @@ Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for dif
 - The root `tsconfig.json` lists every package as a project reference, so a single `tsc -b` typechecks all of them in dependency order.
 - Every TS package tests with Vitest. The dashboard adds jsdom and Testing Library.
 
+> [ADR-0033 §11](0033-python-sdk-api-schemas-transports-packaging-and-init.md#11-packaging-and-tooling) adds a uv workspace beside this one: `koopla-spec` in `spec/`, `koopla` in `sdk-py/`, init's scanner in `cli/python/` and `examples/invoicer-py`, with Python 3.11 or later.
+
 ### 4. Lint and format: strict, zero warnings
 
 | Tool                            | Covers                                  | Settings                                                                                                                                                                                                                                                                                                                                  |
@@ -140,6 +145,8 @@ Go tests use the stdlib `testing` package and `github.com/google/go-cmp` for dif
 
 - `eslint-plugin-jsx-a11y` 6.10.2 still declares a peer range of `eslint ≤9`, and ESLint 9 is out of support. It has been checked on ESLint 10.16 with TS 6.0.3: it reports violations correctly. Allow the peer through one scoped rule in `pnpm-workspace.yaml` (`peerDependencyRules.allowedVersions: { "eslint-plugin-jsx-a11y>eslint": "10" }`). Remove the rule when the plugin declares ESLint 10.
 - Every `//nolint` and `eslint-disable` must name a specific rule and give a reason.
+
+> [ADR-0033 §11](0033-python-sdk-api-schemas-transports-packaging-and-init.md#11-packaging-and-tooling) adds Python's: `ruff check` with every rule, `ruff format`, `mypy --strict` and import-linter. A `# noqa` names one rule and gives a reason.
 
 ### 5. One entry point: `make`
 
@@ -167,6 +174,8 @@ CI runs the same targets, so local runs match CI.
 - Keep the Makefile compatible with GNU Make 3.81, the version macOS ships: no `.ONESHELL`, no grouped targets.
 - On Windows, use WSL. Native Windows development is revisited with P4 (desktop).
 
+> [ADR-0033 §11](0033-python-sdk-api-schemas-transports-packaging-and-init.md#11-packaging-and-tooling) adds Python to `install`, `build`, `test`, `conformance`, `lint`, `fmt` and `e2e`. `make` then needs uv too, which installs Python.
+
 ### 6. How the dashboard is embedded
 
 - `dashboard/` builds to `dashboard/dist/` and knows nothing about the hub.
@@ -177,13 +186,13 @@ CI runs the same targets, so local runs match CI.
 
 ### 7. Licence per folder
 
-| Path                                                                   | Licence       | Why                                                                                |
-| ---------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
-| `hub/`, `dashboard/`                                                   | AGPL-3.0-only | The dashboard ships inside the hub binary, so it takes the hub's licence.          |
-| `spec/`                                                                | Apache-2.0    | Owner decision.                                                                    |
-| `sdk-js/`, `cli/`, `adapters/` (later), `examples/`, `site/`           | MIT           | Owner decision. Examples and the site's docs are meant to be copied (ADR-0027 §1). |
-| `design/`                                                              | MIT           | Every package, including the MIT CLI, may use the tokens (ADR-0002).               |
-| Everything else (root config, `scripts/`, `docs/`, `.github/`, `e2e/`) | AGPL-3.0-only | Covered by the root `LICENSE`.                                                     |
+| Path                                                                    | Licence       | Why                                                                                |
+| ----------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
+| `hub/`, `dashboard/`                                                    | AGPL-3.0-only | The dashboard ships inside the hub binary, so it takes the hub's licence.          |
+| `spec/`                                                                 | Apache-2.0    | Owner decision.                                                                    |
+| `sdk-js/`, `sdk-py/`, `cli/`, `adapters/` (later), `examples/`, `site/` | MIT           | Owner decision. Examples and the site's docs are meant to be copied (ADR-0027 §1). |
+| `design/`                                                               | MIT           | Every package, including the MIT CLI, may use the tokens (ADR-0002).               |
+| Everything else (root config, `scripts/`, `docs/`, `.github/`, `e2e/`)  | AGPL-3.0-only | Covered by the root `LICENSE`.                                                     |
 
 - The root `LICENSE` holds the AGPL-3.0 text, so GitHub labels the repo by its main product. `LICENSING.md` lists this table, following the pattern Grafana uses.
 - Every folder named in the table carries its own full `LICENSE` file, because each published artefact must include its licence.
@@ -216,6 +225,8 @@ Each job starts with the local composite action `.github/actions/setup`. It runs
 - First-party `actions/*` are referenced by major tag. Third-party actions (pnpm, golangci) are pinned to a full commit SHA with a version comment.
 - **Enforcement:** GitHub Free offers neither branch protection nor rulesets on private organisation repos. Until the repo goes public at P3, the QA merge gate (`gh pr checks --watch`) is the only enforcement. At P3, add a ruleset that requires `ci`. The repo is already set to squash-merge only, with branches deleted on merge.
 - **Budget:** a private repo on the free plan gets 2,000 Actions minutes a month. One push costs about 8–10 runner-minutes. If we approach the cap, merge `conformance` and `lint` into fewer jobs before paying for more.
+
+> [ADR-0033 §11](0033-python-sdk-api-schemas-transports-packaging-and-init.md#11-packaging-and-tooling): the setup action installs uv, and the `test` and `conformance` jobs gain a Python 3.11 entry with the lowest allowed dependency versions.
 
 ### 9. Conformance runner (in P0: wired but trivial)
 

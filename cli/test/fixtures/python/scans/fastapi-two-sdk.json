@@ -1,0 +1,18 @@
+{
+  "error": {
+    "apps": [
+      {
+        "file": "app/admin.py",
+        "line": 4
+      },
+      {
+        "file": "app/koopla.py",
+        "line": 6
+      }
+    ],
+    "reason": "several_sdk_apps"
+  },
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "error"
+}

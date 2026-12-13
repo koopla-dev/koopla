@@ -4,7 +4,8 @@
 {g}✓{/} Detected {w}a JavaScript app{/}  {d}npm{/}
 
   {r}✕{/} {w}init can't find routes in this app yet{/}
-    {d}It reads Next.js (app router) and Express apps. package.json has neither.{/}
+    {d}It reads Next.js (app router), Express, FastAPI and Flask apps. package.json{/}
+    {d}has none of them.{/}
 
     {w}Try{/}
     {d}·{/} write koopla.json by hand: {b}koopla.dev/docs/manifest{/}

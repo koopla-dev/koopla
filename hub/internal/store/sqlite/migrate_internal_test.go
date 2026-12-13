@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/koopla-dev/koopla/hub/internal/core"
 	"github.com/koopla-dev/koopla/hub/internal/domain"
@@ -716,8 +718,94 @@ func TestMigrateAddsServerCredentials(t *testing.T) {
 	}
 }
 
-// TestMigrateToLinks: a database created by 0017 keeps every token, code,
-// server credential and audit row through 0018, byte for byte, and then
+// TestMigrateKeepsBearerCredentials: 0018 rebuilds server_credentials on a
+// database 0017 made, keeps every bearer row byte for byte, and then takes
+// oauth rows (ADR-0034 §8).
+func TestMigrateKeepsBearerCredentials(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:17]); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests (app, version, digest, document, published_at) VALUES ('mailer', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps (app, current_version, last_seen_at) VALUES ('mailer', '1.0.0', 0)`,
+		`INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at) VALUES
+		   ('tok_1', 'sha256:01', 'app', 'mailer', 'actions:serve', 'kpl_live_0000', 0),
+		   ('tok_2', 'sha256:02', 'app', 'mailer', 'actions:serve', 'kpl_live_0001', 0),
+		   ('tok_3', 'sha256:03', 'app', 'mailer', 'actions:serve', 'kpl_live_0002', 0)`,
+		`INSERT INTO server_credentials (token, kind, origin, key_id, sealed, set_at) VALUES
+		   ('tok_1', 'bearer', 'https://mailer.example', '0123456789abcdef', x'00ff01', 5),
+		   ('tok_2', 'bearer', 'http://127.0.0.1:7410', 'fedcba9876543210', x'', 7)`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	want := []domain.SealedCredential{
+		{
+			CredentialLabel: domain.CredentialLabel{Token: "tok_1", Kind: domain.CredentialBearer, Origin: "https://mailer.example"},
+			KeyID:           "0123456789abcdef", Sealed: []byte{0, 0xff, 1}, SetAt: fromMillis(5),
+		},
+		{
+			CredentialLabel: domain.CredentialLabel{Token: "tok_2", Kind: domain.CredentialBearer, Origin: "http://127.0.0.1:7410"},
+			KeyID:           "fedcba9876543210", Sealed: []byte{}, SetAt: fromMillis(7),
+		},
+	}
+	grant := domain.SealedCredential{
+		CredentialLabel: domain.CredentialLabel{Token: "tok_3", Kind: domain.CredentialOAuth, Origin: "https://mailer.example"},
+		KeyID:           "0123456789abcdef", Sealed: []byte{9}, SetAt: fromMillis(9),
+		Grant: &domain.GrantInfo{Issuer: "https://auth.example", ExpiresAt: fromMillis(3_600_009), RefreshAt: fromMillis(3_300_009)},
+	}
+	err = store.Update(ctx, func(tx core.Tx) error {
+		got, err := tx.ServerCredentials(ctx)
+		if err != nil {
+			return err
+		}
+		slices.SortFunc(got, func(x, y domain.SealedCredential) int { return strings.Compare(string(x.Token), string(y.Token)) })
+		if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
+			t.Errorf("the bearer rows after 0018 (-want +got):\n%s", diff)
+		}
+		return tx.PutServerCredential(ctx, grant)
+	})
+	if err != nil {
+		t.Fatalf("an oauth credential after the upgrade: %v", err)
+	}
+	var indexes int
+	if err := store.reader.QueryRowContext(ctx,
+		`SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND name = 'server_credentials_by_refresh'`).Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if indexes != 1 {
+		t.Error("server_credentials_by_refresh is missing after the upgrade")
+	}
+}
+
+// TestMigrateToLinks: a database created by 0018 keeps every token, code,
+// server credential and audit row through 0019, byte for byte, and then
 // takes link tokens, link codes, the link actor and Idempotency-Keys
 // (ADR-0035 §11).
 func TestMigrateToLinks(t *testing.T) {
@@ -733,7 +821,7 @@ func TestMigrateToLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := migrate(ctx, db, all[:17]); err != nil {
+	if err := migrate(ctx, db, all[:18]); err != nil {
 		t.Fatal(err)
 	}
 	for _, stmt := range []string{
@@ -798,14 +886,14 @@ func TestMigrateToLinks(t *testing.T) {
 		}
 	}()
 	if diff := cmp.Diff(before, dump(store.reader)); diff != "" {
-		t.Errorf("rows after 0018 (-before +after):\n%s", diff)
+		t.Errorf("rows after 0019 (-before +after):\n%s", diff)
 	}
 	rows, err := store.reader.QueryContext(ctx, "PRAGMA foreign_key_check")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if rows.Next() {
-		t.Error("foreign_key_check reports a violation after 0018")
+		t.Error("foreign_key_check reports a violation after 0019")
 	}
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
@@ -816,7 +904,7 @@ func TestMigrateToLinks(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !strings.Contains(schema, `REFERENCES "tokens"`) && !strings.Contains(schema, "REFERENCES tokens") {
-			t.Errorf("%s after 0018 = %s, want its token to reference tokens", table, schema)
+			t.Errorf("%s after 0019 = %s, want its token to reference tokens", table, schema)
 		}
 	}
 	err = store.Update(ctx, func(tx core.Tx) error {
@@ -837,6 +925,6 @@ func TestMigrateToLinks(t *testing.T) {
 		})
 	})
 	if err != nil {
-		t.Fatalf("a link after 0018: %v", err)
+		t.Fatalf("a link after 0019: %v", err)
 	}
 }

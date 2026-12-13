@@ -23,6 +23,10 @@ export interface Gap {
   /** Where the type is written, relative to the app root. */
   readonly file: string;
   readonly line: number;
+  /** Python: the type's name as the code writes it, "Any" or "Callable". */
+  readonly type?: string;
+  /** Python: a Flask request body, which Flask never types. */
+  readonly body?: true;
 }
 
 /** Where a schema goes: an action's input, output or an event's payload. */

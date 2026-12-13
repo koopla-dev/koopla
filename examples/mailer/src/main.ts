@@ -38,11 +38,16 @@ async function main(): Promise<void> {
   } else {
     const http = await serveHttp(makeServer, config.listen.port, log, {
       ...(config.bearer === undefined ? {} : { bearer: config.bearer }),
+      ...(config.oauth === undefined ? {} : { oauth: config.oauth }),
       ...(config.requests === undefined
         ? {}
         : { requests: new RequestLog(config.requests) }),
     });
-    const auth = config.bearer === undefined ? "" : ", bearer token required";
+    let auth = "";
+    if (config.bearer !== undefined) auth = ", bearer token required";
+    if (http.issuer !== undefined && config.oauth !== undefined) {
+      auth = `, OAuth with its own authorization server at ${http.issuer} (a test double; access tokens last ${String(config.oauth.ttl)} s)`;
+    }
     log(
       `mailer: serving ${tools} on ${http.url}, outbox ${config.outbox}${auth}`,
     );

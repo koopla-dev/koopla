@@ -1,0 +1,15 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}Flask{/}  {d}Python · uv{/}
+
+  {r}✕{/} {w}init can't find the app's Flask object{/}
+    {d}It looks for a module-level Flask(…) or a create_app or make_app factory.{/}
+    {d}None of the 2 .py files has one.{/}
+
+    {w}Try{/}
+    {d}·{/} name it as flask --app takes it: {g}npx koopla init --target app:create_app{/}
+
+  {d}E-PYTHON-APP · koopla.dev/docs/errors/python-app{/}
+
+[exit 1]

@@ -51,7 +51,7 @@ import {
   type Choice,
   type Terminal,
 } from "./prompt.js";
-import { lookOf, paintPieces, type Look } from "./render.js";
+import { escapeData, lookOf, paintPieces, type Look } from "./render.js";
 import { Spinner } from "./spinner.js";
 import { itemsOf, t, type Span, type SymbolName, type Text } from "./text.js";
 
@@ -128,6 +128,28 @@ export interface NoteOptions {
 export interface AsideOptions {
   /** Bright black, for a note nobody needs in order to act. */
   readonly quiet?: boolean;
+  /**
+   * On stderr, with the prompts and spinners, when it's about the run's
+   * progress rather than its result, such as why a wait stopped.
+   */
+  readonly stderr?: boolean;
+}
+
+export interface StepOptions {
+  /**
+   * Printed once instead, as a quiet aside on stderr, when no spinner can
+   * show (plain, or forced colour on a non-TTY): a wait that lasts minutes
+   * still says what it waits for. Nothing in JSON.
+   */
+  readonly still?: Text;
+}
+
+/** The first line over an address a person opens (Ui.browse). */
+export interface BrowseLead {
+  /** The browser opener started: it may have opened the address. */
+  readonly opened: Text;
+  /** It didn't, or the run isn't interactive: the person opens it. */
+  readonly manual: Text;
 }
 
 export interface Step {
@@ -272,7 +294,24 @@ export interface Ui<FlagName extends string = string> {
   annotate(annotation: Annotation): void;
 
   // Progress, on stderr.
-  step<T>(label: string, work: (step: Step) => Promise<T>): Promise<T>;
+  /**
+   * A spinner while work runs. The label may end with a quiet detail after
+   * two spaces: ["Waiting for …", "  ", t.detail("Ctrl-C stops waiting")].
+   */
+  step<T>(
+    label: Text,
+    work: (step: Step) => Promise<T>,
+    options?: StepOptions,
+  ): Promise<T>;
+  /**
+   * Gives a person an address to open in a browser, such as a sign-in
+   * page. An interactive run opens it with the system's opener first. On
+   * stderr: the lead at indent 2, then the address whole on its own line,
+   * since a person on another machine may need to copy it. With --json,
+   * the address alone on one line, so a script can read it: the one thing
+   * --json writes to stderr (OUTPUT.md §2).
+   */
+  browse(url: string, lead: BrowseLead): Promise<void>;
 
   // Prompts, on stderr.
   confirm(prompt: ConfirmPrompt): Promise<boolean>;
@@ -285,6 +324,11 @@ export interface Ui<FlagName extends string = string> {
    * run, or undefined when it can. The command words what to do instead.
    */
   unaskable(): Unaskable | undefined;
+  /**
+   * Whether a person can answer at a terminal: no --json, and stdin and
+   * stderr are terminals. --yes doesn't change it: it answers for them.
+   */
+  interactive(): boolean;
 }
 
 export interface UiOptions {
@@ -300,6 +344,11 @@ export interface UiOptions {
   /** The command's parsed flags, which answer its prompts. */
   readonly flags: Readonly<Record<string, unknown>>;
   readonly signal: AbortSignal;
+  /**
+   * Opens an address in the system's browser (kit/browser.ts): whether the
+   * opener started. Without it, browse() never opens anything.
+   */
+  readonly openBrowser?: (url: string) => Promise<boolean>;
   /**
    * The github format frames the run in stop and resume commands with this
    * token, then writes the annotations. Text by default.
@@ -510,8 +559,11 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
         );
     },
     aside(text, asideOptions = {}) {
-      if (out.look)
-        out.print(asideLines(text, out.look, asideOptions.quiet === true));
+      const channel = asideOptions.stderr === true ? err : out;
+      if (channel.look)
+        channel.print(
+          asideLines(text, channel.look, asideOptions.quiet === true),
+        );
     },
     blank() {
       out.blank();
@@ -540,7 +592,7 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       github?.annotations.push(annotation);
     },
 
-    async step(label, work) {
+    async step(label, work, stepOptions = {}) {
       return exclusive("a step", async () => {
         const look = err.look;
         if (
@@ -555,6 +607,8 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
             look,
             label,
           );
+        } else if (look !== null && stepOptions.still !== undefined) {
+          err.print(asideLines(stepOptions.still, look, true));
         }
         try {
           // A signal ends the step even when its work doesn't listen for it.
@@ -798,7 +852,23 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       });
     },
 
+    async browse(url, lead) {
+      if (modes.stderr.kind === "json") {
+        options.stderr.write(`${escapeData(url)}\n`);
+        return;
+      }
+      const opened =
+        modes.interactive && (await options.openBrowser?.(url)) === true;
+      const look = err.look;
+      if (look !== null)
+        err.print([
+          ...asideLines(opened ? lead.opened : lead.manual, look, false),
+          ...asideLines(t.link(url), look, false),
+        ]);
+    },
+
     unaskable,
+    interactive: () => modes.interactive,
   };
 
   return {

@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useHubStatus } from "../live/live.js";
+import { useHubStatus, useStartLive } from "../live/live.js";
 import { isPaletteKey, OpenPaletteContext } from "../ui/palette.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { pageFor, type ShellPage } from "./pages.js";
@@ -50,6 +50,7 @@ export function Shell({
   pages: readonly ShellPage[];
   children: ReactNode;
 }) {
+  useStartLive();
   const router = useRouter();
   const { pathname } = useLocation();
   const status = useHubStatus();

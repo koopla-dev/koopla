@@ -47,6 +47,8 @@ cli/src/
 - **`@koopla/spec` moves to `dependencies`,** because init checks manifests at run time.
 - **Conformance:** the CLI's `manifest` subject switches from the spec's checker to `file.ts`'s read path, and `TODO(BORG-400)` in `cli/test/conformance/conformance.test.ts` goes ([ADR-0004 §5](0004-conformance-fixtures-checker-and-runner.md#5-who-runs-the-suite)).
 
+> Python projects (FastAPI and Flask) add detection from `pyproject.toml` and `requirements*.txt`, a scan that runs in the app's own Python (`cli/python/koopla_scan`), and `uv add`, `poetry add` or `pdm add`. Everything after the scan stays as this ADR decides ([ADR-0033 §12](0033-python-sdk-api-schemas-transports-packaging-and-init.md#12-koopla-init-for-python-projects)).
+
 ### 2. Finders: how frameworks plug in
 
 A **finder** knows one framework or library. It finds candidate actions or events in the app's code, and says where each one's types are. It never builds a schema and never asks anything.

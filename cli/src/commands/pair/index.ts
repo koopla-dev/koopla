@@ -45,6 +45,7 @@ import {
   appWithoutServer,
   bearerWithoutServer,
   EnvFileTrackedError,
+  oauthWithoutServer,
   FileUnwritableError,
   ManifestMissingError,
   refusedManifest,
@@ -82,6 +83,7 @@ async function session(ctx: Context<Flags>): Promise<Outcome<PairResult>> {
   // flags' values.
   if (given.app !== undefined) throw appWithoutServer();
   if (given["bearer-stdin"] === true) throw bearerWithoutServer();
+  if (given.oauth === true) throw oauthWithoutServer();
   const envFile = parseEnvFile(await readOptional(root, ENV_FILE));
   const manifest = await readAppManifest(
     root,
