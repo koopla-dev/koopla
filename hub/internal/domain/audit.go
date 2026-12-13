@@ -125,6 +125,9 @@ func newAuditEntry(id AuditID, at time.Time, who Principal, action AuditAction, 
 	case PrincipalApp:
 		e.Actor, e.App = AuditByApp, who.App
 		e.Apps = sortedApps(append(e.Apps, who.App))
+	case PrincipalMember:
+		// Members act in the audit log from the members step on.
+		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})
 	case PrincipalCI:
 		// A CI token only checks contracts, which changes nothing.
 		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})

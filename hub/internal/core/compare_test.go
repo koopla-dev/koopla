@@ -41,7 +41,7 @@ func (h *ruleHub) check(t *testing.T) domain.AppCheck {
 	return c
 }
 
-// TestCompareRefuses: only the operator compares, and an unknown app or
+// TestCompareRefuses: only the operator and members compare, and an unknown app or
 // version is not found, naming what is missing.
 func TestCompareRefuses(t *testing.T) {
 	t.Parallel()
@@ -51,8 +51,8 @@ func TestCompareRefuses(t *testing.T) {
 	var forbidden *domain.ForbiddenError
 	for _, who := range []domain.Principal{h.invoicer, {}} {
 		_, err := h.registry.Compare(ctx, who, "invoicer", "1.2.0", "1.2.0")
-		if !errors.As(err, &forbidden) || *forbidden != (domain.ForbiddenError{}) {
-			t.Errorf("Compare by %+v: error = %v, want ForbiddenError{} (operator only)", who, err)
+		if !errors.As(err, &forbidden) || *forbidden != (domain.ForbiddenError{Role: domain.RoleViewer}) {
+			t.Errorf("Compare by %+v: error = %v, want ForbiddenError{Role: viewer}", who, err)
 		}
 	}
 

@@ -286,7 +286,7 @@ func (a *Access) ResetOperator(ctx context.Context) (string, error) {
 // secret and expiry. Only the operator token signs in, so a session can't
 // extend itself. It also deletes expired sessions.
 func (a *Access) SignIn(ctx context.Context, who domain.Principal) (secret string, expires time.Time, err error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := requireOperatorPrincipal(who); err != nil {
 		return "", time.Time{}, err
 	}
 	session, secret, err := a.newToken(domain.TokenSession)
@@ -316,7 +316,7 @@ func (a *Access) SignIn(ctx context.Context, who domain.Principal) (secret strin
 // link. It also deletes expired links. It writes no audit entry, as sessions
 // don't.
 func (a *Access) CreateSignInLink(ctx context.Context, who domain.Principal) (secret string, expires time.Time, err error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := requireOperatorPrincipal(who); err != nil {
 		return "", time.Time{}, err
 	}
 	var random [domain.SecretBytes]byte
@@ -382,6 +382,16 @@ func (a *Access) SignInWithLink(ctx context.Context, link string) (secret string
 	return secret, session.ExpiresAt, nil
 }
 
+// requireOperatorPrincipal fails with a *ForbiddenError, with nothing set,
+// unless who is the operator. Signing in and sign-in links are the two
+// things that stay the operator's, and not an owner's (ADR-0037 §4).
+func requireOperatorPrincipal(who domain.Principal) error {
+	if who.Kind != domain.PrincipalOperator {
+		return &domain.ForbiddenError{}
+	}
+	return nil
+}
+
 // requireOperatorToken checks that who authenticated with the operator
 // token itself, not a session, inside the transaction that acts on it.
 func requireOperatorToken(ctx context.Context, tx ReadTx, who domain.Principal) error {
@@ -424,7 +434,7 @@ var errCodeTaken = errors.New("the pairing code is taken")
 // an *domain.InvalidScopeError for a scope the hub does not grant, or an
 // actions:call:<app> for an app it does not have.
 func (a *Access) CreatePairingCode(ctx context.Context, who domain.Principal, scopes []string) (CreatedCode, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return CreatedCode{}, err
 	}
 	granted := domain.DefaultScopes()
@@ -538,7 +548,7 @@ type CodeStatus struct {
 // PairingCode returns a code and its state, without its text. It fails with
 // a *domain.PairingCodeNotFoundError for an id the hub does not have.
 func (a *Access) PairingCode(ctx context.Context, who domain.Principal, id domain.PairingCodeID) (CodeStatus, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return CodeStatus{}, err
 	}
 	now := a.now()
@@ -694,7 +704,7 @@ func spendsAttempt(err error) bool {
 // first within an app, each with how its server credential stands, read in
 // the same View.
 func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]ListedToken, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return nil, err
 	}
 	now := a.now()
@@ -740,7 +750,7 @@ func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]ListedToke
 // the authorization server of an OAuth grant it deleted to revoke the
 // grant's tokens, best effort, through Hooks.Revoke (ADR-0034 §10).
 func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return err
 	}
 	now := a.now()
@@ -790,7 +800,7 @@ type CreatedToken struct {
 // the audit log as token.ci_created (ADR-0021 §3). Only the operator may.
 // It fails with a *domain.NotFoundError for an app the hub doesn't have.
 func (a *Access) CreateToken(ctx context.Context, who domain.Principal, req domain.TokenRequest) (CreatedToken, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return CreatedToken{}, err
 	}
 	if req.Kind != domain.TokenCI {

@@ -474,6 +474,10 @@ export interface Problem {
    * The scope the request lacks, for forbidden, or the scope the hub doesn't grant, for scope_invalid.
    */
   scope?: string;
+  /**
+   * The least role that may do what the request asked, for forbidden.
+   */
+  role?: "viewer" | "editor" | "owner";
   problems?: Problems;
   /**
    * The rule's id, for rule_not_found, pin_app_unused, pin_current, rule_incompatible, draft_stale, draft_not_found and event_mismatch.

@@ -295,6 +295,10 @@
           "description": "The scope the request lacks, for forbidden, or the scope the hub doesn't grant, for scope_invalid.",
           "type": "string"
         },
+        "role": {
+          "description": "The least role that may do what the request asked, for forbidden.",
+          "enum": ["viewer", "editor", "owner"]
+        },
         "problems": {
           "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
           "type": "array",

@@ -81,7 +81,7 @@ func (m *Monitor) SetTimeout(d time.Duration) { m.timeout = d }
 // Health returns the result of the latest check. Only the operator reads
 // it; anyone else gets a *domain.ForbiddenError.
 func (m *Monitor) Health(who domain.Principal) (Health, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return Health{}, err
 	}
 	m.mu.Lock()

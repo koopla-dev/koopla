@@ -25,6 +25,7 @@ type problem struct {
 	App      string        `json:"app,omitempty"`
 	Version  string        `json:"version,omitempty"`
 	Scope    string        `json:"scope,omitempty"`
+	Role     string        `json:"role,omitempty"`
 	ID       string        `json:"id,omitempty"`
 	Revision *int          `json:"revision,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
@@ -303,11 +304,13 @@ func problemForbidden(e *domain.ForbiddenError) problem {
 		detail = fmt.Sprintf("This token lacks the %s scope. Pair the app again with a code that grants it.", e.Scope)
 	case e.App != "":
 		detail = fmt.Sprintf("This token acts for another app than %q.", e.App)
+	case e.Role != "":
+		detail = fmt.Sprintf("This needs the %s role, which you don't have.", e.Role)
 	default:
 		detail = "Only the hub's operator may do this."
 	}
 	p := newProblem(http.StatusForbidden, "forbidden", "Forbidden", detail)
-	p.Scope, p.App = string(e.Scope), string(e.App)
+	p.Scope, p.App, p.Role = string(e.Scope), string(e.App), string(e.Role)
 	return p
 }
 

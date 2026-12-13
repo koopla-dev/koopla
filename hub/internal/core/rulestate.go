@@ -18,7 +18,7 @@ import (
 // with its pauses, pins and how many of its deliveries are paused. Only the
 // operator reads it.
 func (r *Rules) States(ctx context.Context, who domain.Principal) ([]domain.RuleState, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return nil, err
 	}
 	var out []domain.RuleState
@@ -126,7 +126,7 @@ func (r *Rules) holdUpdate(ctx context.Context, rule domain.RuleID, fn holdWrite
 // hand changes nothing. It fails with a *domain.RuleNotFoundError for a
 // rule the active set doesn't have. Only the operator pauses rules.
 func (r *Rules) Pause(ctx context.Context, who domain.Principal, id domain.RuleID) (domain.RuleState, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.RuleState{}, err
 	}
 	return r.holdUpdate(ctx, id, func(tx Tx, w *holdWriter, ids *auditIDs) (bool, error) {
@@ -246,7 +246,7 @@ func (h heldContracts) still(ctx context.Context, tx ReadTx, pins []domain.RuleP
 // domain.ErrContractsChanged when a contract the check read changed before
 // the write. Only the operator resumes rules.
 func (r *Rules) Resume(ctx context.Context, who domain.Principal, id domain.RuleID) (domain.RuleState, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.RuleState{}, err
 	}
 	// The check runs JSONata, so it runs outside the Update.
@@ -327,7 +327,7 @@ func (r *Rules) Resume(ctx context.Context, who domain.Principal, id domain.Rule
 // domain.ErrContractsChanged as Resume does. Only the operator pins rules.
 func (r *Rules) Pin(ctx context.Context, who domain.Principal, id domain.RuleID, app domain.AppID, version string,
 ) (domain.RuleState, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.RuleState{}, err
 	}
 	var (
@@ -431,7 +431,7 @@ func checkPin(ctx context.Context, tx ReadTx, rule domain.Rule, app domain.AppID
 // *domain.RuleNotFoundError for a rule the active set doesn't have. Only
 // the operator unpins rules.
 func (r *Rules) Unpin(ctx context.Context, who domain.Principal, id domain.RuleID, app domain.AppID) (domain.RuleState, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.RuleState{}, err
 	}
 	return r.holdUpdate(ctx, id, func(tx Tx, w *holdWriter, ids *auditIDs) (bool, error) {

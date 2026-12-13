@@ -25,7 +25,7 @@ func NewEventLog(store Store, now func() time.Time) *EventLog {
 // List returns one page of events, newest first. Anyone but the operator
 // gets a *domain.ForbiddenError.
 func (l *EventLog) List(ctx context.Context, who domain.Principal, q domain.EventQuery) (domain.EventPage, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.EventPage{}, err
 	}
 	var page domain.EventPage
@@ -42,7 +42,7 @@ func (l *EventLog) List(ctx context.Context, who domain.Principal, q domain.Even
 // longer has, is a *domain.EventNotFoundError. Anyone but the operator gets
 // a *domain.ForbiddenError.
 func (l *EventLog) Read(ctx context.Context, who domain.Principal, id domain.EventID) (domain.EventDetail, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.EventDetail{}, err
 	}
 	var (
@@ -84,7 +84,7 @@ func (l *EventLog) Read(ctx context.Context, who domain.Principal, id domain.Eve
 // Stats computes the header and chart of range r now, from one read.
 // Anyone but the operator gets a *domain.ForbiddenError.
 func (l *EventLog) Stats(ctx context.Context, who domain.Principal, r domain.EventRange) (domain.EventStats, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.EventStats{}, err
 	}
 	at := l.now()

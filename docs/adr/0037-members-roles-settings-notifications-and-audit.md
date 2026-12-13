@@ -154,22 +154,22 @@ The answer is `201` with `{ "secret": "kpl_mem_…", "member": Member }` and the
 
 **Roles are ordered: viewer < editor < owner.** Each role may do everything the role below it may.
 
-| Role   | May                                                                                                                                                                                                                                                                                                        |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| viewer | read everything a person reads: apps, manifests, comparisons, rules, revisions, rule states, drafts, events, traffic, replays, the audit log (with stats, export and verify), tokens (never secrets), members, settings and notification settings (never URLs), and the live stream                        |
-| editor | change how apps work together: plan, preview and apply rules, pause, resume, pin and unpin them, save and discard drafts, plan and start replays, create pairing codes and CI tokens, revoke app and CI tokens, set MCP credentials and sign-ins, sync MCP apps, and publish manifests or events as an app |
-| owner  | run the hub: invite people, revoke invites, reset sign-ins, change roles, remove members, change settings and notifications, and read and set the audit webhook                                                                                                                                            |
+| Role   | May                                                                                                                                                                                                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| viewer | read everything a person reads: apps, manifests, comparisons, rules, revisions, rule states, drafts, events, traffic, replays, the audit log (with stats, export and verify), tokens (never secrets), members, settings and notification settings (never URLs), and the live stream               |
+| editor | change how apps work together: plan and apply rules, pause, resume, pin and unpin them, save and discard drafts, plan and start replays, create pairing codes and CI tokens, revoke app and CI tokens, set MCP credentials and sign-ins, sync MCP apps, and publish manifests or events as an app |
+| owner  | run the hub: invite people, revoke invites, reset sign-ins, change roles, remove members, change settings and notifications, and read and set the audit webhook                                                                                                                                   |
 
-- **Dry runs count as changes.** Rule plans, rule previews and replay plans exist to prepare a change, so they need an editor. That keeps one rule with no exceptions to remember: **every route except `GET` needs an editor or an owner**, apart from the public and personal routes listed below.
+- **Dry runs count as changes,** with one exception. Rule plans and replay plans exist to prepare a change, so they need an editor: **every route except `GET` needs an editor or an owner**, apart from the public and personal routes listed below, and `POST /api/v1/rules/preview`. A preview checks and maps a rule against a sample or a recorded event, stores nothing and calls no app, and the Rules page's Mapping tab reads it for the sample, the type and the test run. Without it a viewer would see only the YAML (`design/specs/dashboard-settings.md` §6.6), so `Rules.Preview` is a viewer use case.
 - **Pairing apps belongs to editors.** Pairing apps and keeping their tokens is part of building integrations day to day. People and hub-wide configuration belong to owners.
 - **The audit webhook's URL is owner-only,** even to read, because it often carries a secret in its path (ADR-0019 §8). Notification URLs are never read back at all (§6).
 
 **`core` checks the role, in the use case, as for scopes.** `domain.Principal` gains:
 
 ```go
-// RequireRole fails with a *ForbiddenError naming min unless the principal
-// is the operator, or a member whose role is at least min.
-func (p Principal) RequireRole(min Role) error
+// RequireRole fails with a *ForbiddenError naming least unless the principal
+// is the operator, or a member whose role is at least least.
+func (p Principal) RequireRole(least Role) error
 ```
 
 - **`RequireOperator` is deleted.** Every one of its call sites becomes `RequireRole` with the role in the table below. A use case nobody classified then fails to compile, rather than becoming a finding in review.
@@ -177,11 +177,11 @@ func (p Principal) RequireRole(min Role) error
 - **`Access.CreateSignInLink` stays operator-only.** `koopla dev` uses it, and it already checks for the operator token itself (`requireOperatorToken`).
 - **`SignIn` accepts the operator token or a member token,** never a session or an invite, so a session can't extend itself.
 
-| Role   | Use cases                                                                                                                                                                                                                                                                                                                                                   |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| viewer | `Registry.Apps`, `App`, `Manifests`, `Manifest`, `Check`, `Compare`; `Rules.Active`, `Revision`, `Revisions`, `States`; `Drafts.List`; `EventLog.List`, `Read`, `Stats`; `Traffic.Read`; `Replays.Read`; `Audit.List`, `Stats`, `Export`, `Verify`; `Monitor.Health`; `Access.Tokens`, `PairingCode`; `Members.List`; `Settings.Read`; `Notifications.Read` |
-| editor | `Rules.Plan`, `Preview`, `Apply`, `Pause`, `Resume`, `Pin`, `Unpin`; `Drafts.Save`, `Discard`; `Replays.Plan`, `Start`; `Access.CreatePairingCode`, `CreateToken`, `RevokeToken`; `MCP.SetCredential`, `Sync`; `Consents.Start`, `Consent`; app routes through `Allows` and `ActsFor`                                                                       |
-| owner  | `Members.Invite`, `RevokeInvite`, `ResetSignIn`, `SetRole`, `Remove`; `Settings.Update`; `Notifications.SetChannel`; `Audit.Webhook`, `SetWebhook`                                                                                                                                                                                                          |
+| Role   | Use cases                                                                                                                                                                                                                                                                                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| viewer | `Registry.Apps`, `App`, `Manifests`, `Manifest`, `Check`, `Compare`; `Rules.Active`, `Revision`, `Revisions`, `States`, `Preview`; `Drafts.List`; `EventLog.List`, `Read`, `Stats`; `Traffic.Read`; `Replays.Read`; `Audit.List`, `Stats`, `Export`, `Verify`; `Monitor.Health`; `Access.Tokens`, `PairingCode`; `Members.List`; `Settings.Read`; `Notifications.Read` |
+| editor | `Rules.Plan`, `Apply`, `Pause`, `Resume`, `Pin`, `Unpin`; `Drafts.Save`, `Discard`; `Replays.Plan`, `Start`; `Access.CreatePairingCode`, `CreateToken`, `RevokeToken`; `MCP.SetCredential`, `Sync`; `Consents.Start`, `Consent`; app routes through `Allows` and `ActsFor`                                                                                             |
+| owner  | `Members.Invite`, `RevokeInvite`, `ResetSignIn`, `SetRole`, `Remove`; `Settings.Update`; `Notifications.SetChannel`; `Audit.Webhook`, `SetWebhook`                                                                                                                                                                                                                     |
 
 **The route table is the test's source.** `httpapi` declares its routes once, as a slice of `{ pattern, handler }` that `New` registers, in place of today's list of `mux.Handle` calls. The routes test iterates over the same slice, so a new route can't be left out of it (§12). The public and personal routes are listed in the table and nowhere else:
 
@@ -479,9 +479,9 @@ The Designer reviews the pages against the artboards before QA merges.
 **Where roles are checked**
 
 - **A route table in `httpapi` with a role per route.** Rejected for ADR-0007 §6's reasons: a second place next to `core`'s checks, and the WebSocket and JSON-RPC transports would need copies. The route table here only feeds the test.
-- **Fine-grained permissions (`rules:write`, `members:admin` and so on) mapped to roles.** It allows custom roles later, but three ordered roles need none of that, and every check would name a permission nobody can grant on its own. Rejected for `RequireRole(min)`. Splitting a role into permissions later only changes `domain`.
+- **Fine-grained permissions (`rules:write`, `members:admin` and so on) mapped to roles.** It allows custom roles later, but three ordered roles need none of that, and every check would name a permission nobody can grant on its own. Rejected for `RequireRole(least)`. Splitting a role into permissions later only changes `domain`.
 - **Keeping `RequireOperator` and adding role checks beside it.** Any site that was missed would silently stay owner-only, or be forgotten. Rejected for deleting it.
-- **Viewers may run dry runs (plan, preview).** Harmless, but it breaks the simple rule that every route except `GET` needs an editor. Rejected.
+- **Viewers may run every dry run (plan and preview).** A plan names the rules a change would add, change or remove and the findings against them, which is how an editor prepares an apply, so it stays with editors. Only the preview, which shows what one rule maps a sample to, is open to viewers. Rejected for plans.
 
 **Who is the operator now**
 
