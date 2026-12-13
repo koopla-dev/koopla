@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "change": "unlinked",
+  "forced": true,
+  "hub": "https://hub.team.dev",
+  "link": "ada",
+  "sent": 0,
+  "dropped": 2,
+  "warnings": [
+    {
+      "code": "W-LINK-FORCED",
+      "message": "The link still works on hub.team.dev. Its token stays valid there until the team hub's operator revokes it. Ask them to run: koopla links revoke ada",
+      "link": "ada"
+    }
+  ],
+  "next": []
+}
+
+[exit 0]

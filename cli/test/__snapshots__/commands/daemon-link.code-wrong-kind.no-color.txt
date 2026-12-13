@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error KPL-7Q4-M2X is a pairing code for an app
+      why: Linking takes a link code, made with koopla links code. The code isn't spent.
+      try: ask hub.team.dev's operator for a new link code, then: koopla daemon link https://hub.team.dev --code <code>
+      code: E-LINK-CODE  docs: https://koopla.dev/docs/errors/link-code
+
+[exit 1]

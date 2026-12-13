@@ -1,0 +1,10 @@
+
+  {w}Links on hub.team.dev{/}  {d}1{/}
+
+  {g}●{/} {w}abcdefghijklmnopqrst{/}    {d}1 of 2 apps connected · …{/}
+    abcdefghijklmnopqrst-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaa · abcdefghijklmnopqrst-notes
+
+{d}Revoke one with {/}{g}koopla links revoke <name>{/}
+
+[exit 0]

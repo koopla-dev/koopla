@@ -1,0 +1,6 @@
+# On the team hub: Bo's shared echo's pings reach sink (ADR-0035 §13).
+rule: bo-pings-to-sink
+on: bo-echo.ping.sent
+call: sink.record
+map:
+  message: "$.message"

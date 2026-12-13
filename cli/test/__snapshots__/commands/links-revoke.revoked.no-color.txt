@@ -1,0 +1,10 @@
+--- stdout
+
+ok    Revoked ada's link on hub.team.dev  2 apps offline
+
+  hub.team.dev keeps ada-budget-sync and ada-notes, and holds their calls.
+  To link ada again: koopla links code ada
+--- stderr
+ask   Revoke ada's link on hub.team.dev? Its 2 apps go offline (y/N) yes
+
+[exit 0]

@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error The hub is refusing codes for 42s
+      why: Too many codes failed in the last minute. Yours isn't spent.
+      try: wait, then run it again: koopla daemon link https://hub.team.dev --app notes --app budget-sync --code KPL-7Q4-M2X
+      code: E-TOO-MANY-ATTEMPTS  docs: https://koopla.dev/docs/errors/too-many-attempts
+
+[exit 1]

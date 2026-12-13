@@ -173,6 +173,44 @@ export const codeCreated = (seq = 46) =>
     expiresAt: "2026-12-07T10:22:03.114Z",
   });
 
+/** A link code (ADR-0035 §4): link in place of scopes. */
+export const linkCodeCreated = (seq = 46) =>
+  entry(seq, "token.code_created", {
+    code: "pc_01kbx8g7q0r5t2v5",
+    link: "ada",
+    expiresAt: "2026-12-07T10:22:03.114Z",
+  });
+
+/** link.created (ADR-0035 §12): the link is the actor, apps is empty. */
+export const linkCreated = (seq = 60, replaced: string[] = []) =>
+  entry(
+    seq,
+    "link.created",
+    {
+      link: "ada",
+      code: "pc_01kbx8g7q0r5t2v5",
+      token: "tok_7d2e4be27a10c9d3",
+      prefix: "kpl_hub_3f9a",
+      replaced,
+    },
+    { actor: "link", token: "tok_7d2e4be27a10c9d3" },
+  );
+
+/** link.revoked by the operator, or by the link itself (unlinking). */
+export const linkRevoked = (seq = 61, by: "operator" | "link" = "operator") =>
+  entry(
+    seq,
+    "link.revoked",
+    { link: "ada", tokens: ["tok_7d2e4be27a10c9d3"] },
+    {
+      apps: ["ada-budget-sync", "ada-notes"],
+      ...(by === "link" && {
+        actor: "link",
+        token: "tok_7d2e4be27a10c9d3",
+      }),
+    },
+  );
+
 export const tokenRevoked = (seq = 47) =>
   entry(
     seq,

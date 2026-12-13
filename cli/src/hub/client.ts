@@ -13,6 +13,7 @@ import type {
   EventStats,
   EventStatsQuery,
   Hub,
+  LinkList,
   ManifestDetail,
   ManifestPairingRequest,
   McpPairingRequest,
@@ -34,6 +35,9 @@ import type {
   RuleSetRequest,
   RuleStates,
   SignInLink,
+  Upstream,
+  UpstreamRequest,
+  UpstreamUnlinked,
 } from "@koopla/spec/types";
 import { checkHubAPI } from "@koopla/spec/validate";
 import {
@@ -50,6 +54,7 @@ import {
   commandName,
   ForbiddenError,
   HubError,
+  HubProblemError,
   ManifestRefusedError,
   mcpArgv,
   NotAHubError,
@@ -78,6 +83,11 @@ export const TIMEOUTS = {
   check: 30_000,
   /** POST /api/v1/replays/plan and POST /api/v1/replays (ADR-0024 §10). */
   replay: 30_000,
+  /**
+   * PUT and DELETE /api/v1/upstream: the local hub asks the team hub in
+   * turn, and an unlink sends waiting events for up to 30 s (ADR-0035 §7).
+   */
+  link: 45_000,
   /** GET /api/v1/stream's headers: the body then runs until it ends. */
   stream: 5000,
 } as const;
@@ -466,6 +476,202 @@ export class HubClient {
     )) as EventDetail;
   }
 
+  /** GET /api/v1/apps as the operator: every app the hub has. */
+  async apps(options: RequestOptions): Promise<AppList> {
+    return (await this.operatorGet(
+      "/api/v1/apps",
+      "AppList",
+      options,
+      false,
+      "The hub couldn't list its apps",
+    )) as AppList;
+  }
+
+  /**
+   * GET /api/v1/upstream: a local hub's link to a team hub (ADR-0035 §8),
+   * or undefined from a hub without the route, which answers 404
+   * not_found: a team hub, or a local hub from before links.
+   */
+  async upstream(options: RequestOptions): Promise<Upstream | undefined> {
+    const answer = await this.ask(
+      "/api/v1/upstream",
+      { method: "GET" },
+      200,
+      "Upstream",
+      options,
+    );
+    if (answer.ok) return answer.body as Upstream;
+    if (answer.problem.code === "not_found") return undefined;
+    throw this.answerError(
+      answer,
+      "The local hub couldn't say how it's linked",
+    );
+  }
+
+  /**
+   * PUT /api/v1/upstream: links, gives the link a new token, or changes the
+   * shared apps (ADR-0035 §8). A problem, the team hub's own included,
+   * fails with HubProblemError for the command to word.
+   */
+  async setUpstream(
+    request: UpstreamRequest,
+    options: RequestOptions,
+  ): Promise<Upstream> {
+    const answer = await this.ask(
+      "/api/v1/upstream",
+      { method: "PUT", body: JSON.stringify(request) },
+      200,
+      "Upstream",
+      options,
+    );
+    if (answer.ok) return answer.body as Upstream;
+    throw this.answerError(answer, "The local hub couldn't link");
+  }
+
+  /** DELETE /api/v1/upstream: unlinks (ADR-0035 §7), failing as setUpstream. */
+  async unlink(
+    force: boolean,
+    options: RequestOptions,
+  ): Promise<UpstreamUnlinked> {
+    const answer = await this.ask(
+      force ? "/api/v1/upstream?force=true" : "/api/v1/upstream",
+      { method: "DELETE" },
+      200,
+      "UpstreamUnlinked",
+      options,
+    );
+    if (answer.ok) return answer.body as UpstreamUnlinked;
+    throw this.answerError(answer, "The local hub couldn't unlink");
+  }
+
+  /**
+   * POST /api/v1/pairing-codes with a link's name: a link code (ADR-0035
+   * §4). A problem fails with HubProblemError.
+   */
+  async createLinkCode(
+    link: string,
+    options: RequestOptions,
+  ): Promise<PairingCode> {
+    const answer = await this.ask(
+      "/api/v1/pairing-codes",
+      { method: "POST", body: JSON.stringify({ link }) },
+      201,
+      "PairingCode",
+      options,
+    );
+    if (answer.ok) return answer.body as PairingCode;
+    throw this.answerError(answer, "The hub couldn't make a link code");
+  }
+
+  /**
+   * GET /api/v1/links: every link with an active token (ADR-0035 §4), or
+   * undefined from a hub older than links, which answers 404 not_found.
+   */
+  async links(options: RequestOptions): Promise<LinkList | undefined> {
+    const answer = await this.ask(
+      "/api/v1/links",
+      { method: "GET" },
+      200,
+      "LinkList",
+      options,
+    );
+    if (answer.ok) return answer.body as LinkList;
+    if (answer.problem.code === "not_found") return undefined;
+    throw this.answerError(answer, "The hub couldn't list its links");
+  }
+
+  /**
+   * DELETE /api/v1/links/{name}: revokes the link's tokens, 204 also when
+   * they already were. link_not_found fails with HubProblemError.
+   */
+  async revokeLink(name: string, options: RequestOptions): Promise<void> {
+    const answer = await this.ask(
+      `/api/v1/links/${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+      204,
+      undefined,
+      options,
+    );
+    if (answer.ok) return;
+    throw this.answerError(answer, "The hub couldn't revoke the link");
+  }
+
+  /**
+   * One request whose success is status with a body of def, if any. A 401
+   * fails with TokenRefusedError and a redirect with NotAHubError; anything
+   * else that isn't the success comes back as its problem, or fails with
+   * HubError when it isn't one.
+   */
+  private async ask(
+    path: string,
+    init: {
+      readonly method: "GET" | "POST" | "PUT" | "DELETE";
+      readonly body?: string;
+    },
+    status: number,
+    def: HubAPIDef | undefined,
+    options: RequestOptions,
+  ): Promise<
+    | { readonly ok: true; readonly body: unknown }
+    | {
+        readonly ok: false;
+        readonly status: number;
+        readonly problem: Problem;
+        readonly retryAfter: number | undefined;
+      }
+  > {
+    const response = await this.send(path, init, options);
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    if (response.status === status) {
+      if (def === undefined || checkHubAPI(def, body).length === 0)
+        return { ok: true, body };
+      throw new HubError(
+        "The hub answered something koopla can't read",
+        {
+          code: "response_invalid",
+          detail: `Its answer to ${init.method} ${path} isn't a ${def}.`,
+        },
+        this.options.command,
+      );
+    }
+    const problem = problemOf(body);
+    if (problem?.code === "unauthenticated")
+      throw new TokenRefusedError(this.hub);
+    if (problem === undefined)
+      throw new HubError(
+        "The hub answered something koopla can't read",
+        {
+          code: `http_${String(response.status)}`,
+          detail: `It answered ${String(response.status)} without a problem.`,
+        },
+        this.options.command,
+      );
+    return {
+      ok: false,
+      status: response.status,
+      problem,
+      retryAfter: retryAfterOf(response),
+    };
+  }
+
+  /** A problem the command words itself. */
+  private answerError(
+    answer: {
+      readonly status: number;
+      readonly problem: Problem;
+      readonly retryAfter: number | undefined;
+    },
+    title: string,
+  ): HubProblemError {
+    return new HubProblemError(
+      title,
+      answer.problem,
+      answer.status,
+      answer.retryAfter,
+    );
+  }
+
   /** GET /api/v1/apps/{app}: one app, with its presence. */
   async app(id: string, options: RequestOptions): Promise<App> {
     return (await this.operatorGet(
@@ -475,17 +681,6 @@ export class HubClient {
       false,
       "The hub couldn't read the app",
     )) as App;
-  }
-
-  /** GET /api/v1/apps: every app, ordered by id. */
-  async apps(options: RequestOptions): Promise<AppList> {
-    return (await this.operatorGet(
-      "/api/v1/apps",
-      "AppList",
-      options,
-      false,
-      "The hub couldn't list its apps",
-    )) as AppList;
   }
 
   /** GET /api/v1/apps/{app}/check: its current version against the one before. */
@@ -847,7 +1042,10 @@ export class HubClient {
 
   private async send(
     path: string,
-    init: { readonly method: "GET" | "POST" | "PUT"; readonly body?: string },
+    init: {
+      readonly method: "GET" | "POST" | "PUT" | "DELETE";
+      readonly body?: string;
+    },
     options: RequestOptions,
   ): Promise<Response> {
     const signal = AbortSignal.any([
@@ -935,6 +1133,8 @@ function problemOf(body: unknown): Problem | undefined {
     ? (body as Problem)
     : undefined;
 }
+
+type HubAPIDef = Parameters<typeof checkHubAPI>[0];
 
 function retryAfterOf(response: Response): number | undefined {
   const value = Number(response.headers.get("retry-after") ?? "");

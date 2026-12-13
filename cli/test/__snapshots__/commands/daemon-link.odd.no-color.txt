@@ -1,0 +1,11 @@
+--- stdout
+ok    Linked to hub.team.dev as ada
+warn  Not connected yet  hub.team.dev answered evil
+      The local hub keeps trying on its own. koopla daemon status shows when it's connected.
+
+Shared apps
+live  notes    as ada-notes
+--- stderr
+(nothing)
+
+[exit 0]

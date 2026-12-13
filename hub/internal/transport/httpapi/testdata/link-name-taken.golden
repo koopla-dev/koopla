@@ -1,0 +1,11 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/link-name-taken",
+  "title": "The link name is taken",
+  "status": 409,
+  "detail": "This hub has the app \"ada-notes\", which a link named \"ada\" would own. Choose another name.",
+  "code": "link_name_taken",
+  "app": "ada-notes"
+}

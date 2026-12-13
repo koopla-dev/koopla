@@ -1,0 +1,11 @@
+--- stdout
+(nothing)
+--- stderr
+ask   Unlink from hub.team.dev? Linking again takes a new link code (y/N) yes
+error Can't unlink: the local hub can't reach https://hub.team.dev
+      why: hub.team.dev isn't answering: connection refused. The link is as it was, and 2 events are still waiting to send.
+      try: run it again when hub.team.dev is back: koopla daemon unlink
+      try: or unlink here only, leaving the link valid there: koopla daemon unlink --force
+      code: E-LINK-UNREACHABLE  docs: https://koopla.dev/docs/errors/link-unreachable
+
+[exit 1]

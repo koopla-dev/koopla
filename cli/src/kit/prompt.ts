@@ -191,12 +191,23 @@ export function readChoices<T>(
   terminal: Terminal,
   message: Text,
   choices: readonly Choice<T>[],
+  extra: {
+    /** Dim lines under the hint, at indent 2, such as what isn't listed. */
+    readonly footer?: readonly Text[];
+    /**
+     * Enter with nothing selected keeps the list open and shows this as an
+     * attention line under the hint, until something is selected.
+     */
+    readonly required?: Text;
+  } = {},
 ): Promise<boolean[]> {
   const { stdin, stderr, look, signal } = terminal;
   const selected = choices.map((choice) => choice.chosen);
   let cursor = 0;
   let top = 0;
   let drawn = 0;
+  let refused = false;
+  const dim: Color | null = look.color ? "bright-black" : null;
 
   const draw = (active: boolean): void => {
     if (cursor < top) top = cursor;
@@ -218,6 +229,23 @@ export function readChoices<T>(
         ],
         look,
       ),
+      // Wrapped to the width, so each line is the rows the redraw counts.
+      ...(extra.footer ?? []).flatMap((line) =>
+        fit(
+          { lead: [piece("  ")], hang: 2, body: piecesOf(line, look, dim) },
+          look,
+        ),
+      ),
+      ...(refused && extra.required !== undefined
+        ? fit(
+            {
+              lead: [piece("  "), ...leadPiece("attention", look)],
+              hang: 2 + widthOf(leadPiece("attention", look)),
+              body: piecesOf(extra.required, look),
+            },
+            look,
+          )
+        : []),
     ];
     const up = drawn > 0 ? `${ESC}[${String(drawn)}A\r${ESC}[0J` : "";
     stderr.write(up + lines.map((line) => `${line}\n`).join(""));
@@ -264,6 +292,12 @@ export function readChoices<T>(
       else if (name === "space") selected[cursor] = selected[cursor] !== true;
       else if (name === "a") selected.fill(!selected.every(Boolean));
       else if (name === "return" || name === "enter") {
+        if (extra.required !== undefined && !selected.some(Boolean)) {
+          refused = true;
+          draw(true);
+          return;
+        }
+        refused = false;
         draw(false);
         finish(() => {
           resolve(selected);

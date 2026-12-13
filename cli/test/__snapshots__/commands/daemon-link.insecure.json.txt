@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-INSECURE-URL",
+    "message": "http://hub.team.dev isn't encrypted",
+    "why": "The link's token would cross the network in the clear. Only a team hub on this machine may use http://.",
+    "try": [
+      {
+        "label": "use its https:// address",
+        "command": "koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-insecure-url",
+    "hub": "http://hub.team.dev"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

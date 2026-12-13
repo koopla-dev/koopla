@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error hub.team.dev can't take links
+      why: It answers as a Koopla hub, but its koopla-hub is from before links.
+      try: ask its operator to upgrade koopla-hub, then: koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X --app notes --app budget-sync
+      code: E-LINK-UNSUPPORTED  docs: https://koopla.dev/docs/errors/link-unsupported
+
+[exit 1]

@@ -1,0 +1,11 @@
+--- stdout
+ok    Made a link code for cy on hub.local  expires in 10 minutes, single use
+
+      code   KPL-7Q4-M2X
+
+next  Run on cy's machine: koopla daemon link <team-hub-url> --code KPL-7Q4-M2X
+  Use the address cy's machine reaches this hub at.
+--- stderr
+(nothing)
+
+[exit 0]

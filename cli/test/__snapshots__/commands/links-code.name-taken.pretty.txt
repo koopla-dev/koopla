@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}hub.team.dev can't make a link code for cy{/}
+    {d}Apps named cy-… are already on this hub, and no link made them.{/}
+    {d}(link_name_taken){/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}koopla links code cy{/}
+
+  {d}E-HUB-ERROR · koopla.dev/docs/errors/hub-error{/}
+
+[exit 1]

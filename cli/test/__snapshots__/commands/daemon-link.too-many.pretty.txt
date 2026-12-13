@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}The hub is refusing codes for 42s{/}
+    {d}Too many codes failed in the last minute. Yours isn't spent.{/}
+
+    {w}Try{/}
+    {d}·{/} wait, then run it again:
+      {g}koopla daemon link https://hub.team.dev --app notes --app budget-sync --co{/}
+{g}de KPL-7Q4-M2X{/}
+
+  {d}E-TOO-MANY-ATTEMPTS · koopla.dev/docs/errors/too-many-attempts{/}
+
+[exit 1]

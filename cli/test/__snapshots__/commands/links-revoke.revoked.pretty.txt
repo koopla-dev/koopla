@@ -1,0 +1,9 @@
+
+{g}›{/} Revoke {w}ada{/}'s link on {w}hub.team.dev{/}? {d}Its 2 apps go offline{/} {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Revoked {w}ada{/}'s link on {w}hub.team.dev{/}  {d}2 apps offline{/}
+
+  hub.team.dev keeps ada-budget-sync and ada-notes, and holds their calls.
+  To link ada again: {g}koopla links code ada{/}
+
+[exit 0]

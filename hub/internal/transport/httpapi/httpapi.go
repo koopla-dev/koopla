@@ -71,6 +71,9 @@ type Config struct {
 	// Consents pairs MCP servers, with or without an OAuth sign-in, and
 	// runs the sign-ins and their callback (ADR-0034 §11).
 	Consents *core.Consents
+	// Upstream is the hub's link to a team hub, only with --home (ADR-0035
+	// §8). With none, /api/v1/upstream answers not_found.
+	Upstream *core.Upstream
 	// Sessions admits websocket apps' sessions, and Sockets runs them
 	// (ADR-0031 §6). With no Sockets, the socket route answers not_found.
 	Sessions *core.Sessions
@@ -108,6 +111,7 @@ type api struct {
 	consents      *core.Consents
 	sessions      *core.Sessions
 	sockets       Sockets
+	upstream      *core.Upstream
 	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
@@ -140,6 +144,7 @@ func New(cfg Config) http.Handler {
 		consents:  cfg.Consents,
 		sessions:  cfg.Sessions,
 		sockets:   cfg.Sockets,
+		upstream:  cfg.Upstream,
 		now:       cfg.Now,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
@@ -154,10 +159,11 @@ func New(cfg Config) http.Handler {
 	}
 	mux := http.NewServeMux()
 
-	// The only public routes: the pairing code in the body is the
-	// credential, and the OAuth state in the callback's query (ADR-0034 §5).
-	// Adding a public route means updating ADR-0007 §6.
+	// The only public routes: the pairing or link code in the body is the
+	// credential, and the OAuth state in the callback's query (ADR-0034 §5,
+	// ADR-0035 §4). Adding a public route means updating ADR-0007 §6.
 	mux.HandleFunc("POST /api/v1/pairings", a.pair)
+	mux.HandleFunc("POST /api/v1/links", a.link)
 	mux.HandleFunc("GET /api/v1/oauth/callback", a.oauthCallback)
 	// Not public, though it authenticates on its own: it takes the operator
 	// token, or a sign-in link, which only this route redeems (ADR-0036 §9).
@@ -207,6 +213,11 @@ func New(cfg Config) http.Handler {
 	mux.Handle("PUT /api/v1/audit/webhook", a.authenticated(a.setAuditWebhook))
 	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
 	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
+	mux.Handle("GET /api/v1/upstream", a.authenticated(a.upstreamState))
+	mux.Handle("PUT /api/v1/upstream", a.authenticated(a.setUpstream))
+	mux.Handle("DELETE /api/v1/upstream", a.authenticated(a.unlink))
+	mux.Handle("GET /api/v1/links", a.authenticated(a.links))
+	mux.Handle("DELETE /api/v1/links/{name}", a.authenticated(a.revokeLink))
 	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))
 	mux.Handle("POST /api/v1/tokens", a.authenticated(a.createToken))
 	mux.Handle("DELETE /api/v1/tokens/{id}", a.authenticated(a.revokeToken))
@@ -309,7 +320,15 @@ func (a *api) publishEvent(w http.ResponseWriter, r *http.Request, who domain.Pr
 	if !ok {
 		return
 	}
-	receipt, err := a.events.Publish(r.Context(), who, domain.AppID(r.PathValue("app")), body)
+	var key string
+	if values := r.Header.Values("Idempotency-Key"); len(values) > 0 {
+		var err error
+		if key, err = domain.ParseIdempotencyKey(strings.Join(values, ",")); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
+	receipt, err := a.events.PublishOnce(r.Context(), who, domain.AppID(r.PathValue("app")), body, key)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -437,11 +456,27 @@ func (a *api) readTraffic(w http.ResponseWriter, r *http.Request, who domain.Pri
 func (a *api) createPairingCode(w http.ResponseWriter, r *http.Request, who domain.Principal) {
 	var req struct {
 		Scopes []string `json:"scopes"`
+		Link   *string  `json:"link"`
 	}
 	if !a.readJSON(w, r, &req) {
 		return
 	}
-	created, err := a.access.CreatePairingCode(r.Context(), who, req.Scopes)
+	var (
+		created core.CreatedCode
+		err     error
+	)
+	switch {
+	case req.Link != nil && req.Scopes != nil:
+		// A link's scopes are fixed (ADR-0035 §4).
+		writeProblem(w, newProblem(http.StatusUnprocessableEntity, "scope_invalid",
+			"The scope is not valid",
+			"A link code grants no scopes: a link may publish its apps' contracts and events and serve their actions, and nothing else. Send link or scopes, not both."))
+		return
+	case req.Link != nil:
+		created, err = a.access.CreateLinkCode(r.Context(), who, *req.Link)
+	default:
+		created, err = a.access.CreatePairingCode(r.Context(), who, req.Scopes)
+	}
 	if err != nil {
 		a.fail(w, r, err)
 		return

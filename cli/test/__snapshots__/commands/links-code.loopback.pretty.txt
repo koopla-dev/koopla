@@ -1,0 +1,10 @@
+
+{g}✓{/} Made a link code for {w}cy{/} on {w}hub.local{/}  {d}expires in 10 minutes · single use{/}
+
+    {d}code{/}   {w}KPL-7Q4-M2X{/}
+
+{g}┃{/} {w}Next{/}  Run on cy's machine
+{g}┃{/}       {g}koopla daemon link <team-hub-url> --code KPL-7Q4-M2X{/}
+  Use the address cy's machine reaches this hub at.
+
+[exit 0]

@@ -1,0 +1,6 @@
+# On Ada's local hub: every ping echo sends, echo records (ADR-0035 §13).
+rule: echo-pings-locally
+on: echo.ping.sent
+call: echo.record
+map:
+  message: "$.message"

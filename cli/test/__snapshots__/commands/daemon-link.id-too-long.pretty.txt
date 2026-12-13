@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx can't be shared{/}
+    {d}Its id is 43 characters. On the team hub it gets a link name of up to 20 and{/}
+    {d}a hyphen in front, and an id can be 63 at most, so shared ids stop at 42.{/}
+
+    {w}Try{/}
+    {d}·{/} share the others:
+      {g}koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X --app notes{/}
+
+  {d}E-LINK-APP-ID-TOO-LONG · koopla.dev/docs/errors/link-app-id-too-long{/}
+
+[exit 1]

@@ -1,0 +1,10 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/link-name-invalid",
+  "title": "The link name is not valid",
+  "status": 422,
+  "detail": "\"ada-2\" isn't a valid link name. A link name is lower-case letters and digits, starting with a letter, up to 20 characters: ada, bo, ci2.",
+  "code": "link_name_invalid"
+}

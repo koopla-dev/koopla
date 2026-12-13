@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "hub": "https://hub.team.dev",
+  "link": "ada",
+  "code": "KPL-7Q4-M2X",
+  "expires_at": "2026-12-12T11:24:03.000Z",
+  "replaces": true,
+  "warnings": [],
+  "next": [
+    "koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X"
+  ]
+}
+
+[exit 0]

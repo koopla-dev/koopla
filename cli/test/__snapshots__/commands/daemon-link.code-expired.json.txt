@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-CODE",
+    "message": "KPL-7Q4-M2X has expired",
+    "why": "A link code lasts 10 minutes.",
+    "try": [
+      {
+        "label": "ask hub.team.dev's operator for a new link code, then",
+        "command": "koopla daemon link https://hub.team.dev --code <code>"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-code",
+    "reason": "expired",
+    "hub": "https://hub.team.dev"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

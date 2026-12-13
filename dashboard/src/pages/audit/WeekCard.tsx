@@ -9,12 +9,13 @@ const PARTS = [
   { key: "operator", label: "People", fill: "bg-text-primary" },
   { key: "app", label: "Apps", fill: "bg-accent-default" },
   { key: "hub", label: "Hub", fill: "bg-text-hint" },
+  { key: "link", label: "Links", fill: "bg-border-control" },
 ] as const;
 
 /**
  * This week (Audit.dc.html, spec §5): changes since the start of the
- * person's week, split by People, Apps and Hub. Hub-wide: filters don't
- * change it.
+ * person's week, split by People, Apps and Hub, and Links in a week that
+ * has link entries. Hub-wide: filters don't change it.
  */
 export function WeekCard() {
   // The week turns over at midnight, so the clock ticks once a minute.
@@ -27,6 +28,10 @@ export function WeekCard() {
   ).toISOString();
   const stats = useQuery(auditStatsQuery(since));
   const total = stats.data?.total ?? 0;
+  // The board's three parts always show; Links only when the week has some.
+  const parts = PARTS.filter(
+    (p) => p.key !== "link" || (stats.data?.byActor.link ?? 0) > 0,
+  );
   return (
     <section
       aria-labelledby="audit-week"
@@ -59,19 +64,21 @@ export function WeekCard() {
             {total === 0 ? (
               <span className="block w-full bg-bg-control" />
             ) : (
-              PARTS.filter((p) => stats.data.byActor[p.key] > 0).map((p) => (
-                <span
-                  key={p.key}
-                  className={`block ${p.fill}`}
-                  style={{
-                    width: `${String((stats.data.byActor[p.key] / total) * 100)}%`,
-                  }}
-                />
-              ))
+              parts
+                .filter((p) => stats.data.byActor[p.key] > 0)
+                .map((p) => (
+                  <span
+                    key={p.key}
+                    className={`block ${p.fill}`}
+                    style={{
+                      width: `${String((stats.data.byActor[p.key] / total) * 100)}%`,
+                    }}
+                  />
+                ))
             )}
           </div>
           <ul className="m-0 mt-12 flex list-none flex-col gap-8 p-0 text-13">
-            {PARTS.map((p) => (
+            {parts.map((p) => (
               <li key={p.key} className="flex items-center gap-8">
                 <span
                   aria-hidden="true"
@@ -104,7 +111,7 @@ function WeekSkeleton() {
           <span className="mt-8 block h-week-skeleton w-60 rounded-4 bg-bg-control" />
           <span className="mt-14 block h-8 rounded-4 bg-bg-control" />
           <span className="mt-12 flex flex-col gap-8">
-            {PARTS.map((p) => (
+            {PARTS.filter((p) => p.key !== "link").map((p) => (
               <span
                 key={p.key}
                 className="block h-16 rounded-4 bg-bg-control"

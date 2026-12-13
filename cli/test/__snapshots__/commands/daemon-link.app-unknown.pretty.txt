@@ -1,0 +1,14 @@
+
+  {r}✕{/} {w}The local hub has no app named note{/}
+    {d}Did you mean {/}{w}notes{/}{d}? It has these apps:{/}
+
+    {d}·{/} budget-sync
+    {d}·{/} notes
+    {d}·{/} time-tracker
+
+    {w}Try{/}
+    {d}·{/} pair it first, from its folder: {g}koopla pair{/}
+
+  {d}E-LINK-APP-UNKNOWN · koopla.dev/docs/errors/link-app-unknown{/}
+
+[exit 1]

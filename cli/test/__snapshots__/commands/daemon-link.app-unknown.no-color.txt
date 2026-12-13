@@ -1,0 +1,12 @@
+--- stdout
+(nothing)
+--- stderr
+error The local hub has no app named note
+      why: Did you mean notes? It has these apps:
+      - budget-sync
+      - notes
+      - time-tracker
+      try: pair it first, from its folder: koopla pair
+      code: E-LINK-APP-UNKNOWN  docs: https://koopla.dev/docs/errors/link-app-unknown
+
+[exit 1]

@@ -1,0 +1,10 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/upstream-request-invalid",
+  "title": "The link request is invalid",
+  "status": 422,
+  "detail": "This hub isn't linked to a team hub, so linking takes a code from the team hub's operator.",
+  "code": "upstream_request_invalid"
+}

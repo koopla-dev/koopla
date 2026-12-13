@@ -1,0 +1,12 @@
+
+  {r}✕{/} {b}http://hub.team.dev{/}{w} isn't encrypted{/}
+    {d}The link's token would cross the network in the clear. Only a team hub on{/}
+    {d}this machine may use http://.{/}
+
+    {w}Try{/}
+    {d}·{/} use its https:// address:
+      {g}koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X{/}
+
+  {d}E-LINK-INSECURE-URL · koopla.dev/docs/errors/link-insecure-url{/}
+
+[exit 1]

@@ -1,0 +1,4 @@
+
+{g}✓{/} {w}cy{/} isn't linked{d} · nothing to revoke{/}
+
+[exit 0]

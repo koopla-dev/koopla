@@ -116,6 +116,9 @@ type EventRecord struct {
 	// RuleSet is the revision the event was matched against, or 0 when no
 	// set was active or the event broke the contract.
 	RuleSet int
+	// IdempotencyKey is the publisher's Idempotency-Key, or empty. It names
+	// one event of the app for the event's retention (ADR-0035 §6).
+	IdempotencyKey string
 }
 
 // ErrEventNotJSON is returned when an event message is not one JSON value.

@@ -71,7 +71,10 @@ func (m *MCP) pairingCode(ctx context.Context, code string, app domain.AppID) (d
 	var c domain.PairingCode
 	err = a.store.View(ctx, func(tx ReadTx) error {
 		var err error
-		if c, err = activeCode(ctx, tx, normalized, a.now()); err != nil {
+		if c, err = activeCode(ctx, tx, normalized, a.now(), false); err != nil {
+			return err
+		}
+		if err := checkNotReserved(ctx, tx, app); err != nil {
 			return err
 		}
 		if !slices.Contains(c.Scopes, domain.ScopeActionsServe) {
@@ -123,8 +126,11 @@ func (m *MCP) commitPairing(ctx context.Context, codeHash string, server domain.
 	)
 	err = a.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
-		c, err := activeCodeByHash(ctx, tx, codeHash, now)
+		c, err := activeCodeByHash(ctx, tx, codeHash, now, false)
 		if err != nil {
+			return err
+		}
+		if err := checkNotReserved(ctx, tx, server.App); err != nil {
 			return err
 		}
 		if step, err = publishMCP(ctx, tx, a.holds, draft, now, &principal, ids); err != nil {

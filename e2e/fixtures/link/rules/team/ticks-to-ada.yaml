@@ -1,0 +1,6 @@
+# On the team hub: every tick calls Ada's shared echo (ADR-0035 §13).
+rule: ticks-to-ada
+on: sink.tick.sent
+call: ada-echo.record
+map:
+  message: "$.message"

@@ -1,0 +1,11 @@
+
+  {w}Links on hub.team.dev{/}  {d}2{/}
+
+  {g}●{/} {w}ada{/}    {d}1 of 2 apps connected · last used just now · kpl_hub_3f9a…{/}
+    ada-budget-sync · ada-notes
+  {d}○{/} {w}bo{/}     {d}0 apps · last used 3 hours ago · kpl_hub_81c2…{/}
+    {d}no apps shared yet{/}
+
+{d}Revoke one with {/}{g}koopla links revoke <name>{/}
+
+[exit 0]

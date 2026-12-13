@@ -43,8 +43,13 @@ export type DetailLine =
   | { kind: "replay"; key: "result"; replay: string };
 
 export interface Described {
-  /** "Operator", "Hub" or the app's id. */
+  /** "Operator", "Hub", the app's id, or a link's name. */
   actor: string;
+  /**
+   * "Link" for a link, shown before its name, which looks like an app id
+   * (spec §2). The name alone is set in <bdi>.
+   */
+  actorLabel?: "Link";
   /** What follows the actor: "deployed 2 rule changes from main@4f2a91c". */
   sentence: Part[];
   tone: "danger" | "default";
@@ -109,18 +114,39 @@ const wordFor = (
 ): string | undefined =>
   key !== undefined && Object.hasOwn(table, key) ? table[key] : undefined;
 
-/** Who made the change (ADR-0019 §11): ids for apps, as Events shows them. */
+/** A link actor's name: detail.link (ADR-0035 §12). */
+const linkName = (entry: AuditEntry): string | undefined =>
+  entry.detail === null ? undefined : str(entry.detail, "link");
+
+/**
+ * Who made the change (ADR-0019 §11): ids for apps, as Events shows them,
+ * and a link's name, which follows the word "Link" (ADR-0035 §12).
+ */
 export function actorName(entry: AuditEntry): string {
-  if (entry.actor === "operator") return "Operator";
-  if (entry.actor === "hub") return "Hub";
-  return entry.app ?? "An app";
+  switch (entry.actor) {
+    case "operator":
+      return "Operator";
+    case "hub":
+      return "Hub";
+    case "link":
+      return linkName(entry) ?? "A link";
+    case "app":
+      return entry.app ?? "An app";
+  }
 }
 
-/** The avatar's letters (spec §2): OP, the app's first letter, or K. */
+/** The avatar's letters (spec §2): OP, the app's or link's first letter, or K. */
 export function initials(entry: AuditEntry): string {
-  if (entry.actor === "operator") return "OP";
-  if (entry.actor === "hub") return "K";
-  return (entry.app ?? "?").charAt(0).toUpperCase();
+  switch (entry.actor) {
+    case "operator":
+      return "OP";
+    case "hub":
+      return "K";
+    case "link":
+      return (linkName(entry) ?? "?").charAt(0).toUpperCase();
+    case "app":
+      return (entry.app ?? "?").charAt(0).toUpperCase();
+  }
 }
 
 /** What an action adds before the shared lines. */
@@ -399,9 +425,12 @@ const MINUTE = 60_000;
 
 const codeCreated: Describer = (d, entry) => {
   const details: DetailLine[] = [];
+  const link = str(d, "link");
   const code = str(d, "code");
   const scopes = strings(d, "scopes");
   const expires = str(d, "expiresAt");
+  // A link code names its link in place of scopes, first (ADR-0035 §4).
+  if (link !== undefined) details.push(line("link", id(link)));
   if (code !== undefined) details.push(line("code", id(code)));
   if (scopes !== undefined) details.push(scopeLine(scopes));
   const span =
@@ -414,9 +443,45 @@ const codeCreated: Describer = (d, entry) => {
       ),
     );
   return {
-    sentence: [t("created a one-time pairing code")],
+    sentence:
+      link === undefined
+        ? [t("created a one-time pairing code")]
+        : [t("created a one-time link code for "), id(link)],
     details,
   };
+};
+
+/** link.created (spec §3.15): the link is the actor. */
+const linkCreated: Describer = (d) => {
+  const token = str(d, "token");
+  const prefix = str(d, "prefix");
+  const code = str(d, "code");
+  const replaced = strings(d, "replaced") ?? [];
+  const details: DetailLine[] = [];
+  if (token !== undefined) details.push(line("token", id(token)));
+  if (prefix !== undefined) details.push(line("prefix", id(`${prefix}…`)));
+  if (code !== undefined) details.push(line("code", id(code)));
+  details.push(...ids("replaced", replaced));
+  return {
+    sentence: [
+      t(
+        replaced.length === 0
+          ? "linked a local hub"
+          : "linked a local hub, replacing the one linked before",
+      ),
+    ],
+    details,
+  };
+};
+
+/** link.revoked (spec §3.16): by the operator, or the link unlinking. */
+const linkRevoked: Describer = (d, entry) => {
+  const link = str(d, "link");
+  let sentence: Part[];
+  if (entry.actor === "link") sentence = [t("unlinked its local hub")];
+  else if (link === undefined) sentence = [t("revoked a link")];
+  else sentence = [t("revoked the link "), id(link)];
+  return { sentence, details: ids("tokens", strings(d, "tokens") ?? []) };
 };
 
 const tokenRevoked: Describer = (d, entry) => {
@@ -673,6 +738,8 @@ const DESCRIBERS: Readonly<Record<string, Describer>> = {
   "token.operator_created": operatorCreated,
   "settings.changed": settingsChanged,
   "replay.started": replayStarted,
+  "link.created": linkCreated,
+  "link.revoked": linkRevoked,
 };
 
 /** The sentence and Details of an entry (spec §3). */
@@ -701,6 +768,8 @@ export function describe(entry: AuditEntry): Described {
   }
   return {
     actor: actorName(entry),
+    ...(entry.actor === "link" &&
+      linkName(entry) !== undefined && { actorLabel: "Link" as const }),
     sentence: said.sentence,
     tone: said.danger === true ? "danger" : "default",
     details: [...said.details, ...shared(entry, said.details)],

@@ -1,0 +1,17 @@
+200 OK
+Content-Type: application/json
+
+{
+  "state": "unlinked",
+  "since": "2026-12-06T15:20:15.091Z",
+  "hub": "https://hub.team.dev",
+  "link": "ada",
+  "apps": [],
+  "outbox": {
+    "waiting": 0,
+    "failed": 0
+  },
+  "reason": "revoked",
+  "error": null,
+  "retryAt": null
+}

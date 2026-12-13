@@ -1,0 +1,11 @@
+
+{g}›{/} Unlink from {w}hub.team.dev{/} without telling it? {d}2 waiting events are{/}
+  {d}dropped{/} {d}(y/N){/}
+  {g}yes{/}
+
+{g}✓{/} Unlinked from {w}hub.team.dev{/} here  {d}ada · dropped 2 waiting events{/}
+{y}!{/} The link still works on {w}hub.team.dev{/}
+    Its token stays valid there until the team hub's operator revokes it. Ask
+    them to run: {g}koopla links revoke ada{/}
+
+[exit 0]

@@ -83,9 +83,9 @@ export type DeliverySummary = {
  */
 export type ReplayID = string;
 /**
- * Who made a change: the operator (the Audit page's People), an app, or the hub itself.
+ * Who made a change: the operator (the Audit page's People), an app, the hub itself, or a link to a local hub, for its own lifecycle (ADR-0035 §12).
  */
-export type AuditActor = "operator" | "app" | "hub";
+export type AuditActor = "operator" | "app" | "hub" | "link";
 /**
  * Which rules a replay runs with: original, the revision each call was made by, with its stored input; current, the active rule with the same id, whose map runs again on the event's payload.
  */
@@ -259,6 +259,10 @@ export type PairingRequest = ManifestPairingRequest | McpPairingRequest;
  * A static bearer token the hub presents to an MCP server as Authorization: Bearer <token> (RFC 6750). 1 to 4,096 visible ASCII characters with no spaces, so no CR or LF can reach a header. Without the Bearer scheme.
  */
 export type BearerToken = string;
+/**
+ * The name a team hub's operator gives a link, which prefixes its apps' ids there: ada in ada-notes (ADR-0035 §3). Lowercase letters and digits, starting with a letter, with no hyphen, so a linked id splits at its first hyphen.
+ */
+export type LinkName = string;
 /**
  * A lowercase hex SHA-256 (README §8, the audit log).
  */
@@ -484,7 +488,7 @@ export interface Problem {
    */
   digest?: string | null;
   /**
-   * Why the request failed, for three codes. For mcp_unreachable, why the hub couldn't list the MCP server's tools (ADR-0025 §7, ADR-0030 §6): authorization: the server answered 401 or 403 to a request without a credential; authorization_refused: it answered 401 or 403 to the credential the hub sent. For oauth_unavailable, why the hub can't sign in to the server's authorization server (ADR-0034 §4): no_metadata, metadata_invalid, no_pkce, no_registration, registration_refused or unreachable. For consent_failed, the sign-in's own reason (ADR-0034 §5): denied, refused, token_request_failed, tools_unlisted or expired.
+   * Why the request failed, for four codes. For mcp_unreachable, why the hub couldn't list the MCP server's tools (ADR-0025 §7, ADR-0030 §6): authorization: the server answered 401 or 403 to a request without a credential; authorization_refused: it answered 401 or 403 to the credential the hub sent. For oauth_unavailable, why the hub can't sign in to the server's authorization server (ADR-0034 §4): no_metadata, metadata_invalid, no_pkce, no_registration, registration_refused or unreachable. For consent_failed, the sign-in's own reason (ADR-0034 §5): denied, refused, token_request_failed, tools_unlisted or expired. For pairing_code_invalid, wrong_kind: the code is a link code sent to POST /api/v1/pairings, or an app's code sent to POST /api/v1/links (ADR-0035 §4).
    */
   reason?:
     | "no_connection"
@@ -507,7 +511,8 @@ export interface Problem {
     | "refused"
     | "token_request_failed"
     | "tools_unlisted"
-    | "expired";
+    | "expired"
+    | "wrong_kind";
   /**
    * The issuer of the MCP server's authorization server, for mcp_unreachable with the reason authorization when the hub found one it can sign in to, and for oauth_unavailable when it is known (ADR-0034 §6).
    */
@@ -1725,15 +1730,26 @@ export interface RuleCall {
   retrying: boolean;
 }
 /**
- * POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token. It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. A used code names the app it paired and the token it created.
+ * The request of POST /api/v1/pairing-codes (operator). scopes are what an app's token gets, domain.DefaultScopes when left out. link makes a link code for a local hub instead, which grants no scopes (ADR-0035 §4): link with scopes is scope_invalid.
  */
+export interface PairingCodeRequest {
+  scopes?: string[];
+  /**
+   * The link's name, checked against LinkName: link_name_invalid otherwise.
+   */
+  link?: string;
+}
 export interface PairingCode {
   id: string;
   /**
    * The code itself, such as KPL-7Q4-M2X.
    */
   code?: string;
-  scopes: Scopes;
+  scopes?: Scopes;
+  /**
+   * The link the code makes, for a link code.
+   */
+  link?: string;
   createdAt: Timestamp;
   expiresAt: Timestamp;
   /**
@@ -1912,6 +1928,143 @@ export interface AppRules1 {
    * The rules this app's contract pauses after the publish, by id.
    */
   paused: PausedRule[];
+}
+/**
+ * The request of POST /api/v1/links, which takes no credential: the link code is one (ADR-0035 §4). The hub reads code leniently, as a pairing code's.
+ */
+export interface LinkRequest {
+  code: string;
+}
+/**
+ * The 201 of POST /api/v1/links: the link's token, whose secret is shown only here, and the link. A new code for a name revokes the link's older tokens.
+ */
+export interface LinkCreated {
+  secret: string;
+  link: Link;
+}
+/**
+ * A link with an active token, as GET /api/v1/links lists it (ADR-0035 §4): its name, its token without the secret, and the apps it published on this hub, each <name>-<app>.
+ */
+export interface Link {
+  name: LinkName;
+  tokenId: string;
+  /**
+   * kpl_hub_ and the secret's first 4 hex characters.
+   */
+  prefix: string;
+  createdAt: Timestamp;
+  /**
+   * When the token last authenticated a request, to the minute; null until it has.
+   */
+  lastUsedAt: Timestamp | null;
+  /**
+   * The link's apps on this hub, sorted.
+   *
+   * Items: Entries whose apps include this app.
+   */
+  apps: string[];
+  /**
+   * How many of apps have a session open now.
+   */
+  connected: number;
+}
+/**
+ * GET /api/v1/links (operator): every link with an active token, sorted by name.
+ */
+export interface LinkList {
+  links: Link[];
+}
+/**
+ * The request of PUT /api/v1/upstream, on a hub started with --home (ADR-0035 §8). With code, the hub exchanges it with the team hub at hub and links, or gives the same link a new token. Without, it changes which local apps are shared. apps is the whole list of shared apps.
+ */
+export interface UpstreamRequest {
+  /**
+   * The team hub's origin: https://, or http:// on a loopback host.
+   */
+  hub: string;
+  /**
+   * A link code from the team hub's operator.
+   */
+  code?: string;
+  /**
+   * The local apps to share, each at most 42 characters long.
+   *
+   * @minItems 1
+   * @maxItems 32
+   */
+  apps: string[];
+}
+export interface Upstream {
+  state: "unlinked" | "linked" | "reconnecting";
+  /**
+   * When the state began; null when never linked.
+   */
+  since: Timestamp | null;
+  hub: string | null;
+  link: LinkName | null;
+  /**
+   * The shared apps, sorted by app.
+   */
+  apps: UpstreamApp[];
+  /**
+   * Shared apps' events still to send to the team hub, and those it refused.
+   */
+  outbox: {
+    waiting: number;
+    failed: number;
+  };
+  reason: "revoked" | null;
+  error: UpstreamError | null;
+  retryAt: Timestamp | null;
+}
+/**
+ * A shared app in Upstream: its local id, its name on the team hub, whether it is online on this hub, and whether its session to the team hub is open.
+ */
+export interface UpstreamApp {
+  /**
+   * Entries whose apps include this app.
+   */
+  app: string;
+  /**
+   * Entries whose apps include this app.
+   */
+  as: string;
+  online: boolean;
+  session: boolean;
+}
+/**
+ * Why a link is reconnecting. detail is in the words of design/specs/cli-link.md §2.1, naming the team hub by its host; code is for machines.
+ */
+export interface UpstreamError {
+  /**
+   * unreachable: no connection (refused, no such host). certificate: TLS failed. timeout: no answer in 10 seconds. server_error: a 5xx. restarting: the team hub closed the sessions with 1001. session_unanswered: a session missed its pong. refused: the team hub answered another problem, named in detail.
+   */
+  code:
+    | "unreachable"
+    | "certificate"
+    | "timeout"
+    | "server_error"
+    | "restarting"
+    | "session_unanswered"
+    | "refused";
+  detail: string;
+}
+/**
+ * The 200 of DELETE /api/v1/upstream (ADR-0035 §7): the link that was undone, with the waiting events it sent first, or dropped with force. hub and link are null when there was no link and nothing changed. revoked is true when the team hub revoked the link's token; false with force, or when it had already revoked it.
+ */
+export interface UpstreamUnlinked {
+  hub: string | null;
+  link: LinkName | null;
+  /**
+   * The apps that were shared, by their names on the team hub, sorted.
+   *
+   * Items: Entries whose apps include this app.
+   */
+  apps: string[];
+  sent: number;
+  dropped: number;
+  forced: boolean;
+  revoked: boolean;
 }
 /**
  * The 202 of POST /api/v1/pairings with mcp.oauth: the sign-in the pairing waits for. The code isn't spent (ADR-0034 §6).
@@ -2141,6 +2294,7 @@ export interface AuditStats {
     operator: number;
     app: number;
     hub: number;
+    link: number;
   };
 }
 /**

@@ -1,0 +1,233 @@
+{
+  "ok": true,
+  "running": true,
+  "change": null,
+  "url": "http://localhost:7400",
+  "pid": 4242,
+  "version": "0.1.0",
+  "started_at": "2026-12-12T09:14:03.120Z",
+  "home": "/tmp/koopla-test-ada/Library/Application Support/Koopla",
+  "log": "/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log",
+  "operator_token": "/tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token",
+  "autostart": {
+    "kind": "launchd",
+    "entry": "/tmp/koopla-test-ada/Library/LaunchAgents/dev.koopla.hub.plist",
+    "installed": true,
+    "binary": "/tmp/koopla-test-ada/.local/bin/koopla-hub"
+  },
+  "dashboard": "http://localhost:7400",
+  "link": {
+    "state": "linked",
+    "since": "2026-12-12T09:14:03.000Z",
+    "hub": "https://hub.team.dev",
+    "link": "ada",
+    "apps": [
+      {
+        "app": "app01",
+        "as": "ada-app01",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app02",
+        "as": "ada-app02",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app03",
+        "as": "ada-app03",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app04",
+        "as": "ada-app04",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app05",
+        "as": "ada-app05",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app06",
+        "as": "ada-app06",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app07",
+        "as": "ada-app07",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app08",
+        "as": "ada-app08",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app09",
+        "as": "ada-app09",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app10",
+        "as": "ada-app10",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app11",
+        "as": "ada-app11",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app12",
+        "as": "ada-app12",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app13",
+        "as": "ada-app13",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app14",
+        "as": "ada-app14",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app15",
+        "as": "ada-app15",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app16",
+        "as": "ada-app16",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app17",
+        "as": "ada-app17",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app18",
+        "as": "ada-app18",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app19",
+        "as": "ada-app19",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app20",
+        "as": "ada-app20",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app21",
+        "as": "ada-app21",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app22",
+        "as": "ada-app22",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app23",
+        "as": "ada-app23",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app24",
+        "as": "ada-app24",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app25",
+        "as": "ada-app25",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app26",
+        "as": "ada-app26",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app27",
+        "as": "ada-app27",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app28",
+        "as": "ada-app28",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app29",
+        "as": "ada-app29",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app30",
+        "as": "ada-app30",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "app31",
+        "as": "ada-app31",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "app32",
+        "as": "ada-app32",
+        "online": true,
+        "session": true
+      }
+    ],
+    "outbox": {
+      "waiting": 0,
+      "failed": 0
+    },
+    "reason": null,
+    "error": null,
+    "retry_at": null
+  },
+  "warnings": [],
+  "next": [
+    "koopla pair",
+    "http://localhost:7400"
+  ]
+}
+
+[exit 0]

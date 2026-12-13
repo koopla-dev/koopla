@@ -1,0 +1,11 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/app-id-reserved",
+  "title": "The app id is reserved",
+  "status": 422,
+  "detail": "App ids that start with ada- belong to the link \"ada\": only its local hub can create them. Pair the app under another id.",
+  "code": "app_id_reserved",
+  "app": "ada-notes"
+}

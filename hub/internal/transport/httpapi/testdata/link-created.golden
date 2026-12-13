@@ -1,0 +1,15 @@
+201 Created
+Content-Type: application/json
+
+{
+  "secret": "kpl_hub_6cc16abd70eefb90dc0ba0d14fb088630873b2c6ad943f7442356735984c35a3",
+  "link": {
+    "name": "ada",
+    "tokenId": "tok_aae89fc0f03e2959",
+    "prefix": "kpl_hub_6cc1",
+    "createdAt": "2026-12-06T15:20:15.091Z",
+    "lastUsedAt": null,
+    "apps": [],
+    "connected": 0
+  }
+}

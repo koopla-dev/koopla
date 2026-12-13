@@ -1,0 +1,24 @@
+
+{g}●{/} The local hub is running{d} · koopla-hub 0.1.0 · pid 4242{/}
+
+    {d}url{/}     {b}http://localhost:7400{/}
+    {d}login{/}   starts it · LaunchAgent {w}dev.koopla.hub{/}
+    {d}home{/}    {b}/tmp/koopla-test-ada/Library/Application Support/Koopla{/}
+    {d}log{/}     {b}/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log{/}
+    {d}token{/}
+    {b}/tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token{/}
+
+{d}○{/} Reconnecting to {w}hub.team.dev{/} as {w}ada{/}  {d}down for under a minute · next try in 8s{/}
+
+    {d}team hub{/}   {b}https://hub.team.dev{/}
+    {d}why{/}        notes's session to hub.team.dev stopped answering
+    {d}outbox{/}     {d}nothing waiting to send{/}
+
+  {w}Shared apps{/}
+    {d}○{/} notes    as {w}ada-notes{/}{d} · reconnecting{/}
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Pair an app                     {g}koopla pair{/}
+{g}┃{/} {d}2{/}  Sign in with the token file     {b}http://localhost:7400{/}
+
+[exit 0]

@@ -21,24 +21,9 @@ const summaryColumns = `id, attempt, app, action, version, rule, event, started_
 const callColumns = summaryColumns + `, params, response, problems, detail, pinned`
 
 func (r readTx) AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error) {
-	rows, err := r.tx.QueryContext(ctx, `SELECT `+tokenColumns+` FROM tokens WHERE app = ?`, string(app))
-	if err != nil {
-		return nil, fmt.Errorf("sqlite: tokens of %s: %w", app, err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	var out []domain.Token
-	for rows.Next() {
-		t, err := scanToken(rows)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: tokens of %s: %w", app, err)
-		}
-		out = append(out, t)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("sqlite: tokens of %s: %w", app, err)
-	}
-	return out, nil
+	// A linked app's tokens are its link's (ADR-0035 §11).
+	link, _, _ := domain.LinkOf(app)
+	return r.tokens(ctx, `SELECT `+tokenColumns+` FROM tokens WHERE app = ? OR link = ?`, string(app), nullString(string(link)))
 }
 
 func (r readTx) CallRecords(ctx context.Context, id domain.CallID) ([]domain.CallRecord, error) {
