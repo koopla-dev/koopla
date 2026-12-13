@@ -1,7 +1,6 @@
 // What pair says, built from facts (spec cli-pair). The session in index.ts
 // decides when; this file decides the words.
 import type { CompatFinding } from "@koopla/spec/types";
-import { checkHubAPI } from "@koopla/spec/validate";
 import {
   BadArgumentError,
   count,
@@ -53,22 +52,7 @@ export function addressReason(problem: AddressProblem): Text {
   return ["isn't a hub address", t.detail(addressAdvice(problem))];
 }
 
-/**
- * A code in its canonical form: upper case, spaces and hyphens dropped, KPL
- * optional (ADR-0016 §4). Anything that can't be one comes back trimmed.
- */
-export function normaliseCode(value: string): string {
-  let text = value.toUpperCase().replace(/[\s-]/gu, "");
-  if (text.length === 9 && text.startsWith("KPL")) text = text.slice(3);
-  return text.length === 6
-    ? `KPL-${text.slice(0, 3)}-${text.slice(3)}`
-    : value.trim();
-}
-
-/** Whether a value is a pairing code once normalised (the spec's pattern). */
-export function isPairingCode(value: string): boolean {
-  return checkHubAPI("PairingCodeText", normaliseCode(value)).length === 0;
-}
+export { isPairingCode, normaliseCode } from "../shared/code.js";
 
 /** Why a typed code isn't one (§5): "isn't a pairing code · codes look…". */
 export function codeReason(): Text {

@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}cy{/} {w}isn't a valid link name{/}
+    {d}A link name is lower-case letters and digits, starting with a letter, up to{/}
+    {d}20 characters: ada, bo, ci2.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}koopla links code --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

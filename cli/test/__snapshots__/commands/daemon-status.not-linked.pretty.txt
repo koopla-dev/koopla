@@ -1,0 +1,17 @@
+
+{g}●{/} The local hub is running{d} · koopla-hub 0.1.0 · pid 4242{/}
+
+    {d}url{/}     {b}http://localhost:7400{/}
+    {d}login{/}   starts it · LaunchAgent {w}dev.koopla.hub{/}
+    {d}home{/}    {b}/tmp/koopla-test-ada/Library/Application Support/Koopla{/}
+    {d}log{/}     {b}/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log{/}
+    {d}token{/}
+    {b}/tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token{/}
+
+{d}○{/} Not linked to a team hub  {g}koopla daemon link{/} shares local apps with one
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Pair an app                     {g}koopla pair{/}
+{g}┃{/} {d}2{/}  Sign in with the token file     {b}http://localhost:7400{/}
+
+[exit 0]

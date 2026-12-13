@@ -1,0 +1,17 @@
+--- stdout
+
+ok    Updated the apps shared with hub.team.dev  3 shared, 1 added
+
+Shared apps
+off   budget-sync     as ada-budget-sync, closed here, so hub.team.dev holds its calls
+live  notes           as ada-notes
+live  time-tracker    as ada-time-tracker
+--- stderr
+Which local apps should join hub.team.dev's shared rules?
+      [x] budget-sync     2.0.1 · closed
+      [x] notes           1.2.0 · running
+      [x] time-tracker    1.2.0 · running
+      space to toggle, a for all, enter to confirm
+ask   3 of 3 selected ok
+
+[exit 0]

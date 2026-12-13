@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "change": "unlinked",
+  "forced": false,
+  "hub": "https://hub.team.dev",
+  "link": "ada",
+  "sent": 3,
+  "dropped": 0,
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

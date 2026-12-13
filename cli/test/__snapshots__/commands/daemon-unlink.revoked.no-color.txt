@@ -1,0 +1,6 @@
+--- stdout
+ok    Unlinked, hub.team.dev had already revoked this link
+--- stderr
+(nothing)
+
+[exit 0]

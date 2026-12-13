@@ -46,6 +46,17 @@ import {
 } from "../../src/operator.js";
 import { AuditChainBrokenError } from "../../src/commands/audit/errors.js";
 import {
+  DaemonNotRunningError,
+  LinkAppIdTooLongError,
+  LinkAppUnknownError,
+  LinkCodeError,
+  LinkInsecureUrlError,
+  LinkOtherHubError,
+  LinkUnreachableError,
+} from "../../src/commands/daemon/link-errors.js";
+import { LinkNotFoundError } from "../../src/commands/links/errors.js";
+import { LinkUnsupportedError } from "../../src/commands/shared/link.js";
+import {
   DaemonStartFailedError,
   DaemonStopFailedError,
   PortInUseError,
@@ -496,6 +507,31 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new PortInUseError("hub", "linux"),
     new DaemonStartFailedError("linux", "/home/ada/.config/koopla/hub.log", []),
     new DaemonStopFailedError("linux", 4242),
+    new DaemonNotRunningError("link", ["daemon", "link"]),
+    new LinkCodeError(
+      "invalid",
+      "KPL-7Q4-M2X",
+      "https://hub.team.dev",
+      "hub.team.dev",
+    ),
+    new LinkUnreachableError({
+      command: "link",
+      hub: "https://hub.team.dev",
+      detail: "Can't reach hub.team.dev: connection refused",
+      code: true,
+      argv: ["daemon", "link"],
+    }),
+    new LinkUnsupportedError(
+      "hub.team.dev",
+      t.koopla("links", "list"),
+      true,
+      {},
+    ),
+    new LinkOtherHubError("https://hub.acme.dev", true, ["daemon", "link"]),
+    new LinkInsecureUrlError("http://hub.team.dev", ["daemon", "link"]),
+    new LinkAppUnknownError("notse", ["notes"]),
+    new LinkAppIdTooLongError("x".repeat(43), undefined),
+    new LinkNotFoundError("adda", "hub.team.dev", ["ada"]),
   ];
 
   /** Codes a command returns only as its check's failure, with its copy. */

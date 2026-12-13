@@ -16,6 +16,7 @@
     "binary": null
   },
   "dashboard": null,
+  "link": null,
   "warnings": [],
   "next": [
     "koopla daemon start"

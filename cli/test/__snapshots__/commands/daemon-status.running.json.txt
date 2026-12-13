@@ -16,6 +16,7 @@
     "binary": "/tmp/koopla-test-ada/.local/bin/koopla-hub"
   },
   "dashboard": "http://localhost:7400",
+  "link": null,
   "warnings": [],
   "next": [
     "koopla pair",

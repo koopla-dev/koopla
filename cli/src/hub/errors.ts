@@ -499,6 +499,23 @@ function retryAfterOf(detail: string): number | undefined {
  * The hub refused the token: 401 unauthenticated. Not a CliError: the
  * command knows which token it sent and where it came from (ADR-0017 §2).
  */
+/**
+ * A problem the hub answered that the command words itself, such as the
+ * link routes' (ADR-0035 §8): its code, status and Retry-After. title says
+ * what failed, for an E-HUB-ERROR when the command has no words of its own.
+ */
+export class HubProblemError extends Error {
+  constructor(
+    readonly title: string,
+    readonly problem: Problem,
+    readonly status: number,
+    readonly retryAfter: number | undefined,
+  ) {
+    super(`${title}: ${problem.code}`);
+    this.name = "HubProblemError";
+  }
+}
+
 export class TokenRefusedError extends Error {
   readonly hub: string;
   constructor(hub: string) {

@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error The local hub isn't running
+      why: It makes the link to the team hub, so it has to run first.
+      try: start it: koopla daemon start
+      try: then run: koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X
+      code: E-DAEMON-NOT-RUNNING  docs: https://koopla.dev/docs/errors/daemon-not-running
+
+[exit 1]

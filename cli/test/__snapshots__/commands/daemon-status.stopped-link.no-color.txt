@@ -1,0 +1,13 @@
+--- stdout
+off   The local hub isn't running, not set to start at login
+
+      login   not set up
+      home    /tmp/koopla-test-ada/Library/Application Support/Koopla
+      log     /tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log
+      token   /tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token
+
+next  1  Start it     koopla daemon start
+--- stderr
+(nothing)
+
+[exit 0]

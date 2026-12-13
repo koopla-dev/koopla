@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-APP-UNKNOWN",
+    "message": "The local hub has no app named note",
+    "why": "Did you mean notes? It has these apps:",
+    "try": [
+      {
+        "label": "pair it first, from its folder",
+        "command": "koopla pair"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-app-unknown",
+    "reason": "unknown",
+    "app": "note"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

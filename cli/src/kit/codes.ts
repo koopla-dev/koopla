@@ -214,6 +214,44 @@ export const errorCodes = {
     exit: ExitCode.Failed,
     summary: "The local hub was still running 10 seconds after its stop.",
   },
+  "E-DAEMON-NOT-RUNNING": {
+    exit: ExitCode.Failed,
+    summary: "The local hub isn't running, and the command needs it.",
+  },
+  "E-LINK-CODE": {
+    exit: ExitCode.Failed,
+    summary:
+      "The team hub refused the link code: unknown, expired, used, or not a link code.",
+  },
+  "E-LINK-UNREACHABLE": {
+    exit: ExitCode.Failed,
+    summary: "The local hub couldn't reach the team hub to link or unlink.",
+  },
+  "E-LINK-UNSUPPORTED": {
+    exit: ExitCode.Failed,
+    summary: "The team hub's koopla-hub is older than links.",
+  },
+  "E-LINK-OTHER-HUB": {
+    exit: ExitCode.Failed,
+    summary: "The local hub is linked to another team hub.",
+  },
+  "E-LINK-INSECURE-URL": {
+    exit: ExitCode.Failed,
+    summary: "The team hub's address is http:// and not on this machine.",
+  },
+  "E-LINK-APP-UNKNOWN": {
+    exit: ExitCode.Failed,
+    summary: "--app names an app the local hub doesn't have, or it has none.",
+  },
+  "E-LINK-APP-ID-TOO-LONG": {
+    exit: ExitCode.Failed,
+    summary:
+      "An app id is longer than 42 characters, so its name on the team hub would pass 63.",
+  },
+  "E-LINK-NOT-FOUND": {
+    exit: ExitCode.Failed,
+    summary: "The team hub never had a link with that name.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -301,6 +339,18 @@ export const warningCodes = {
   "W-DAEMON-TOKEN-REFUSED": {
     summary:
       "The local hub didn't accept its operator-token file, so koopla pair asks for a pairing code.",
+  },
+  "W-LINK-RECONNECTING": {
+    summary:
+      "Linked, but the local hub hasn't connected within 15 seconds. It keeps trying.",
+  },
+  "W-LINK-FORCED": {
+    summary:
+      "Unlinked with --force: the link's token still works on the team hub until its operator revokes it.",
+  },
+  "W-LINK-REVOKED": {
+    summary:
+      "The team hub revoked this local hub's link. Linking again takes a new link code.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

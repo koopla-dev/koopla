@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-NOT-FOUND",
+    "message": "hub.team.dev has no link named adda",
+    "why": "Did you mean ada?",
+    "try": [
+      {
+        "label": "see its links",
+        "command": "koopla links list"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-not-found",
+    "link": "adda"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

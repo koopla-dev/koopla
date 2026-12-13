@@ -1,0 +1,8 @@
+--- stdout
+(nothing)
+--- stderr
+error hub.team.dev has no link named carol
+      try: see its links: koopla links list
+      code: E-LINK-NOT-FOUND  docs: https://koopla.dev/docs/errors/link-not-found
+
+[exit 1]

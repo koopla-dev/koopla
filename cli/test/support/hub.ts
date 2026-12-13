@@ -263,6 +263,10 @@ function success(request: Request, status: number): HubAPIDef | undefined {
   if (path === "/api/v1/pairing-codes")
     return status === 201 ? "PairingCode" : undefined;
   if (status !== 200) return undefined;
+  if (path === "/api/v1/upstream")
+    return request.method === "DELETE" ? "UpstreamUnlinked" : "Upstream";
+  if (path === "/api/v1/links") return "LinkList";
+  if (path === "/api/v1/apps") return "AppList";
   if (path === "/api/v1/replays/plan") return "ReplayPlan";
   if (path.startsWith("/api/v1/replays/")) return "Replay";
   if (/^\/api\/v1\/apps\/[^/]+$/u.test(path)) return "App";

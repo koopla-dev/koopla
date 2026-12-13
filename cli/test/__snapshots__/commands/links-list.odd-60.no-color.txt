@@ -1,0 +1,11 @@
+--- stdout
+Links on hub.team.dev  1
+
+  live  abcdefghijklmnopqrst    1 of 2 apps connected, last used just now, kpl_hub_3f9a…
+        abcdefghijklmnopqrst-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa · abcdefghijklmnopqrst-notes
+
+Revoke one with koopla links revoke <name>
+--- stderr
+(nothing)
+
+[exit 0]

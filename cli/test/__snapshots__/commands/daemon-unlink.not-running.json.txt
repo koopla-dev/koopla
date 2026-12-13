@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-DAEMON-NOT-RUNNING",
+    "message": "The local hub isn't running",
+    "why": "It holds the link, so it has to run to unlink.",
+    "try": [
+      {
+        "label": "start it",
+        "command": "koopla daemon start"
+      },
+      {
+        "label": "then run",
+        "command": "koopla daemon unlink"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/daemon-not-running"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

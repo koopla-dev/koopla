@@ -11,6 +11,7 @@ import {
   type Warning,
 } from "../../kit/index.js";
 import type { Change } from "../../rules/index.js";
+import { ago } from "../shared/time.js";
 
 /** A missing retry.attempts is its default (spec README §9). */
 const DEFAULT_ATTEMPTS = 5;
@@ -179,16 +180,7 @@ export function lastRan(at: string | null, now: number): string {
   return at === null ? "never ran" : `last ran ${ago(Date.parse(at), now)}`;
 }
 
-/** Relative to now, in days at most: "just now", "4 minutes ago" (§2.3). */
-export function ago(then: number, now: number): string {
-  const seconds = Math.max(0, Math.floor((now - then) / 1000));
-  if (seconds < 60) return "just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${count(minutes, "minute")} ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${count(hours, "hour")} ago`;
-  return `${count(Math.floor(hours / 24), "day")} ago`;
-}
+export { ago } from "../shared/time.js";
 
 /** What a rule's result line says (§2.4, §2.6). */
 export function resultDetail(

@@ -1,0 +1,15 @@
+
+{g}›{/} Unlink from {w}hub.team.dev{/}? {d}Linking again takes a new link code{/} {d}(y/N){/} {g}yes{/}
+
+  {r}✕{/} {w}Can't unlink: the local hub can't reach {/}{b}https://hub.team.dev{/}
+    {d}hub.team.dev isn't answering: connection refused. The link is as it was, and{/}
+    {d}2 events are still waiting to send.{/}
+
+    {w}Try{/}
+    {d}·{/} run it again when hub.team.dev is back: {g}koopla daemon unlink{/}
+    {d}·{/} or unlink here only, leaving the link valid there:
+      {g}koopla daemon unlink --force{/}
+
+  {d}E-LINK-UNREACHABLE · koopla.dev/docs/errors/link-unreachable{/}
+
+[exit 1]

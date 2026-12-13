@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--code hello isn't a link code",
+    "why": "Link codes look like KPL-7Q4-M2X.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla daemon link --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--code"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

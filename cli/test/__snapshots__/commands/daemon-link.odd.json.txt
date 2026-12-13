@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "change": "linked",
+  "added": [
+    "notes"
+  ],
+  "removed": [],
+  "link": {
+    "state": "reconnecting",
+    "since": "2026-12-12T11:10:03.000Z",
+    "hub": "https://hub.team.dev",
+    "link": "ada",
+    "apps": [
+      {
+        "app": "notes",
+        "as": "ada-notes",
+        "online": true,
+        "session": true
+      }
+    ],
+    "outbox": {
+      "waiting": 0,
+      "failed": 0
+    },
+    "reason": null,
+    "error": {
+      "code": "refused",
+      "detail": "hub.team.dev answered \u001b[2J\u001b[31mevil\u001b[0m"
+    },
+    "retry_at": "2026-12-12T11:14:11.000Z"
+  },
+  "warnings": [
+    {
+      "code": "W-LINK-RECONNECTING",
+      "message": "Not connected yet. The local hub keeps trying on its own. koopla daemon status shows when it's connected."
+    }
+  ],
+  "next": []
+}
+
+[exit 0]

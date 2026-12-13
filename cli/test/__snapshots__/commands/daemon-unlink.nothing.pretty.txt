@@ -1,0 +1,4 @@
+
+{g}✓{/} Not linked to a team hub{d} · nothing to unlink{/}
+
+[exit 0]

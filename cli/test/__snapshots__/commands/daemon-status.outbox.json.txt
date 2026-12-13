@@ -1,0 +1,56 @@
+{
+  "ok": true,
+  "running": true,
+  "change": null,
+  "url": "http://localhost:7400",
+  "pid": 4242,
+  "version": "0.1.0",
+  "started_at": "2026-12-12T09:14:03.120Z",
+  "home": "/tmp/koopla-test-ada/Library/Application Support/Koopla",
+  "log": "/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log",
+  "operator_token": "/tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token",
+  "autostart": {
+    "kind": "launchd",
+    "entry": "/tmp/koopla-test-ada/Library/LaunchAgents/dev.koopla.hub.plist",
+    "installed": true,
+    "binary": "/tmp/koopla-test-ada/.local/bin/koopla-hub"
+  },
+  "dashboard": "http://localhost:7400",
+  "link": {
+    "state": "reconnecting",
+    "since": "2026-12-12T11:10:03.000Z",
+    "hub": "https://hub.team.dev",
+    "link": "ada",
+    "apps": [
+      {
+        "app": "budget-sync",
+        "as": "ada-budget-sync",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "notes",
+        "as": "ada-notes",
+        "online": true,
+        "session": true
+      }
+    ],
+    "outbox": {
+      "waiting": 3,
+      "failed": 1
+    },
+    "reason": null,
+    "error": {
+      "code": "unreachable",
+      "detail": "hub.team.dev isn't answering: connection refused"
+    },
+    "retry_at": "2026-12-12T11:14:11.000Z"
+  },
+  "warnings": [],
+  "next": [
+    "koopla pair",
+    "http://localhost:7400"
+  ]
+}
+
+[exit 0]

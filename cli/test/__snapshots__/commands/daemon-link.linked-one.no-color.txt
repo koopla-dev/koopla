@@ -1,0 +1,11 @@
+--- stdout
+ok    Linked to hub.team.dev as ada  in <0.1s
+
+Shared apps
+live  notes    as ada-notes
+
+Shared rules call this app ada-notes, koopla.dev/docs/team-hub-link
+--- stderr
+(nothing)
+
+[exit 0]

@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-APP-ID-TOO-LONG",
+    "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx can't be shared",
+    "why": "Its id is 43 characters. On the team hub it gets a link name of up to 20 and a hyphen in front, and an id can be 63 at most, so shared ids stop at 42.",
+    "try": [
+      {
+        "label": "share the others",
+        "command": "koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X --app notes"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-app-id-too-long",
+    "app": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "length": 43
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

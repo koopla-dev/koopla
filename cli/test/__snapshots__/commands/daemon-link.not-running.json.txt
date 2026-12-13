@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-DAEMON-NOT-RUNNING",
+    "message": "The local hub isn't running",
+    "why": "It makes the link to the team hub, so it has to run first.",
+    "try": [
+      {
+        "label": "start it",
+        "command": "koopla daemon start"
+      },
+      {
+        "label": "then run",
+        "command": "koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/daemon-not-running"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

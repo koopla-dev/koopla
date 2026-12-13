@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}The local hub can't reach {/}{b}https://hub.team.dev{/}
+    {d}hub.team.dev isn't answering: connection refused. The code isn't spent.{/}
+
+    {w}Try{/}
+    {d}·{/} check the address, then run:
+      {g}koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X --app notes --a{/}
+{g}pp budget-sync{/}
+
+  {d}E-LINK-UNREACHABLE · koopla.dev/docs/errors/link-unreachable{/}
+
+[exit 1]
