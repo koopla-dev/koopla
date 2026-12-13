@@ -136,7 +136,9 @@ describe("run: starting", () => {
     const error = (await done.catch((e: unknown) => e)) as AdapterError;
     expect(error).toBeInstanceOf(AdapterError);
     expect(error.code).toBe("koopla_json_stale");
-    expect(error.message).toContain("action get_item differ");
+    expect(error.message).toBe(
+      "koopla.json is out of date with openapi.json: get_item changed. Run koopla-openapi generate, then start run again.",
+    );
     expect(error.message).toContain("koopla-openapi generate");
     expect(app.connect).not.toHaveBeenCalled();
   });
@@ -333,6 +335,7 @@ describe("handler: one call", () => {
       fetch: fake,
       out: (line) => lines.push(line),
       graceMs: upstreamGraceMs,
+      width: 3,
     });
     return {
       sent,
@@ -371,6 +374,31 @@ describe("handler: one call", () => {
       },
     });
     expect(lines).toEqual(["✓ act  POST /invoices  201  call_1"]);
+  });
+
+  it("pads the action name to the widest, so a run's lines line up", async () => {
+    const lines: string[] = [];
+    const run = handler("get", get, {
+      server: "https://api.example.com",
+      headers: {},
+      fetch: () => Promise.resolve(json({})),
+      out: (line) => lines.push(line),
+      graceMs: upstreamGraceMs,
+      width: 14,
+    });
+    await run(
+      { id: "a" },
+      {
+        id: "call_1",
+        attempt: 1,
+        rule: undefined,
+        event: undefined,
+        signal: new AbortController().signal,
+      },
+    );
+    expect(lines).toEqual([
+      "✓ get             GET /invoices/{id}  200  call_1",
+    ]);
   });
 
   it("never logs a body or a header value", async () => {

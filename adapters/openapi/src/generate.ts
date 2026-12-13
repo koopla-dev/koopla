@@ -45,7 +45,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
 
   for (const d of translation.dropped) {
     out(
-      `! ${d.action === undefined ? "" : `${d.action}: `}left out the pattern ${JSON.stringify(d.pattern)} at ${d.at}: ${d.message.replace(/^must be /, "it is not ")}. The upstream still checks it.`,
+      `! ${d.action === undefined ? "" : `${d.action}: `}left out the pattern ${JSON.stringify(d.pattern)} at ${d.at}: ${d.message.replace(/^must be a portable pattern/, "not portable")}. The upstream still checks it.`,
     );
   }
 
@@ -63,7 +63,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
         "koopla_json_stale",
         previous === undefined
           ? "koopla.json doesn't exist. Run koopla-openapi generate."
-          : `koopla.json is out of date: ${differences(manifest, previous).join(", ")} differ. Run koopla-openapi generate.`,
+          : `koopla.json is out of date with ${source.config.openapi}: ${differences(manifest, previous).join(", ")} changed. Run koopla-openapi generate.`,
       );
     }
     out(`✓ koopla.json is up to date: ${described}`);
@@ -73,7 +73,7 @@ export async function generate(options: GenerateOptions): Promise<void> {
     await files.write("koopla.json", `${JSON.stringify(manifest, null, 2)}\n`);
     if (previous !== undefined) {
       out(
-        `! koopla.json changes, and version is still ${version}. If a hub already has ${version}, bump version: a major bump if it breaks callers. koopla test says which.`,
+        `! koopla.json changed but version is still ${version}. If a hub already has ${version}, bump it (major if callers break; koopla test tells you).`,
       );
     }
     out(`✓ Wrote koopla.json: ${described}`);

@@ -93,6 +93,7 @@ export async function run(options: RunOptions): Promise<void> {
       },
     },
   });
+  const width = Math.max(...[...plan.routes.keys()].map((name) => name.length));
   for (const [name, route] of plan.routes) {
     app.action(
       name,
@@ -103,6 +104,7 @@ export async function run(options: RunOptions): Promise<void> {
         fetch: options.fetch,
         out,
         graceMs: upstreamGraceMs,
+        width,
       }),
     );
   }
@@ -212,7 +214,7 @@ function verified(
   if (drift.length > 0) {
     throw new AdapterError(
       "koopla_json_stale",
-      `koopla.json no longer matches ${openapi}: ${drift.join(", ")} differ. Run koopla-openapi generate, bump the version as koopla test says, and start again.`,
+      `koopla.json is out of date with ${openapi}: ${drift.join(", ")} changed. Run koopla-openapi generate, then start run again.`,
     );
   }
   return { manifest, routes: translation.routes, server: translation.server };
@@ -234,6 +236,8 @@ export interface HandlerDeps {
   readonly out: (line: string) => void;
   /** How long past the action's timeout the upstream gets. */
   readonly graceMs: number;
+  /** The widest action name, so a run's lines line up. */
+  readonly width: number;
 }
 
 /** The handler of one action: builds the request, sends it and maps the answer. */
@@ -254,7 +258,7 @@ export function handler(
     const log = (glyph: string, status: string): void => {
       // Never a body or a header value (ADR-0011 §5).
       deps.out(
-        `${glyph} ${name}  ${route.method} ${route.path}  ${status}  ${call.id}`,
+        `${glyph} ${name.padEnd(deps.width)}  ${route.method} ${route.path}  ${status}  ${call.id}`,
       );
     };
 

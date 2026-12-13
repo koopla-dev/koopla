@@ -103,8 +103,8 @@ describe("an app that can't run the SDK, through the OpenAPI adapter", () => {
     });
 
     expect(started.exitCode).toBe(1);
-    expect(started.stderr).toContain("✕ koopla.json no longer matches");
-    expect(started.stderr).toContain("action get_invoice differ");
+    expect(started.stderr).toContain("✕ koopla.json is out of date with");
+    expect(started.stderr).toContain("get_invoice changed");
     expect(started.stderr).toContain("(koopla_json_stale)");
   });
 

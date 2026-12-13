@@ -14,7 +14,7 @@ export function canonical(value: unknown): string {
 
 /**
  * What differs between the manifest a translation gives and the one in
- * koopla.json, ignoring `version`: each action and schema by name, then the
+ * koopla.json, ignoring `version`: each action by name, each schema as `schema <name>`, then the
  * other members. Empty when they are the same.
  */
 export function differences(expected: Manifest, actual: Manifest): string[] {
@@ -22,10 +22,10 @@ export function differences(expected: Manifest, actual: Manifest): string[] {
   for (const member of ["actions", "schemas"] as const) {
     const want = members(expected[member]);
     const have = members(actual[member]);
-    const label = member === "actions" ? "action" : "schema";
+    const label = member === "actions" ? "" : "schema ";
     for (const name of [...new Set([...want.keys(), ...have.keys()])].sort()) {
       if (canonical(want.get(name)) !== canonical(have.get(name))) {
-        found.push(`${label} ${name}`);
+        found.push(`${label}${name}`);
       }
     }
   }

@@ -89,7 +89,7 @@ describe("generate", () => {
     const lines = await generated(folder);
 
     expect(lines).toEqual([
-      "! koopla.json changes, and version is still 2.3.0. If a hub already has 2.3.0, bump version: a major bump if it breaks callers. koopla test says which.",
+      "! koopla.json changed but version is still 2.3.0. If a hub already has 2.3.0, bump it (major if callers break; koopla test tells you).",
       "✓ Wrote koopla.json: demo 2.3.0, 1 action from openapi.json",
       "  get_item  GET /items/{id}",
     ]);
@@ -109,7 +109,7 @@ describe("generate", () => {
   it("says which patterns it left out, and keeps going", async () => {
     const lines = await generated(folderOf("dropped-pattern"));
     expect(lines[0]).toBe(
-      '! x: left out the pattern "^(?!x)[a-z]+@" at /actions/x/input/properties/body/properties/email/pattern: it is not a portable pattern: "(?!" at character 2 is a lookahead. The upstream still checks it.',
+      '! x: left out the pattern "^(?!x)[a-z]+@" at /actions/x/input/properties/body/properties/email/pattern: not portable: "(?!" at character 2 is a lookahead. The upstream still checks it.',
     );
     expect(lines[1]).toMatch(/^✓ Wrote koopla.json/);
   });
@@ -170,7 +170,7 @@ describe("generate --check", () => {
     expect(error).toBeInstanceOf(AdapterError);
     expect(error).toMatchObject({ code: "koopla_json_stale" });
     expect((error as Error).message).toBe(
-      "koopla.json is out of date: schema Item differ. Run koopla-openapi generate.",
+      "koopla.json is out of date with openapi.json: schema Item changed. Run koopla-openapi generate.",
     );
     expect(folder.written).toEqual([]);
   });

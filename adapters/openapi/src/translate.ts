@@ -272,7 +272,7 @@ class Build {
       this.errors.push(
         new AdapterError(
           "operation_not_found",
-          `${config.operation} is not in the document`,
+          `operation ${config.operation} is not in the document`,
           { action: name },
         ),
       );
