@@ -8,6 +8,7 @@ import tokens from "@koopla/design/tokens.json" with { type: "json" };
 import geist400 from "@fontsource/geist/files/geist-latin-400-normal.woff2?url";
 import geist600 from "@fontsource/geist/files/geist-latin-600-normal.woff2?url";
 import mono400 from "@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2?url";
+import mono600 from "@fontsource/geist-mono/files/geist-mono-latin-600-normal.woff2?url";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import SearchDialog from "../components/SearchDialog.astro";
@@ -30,6 +31,11 @@ interface Props {
   noindex?: boolean | undefined;
   /** The changelog's feed. */
   feed?: string | undefined;
+  /**
+   * The page sets text in Geist Mono 600 above the fold of a very long
+   * page: preload it, or its late swap shifts the whole page (CLS).
+   */
+  monoBold?: boolean | undefined;
 }
 const {
   title,
@@ -41,12 +47,13 @@ const {
   canonical,
   noindex,
   feed,
+  monoBold = false,
 } = Astro.props;
 const docs = header === "docs";
 const canonicalUrl = new URL(canonical ?? Astro.url.pathname, Astro.site);
 // The Latin files the first screen uses: the h1, the paragraph and the
 // install command (ADR-0027 §4).
-const preload = [geist600, geist400, mono400];
+const preload = [geist600, geist400, mono400, ...(monoBold ? [mono600] : [])];
 ---
 
 <!doctype html>

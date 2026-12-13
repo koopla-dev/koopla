@@ -58,6 +58,7 @@ const usedBy = (anchor: string) => users.get(`${schema.name}#${anchor}`) ?? [];
   description={typeof description === "string" ? description : undefined}
   menu="Definitions"
   indexed={spec === current}
+  monoBold
 >
   {[true, false].map((live) => (
     <nav

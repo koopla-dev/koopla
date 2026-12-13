@@ -229,6 +229,32 @@ describe("dist/", () => {
     });
   });
 
+  // The schema reference is a very long page: Geist Mono 600 swapping in
+  // late shifts all of it, and Lighthouse's performance score (gated at
+  // 95) drops to 94 on CI.
+  describe("a schema page preloads the bold mono font", () => {
+    const schema = pages.find(
+      (p) => p.name === "/spec/0.1/schemas/hub-api/",
+    )?.doc;
+    const preloaded = (d: Document | undefined): string[] =>
+      [...(d?.querySelectorAll('link[rel="preload"][as="font"]') ?? [])].map(
+        (l) => l.getAttribute("href") ?? "",
+      );
+
+    it("loads geist-mono 600 first", () => {
+      expect(
+        preloaded(schema).some((h) => h.includes("geist-mono-latin-600")),
+      ).toBe(true);
+    });
+
+    it("leaves the landing page's preloads alone", () => {
+      const landing = pages.find((p) => p.name === "/")?.doc;
+      expect(
+        preloaded(landing).some((h) => h.includes("geist-mono-latin-600")),
+      ).toBe(false);
+    });
+  });
+
   // Below 760 px the docker command takes three lines with a two-space
   // indent, so Copy keeps its place on the right at 390 px (spec §10); it
   // always copies one line.
