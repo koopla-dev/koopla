@@ -159,8 +159,12 @@ type SealedCredential struct {
 	KeyID string
 	// Sealed is the nonce, then the ciphertext and its tag.
 	Sealed []byte
-	// SetAt is when it was set, in UTC to the millisecond.
+	// SetAt is when it was set, in UTC to the millisecond: for an oauth
+	// grant, when someone signed in.
 	SetAt time.Time
+	// Grant is what an oauth credential keeps in the clear beside its seal
+	// (ADR-0034 §8); nil for a bearer token.
+	Grant *GrantInfo
 }
 
 // SealCredential seals secret for label under key, set at at. nonce must be
@@ -212,17 +216,26 @@ const (
 	// CredentialOtherOrigin was given for another origin than the app's
 	// server has now.
 	CredentialOtherOrigin ServerCredentialState = "other_origin"
+	// CredentialNeedsConsent is an oauth grant whose authorization server
+	// refused to refresh it, or that has no refresh token and whose access
+	// token was refused: someone has to sign in again (ADR-0034 §9). The
+	// hub keeps sending its access token until the server refuses it.
+	CredentialNeedsConsent ServerCredentialState = "needs_consent"
 )
 
 // State says whether the hub sends the credential to the server current
-// reaches, with the key whose ID is keyID, without opening it: §4's
-// origin and key conditions.
+// reaches, with the key whose ID is keyID, without opening it: ADR-0030
+// §4's origin and key conditions, then whether an oauth grant needs
+// someone to sign in again. The first of unreadable, other_origin,
+// needs_consent and ok that applies wins (ADR-0034 §11).
 func (c SealedCredential) State(keyID string, current Transport) ServerCredentialState {
 	switch {
 	case c.KeyID != keyID:
 		return CredentialUnreadable
 	case !c.ForTransport(current):
 		return CredentialOtherOrigin
+	case c.Grant != nil && c.Grant.NeedsConsent():
+		return CredentialNeedsConsent
 	default:
 		return CredentialOK
 	}
@@ -267,11 +280,19 @@ type ServerCredentialStatus struct {
 	Origin string
 	SetAt  time.Time
 	State  ServerCredentialState
+	// Grant is an oauth grant's issuer, expiry and refresh failure; nil
+	// for a bearer token.
+	Grant *GrantInfo
 }
 
 // Status returns how Settings shows the credential.
 func (c SealedCredential) Status(keyID string, current Transport) ServerCredentialStatus {
-	return ServerCredentialStatus{Kind: c.Kind, Origin: c.Origin, SetAt: c.SetAt, State: c.State(keyID, current)}
+	out := ServerCredentialStatus{Kind: c.Kind, Origin: c.Origin, SetAt: c.SetAt, State: c.State(keyID, current)}
+	if c.Grant != nil {
+		grant := *c.Grant
+		out.Grant = &grant
+	}
+	return out
 }
 
 // CredentialNotFoundError reports a token that has no server credential.

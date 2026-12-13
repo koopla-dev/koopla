@@ -3,8 +3,12 @@ package mcp
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 
+	"github.com/modelcontextprotocol/go-sdk/oauthex"
+
+	"github.com/koopla-dev/koopla/hub/internal/domain"
 	"github.com/koopla-dev/koopla/hub/internal/transport/egress"
 )
 
@@ -31,7 +35,7 @@ func (t egressTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.egress.Do(req)
 	if err == nil && req.Method == http.MethodPost {
 		if ex, ok := req.Context().Value(exchangeKey{}).(*exchange); ok {
-			ex.saw(resp.StatusCode)
+			ex.saw(resp.StatusCode, resp.Header.Values("WWW-Authenticate"))
 		}
 	}
 	return resp, err
@@ -40,11 +44,14 @@ func (t egressTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 // exchange records the HTTP answers to one operation's POSTs. The SDK's
 // errors say a status only in their text, so the adapter reads it here: a
 // status tells unreachable from a bad response (ADR-0025 §6), and 401 from
-// a server that is down.
+// a server that is down. A 401's challenge names the server's
+// authorization server (ADR-0034 §4).
 type exchange struct {
 	mu       sync.Mutex
 	status   int  // the last status other than 2xx, or 0
 	answered bool // a POST was answered 2xx
+	// challenge is the WWW-Authenticate header values of the last 401.
+	challenge []string
 }
 
 type exchangeKey struct{}
@@ -55,7 +62,9 @@ func withExchange(ctx context.Context) (context.Context, *exchange) {
 	return context.WithValue(ctx, exchangeKey{}, ex), ex
 }
 
-func (ex *exchange) saw(status int) {
+// saw records a POST's status, and the WWW-Authenticate header values it
+// came with.
+func (ex *exchange) saw(status int, challenge []string) {
 	ex.mu.Lock()
 	defer ex.mu.Unlock()
 	if status >= 200 && status < 300 {
@@ -63,6 +72,9 @@ func (ex *exchange) saw(status int) {
 		return
 	}
 	ex.status = status
+	if status == http.StatusUnauthorized {
+		ex.challenge = challenge
+	}
 }
 
 // result returns the last status other than 2xx, or 0, and whether a POST
@@ -74,4 +86,27 @@ func (ex *exchange) result() (status int, answered bool) {
 	ex.mu.Lock()
 	defer ex.mu.Unlock()
 	return ex.status, ex.answered
+}
+
+// bearerChallenge returns the Bearer challenge of the last 401, or none when it
+// had none or it can't be parsed: discovery then tries the well-known URLs
+// (ADR-0034 §4).
+func (ex *exchange) bearerChallenge() domain.AuthChallenge {
+	if ex == nil {
+		return domain.AuthChallenge{}
+	}
+	ex.mu.Lock()
+	headers := ex.challenge
+	ex.mu.Unlock()
+	challenges, err := oauthex.ParseWWWAuthenticate(headers)
+	if err != nil {
+		return domain.AuthChallenge{}
+	}
+	for _, c := range challenges {
+		if c.Scheme != "bearer" {
+			continue
+		}
+		return domain.AuthChallenge{ResourceMetadata: c.Params["resource_metadata"], Scope: strings.Fields(c.Params["scope"])}
+	}
+	return domain.AuthChallenge{}
 }

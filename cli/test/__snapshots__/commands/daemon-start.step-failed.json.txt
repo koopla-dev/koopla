@@ -1,0 +1,29 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-DAEMON-START-FAILED",
+    "message": "The local hub didn't start",
+    "why": "launchctl bootstrap gui/501 /tmp/koopla-test-ada/Library/LaunchAgents/dev.koopla.hub.plist exited with 5. It said:",
+    "try": [
+      {
+        "label": "read its log",
+        "command": "tail -n 50 \"/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log\""
+      },
+      {
+        "label": "then try again",
+        "command": "koopla daemon start"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/daemon-start-failed",
+    "log": "/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log",
+    "step": "launchctl bootstrap gui/501 /tmp/koopla-test-ada/Library/LaunchAgents/dev.koopla.hub.plist exited with 5",
+    "output": [
+      "Bootstrap failed: 5: Input/output error",
+      "Try re-running the command as root for richer errors."
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

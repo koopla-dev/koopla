@@ -4,6 +4,7 @@ import {
   createRouter,
   Outlet,
   redirect,
+  useLocation,
   type RouterHistory,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -16,6 +17,8 @@ import { contractsSearch } from "./pages/contracts/search.js";
 import { EventsPage } from "./pages/events/EventsPage.js";
 import { eventsSearch } from "./pages/events/search.js";
 import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
+import { OAuthResultPage } from "./pages/oauth-result/OAuthResultPage.js";
+import { oauthResultSearch } from "./pages/oauth-result/search.js";
 import { OverviewPage } from "./pages/overview/OverviewPage.js";
 import { overviewSearch } from "./pages/overview/search.js";
 import { RulesPage } from "./pages/rules/RulesPage.js";
@@ -44,9 +47,19 @@ export const PAGES = [
   { to: "/settings", label: "Settings", icon: "settings" },
 ] as const satisfies readonly ShellPage[];
 
-// The return type is written out: ShellPage's paths come from this router,
-// so inferring it from PAGES would make the types circular.
+/** The one public page: outside the shell and its sign-in gate. */
+const PUBLIC_PATHS: readonly string[] = ["/oauth/result"];
+
+/**
+ * The root holds two layouts: the shell, around every page and its sign-in
+ * gate, and nothing at all, for /oauth/result, which calls no API and opens
+ * no stream (dashboard-oauth-result.md §5). The return type is written out:
+ * ShellPage's paths come from this router, so inferring it from PAGES would
+ * make the types circular.
+ */
 function Root(): ReactNode {
+  const { pathname } = useLocation();
+  if (PUBLIC_PATHS.includes(pathname)) return <Outlet />;
   return (
     <Shell pages={PAGES}>
       <Outlet />
@@ -57,6 +70,17 @@ function Root(): ReactNode {
 const rootRoute = createRootRoute({
   component: Root,
   notFoundComponent: NotFoundPage,
+});
+
+/**
+ * Where the hub's OAuth callback sends the browser (ADR-0034 §5, §13):
+ * public, outside the shell and the sign-in gate.
+ */
+const oauthResultRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/oauth/result",
+  component: OAuthResultPage,
+  validateSearch: oauthResultSearch,
 });
 
 const overviewRoute = createRoute({
@@ -170,6 +194,7 @@ const routeTree = rootRoute.addChildren([
   contractRoute,
   auditRoute,
   settingsRoute.addChildren([settingsIndexRoute, pairingRoute]),
+  oauthResultRoute,
 ]);
 
 /** The router. Tests pass a memory history. */

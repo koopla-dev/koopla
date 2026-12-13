@@ -1,7 +1,7 @@
 // The hub's answers as errors (ADR-0016 §8), with the copy of spec cli-pair
 // §6. Each class builds its copy from facts. Every problem the client can
 // meet maps here, so a later command adds its own beside these.
-import type { CheckProblem, Problem } from "@koopla/spec/types";
+import type { CheckProblem, Consent, Problem } from "@koopla/spec/types";
 import {
   BadArgumentError,
   CliError,
@@ -13,6 +13,7 @@ import {
   DEFAULT_HUB,
   isLoopback,
   portOf,
+  siteOf,
   type AddressProblem,
 } from "./address.js";
 
@@ -276,17 +277,28 @@ export type ServerAuthorization = "authorization" | "authorization_refused";
  * The MCP server answered 401 or 403 when the hub listed its tools:
  * mcp_unreachable with the reason authorization (the hub sent no bearer
  * token) or authorization_refused (it sent one). The code isn't spent. Not
- * a CliError: pair asks for a token, or says how to give one (ADR-0030 §8).
+ * a CliError: pair asks how the hub should sign in, or for a token, or says
+ * how to give one (ADR-0030 §8, ADR-0034 §12).
  */
 export class ServerAuthorizationError extends Error {
   readonly reason: ServerAuthorization;
   /** The problem's detail, which carries the server's status. */
   readonly detail: string;
-  constructor(reason: ServerAuthorization, detail: string) {
+  /**
+   * The issuer of an authorization server the hub can sign in to, for the
+   * reason authorization: then a browser sign-in is a way in too.
+   */
+  readonly authorizationServer: string | undefined;
+  constructor(
+    reason: ServerAuthorization,
+    detail: string,
+    authorizationServer?: string,
+  ) {
     super(`the MCP server wants authorization (${reason})`);
     this.name = "ServerAuthorizationError";
     this.reason = reason;
     this.detail = detail;
+    this.authorizationServer = authorizationServer;
   }
 }
 
@@ -309,9 +321,9 @@ function pipedPair(facts: McpFacts): Span {
 }
 
 /**
- * The MCP server needs a bearer token, or refused the one given, and pair
- * couldn't ask for one (ADR-0030 §8, spec cli-pair §9.7.5). The code isn't
- * spent.
+ * The MCP server needs a bearer token or a sign-in, or refused the token
+ * given, and pair couldn't ask (ADR-0030 §8, ADR-0034 §12, spec cli-pair
+ * §9.7.5, §9.8.4). The code isn't spent.
  */
 export class McpAuthorizationError extends CliError {
   readonly code = "E-MCP-AUTHORIZATION";
@@ -320,7 +332,34 @@ export class McpAuthorizationError extends CliError {
     answer: ServerAuthorizationError,
     source: TokenSource,
   ) {
+    const details = {
+      reason: answer.reason,
+      url: facts.server,
+      authorizationServer: answer.authorizationServer ?? null,
+    };
     const needs = answer.reason === "authorization";
+    if (needs && answer.authorizationServer !== undefined) {
+      // A browser is the first way in when the server names where it
+      // signs in (§9.8.4).
+      super({
+        title: ["The MCP server at ", facts.server, " needs a sign-in"],
+        why: `${sentence(answer.detail)} It signs in at ${siteOf(answer.authorizationServer)}. The code isn't spent.`,
+        tries: [
+          {
+            label: "sign in with a browser",
+            command: t.koopla(
+              ...mcpArgv(facts),
+              "--code",
+              facts.code,
+              "--oauth",
+            ),
+          },
+          { label: "or pipe a bearer token in", command: pipedPair(facts) },
+        ],
+        details,
+      });
+      return;
+    }
     const ask =
       source === "json"
         ? "or run it without --json in a terminal, and pair asks for the token"
@@ -343,7 +382,208 @@ export class McpAuthorizationError extends CliError {
             { label: "check the token with whoever runs the server" },
             { label: "then pipe it in again", command: pipedPair(facts) },
           ],
-      details: { reason: answer.reason, url: facts.server },
+      details,
+    });
+  }
+}
+
+/** Why the hub can't sign in to an MCP server: oauth_unavailable's reasons. */
+export type OAuthUnavailable =
+  | "no_metadata"
+  | "metadata_invalid"
+  | "no_pkce"
+  | "no_registration"
+  | "registration_refused"
+  | "unreachable";
+
+const OAUTH_UNAVAILABLE: ReadonlySet<string> = new Set<OAuthUnavailable>([
+  "no_metadata",
+  "metadata_invalid",
+  "no_pkce",
+  "no_registration",
+  "registration_refused",
+  "unreachable",
+]);
+
+const isOAuthUnavailable = (reason: string): reason is OAuthUnavailable =>
+  OAUTH_UNAVAILABLE.has(reason);
+
+/**
+ * The hub can't sign in to the MCP server's authorization server:
+ * oauth_unavailable (ADR-0034 §4). The code isn't spent. Not a CliError:
+ * pair words it, knowing how the run came to sign in.
+ */
+export class OAuthUnavailableError extends Error {
+  readonly reason: OAuthUnavailable;
+  /** The problem's detail, which metadata_invalid repeats. */
+  readonly detail: string;
+  /** The authorization server's issuer, when the hub got that far. */
+  readonly authorizationServer: string | undefined;
+  constructor(
+    reason: OAuthUnavailable,
+    detail: string,
+    authorizationServer?: string,
+  ) {
+    super(`the hub can't sign in to the MCP server (${reason})`);
+    this.name = "OAuthUnavailableError";
+    this.reason = reason;
+    this.detail = detail;
+    this.authorizationServer = authorizationServer;
+  }
+}
+
+/**
+ * How the run came to sign in, for what to try instead: --oauth, without
+ * or in a terminal, or yes to "Sign in with a browser?".
+ */
+export type SignInRoute = "flag" | "flag-in-terminal" | "choice";
+
+/** Why the hub can't sign in, as a sentence, for each reason (§9.8.4). */
+function unavailableWhy(answer: OAuthUnavailableError): string {
+  const at =
+    answer.authorizationServer === undefined
+      ? undefined
+      : siteOf(answer.authorizationServer);
+  const it = at ?? "The server's authorization server";
+  switch (answer.reason) {
+    case "no_metadata":
+      return "The server answered 401, but publishes no OAuth details the hub could find.";
+    case "metadata_invalid":
+      return `The server's OAuth details aren't valid: ${answer.detail.trim().replace(/\.$/u, "")}.`;
+    case "no_pkce":
+      return `${it} doesn't offer PKCE with S256, and the hub won't sign in without it.`;
+    case "no_registration":
+      return `${it} doesn't let the hub register itself, and the hub can't sign in any other way yet.`;
+    case "registration_refused":
+      return `${it} refused to register the hub.`;
+    case "unreachable":
+      return `The hub couldn't reach ${at ?? "the server's authorization server"}.`;
+  }
+}
+
+/**
+ * The hub can't sign in to the MCP server, so a browser is no way in
+ * (ADR-0034 §12, spec cli-pair §9.8.4). E-MCP-AUTHORIZATION, as the other
+ * ways the server's authorization stops a pairing. The code isn't spent.
+ */
+export class McpSignInUnavailableError extends CliError {
+  readonly code = "E-MCP-AUTHORIZATION";
+  constructor(
+    facts: McpFacts,
+    answer: OAuthUnavailableError,
+    route: SignInRoute,
+  ) {
+    const instead =
+      route === "choice"
+        ? "or run it again, and answer no to use a bearer token"
+        : route === "flag-in-terminal"
+          ? "or run it again without --oauth, and answer no to use a bearer token"
+          : undefined;
+    super({
+      title: ["The hub can't sign in to the MCP server at ", facts.server],
+      why: `${unavailableWhy(answer)} The code isn't spent.`,
+      tries: [
+        {
+          label: "if the server takes a bearer token, pipe it in",
+          command: pipedPair(facts),
+        },
+        ...(instead === undefined ? [] : [{ label: instead }]),
+      ],
+      details: {
+        reason: answer.reason,
+        url: facts.server,
+        authorizationServer: answer.authorizationServer ?? null,
+      },
+    });
+  }
+}
+
+/** Why a sign-in ended without access: consent_failed's reasons. */
+export type SignInFailure = NonNullable<Consent["reason"]>;
+
+const SIGN_IN_FAILURES: ReadonlySet<string> = new Set<SignInFailure>([
+  "denied",
+  "refused",
+  "token_request_failed",
+  "tools_unlisted",
+  "expired",
+]);
+
+const isSignInFailure = (reason: string): reason is SignInFailure =>
+  SIGN_IN_FAILURES.has(reason);
+
+/**
+ * The sign-in the pairing waited for ended without access: consent_failed
+ * (ADR-0034 §5, §6). The code isn't spent. Not a CliError: pair words it
+ * with the authorization server it signed in at.
+ */
+export class ConsentFailedError extends Error {
+  readonly reason: SignInFailure;
+  /** The authorization server's error code, for refused. */
+  readonly error: string | undefined;
+  constructor(reason: SignInFailure, error?: string) {
+    super(`the sign-in failed (${reason})`);
+    this.name = "ConsentFailedError";
+    this.reason = reason;
+    this.error = error;
+  }
+}
+
+/**
+ * The browser sign-in for an MCP server was denied, refused, or didn't
+ * finish (ADR-0034 §12, spec cli-pair §9.8.3). issuer: the authorization
+ * server it was at. The code isn't spent, so the try runs the same command
+ * with --oauth.
+ */
+export class McpSignInError extends CliError {
+  readonly code = "E-MCP-SIGN-IN";
+  constructor(facts: McpFacts, issuer: string, failure: ConsentFailedError) {
+    const at = siteOf(issuer);
+    const server = siteOf(facts.server);
+    const error = failure.reason === "refused" ? failure.error : undefined;
+    const whys: Readonly<Record<SignInFailure, string>> = {
+      denied: `You denied access at ${at}.`,
+      refused: `${at} refused the sign-in${error === undefined ? "" : ` (${error})`}.`,
+      token_request_failed: `${at} didn't give the hub a token after the sign-in.`,
+      tools_unlisted: `The hub signed in, but ${server} didn't list its tools with that access.`,
+      expired:
+        "The sign-in wasn't finished within 10 minutes, or the hub restarted.",
+    };
+    const ask = { label: `check with whoever runs ${server}` };
+    const before: Readonly<Record<SignInFailure, readonly Try[]>> = {
+      denied: [],
+      refused: [ask],
+      token_request_failed: [ask],
+      tools_unlisted: [
+        {
+          label: `check that the account you signed in with can use ${facts.app}'s tools`,
+        },
+      ],
+      expired: [],
+    };
+    super({
+      title: `The sign-in for ${facts.app} didn't finish`,
+      why: `${whys[failure.reason]} The code isn't spent.`,
+      tries: [
+        ...before[failure.reason],
+        {
+          label: "run it again",
+          command: t.koopla(...mcpArgv(facts), "--code", facts.code, "--oauth"),
+        },
+        ...(failure.reason === "expired"
+          ? [
+              {
+                label: `if the code has expired too, get a new one in ${SETTINGS}`,
+              },
+            ]
+          : []),
+      ],
+      details: {
+        reason: failure.reason,
+        error: error ?? null,
+        url: facts.server,
+        issuer,
+      },
     });
   }
 }
@@ -428,13 +668,20 @@ export interface PairingFacts {
   readonly retryAfter: number | undefined;
   /** The command to run again, for any other problem. */
   readonly command: CommandLine;
+  /** The request signs the hub in with OAuth (ADR-0034 §6). */
+  readonly signIn: boolean;
 }
 
 /** The error for a problem POST /api/v1/pairings answered with. */
 export function pairingError(
   problem: Problem,
   facts: PairingFacts,
-): CliError | ManifestRefusedError | ServerAuthorizationError {
+):
+  | CliError
+  | ManifestRefusedError
+  | ServerAuthorizationError
+  | OAuthUnavailableError
+  | ConsentFailedError {
   const mcp: McpFacts | undefined =
     facts.server === undefined
       ? undefined
@@ -466,17 +713,46 @@ export function pairingError(
         return new ScopeMissingError(problem.scope, facts.app, mcp);
       break;
     case "mcp_unreachable":
+      // A sign-in answers a 401 itself, so only a request without one is
+      // asked how to authorize (ADR-0034 §6).
       if (
         mcp !== undefined &&
+        !facts.signIn &&
         (problem.reason === "authorization" ||
           problem.reason === "authorization_refused")
       )
-        return new ServerAuthorizationError(problem.reason, problem.detail);
+        return new ServerAuthorizationError(
+          problem.reason,
+          problem.detail,
+          problem.reason === "authorization"
+            ? problem.authorizationServer
+            : undefined,
+        );
       if (mcp !== undefined)
         return new McpUnreachableError(mcp, problem.detail);
       break;
     case "app_managed":
       if (mcp !== undefined) return new AppManagedError(mcp);
+      break;
+    case "oauth_unavailable":
+      if (
+        facts.signIn &&
+        problem.reason !== undefined &&
+        isOAuthUnavailable(problem.reason)
+      )
+        return new OAuthUnavailableError(
+          problem.reason,
+          problem.detail,
+          problem.authorizationServer,
+        );
+      break;
+    case "consent_failed":
+      if (
+        facts.signIn &&
+        problem.reason !== undefined &&
+        isSignInFailure(problem.reason)
+      )
+        return new ConsentFailedError(problem.reason, problem.error);
       break;
   }
   // pairing_request_invalid lands here too: pair checks the app id and the

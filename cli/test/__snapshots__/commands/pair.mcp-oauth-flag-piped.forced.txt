@@ -1,0 +1,26 @@
+--- stdout
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}✓{/} Signed in at {w}auth.acme.internal{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}mailer@1.0.0{/}  {d}2 actions from 2 tools{/}
+{g}✓{/} No rules use mailer yet
+
+  {g}✓{/} {w}mailer{/} is paired with {w}hub.local{/}
+    {d}server{/}       {b}https://mailer.acme.internal/mcp{/}
+    {d}credential{/}   OAuth{d} · auth.acme.internal · sealed by the hub{/}
+    {d}scopes{/}       actions:serve
+    {d}dashboard{/}    {b}http://localhost:7400/apps/mailer{/}
+
+{d}The hub checks mailer's tools every 30 seconds and publishes each change.{/}
+--- stderr
+
+{g}›{/} Hub address {d}(from --hub){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from --app){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+  Open this address in a browser to sign in:
+  {b}https://auth.acme.internal/authorize?client_id=c_19f2&state=st-sentinel-5e1b{/}
+  {d}Waiting for the sign-in at auth.acme.internal, for up to 10 minutes{/}
+
+[exit 0]

@@ -15,8 +15,11 @@ export type {
   FlagSpecs,
   FlagValues,
   Group,
+  Kill,
   Outcome,
+  Platform,
   Result,
+  SpawnDetached,
 } from "./command.js";
 export {
   commandDocsUrl,

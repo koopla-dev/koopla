@@ -1,0 +1,4 @@
+
+{g}✓{/} The local hub isn't running{d} · nothing to stop{/}
+
+[exit 0]

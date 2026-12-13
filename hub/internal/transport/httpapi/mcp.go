@@ -15,8 +15,9 @@ import (
 // takes in its mcp form, and the operator's sync.
 
 // pair exchanges a pairing code, with the app's manifest (ADR-0007 §4) or
-// an MCP server's address (ADR-0025 §7). It is public: the code in the body
-// is the credential.
+// an MCP server's address (ADR-0025 §7), which may start or wait for an
+// OAuth sign-in and then answers 202 (ADR-0034 §6). It is public: the code
+// in the body is the credential.
 func (a *api) pair(w http.ResponseWriter, r *http.Request) {
 	body, ok := a.readBody(w, r)
 	if !ok {
@@ -27,17 +28,21 @@ func (a *api) pair(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	var paired core.Paired
+	var out core.PairingOutcome
 	if req.MCP != nil {
-		paired, err = a.mcp.Pair(r.Context(), req.Code, *req.MCP)
+		out, err = a.consents.Pair(r.Context(), req.Code, *req.MCP)
 	} else {
-		paired, err = a.access.Pair(r.Context(), req.Code, req.Manifest)
+		out.Paired, err = a.access.Pair(r.Context(), req.Code, req.Manifest)
 	}
-	if err != nil {
+	switch {
+	case err != nil:
 		a.fail(w, r, err)
-		return
+	case out.Pending != nil:
+		// The code isn't spent while the sign-in is pending (ADR-0034 §6).
+		writeJSON(w, http.StatusAccepted, pairingPendingBody{Consent: consentBody(*out.Pending)})
+	default:
+		writeJSON(w, http.StatusCreated, pairedResponse(out.Paired, a.name))
 	}
-	writeJSON(w, http.StatusCreated, pairedResponse(paired, a.name))
 }
 
 // syncApp lists an MCP app's tools now, and publishes them when they
@@ -145,7 +150,7 @@ func mcpProblem(err error) (problem, bool) {
 	case errors.As(err, &request):
 		p := newProblem(http.StatusUnprocessableEntity, "pairing_request_invalid",
 			"The pairing request is invalid",
-			`The request breaks PairingRequest in hub-api.schema.json: it takes {"code", "manifest"} or {"code", "mcp": {"app", "url", "bearer"}}, where bearer is optional. The code was not spent.`)
+			`The request breaks PairingRequest in hub-api.schema.json: it takes {"code", "manifest"} or {"code", "mcp": {"app", "url", "bearer"}} or {"code", "mcp": {"app", "url", "oauth"}}, where bearer and oauth are optional and never both. The code was not spent.`)
 		p.Problems = problemItems(request.Problems)
 		return p, true
 	case errors.As(err, &managed):
@@ -178,6 +183,7 @@ func unreachableProblem(err *domain.MCPUnreachableError, nothing string) problem
 		"The MCP server can't be reached",
 		sentence(err.Error())+". "+nothing)
 	p.Reason = string(err.Reason)
+	p.AuthorizationServer = err.AuthorizationServer
 	return p
 }
 

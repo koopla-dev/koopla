@@ -34,6 +34,28 @@ export interface FakeOptions {
   readonly now?: () => number;
   /** Waits on the clock: at once by default. A test moves its clock here. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** Whether the browser opener starts: it does by default. */
+  readonly opens?: boolean;
+  /** The OS: linux by default. */
+  readonly platform?: string;
+  /** The home directory: /home/ada by default. */
+  readonly homedir?: string;
+  /** The user's id: 501 by default, none on win32. */
+  readonly uid?: number;
+  /** Starts a detached program and returns its pid: 4242 by default. */
+  readonly spawnDetached?: (command: string, args: readonly string[]) => number;
+  /** Whether a pid is alive, or a signal reached it: none is by default. */
+  readonly kill?: (pid: number, signal: "SIGTERM" | 0) => boolean;
+}
+
+export interface SpawnCall {
+  readonly command: string;
+  readonly args: readonly string[];
+}
+
+export interface KillCall {
+  readonly pid: number;
+  readonly signal: "SIGTERM" | 0;
 }
 
 export interface ExecCall {
@@ -46,6 +68,11 @@ export interface ExecCall {
 export interface FakeHost extends Host {
   readonly writes: Write[];
   readonly execs: ExecCall[];
+  /** The addresses handed to the browser opener, in order. */
+  readonly opened: string[];
+  readonly spawns: SpawnCall[];
+  /** Every signal sent, not the alive tests. */
+  readonly kills: KillCall[];
   text(stream: "stdout" | "stderr"): string;
   abort(reason: "SIGINT" | "SIGTERM"): void;
 }
@@ -80,6 +107,10 @@ class FakeStdin extends PassThrough {
 export function fakeHost(options: FakeOptions = {}): FakeHost {
   const writes: Write[] = [];
   const execs: ExecCall[] = [];
+  const opened: string[] = [];
+  const spawns: SpawnCall[] = [];
+  const kills: KillCall[] = [];
+  const platform = options.platform ?? "linux";
   const controller = new AbortController();
   const stream = (name: Write["stream"], isTTY: boolean) => ({
     isTTY,
@@ -91,6 +122,9 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
   return {
     writes,
     execs,
+    opened,
+    spawns,
+    kills,
     stdout: stream("stdout", options.stdoutTTY ?? false),
     stderr: stream("stderr", options.stderrTTY ?? false),
     stdin: new FakeStdin(
@@ -119,7 +153,22 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
     now: options.now ?? (() => 0),
     sleep: options.sleep ?? (() => Promise.resolve()),
+    openBrowser: (url) => {
+      opened.push(url);
+      return Promise.resolve(options.opens ?? true);
+    },
     randomToken: () => RANDOM_TOKEN,
+    platform,
+    homedir: options.homedir ?? "/home/ada",
+    uid: platform === "win32" ? undefined : (options.uid ?? 501),
+    spawnDetached: (command, args) => {
+      spawns.push({ command, args });
+      return Promise.resolve(options.spawnDetached?.(command, args) ?? 4242);
+    },
+    kill: (pid, signal) => {
+      if (signal !== 0) kills.push({ pid, signal });
+      return options.kill?.(pid, signal) ?? false;
+    },
     signal: controller.signal,
     text: (name) =>
       writes

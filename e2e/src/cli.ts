@@ -17,6 +17,8 @@ export interface CliRun {
 /**
  * Runs `koopla <args> --json` in a folder and returns its result. input, when
  * given, is piped to its stdin, as `printf %s "$TOKEN" | koopla …` does.
+ * onStderrLine, when given, gets each line of stderr as it arrives, as a
+ * person reads the sign-in address `pair --oauth` prints while it waits.
  */
 export async function koopla(
   args: readonly string[],
@@ -24,6 +26,7 @@ export async function koopla(
     cwd: string;
     env?: Readonly<Record<string, string>>;
     input?: string;
+    onStderrLine?: (line: string) => void;
   },
 ): Promise<CliRun> {
   const proc = spawn(process.execPath, [kooplaBin, ...args, "--json"], {
@@ -38,8 +41,13 @@ export async function koopla(
   proc.stdout.setEncoding("utf8").on("data", (chunk: string) => {
     stdout += chunk;
   });
+  let pending = "";
   proc.stderr.setEncoding("utf8").on("data", (chunk: string) => {
     stderr += chunk;
+    if (options.onStderrLine === undefined) return;
+    const lines = (pending + chunk).split("\n");
+    pending = lines.pop() ?? "";
+    for (const line of lines) options.onStderrLine(line);
   });
   const [exitCode] = (await once(proc, "close")) as [number | null];
   return {

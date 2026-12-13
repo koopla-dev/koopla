@@ -26,11 +26,19 @@ type PairingRequest struct {
 
 // MCPPairing names the MCP server a pairing connects: the app's id, its
 // streamable HTTP endpoint, and the bearer token the hub presents there, ""
-// for none (ADR-0030 §7).
+// for none (ADR-0030 §7), or OAuth, to sign the hub in instead
+// (ADR-0034 §6). Never both.
 type MCPPairing struct {
 	App    AppID
 	URL    string
 	Bearer Secret
+	OAuth  *OAuthPairing
+}
+
+// OAuthPairing is a pairing's oauth member (ADR-0034 §6): with no Consent
+// it starts a sign-in, and with one it asks how that sign-in stands.
+type OAuthPairing struct {
+	Consent ConsentID
 }
 
 // InvalidPairingRequestError reports a pairing request that breaks
@@ -75,8 +83,11 @@ func ParsePairingRequest(doc []byte) (PairingRequest, error) {
 		Code     string          `json:"code"`
 		Manifest json.RawMessage `json:"manifest"`
 		MCP      *struct {
-			App string `json:"app"`
-			URL string `json:"url"`
+			App   string `json:"app"`
+			URL   string `json:"url"`
+			OAuth *struct {
+				Consent string `json:"consent"`
+			} `json:"oauth"`
 		} `json:"mcp"`
 	}
 	if err := json.Unmarshal(doc, &d); err != nil {
@@ -85,6 +96,9 @@ func ParsePairingRequest(doc []byte) (PairingRequest, error) {
 	out := PairingRequest{Code: d.Code, Manifest: d.Manifest}
 	if d.MCP != nil {
 		out.MCP = &MCPPairing{App: AppID(d.MCP.App), URL: d.MCP.URL, Bearer: bearer}
+		if d.MCP.OAuth != nil {
+			out.MCP.OAuth = &OAuthPairing{Consent: ConsentID(d.MCP.OAuth.Consent)}
+		}
 	}
 	return out, nil
 }

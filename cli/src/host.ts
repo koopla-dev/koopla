@@ -1,6 +1,12 @@
 // What main.ts hands to run(), and what tests fake (ADR-0006 §4).
 import type { InputStream, OutputStream } from "./kit/index.js";
-import type { Exec, Fetch } from "./router/index.js";
+import type {
+  Exec,
+  Fetch,
+  Kill,
+  Platform,
+  SpawnDetached,
+} from "./router/index.js";
 
 export interface Host {
   readonly stdout: OutputStream;
@@ -17,6 +23,21 @@ export interface Host {
   readonly exec: Exec;
   /** Sends an HTTP request: globalThis.fetch (ADR-0016 §1). */
   readonly fetch: Fetch;
+  /**
+   * Opens an address in the system's browser (kit/browser.ts), with no
+   * shell: whether the opener started. Never throws.
+   */
+  readonly openBrowser: (url: string) => Promise<boolean>;
   /** A fresh random token, such as the github format's stop-commands token. */
   readonly randomToken: () => string;
+  /** process.platform (ADR-0032 §6). */
+  readonly platform: Platform;
+  /** os.homedir(). */
+  readonly homedir: string;
+  /** process.getuid(); undefined on Windows. */
+  readonly uid: number | undefined;
+  /** Starts the local daemon's hub when no OS service starts it. */
+  readonly spawnDetached: SpawnDetached;
+  /** process.kill, false when there is no such process. */
+  readonly kill: Kill;
 }

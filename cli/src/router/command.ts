@@ -108,6 +108,25 @@ export interface ExecOptions {
 }
 
 /**
+ * Starts a program that outlives koopla, such as the local daemon's hub
+ * (ADR-0032 §6): detached, with no stdio, hidden on Windows and with no
+ * shell. Resolves to its pid once it has started.
+ */
+export type SpawnDetached = (
+  command: string,
+  args: readonly string[],
+) => Promise<number>;
+
+/**
+ * Sends a signal to a process: 0 only tests that it is alive. False when
+ * there is no such process.
+ */
+export type Kill = (pid: number, signal: "SIGTERM" | 0) => boolean;
+
+/** What koopla runs on: process.platform, such as darwin, linux or win32. */
+export type Platform = string;
+
+/**
  * Sends an HTTP request: the WHATWG fetch, which main.ts passes. Tests answer
  * by URL. Only hub/'s client calls it (ADR-0016 §1).
  */
@@ -130,6 +149,16 @@ export interface Context<F extends FlagSpecs> {
   readonly exec: Exec;
   /** Sends an HTTP request. Commands hand it to hub/'s client. */
   readonly fetch: Fetch;
+  /** The OS koopla runs on, as process.platform names it. */
+  readonly platform: Platform;
+  /** The user's home directory. */
+  readonly homedir: string;
+  /** The user's id; undefined on Windows. */
+  readonly uid: number | undefined;
+  /** Starts a program that outlives koopla (ADR-0032 §6). */
+  readonly spawnDetached: SpawnDetached;
+  /** Signals a process, or tests that it is alive. */
+  readonly kill: Kill;
   /**
    * Reads stdin to its end, for a flag that takes a secret from a pipe, such
    * as pair's --bearer-stdin; undefined when stdin is a terminal.

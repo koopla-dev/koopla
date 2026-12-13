@@ -124,7 +124,12 @@ export const errorCodes = {
   "E-MCP-AUTHORIZATION": {
     exit: ExitCode.Failed,
     summary:
-      "The MCP server needs a bearer token, or refused the one given, and pair couldn't ask for one.",
+      "The MCP server needs a sign-in or a bearer token, refused the one given, or signs in at a server the hub can't use.",
+  },
+  "E-MCP-SIGN-IN": {
+    exit: ExitCode.Failed,
+    summary:
+      "The browser sign-in for an MCP server was denied, refused, or didn't finish.",
   },
   "E-APP-MANAGED": {
     exit: ExitCode.Failed,
@@ -199,6 +204,32 @@ export const errorCodes = {
     exit: ExitCode.Failed,
     summary: "KOOPLA_TOKEN belongs to another app than koopla.json's.",
   },
+  "E-PLATFORM-UNSUPPORTED": {
+    exit: ExitCode.Failed,
+    summary: "The local hub runs only on macOS, Linux and Windows.",
+  },
+  "E-HUB-BINARY-MISSING": {
+    exit: ExitCode.Failed,
+    summary: "koopla daemon start can't find the koopla-hub binary.",
+  },
+  "E-HUB-BINARY-INVALID": {
+    exit: ExitCode.Failed,
+    summary:
+      "The file found as koopla-hub doesn't answer --version as a Koopla hub.",
+  },
+  "E-PORT-IN-USE": {
+    exit: ExitCode.Failed,
+    summary:
+      "Another hub or another program already serves port 7400, where the local hub runs.",
+  },
+  "E-DAEMON-START-FAILED": {
+    exit: ExitCode.Failed,
+    summary: "The local hub didn't answer within 15 seconds of its start.",
+  },
+  "E-DAEMON-STOP-FAILED": {
+    exit: ExitCode.Failed,
+    summary: "The local hub was still running 10 seconds after its stop.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -237,6 +268,10 @@ export const warningCodes = {
     summary:
       "A token crosses plain HTTP to or from a hub that isn't on this machine.",
   },
+  "W-CALLBACK-ADDRESS": {
+    summary:
+      "After an OAuth sign-in, the browser is sent to a hub address other than the one pair used.",
+  },
   "W-ENV-SHADOWED": {
     summary:
       "The environment sets a variable that overrides what pair wrote to .env.local.",
@@ -271,6 +306,21 @@ export const warningCodes = {
   "W-MANIFEST-DRIFT": {
     summary:
       "koopla.json is behind the code, so koopla test checked an older contract than the one the app serves.",
+  },
+  "W-NO-AUTOSTART": {
+    summary:
+      "There is no systemd user manager, so the local hub runs now but won't start at the next login.",
+  },
+  "W-VERSION-SKEW": {
+    summary: "The koopla-hub binary isn't the same version as the koopla CLI.",
+  },
+  "W-DAEMON-BINARY-MISSING": {
+    summary:
+      "The login entry runs a koopla-hub binary that no longer exists, so the local hub won't start at the next login.",
+  },
+  "W-DAEMON-TOKEN-REFUSED": {
+    summary:
+      "The local hub didn't accept its operator-token file, so koopla pair asks for a pairing code.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

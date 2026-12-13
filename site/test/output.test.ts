@@ -292,6 +292,13 @@ describe("the URLs the repo prints (ADR-0028 §12)", () => {
         if (raw.endsWith("$") && next === "{") continue;
         const path = raw.replace(/[.]+$/u, "");
         if (/\/(?:errors|cli)\/?$/u.test(path)) continue;
+        // The Pages deploy copies release/install.sh in, after the build
+        // (ADR-0027 §11).
+        if (path === "/install.sh") {
+          if (!existsSync(join(REPO, "release", "install.sh")))
+            found.add(`${file}: koopla.dev${path} (no release/install.sh)`);
+          continue;
+        }
         const problem = broken(new URL(path, SITE));
         if (problem !== undefined)
           found.add(`${file}: koopla.dev${path} (${problem})`);

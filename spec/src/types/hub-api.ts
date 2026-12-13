@@ -244,6 +244,10 @@ export type RuleSample = "one" | "two" | "least";
  */
 export type Scopes = string[];
 /**
+ * An OAuth error code as RFC 6749 §4.1.2.1 allows it, such as invalid_scope: at most 64 visible ASCII characters, spaces, but no " or \.
+ */
+export type OAuthErrorCode = string;
+/**
  * A pairing code in its canonical form, such as KPL-7Q4-M2X: KPL and two groups of 3 characters from an alphabet without 0, 1, I, L and O.
  */
 export type PairingCodeText = string;
@@ -274,7 +278,8 @@ export type Topic =
   | "pairing-codes"
   | "traffic"
   | "event-stats"
-  | "audit";
+  | "audit"
+  | "consents";
 /**
  * The JSON object in one data: line of GET /api/v1/stream. Clients ignore types they don't know.
  */
@@ -479,7 +484,7 @@ export interface Problem {
    */
   digest?: string | null;
   /**
-   * Why the hub couldn't list the MCP server's tools, for mcp_unreachable (ADR-0025 §7, ADR-0030 §6). authorization: the server answered 401 or 403 to a request without a bearer token. authorization_refused: it answered 401 or 403 to the bearer token the hub sent.
+   * Why the request failed, for three codes. For mcp_unreachable, why the hub couldn't list the MCP server's tools (ADR-0025 §7, ADR-0030 §6): authorization: the server answered 401 or 403 to a request without a credential; authorization_refused: it answered 401 or 403 to the credential the hub sent. For oauth_unavailable, why the hub can't sign in to the server's authorization server (ADR-0034 §4): no_metadata, metadata_invalid, no_pkce, no_registration, registration_refused or unreachable. For consent_failed, the sign-in's own reason (ADR-0034 §5): denied, refused, token_request_failed, tools_unlisted or expired.
    */
   reason?:
     | "no_connection"
@@ -491,7 +496,26 @@ export interface Problem {
     | "not_mcp"
     | "egress"
     | "not_running"
-    | "too_long";
+    | "too_long"
+    | "no_metadata"
+    | "metadata_invalid"
+    | "no_pkce"
+    | "no_registration"
+    | "registration_refused"
+    | "unreachable"
+    | "denied"
+    | "refused"
+    | "token_request_failed"
+    | "tools_unlisted"
+    | "expired";
+  /**
+   * The issuer of the MCP server's authorization server, for mcp_unreachable with the reason authorization when the hub found one it can sign in to, and for oauth_unavailable when it is known (ADR-0034 §6).
+   */
+  authorizationServer?: string;
+  /**
+   * The authorization server's error code, for consent_failed with the reason refused (ADR-0034 §5).
+   */
+  error?: string;
 }
 /**
  * One problem a checker found in a document: its code, an RFC 6901 pointer into the document, and a message for people.
@@ -532,6 +556,24 @@ export interface Hub {
     status: "ok" | "degraded";
     checks: HealthCheck[];
   };
+}
+/**
+ * hub.json in a hub's home (koopla-hub --home): the process serving that home. The hub writes it once it listens and removes it after a clean shutdown. It is a file, not a route: the koopla CLI reads it to find the local daemon.
+ */
+export interface LocalHub {
+  /**
+   * The hub's process id.
+   */
+  pid: number;
+  /**
+   * http:// and the loopback address the hub listens on, such as http://127.0.0.1:7400.
+   */
+  url: string;
+  /**
+   * The hub binary's version, dev in local builds.
+   */
+  version: string;
+  startedAt: Timestamp;
 }
 /**
  * One public key the hub signs its calls to apps with (README §7).
@@ -1535,13 +1577,13 @@ export interface Token {
   serverCredential: ServerCredential | null;
 }
 /**
- * A credential the hub stores, sealed, for an MCP server it calls under an app token, and sends only to the origin it was given for (README §7, ADR-0030 §4). Its value is never shown.
+ * A credential the hub stores, sealed, for an MCP server it calls under an app token, and sends only to the origin it was given for (README §7, ADR-0030 §4). Its value is never shown. An oauth grant also says which authorization server it came from, when its access token expires and how its last refresh went (ADR-0034 §8, §9).
  */
 export interface ServerCredential {
   /**
-   * bearer: sent as Authorization: Bearer on every request to the server.
+   * bearer: a static token sent as Authorization: Bearer on every request to the server. oauth: a grant from the server's authorization server, whose access token is sent the same way and which the hub refreshes.
    */
-  kind: "bearer";
+  kind: "bearer" | "oauth";
   /**
    * The scheme, host and port of the url it was given for, such as https://mailer.acme.internal.
    */
@@ -1551,9 +1593,35 @@ export interface ServerCredential {
    */
   setAt: string;
   /**
-   * ok: the hub sends it. unreadable: it was sealed with another sealing key, so the hub can't open it and sends nothing. other_origin: the app's server has moved to another origin since, so the hub sends nothing. Either way the server answers as if it had none until the credential is replaced.
+   * ok: the hub sends it. unreadable: it was sealed with another sealing key, so the hub can't open it and sends nothing. other_origin: the app's server has moved to another origin since, so the hub sends nothing. needs_consent: an oauth grant's authorization server refused to refresh it, or it has no refresh token and its access token was refused, so someone has to sign in again; the hub keeps sending its access token until the server refuses it. When several apply, the first of unreadable, other_origin, needs_consent and ok wins.
    */
-  state: "ok" | "unreadable" | "other_origin";
+  state: "ok" | "unreadable" | "other_origin" | "needs_consent";
+  /**
+   * The authorization server an oauth grant came from.
+   */
+  issuer?: string;
+  /**
+   * When an oauth grant's access token expires; null when the authorization server didn't say.
+   */
+  expiresAt?: Timestamp | null;
+  /**
+   * The first refresh of an oauth grant that failed since the last one that worked; null when the last one worked.
+   */
+  refreshFailure?: RefreshFailure | null;
+}
+/**
+ * A refresh of an oauth grant that failed (ADR-0034 §9). refused: the authorization server refused the refresh token, with its error code. no_refresh_token: it gave none, and the access token was refused. unreachable: the hub couldn't reach it or read its answer, and retries.
+ */
+export interface RefreshFailure {
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  at: string;
+  failure: "refused" | "no_refresh_token" | "unreachable";
+  /**
+   * The authorization server's error code, for refused; null otherwise.
+   */
+  error: OAuthErrorCode | null;
 }
 /**
  * GET /api/v1/tokens: the active app and CI tokens, ordered by app id, newest first within an app. Revoked tokens are never listed.
@@ -1682,7 +1750,7 @@ export interface ManifestPairingRequest {
   };
 }
 /**
- * A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7). With bearer, the hub presents it to the server, and stores it sealed for the new token (ADR-0030 §7).
+ * A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7). With bearer, the hub presents it to the server, and stores it sealed for the new token (ADR-0030 §7). With oauth, the hub signs in to the server's authorization server after a person allows it in a browser, and stores the grant sealed for the new token (ADR-0034 §6). Never both.
  */
 export interface McpPairingRequest {
   code: string;
@@ -1699,6 +1767,15 @@ export interface McpPairingRequest {
      * The bearer token the server takes, when it needs one. The hub lists the tools with it, and stores it only when the pairing succeeds.
      */
     bearer?: string;
+    /**
+     * Sign the hub in with OAuth. {} starts a sign-in, and the hub answers 202 with a PairingPending when the server needs one. { consent } asks how that sign-in stands: 202 while it is pending, 201 with the Pairing once it is done.
+     */
+    oauth?: {
+      /**
+       * cs_ and 16 hex characters.
+       */
+      consent?: string;
+    };
   };
 }
 /**
@@ -1828,6 +1905,65 @@ export interface AppRules1 {
    * The rules this app's contract pauses after the publish, by id.
    */
   paused: PausedRule[];
+}
+/**
+ * The 202 of POST /api/v1/pairings with mcp.oauth: the sign-in the pairing waits for. The code isn't spent (ADR-0034 §6).
+ */
+export interface PairingPending {
+  consent: Consent;
+}
+/**
+ * One OAuth sign-in: the authorization code flow the hub runs for an MCP server, from the request that starts it to the authorization server's redirect to the hub's callback (ADR-0034 §5). The hub keeps it in memory for at most 10 minutes. It never holds a token, a code or the PKCE verifier.
+ */
+export interface Consent {
+  /**
+   * cs_ and 16 hex characters.
+   */
+  id: string;
+  /**
+   * The app the sign-in is for.
+   */
+  app: string;
+  /**
+   * The serving token a sign-in from Settings is for (POST /api/v1/tokens/{id}/consents); null for a pairing's.
+   */
+  token: string | null;
+  /**
+   * The authorization server, such as https://auth.acme.internal.
+   */
+  issuer: string;
+  /**
+   * The address a person opens in a browser to sign in. It carries the state and the PKCE challenge, works once and lasts until expiresAt.
+   */
+  authorizationUrl: string;
+  /**
+   * Where the authorization server sends the browser afterwards: the hub's --public-url plus /api/v1/oauth/callback (ADR-0034 §3).
+   */
+  redirectUri: string;
+  /**
+   * An RFC 3339 time in UTC with milliseconds.
+   */
+  expiresAt: string;
+  /**
+   * pending until the callback comes, then done or failed.
+   */
+  state: "pending" | "done" | "failed";
+  /**
+   * Why it failed; null unless state is failed. denied: the person denied access. refused: the authorization server answered with another error, or an iss that isn't its issuer. token_request_failed: the hub couldn't trade the code for a token. tools_unlisted: the server didn't list its tools with the new access. expired: it didn't finish in time, or the hub restarted.
+   */
+  reason:
+    | (
+        | "denied"
+        | "refused"
+        | "token_request_failed"
+        | "tools_unlisted"
+        | "expired"
+      )
+    | null;
+  /**
+   * The authorization server's error code, for refused; null otherwise.
+   */
+  error: OAuthErrorCode | null;
 }
 /**
  * The request of PUT /api/v1/tokens/{id}/server-credential (operator): a bearer token for the MCP server the token serves, set or replaced. The hub lists the server's tools with it first, stores it only when that works, and answers the McpSync of that list (ADR-0030 §7).

@@ -1,0 +1,12 @@
+502 Bad Gateway
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/oauth-unavailable",
+  "title": "The hub can't sign in to the MCP server",
+  "status": 502,
+  "detail": "The authorization server has no registration endpoint. Nothing was stored.",
+  "code": "oauth_unavailable",
+  "reason": "no_registration",
+  "authorizationServer": "https://auth.example"
+}

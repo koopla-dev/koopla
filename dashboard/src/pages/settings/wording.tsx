@@ -1,5 +1,6 @@
 import type { Token } from "@koopla/spec/types";
 import type { ReactNode } from "react";
+import { issuerHost } from "./oauth.js";
 
 /** What the token table says about one token, by its kind. */
 export interface TokenWording {
@@ -15,10 +16,10 @@ export interface TokenWording {
 
 /**
  * The words for an app token (BORG-438 spec §3), a CI token (BORG-482
- * spec §3) or an MCP server's token, with or without the bearer token the
- * hub keeps for it (credential spec §5). mcp says the token's app is an MCP
- * server. One function, so the row, the confirmation row and the
- * announcement can't disagree.
+ * spec §3) or an MCP server's token, with or without the bearer token or
+ * OAuth sign-in the hub keeps for it (credential spec §5, §8.6). mcp says
+ * the token's app is an MCP server. One function, so the row, the
+ * confirmation row and the announcement can't disagree.
  */
 export function tokenWording(token: Token, mcp = false): TokenWording {
   const prefix = `${token.prefix}…`;
@@ -35,7 +36,25 @@ export function tokenWording(token: Token, mcp = false): TokenWording {
           revoked: `Token for ${token.app} revoked.`,
         };
       const pair = <code className="font-mono">koopla pair --mcp</code>;
-      return token.serverCredential === null
+      const credential = token.serverCredential;
+      if (credential?.kind === "oauth")
+        return {
+          revokeLabel,
+          subject,
+          consequence: (
+            <>
+              The hub stops calling {token.app}'s tools from the next call, and
+              deletes its OAuth sign-in for {token.app}. It also asks{" "}
+              <bdi className="font-mono text-11-5">
+                {issuerHost(credential.issuer ?? credential.origin)}
+              </bdi>{" "}
+              to revoke that access. To connect it again, pair the server with{" "}
+              {pair} and sign in again.
+            </>
+          ),
+          revoked: `Token for ${token.app} revoked, and its OAuth sign-in deleted.`,
+        };
+      return credential === null
         ? {
             revokeLabel,
             subject,

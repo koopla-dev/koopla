@@ -1,0 +1,17 @@
+
+  {w}Pair notes with a hub{/}
+
+{g}›{/} Hub address {d}(found the local hub on localhost:7400){/} {b}http://localhost:7400{/}
+{g}✓{/} Made a code on the local hub{d} · single use, now spent{/}
+{g}✓{/} Published {w}notes@0.3.0{/}  {d}1 action · 0 events{/}
+{g}✓{/} No rules use notes yet
+
+{g}✓{/} token saved to {w}.env.local{/} {d}as KOOPLA_TOKEN · already in .gitignore{/}
+
+  {g}✓{/} {w}notes{/} is paired with {w}ada-laptop{/}
+    {d}scopes{/}      actions:serve · contracts:publish · events:publish
+    {d}dashboard{/}   {b}http://localhost:7400/apps/notes{/}
+
+{d}The SDK connects when your app starts, so restart it if it's running.{/}
+
+[exit 0]

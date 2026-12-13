@@ -35,16 +35,18 @@ On Windows, download the zip for your architecture from the [releases page](http
 
 ## Flags
 
-| Flag                     | Default                                    | What it does                                                                                                     |
-| ------------------------ | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `--listen`               | `127.0.0.1:7400`                           | The address the hub serves the dashboard and its API on                                                          |
-| `--db`                   | `koopla-hub.db`                            | The SQLite database file. It is created when missing                                                             |
-| `--name`                 | `KOOPLA_HUB_NAME`, then the machine's name | The hub's name, as the dashboard and the CLI show it. The image sets `KOOPLA_HUB_NAME=koopla-hub`                |
-| `--allow-http-apps`      | off                                        | Call apps and the audit webhook at `http://` addresses on any host. Without it, `http://` works only on loopback |
-| `--mcp-config`           | none                                       | A JSON file of the stdio MCP servers the hub runs as apps ([MCP servers](/docs/mcp-servers/#stdio-servers))      |
-| `--sealing-key-file`     | the `--db` path plus `.key`                | The key that seals MCP servers' bearer tokens, created on the first start ([The sealing key](#the-sealing-key))  |
-| `--reset-operator-token` |                                            | Revoke the operator token and every dashboard session, print a new token and exit. Works while the hub runs      |
-| `--version`              |                                            | Print `koopla-hub <version>` and exit                                                                            |
+| Flag                     | Default                                    | What it does                                                                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--listen`               | `127.0.0.1:7400`                           | The address the hub serves the dashboard and its API on                                                                                                                                                                                                                                     |
+| `--db`                   | `koopla-hub.db`                            | The SQLite database file. It is created when missing                                                                                                                                                                                                                                        |
+| `--name`                 | `KOOPLA_HUB_NAME`, then the machine's name | The hub's name, as the dashboard and the CLI show it. The image sets `KOOPLA_HUB_NAME=koopla-hub`                                                                                                                                                                                           |
+| `--allow-http-apps`      | off                                        | Call apps and the audit webhook at `http://` addresses on any host. Without it, `http://` works only on loopback                                                                                                                                                                            |
+| `--mcp-config`           | none                                       | A JSON file of the stdio MCP servers the hub runs as apps ([MCP servers](/docs/mcp-servers/#stdio-servers))                                                                                                                                                                                 |
+| `--sealing-key-file`     | the `--db` path plus `.key`                | The key that seals MCP servers' bearer tokens, created on the first start ([The sealing key](#the-sealing-key))                                                                                                                                                                             |
+| `--home`                 | none                                       | Run for one user, as the [local daemon](/docs/local-daemon/): the database, its sealing key, the operator token, `hub.json`, a lock and the log go in this folder, and `--listen` must be loopback. Replaces `--db`. With `--reset-operator-token`, the new token goes to the folder's file |
+| `--public-url`           | `http://127.0.0.1:<port>` of `--listen`    | The address browsers reach the hub at, for MCP servers' sign-ins ([Signing in](#signing-in-to-mcp-servers))                                                                                                                                                                                 |
+| `--reset-operator-token` |                                            | Revoke the operator token and every dashboard session, print a new token and exit. Works while the hub runs                                                                                                                                                                                 |
+| `--version`              |                                            | Print `koopla-hub <version>` and exit                                                                                                                                                                                                                                                       |
 
 The binary listens on loopback by default, because the hub serves plain HTTP. Change `--listen` only behind a reverse proxy or on a network you trust ([TLS](#tls-and-a-reverse-proxy)).
 
@@ -127,6 +129,20 @@ hub.example.com {
 - Apps then use `KOOPLA_HUB=https://hub.example.com`, and `koopla pair --hub https://hub.example.com` writes it to `.env.local`.
 - The dashboard's live updates are a Server-Sent Events stream. Caddy passes it through unbuffered. With another proxy, turn off response buffering for `/api/v1/stream`.
 - The hub sets its session cookie's `Secure` flag only when it serves TLS itself, so behind a proxy the cookie lacks it. Serve the hub only through the proxy's `https://` address, so the cookie never travels in clear.
+
+## Signing in to MCP servers
+
+When the hub signs in to an MCP server with OAuth ([MCP servers](/docs/mcp-servers/#servers-that-need-a-sign-in)), the authorization server sends the browser back to the hub, at `--public-url` plus `/api/v1/oauth/callback`. Only the browser has to reach that address: the authorization server never connects to the hub.
+
+- **On loopback, nothing to set.** The default, `http://127.0.0.1:7400`, works from a browser on the hub's machine, for the binary and for the Docker image published on `127.0.0.1` as above.
+- **From another machine,** tunnel to the hub with the same port, then open the sign-in address in that machine's browser:
+
+  ```console
+  $ ssh -L 7400:127.0.0.1:7400 hub-host
+  ```
+
+- **Behind a reverse proxy,** start the hub with the address browsers use, such as `--public-url https://hub.example.com`. It must be `https://`, or `http://` on loopback, with no query. A path is kept, for a hub at a prefix.
+- **Changing it is safe.** Grants already made keep refreshing, and the next sign-in registers the hub again with the new address.
 
 ## Verifying a release
 

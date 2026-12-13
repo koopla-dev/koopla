@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}The local hub doesn't accept its operator-token file{/}
+    {d}The file holds an older token, as after koopla-hub --reset-operator-token.{/}
+    {d}Starting the local hub writes the current one.{/}
+
+    {w}Try{/}
+    {d}·{/} restart it to renew the file: {g}npx koopla daemon start{/}
+
+  {d}E-OPERATOR-TOKEN-INVALID · koopla.dev/docs/errors/operator-token-invalid{/}
+
+[exit 1]

@@ -86,11 +86,28 @@ const okMCPToken = `{"id": "tok_5d1c0b7e9a2f4c13", "kind": "app", "app": "mailer
 	"scopes": ["actions:serve"], "createdAt": "2026-12-12T10:21:40.502Z", "lastUsedAt": null,
 	"serverCredential": {"kind": "bearer", "origin": "https://mailer.acme.internal", "setAt": "2026-12-12T10:21:40.502Z", "state": "ok"}}`
 
+// okOAuthToken is a paired MCP server's serving token, with the OAuth grant
+// the hub signed in with (ADR-0034 §8).
+//
+//nolint:gosec // G101: a made-up token's listing, which holds no secret
+const okOAuthToken = `{"id": "tok_5d1c0b7e9a2f4c14", "kind": "app", "app": "mailer", "prefix": "kpl_live_8e22",
+	"scopes": ["actions:serve"], "createdAt": "2026-12-12T10:21:40.502Z", "lastUsedAt": null,
+	"serverCredential": {"kind": "oauth", "origin": "https://mailer.acme.internal", "setAt": "2026-12-12T10:21:40.502Z", "state": "ok",
+		"issuer": "https://auth.acme.internal", "expiresAt": "2026-12-12T11:21:40.502Z", "refreshFailure": null}}`
+
+// okConsent is a pairing's sign-in, still pending.
+const okConsent = `{"id": "cs_4f1c09a2e7b3d815", "app": "mailer", "token": null, "issuer": "https://auth.acme.internal",
+	"authorizationUrl": "https://auth.acme.internal/authorize?response_type=code&client_id=c1&state=s",
+	"redirectUri": "http://127.0.0.1:7400/api/v1/oauth/callback", "expiresAt": "2026-12-12T10:31:40.502Z",
+	"state": "pending", "reason": null, "error": null}`
+
 //nolint:gosec // G101: a made-up CI token's listing, which holds no secret
 const okCIToken = `{"id": "tok_5d1c0b7e9a2f4c12", "kind": "ci", "app": "budget", "prefix": "kpl_ci_55f1",
 	"scopes": ["contracts:check"], "createdAt": "2026-12-07T10:21:40.502Z", "lastUsedAt": null, "serverCredential": null}`
 
 const okHub = `{"name": "hub.local", "version": "0.1.0", "health": {"status": "ok", "checks": [{"name": "store", "status": "ok"}]}}`
+
+const okLocalHub = `{"pid": 4242, "url": "http://127.0.0.1:7400", "version": "0.2.0", "startedAt": "2026-12-12T09:14:03.120Z"}`
 
 func TestHubAPIAcceptsEachBody(t *testing.T) {
 	t.Parallel()
@@ -100,6 +117,8 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "Hub", doc: `{"name": "h", "version": "dev", "health": {"status": "degraded", "checks": [
 			{"name": "store", "status": "failing", "detail": "The database can't be read.", "since": "2026-12-06T14:27:46.120Z"}]}}`},
 		{def: "StreamMessage", doc: `{"type": "hub", "hub": ` + okHub + `}`},
+		{def: "LocalHub", doc: okLocalHub},
+		{def: "LocalHub", doc: `{"pid": 1, "url": "http://[::1]:7400", "version": "dev", "startedAt": "2026-12-12T09:14:03.120Z"}`},
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["apps"]}`},
 		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["tokens", "pairing-codes"]}`},
 		{def: "TokenList", doc: `{"tokens": []}`},
@@ -150,6 +169,30 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "Token", doc: strings.Replace(okMCPToken, `"ok"`, `"other_origin"`, 1)},
 		{def: "PairingRequest", doc: `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "https://mailer.acme.internal/mcp",
 			"bearer": "made-up.bearer_4f9a~token"}}`},
+		{def: "Token", doc: okOAuthToken},
+		{def: "Token", doc: strings.Replace(okOAuthToken, `"ok"`, `"needs_consent"`, 1)},
+		{def: "Token", doc: strings.Replace(okOAuthToken, `"expiresAt": "2026-12-12T11:21:40.502Z", "refreshFailure": null`,
+			`"expiresAt": null, "refreshFailure": {"at": "2026-12-12T11:16:40.502Z", "failure": "refused", "error": "invalid_grant"}`, 1)},
+		{def: "Token", doc: strings.Replace(okOAuthToken, `"refreshFailure": null`,
+			`"refreshFailure": {"at": "2026-12-12T11:16:40.502Z", "failure": "unreachable", "error": null}`, 1)},
+		{def: "PairingRequest", doc: `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "https://mailer.acme.internal/mcp", "oauth": {}}}`},
+		{def: "PairingRequest", doc: `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "https://mailer.acme.internal/mcp",
+			"oauth": {"consent": "cs_4f1c09a2e7b3d815"}}}`},
+		{def: "PairingPending", doc: `{"consent": ` + okConsent + `}`},
+		{def: "Consent", doc: okConsent},
+		{def: "Consent", doc: strings.Replace(strings.Replace(okConsent, `"token": null`, `"token": "tok_5d1c0b7e9a2f4c14"`, 1), `"pending"`, `"done"`, 1)},
+		{def: "Consent", doc: strings.Replace(okConsent, `"state": "pending", "reason": null, "error": null`,
+			`"state": "failed", "reason": "refused", "error": "invalid_scope"`, 1)},
+		{def: "Consent", doc: strings.Replace(okConsent, `"state": "pending", "reason": null`, `"state": "failed", "reason": "expired"`, 1)},
+		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/mcp-unreachable", "title": "MCP server unreachable", "status": 502,
+			"detail": "The MCP server needs authorization.", "code": "mcp_unreachable", "reason": "authorization",
+			"authorizationServer": "https://auth.acme.internal"}`},
+		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/oauth-unavailable", "title": "OAuth unavailable", "status": 502,
+			"detail": "No registration endpoint.", "code": "oauth_unavailable", "reason": "no_registration",
+			"authorizationServer": "https://auth.acme.internal"}`},
+		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/consent-failed", "title": "Sign-in failed", "status": 409,
+			"detail": "Refused.", "code": "consent_failed", "reason": "refused", "error": "invalid_scope"}`},
+		{def: "StreamMessage", doc: `{"type": "invalidate", "topics": ["consents", "tokens"]}`},
 		{def: "ServerCredentialRequest", doc: `{"bearer": "a!b#c$d%e&f*g+h/i=j?k^l|m~n"}`},
 		{def: "ServerCredentialRequest", doc: `{"bearer": "` + strings.Repeat("~", 4096) + `"}`},
 		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/mcp-unreachable", "title": "MCP server unreachable", "status": 502,
@@ -356,6 +399,56 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			doc:  strings.Replace(okMCPToken, `"ok"`, `"expired"`, 1),
 		},
 		{
+			name: "an oauth grant without its issuer",
+			def:  "Token",
+			doc:  strings.Replace(okOAuthToken, `"issuer": "https://auth.acme.internal", `, "", 1),
+		},
+		{
+			name: "a bearer token with an issuer",
+			def:  "Token",
+			doc:  strings.Replace(okMCPToken, `"state": "ok"`, `"state": "ok", "issuer": "https://auth.acme.internal"`, 1),
+		},
+		{
+			name: "an oauth grant that shows its access token",
+			def:  "Token",
+			doc:  strings.Replace(okOAuthToken, `"refreshFailure": null`, `"refreshFailure": null, "access": "secret"`, 1),
+		},
+		{
+			name: "a pairing with both a bearer token and oauth",
+			def:  "PairingRequest",
+			doc:  `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "https://mailer.acme.internal/mcp", "bearer": "t", "oauth": {}}}`,
+		},
+		{
+			name: "a sign-in that waits for a consent of another form",
+			def:  "PairingRequest",
+			doc:  `{"code": "KPL-7Q4-M2X", "mcp": {"app": "mailer", "url": "https://mailer.acme.internal/mcp", "oauth": {"consent": "cs_1"}}}`,
+		},
+		{
+			name: "a pending sign-in with a reason",
+			def:  "Consent",
+			doc:  strings.Replace(okConsent, `"reason": null`, `"reason": "denied"`, 1),
+		},
+		{
+			name: "a failed sign-in without a reason",
+			def:  "Consent",
+			doc:  strings.Replace(okConsent, `"pending"`, `"failed"`, 1),
+		},
+		{
+			name: "a sign-in that holds a code",
+			def:  "Consent",
+			doc:  strings.Replace(okConsent, `"error": null`, `"error": null, "code": "secret"`, 1),
+		},
+		{
+			name: "an OAuth error code with a quote",
+			def:  "OAuthErrorCode",
+			doc:  `"invalid\"scope"`,
+		},
+		{
+			name: "an OAuth error code over 64 characters",
+			def:  "OAuthErrorCode",
+			doc:  `"` + strings.Repeat("e", 65) + `"`,
+		},
+		{
 			name: "an empty bearer token",
 			def:  "ServerCredentialRequest",
 			doc:  `{"bearer": ""}`,
@@ -440,6 +533,27 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			def:  "CompatFinding",
 			doc:  `{"code": "field_removed", "effect": "breaking", "at": "/actions/add_row/input", "path": ["amount"], "rules": []}`,
 			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'reason'"}},
+		},
+		{
+			name: "a local hub without its pid",
+			def:  "LocalHub",
+			doc:  `{"url": "http://127.0.0.1:7400", "version": "0.2.0", "startedAt": "2026-12-12T09:14:03.120Z"}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'pid'"}},
+		},
+		{
+			name: "a local hub on https",
+			def:  "LocalHub",
+			doc:  strings.Replace(okLocalHub, "http://", "https://", 1),
+		},
+		{
+			name: "a local hub's url with a path",
+			def:  "LocalHub",
+			doc:  strings.Replace(okLocalHub, ":7400", ":7400/api", 1),
+		},
+		{
+			name: "a local hub's pid of zero",
+			def:  "LocalHub",
+			doc:  strings.Replace(okLocalHub, "4242", "0", 1),
 		},
 		{
 			name: "unknown message type",

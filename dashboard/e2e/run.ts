@@ -18,8 +18,9 @@
 // ONLY=contracts runs the Contracts page on its own hub, seeded through the
 // API from e2e/contracts-fixtures.ts. ONLY=rules runs the Rules page on the
 // real hub, whose preview and drafts it tests, and on a seeded board.
-// ONLY=credentials runs an MCP server's bearer token on Settings on the fake
-// hub, with the PUT and DELETE it sends answered by page.route.
+// ONLY=credentials runs an MCP server's bearer token and OAuth sign-in on
+// Settings on the fake hub, with the PUT, DELETE and consent routes answered
+// by page.route, and the public /oauth/result page.
 //
 // Everything it writes goes to dashboard/e2e-output/, which git ignores.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -45,6 +46,7 @@ import {
 import { isDeepStrictEqual } from "node:util";
 import type {
   App,
+  Consent,
   DeliveryDetail,
   DeliverySummary,
   McpSync,
@@ -2556,7 +2558,12 @@ async function main() {
     return;
   }
   if (only === "credentials") {
-    await fakeOnly(credentialsPages);
+    await fakeOnly(
+      async (browser) =>
+        (await credentialsPages(browser)) +
+        (await oauthPages(browser)) +
+        (await oauthResultPages(browser)),
+    );
     return;
   }
   if (only === "contracts") {
@@ -2909,15 +2916,6 @@ async function contractsOnly() {
  * an old address. Hosts follow the spec's sample, acme.internal.
  */
 function credentialHub(now: number): FixtureHub {
-  const base = eightApps(now);
-  const mailer = base.apps.find((a) => a.app === "mailer");
-  if (mailer === undefined) throw new Error("eightApps has no mailer");
-  const server = (id: string): App => ({
-    ...mailer,
-    app: id,
-    transport: { kind: "mcp", url: `https://${id}.acme.internal/mcp` },
-    current: { ...mailer.current, app: id },
-  });
   const stored = (
     state: ServerCredential["state"],
     origin: string,
@@ -2927,12 +2925,91 @@ function credentialHub(now: number): FixtureHub {
     setAt: new Date(now - 3 * 24 * 60 * MIN_MS).toISOString(),
     state,
   });
-  const servers: [string, number, ServerCredential | null][] = [
+  return serversHub(now, [
     ["mailer", 0xc1a8, null],
     ["docs", 0xd0c5, stored("ok", "https://docs.acme.internal")],
     ["tickets", 0x71c4, stored("unreadable", "https://tickets.acme.internal")],
     ["wiki", 0x91f1, stored("other_origin", "https://old-wiki.acme.internal")],
-  ];
+  ]);
+}
+
+/**
+ * Eight apps with MCP servers in each state of an OAuth sign-in (credential
+ * spec §8.1): mailer none, docs signed in, tickets retrying a refresh since
+ * a time today, wiki and files refused or ended (sign in again), forms
+ * unreadable, sheets for an old address.
+ */
+function oauthHub(now: number): FixtureHub {
+  const at = new Date(now);
+  at.setHours(Math.max(0, at.getHours() - 1), 2, 0, 0);
+  const grant = (
+    id: string,
+    state: ServerCredential["state"],
+    refreshFailure: ServerCredential["refreshFailure"] = null,
+    origin = `https://${id}.acme.internal`,
+  ): ServerCredential => ({
+    kind: "oauth",
+    origin,
+    setAt: new Date(now - 3 * 24 * 60 * MIN_MS).toISOString(),
+    state,
+    issuer: "https://auth.acme.internal",
+    expiresAt: new Date(now + 40 * MIN_MS).toISOString(),
+    refreshFailure,
+  });
+  const failed = at.toISOString();
+  return serversHub(now, [
+    ["mailer", 0xc1a8, null],
+    ["docs", 0xd0c5, grant("docs", "ok")],
+    [
+      "tickets",
+      0x71c4,
+      grant("tickets", "ok", {
+        at: failed,
+        failure: "unreachable",
+        error: null,
+      }),
+    ],
+    [
+      "wiki",
+      0x91f1,
+      grant("wiki", "needs_consent", {
+        at: failed,
+        failure: "refused",
+        error: "invalid_grant",
+      }),
+    ],
+    [
+      "files",
+      0xf11e,
+      grant("files", "needs_consent", {
+        at: failed,
+        failure: "no_refresh_token",
+        error: null,
+      }),
+    ],
+    ["forms", 0xf0a5, grant("forms", "unreadable")],
+    [
+      "sheets",
+      0x5ee7,
+      grant("sheets", "other_origin", null, "https://old-sheets.acme.internal"),
+    ],
+  ]);
+}
+
+/** eightApps with mailer replaced by MCP servers holding these credentials. */
+function serversHub(
+  now: number,
+  servers: [string, number, ServerCredential | null][],
+): FixtureHub {
+  const base = eightApps(now);
+  const mailer = base.apps.find((a) => a.app === "mailer");
+  if (mailer === undefined) throw new Error("eightApps has no mailer");
+  const server = (id: string): App => ({
+    ...mailer,
+    app: id,
+    transport: { kind: "mcp", url: `https://${id}.acme.internal/mcp` },
+    current: { ...mailer.current, app: id },
+  });
   const tokens: Token[] = servers.map(([id, n, serverCredential]) => ({
     id: `tok_${n.toString(16)}000000000000`,
     kind: "app",
@@ -2943,15 +3020,17 @@ function credentialHub(now: number): FixtureHub {
     lastUsedAt: new Date(now - 2 * MIN_MS).toISOString(),
     serverCredential,
   }));
+  const ids = new Set(servers.map(([id]) => id));
   return {
     ...base,
     apps: [
-      ...base.apps.filter((a) => a.app !== "mailer"),
+      ...base.apps.filter((a) => a.app !== "mailer" && !ids.has(a.app)),
       ...servers.map(([id]) => server(id)),
     ].sort((a, b) => (a.app < b.app ? -1 : 1)),
-    tokens: [...base.tokens.filter((t) => t.app !== "mailer"), ...tokens].sort(
-      (a, b) => (a.app < b.app ? -1 : 1),
-    ),
+    tokens: [
+      ...base.tokens.filter((t) => t.app !== "mailer" && !ids.has(t.app)),
+      ...tokens,
+    ].sort((a, b) => (a.app < b.app ? -1 : 1)),
   };
 }
 
@@ -3000,7 +3079,9 @@ async function credentialsPages(browser: Browser): Promise<number> {
       };
 
       await visit(page, `${fake.base}/settings/pairing`);
-      await card.getByText("No bearer token", { exact: true }).waitFor();
+      await card
+        .getByText("No sign-in or bearer token", { exact: true })
+        .waitFor();
       await capture("credential-states");
       await sideBySide(
         context,
@@ -3164,6 +3245,333 @@ async function credentialsPages(browser: Browser): Promise<number> {
         `  page errors: ${errors.length === 0 ? "none" : errors.join("; ")}`,
       );
       bad += errors.length;
+    }
+  } finally {
+    await fake.stop();
+  }
+  return bad;
+}
+
+/**
+ * ONLY=credentials, part two: an MCP server's OAuth sign-in on Settings
+ * (credential spec §8.8), on the fake hub in both themes: the line in each
+ * state of §8.1 with its buttons; the panel starting, ready with and
+ * without the address note, waiting, done, denied, expired and
+ * no_registration; the OAuth confirmation row and "OAuth sign-in deleted";
+ * the ready panel at 375px. The consent routes are page.route'd; the stream
+ * carries the consents and tokens topics as the hub would.
+ */
+async function oauthPages(browser: Browser): Promise<number> {
+  let bad = 0;
+  const now = Date.now();
+  const fake = new FakeHub(oauthHub(now), noEvents(now));
+  await fake.start();
+  const callback = `${fake.base}/api/v1/oauth/callback`;
+  const consents = new Map<string, Consent>();
+  let started = 0;
+  /** How the next POST answers: a consent from patch, a problem, or held. */
+  let next: Partial<Consent> | Problem | "hold" = {};
+  let held: (() => Promise<void>) | undefined;
+  const newConsent = (token: string, patch: Partial<Consent>): Consent => {
+    started++;
+    const app = fake.apps.tokens.find((t) => t.id === token)?.app ?? "unknown";
+    return {
+      id: `cs_${started.toString(16).padStart(16, "0")}`,
+      app,
+      token,
+      issuer: "https://auth.acme.internal",
+      authorizationUrl: `https://auth.acme.internal/authorize?response_type=code&client_id=koopla&state=e2e-${String(started)}&code_challenge=e2e&code_challenge_method=S256`,
+      redirectUri: callback,
+      expiresAt: new Date(Date.now() + 10 * MIN_MS).toISOString(),
+      state: "pending",
+      reason: null,
+      error: null,
+      ...patch,
+    };
+  };
+  /** The callback came: the stream says so, as the hub publishes it. */
+  const settle = (id: string, patch: Partial<Consent>) => {
+    const found = consents.get(id);
+    if (found === undefined) throw new Error(`no consent ${id}`);
+    consents.set(id, { ...found, ...patch });
+    if (patch.state === "done")
+      fake.apps.tokens = fake.apps.tokens.map((t) =>
+        t.id === found.token
+          ? {
+              ...t,
+              serverCredential: {
+                kind: "oauth",
+                origin: `https://${t.app}.acme.internal`,
+                setAt: new Date().toISOString(),
+                state: "ok",
+                issuer: found.issuer,
+                expiresAt: new Date(Date.now() + 60 * MIN_MS).toISOString(),
+                refreshFailure: null,
+              },
+            }
+          : t,
+      );
+    fake.send({ type: "invalidate", topics: ["consents", "tokens"] });
+  };
+  const last = () => `cs_${started.toString(16).padStart(16, "0")}`;
+  const routeConsents = async (context: BrowserContext) => {
+    await context.route("**/api/v1/tokens/*/consents", (route) => {
+      const token = route.request().url().split("/").at(-2) ?? "";
+      const answer = next;
+      next = {};
+      const reply = () => {
+        if (answer !== "hold" && "status" in answer)
+          return route.fulfill({
+            status: answer.status,
+            contentType: "application/problem+json",
+            body: JSON.stringify(answer),
+          });
+        const c = newConsent(token, answer === "hold" ? {} : answer);
+        consents.set(c.id, c);
+        return route.fulfill({ status: 201, json: c });
+      };
+      if (answer === "hold") {
+        held = reply;
+        return;
+      }
+      return reply();
+    });
+    await context.route("**/api/v1/consents/*", (route) => {
+      const id = route.request().url().split("/").at(-1) ?? "";
+      const found = consents.get(id);
+      return found === undefined
+        ? route.fulfill({
+            status: 404,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://koopla.dev/docs/errors/consent_not_found",
+              title: "No such sign-in.",
+              status: 404,
+              detail: "It expired, or the hub restarted.",
+              code: "consent_not_found",
+            } satisfies Problem),
+          })
+        : route.fulfill({ json: found });
+    });
+    await context.route("**/api/v1/tokens/*", (route) => {
+      if (route.request().method() !== "DELETE") return route.fallback();
+      const id = route.request().url().split("/").at(-1) ?? "";
+      fake.apps.tokens = fake.apps.tokens.filter((t) => t.id !== id);
+      return route.fulfill({ status: 204 });
+    });
+  };
+  try {
+    for (const theme of themes) {
+      note(`\n## Settings, an MCP server's OAuth sign-in, ${theme}`);
+      fake.apps = oauthHub(now);
+      consents.clear();
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: HEIGHT },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+      });
+      await routeConsents(context);
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const card = page.locator("section.tokens-host");
+      const panel = page.getByRole("region", { name: /Sign(ed)? in to/ });
+      const capture = async (name: string) => {
+        await shot(page, `${name}-${theme}`, "full");
+        await card.screenshot({ path: join(out, `${name}-card-${theme}.png`) });
+        note(`  screenshot ${name}-card-${theme}.png`);
+        bad += await axe(page, `${name} ${theme}`);
+      };
+      const signIn = (app: string) =>
+        page
+          .getByRole("button", {
+            name: new RegExp(`^Sign in (with OAuth|again) for ${app}$`),
+          })
+          .click();
+
+      await visit(page, `${fake.base}/settings/pairing`);
+      await card.getByText("signed in", { exact: false }).first().waitFor();
+      await capture("oauth-states");
+      await sideBySide(
+        context,
+        `oauth-vs-artboard-${theme}`,
+        [`Build, ${theme}`, join(out, `oauth-states-${theme}.png`)],
+        [
+          "Artboard (dark only)",
+          join(root, "design/artboards/dashboard/settings.png"),
+        ],
+      );
+
+      note("\n### Starting, ready, waiting, done");
+      next = "hold";
+      await signIn("mailer");
+      await panel.getByText("Finding where").waitFor();
+      await capture("oauth-starting");
+      if (held === undefined) throw new Error("no POST was held");
+      await held();
+      held = undefined;
+      await panel.getByRole("link").waitFor();
+      await capture("oauth-ready");
+      await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+      await panel.getByText("Waiting for you").waitFor();
+      await capture("oauth-waiting");
+      settle(last(), { state: "done" });
+      await panel
+        .getByRole("heading", { name: "Signed in to mailer with OAuth" })
+        .waitFor();
+      await capture("oauth-done");
+      await panel.getByRole("button", { name: "Done" }).click();
+
+      note("\n### The address note");
+      next = { redirectUri: "http://127.0.0.1:7400/api/v1/oauth/callback" };
+      await signIn("docs");
+      await panel.getByText("After the sign-in").waitFor();
+      await capture("oauth-ready-address-note");
+      await page.keyboard.press("Escape");
+
+      note("\n### Failures");
+      await signIn("tickets");
+      await panel.getByRole("link").waitFor();
+      settle(last(), { state: "failed", reason: "denied" });
+      await panel.getByText("You denied access").waitFor();
+      await capture("oauth-denied");
+      await panel.getByRole("button", { name: "Close" }).click();
+
+      await signIn("wiki");
+      await panel.getByRole("link").waitFor();
+      consents.delete(last());
+      fake.send({ type: "invalidate", topics: ["consents"] });
+      await panel.getByText("wasn't finished in time").waitFor();
+      await capture("oauth-expired");
+      await panel.getByRole("button", { name: "Close" }).click();
+
+      next = {
+        type: "https://koopla.dev/docs/errors/oauth_unavailable",
+        title: "The hub can't sign in to the server's authorization server.",
+        status: 502,
+        detail: "It has no registration endpoint.",
+        code: "oauth_unavailable",
+        reason: "no_registration",
+        authorizationServer: "https://auth.acme.internal",
+      } satisfies Problem;
+      await signIn("files");
+      await panel.getByText("register itself").waitFor();
+      await capture("oauth-no-registration");
+      await panel.getByRole("button", { name: "Close" }).click();
+
+      note("\n### Revoke with an OAuth sign-in");
+      await page
+        .getByRole("button", { name: /^Revoke token for docs / })
+        .click();
+      await capture("oauth-revoke-confirm");
+      await page
+        .getByRole("button", { name: "Revoke token", exact: true })
+        .click();
+      await card.getByText("OAuth sign-in deleted", { exact: true }).waitFor();
+      await capture("oauth-revoked");
+      await context.close();
+
+      note("\n### 375px");
+      fake.apps = oauthHub(now);
+      const narrow = await browser.newContext({
+        viewport: { width: 375, height: 812 },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+      });
+      await routeConsents(narrow);
+      next = { redirectUri: "http://127.0.0.1:7400/api/v1/oauth/callback" };
+      const small = await narrow.newPage();
+      small.on("pageerror", (e) => errors.push(e.message));
+      await visit(small, `${fake.base}/settings/pairing`);
+      await small
+        .getByRole("button", { name: "Sign in with OAuth for mailer" })
+        .click();
+      const smallPanel = small.getByRole("region", { name: /Sign in to/ });
+      await smallPanel.getByRole("link").waitFor();
+      await smallPanel.screenshot({
+        path: join(out, `oauth-375-ready-${theme}.png`),
+      });
+      note(`  screenshot oauth-375-ready-${theme}.png`);
+      // The panel rises in, and a full-page shot taken before it settles
+      // draws its row blank and clips the last row.
+      await small.waitForTimeout(1_500);
+      await small.screenshot({
+        path: join(out, `oauth-375-${theme}.png`),
+        fullPage: true,
+      });
+      note(`  screenshot oauth-375-${theme}.png`);
+      bad += await axe(small, `oauth 375px ${theme}`);
+      const sideways = await small.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      note(
+        `  the page scrolls sideways at 375px: ${sideways ? "yes ✗" : "no"}`,
+      );
+      if (sideways) bad++;
+      await narrow.close();
+
+      note(
+        `  page errors: ${errors.length === 0 ? "none" : errors.join("; ")}`,
+      );
+      bad += errors.length;
+    }
+  } finally {
+    await fake.stop();
+  }
+  return bad;
+}
+
+/**
+ * ONLY=credentials, part three: /oauth/result (dashboard-oauth-result.md
+ * §5) at 1440×900 and 375px in both themes: connected, denied, expired and
+ * the generic page, each with axe, no sideways scroll, and no request to
+ * the API or the stream.
+ */
+async function oauthResultPages(browser: Browser): Promise<number> {
+  let bad = 0;
+  const now = Date.now();
+  const fake = new FakeHub(oauthHub(now), noEvents(now));
+  await fake.start();
+  const pages: [string, string][] = [
+    ["connected", "?outcome=connected&app=mailer"],
+    ["denied", "?outcome=failed&reason=denied&app=mailer"],
+    ["expired", "?outcome=failed&reason=expired&app=mailer"],
+    ["generic", "?outcome=what"],
+  ];
+  try {
+    for (const theme of themes) {
+      note(`\n## /oauth/result, ${theme}`);
+      for (const [width, height, size] of [
+        [WIDTH, HEIGHT, "1440"],
+        [375, 812, "375"],
+      ] as const) {
+        const context = await browser.newContext({
+          viewport: { width, height },
+          colorScheme: theme,
+        });
+        const page = await context.newPage();
+        const api: string[] = [];
+        page.on("request", (r) => {
+          if (new URL(r.url()).pathname.startsWith("/api/")) api.push(r.url());
+        });
+        for (const [name, query] of pages) {
+          await visit(page, `${fake.base}/oauth/result${query}`);
+          await shot(page, `oauth-result-${name}-${size}-${theme}`);
+          bad += await axe(page, `oauth result ${name} ${size} ${theme}`);
+          const sideways = await page.evaluate(
+            () => document.documentElement.scrollWidth > window.innerWidth,
+          );
+          if (sideways) {
+            note(`  ${name} scrolls sideways at ${size}px ✗`);
+            bad++;
+          }
+        }
+        note(
+          `  API requests at ${size}px: ${api.length === 0 ? "none" : api.join(", ")}`,
+        );
+        bad += api.length;
+        await context.close();
+      }
     }
   } finally {
     await fake.stop();

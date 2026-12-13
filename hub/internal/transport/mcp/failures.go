@@ -92,12 +92,17 @@ func listOf(to domain.Endpoint) listKind {
 // listFailure reads why a connect or a tools/list failed. ctx is the
 // caller's and listCtx the list's own, bounded by listTimeout. A 401 or 403
 // is authorization_refused when the list sent a bearer token, and
-// authorization otherwise (ADR-0030 §6). It returns ctx's error once ctx
+// authorization otherwise (ADR-0030 §6); a 401 carries its Bearer
+// challenge (ADR-0034 §4). It returns ctx's error once ctx
 // has ended, and a *domain.MCPUnreachableError otherwise.
 func listFailure(ctx, listCtx context.Context, err error, ex *exchange, kind listKind) error {
 	stdio := kind == listStdio
 	unreachable := func(reason domain.MCPUnreachableReason, status int) error {
-		return &domain.MCPUnreachableError{Reason: reason, HTTPStatus: status, Err: err}
+		failure := &domain.MCPUnreachableError{Reason: reason, HTTPStatus: status, Err: err}
+		if failure.Unauthorized() {
+			failure.Challenge = ex.bearerChallenge()
+		}
+		return failure
 	}
 	status, answered := ex.result()
 	var tooLong *listTooLongError

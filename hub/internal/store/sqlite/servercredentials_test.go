@@ -127,3 +127,171 @@ func TestServerCredentialChecks(t *testing.T) {
 		}
 	}
 }
+
+// grantRow is an oauth credential of token, refreshed next at refreshAt,
+// zero for never.
+func grantRow(token domain.TokenID, refreshAt time.Time) domain.SealedCredential {
+	c := sealed(token, "https://mailer.example", t0)
+	c.Kind = domain.CredentialOAuth
+	c.Grant = &domain.GrantInfo{Issuer: "https://auth.example", ExpiresAt: t0.Add(time.Hour), RefreshAt: refreshAt}
+	return c
+}
+
+func TestOAuthCredentialRoundTrip(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := credentialStore(t)
+	grant := grantRow("tok_0000000000000001", t0.Add(55*time.Minute))
+	failing := grant
+	failing.Token = "tok_0000000000000002"
+	failing.Grant = &domain.GrantInfo{
+		Issuer:  "https://auth.example",
+		Failure: &domain.RefreshFailure{At: t0.Add(time.Minute), Failure: domain.RefreshRefused, Error: "invalid_grant"},
+	}
+	err := store.Update(ctx, func(tx core.Tx) error {
+		for _, c := range []domain.SealedCredential{grant, failing} {
+			if err := tx.PutServerCredential(ctx, c); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleared := failing
+	cleared.Grant = &domain.GrantInfo{Issuer: "https://auth.example", RefreshAt: t0.Add(time.Hour)}
+	err = store.Update(ctx, func(tx core.Tx) error { return tx.PutServerCredential(ctx, cleared) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.View(ctx, func(tx core.ReadTx) error {
+		for _, want := range []domain.SealedCredential{grant, cleared} {
+			got, err := tx.ServerCredential(ctx, want.Token)
+			if err != nil {
+				return err
+			}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("ServerCredential(%s) (-want +got):\n%s", want.Token, diff)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.Update(ctx, func(tx core.Tx) error { return tx.PutServerCredential(ctx, failing) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.View(ctx, func(tx core.ReadTx) error {
+		got, err := tx.ServerCredential(ctx, failing.Token)
+		if diff := cmp.Diff(failing, got); err == nil && diff != "" {
+			t.Errorf("a refused refresh's row (-want +got):\n%s", diff)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestOAuthCredentialChecks: 0018's CHECKs, which the store's writes never
+// break, refuse rows that do.
+func TestOAuthCredentialChecks(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := credentialStore(t)
+	//nolint:gosec // G101: made-up rows, not credentials
+	for name, stmt := range map[string]string{
+		"oauth without an issuer": `INSERT INTO server_credentials (token, kind, origin, key_id, sealed, set_at)
+			VALUES ('tok_0000000000000001', 'oauth', 'https://mailer.example', 'k', x'00', 0)`,
+		"bearer with an issuer": `INSERT INTO server_credentials (token, kind, origin, key_id, sealed, set_at, issuer)
+			VALUES ('tok_0000000000000001', 'bearer', 'https://mailer.example', 'k', x'00', 0, 'https://auth.example')`,
+		"a failure without failed_at": `INSERT INTO server_credentials (token, kind, origin, key_id, sealed, set_at, issuer, failure)
+			VALUES ('tok_0000000000000001', 'oauth', 'https://mailer.example', 'k', x'00', 0, 'https://auth.example', 'refused')`,
+		"failed_at without a failure": `INSERT INTO server_credentials (token, kind, origin, key_id, sealed, set_at, issuer, failed_at)
+			VALUES ('tok_0000000000000001', 'oauth', 'https://mailer.example', 'k', x'00', 0, 'https://auth.example', 5)`,
+		"an unknown failure": `INSERT INTO server_credentials (token, kind, origin, key_id, sealed, set_at, issuer, failed_at, failure)
+			VALUES ('tok_0000000000000001', 'oauth', 'https://mailer.example', 'k', x'00', 0, 'https://auth.example', 5, 'gone')`,
+	} {
+		if err := sqlite.ExecForTest(ctx, store, stmt); err == nil {
+			t.Errorf("%s: stored", name)
+		}
+	}
+}
+
+func TestDueGrantsAndTheNextRefresh(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := credentialStore(t)
+	for _, id := range []domain.TokenID{"tok_0000000000000003", "tok_0000000000000004"} {
+		putTokens(t, store, domain.Token{
+			ID: id, Kind: domain.TokenApp, Hash: "sha256:" + string(id), App: "mailer",
+			Scopes: []domain.Scope{domain.ScopeActionsServe}, Prefix: "kpl_live_0000", CreatedAt: t0,
+		})
+	}
+	var (
+		bearer = sealed("tok_0000000000000001", "https://mailer.example", t0)
+		early  = grantRow("tok_0000000000000002", t0.Add(time.Minute))
+		late   = grantRow("tok_0000000000000003", t0.Add(time.Hour))
+		never  = grantRow("tok_0000000000000004", time.Time{})
+	)
+	err := store.View(ctx, func(tx core.ReadTx) error {
+		next, err := tx.NextGrantRefresh(ctx)
+		if err != nil || !next.IsZero() {
+			t.Errorf("NextGrantRefresh with no grant = %s, %v; want zero", next, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.Update(ctx, func(tx core.Tx) error {
+		for _, c := range []domain.SealedCredential{bearer, early, late, never} {
+			if err := tx.PutServerCredential(ctx, c); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens := func(cs []domain.SealedCredential) []domain.TokenID {
+		out := []domain.TokenID{}
+		for _, c := range cs {
+			out = append(out, c.Token)
+		}
+		slices.Sort(out)
+		return out
+	}
+	err = store.View(ctx, func(tx core.ReadTx) error {
+		for by, want := range map[time.Time][]domain.TokenID{
+			t0:                       {},
+			t0.Add(time.Minute):      {early.Token},
+			t0.Add(59 * time.Minute): {early.Token},
+			t0.Add(time.Hour):        {early.Token, late.Token},
+			t0.Add(1000 * time.Hour): {early.Token, late.Token},
+		} {
+			due, err := tx.DueGrants(ctx, by)
+			if err != nil {
+				return err
+			}
+			if diff := cmp.Diff(want, tokens(due)); diff != "" {
+				t.Errorf("DueGrants(%s) (-want +got):\n%s", by, diff)
+			}
+		}
+		next, err := tx.NextGrantRefresh(ctx)
+		if err != nil {
+			return err
+		}
+		if !next.Equal(early.Grant.RefreshAt) {
+			t.Errorf("NextGrantRefresh = %s, want %s", next, early.Grant.RefreshAt)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

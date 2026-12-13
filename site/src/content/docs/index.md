@@ -38,7 +38,7 @@ MCP servers can join as apps too: their tools become actions that rules call ([M
 - Contract checks on every publish, `koopla test` in CI, and rules paused automatically when a change breaks them
 - Retries, an offline queue, replay of failed calls, and a tamper-evident audit log
 
-Desktop apps over WebSocket come in 0.2 ([Desktop apps](/docs/desktop-apps/)). A local daemon and a Python SDK come later.
+Desktop apps over WebSocket and the [local daemon](/docs/local-daemon/), a hub on your own machine that starts at every login, come in 0.2 ([Desktop apps](/docs/desktop-apps/)). A Python SDK comes later.
 
 ## Licences
 

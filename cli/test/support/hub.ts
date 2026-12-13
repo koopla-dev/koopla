@@ -21,6 +21,8 @@ export interface Request {
   readonly method: string;
   readonly body: unknown;
   readonly redirect: RequestInit["redirect"];
+  /** The bearer token sent, if any. */
+  readonly token: string | undefined;
 }
 
 export type Route = Answer | ((request: Request) => Answer);
@@ -111,11 +113,15 @@ export function pairedMcp(
     readonly relaxed?: McpSync["relaxed"];
     readonly using?: number;
     readonly paused?: readonly PausedRule[];
+    /** The issuer of the grant a sign-in left, when the request had oauth. */
+    readonly issuer?: string;
   } = {},
 ): (request: Request) => Answer {
   return (request) => {
-    const { app, url, bearer } = (
-      request.body as { mcp: { app: string; url: string; bearer?: string } }
+    const { app, url, bearer, oauth } = (
+      request.body as {
+        mcp: { app: string; url: string; bearer?: string; oauth?: object };
+      }
     ).mcp;
     const actions = options.actions ?? 2;
     const skipped = [...(options.skipped ?? [])];
@@ -133,16 +139,27 @@ export function pairedMcp(
         scopes: ["actions:serve"],
         createdAt: "2026-12-07T09:12:03.118Z",
         lastUsedAt: null,
-        // The hub stores a bearer only when the pairing sent one (ADR-0030 §7).
+        // The hub stores a bearer only when the pairing sent one (ADR-0030
+        // §7), and a grant only when it signed in (ADR-0034 §6).
         serverCredential:
-          bearer === undefined
-            ? null
-            : {
+          bearer !== undefined
+            ? {
                 kind: "bearer",
                 origin: new URL(url).origin,
                 setAt: "2026-12-07T09:12:03.118Z",
                 state: "ok",
-              },
+              }
+            : oauth !== undefined && options.issuer !== undefined
+              ? {
+                  kind: "oauth",
+                  origin: new URL(url).origin,
+                  setAt: "2026-12-07T09:12:03.118Z",
+                  state: "ok",
+                  issuer: options.issuer,
+                  expiresAt: "2026-12-07T10:12:03.118Z",
+                  refreshFailure: null,
+                }
+              : null,
       },
       manifest: {
         app,
@@ -193,6 +210,7 @@ export function scriptedHub(
           ? (JSON.parse(init.body) as unknown)
           : undefined,
       redirect: init.redirect,
+      token: bearerOf(init.headers),
     };
     requests.push(request);
     const route = routes[url] ?? { fail: "refused" };
@@ -228,6 +246,11 @@ export function scriptedHub(
   return { fetch, requests };
 }
 
+function bearerOf(headers: RequestInit["headers"]): string | undefined {
+  const value = new Headers(headers).get("authorization");
+  return value?.startsWith("Bearer ") === true ? value.slice(7) : undefined;
+}
+
 /** Checks a scripted body against the schema, as the hub's tests do. */
 function checked(
   request: Request,
@@ -249,9 +272,15 @@ function checked(
 function success(request: Request, status: number): HubAPIDef | undefined {
   const path = new URL(request.url).pathname;
   if (path === "/api/v1/pairings")
-    return status === 201 ? "Pairing" : undefined;
+    return status === 201
+      ? "Pairing"
+      : status === 202
+        ? "PairingPending"
+        : undefined;
   if (path === "/api/v1/replays")
     return status === 201 ? "ReplayStarted" : undefined;
+  if (path === "/api/v1/pairing-codes")
+    return status === 201 ? "PairingCode" : undefined;
   if (status !== 200) return undefined;
   if (path === "/api/v1/replays/plan") return "ReplayPlan";
   if (path.startsWith("/api/v1/replays/")) return "Replay";

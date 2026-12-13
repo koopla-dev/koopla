@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.koopla.hub</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/Kööpla &amp; co/bin/koopla-hub</string>
+    <string>--home</string>
+    <string>/home/Zoë O&apos;Brien/&quot;Kö&quot; &amp; &lt;100%&gt; $HOME</string>
+    <string>--listen</string>
+    <string>127.0.0.1:7400</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}The local hub is still running{/}
+    {d}Its process, pid 4242, was still alive 10 seconds after the stop. It no{/}
+    {d}longer starts at login.{/}
+
+    {w}Try{/}
+    {d}·{/} stop it for good: {g}kill -9 4242{/}
+
+  {d}E-DAEMON-STOP-FAILED · koopla.dev/docs/errors/daemon-stop-failed{/}
+
+[exit 1]

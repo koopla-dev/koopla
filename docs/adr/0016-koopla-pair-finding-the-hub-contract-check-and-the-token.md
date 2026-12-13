@@ -66,6 +66,8 @@ cli/src/
 - **An answer that differs from the default is probed** before the code is asked, with the same outcomes.
 - **The pair board's design note** says pair "only asks for an address when it finds nothing". Both sessions do the opposite: the pair board asks to confirm a hub it found, and the help board fails when it finds none. We build the sessions, which the issue's "done when" names. The Designer's spec adds the note to "Known issues in the canvas".
 
+> [ADR-0032 §7](0032-local-daemon-single-user-hub-autostart-and-discovery.md#7-finding-the-daemon): the sources don't change, but when the hub found is the local daemon, the hint says so, and `pair` doesn't ask for a code. It creates one with the daemon's operator token and exchanges it under the same step. `--code` still wins.
+
 **Addresses** (`hub/address.ts`):
 
 - `http:` and `https:` only. A bare `host[:port][/path]` gets `http://` when the host is loopback (`localhost`, `127.0.0.0/8`, `[::1]`) and `https://` otherwise.

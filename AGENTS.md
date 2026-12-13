@@ -40,7 +40,6 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 These are named here only. Each arrives with its ADR or issue:
 
-- the local daemon (P4)
 - `adapters/`, MIT (Later)
 
 The root `README.md` is not a package. It implements `design/artboards/site/github-readme.png` (`design/source/Repo.dc.html`) to [`design/specs/readme.md`](design/specs/readme.md). Its images in `.github/readme/` are generated: `design/` draws them from the tokens and the demo's transcript, which `e2e/readme/capture.ts` records from a real run (`make readme-demo`). `design`'s tests fail when they or the README's captured blocks are stale.

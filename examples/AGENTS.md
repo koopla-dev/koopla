@@ -2,15 +2,15 @@
 
 Example apps that talk to each other through Koopla, one folder per app, and the quickstart in [`README.md`](README.md). MIT, because they are meant to be copied. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides how they sit in the workspace and what the end-to-end test relies on.
 
-| Folder                                  | Job                                                                                                  |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [`shop/`](shop/AGENTS.md)               | `@koopla-examples/shop`: Next.js, publishes `order.paid`                                             |
-| [`invoicer/`](invoicer/AGENTS.md)       | `@koopla-examples/invoicer`: Express 5, serves `create_invoice`                                      |
-| [`invoicer-py/`](invoicer-py/AGENTS.md) | `koopla-examples-invoicer`: the invoicer in FastAPI, on the Python SDK                               |
-| [`mailer/`](mailer/AGENTS.md)           | `@koopla-examples/mailer`: an MCP server, `send_receipt` and `send_email`                            |
-| [`notifier/`](notifier/AGENTS.md)       | `@koopla-examples/notifier`: Electron, over WebSocket, serves `show_notification`, with its own rule |
-| `rules/invoice-on-order.yaml`           | The rule between them, the spec README's. Not a package                                              |
-| `README.md`                             | The quickstart. [`e2e/`](../e2e/AGENTS.md) runs its steps in CI                                      |
+| Folder                                  | Job                                                                                                                                                              |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`shop/`](shop/AGENTS.md)               | `@koopla-examples/shop`: Next.js, publishes `order.paid`                                                                                                         |
+| [`invoicer/`](invoicer/AGENTS.md)       | `@koopla-examples/invoicer`: Express 5, serves `create_invoice`                                                                                                  |
+| [`invoicer-py/`](invoicer-py/AGENTS.md) | `koopla-examples-invoicer`: the invoicer in FastAPI, on the Python SDK                                                                                           |
+| [`mailer/`](mailer/AGENTS.md)           | `@koopla-examples/mailer`: an MCP server, `send_receipt` and `send_email`; with `MAILER_OAUTH`, its own OAuth authorization server, a test double (ADR-0034 §15) |
+| [`notifier/`](notifier/AGENTS.md)       | `@koopla-examples/notifier`: Electron, over WebSocket, serves `show_notification`, with its own rule                                                             |
+| `rules/invoice-on-order.yaml`           | The rule between them, the spec README's. Not a package                                                                                                          |
+| `README.md`                             | The quickstart. [`e2e/`](../e2e/AGENTS.md) runs its steps in CI                                                                                                  |
 
 ## Commands
 

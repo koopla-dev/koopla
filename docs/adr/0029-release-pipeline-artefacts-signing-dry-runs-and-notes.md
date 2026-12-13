@@ -323,7 +323,7 @@ CONTRIBUTING.md and the root `AGENTS.md` require the section. Agents write PR bo
 - **GitHub artifact attestations** (`actions/attest-build-provenance`) instead of cosign. Verifying them needs `gh` and GitHub's API, while a cosign bundle verifies offline and is the usual choice for Go and container tools. They can be added alongside later.
 - **Independent package versions (changesets).** The packages change together, and lockstep needs no release PR per package. Revisit if the SDK needs its own pace.
 - **Built-in TLS (ACME).** It needs public DNS, ports 80 and 443, and certificate storage, which reverse proxies already handle well. Not for v0.1.
-- **`koopla hub start` in the CLI,** wrapping the hub binary. The CLI would have to find or download the binary. That is a later command, if people ask for it.
+- **`koopla hub start` in the CLI,** wrapping the hub binary. The CLI would have to find or download the binary. That is a later command, if people ask for it. [ADR-0032](0032-local-daemon-single-user-hub-autostart-and-discovery.md) adds `koopla daemon`, which finds the binary and runs it at login.
 - **Keeping `@koopla/cli` and writing `npx @koopla/cli init`.** That differs from every artboard. A second `koopla` package that wraps `@koopla/cli` collides on the `koopla` bin. Rejected for the rename.
 - **`install.sh` into `/usr/local/bin` with `sudo`.** A piped script that prompts for a password is a bad first impression and a security smell. Rejected.
 - **A local registry (Verdaccio) for the npm smoke test.** It is closer to a real publish, but it is one more service. Installing the tarballs into a new project tests the same contents.

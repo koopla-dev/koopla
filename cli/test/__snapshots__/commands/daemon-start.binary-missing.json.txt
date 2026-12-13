@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-BINARY-MISSING",
+    "message": "Can't find koopla-hub",
+    "why": "The local hub is the koopla-hub binary. It isn't on the PATH or in ~/.local/bin.",
+    "try": [
+      {
+        "label": "install it",
+        "command": "curl -fsSL https://koopla.dev/install.sh | sh"
+      },
+      {
+        "label": "or say where it is",
+        "command": "koopla daemon start --bin \"<path>\""
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-binary-missing",
+    "searched": [
+      "/tmp/koopla-test-ada/bin/koopla-hub",
+      "/tmp/koopla-test-ada/.local/bin/koopla-hub"
+    ]
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

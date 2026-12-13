@@ -1,0 +1,10 @@
+--- stdout
+(nothing)
+--- stderr
+error Another hub already serves localhost:7400
+      why: The local hub runs on port 7400, the address every app tries first, and another Koopla hub is there.
+      try: pair with that hub instead: koopla pair
+      try: or stop it first, then run: koopla daemon start
+      code: E-PORT-IN-USE  docs: https://koopla.dev/docs/errors/port-in-use
+
+[exit 1]

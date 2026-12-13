@@ -61,6 +61,7 @@ export async function run(
       yes: globals.yes,
       flags,
       signal: host.signal,
+      openBrowser: host.openBrowser,
       format:
         format === "text"
           ? { kind: "text" }
@@ -95,6 +96,11 @@ export async function run(
       version,
       exec: host.exec,
       fetch: host.fetch,
+      platform: host.platform,
+      homedir: host.homedir,
+      uid: host.uid,
+      spawnDetached: host.spawnDetached,
+      kill: host.kill,
       readStdin: () => readPiped(host.stdin, host.signal),
       yes: globals.yes,
     });

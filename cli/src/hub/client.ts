@@ -11,6 +11,8 @@ import type {
   McpPairingRequest,
   McpSync,
   Pairing,
+  PairingPending,
+  PairingCode,
   PairingRequest,
   Problem,
   Replay,
@@ -150,6 +152,40 @@ export class HubClient {
     exchange: Exchange,
     options: RequestOptions,
   ): Promise<ManifestPairing | McpPairing> {
+    return this.exchange(exchange, options, false);
+  }
+
+  /**
+   * Pairs an MCP server that the hub signs in to with OAuth (ADR-0034 §6):
+   * mcp.oauth {} starts the sign-in, { consent } asks how it stands. The
+   * Pairing once the hub has it, or the PairingPending of a 202 while it
+   * waits. Fails as pair does, and with OAuthUnavailableError and
+   * ConsentFailedError.
+   */
+  async signIn(
+    exchange: Exchange<McpPairingRequest>,
+    options: RequestOptions,
+  ): Promise<McpPairing | PairingPending> {
+    return (await this.exchange(exchange, options, true)) as
+      McpPairing | PairingPending;
+  }
+
+  /** POST /api/v1/pairings; a 202 PairingPending only when pending. */
+  private async exchange(
+    exchange: Exchange,
+    options: RequestOptions,
+    pending: false,
+  ): Promise<ManifestPairing | McpPairing>;
+  private async exchange(
+    exchange: Exchange,
+    options: RequestOptions,
+    pending: true,
+  ): Promise<ManifestPairing | McpPairing | PairingPending>;
+  private async exchange(
+    exchange: Exchange,
+    options: RequestOptions,
+    pending: boolean,
+  ): Promise<ManifestPairing | McpPairing | PairingPending> {
     const response = await this.send(
       "/api/v1/pairings",
       { method: "POST", body: JSON.stringify(exchange.request) },
@@ -192,6 +228,14 @@ export class HubClient {
         );
       return pairing as ManifestPairing | McpPairing;
     }
+    if (pending && response.status === 202) {
+      if (checkHubAPI("PairingPending", body).length > 0)
+        throw failed(
+          "response_invalid",
+          "Its answer isn't a sign-in koopla can read.",
+        );
+      return body as PairingPending;
+    }
     const problem = problemOf(body);
     if (problem === undefined)
       throw failed(
@@ -206,7 +250,35 @@ export class HubClient {
       server,
       retryAfter: retryAfterOf(response),
       command: this.options.command,
+      signIn: pending,
     });
+  }
+
+  /**
+   * POST /api/v1/pairing-codes as the operator, with the default scopes: a
+   * code for one pairing, as Settings › Pairing makes (ADR-0032 §7). Fails
+   * with TokenRefusedError on 401 unauthenticated.
+   */
+  async createPairingCode(options: RequestOptions): Promise<string> {
+    const response = await this.send(
+      "/api/v1/pairing-codes",
+      { method: "POST", body: "{}" },
+      options,
+    );
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    const code =
+      response.status === 201 && checkHubAPI("PairingCode", body).length === 0
+        ? (body as PairingCode).code
+        : undefined;
+    if (code !== undefined) return code;
+    if (problemOf(body)?.code === "unauthenticated")
+      throw new TokenRefusedError(this.hub);
+    throw this.problemError(
+      response,
+      body,
+      "The hub couldn't make a pairing code",
+    );
   }
 
   /**

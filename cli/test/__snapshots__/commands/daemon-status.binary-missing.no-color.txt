@@ -1,0 +1,15 @@
+--- stdout
+off   The local hub isn't running, the next login can't start it
+warn  The login entry runs a koopla-hub that no longer exists  /opt/old/koopla-hub
+      Run koopla daemon start to use the koopla-hub installed now
+
+      login   starts it · LaunchAgent dev.koopla.hub
+      home    /tmp/koopla-test-ada/Library/Application Support/Koopla
+      log     /tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log
+      token   /tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token
+
+next  1  Start it     koopla daemon start
+--- stderr
+(nothing)
+
+[exit 0]

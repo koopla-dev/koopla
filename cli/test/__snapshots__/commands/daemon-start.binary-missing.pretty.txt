@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}Can't find koopla-hub{/}
+    {d}The local hub is the koopla-hub binary. It isn't on the PATH or in{/}
+    {d}~/.local/bin.{/}
+
+    {w}Try{/}
+    {d}·{/} install it: {g}curl -fsSL https://koopla.dev/install.sh | sh{/}
+    {d}·{/} or say where it is: {g}koopla daemon start --bin "<path>"{/}
+
+  {d}E-HUB-BINARY-MISSING · koopla.dev/docs/errors/hub-binary-missing{/}
+
+[exit 1]

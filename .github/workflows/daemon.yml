@@ -1,0 +1,89 @@
+# The local daemon end to end, on each OS it starts at login on (ADR-0032 §9):
+# e2e/test/daemon.test.ts writes the real login entry (a LaunchAgent, a
+# systemd user unit, the HKCU Run key), pairs two apps with no code, reboots
+# the hub the way the OS does at login and sends a call through it.
+#
+# Path-filtered like release.yml, so it isn't a required check: QA reads its
+# run on the PR as the evidence.
+name: Daemon
+
+on:
+  pull_request:
+    paths:
+      - cli/src/daemon/**
+      - cli/src/commands/daemon/**
+      - cli/src/commands/pair/**
+      - cli/src/operator.ts
+      - cli/src/host.ts
+      - cli/src/main.ts
+      - hub/cmd/koopla-hub/**
+      - e2e/**
+      - .github/workflows/daemon.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daemon-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  daemon:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      KOOPLA_E2E_DAEMON: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      # The setup action's steps, without make, which Windows runners lack.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The hub without the dashboard, as make e2e builds it: the test uses
+      # only /api/. On Windows it needs the .exe the CLI looks for.
+      - name: Build the hub
+        run: go build -o "bin/koopla-hub${{ runner.os == 'Windows' && '.exe' || '' }}" ./hub/cmd/koopla-hub
+      - name: Build the spec, the SDK and the CLI
+        run: |
+          pnpm exec tsc -b spec
+          pnpm exec tsc -b sdk-js/tsconfig.lib.json
+          pnpm exec tsc -b cli
+
+      # A systemd user manager for the runner's user, as a desktop login has:
+      # lingering starts one, and systemctl --user finds it through
+      # XDG_RUNTIME_DIR.
+      - name: Give the runner a systemd user manager
+        if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          runtime="/run/user/$(id -u)"
+          for _ in $(seq 1 50); do [ -S "$runtime/bus" ] && break; sleep 0.2; done
+          echo "XDG_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
+          XDG_RUNTIME_DIR="$runtime" systemctl --user show-environment > /dev/null
+
+      # What the CLI's unit tests can only check on Windows: PATHEXT.
+      - name: Find the hub binary on Windows
+        if: runner.os == 'Windows'
+        run: pnpm --filter koopla exec vitest run test/daemon/binary.test.ts
+
+      - name: The local daemon end to end
+        run: pnpm --filter @koopla/e2e exec vitest run test/daemon.test.ts
