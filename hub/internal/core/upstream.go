@@ -79,8 +79,8 @@ const (
 	// outboxBatch is how many waiting rows the forwarder reads at a time.
 	outboxBatch = 50
 	// The reconnect backoff: 1 s doubling to 60 s, times a random 0.5 to 1.
-	upstreamBackoffMin = time.Second
-	upstreamBackoffMax = 60 * time.Second
+	upstreamBackoffFirst   = time.Second
+	upstreamBackoffLongest = 60 * time.Second
 )
 
 // UpstreamOptions configure an Upstream.
@@ -810,7 +810,7 @@ func (u *Upstream) failed(err error) time.Duration {
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.backoff = min(max(2*u.backoff, upstreamBackoffMin), upstreamBackoffMax)
+	u.backoff = min(max(2*u.backoff, upstreamBackoffFirst), upstreamBackoffLongest)
 	wait := time.Duration(float64(u.backoff) * u.jitter())
 	u.lastErr, u.retryAt = &cause, u.now().Add(wait)
 	return wait

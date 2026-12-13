@@ -147,10 +147,9 @@ func (s *session) run(ctx context.Context) {
 	case err = <-reads:
 	case <-late:
 		_ = s.conn.Close(websocket.StatusGoingAway, "no pong")
-		<-reads
 		err = &domain.UpstreamUnreachableError{
 			Cause: domain.UpstreamError{Code: domain.UpstreamSessionUnanswered, Detail: "The session for " + string(s.local) + " stopped answering"},
-			Err:   errors.New("upstream: no pong"),
+			Err:   errors.Join(errors.New("upstream: no pong"), <-reads),
 		}
 	}
 	s.mu.Lock()
