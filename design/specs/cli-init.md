@@ -709,8 +709,8 @@ With none above, the why adds `None of the folders above has one either.` and th
 ```text
 
   ✕ init can't find routes in this app yet
-    It reads Next.js (app router), Express, FastAPI and Flask apps.
-    package.json has none of them.
+    It reads Next.js (app router), Express, FastAPI and Flask apps. package.json
+    has none of them.
 
     Try
     · write koopla.json by hand: koopla.dev/docs/manifest
@@ -926,9 +926,9 @@ Line by line, where it differs from §1:
   - **The subject** is the target as uvicorn takes it, `module:attr`. A Flask factory shows the call: `app:create_app()`.
   - **The detail** is the Python version, major and minor, and where it came from: the virtual environment's path relative to the app root (`.venv`, `venv`, `../../.venv`); for `$VIRTUAL_ENV` outside the repository, its path with `~` for the home folder, dropped from the end at narrow widths as any detail is; `python3 on PATH` when there is no environment.
   - It's what the user needs when the scan surprises them: which object init ran, and in which Python. `E-PYTHON-ENV` and `E-PYTHON-APP` (§12.6) take its place when it fails.
-- **Found** has no `server action` part in a Python app. Its parts are `N actions declared with the SDK` (with its events, as §1 sets), `N routes` and `N only in koopla.json`. Nothing found: `✓ Found no routes  in 0.9s`. The time counts the scan after the import.
+- **Found** has no `server action` part in a Python app. Its parts are `N actions declared with the SDK` (with its events, as §1 sets), `N routes` and `N only in koopla.json`. Nothing found: `✓ Found no routes  in 0.9s`. The time counts the import and the scan, which run in one process.
 - **Events.** Python has no webhook or database finder, so the SDK is the only source of events. The title line reads `Events · declared with app.event` above the first run's list, and `Events · none declared with app.event` when there are none. The first run's confirm is §3.1's: `› Publish these 2 events? (Y/n)`.
-- **Spinner labels:** `Detecting project`, `Reading koopla.json`, `Importing <target>`, `Scanning routes`, `Building schemas from your type hints`, `Adding koopla`.
+- **Spinner labels:** `Detecting project`, `Reading koopla.json`, `Importing <target>` (it lasts until the scan ends, so there is no `Scanning routes`), `Building schemas from your type hints`, `Adding koopla`.
 - **The wiring note, the empty note and Next** follow §1 and §1.2, with §12.4's changes for adding the SDK.
 
 Plain:
@@ -1115,16 +1115,32 @@ Its try is `· use the one init found: npx koopla init --target invoicer.main:ap
   ✕ This app has 2 FastAPI objects, and init imports one
     Choose the one your server runs.
 
-    · invoicer.main:api      invoicer/main.py:31
     · invoicer.admin:admin   invoicer/admin.py:12
+    · invoicer.main:api      invoicer/main.py:31
 
     Try
-    · choose one: npx koopla init --target invoicer.main:api
+    · choose one: npx koopla init --target invoicer.admin:admin
 
   E-PYTHON-APP · koopla.dev/docs/errors/python-app
 ```
 
 The facts list every object found, in path order, with its `--target` value and where it's made. The try uses the first. A FastAPI and a Flask object: `This app has 2 app objects, and init imports one`.
+
+`several_sdk_apps` (BORG-422's build): the app makes more than one `Koopla`, and the `sdk` finder reads one (ADR-0033 §12):
+
+```text
+
+  ✕ This app makes 2 Koopla objects, and init reads one
+    An app has one Koopla, which declares all of its actions and events.
+
+    · app/koopla.py:7
+    · app/admin.py:4
+
+    Try
+    · keep one, then run init again: npx koopla init
+
+  E-PYTHON-APP · koopla.dev/docs/errors/python-app
+```
 
 `import_failed`:
 
@@ -1146,7 +1162,7 @@ The facts list every object found, in path order, with its `--target` value and 
 - **The exception** prints as E-INSTALL-FAILED's output does (§8): dim, indent 4, cleaned as untrusted text, at most 5 lines. The first is `<type>: <message>`; then `at <file>:<line>`, indent 6, for the innermost frame in the app's own files, so the user lands in their code, not in a library. JSON has the whole message.
 - **`It loads no .env file`** is in the why because a missing variable is the likeliest failure: init's Python gets the shell's environment without `KOOPLA_*` (ADR-0033 §12), and nothing from `.env`.
 - **A `ModuleNotFoundError`** for a module other than the framework or `koopla` puts `· install the app's packages: uv sync` (§12.6's "packages" command) before the fix item: it's the likeliest cause.
-- **JSON** `details`: `reason`; `target` (or `null` for `not_found` without `--target`); for `not_found`, `files`; for `ambiguous`, `candidates`, each `{ "target", "file", "line" }`; for `import_failed`, `exception`: `{ "type", "message", "file", "line" }`.
+- **JSON** `details`: `reason`; `target` (or `null` for `not_found` without `--target`); for `not_found`, `files`; for `ambiguous`, `candidates`, each `{ "target", "file", "line" }`; for `several_sdk_apps`, `apps`, each `{ "file", "line" }`; for `import_failed`, `exception`: `{ "type", "message", "file", "line" }`.
 - **Catalogue summary:** "init can't load the app object it needs to read a Python app's routes and types."
 
 **Ctrl-C** during `Importing …` stops the scanner's process. Nothing is written before it, as §8 says.
@@ -1215,4 +1231,4 @@ Declare every action and event in `koopla.json` in code, with the same name. The
 
 Each gets `pretty`, `no-color` and `json`, on a recorded scan (ADR-0033 §12), and the Designer reviews the pretty ones against this section:
 
-`python-first-run` (§12.1, FastAPI with uv), `python-first-run-pip` (§12.4, the "no, no" row), `python-first-run-flask` (a factory, the Flask origins of §12.2 and a Flask body's fix line), `python-first-run-sdk` (an app declaring one action and one event, so `Events · declared with app.event` and its confirm), `python-later-nothing` (`examples/invoicer-py` with `--yes`, §13 step 4 of ADR-0033), `python-target` (`--target` given, with the AGENTS.md command that carries it), `python-schema-unsupported`, `python-nothing-found`, and one per case of §12.6: `python-env-no-python`, `python-env-old-python`, `python-env-packages`, `python-env-koopla`, `python-app-not-found`, `python-app-not-found-flask`, `python-app-target-missing`, `python-app-ambiguous`, `python-app-import-failed`. Plus `no-package-json` and `framework-unsupported-python` for §8's new copy, and `target-in-javascript` for §5's `E-BAD-ARGUMENT`.
+`python-first-run` (§12.1, FastAPI with uv), `python-first-run-pip` (§12.4, the "no, no" row), `python-first-run-flask` (a factory, the Flask origins of §12.2 and a Flask body's fix line), `python-first-run-sdk` (an app declaring one action and one event, so `Events · declared with app.event` and its confirm), `python-later-nothing` (`examples/invoicer-py` with `--yes`, §13 step 4 of ADR-0033), `python-target` (`--target` given, with the AGENTS.md command that carries it), `python-schema-unsupported`, `python-nothing-found`, and one per case of §12.6: `python-env-no-python`, `python-env-old-python`, `python-env-packages`, `python-env-koopla`, `python-app-not-found`, `python-app-not-found-flask`, `python-app-target-missing`, `python-app-ambiguous`, `python-app-several-sdk`, `python-app-import-failed`. Plus `no-package-json` and `framework-unsupported-python` for §8's new copy, and `target-in-javascript` for §5's `E-BAD-ARGUMENT`.
