@@ -412,18 +412,28 @@ func TestFrameOver1MiBIsClosedWith1009(t *testing.T) {
 
 func TestSilenceIsClosedWith4008(t *testing.T) {
 	t.Parallel()
-	// Each gap is a third of Silence, and together they are longer than it:
-	// the session stays open only because each frame starts the count again.
-	// A stall of 2x the gap, not 0.5x as before, is what it takes to fail.
-	const silence, gap = 600 * time.Millisecond, 200 * time.Millisecond
-	h := newTestHub(t, ws.Options{Silence: silence})
+	const silence = 600 * time.Millisecond
+	clock := newFakeClock()
+	h := newTestHub(t, ws.Options{Silence: silence, Clock: clock})
 	a := h.dial(t)
 	h.waitOpen(t, 1)
-	for range 4 {
-		time.Sleep(gap)
-		a.send(t, `{"jsonrpc":"2.0","id":"p","method":"ping"}`)
-		a.next(t)
+	clock.waitArmed(t, 2) // the recheck ticker and the silence timer
+
+	// A frame at 400ms starts the count again, so the timer that fires at
+	// 600ms finds the session quiet for only 200ms and sets itself again.
+	clock.Advance(400 * time.Millisecond)
+	a.send(t, `{"jsonrpc":"2.0","id":"p","method":"ping"}`)
+	a.next(t)
+	clock.Advance(200 * time.Millisecond)
+	clock.waitArmed(t, 1)
+	select {
+	case code := <-a.closed:
+		t.Fatalf("closed with %d while a frame was less than Silence old", code)
+	default:
 	}
+
+	// No frame since 400ms: the timer set for 1000ms finds Silence passed.
+	clock.Advance(400 * time.Millisecond)
 	a.closedWith(t, ws.CloseSilent)
 	select {
 	case <-h.sessions.closedCh:
