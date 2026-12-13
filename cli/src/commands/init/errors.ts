@@ -4,16 +4,21 @@ import { CliError, shellQuote, t } from "../../kit/index.js";
 import {
   ManifestInvalidError,
   ManifestYamlError,
+  PYTHON_MARKERS,
   type Unreadable,
 } from "../../manifest/index.js";
 
 export class NoPackageJsonError extends CliError {
   readonly code = "E-NO-PACKAGE-JSON";
-  /** above: the nearest folder above with a package.json, relative. */
+  /**
+   * above: the nearest folder above with a package.json or a Python
+   * project's files, relative. The code stays, since codes are public; its
+   * copy names the Python markers too (ADR-0033 §12).
+   */
   constructor(above: string | undefined) {
-    const why = "init runs in an app's root folder, next to its package.json.";
+    const why = `init runs next to package.json, or in a Python app next to ${PYTHON_MARKERS.slice(0, -1).join(", ")} or ${PYTHON_MARKERS.at(-1) ?? ""}.`;
     super({
-      title: "No package.json in this folder",
+      title: "No app in this folder",
       why:
         above === undefined
           ? `${why} None of the folders above has one either.`
@@ -37,13 +42,21 @@ export class NoPackageJsonError extends CliError {
 
 export class FrameworkUnsupportedError extends CliError {
   readonly code = "E-FRAMEWORK-UNSUPPORTED";
-  /** pagesRouter: Next.js is a dependency, but there is no app/ folder. */
-  constructor(pagesRouter: boolean) {
+  /**
+   * looked: the files that declare the dependencies, package.json or a
+   * Python app's; pagesRouter: Next.js is a dependency, but there is no app/
+   * folder.
+   */
+  constructor(looked: readonly string[], pagesRouter = false) {
+    const files = looked.join(" and ");
+    // "package.json has", "pyproject.toml lists", "… and … list" (spec §8)
+    const verb =
+      looked.length > 1 ? "list" : files === "package.json" ? "has" : "lists";
     super({
       title: "init can't find routes in this app yet",
       why: pagesRouter
         ? "This Next.js app has no app/ folder. init reads the app router; the pages router comes later."
-        : "It reads Next.js (app router) and Express apps. package.json has neither.",
+        : `It reads Next.js (app router), Express, FastAPI and Flask apps. ${files} ${verb} none of them.`,
       tries: [
         {
           label: "write koopla.json by hand",
@@ -54,7 +67,9 @@ export class FrameworkUnsupportedError extends CliError {
           command: t.link("https://github.com/koopla-dev/koopla/issues"),
         },
       ],
-      details: { supported: ["next-app-router", "express"] },
+      details: {
+        supported: ["next-app-router", "express", "fastapi", "flask"],
+      },
     });
   }
 }
@@ -107,10 +122,12 @@ export function yamlManifest(file: string): ManifestYamlError {
 export class InstallFailedError extends CliError {
   readonly code = "E-INSTALL-FAILED";
   /**
-   * line: the command run, "pnpm add @koopla/sdk"; written: the files init
-   * wrote before it; output: the program's last lines.
+   * sdk: "@koopla/sdk" or "koopla"; line: the command run, "pnpm add
+   * @koopla/sdk"; written: the files init wrote before it; output: the
+   * program's last lines.
    */
   constructor(
+    sdk: string,
     line: string,
     exitCode: number,
     written: readonly string[],
@@ -122,7 +139,7 @@ export class InstallFailedError extends CliError {
         ? ""
         : ` ${written.join(" and ")} ${written.length === 1 ? "is" : "are"} written.`;
     super({
-      title: "Couldn't add @koopla/sdk",
+      title: `Couldn't add ${sdk}`,
       why: `${line} exited with ${String(exitCode)}.${files}`,
       output,
       tries: [

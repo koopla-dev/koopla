@@ -3,7 +3,7 @@
   "error": {
     "code": "E-FRAMEWORK-UNSUPPORTED",
     "message": "init can't find routes in this app yet",
-    "why": "It reads Next.js (app router) and Express apps. package.json has neither.",
+    "why": "It reads Next.js (app router), Express, FastAPI and Flask apps. package.json has none of them.",
     "try": [
       {
         "label": "write koopla.json by hand",
@@ -17,7 +17,9 @@
     "docs": "https://koopla.dev/docs/errors/framework-unsupported",
     "supported": [
       "next-app-router",
-      "express"
+      "express",
+      "fastapi",
+      "flask"
     ]
   },
   "warnings": [],

@@ -46,7 +46,8 @@ export interface Paired {
 /**
  * Pairs an app with koopla pair, on a copy of its koopla.json in the run's
  * folder, so pair writes .env.local and .gitignore there and never in the
- * repo (ADR-0018 §4).
+ * repo (ADR-0018 §4). folder is its folder in examples/, when it isn't the
+ * app's name, as for invoicer-py.
  */
 export async function pairApp(
   run: Run,
@@ -54,10 +55,14 @@ export async function pairApp(
   app: AppName,
   base: string,
   code: string,
+  folder: string = app,
 ): Promise<Paired> {
-  const copy = join(run.dir, app);
+  const copy = join(run.dir, folder);
   await mkdir(copy);
-  await copyFile(join(examples, app, "koopla.json"), join(copy, "koopla.json"));
+  await copyFile(
+    join(examples, folder, "koopla.json"),
+    join(copy, "koopla.json"),
+  );
   const pair = run.cli(
     await koopla(["pair", "--hub", hub.url, "--code", code], {
       cwd: copy,

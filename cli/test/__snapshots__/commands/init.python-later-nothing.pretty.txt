@@ -1,0 +1,21 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}FastAPI 0.168{/}  {d}Python · uv{/}
+{g}✓{/} Read {w}koopla.json{/}  {d}invoicer@1.2.0 · 1 action · 0 events{/}
+{g}✓{/} Imported {w}invoicer.main:api{/}  {d}Python 3.14 · .venv{/}
+{g}✓{/} Found {w}1{/} action declared with the SDK and {w}1{/} route  {d}in <0.1s{/}
+
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} create_invoice    {d}app.action · invoicer/actions.py:11{/}
+  {d}◯ list_invoices     GET /invoices{/}
+{g}›{/} 1 of 2 selected {g}✓{/}
+
+{g}✓{/} Built {w}2{/} schemas
+
+{g}✓{/} {w}koopla.json{/} is up to date  {d}1 action · 0 events · 2 schemas{/}
+{g}✓{/} {w}AGENTS.md{/} is up to date
+
+{d}Docs koopla.dev/docs/cli/init · add --json for machine-readable output{/}
+
+[exit 0]

@@ -1,0 +1,14 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+--- stderr
+
+error This app makes 2 Koopla objects, and init reads one
+      why: An app has one Koopla, which declares all of its actions and events.
+      - app/admin.py:4
+      - app/koopla.py:6
+      try: keep one, then run init again: npx koopla init
+      code: E-PYTHON-APP  docs: https://koopla.dev/docs/errors/python-app
+
+[exit 1]

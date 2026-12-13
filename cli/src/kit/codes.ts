@@ -36,11 +36,22 @@ export const errorCodes = {
   },
   "E-NO-PACKAGE-JSON": {
     exit: ExitCode.Failed,
-    summary: "There is no package.json in the current folder.",
+    summary:
+      "There is no package.json, or Python project file, in the current folder.",
   },
   "E-FRAMEWORK-UNSUPPORTED": {
     exit: ExitCode.Failed,
     summary: "koopla init can't read this app's framework yet.",
+  },
+  "E-PYTHON-ENV": {
+    exit: ExitCode.Failed,
+    summary:
+      "init needs the app's own Python, 3.11 or later, with its packages installed, to read the app's types.",
+  },
+  "E-PYTHON-APP": {
+    exit: ExitCode.Failed,
+    summary:
+      "init can't load the app object it needs to read a Python app's routes and types.",
   },
   "E-MANIFEST-INVALID": {
     exit: ExitCode.Failed,

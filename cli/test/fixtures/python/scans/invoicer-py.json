@@ -1,0 +1,111 @@
+{
+  "actions": [
+    {
+      "description": "Create an invoice, or return the one this call already created.",
+      "file": "invoicer/actions.py",
+      "finder": "sdk",
+      "input": {
+        "$ref": "#/schemas/CreateInvoiceInput"
+      },
+      "line": 11,
+      "name": "create_invoice",
+      "output": {
+        "$ref": "#/schemas/Invoice"
+      }
+    },
+    {
+      "description": "The invoices this invoicer created, newest first.",
+      "file": "invoicer/main.py",
+      "finder": "fastapi-routes",
+      "idempotent": true,
+      "input": {
+        "type": "object"
+      },
+      "line": 42,
+      "method": "GET",
+      "output": {
+        "$ref": "#/schemas/InvoiceList"
+      },
+      "path": "/invoices"
+    }
+  ],
+  "events": [],
+  "files": 4,
+  "framework": "fastapi",
+  "gaps": [],
+  "koopla": true,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "scanned",
+  "schemas": {
+    "CreateInvoiceInput": {
+      "description": "What create_invoice takes.",
+      "properties": {
+        "amount": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "billTo": {
+          "description": "Who pays the invoice",
+          "format": "email",
+          "type": "string"
+        },
+        "currency": {
+          "description": "An ISO 4217 code, such as EUR",
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "billTo",
+        "amount",
+        "currency"
+      ],
+      "type": "object"
+    },
+    "Invoice": {
+      "description": "An invoice, as create_invoice returns it and GET /invoices lists it.",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "billTo": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "const": "open"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "billTo",
+        "amount",
+        "currency"
+      ],
+      "type": "object"
+    },
+    "InvoiceList": {
+      "description": "Every invoice, newest first.",
+      "properties": {
+        "invoices": {
+          "items": {
+            "$ref": "#/schemas/Invoice"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "invoices"
+      ],
+      "type": "object"
+    }
+  },
+  "target": "invoicer.main:api"
+}

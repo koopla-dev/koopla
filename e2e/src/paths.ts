@@ -7,6 +7,9 @@ import { dirname, join } from "node:path";
 export const root = join(import.meta.dirname, "../..");
 export const examples = join(root, "examples");
 
+/** The uv workspace's Python, which make install syncs (ADR-0033 §13). */
+export const python = join(root, ".venv/bin/python");
+
 /** Built by make e2e, without the dashboard. */
 export const hubBinary = join(root, "bin/koopla-hub");
 

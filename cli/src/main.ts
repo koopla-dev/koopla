@@ -54,12 +54,13 @@ function output(stream: NodeJS.WriteStream): OutputStream {
  * Runs a program with its output captured, never on the terminal. A program
  * that can't start exits 127, as a shell reports it.
  */
-const exec: Exec = (command, args, { cwd, signal }) =>
+const exec: Exec = (command, args, { cwd, signal, env }) =>
   new Promise((resolve) => {
     let output = "";
     const child = spawn(command, args, {
       cwd,
       signal,
+      ...(env === undefined ? {} : { env }),
       stdio: ["ignore", "pipe", "pipe"],
       shell: process.platform === "win32",
     });

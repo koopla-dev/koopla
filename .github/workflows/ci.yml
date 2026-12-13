@@ -62,6 +62,19 @@ jobs:
       - run: pnpm --filter @koopla/sdk test
       - run: pnpm --filter @koopla/sdk conformance
 
+  # koopla-spec and koopla support Python 3.11 as well as .python-version's,
+  # with the lowest versions their dependency ranges allow (ADR-0033 §11).
+  python-3-11:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      UV_PYTHON: "3.11"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: uv sync --all-packages --resolution lowest-direct
+      - run: make test-py conformance-py UV_RUN="uv run --no-sync"
+
   # The quickstart end to end: the hub, the CLI and both examples (ADR-0018 §5).
   e2e:
     runs-on: ubuntu-latest
@@ -101,7 +114,7 @@ jobs:
   # The one check to require: passes only when every job above passed.
   ci:
     if: always()
-    needs: [lint, test, conformance, build, sdk-node-22, e2e, site]
+    needs: [lint, test, conformance, build, sdk-node-22, python-3-11, e2e, site]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

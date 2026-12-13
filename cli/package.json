@@ -28,7 +28,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "python/koopla_scan/*.py",
+    "python/scan.schema.json"
   ],
   "scripts": {
     "test": "vitest run --dir test --exclude '**/conformance/**'",
@@ -47,6 +49,7 @@
   },
   "dependencies": {
     "@koopla/spec": "workspace:*",
+    "smol-toml": "1.9.1",
     "string-width": "9.0.0",
     "typescript": "6.0.3",
     "yaml": "2.9.1"

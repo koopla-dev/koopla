@@ -1,6 +1,6 @@
 // init's Found line, word by word (spec cli-init §1, BORG-506).
 import { describe, expect, it } from "vitest";
-import { foundText } from "../../src/commands/init/copy.js";
+import { foundText, JAVASCRIPT_COPY } from "../../src/commands/init/copy.js";
 import { plainText, t } from "../../src/kit/index.js";
 import type {
   ActionCandidate,
@@ -60,6 +60,7 @@ function found(counts: Counts): string {
         ],
       },
       counts.onlyInFile ?? 0,
+      JAVASCRIPT_COPY.nothingFound,
     ),
   );
 }
@@ -80,7 +81,11 @@ describe("Found: the SDK part names its kinds", () => {
 
   it("bolds both counts", () => {
     expect(
-      foundText({ actions: actions("sdk", 1), events: events("sdk", 2) }, 0),
+      foundText(
+        { actions: actions("sdk", 1), events: events("sdk", 2) },
+        0,
+        JAVASCRIPT_COPY.nothingFound,
+      ),
     ).toEqual([
       "Found ",
       t.subject("1"),

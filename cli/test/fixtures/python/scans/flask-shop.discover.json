@@ -1,0 +1,13 @@
+{
+  "files": 1,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "discovered",
+  "target": {
+    "factory": true,
+    "file": "shop/__init__.py",
+    "framework": "flask",
+    "line": 18,
+    "target": "shop:create_app"
+  }
+}

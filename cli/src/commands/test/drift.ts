@@ -60,6 +60,8 @@ function skippedText(drift: Extract<Drift, { status: "skipped" }>): Span {
   switch (drift.reason) {
     case "no_project":
       return t.detail("no package.json beside koopla.json");
+    case "python":
+      return t.detail("a Python app: koopla init --dry-run compares it");
     case "not_installed":
       return t.advice("install the app's dependencies to compare");
     case "nothing_found":

@@ -99,6 +99,8 @@ spec/
 | website (P3)     | `README.md`, schemas     | rendered and published at build time (ADR-0028 §4)                          | n/a                                        |
 | editors          | `manifest.schema.json`   | the manifest's `$schema` field                                              | the editor's own                           |
 
+> Python reads the spec through `koopla-spec` in `spec/python/`: the same schema files and message tables, packaged with it rather than copied, checked with python-jsonschema's `Draft202012Validator` ([ADR-0033 §10](0033-python-sdk-api-schemas-transports-packaging-and-init.md#10-koopla-spec-the-python-checker-signatures-and-runner-in-spec)).
+
 **Data both checkers read.** A table the checkers share, such as `manifest.messages.json` (the plain message for each `pattern` in the manifest schema, keyed by the JSON Pointer of its subschema, and for each length keyword, with `{limit}` where the limit goes), is a JSON file in `spec/` read the same way as the schemas: Go through a `go:embed` variable in package `spec` (`spec.ManifestMessages`), TypeScript through a JSON import that the build copies into `dist/`. Neither language copies its entries or generates code from it, and each checker fails on a key that names no pattern in the schema (BORG-453, BORG-455).
 
 **Validators.** Both support JSON Schema 2020-12 with `$dynamicRef`, which the extension in §3 needs, and both were run on the same 45 valid and invalid manifests and calls while writing this ADR. They agreed on every one. The Go validator also compiled action schemas against the example manifest the way §3 describes.

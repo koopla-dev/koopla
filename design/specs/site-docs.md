@@ -50,7 +50,7 @@ One renderer draws every code block, in Markdown and in `CodeBlock` (ADR §3). E
 | Copy         | Pushed right, Geist Mono 12px, padding `5` `8`, `text.subtle`; "Copied" in `accent.fg`                                                    |
 | Code         | Padding `14` `16`, Geist Mono 13px, line-height `175`, `white-space: pre`, horizontal scroll. Colours come from ADR-0027's Shiki theme    |
 
-**The label.** A block's `title="…"` is its label. A block without a title takes its language's name: `console` is "Terminal", `json` "JSON", `yaml` "YAML", `ts` "TypeScript", `js` "JavaScript", `sh` "Shell", `text` "Text". A lone label is a `<span>`, not a button.
+**The label.** A block's `title="…"` is its label. A block without a title takes its language's name: `console` is "Terminal", `json` "JSON", `yaml` "YAML", `ts` "TypeScript", `js` "JavaScript", `py` "Python", `sh` "Shell", `text` "Text". A lone label is a `<span>`, not a button.
 
 **Tabs.** Consecutive titled blocks are one tabbed block (ADR §3), with ADR-0027's `tabs.ts`:
 
@@ -308,6 +308,75 @@ These draw what the hub's dashboard shows, as samples in prose. The Docs board h
 - **For screen readers** each row is one sentence. The glyphs and the arrow are `aria-hidden`, with visually hidden words in their place: "11:42:07, shop.order.paid to invoicer.create_invoice, succeeded in 38 ms"; "11:20, breaking: Budget published contract v3.1.0 with 4 breaking changes"; "11:21, paused: Hub paused invoice-to-budget until it is fixed or pinned". A panel is a `<ul>` with `aria-label="Example events"`.
 - **The times are illustrative.** They are plain text, never `<time>`, and never the build's clock.
 - **Markdown:** a `text` code block with one line per row, as the CLI would print it: `11:42:07  shop.order.paid → invoicer.create_invoice  ✓ 38 ms`, `11:20  ✕ Budget published contract v3.1.0 with 4 breaking changes`, `11:21  ❚❚ Hub paused invoice-to-budget until it is fixed or pinned`.
+
+### 3.7 The quickstart's Python tabs (BORG-422)
+
+The board's quickstart has Python beside JavaScript: Python 3.11+ in "Before you start", a `pip` tab under "Add the SDK" and a Python tab beside TypeScript. v0.1 dropped them because there was no SDK (§12, item 2). [ADR-0033](../../docs/adr/0033-python-sdk-api-schemas-transports-packaging-and-init.md) brings the SDK and `examples/invoicer-py`, so they come back. The page keeps its v0.1 shape (two example apps, code from `examples/` by `file=`) and adds Python wherever the board has it. Only the parts that change are below; everything else on the page stays as it is.
+
+**Before you start:**
+
+> **Before you start:** Docker or the `koopla-hub` binary for the hub. Node 24 or later to run the `koopla` CLI, in Python apps too. In your apps, Node 22 or later for `@koopla/sdk`, or Python 3.11 or later for `koopla`.
+
+The board's "Node 20+ or Python 3.11+ for your apps" keeps its Python half. The CLI is an npm package (ADR-0033 Consequences), so a Python reader needs to know about Node before they start, not at step 2.
+
+**The intro:** `The apps on this page are the examples in the repo: a Next.js shop that publishes order.paid, and an invoicer whose create_invoice action bills the customer, in Express or in FastAPI. Neither knows about the other. One rule connects them.`
+
+**Add the SDK**, in order:
+
+1. The first paragraph's last sentence becomes `It reads Next.js (app router), Express, FastAPI and Flask apps.`
+2. The install block gets the board's `pip` tab and a `uv` tab, after `npm` and `pnpm`:
+
+   ```console title="pip"
+   $ pip install koopla
+   $ npx koopla init
+   ```
+
+   ```console title="uv"
+   $ uv add koopla
+   $ npx koopla init
+   ```
+
+   The board's pip tab runs `koopla init`. There is no `koopla` command on PyPI: `koopla` is the SDK, and the CLI is the npm package, so it's `npx koopla init`, as in the npm tab. `uv` is added because init adds the SDK with uv in a uv project (ADR-0033 §12), and a uv user shouldn't be told to use pip.
+
+3. Under the install block, one paragraph for Python:
+
+   > In a Python app, run init with the app's virtual environment active. It imports the app to read its routes and type hints, as uvicorn does, so the app's packages need to be installed. With pip, also add `koopla` to `requirements.txt`: pip doesn't record it.
+
+4. The declaration block splits in two, so each app's code has its own group. `Then declare what the app can do. Each action and event gets a schema, which becomes the app's contract. The shop publishes an event:` and then `shop/src/koopla.ts` as a lone block. Then:
+
+   > The invoicer serves an action. The repo has it twice, with one contract: in TypeScript for Express, and in Python for FastAPI, where init builds the schema from the type hints:
+
+   and a tab group of `invoicer/src/koopla.ts` (`file="examples/invoicer/src/koopla.ts"`, as now) and `invoicer/actions.py` (`file="examples/invoicer-py/invoicer/actions.py"`).
+   - **Why not the board's `TypeScript` and `Python` labels:** the page names each block after its file, so the reader knows where the code goes (§12, item 2), and the extensions already say the language. A third tab in the old group would mix "which app" with "which language".
+   - The Python file's `# noqa` comment shows as it is, since `file=` copies the file. If the Engineer finds it distracting at the page's width, move it off the signature line in the example, not in the page.
+
+5. The serving paragraph becomes `The hub sends calls to the path in koopla.json's transport.url, so one line serves them: a route file in Next.js, a handler mounted before express.json() in Express, a router in FastAPI and a blueprint in Flask:`. Its tab group gains two blocks after `src/server.ts`:
+
+   ```py title="invoicer/main.py"
+   from koopla.fastapi import router
+
+   api.include_router(router(app))  # POST /koopla
+   ```
+
+   ```py title="app.py"
+   from koopla.flask import blueprint
+
+   flask_app.register_blueprint(blueprint(app))  # POST /koopla
+   ```
+
+   Excerpts, like `src/server.ts`: the FastAPI line is the one in `examples/invoicer-py/invoicer/main.py`.
+
+6. The step's last paragraph: `The shop publishes the event when an order is paid, with await orderPaid.publish(payload). In Python it's order_paid.publish(payload), or await order_paid.apublish(payload) in async code. Web apps covers connecting, publishing and errors.`
+
+**Watch it run:** after `Start both apps`, one sentence: `The Python SDK doesn't read .env.local, so start the FastAPI invoicer with it loaded: uvicorn invoicer.main:api --env-file .env.local.` uvicorn's `--env-file` needs `python-dotenv`. The Engineer runs the command as written against `examples/invoicer-py`, and adds `python-dotenv` to its dependencies if it fails.
+
+**Labels and tabs:** `pip` and `uv` are titles, so §1.2's label rule is unchanged. The `console` blocks keep §1.2's terminal colours and Copy: "Copy 2 commands". The `py` blocks get ADR-0027's Shiki theme; the Engineer checks that Shiki's Python grammar is loaded, since no page used it before.
+
+**Web apps** (`/docs/web-apps/`) gets a Python section in the same PR (ADR-0033 §15, commit 7). It's prose and code blocks in this spec's frame, with no new component:
+
+- An h2 `Python apps` after `Tokens and .env.local` and before `Errors`, so the page's errors stay last. Its h3s: `Describe the app` (the `pip` and `uv` tabs above, what init finds in FastAPI and Flask, that it imports the app, and `--target`), `Declare actions and events` (`invoicer/actions.py` by `file=`, then input types from hints or `@app.action(name, Input)`), `Serve calls` (a tab group of `FastAPI`, `Flask` and `Django`, where Django's block shows a `POST` view that calls `app.serve`), `Publish events` (`publish` and `apublish`), and `Configuration` (the same `KOOPLA_*` variables, and no `.env` files).
+- The page's description becomes `Add Koopla to a web app with @koopla/sdk, or koopla in Python. Describe the app, declare its actions and events, serve the hub's calls and publish events.`
+- The h3s appear in "On this page" under `Python apps`, as any h3 does (§2.5).
 
 ---
 
@@ -793,7 +862,7 @@ The build PR adds each of these to "Known issues in the canvas" in `design/READM
 **Content (ADR §13):**
 
 1. **Docs nav:** no Adapters or OS bridges (Desktop apps since BORG-420); Contracts and Errors added; MCP servers when #51 merges (§2.2).
-2. **Quickstart:** "Before you start" says Node 24+ for the CLI and Node 22+ for the SDK (BORG-495), and drops Python; no `pip` or Python tabs; "Add the SDK" shows the line that serves calls; Docker and binary commands use BORG-418's names, not `koopla/hub:0.1`; the cards are the board's since BORG-420 (§3.4). Code comes from `examples/` (`file=`), so it may differ from the board's sample.
+2. **Quickstart:** "Before you start" says Node 24+ for the CLI and Node 22+ for the SDK (BORG-495), and Python 3.11+ for the SDK (BORG-422). The `pip` tab runs `npx koopla init`, not `koopla init`, and a `uv` tab joins it; the code tabs are named after their files, not `TypeScript` and `Python` (§3.7). "Add the SDK" shows the line that serves calls; Docker and binary commands use BORG-418's names, not `koopla/hub:0.1`; the cards are the board's since BORG-420 (§3.4). Code comes from `examples/` (`file=`), so it may differ from the board's sample.
 3. **Spec:** the `koopla.yaml` tab goes (`E-MANIFEST-YAML`). The page renders the real README, so it has nine sections and appendix A, and §6's table has 15 rows, not 7.
 4. **Changelog:** the board's v0.0.7 to v0.0.9 are sample data. The page starts at the first real release, and shows §6.7's empty state until then.
 5. **Feedback and Subscribe:** §11.

@@ -1,6 +1,8 @@
 Run `koopla init` in an app's root folder, next to its `package.json`. It reads the code, asks which routes and server actions other apps may call and which events the app publishes, and writes `koopla.json` with a JSON Schema for each from your TypeScript types. It also writes a block into `AGENTS.md` that tells your coding tool to keep the manifest current, and adds `@koopla/sdk`.
 
-It reads Next.js apps that use the app router (`app/` or `src/app/`) and Express apps. In any other app, write `koopla.json` by hand: see [the manifest](/docs/manifest/).
+It reads Next.js apps that use the app router (`app/` or `src/app/`), Express apps, and FastAPI and Flask apps in Python. In any other app, write `koopla.json` by hand: see [the manifest](/docs/manifest/).
+
+In a Python app, init imports the app in the app's own Python to read its routes and type hints: run it with the app's virtual environment active and its packages installed. `--target` names the app object when init finds none or several ([Web apps](/docs/web-apps/#python-apps)).
 
 Every question comes before the first write, so Ctrl-C leaves nothing behind. Run it again whenever the code changes. A later run starts from the `koopla.json` that is there, shows a plan and asks before it writes. It keeps what you edited by hand: descriptions, formats and schemas you filled in.
 

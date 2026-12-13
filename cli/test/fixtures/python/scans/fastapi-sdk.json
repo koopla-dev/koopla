@@ -1,0 +1,105 @@
+{
+  "actions": [
+    {
+      "description": "Refund an order in full.",
+      "file": "app/koopla.py",
+      "finder": "sdk",
+      "input": {
+        "$ref": "#/schemas/RefundInput"
+      },
+      "line": 25,
+      "name": "refund_order",
+      "output": {
+        "$ref": "#/schemas/Refund"
+      }
+    },
+    {
+      "file": "app/main.py",
+      "finder": "fastapi-routes",
+      "idempotent": true,
+      "input": {
+        "properties": {
+          "refund_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refund_id"
+        ],
+        "type": "object"
+      },
+      "line": 12,
+      "method": "GET",
+      "output": {
+        "$ref": "#/schemas/Refund"
+      },
+      "path": "/refunds/{refund_id}"
+    }
+  ],
+  "events": [
+    {
+      "file": "app/koopla.py",
+      "finder": "sdk",
+      "line": 31,
+      "name": "order.refunded",
+      "payload": {
+        "$ref": "#/schemas/OrderRefunded"
+      }
+    }
+  ],
+  "files": 3,
+  "framework": "fastapi",
+  "gaps": [],
+  "koopla": true,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "scanned",
+  "schemas": {
+    "OrderRefunded": {
+      "properties": {
+        "order_id": {
+          "type": "string"
+        },
+        "refund_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "refund_id"
+      ],
+      "type": "object"
+    },
+    "Refund": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "order_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "order_id"
+      ],
+      "type": "object"
+    },
+    "RefundInput": {
+      "properties": {
+        "order_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "target": "app.main:api"
+}

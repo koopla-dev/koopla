@@ -1,0 +1,13 @@
+{
+  "files": 4,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "discovered",
+  "target": {
+    "factory": false,
+    "file": "invoicer/main.py",
+    "framework": "fastapi",
+    "line": 32,
+    "target": "invoicer.main:api"
+  }
+}

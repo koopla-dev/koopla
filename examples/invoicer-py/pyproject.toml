@@ -1,0 +1,24 @@
+# The FastAPI invoicer: examples/invoicer in Python (ADR-0033 §13). MIT, as
+# every example is, and never published.
+
+[project]
+name = "koopla-examples-invoicer"
+version = "1.2.0"
+description = "Creates invoices when another app calls its create_invoice action through Koopla."
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "koopla",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic[email]>=2.9",
+    "python-dotenv>=1.0",
+]
+classifiers = ["Private :: Do Not Upload"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["invoicer"]

@@ -1,0 +1,12 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+--- stderr
+
+error No module app.mian in this app
+      why: Python can't find it from the app root.
+      try: use the one init found: npx koopla init --target app.main:app
+      code: E-PYTHON-APP  docs: https://koopla.dev/docs/errors/python-app
+
+[exit 1]

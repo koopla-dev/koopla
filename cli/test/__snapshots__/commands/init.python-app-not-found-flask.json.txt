@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-APP",
+    "message": "init can't find the app's Flask object",
+    "why": "It looks for a module-level Flask(…) or a create_app or make_app factory. None of the 2 .py files has one.",
+    "try": [
+      {
+        "label": "name it as flask --app takes it",
+        "command": "koopla init --target app:create_app"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-app",
+    "reason": "not_found",
+    "target": null,
+    "files": 2
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

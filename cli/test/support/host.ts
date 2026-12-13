@@ -3,7 +3,7 @@
 // signal.
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
-import type { ExecResult, Fetch } from "../../src/router/index.js";
+import type { ExecOptions, ExecResult, Fetch } from "../../src/router/index.js";
 
 export interface Write {
   readonly stream: "stdout" | "stderr";
@@ -23,7 +23,11 @@ export interface FakeOptions {
   /** The working directory: a fixture app's copy. */
   readonly cwd?: string;
   /** What each program run exits with: exit 0 and no output by default. */
-  readonly exec?: (command: string, args: readonly string[]) => ExecResult;
+  readonly exec?: (
+    command: string,
+    args: readonly string[],
+    options: ExecOptions,
+  ) => ExecResult;
   /** Answers HTTP requests: test/support/hub.ts scripts a hub. */
   readonly fetch?: Fetch;
   /** The clock, in milliseconds: 0 for ever by default. */
@@ -58,6 +62,7 @@ export interface ExecCall {
   readonly command: string;
   readonly args: readonly string[];
   readonly cwd: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 export interface FakeHost extends Host {
@@ -129,10 +134,18 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     ),
     env: options.env ?? {},
     cwd: options.cwd ?? "/work/shop",
-    exec: (command, args, { cwd }) => {
-      execs.push({ command, args, cwd });
+    exec: (command, args, execOptions) => {
+      execs.push({
+        command,
+        args,
+        cwd: execOptions.cwd,
+        ...(execOptions.env === undefined ? {} : { env: execOptions.env }),
+      });
       return Promise.resolve(
-        options.exec?.(command, args) ?? { exitCode: 0, output: "" },
+        options.exec?.(command, args, execOptions) ?? {
+          exitCode: 0,
+          output: "",
+        },
       );
     },
     fetch:

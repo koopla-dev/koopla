@@ -1,0 +1,48 @@
+{
+  "ok": true,
+  "app": "shop",
+  "version": "1.0.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "fastapi",
+      "name": "FastAPI",
+      "version": "0.115.6"
+    }
+  ],
+  "package_manager": "uv",
+  "files": {
+    "koopla.json": "created",
+    "AGENTS.md": "created"
+  },
+  "changes": [
+    {
+      "kind": "file",
+      "name": "AGENTS.md",
+      "change": "added"
+    },
+    {
+      "kind": "dependency",
+      "name": "koopla",
+      "change": "added"
+    }
+  ],
+  "counts": {
+    "actions": 0,
+    "events": 0,
+    "schemas": 0
+  },
+  "sdk": "added",
+  "python": {
+    "version": "3.14.3",
+    "environment": ".venv",
+    "target": "shop.main:api"
+  },
+  "warnings": [],
+  "next": [
+    "docker run -p 127.0.0.1:7400:7400 koopla/hub",
+    "koopla pair"
+  ]
+}
+
+[exit 0]
