@@ -63,13 +63,13 @@ billing-adapter/
 
 Two commands, in the `koopla-openapi` binary:
 
-| Command                           | Does                                                                                                                                              |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `koopla-openapi generate`         | Reads the config and the OpenAPI document, translates the listed operations (§5), checks the result with the spec's checker, writes `koopla.json` |
-| `koopla-openapi generate --check` | The same, but writes nothing, and exits 1 if `koopla.json` would change. For CI                                                                   |
-| `koopla-openapi run`              | Loads `.env.local` if present (variables already set win), checks for drift (§7), joins the hub and serves calls until SIGINT or SIGTERM          |
+| Command                           | Does                                                                                                                                                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `koopla-openapi generate`         | Reads the config and the OpenAPI document, translates the listed operations (§5), checks the result with the spec's checker, writes `koopla.json`. It writes nothing when the file already says the same, so a formatter's changes stay |
+| `koopla-openapi generate --check` | The same, but writes nothing, and exits 1 if `koopla.json` would change. For CI                                                                                                                                                         |
+| `koopla-openapi run`              | Loads `.env.local` if present (variables already set win), checks for drift (§7), joins the hub and serves calls until SIGINT or SIGTERM                                                                                                |
 
-Then the usual steps: `npx koopla pair` in the folder, rules in git, `koopla rules apply`.
+Both take `--config <path>` for a config that isn't `./koopla-openapi.json`; the files beside it (`koopla.json`, `.env.local`) are read and written next to it. Then the usual steps: `npx koopla pair` in the folder, rules in git, `koopla rules apply`.
 
 ### 4. The config: `koopla-openapi.json`
 
@@ -87,25 +87,25 @@ Then the usual steps: `npx koopla pair` in the folder, rules in git, `koopla rul
 }
 ```
 
-| Field     | Required | Meaning                                                                                                                                                                    |
-| --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app`     | yes      | The manifest's `app`                                                                                                                                                       |
-| `group`   | no       | The manifest's `group`                                                                                                                                                     |
-| `openapi` | yes      | A path relative to the config, or an `http(s)` URL. JSON or YAML                                                                                                           |
-| `server`  | no       | The upstream's base URL. Default: the document's first `servers[].url`, resolved against the document's URL; with neither, `generate` and `run` fail with `server_missing` |
-| `headers` | no       | Sent with every upstream request. Values may hold `${NAME}`, read from the environment by `run` only                                                                       |
-| `actions` | yes      | Action name → `{ operation, idempotent?, timeoutMs?, description? }`. At least one                                                                                         |
+| Field     | Required | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`     | yes      | The manifest's `app`                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `group`   | no       | The manifest's `group`                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `openapi` | yes      | A path relative to the config, or an `http(s)` URL. JSON or YAML                                                                                                                                                                                                                                                                                                                                                                 |
+| `server`  | no       | The upstream's base URL, without a trailing slash. Default: the document's first `servers[].url` (variables at their defaults), resolved against the document's URL, or the document's origin when it names none. A document read from a file has no URL to resolve against: there a relative server, or none, fails `generate` and `run` with `server_missing`. `generate` only checks that a server exists; it never reads one |
+| `headers` | no       | Sent with every upstream request. Values may hold `${NAME}`, read from the environment by `run` only                                                                                                                                                                                                                                                                                                                             |
+| `actions` | yes      | Action name → `{ operation, idempotent?, timeoutMs?, description? }`. At least one                                                                                                                                                                                                                                                                                                                                               |
 
 - **The action list is an allow-list, and the names are the person's.** Nothing is exposed by default. The adapter holds the upstream's credentials, so exposing every operation would hand any rule author every `DELETE`. Explicit names also keep rules stable when the upstream renames an `operationId`.
 - **`operation`** is an `operationId`, or `METHOD /path` with the path template exactly as the document writes it.
 - **`idempotent`** defaults to `true` for `GET` and `HEAD`, and `false` for everything else. RFC 9110 calls `PUT` and `DELETE` idempotent, but the hub retries on that word, so it's the person's call (ADR-0013 §3).
 - **`${NAME}`** is allowed in `server` and `headers` values only. `generate` never reads secrets, and `koopla.json` never holds one. A name missing from the environment fails `run` with `env_missing`, naming it.
-- **The config is checked** against `adapters/openapi/config.schema.json` with Ajv, which is already in the lockfile through `@koopla/spec`. Unknown fields are errors.
+- **The config is checked** against `adapters/openapi/config.schema.json` with Ajv, which is already in the lockfile through `@koopla/spec`. Unknown fields are errors, and an empty `actions` is allowed so that `actions_missing` can answer it (below).
 - **No config, no actions:** `generate` with an empty `actions` fails with `actions_missing` and lists the document's operations with an action name for each, written by ADR-0025 §3.1's rule. That replaces a separate `list` command.
 
 ### 5. The translation: operation → action
 
-`translate(document, config)` is pure and deterministic. It returns the manifest, a route for each action (method, path, parameter locations, response kinds) and the dropped patterns, or every error at once. `generate` writes the manifest; `run` uses the routes.
+`translate(document, config)` is pure and deterministic. It returns the manifest, a route for each action (method, path template, the path and query parameters with whether each is a list, whether there is a body, `idempotent` and `timeoutMs`), the upstream's base URL as the config or the document gives it, and the dropped patterns, or every error at once. A route holds no response kind: `run` reads any 2xx body as JSON, or as no content (§6). `generate` writes the manifest; `run` uses the routes.
 
 **Documents.** OpenAPI 3.0.x and 3.1.x. Swagger 2.0 fails with `openapi_unsupported` (convert it first). Only local references (`#/components/…`) are read. Any other `$ref` fails with `ref_unsupported`.
 
@@ -131,11 +131,11 @@ Then the usual steps: `npx koopla pair` in the folder, rules in git, `koopla rul
 
 Supported in this slice: `path` and `query` parameters whose schema is a primitive or an array of primitives, in the default style (`simple` for path, `form` with `explode` for query); request bodies of `application/json` (or `+json`). Anything else on a listed operation fails `generate`:
 
-| Code                    | When                                                                                                                                                      |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `parameter_unsupported` | A required `header` or `cookie` parameter; a `content` parameter; an object, or a non-default `style`. Optional header and cookie parameters are left out |
-| `content_unsupported`   | A request body with no JSON media type (form, multipart), or a 2xx response that has content but no JSON                                                  |
-| `name_collision`        | Two parameters with one name (`id` in path and query), or a parameter named `body`                                                                        |
+| Code                    | When                                                                                                                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `parameter_unsupported` | A required `header` or `cookie` parameter; a `content` parameter; an object, or a list of non-primitives; a `style` other than `simple` (path) or `form` (query); a query list with `explode: false`. Optional header and cookie parameters are left out |
+| `content_unsupported`   | A request body with no JSON media type (form, multipart), or a 2xx response that has content but no JSON                                                                                                                                                 |
+| `name_collision`        | Two parameters with one name (`id` in path and query), or a parameter named `body`                                                                                                                                                                       |
 
 **5.2 The output** is the schema of the 2xx responses:
 
@@ -149,7 +149,7 @@ Supported in this slice: `path` and `query` parameters whose schema is a primiti
 - **OpenAPI 3.0's dialect:** `nullable: true` adds `"null"` to `type`, and to `enum` when there is one. A boolean `exclusiveMinimum` or `exclusiveMaximum` becomes the 2020-12 number form. Siblings of a `$ref` are dropped, as 3.0 ignores them.
 - **OpenAPI 3.1:** a `jsonSchemaDialect` or `$schema` other than 2020-12 fails with `dialect_unsupported`.
 - **Keywords are kept from an allow-list:** the 2020-12 applicator, validation, unevaluated, format-annotation, content and meta-data vocabularies, plus `$ref`. Everything else is dropped, including `example`, `discriminator`, `xml`, `externalDocs` and every `x-*`. They mean nothing to a 2020-12 validator, and keeping them would put the upstream's vendor data in the contract, so an edit to an `x-*` field would count as drift (§7).
-- **Patterns** the spec's checker refuses are dropped and reported, and a refused `patternProperties` key fails, both as ADR-0025 §3.3 decides and for the same reason: the upstream still checks its own pattern.
+- **Patterns** the spec's checker refuses are dropped and reported, and a refused `patternProperties` key fails with `pattern_not_portable`, both as ADR-0025 §3.3 decides and for the same reason: the upstream still checks its own pattern. A `$schema` on a schema other than 2020-12 fails with `dialect_unsupported`, as the document's `jsonSchemaDialect` does.
 - **`readOnly` and `writeOnly` stay as annotations.** A required `readOnly` property in a request schema makes the input stricter than the upstream; it's rare in generated specs and is a later change (§10).
 
 **5.4 The action:**
@@ -162,7 +162,7 @@ Supported in this slice: `path` and `query` parameters whose schema is a primiti
 | `idempotent`   | the config's, else §4's default. Written only when `true`                                                       |
 | `timeoutMs`    | the config's. Left out for the hub's default, 10 seconds                                                        |
 
-**5.5 The manifest:** `koopla` `"0.1"`, the config's `app` and `group`, `"transport": { "kind": "websocket" }`, the actions and the schemas, with members sorted, as JSON with two-space indents and a final newline. It is checked with `checkManifest` from `@koopla/spec/validate`; a problem there is a bug in the translation, and fails `generate` with the checker's problems.
+**5.5 The manifest:** `koopla` `"0.1"`, the config's `app` and `group`, `"transport": { "kind": "websocket" }`, the actions and the schemas, with members sorted, as JSON with two-space indents and a final newline. It is checked with `checkManifest` from `@koopla/spec/validate`; a problem there other than a pattern is a bug in the translation, and fails `generate` with `manifest_invalid` and the checker's problems. Members are in alphabetical order inside each action and schema, so the same document always gives the same text.
 
 **5.6 The version.** `generate` owns every field of `koopla.json` except `version`. The first run writes `0.1.0`, as `koopla init` does. Later runs keep the file's version, and when the contract changed and the version didn't, print ADR-0014's warning: bump it, by a major version for a breaking change. `koopla test` says which kind it is. There is no comparator in TypeScript, and guessing would publish breaking changes as minor ones.
 
@@ -181,24 +181,25 @@ Supported in this slice: `path` and `query` parameters whose schema is a primiti
 
 **The answer:**
 
-| Upstream                                                    | Adapter answers                                                              | Hub then (ADR-0013 §3)                                          |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 2xx                                                         | the JSON body, or `null` with no content. The SDK checks it against `output` | `ok`, or `output_invalid`                                       |
-| 400 or 422                                                  | `ActionError(-32602)`: the upstream refused the input                        | never retried                                                   |
-| any other status, 3xx included                              | `ActionError(status)`                                                        | retried                                                         |
-| not reached: DNS, connection refused, TLS                   | `ActionError(502)`                                                           | retried                                                         |
-| sent, but no answer: a reset or the upstream deadline below | idempotent: `ActionError(504)`. Otherwise **no answer** (below)              | idempotent: retried. Otherwise the hub's `timeout`: not retried |
+| Upstream                                                    | Adapter answers                                                                                                            | Hub then (ADR-0013 §3)                                          |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 2xx                                                         | the JSON body, or `null` with no content. The SDK checks it against `output`. A body that isn't JSON is `ActionError(502)` | `ok`, or `output_invalid`; the 502 is retried                   |
+| 400 or 422                                                  | `ActionError(-32602)`: the upstream refused the input                                                                      | never retried                                                   |
+| any other status, 3xx included                              | `ActionError(status)`                                                                                                      | retried                                                         |
+| not reached: DNS, connection refused, TLS                   | `ActionError(502)`                                                                                                         | retried                                                         |
+| sent, but no answer: a reset or the upstream deadline below | idempotent: `ActionError(504)`. Otherwise **no answer** (below)                                                            | idempotent: retried. Otherwise the hub's `timeout`: not retried |
 
+- **Which failures are "not reached":** a `fetch` error whose code (or its cause's) is one of `ENOTFOUND`, `EAI_AGAIN`, `ECONNREFUSED`, `EHOSTUNREACH`, `ENETUNREACH`, `UND_ERR_CONNECT_TIMEOUT`, or a certificate or TLS-version failure before the request is sent. Everything else, including a code the list doesn't know, counts as "sent, but no answer": the cautious reading, since the other would retry something that ran.
 - **Every `ActionError` carries `data: { status, body }`:** the upstream's status (`null` when not reached) and its body, parsed as JSON when it is, else text, cut to 4 KiB. The message names the operation and the status, never a header.
 - **Why no answer for an unknown outcome.** The upstream may have run a non-idempotent action. Any answered error except the four final codes is retried, which could create a second invoice. Not answering lets the hub record `timeout`, its own "maybe", which ADR-0013 retries only for idempotent actions, and a person can replay it. So the handler waits until the call's deadline (the action's `timeoutMs`, or 10 seconds) and the hub's timeout has passed, then returns. By then the hub has recorded the outcome, and the answer changes nothing.
 - **The upstream deadline** is the action's timeout plus one second, or `call.signal`, whichever comes first. The hub gives up first, so a slow upstream is a `timeout` on the Events page, not an adapter error.
-- **Logs** carry the call id, the action, the method, the path template and the status, never a body or a header value (ADR-0011 §5).
+- **Logs** are lines on stderr with the call id, the action, the method, the path template and the status, never a body, a header value or a URL's credentials (ADR-0011 §5): `✓ create_invoice  POST /invoices  201  call_1`, with `✕` for an error and `!` for a call that is waiting out an unknown outcome.
 
 ### 7. Drift: the upstream changed
 
 The contract in `koopla.json` must match what the upstream does now, or a changed app silently breaks the others. So:
 
-- **`run` starts by translating again** from the document and the config, and compares the result with `koopla.json`, without `version`, as canonical JSON. A difference exits 1 with `koopla_json_stale`, naming the actions that differ and saying to run `koopla-openapi generate`. A document that can't be read fails start the same way: the contract can't be confirmed.
+- **`run` starts by translating again** from the document and the config, and compares the result with `koopla.json`, without `version`, as canonical JSON. A difference exits 1 with `koopla_json_stale`, naming the actions that differ and saying to run `koopla-openapi generate`. A document that can't be read fails start the same way: the contract can't be confirmed. The comparison is by name: `action <name>`, `schema <name>`, then any other member, so the message says what moved.
 - **When `openapi` is a URL, `run` reads it again every 5 minutes.** Drift logs the same error, closes the app and exits 1, so the hub holds its calls rather than send them to an upstream whose contract changed. A read that fails logs a warning and keeps serving. Only the listed operations count: an upstream that adds an endpoint isn't drift.
 - **Then the usual path:** `generate`, bump the version as `koopla test` advises, and `run`. The SDK publishes the new version, and the hub's compatibility check pauses the rules a breaking change affects (ADR-0022).
 - **Between reads,** the SDK checks every output against `koopla.json`, and the hub records a mismatch as `output_invalid` against the version.
@@ -216,20 +217,22 @@ adapters/
     │   ├── bin.ts            the only file that touches process: argv, env, exit codes, signals
     │   ├── config.ts         reads and checks koopla-openapi.json; resolves ${NAME}
     │   ├── document.ts       reads the document: file or URL, JSON or YAML; local $refs
+    │   ├── source.ts         what both commands read: the config, the document and koopla.json, through a Files interface
     │   ├── translate.ts      document + config → manifest, routes, dropped patterns, or errors. Pure
     │   ├── schema.ts         one OpenAPI schema → the manifest's dialect (§5.3). Pure
     │   ├── request.ts        route + input → Request. Pure
     │   ├── response.ts       Response → result or ActionError (§6). Pure
+    │   ├── drift.ts          what differs between a translation and koopla.json (§7). Pure
     │   ├── generate.ts       the generate command: version, write or --check
     │   ├── run.ts            the run command: drift, the SDK app, the handlers, the 5-minute read
-    │   └── errors.ts         AdapterError with a closed union of codes
+    │   └── errors.ts         AdapterError with a closed union of codes, AdapterErrors, UsageError
     └── test/
 ```
 
-- **Dependencies point inward:** `bin` → `generate`, `run` → `translate` → `schema`, `document`; `run` → `request`, `response`. The pure modules import nothing with side effects.
+- **Dependencies point inward:** `bin` → `generate`, `run` → `source` → `translate` → `schema`, `document`; `run` → `request`, `response`, `drift`. The package builds with `rootDir` at its folder, so `config.schema.json` is imported as JSON and the bin is `dist/src/bin.js`. The pure modules import nothing with side effects.
 - **Runtime dependencies:** `@koopla/sdk` and `@koopla/spec` (`workspace:*`), `ajv` at the version `@koopla/spec` pins, and `yaml` (ISC) at the version the CLI pins, for YAML documents. No OpenAPI library: we need local references and a dozen schema rules, not a validator for the whole format.
-- **Errors are typed:** `AdapterError` with `code` from a closed union (`config_invalid`, `env_missing`, `server_missing`, `actions_missing`, `operation_not_found`, `openapi_unsupported`, `dialect_unsupported`, `ref_unsupported`, `parameter_unsupported`, `content_unsupported`, `response_unsupported`, `name_collision`, `schema_name_invalid`, `document_unreadable`, `koopla_json_stale`), each with the action and the document location it concerns. The SDK's own errors pass through as they are.
-- **Output** is plain lines on stderr, one per finding, with the CLI's glyphs (`✓`, `!`, `✕`) and no colour; `generate` ends with one summary line (`Wrote koopla.json: billing 0.1.0, 2 actions from openapi.json`) and a line per action (`create_invoice  POST /invoices`). It doesn't use the CLI's kit: MIT may import MIT, but an adapter that pulls in the CLI and its pinned TypeScript would be ten times its size. The Designer reviews the wording on the PR.
+- **Errors are typed:** `AdapterError` with `code` from a closed union (`config_invalid`, `env_missing`, `server_missing`, `actions_missing`, `operation_not_found`, `openapi_unsupported`, `dialect_unsupported`, `ref_unsupported`, `parameter_unsupported`, `content_unsupported`, `response_unsupported`, `name_collision`, `schema_name_invalid`, `pattern_not_portable`, `manifest_invalid`, `document_unreadable`, `koopla_json_stale`), each with the action and the document location it concerns. A translation reports all its errors at once, as `AdapterErrors`; `UsageError` is a bad command line. The SDK's own errors pass through as they are.
+- **Output** is plain lines on stderr, one per finding, with the CLI's glyphs (`✓`, `!`, `✕`) and no colour; `generate` ends with one summary line (`Wrote koopla.json: billing 0.1.0, 2 actions from openapi.json`) and a line per action (`create_invoice  POST /invoices`). It doesn't use the CLI's kit: MIT may import MIT, but an adapter that pulls in the CLI and its pinned TypeScript would be ten times its size. A failure is one `✕` line for each error with its code at the end, such as `✕ upload: POST /upload: the request body is multipart/form-data, and only JSON is read (content_unsupported)`; a dropped pattern is a `!` line. `run` prints `✓ billing 0.1.0 serves 2 actions of https://api.example.com` once it is joined. The Designer reviews the wording on the PR.
 - **Exit codes:** 0 done, 1 an `AdapterError` or an SDK error, 2 a usage error.
 - **Node 22 and later,** ESM only, as the SDK.
 
@@ -248,9 +251,9 @@ adapters/
 **The end-to-end test,** `e2e/test/adapter-openapi.test.ts`, run by `make e2e`, on two new examples:
 
 - **`examples/billing-api/`:** a FastAPI app with **no Koopla code**, a uv workspace member like `invoicer-py/`. It serves `POST /invoices` and `GET /invoices/{id}`, FastAPI's own `/openapi.json`, and records what it receives.
-- **`examples/billing-adapter/`:** the adapter's folder (§3) for it, as `@koopla-examples/billing-adapter`, with `koopla-openapi.json`, the generated `koopla.json` and `rules/invoice-in-billing.yaml` (`shop.order.paid` → `billing.create_invoice`, mapping the order into `body`).
+- **`examples/billing-adapter/`:** the adapter's folder (§3) for it, as `@koopla-examples/billing-adapter`, with `koopla-openapi.json`, the generated `koopla.json` and `rules/invoice-in-billing.yaml` (`shop.order.paid` → `billing.create_invoice`, mapping the order into `body`). FastAPI writes its `operationId`s from the function and the path (`get_invoice_invoices__invoice_id__get`), so the config names `get_invoice` as `GET /invoices/{invoice_id}`. The API sends back what it took on `GET /received`, which isn't in its document, and wants `X-Api-Key` from `BILLING_API_KEY`, which the config's `headers` read.
 
-The test starts the hub, the shop, the billing API and the adapter as processes; runs `koopla-openapi generate --check` (the committed `koopla.json` matches FastAPI's live document), `koopla pair` and `koopla rules apply`; places an order; and checks that the billing API received the mapped invoice, and that the delivery is `delivered` with an `ok` call. **That is the "done when".** The PR also records one manual run of `generate` against the public Petstore 3 URL.
+The test starts the hub, the shop, the billing API and the adapter as processes; runs `koopla-openapi generate --check` (the committed `koopla.json` matches FastAPI's live document); checks that `run` refuses a copy whose `koopla.json` has fallen behind it (§7); runs `koopla pair` and `koopla rules apply` in the adapter's folder, with the adapter reading `KOOPLA_HUB` and `KOOPLA_TOKEN` from the `.env.local` that `pair` wrote; places an order; and checks that the billing API received the mapped invoice, and that the delivery is `delivered` with an `ok` call. **That is the "done when".** The PR also records one manual run of `generate` against the public Petstore 3 URL.
 
 ### 10. What later issues add
 

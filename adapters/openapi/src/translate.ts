@@ -290,7 +290,7 @@ class Build {
       message: string,
     ): void => {
       this.errors.push(
-        new AdapterError(code, `${config.operation}: ${message}`, {
+        new AdapterError(code, message, {
           action: name,
           at: `${at}${extra}`,
         }),

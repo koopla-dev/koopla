@@ -2,15 +2,17 @@
 
 Example apps that talk to each other through Koopla, one folder per app, and the quickstart in [`README.md`](README.md). MIT, because they are meant to be copied. [ADR-0018](../docs/adr/0018-example-apps-and-the-end-to-end-test.md) decides how they sit in the workspace and what the end-to-end test relies on.
 
-| Folder                                  | Job                                                                                                                                                              |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`shop/`](shop/AGENTS.md)               | `@koopla-examples/shop`: Next.js, publishes `order.paid`                                                                                                         |
-| [`invoicer/`](invoicer/AGENTS.md)       | `@koopla-examples/invoicer`: Express 5, serves `create_invoice`                                                                                                  |
-| [`invoicer-py/`](invoicer-py/AGENTS.md) | `koopla-examples-invoicer`: the invoicer in FastAPI, on the Python SDK                                                                                           |
-| [`mailer/`](mailer/AGENTS.md)           | `@koopla-examples/mailer`: an MCP server, `send_receipt` and `send_email`; with `MAILER_OAUTH`, its own OAuth authorization server, a test double (ADR-0034 §15) |
-| [`notifier/`](notifier/AGENTS.md)       | `@koopla-examples/notifier`: Electron, over WebSocket, serves `show_notification`, with its own rule                                                             |
-| `rules/invoice-on-order.yaml`           | The rule between them, the spec README's. Not a package                                                                                                          |
-| `README.md`                             | The quickstart. [`e2e/`](../e2e/AGENTS.md) runs its steps in CI                                                                                                  |
+| Folder                                          | Job                                                                                                                                                              |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`shop/`](shop/AGENTS.md)                       | `@koopla-examples/shop`: Next.js, publishes `order.paid`                                                                                                         |
+| [`invoicer/`](invoicer/AGENTS.md)               | `@koopla-examples/invoicer`: Express 5, serves `create_invoice`                                                                                                  |
+| [`invoicer-py/`](invoicer-py/AGENTS.md)         | `koopla-examples-invoicer`: the invoicer in FastAPI, on the Python SDK                                                                                           |
+| [`billing-api/`](billing-api/AGENTS.md)         | `koopla-examples-billing-api`: a FastAPI billing API with no Koopla code, which cannot join a hub on its own                                                     |
+| [`billing-adapter/`](billing-adapter/AGENTS.md) | `@koopla-examples/billing-adapter`: `koopla-openapi` serving that API as the app `billing`, with its own rule (ADR-0037)                                         |
+| [`mailer/`](mailer/AGENTS.md)                   | `@koopla-examples/mailer`: an MCP server, `send_receipt` and `send_email`; with `MAILER_OAUTH`, its own OAuth authorization server, a test double (ADR-0034 §15) |
+| [`notifier/`](notifier/AGENTS.md)               | `@koopla-examples/notifier`: Electron, over WebSocket, serves `show_notification`, with its own rule                                                             |
+| `rules/invoice-on-order.yaml`                   | The rule between them, the spec README's. Not a package                                                                                                          |
+| `README.md`                                     | The quickstart. [`e2e/`](../e2e/AGENTS.md) runs its steps in CI                                                                                                  |
 
 ## Commands
 
@@ -20,6 +22,7 @@ Run from the repo root. Each app's `AGENTS.md` has the commands to run in its fo
 make build                               # first: the apps import @koopla/sdk from its dist/, and pnpm koopla runs cli/dist
 pnpm --filter "@koopla-examples/*" test  # each app's own unit tests
 uv run pytest examples/invoicer-py/tests # the FastAPI invoicer's tests, on the root's .venv
+uv run pytest examples/billing-api/tests # the billing API's tests
 make e2e                                 # the quickstart end to end
 pnpm exec eslint --max-warnings 0 examples
 pnpm exec prettier --check examples
@@ -35,6 +38,7 @@ make check                               # before you push
 - Give it an `AGENTS.md` with its commands, and a `CLAUDE.md` that holds only `@AGENTS.md`.
 - A desktop app, like `notifier/`, has transport `websocket` and no URL. It passes `manifest` itself, because a packaged app's working directory isn't its folder, and keeps its rule in its own `rules/`, because the quickstart applies `examples/rules/` and would refuse a rule to an app it never pairs ([ADR-0031 §9](../docs/adr/0031-websocket-transport-sessions-offline-hold-and-sdk.md#9-the-electron-example-examplesnotifier)).
 - A Python app, like `invoicer-py/`, is a member of the root's uv workspace instead: add it to `[tool.uv.workspace]` in the root `pyproject.toml`, depend on `koopla` (the workspace's `sdk-py/`), set `"Private :: Do Not Upload"`, and write its `koopla.json` with `npx koopla init` in its folder, with the root's `.venv` found above it ([ADR-0033 §13](../docs/adr/0033-python-sdk-api-schemas-transports-packaging-and-init.md#13-the-fastapi-invoicer-and-the-end-to-end-test)). Its `AGENTS.md` keeps init's koopla block, so `koopla init --dry-run` there reports no change, which the end-to-end test checks.
+- An API that has no Koopla code, like `billing-api/`, is an ordinary app of its language and imports nothing from Koopla (import-linter checks the Python one). `billing-adapter/` is the folder `koopla-openapi` runs in: `koopla-openapi.json`, the generated `koopla.json` and its own `rules/`, as `notifier/` keeps its rule, because the quickstart applies `examples/rules/` and would refuse a rule to an app it never pairs ([ADR-0037 §9](../docs/adr/0037-adapters-openapi-first-an-sdk-app-per-upstream.md#9-tests-and-the-end-to-end-target)).
 - An MCP server, like `mailer/`, is the exception to the SDK, CLI and `koopla.json` steps: the hub reads its tools, and `koopla pair --mcp` pairs it (ADR-0025).
 
 ## Boundaries
