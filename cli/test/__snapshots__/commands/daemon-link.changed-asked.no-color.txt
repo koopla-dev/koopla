@@ -3,7 +3,7 @@
 ok    Updated the apps shared with hub.team.dev  3 shared, 1 added
 
 Shared apps
-off   budget-sync     as ada-budget-sync, closed here, so hub.team.dev holds its calls
+off   budget-sync     as ada-budget-sync, closed here, calls held
 live  notes           as ada-notes
 live  time-tracker    as ada-time-tracker
 --- stderr

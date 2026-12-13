@@ -14,37 +14,37 @@
     {d}outbox{/}     {d}nothing waiting to send{/}
 
   {w}Shared apps{/}
-    {d}○{/} app01    as {w}ada-app01{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app01    as {w}ada-app01{/}{d} · closed here, calls held{/}
     {g}●{/} app02    as {w}ada-app02{/}
     {g}●{/} app03    as {w}ada-app03{/}
-    {d}○{/} app04    as {w}ada-app04{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app04    as {w}ada-app04{/}{d} · closed here, calls held{/}
     {g}●{/} app05    as {w}ada-app05{/}
     {g}●{/} app06    as {w}ada-app06{/}
-    {d}○{/} app07    as {w}ada-app07{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app07    as {w}ada-app07{/}{d} · closed here, calls held{/}
     {g}●{/} app08    as {w}ada-app08{/}
     {g}●{/} app09    as {w}ada-app09{/}
-    {d}○{/} app10    as {w}ada-app10{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app10    as {w}ada-app10{/}{d} · closed here, calls held{/}
     {g}●{/} app11    as {w}ada-app11{/}
     {g}●{/} app12    as {w}ada-app12{/}
-    {d}○{/} app13    as {w}ada-app13{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app13    as {w}ada-app13{/}{d} · closed here, calls held{/}
     {g}●{/} app14    as {w}ada-app14{/}
     {g}●{/} app15    as {w}ada-app15{/}
-    {d}○{/} app16    as {w}ada-app16{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app16    as {w}ada-app16{/}{d} · closed here, calls held{/}
     {g}●{/} app17    as {w}ada-app17{/}
     {g}●{/} app18    as {w}ada-app18{/}
-    {d}○{/} app19    as {w}ada-app19{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app19    as {w}ada-app19{/}{d} · closed here, calls held{/}
     {g}●{/} app20    as {w}ada-app20{/}
     {g}●{/} app21    as {w}ada-app21{/}
-    {d}○{/} app22    as {w}ada-app22{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app22    as {w}ada-app22{/}{d} · closed here, calls held{/}
     {g}●{/} app23    as {w}ada-app23{/}
     {g}●{/} app24    as {w}ada-app24{/}
-    {d}○{/} app25    as {w}ada-app25{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app25    as {w}ada-app25{/}{d} · closed here, calls held{/}
     {g}●{/} app26    as {w}ada-app26{/}
     {g}●{/} app27    as {w}ada-app27{/}
-    {d}○{/} app28    as {w}ada-app28{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app28    as {w}ada-app28{/}{d} · closed here, calls held{/}
     {g}●{/} app29    as {w}ada-app29{/}
     {g}●{/} app30    as {w}ada-app30{/}
-    {d}○{/} app31    as {w}ada-app31{/}{d} · closed here, so hub.team.dev holds its calls{/}
+    {d}○{/} app31    as {w}ada-app31{/}{d} · closed here, calls held{/}
     {g}●{/} app32    as {w}ada-app32{/}
 
 {g}┃{/} {w}Next{/}

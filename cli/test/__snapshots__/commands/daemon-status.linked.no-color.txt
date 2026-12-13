@@ -13,7 +13,7 @@ live  Linked to hub.team.dev as ada  for 2 hours
       outbox     nothing waiting to send
 
 Shared apps
-off   budget-sync    as ada-budget-sync, closed here, so hub.team.dev holds its calls
+off   budget-sync    as ada-budget-sync, closed here, calls held
 live  notes          as ada-notes
 
 next  1  Pair an app                     koopla pair

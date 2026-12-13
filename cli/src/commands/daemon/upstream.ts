@@ -111,9 +111,8 @@ export function showLink(ui: Ui, state: Upstream, now: number): void {
 /** The Shared apps section, after a blank line, when any are shared. */
 export function showSharedApps(ui: Ui, state: Upstream): void {
   if (state.apps.length === 0 || state.hub === null) return;
-  const host = hostIn(state.hub);
   const rows: Row[] = [...state.apps].sort(byApp).map((app) => {
-    const detail = sharedAppDetail(app.online, app.session, host);
+    const detail = sharedAppDetail(app.online, app.session);
     return {
       symbol: app.online && app.session ? "live" : "offline",
       cells: [app.app, sharedAs(app.as)],

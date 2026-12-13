@@ -5,7 +5,7 @@
     connected.
 
   {w}Shared apps{/}
-    {d}○{/} budget-sync    as {w}ada-budget-sync{/}{d} · …{/}
+    {d}○{/} budget-sync    as {w}ada-budget-sync{/}{d} · closed here, calls held{/}
     {g}●{/} notes          as {w}ada-notes{/}
 
 [exit 0]

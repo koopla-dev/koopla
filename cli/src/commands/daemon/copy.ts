@@ -273,9 +273,8 @@ export const SHARED_APPS = "Shared apps";
 export function sharedAppDetail(
   online: boolean,
   session: boolean,
-  host: string,
 ): string | undefined {
-  if (!online) return `closed here, so ${host} holds its calls`;
+  if (!online) return "closed here, calls held";
   return session ? undefined : "reconnecting";
 }
 

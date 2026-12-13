@@ -676,6 +676,35 @@ describe("this week (spec §5)", () => {
     ).toBe(true);
   });
 
+  it("shows only the board's three parts in a week with no link entries", async () => {
+    board();
+    await open();
+    const card = (await screen.findByRole("heading", { name: "This week" }))
+      .parentElement;
+    if (!card) throw new Error("no card");
+    await within(card).findByText("41");
+    expect(card.textContent).not.toContain("Links");
+    expect(card.querySelectorAll("li")).toHaveLength(3);
+  });
+
+  it("adds a Links part, after Hub, in a week that has link entries", async () => {
+    board();
+    hub.stats = {
+      ...hub.stats,
+      total: 45,
+      byActor: { operator: 23, app: 11, hub: 7, link: 4 },
+    };
+    await open();
+    const card = (await screen.findByRole("heading", { name: "This week" }))
+      .parentElement;
+    if (!card) throw new Error("no card");
+    expect(await within(card).findByText("45")).toBeTruthy();
+    expect(card.textContent).toContain("People23Apps11Hub7Links4");
+    const bar = card.querySelector("[aria-hidden='true'].flex");
+    expect(bar?.children).toHaveLength(4);
+    expect(bar?.children[3]?.className).toContain("bg-border-control");
+  });
+
   it("says when it couldn't load", async () => {
     board();
     hub.statsAnswer = problem(500, "internal", "x");

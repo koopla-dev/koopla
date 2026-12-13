@@ -14,7 +14,7 @@ live  Linked to hub.team.dev as abcdefghijklmnopqrst  for 2 hours
 
 Shared apps
 live  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  as abcdefghijklmnopqrst-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-off   notes    as abcdefghijklmnopqrst-notes, closed here, so hub.team.dev holds its calls
+off   notes    as abcdefghijklmnopqrst-notes, closed here, calls held
 
 next  1  Pair an app                     koopla pair
 next  2  Sign in with the token file     http://localhost:7400

@@ -11,7 +11,7 @@
 {g}✓{/} Linked to {w}hub.team.dev{/} as {w}ada{/}  {d}in <0.1s{/}
 
   {w}Shared apps{/}
-    {d}○{/} budget-sync    as {w}ada-budget-sync{/}{d} · …{/}
+    {d}○{/} budget-sync    as {w}ada-budget-sync{/}{d} · closed here, calls held{/}
     {g}●{/} notes          as {w}ada-notes{/}
 
 {d}Shared rules call these apps {/}{w}ada-<app>{/}{d} · {/}{b}koopla.dev/docs/team-hub-link{/}

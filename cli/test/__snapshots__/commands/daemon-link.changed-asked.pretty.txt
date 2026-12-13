@@ -9,7 +9,7 @@
 {g}✓{/} Updated the apps shared with {w}hub.team.dev{/}  {d}3 shared · 1 added{/}
 
   {w}Shared apps{/}
-    {d}○{/} budget-sync     as {w}ada-budget-sync{/}{d} · …{/}
+    {d}○{/} budget-sync     as {w}ada-budget-sync{/}{d} · closed here, calls held{/}
     {g}●{/} notes           as {w}ada-notes{/}
     {g}●{/} time-tracker    as {w}ada-time-tracker{/}
 

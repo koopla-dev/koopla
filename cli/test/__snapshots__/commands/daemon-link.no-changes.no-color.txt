@@ -2,7 +2,7 @@
 ok    No changes, hub.team.dev already has these 2 apps
 
 Shared apps
-off   budget-sync    as ada-budget-sync, closed here, so hub.team.dev holds its calls
+off   budget-sync    as ada-budget-sync, closed here, calls held
 live  notes          as ada-notes
 --- stderr
 (nothing)

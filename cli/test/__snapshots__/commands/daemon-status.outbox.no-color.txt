@@ -14,7 +14,7 @@ off   Reconnecting to hub.team.dev as ada  down for 4 minutes, next try in 8s
       outbox     3 events waiting to send · 1 refused by hub.team.dev
 
 Shared apps
-off   budget-sync    as ada-budget-sync, closed here, so hub.team.dev holds its calls
+off   budget-sync    as ada-budget-sync, closed here, calls held
 live  notes          as ada-notes
 
 next  1  Pair an app                     koopla pair
