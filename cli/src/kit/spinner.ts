@@ -3,6 +3,7 @@
 import { paintPieces, piece, piecesOf, type Look } from "./render.js";
 import { ESC } from "./style.js";
 import { spinnerFrames } from "./symbols.js";
+import type { Text } from "./text.js";
 
 export const SPINNER_DELAY_MS = 100;
 export const SPINNER_TICK_MS = 90;
@@ -21,7 +22,7 @@ export class Spinner {
   constructor(
     private readonly write: (text: string) => void,
     private readonly look: Look,
-    private label: string,
+    private label: Text,
   ) {
     this.#frames = look.glyphs ? spinnerFrames.glyphs : spinnerFrames.words;
     this.#timer = setTimeout(() => {
@@ -36,7 +37,7 @@ export class Spinner {
   }
 
   /** Rewrites the label in place, as a wait's progress grows. */
-  relabel(label: string): void {
+  relabel(label: Text): void {
     this.label = label;
     this.redraw();
   }

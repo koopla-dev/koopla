@@ -78,7 +78,7 @@ export function homeOf(
 
 /**
  * The files a hub started with --home dir keeps there, such as a dev hub's
- * session folder (ADR-0033 §2).
+ * session folder (ADR-0036 §2).
  */
 export function homeIn(platform: DaemonPlatform, dir: string): Home {
   const path = pathOf(platform);

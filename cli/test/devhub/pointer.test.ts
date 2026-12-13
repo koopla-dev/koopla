@@ -1,4 +1,4 @@
-// The dev hub's pointer file, <Koopla home>/dev-hub.json (ADR-0033 §3): an
+// The dev hub's pointer file, <Koopla home>/dev-hub.json (ADR-0036 §3): an
 // exclusive create, 0600, a read that tells a missing file from one that
 // isn't a pointer, and a delete that only takes what it was given.
 import {
@@ -46,7 +46,7 @@ describe("the pointer file", () => {
     );
   });
 
-  it("is created once, with its folder, in ADR-0033's key order", async () => {
+  it("is created once, with its folder, in ADR-0036's key order", async () => {
     await expect(createPointer(file, POINTER)).resolves.toBe(true);
     await expect(createPointer(file, { ...POINTER, pid: 4343 })).resolves.toBe(
       false,

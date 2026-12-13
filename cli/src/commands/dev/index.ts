@@ -1,4 +1,4 @@
-// koopla dev (ADR-0033, spec cli-dev): a throwaway hub, this app paired
+// koopla dev (ADR-0036, spec cli-dev): a throwaway hub, this app paired
 // with it, the rules folder loaded and reloaded on save, and the traffic
 // live, in a full screen, a log or JSON Lines, until it is quit. start.ts
 // holds the steps before and after, session.ts the loop between them.
@@ -7,6 +7,7 @@ import { shortAddress } from "../../hub/index.js";
 import {
   CancelledError,
   CliError,
+  canOpenBrowser,
   errorJson,
   InternalError,
   plainText,
@@ -25,7 +26,7 @@ import {
   type Outcome,
   type Result,
 } from "../../router/index.js";
-import { canOpenBrowser } from "../../open-url.js";
+
 import { clockIn } from "./clock.js";
 import { leftLine, stoppedLine, tooSmall } from "./copy.js";
 import { editorOf } from "./editor.js";
@@ -201,7 +202,7 @@ function viewOf(ctx: Ctx): {
 }
 
 /**
- * Every way out (ADR-0033 §4): .env.local put back while the hub still
+ * Every way out (ADR-0036 §4): .env.local put back while the hub still
  * runs, then the hub let go of. An owner reads the stop line's counts
  * before it stops the hub. It uses a signal of its own: the run's may be
  * aborted by now.

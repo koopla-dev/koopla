@@ -18,6 +18,7 @@ const languages = {
   yaml: { label: "YAML", grammar: "yaml" },
   ts: { label: "TypeScript", grammar: "typescript" },
   js: { label: "JavaScript", grammar: "javascript" },
+  py: { label: "Python", grammar: "python" },
   sh: { label: "Shell", grammar: "shellscript" },
   http: { label: "HTTP", grammar: "http" },
   console: { label: "Terminal" },

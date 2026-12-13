@@ -1,4 +1,4 @@
-// What the model asks for and says as the hub's messages arrive (ADR-0033
+// What the model asks for and says as the hub's messages arrive (ADR-0036
 // §5, §7, §10; spec cli-dev §8.5, §9).
 import type {
   App,
@@ -100,7 +100,7 @@ function started(skips: readonly (ReplaySkip["code"] | null)[]): ReplayStarted {
   });
 }
 
-describe("the stream (ADR-0033 §5)", () => {
+describe("the stream (ADR-0036 §5)", () => {
   it("a hub message brings it online and refetches everything shown", () => {
     const run = world().keys("2", "enter");
     run.send({ type: "stream-lost" });
@@ -136,7 +136,7 @@ describe("the stream (ADR-0033 §5)", () => {
     ]);
   });
 
-  it("applies again when apps change after the hub refused the rules (ADR-0033 §7)", () => {
+  it("applies again when apps change after the hub refused the rules (ADR-0036 §7)", () => {
     const run = world().send({
       type: "applied",
       outcome: { kind: "refused", byHub: true, files: [FILE] },
@@ -309,7 +309,7 @@ describe("apps (spec §5, §8.5)", () => {
   });
 });
 
-describe("applying rules (ADR-0033 §7, spec §8.2)", () => {
+describe("applying rules (ADR-0036 §7, spec §8.2)", () => {
   it("names what changed, and nothing when nothing did", () => {
     const run = world();
     run.send({
@@ -373,7 +373,7 @@ describe("applying rules (ADR-0033 §7, spec §8.2)", () => {
   });
 });
 
-describe("replays (ADR-0033 §10, spec §7.2)", () => {
+describe("replays (ADR-0036 §10, spec §7.2)", () => {
   it("polls a started replay until it is done, then says how it went", () => {
     const run = world().keys("r");
     run.take();

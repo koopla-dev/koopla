@@ -1,4 +1,4 @@
-// The dev hub (ADR-0033 §2, §3): owning one, joining one, a stale pointer,
+// The dev hub (ADR-0036 §2, §3): owning one, joining one, a stale pointer,
 // the race of two creates, a failed start and stopping. The machine is
 // scripted: folders on disk, the hub binary's children as FakeChilds.
 import {

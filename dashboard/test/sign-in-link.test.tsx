@@ -1,7 +1,7 @@
-// A one-time sign-in link in the URL's fragment (ADR-0033 §9): the whole
+// A one-time sign-in link in the URL's fragment (ADR-0036 §9): the whole
 // dashboard, started as main.tsx starts it, with its real connection and a
 // fake hub behind fetch.
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signInLinkRefused } from "../src/shell/SignIn.js";
 import { takeSignInLink } from "../src/live/signInLink.js";
@@ -154,13 +154,18 @@ describe("a sign-in link", () => {
     expect(window.location.pathname + window.location.search).toBe(
       "/events?event=evt_01",
     );
-    // The link is posted first, so the stream carries the new cookie.
+    // The link is posted before anything else, so every request, the
+    // stream the shell opens included, carries the new cookie.
     expect(requests[0]).toMatchObject({
       method: "POST",
       url: "/api/v1/session",
       authorization: `Bearer ${LINK}`,
     });
-    expect(requests[1]).toMatchObject({ url: "/api/v1/stream" });
+    await waitFor(() => {
+      expect(
+        requests.findIndex((r) => r.url === "/api/v1/stream"),
+      ).toBeGreaterThan(0);
+    });
     expect(requests.filter((r) => r.url === "/api/v1/session")).toHaveLength(1);
     expect(
       screen.getByRole("group", { name: /^hub\.local, online/ }),
@@ -201,7 +206,9 @@ describe("without a sign-in link", () => {
     expect(window.location.pathname + window.location.search).toBe(
       "/apps/budget?q=shop",
     );
-    expect(requests[0]).toMatchObject({ url: "/api/v1/stream" });
+    await waitFor(() => {
+      expect(requests.some((r) => r.url === "/api/v1/stream")).toBe(true);
+    });
     expect(requests.some((r) => r.url === "/api/v1/session")).toBe(false);
   });
 

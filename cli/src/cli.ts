@@ -62,6 +62,7 @@ export async function run(
       yes: globals.yes,
       flags,
       signal: host.signal,
+      openBrowser: host.openBrowser,
       format:
         format === "text"
           ? { kind: "text" }
@@ -105,7 +106,7 @@ export async function run(
       pid: host.pid,
       terminal: host.terminal,
       watch: host.watch,
-      openUrl: host.openUrl,
+      openBrowser: host.openBrowser,
       modes,
       readStdin: () => readPiped(host.stdin, host.signal),
       yes: globals.yes,
@@ -121,7 +122,7 @@ export async function run(
 
 /**
  * Prints the outcome: the JSON object, or a failure's error block. A
- * command that streams wrote its own last record (ADR-0033 §11), so --json
+ * command that streams wrote its own last record (ADR-0036 §11), so --json
  * then adds nothing.
  */
 function finish(

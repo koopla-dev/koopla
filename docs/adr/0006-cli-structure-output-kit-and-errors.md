@@ -465,7 +465,7 @@ export class CancelledError extends Error {} // a signal: exit 130 or 143, print
 - On SIGINT or SIGTERM nothing is written, in JSON as everywhere else.
 - Commands that stream, such as `koopla dev` (BORG-423, P4), decide their `--json` shape in their own issue.
 
-> [ADR-0033 §8, §11](0033-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md#11-the-log-and-json-lines): `koopla dev` writes JSON Lines, one record per line, the last one `stopped`, and Ctrl-C there prints the stop line in every mode.
+> [ADR-0036 §8, §11](0036-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md#11-the-log-and-json-lines): `koopla dev` writes JSON Lines, one record per line, the last one `stopped`, and Ctrl-C there prints the stop line in every mode.
 
 ### 7. Snapshot tests
 

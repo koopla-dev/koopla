@@ -37,7 +37,7 @@ export interface OfferOptions {
  * kept as it is (spec §1.1).
  */
 export function offersOf(
-  found: Found,
+  found: Found<unknown>,
   file: JsonObject | undefined,
   options: OfferOptions,
 ): Offered {
@@ -81,7 +81,7 @@ export function chosenOf(offered: readonly Offer[]): ReadonlySet<string> {
  * not chosen, except under --yes, which never removes an entry.
  */
 function offers(
-  candidates: readonly (ActionCandidate | EventCandidate)[],
+  candidates: readonly (ActionCandidate<unknown> | EventCandidate<unknown>)[],
   file: JsonObject | undefined,
   section: "actions" | "events",
   read: boolean,

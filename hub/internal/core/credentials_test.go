@@ -272,7 +272,7 @@ func TestNoBearerUnderAnotherKey(t *testing.T) {
 	access := core.NewAccess(h.store, h.feed, h.clock.Now, streamRandom(7), core.Hooks{}, otherKey)
 	mcp := core.NewMCP(access, h.servers)
 	calls := core.NewCalls(h.store, h.feed, map[domain.TransportKind]core.Caller{domain.TransportMCP: h.mcpCaller},
-		h.clock.Now, &counterRandom{}, h.logger(), otherKey)
+		h.clock.Now, &counterRandom{}, h.logger(), otherKey, core.Hooks{})
 
 	unreadable, err := access.UnreadableCredentials(t.Context())
 	if err != nil || !cmp.Equal([]domain.AppID{"mailer"}, unreadable) {

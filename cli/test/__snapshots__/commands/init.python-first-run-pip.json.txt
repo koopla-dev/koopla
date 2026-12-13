@@ -1,0 +1,74 @@
+{
+  "ok": true,
+  "app": "orders",
+  "version": "0.3.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "fastapi",
+      "name": "FastAPI",
+      "version": "0.115.6"
+    }
+  ],
+  "package_manager": "pip",
+  "files": {
+    "koopla.json": "created",
+    "AGENTS.md": "created"
+  },
+  "changes": [
+    {
+      "kind": "action",
+      "name": "get_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "create_order",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Order",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "OrderLine",
+      "change": "added"
+    },
+    {
+      "kind": "file",
+      "name": "AGENTS.md",
+      "change": "added"
+    }
+  ],
+  "counts": {
+    "actions": 2,
+    "events": 0,
+    "schemas": 2
+  },
+  "sdk": "not_added",
+  "python": {
+    "version": "3.14.3",
+    "environment": ".venv",
+    "target": "app.main:app"
+  },
+  "warnings": [
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/actions/get_order/output",
+      "message": "get_order.output is Any. It accepts any value for now. Type it in code or set it in koopla.json.",
+      "reason": "any",
+      "file": "app/main.py",
+      "line": 32
+    }
+  ],
+  "next": [
+    ".venv/bin/pip install koopla",
+    "docker run -p 127.0.0.1:7400:7400 koopla/hub",
+    "koopla pair",
+    "koopla dev"
+  ]
+}
+
+[exit 0]

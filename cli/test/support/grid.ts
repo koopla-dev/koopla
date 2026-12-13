@@ -1,4 +1,4 @@
-// A grid as text, for the full screen's snapshots (ADR-0033 §6), in the
+// A grid as text, for the full screen's snapshots (ADR-0036 §6), in the
 // markup of ADR-0006 §7: {g}✓{/} green, r red, y yellow, b blue, d bright
 // black and w bold, plus three for the full screen's grounds:
 //

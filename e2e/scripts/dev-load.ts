@@ -1,4 +1,4 @@
-// The recorded run for koopla dev at 50 events a second (ADR-0033 §13,
+// The recorded run for koopla dev at 50 events a second (ADR-0036 §13,
 // spec cli-dev §17). Not a test, and not in CI: `make dev-load` runs it.
 //
 // koopla dev runs full screen in a copy of the shop, at 160 × 44 under a
@@ -412,7 +412,7 @@ async function main(): Promise<void> {
       );
     }
     // The example rule, there from the start: it loads once the invoicer
-    // pairs (ADR-0033 §7, "Apps arriving").
+    // pairs (ADR-0036 §7, "Apps arriving").
     await mkdir(join(dir.shop, "rules"));
     await writeFile(
       join(dir.shop, "rules", `${RULE}.yaml`),

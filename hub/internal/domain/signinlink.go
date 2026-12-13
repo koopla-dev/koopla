@@ -6,16 +6,16 @@ import (
 	"time"
 )
 
-// SignInLinkLifetime is how long a sign-in link works (ADR-0033 §9).
+// SignInLinkLifetime is how long a sign-in link works (ADR-0036 §9).
 const SignInLinkLifetime = 60 * time.Second
 
 // SignInLinkPrefix starts every sign-in link's secret. Only
 // POST /api/v1/session reads a secret with it; no token has it, so nothing
-// else accepts one (ADR-0033 §9).
+// else accepts one (ADR-0036 §9).
 const SignInLinkPrefix = "kpl_link_"
 
 // SignInLink is a stored one-time secret that signs the dashboard in once,
-// within SignInLinkLifetime (ADR-0033 §9). The hub keeps only its secret's
+// within SignInLinkLifetime (ADR-0036 §9). The hub keeps only its secret's
 // hash.
 type SignInLink struct {
 	// Hash is HashSecret of the secret.

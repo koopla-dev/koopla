@@ -44,6 +44,7 @@ import { planEnvFile } from "./env-file.js";
 import {
   appWithoutServer,
   bearerWithoutServer,
+  oauthWithoutServer,
   RulesIncompatibleError,
 } from "./errors.js";
 import { flags, type Flags } from "./flags.js";
@@ -69,6 +70,7 @@ async function session(ctx: Context<Flags>): Promise<Outcome<PairResult>> {
   // flags' values.
   if (given.app !== undefined) throw appWithoutServer();
   if (given["bearer-stdin"] === true) throw bearerWithoutServer();
+  if (given.oauth === true) throw oauthWithoutServer();
   const envFile = parseEnvFile(await readOptional(root, ENV_FILE));
   const manifest = await readAppManifest(
     root,

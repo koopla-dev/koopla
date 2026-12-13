@@ -1,6 +1,6 @@
 // The errors of pairing an app with its koopla.json (ADR-0016 §8), with the
 // copy of spec cli-pair §3 and §6: pair's, and koopla dev's when it pairs
-// (ADR-0033 §4). Command folders don't import each other, so they live here.
+// (ADR-0036 §4). Command folders don't import each other, so they live here.
 import type { CheckProblem } from "@koopla/spec/types";
 import { CliError, t } from "../../kit/index.js";
 import {

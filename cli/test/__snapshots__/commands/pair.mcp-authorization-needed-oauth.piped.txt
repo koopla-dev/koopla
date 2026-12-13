@@ -1,0 +1,14 @@
+--- stdout
+  Pair an MCP server with a hub
+--- stderr
+ask   Hub address (from --hub) http://localhost:7400
+ask   App id (from --app) mailer
+ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+
+error The MCP server at https://mailer.acme.internal/mcp needs a sign-in
+      why: The server answered 401 Unauthorized. It signs in at auth.acme.internal. The code isn't spent.
+      try: sign in with a browser: npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --oauth
+      try: or pipe a bearer token in: printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --bearer-stdin
+      code: E-MCP-AUTHORIZATION  docs: https://koopla.dev/docs/errors/mcp-authorization
+
+[exit 1]

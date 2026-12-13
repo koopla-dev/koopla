@@ -1,6 +1,6 @@
 // .env.local: reading it, the same way for every command that does
 // (ADR-0017 §1), and koopla dev's block: its values written in place with a
-// comment line saying what they replaced, put back when it quits (ADR-0033
+// comment line saying what they replaced, put back when it quits (ADR-0036
 // §4). pair plans its own writes in commands/pair/env-file.ts.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

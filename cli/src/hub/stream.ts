@@ -1,5 +1,5 @@
 // The hub's live stream, GET /api/v1/stream, as typed messages (ADR-0008 §3,
-// ADR-0015 §7, ADR-0033 §5). Server-Sent Events with data: lines only: the
+// ADR-0015 §7, ADR-0036 §5). Server-Sent Events with data: lines only: the
 // hub sends no event names or ids, and a keep-alive comment when idle.
 // Pure: bytes or text in, messages out, so a read split anywhere is fine.
 import type {

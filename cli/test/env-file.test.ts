@@ -1,4 +1,4 @@
-// .env.local's dev block (ADR-0033 §4): koopla dev writes its values in
+// .env.local's dev block (ADR-0036 §4): koopla dev writes its values in
 // place with ADR-0016 §5's rule and one comment line saying what it
 // replaced; putting back restores what is still its own and removes the
 // line. Pure, then one atomic write.

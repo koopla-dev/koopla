@@ -52,7 +52,7 @@ export function draw(state: State, size: Size, look: Look): Grid {
 }
 
 /**
- * What a key message needs from the screen (ADR-0033 §5): how far a page
+ * What a key message needs from the screen (ADR-0036 §5): how far a page
  * of the focused pane goes and how far the right pane scrolls, at this
  * size. The session sends it with each key.
  */

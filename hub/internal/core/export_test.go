@@ -30,3 +30,7 @@ func SetMCPListTimeout(m *MCP, d time.Duration) { m.listTimeout = d }
 // RunMCPWatch runs w with each round after the first on a receive from
 // tick, in place of its ticker.
 func RunMCPWatch(ctx context.Context, w *MCPWatch, tick <-chan time.Time) { w.run(ctx, tick) }
+
+// RefresherRound runs one round of r now, and returns how long r would
+// wait before the next.
+func RefresherRound(ctx context.Context, r *Refresher) time.Duration { return r.round(ctx) }

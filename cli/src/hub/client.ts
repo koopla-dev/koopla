@@ -18,6 +18,7 @@ import type {
   McpPairingRequest,
   McpSync,
   Pairing,
+  PairingPending,
   PairingCode,
   PairingRequest,
   Problem,
@@ -180,6 +181,40 @@ export class HubClient {
     exchange: Exchange,
     options: RequestOptions,
   ): Promise<ManifestPairing | McpPairing> {
+    return this.exchange(exchange, options, false);
+  }
+
+  /**
+   * Pairs an MCP server that the hub signs in to with OAuth (ADR-0034 §6):
+   * mcp.oauth {} starts the sign-in, { consent } asks how it stands. The
+   * Pairing once the hub has it, or the PairingPending of a 202 while it
+   * waits. Fails as pair does, and with OAuthUnavailableError and
+   * ConsentFailedError.
+   */
+  async signIn(
+    exchange: Exchange<McpPairingRequest>,
+    options: RequestOptions,
+  ): Promise<McpPairing | PairingPending> {
+    return (await this.exchange(exchange, options, true)) as
+      McpPairing | PairingPending;
+  }
+
+  /** POST /api/v1/pairings; a 202 PairingPending only when pending. */
+  private async exchange(
+    exchange: Exchange,
+    options: RequestOptions,
+    pending: false,
+  ): Promise<ManifestPairing | McpPairing>;
+  private async exchange(
+    exchange: Exchange,
+    options: RequestOptions,
+    pending: true,
+  ): Promise<ManifestPairing | McpPairing | PairingPending>;
+  private async exchange(
+    exchange: Exchange,
+    options: RequestOptions,
+    pending: boolean,
+  ): Promise<ManifestPairing | McpPairing | PairingPending> {
     const response = await this.send(
       "/api/v1/pairings",
       { method: "POST", body: JSON.stringify(exchange.request) },
@@ -222,6 +257,14 @@ export class HubClient {
         );
       return pairing as ManifestPairing | McpPairing;
     }
+    if (pending && response.status === 202) {
+      if (checkHubAPI("PairingPending", body).length > 0)
+        throw failed(
+          "response_invalid",
+          "Its answer isn't a sign-in koopla can read.",
+        );
+      return body as PairingPending;
+    }
     const problem = problemOf(body);
     if (problem === undefined)
       throw failed(
@@ -236,6 +279,7 @@ export class HubClient {
       server,
       retryAfter: retryAfterOf(response),
       command: this.options.command,
+      signIn: pending,
     });
   }
 
@@ -526,7 +570,7 @@ export class HubClient {
 
   /**
    * POST /api/v1/sign-in-links: a secret that signs a browser in to the
-   * dashboard once, within 60 seconds (ADR-0033 §9). Never printed.
+   * dashboard once, within 60 seconds (ADR-0036 §9). Never printed.
    */
   async signInLink(
     options: RequestOptions & { readonly failed: string },
@@ -542,7 +586,7 @@ export class HubClient {
 
   /**
    * GET /api/v1/stream: the live stream, as messages until the hub ends it
-   * or signal aborts, when the iteration simply ends (ADR-0033 §5). Only
+   * or signal aborts, when the iteration simply ends (ADR-0036 §5). Only
    * waiting for the headers has a timeout. Fails as the operator's reads
    * do, and with HubUnreachableError when the body breaks off.
    */

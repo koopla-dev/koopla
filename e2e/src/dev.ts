@@ -1,4 +1,4 @@
-// koopla dev as the tests and dev-load run it (ADR-0033 §13): runnable
+// koopla dev as the tests and dev-load run it (ADR-0036 §13): runnable
 // copies of the example apps in the run's folder, the dev hub's files in a
 // session's Koopla home, and a koopla dev --json session read as its JSON
 // Lines records.
@@ -53,7 +53,7 @@ export function devEnv(home: string): Record<string, string> {
   return { KOOPLA_HOME: home, KOOPLA_HUB_BIN: hubBinary };
 }
 
-/** <Koopla home>/dev-hub.json, the pointer to the running dev hub (ADR-0033 §3). */
+/** <Koopla home>/dev-hub.json, the pointer to the running dev hub (ADR-0036 §3). */
 export interface DevHubPointer {
   readonly pid: number;
   /** The session dir: the hub's --home. */
@@ -74,7 +74,7 @@ export async function operatorTokenIn(session: string): Promise<string> {
   return (await readFile(join(session, "operator-token"), "utf8")).trim();
 }
 
-/** A koopla dev --json record: type and at first (ADR-0033 §11). */
+/** A koopla dev --json record: type and at first (ADR-0036 §11). */
 export interface DevRecord {
   readonly type: string;
   readonly at: string;

@@ -69,6 +69,35 @@ $ printf %s "$MCP_TOKEN" | npx koopla pair --mcp https://mailer.acme.internal/mc
 - **Revoking the token** deletes the bearer token with it, and the hub sends the server nothing more.
 - **Over plain `http://`** to a hub on another machine, `koopla pair` warns that the token crosses the network unencrypted.
 
+### Servers that need a sign-in
+
+Some hosted servers take no bearer token, only an OAuth sign-in. When the server's `401` names an authorization server the hub can use, `koopla pair` asks how the hub should sign in. Yes, the default, signs in with a browser; no asks for a bearer token as above:
+
+```console
+› Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+  mailer.acme.internal needs a sign-in at auth.acme.internal, or a bearer
+  token. The code isn't spent.
+› Sign in with a browser? (Y/n) yes
+  Opening the sign-in page in your browser. If nothing opens, go to:
+  https://auth.acme.internal/authorize?response_type=code&client_id=c_19f2…
+✓ Signed in at auth.acme.internal
+✓ Code accepted · single use, now spent
+```
+
+In scripts and CI, `--oauth` picks the browser without asking. The address is printed on its own line, so it can be opened on any machine:
+
+```console
+$ npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --oauth
+```
+
+- **The hub is the one signed in.** It registers itself at the authorization server as `Koopla hub (<name>)`, and after the sign-in the browser goes back to the hub, not to your machine. The hub then lists the tools with its new access, and pairs the server. Every rule that calls the server acts as the person who signed in.
+- **The browser must reach the hub.** By default the hub sends it to `http://127.0.0.1:7400`, which works from a browser on the hub's machine. From another machine, tunnel to it, or give a hub behind a proxy its address with `--public-url` ([Self-hosting](/docs/self-hosting/#signing-in-to-mcp-servers)). `koopla pair` warns with [`W-CALLBACK-ADDRESS`](/docs/errors/callback-address/) when the two differ.
+- **The sign-in lasts 10 minutes,** and Ctrl-C only stops `koopla pair` waiting: a sign-in finished later still pairs the server. A sign-in that is denied or doesn't finish fails with [`E-MCP-SIGN-IN`](/docs/errors/mcp-sign-in/), and the code isn't spent.
+- **The grant is sealed** under the [sealing key](/docs/self-hosting/#the-sealing-key), as a bearer token is, and the hub refreshes its access token before it expires, with nobody present.
+- **When a refresh is refused,** Settings says "Sign in again" under the app's token, and the calls the server refuses are held. Its **Sign in again** button starts a new sign-in, which releases them. **Sign in with OAuth** there also switches a server from a bearer token.
+- **Revoking the token** deletes the grant, and the hub asks the authorization server to revoke it too.
+- **The hub needs** an authorization server that offers PKCE with `S256` and lets clients register themselves. Without them the pairing fails with [`E-MCP-AUTHORIZATION`](/docs/errors/mcp-authorization/); use a bearer token if the server takes one.
+
 ## Stdio servers
 
 A stdio server is a program the hub runs on its own host, as its own user. That is a bigger grant than registering an address, so only the operator adds one, in a file the hub reads when it starts. No token or pairing code can add one.

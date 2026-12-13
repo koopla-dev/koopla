@@ -1,4 +1,4 @@
-// koopla dev end to end, on real processes (ADR-0033 §13, the last row): a
+// koopla dev end to end, on real processes (ADR-0036 §13, the last row): a
 // koopla dev --json in a copy of the shop owns the dev hub, a second in a
 // copy of the invoicer joins it, both apps start with only their
 // .env.local, a saved rule file applies, an event crosses them, a failed
@@ -35,13 +35,13 @@ const SECOND_ORDER = "ord_1002";
 
 const startMs = 30_000;
 const deliveryMs = 15_000;
-/** The watcher applies 300 ms after the last change (ADR-0033 §7). */
+/** The watcher applies 300 ms after the last change (ADR-0036 §7). */
 const applyMs = 10_000;
 const stopMs = 30_000;
 
 /**
  * The shop is paired with a real hub before koopla dev runs: its token and
- * hub must come back exactly, the comment and blank line too (ADR-0033 §4).
+ * hub must come back exactly, the comment and blank line too (ADR-0036 §4).
  */
 const realPairing =
   "# Paired with the team's hub\n" +
@@ -287,7 +287,7 @@ describe("koopla dev", () => {
       removed: [],
       problems: [],
     });
-    // Its source is the file's absolute path (ADR-0033 §7).
+    // Its source is the file's absolute path (ADR-0036 §7).
     const active = await devApi<RuleSet>(hub, "GET", "/api/v1/rules");
     expect(active.rules).toEqual([
       expect.objectContaining({
@@ -354,7 +354,7 @@ describe("koopla dev", () => {
 
     running.invoicer = await startApp("invoicer");
     // r is a key of the full screen, which --json has none of: this is the
-    // request it sends for a selected event (ADR-0033 §10), with the
+    // request it sends for a selected event (ADR-0036 §10), with the
     // operator token from the session dir, as the session reads it.
     const started = await devApi<ReplayStarted>(
       hub,

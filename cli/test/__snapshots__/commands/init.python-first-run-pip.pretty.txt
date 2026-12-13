@@ -1,0 +1,36 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}FastAPI 0.115{/}  {d}Python · pip{/}
+{g}✓{/} Imported {w}app.main:app{/}  {d}Python 3.14 · .venv{/}
+{g}✓{/} Found {w}4{/} routes  {d}in <0.1s{/}
+
+{w}Which of these should other apps be able to call?{/}
+  {g}◉{/} get_order       {d}GET    /orders/{order_id}{/}
+  {g}◉{/} create_order    {d}POST   /orders{/}
+  {d}◯ list_orders     GET    /orders{/}
+  {d}◯ delete_order    DELETE /orders/{order_id}{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 2 of 4 selected {g}✓{/}
+
+{w}Events{/}{d} · none declared with app.event{/}
+
+{g}✓{/} Built {w}2{/} schemas  {d}1 needs a look{/}
+  {y}!{/} {w}get_order.output{/} is {b}Any{/}  {d}app/main.py:32{/}
+    It accepts any value for now. Type it in code or set it in koopla.json.
+
+{g}✓{/} wrote {w}koopla.json{/}       {d}2 actions · 0 events · 2 schemas{/}
+{g}✓{/} wrote {w}AGENTS.md{/}         {d}tells your coding tool to keep the manifest current{/}
+
+  Your code doesn't serve these yet. {b}AGENTS.md{/} tells your coding tool how.
+  pip doesn't record dependencies, so add koopla to {b}requirements.txt{/} too.
+
+{g}┃{/} {w}Next{/}
+{g}┃{/} {d}1{/}  Add the SDK       {g}.venv/bin/pip install koopla{/}
+{g}┃{/} {d}2{/}  Run a hub         {g}docker run -p 127.0.0.1:7400:7400 koopla/hub{/}
+{g}┃{/} {d}3{/}  Pair this app     {g}npx koopla pair{/}
+{g}┃{/} {d}4{/}  Watch it live     {g}npx koopla dev{/}
+
+{d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}
+
+[exit 0]

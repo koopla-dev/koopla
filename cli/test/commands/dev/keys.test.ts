@@ -307,7 +307,7 @@ describe("Live events: filter, pause and holding (spec §6.3–§6.5)", () => {
   });
 });
 
-describe("r: replay what's selected (spec §7.2, ADR-0033 §10)", () => {
+describe("r: replay what's selected (spec §7.2, ADR-0036 §10)", () => {
   it("replays an app's, an event's or a rule's failed calls with the current rules", () => {
     const selects = [
       world().keys("r"),

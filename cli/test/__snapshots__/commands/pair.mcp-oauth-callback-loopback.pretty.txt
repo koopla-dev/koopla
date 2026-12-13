@@ -1,0 +1,29 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(from --hub){/} {b}https://hub.acme.internal{/}
+{g}›{/} App id {d}(from --app){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+  {w}mailer.acme.internal{/} needs a sign-in at {w}auth.acme.internal{/}, or a bearer token.
+  The code isn't spent.
+{g}›{/} Sign in with a browser? {d}(Y/n){/} {g}yes{/}
+{y}!{/} After the sign-in, your browser goes to 127.0.0.1:7400  {d}not hub.acme.internal{/}
+    That's the hub's own machine. From another machine, tunnel to it with
+    {g}ssh -L 7400:127.0.0.1:7400 <host>{/}, or start the hub with
+    {g}--public-url https://hub.acme.internal{/}
+  Opening the sign-in page in your browser. If nothing opens, go to:
+  {b}https://auth.acme.internal/authorize?client_id=c_19f2&state=st-sentinel-5e1b{/}
+{g}✓{/} Signed in at {w}auth.acme.internal{/}
+{g}✓{/} Code accepted{d} · single use, now spent{/}
+{g}✓{/} Published {w}mailer@1.0.0{/}  {d}2 actions from 2 tools{/}
+{g}✓{/} No rules use mailer yet
+
+  {g}✓{/} {w}mailer{/} is paired with {w}hub.local{/}
+    {d}server{/}       {b}https://mailer.acme.internal/mcp{/}
+    {d}credential{/}   OAuth{d} · auth.acme.internal · sealed by the hub{/}
+    {d}scopes{/}       actions:serve
+    {d}dashboard{/}    {b}https://hub.acme.internal/apps/mailer{/}
+
+{d}The hub checks mailer's tools every 30 seconds and publishes each change.{/}
+
+[exit 0]

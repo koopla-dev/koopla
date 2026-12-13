@@ -1,4 +1,4 @@
-// A scripted machine for the dev hub's tests (ADR-0033 §2, §3): folders on
+// A scripted machine for the dev hub's tests (ADR-0036 §2, §3): folders on
 // disk for the Koopla home, the OS temp folder and the hub binary, and the
 // binary's children as scripts. A started hub writes its operator token,
 // hub.json and hub.log in its --home as the real one does, answers the

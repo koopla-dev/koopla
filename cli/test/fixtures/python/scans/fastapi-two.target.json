@@ -1,0 +1,52 @@
+{
+  "actions": [
+    {
+      "file": "shop/main.py",
+      "finder": "fastapi-routes",
+      "idempotent": true,
+      "input": {
+        "properties": {
+          "sku": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku"
+        ],
+        "type": "object"
+      },
+      "line": 14,
+      "method": "GET",
+      "output": {
+        "$ref": "#/schemas/Product"
+      },
+      "path": "/products/{sku}"
+    }
+  ],
+  "events": [],
+  "files": 3,
+  "framework": "fastapi",
+  "gaps": [],
+  "koopla": true,
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "scanned",
+  "schemas": {
+    "Product": {
+      "properties": {
+        "price": {
+          "type": "number"
+        },
+        "sku": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sku",
+        "price"
+      ],
+      "type": "object"
+    }
+  },
+  "target": "shop.main:api"
+}

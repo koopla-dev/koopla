@@ -1,0 +1,22 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-APP",
+    "message": "init can't find the app's FastAPI object",
+    "why": "It looks for a module-level FastAPI(…). None of the 2 .py files has one.",
+    "try": [
+      {
+        "label": "name it as uvicorn takes it",
+        "command": "koopla init --target main:app"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-app",
+    "reason": "not_found",
+    "target": null,
+    "files": 2
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -12,7 +12,7 @@ func signInWith(link string) request {
 	return request{method: http.MethodPost, path: "/api/v1/session", bearer: link}
 }
 
-// TestSignInLinks is a link's life through the API (ADR-0033 §9): it signs
+// TestSignInLinks is a link's life through the API (ADR-0036 §9): it signs
 // in once, within 60 seconds, as the operator.
 func TestSignInLinks(t *testing.T) {
 	t.Parallel()

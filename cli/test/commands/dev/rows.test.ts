@@ -1,4 +1,4 @@
-// Rows (ADR-0033 §5, spec cli-dev §6.1): upserts by changes, one row per
+// Rows (ADR-0036 §5, spec cli-dev §6.1): upserts by changes, one row per
 // delivery in arrival order, replays as new rows, at most 5,000.
 import { describe, expect, it } from "vitest";
 import {

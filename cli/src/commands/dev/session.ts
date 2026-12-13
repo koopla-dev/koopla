@@ -1,4 +1,4 @@
-// The one impure loop of koopla dev (ADR-0033 §5): it owns the stream and
+// The one impure loop of koopla dev (ADR-0036 §5): it owns the stream and
 // reconnects it, runs the model's effects (reads, applies, replays, the
 // preview, the sign-in link, the editor), watches the rules folder, keeps
 // the wake times, and feeds every result back to the model as a message.
@@ -22,7 +22,6 @@ import {
   type Ui,
 } from "../../kit/index.js";
 import type {
-  OpenUrl,
   Sleep,
   Spawn,
   Terminal,
@@ -58,9 +57,9 @@ export type View = "screen" | "log" | "json";
 export const MIN_SIZE = { columns: 100, rows: 24 } as const;
 /** How long a terminal must stay big enough before the screen comes back (§1). */
 export const GROW_MS = 300;
-/** How often the clock ticks (ADR-0033 §5). */
+/** How often the clock ticks (ADR-0036 §5). */
 export const TICK_MS = 1000;
-/** Reads a log line may wait for, at once (ADR-0033 §5). */
+/** Reads a log line may wait for, at once (ADR-0036 §5). */
 export const READS_AT_ONCE = 4;
 /** How long a log line waits for its reads before it prints without them. */
 export const READ_WAIT_MS = 5000;
@@ -78,7 +77,8 @@ export interface SessionHost {
   readonly spawn: Spawn;
   readonly terminal: Terminal;
   readonly watch: Watch;
-  readonly openUrl: OpenUrl;
+  /** Opens an address in the browser: false when it could not (ADR-0036 §9). */
+  readonly openBrowser: (url: string) => Promise<boolean>;
 }
 
 export interface SessionOptions {
@@ -125,7 +125,7 @@ export function runSession(options: SessionOptions): Promise<SessionEnd> {
   return new Session(options).run();
 }
 
-/** A log line waiting for what it prints with (ADR-0033 §5). */
+/** A log line waiting for what it prints with (ADR-0036 §5). */
 interface Pending {
   readonly tr: Transition;
   reads: Reads;
@@ -462,7 +462,7 @@ class Session {
     );
   }
 
-  /** r: one request with the current rules, no plan (ADR-0033 §10). */
+  /** r: one request with the current rules, no plan (ADR-0036 §10). */
   #replay(request: ReplayRequest): void {
     this.#ask(
       () =>
@@ -479,7 +479,7 @@ class Session {
     );
   }
 
-  /** Applies the folder: one at a time, the latest save last (ADR-0033 §7). */
+  /** Applies the folder: one at a time, the latest save last (ADR-0036 §7). */
   #apply(): void {
     if (this.#applying) {
       this.#applyAgain = true;
@@ -519,12 +519,12 @@ class Session {
     } catch {
       // The dashboard then asks for the token itself.
     }
-    await this.#host.openUrl(target);
+    await this.#host.openBrowser(target);
   }
 
   /**
    * e: the full screen steps aside while the editor runs with the terminal,
-   * and comes back with every cell painted (ADR-0033 §6). The stream keeps
+   * and comes back with every cell painted (ADR-0036 §6). The stream keeps
    * feeding the model meanwhile.
    */
   async #edit(file: string, line: number): Promise<void> {
@@ -639,7 +639,7 @@ class Session {
       else this.#loop.resize(size, this.#now());
       this.#loop.changed(this.#now());
     } else if (terminal.isTTY.stdin && this.#terminal !== "raw") {
-      // The log keeps its keys: q twice and Ctrl-C (ADR-0033 §8).
+      // The log keeps its keys: q twice and Ctrl-C (ADR-0036 §8).
       terminal.raw(true);
       this.#terminal = "raw";
     }
@@ -726,7 +726,7 @@ class Session {
     })();
   }
 
-  /** ↻ reconnecting, then GET /api/v1/hub a second apart (ADR-0033 §3). */
+  /** ↻ reconnecting, then GET /api/v1/hub a second apart (ADR-0036 §3). */
   #lost(): void {
     this.#send({ type: "stream-lost" });
     this.#hubFailures = 0;
@@ -782,7 +782,7 @@ class Session {
   // ------------------------------------------------------------ the watcher
 
   /**
-   * Watches rules/, or the folder until rules/ appears (ADR-0033 §7). Each
+   * Watches rules/, or the folder until rules/ appears (ADR-0036 §7). Each
    * change asks the model for an apply, which waits 300 ms for the last.
    */
   #watchRules(): void {

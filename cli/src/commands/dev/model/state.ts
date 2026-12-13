@@ -1,4 +1,4 @@
-// The live model's state (ADR-0033 §5). It holds no size: the screen and
+// The live model's state (ADR-0036 §5). It holds no size: the screen and
 // the log read it, so a resize that switches views keeps focus, selection,
 // filter and pause (spec cli-dev §1, §11).
 import type {
@@ -93,7 +93,7 @@ export interface TestView {
   readonly problem: string | null;
 }
 
-/** The replay this session runs, one at a time (ADR-0033 §10). */
+/** The replay this session runs, one at a time (ADR-0036 §10). */
 export interface ReplayRun {
   readonly scope: ReplayScope;
   readonly select: ReplaySelection;

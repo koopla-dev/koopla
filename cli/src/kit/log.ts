@@ -1,4 +1,4 @@
-// The log line block (ADR-0033 §11): one line per thing that happened, for a
+// The log line block (ADR-0036 §11): one line per thing that happened, for a
 // command that streams, such as koopla dev's log view. Plain is the exact
 // format of spec cli-dev §13.1, pretty that of §13.2.
 import {

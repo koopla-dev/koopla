@@ -1,5 +1,5 @@
 // update(state, msg) → the next state, the effects to run and what
-// happened (ADR-0033 §5). Pure: time comes in on every message, and the
+// happened (ADR-0036 §5). Pure: time comes in on every message, and the
 // session runs the effects.
 import type {
   App,
@@ -26,11 +26,11 @@ export interface Step {
   readonly transitions: readonly Transition[];
 }
 
-/** How often a waiting app's presence is read (ADR-0033 §4). */
+/** How often a waiting app's presence is read (ADR-0036 §4). */
 export const WAITING_READ_MS = 5000;
-/** An apply waits this long after the last change (ADR-0033 §7). */
+/** An apply waits this long after the last change (ADR-0036 §7). */
 export const APPLY_DELAY_MS = 300;
-/** How often a running replay is read (ADR-0033 §10). */
+/** How often a running replay is read (ADR-0036 §10). */
 export const REPLAY_POLL_MS = 500;
 /** The most calls one replay takes (ADR-0024). */
 const REPLAY_LIMIT = 1000;

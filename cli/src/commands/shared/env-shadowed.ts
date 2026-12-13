@@ -1,6 +1,6 @@
 // W-ENV-SHADOWED (spec cli-pair §4.1): the environment sets a variable that
 // wins over what was just written to .env.local. pair and koopla dev both
-// warn with it (ADR-0033 §4).
+// warn with it (ADR-0036 §4).
 import { shortAddress } from "../../hub/index.js";
 import { t, type Warning } from "../../kit/index.js";
 

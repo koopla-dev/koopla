@@ -82,7 +82,7 @@ export async function readRules(folder: Folder): Promise<RulesRead> {
  * Every rule file under the folder, each in one of three lists: read and
  * checked, unreadable, or with the checker's problems. readRules keeps only
  * what stops a set; koopla dev shows the files that did read beside the
- * ones that didn't (ADR-0033 §7).
+ * ones that didn't (ADR-0036 §7).
  */
 export interface EachRead {
   readonly files: readonly RuleFile[];

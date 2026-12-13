@@ -12,14 +12,14 @@ import {
   ENTER_SCREEN,
   ExitCode,
   LEAVE_SCREEN,
+  openBrowser,
+  type Launch,
   type OutputStream,
 } from "./kit/index.js";
-import { openerOf } from "./open-url.js";
 import type {
   Child,
   Exec,
   Kill,
-  OpenUrl,
   Spawn,
   SpawnDetached,
   Terminal,
@@ -64,12 +64,13 @@ function output(stream: NodeJS.WriteStream): OutputStream {
  * Runs a program with its output captured, never on the terminal. A program
  * that can't start exits 127, as a shell reports it.
  */
-const exec: Exec = (command, args, { cwd, signal }) =>
+const exec: Exec = (command, args, { cwd, signal, env }) =>
   new Promise((resolve) => {
     let output = "";
     const child = spawn(command, args, {
       cwd,
       signal,
+      ...(env === undefined ? {} : { env }),
       stdio: ["ignore", "pipe", "pipe"],
       shell: process.platform === "win32",
     });
@@ -85,6 +86,39 @@ const exec: Exec = (command, args, { cwd, signal }) =>
     child.on("close", (code) => {
       resolve({ exitCode: code ?? 1, output });
     });
+  });
+
+/** How long an opener may run before it counts as started. */
+const LAUNCH_SETTLE_MS = 1000;
+
+/**
+ * Starts a browser opener detached, with no shell and no output (ADR-0034
+ * §12). It started when it exits 0, or is still running after a second, as
+ * xdg-open can be while the browser starts. It failed when it can't start
+ * or exits with another code, as xdg-open does with no display.
+ */
+const launch: Launch = (command, args) =>
+  new Promise((resolve) => {
+    const child = spawn(command, args, {
+      detached: true,
+      stdio: "ignore",
+      shell: false,
+      windowsHide: true,
+    });
+    const settled = setTimeout(() => {
+      resolve(true);
+    }, LAUNCH_SETTLE_MS);
+    const end = (started: boolean): void => {
+      clearTimeout(settled);
+      resolve(started);
+    };
+    child.once("error", () => {
+      end(false);
+    });
+    child.once("exit", (code) => {
+      end(code === 0);
+    });
+    child.unref();
   });
 
 /**
@@ -107,7 +141,7 @@ const spawnDetached: SpawnDetached = (command, args) =>
   });
 
 /**
- * Starts a child koopla waits for (ADR-0033 §2), with no shell. The dev
+ * Starts a child koopla waits for (ADR-0036 §2), with no shell. The dev
  * hub's stdin is a pipe that is never written to: when koopla ends, however
  * it ends, the pipe closes and --stop-with-stdin stops the hub. An error
  * writing to it after the child has gone is expected, and ignored.
@@ -154,7 +188,7 @@ const kill: Kill = (pid, signal) => {
 };
 
 /**
- * The terminal for a full screen (ADR-0033 §6, §8). Raw mode reads stdin
+ * The terminal for a full screen (ADR-0036 §6, §8). Raw mode reads stdin
  * as keys; leaving puts it back and stops reading, so an editor started
  * after it gets every key.
  */
@@ -231,25 +265,6 @@ const watch: Watch = (dir, { recursive }, onChange) => {
   };
 };
 
-/** The OS's opener, detached with no shell (ADR-0033 §9). */
-const openUrl: OpenUrl = (url) =>
-  new Promise((resolve) => {
-    const { command, args } = openerOf(process.platform, url);
-    const child = spawn(command, args, {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-      shell: false,
-    });
-    child.once("error", () => {
-      resolve(false);
-    });
-    child.once("spawn", () => {
-      child.unref();
-      resolve(true);
-    });
-  });
-
 const stdout = output(process.stdout);
 const screen = terminalOf(stdout);
 // A crash, an exit or a second Ctrl-C never leaves the terminal in raw mode
@@ -283,6 +298,7 @@ const host: Host = {
   signal: controller.signal,
   exec,
   fetch: (url, init) => fetch(url, init),
+  openBrowser: (url) => openBrowser(url, process.platform, launch),
   randomToken: () => randomUUID(),
   platform: process.platform,
   homedir: homedir(),
@@ -293,7 +309,6 @@ const host: Host = {
   pid: process.pid,
   terminal: screen.terminal,
   watch,
-  openUrl,
 };
 
 process.exitCode = await run(process.argv.slice(2), packageVersion(), host);

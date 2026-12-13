@@ -14,7 +14,7 @@ import (
 
 var linkSecret = regexp.MustCompile(`^kpl_link_[0-9a-f]{64}$`)
 
-// TestSignInLink is a link's life (ADR-0033 §9): created by the operator,
+// TestSignInLink is a link's life (ADR-0036 §9): created by the operator,
 // it signs in once, as a session of the operator's.
 func TestSignInLink(t *testing.T) {
 	t.Parallel()
@@ -107,7 +107,7 @@ func TestSignInLinkRefusesOtherSecrets(t *testing.T) {
 }
 
 // TestSignInLinkAuthenticatesNothingElse: a link is never a token, used or
-// not, so no route that authenticates takes it (ADR-0033 §9).
+// not, so no route that authenticates takes it (ADR-0036 §9).
 func TestSignInLinkAuthenticatesNothingElse(t *testing.T) {
 	t.Parallel()
 	h := newHub(t)

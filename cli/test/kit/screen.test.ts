@@ -1,4 +1,4 @@
-// The full-screen toolkit (ADR-0033 §6, §13): the grid, frames, painting,
+// The full-screen toolkit (ADR-0036 §6, §13): the grid, frames, painting,
 // keys and the frame clock.
 import stringWidth from "string-width";
 import { describe, expect, it } from "vitest";
@@ -23,7 +23,7 @@ import { gridText, rowText } from "../support/grid.js";
 const SYNC_START = "\u001b[?2026h";
 const SYNC_END = "\u001b[?2026l";
 
-describe("the grid (ADR-0033 §6)", () => {
+describe("the grid (ADR-0036 §6)", () => {
   it("writes text at a row and column and returns the cells it took", () => {
     const grid = new Grid(10, 2);
     expect(grid.write(1, 2, "shop")).toBe(4);
@@ -313,7 +313,7 @@ describe("marks a screen draws (spec cli-dev §3.2, §6.5, §7.1)", () => {
   });
 });
 
-describe("a screen snapshot (ADR-0033 §6)", () => {
+describe("a screen snapshot (ADR-0036 §6)", () => {
   /** A small screen with every style the view uses. */
   function sample(glyphs: boolean): Grid {
     const grid = new Grid(60, 9, { glyphs });
@@ -475,7 +475,7 @@ function apply(screen: string[][], output: string): void {
 const visibleText = (output: string): string =>
   output.replace(new RegExp(CSI.source, "gu"), "");
 
-describe("painting (ADR-0033 §6)", () => {
+describe("painting (ADR-0036 §6)", () => {
   it("repaints in full with no previous grid, inside synchronized output", () => {
     const grid = new Grid(4, 2);
     grid.write(0, 0, "ab");
@@ -584,7 +584,7 @@ describe("painting (ADR-0033 §6)", () => {
   });
 });
 
-describe("keys (ADR-0033 §6, spec cli-dev §4)", () => {
+describe("keys (ADR-0036 §6, spec cli-dev §4)", () => {
   const decode = (input: string): Key[] => new KeyDecoder().feed(input, 0);
 
   it.each([
@@ -699,7 +699,7 @@ describe("keys (ADR-0033 §6, spec cli-dev §4)", () => {
   });
 });
 
-describe("the frame clock (ADR-0033 §6)", () => {
+describe("the frame clock (ADR-0036 §6)", () => {
   it("paints a first change at once, and the next at the next 100 ms slot", () => {
     const clock = new FrameClock();
     expect(clock.dueAt(0)).toBeNull();

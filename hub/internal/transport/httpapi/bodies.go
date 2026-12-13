@@ -448,6 +448,48 @@ type serverCredentialBody struct {
 	Origin string `json:"origin"`
 	SetAt  string `json:"setAt"`
 	State  string `json:"state"`
+	// grantBody is an oauth grant's members; nil, and absent, for a
+	// bearer token.
+	*grantBody
+}
+
+// grantBody is the members ServerCredential adds for an oauth grant
+// (ADR-0034 §8).
+type grantBody struct {
+	Issuer string `json:"issuer"`
+	// ExpiresAt is null when the authorization server didn't say.
+	ExpiresAt *string `json:"expiresAt"`
+	// RefreshFailure is null when the last refresh worked.
+	RefreshFailure *refreshFailureBody `json:"refreshFailure"`
+}
+
+// refreshFailureBody is RefreshFailure.
+type refreshFailureBody struct {
+	At      string `json:"at"`
+	Failure string `json:"failure"`
+	// Error is the authorization server's error code, for refused.
+	Error *string `json:"error"`
+}
+
+func serverCredential(c domain.ServerCredentialStatus) *serverCredentialBody {
+	out := &serverCredentialBody{Kind: string(c.Kind), Origin: c.Origin, SetAt: timestamp(c.SetAt), State: string(c.State)}
+	g := c.Grant
+	if g == nil {
+		return out
+	}
+	out.grantBody = &grantBody{Issuer: g.Issuer}
+	if !g.ExpiresAt.IsZero() {
+		at := timestamp(g.ExpiresAt)
+		out.ExpiresAt = &at
+	}
+	if f := g.Failure; f != nil {
+		out.RefreshFailure = &refreshFailureBody{At: timestamp(f.At), Failure: string(f.Failure)}
+		if f.Error != "" {
+			code := f.Error
+			out.RefreshFailure.Error = &code
+		}
+	}
+	return out
 }
 
 type pairedBody struct {
@@ -512,7 +554,7 @@ type createdTokenBody struct {
 }
 
 // signInLinkBody is SignInLink: a one-time link's secret, shown only here,
-// and when it expires (ADR-0033 §9).
+// and when it expires (ADR-0036 §9).
 type signInLinkBody struct {
 	Secret    string `json:"secret"`
 	ExpiresAt string `json:"expiresAt"`
@@ -591,9 +633,7 @@ func token(listed core.ListedToken) tokenBody {
 		body.LastUsedAt = &used
 	}
 	if c := listed.Credential; c != nil {
-		body.ServerCredential = &serverCredentialBody{
-			Kind: string(c.Kind), Origin: c.Origin, SetAt: timestamp(c.SetAt), State: string(c.State),
-		}
+		body.ServerCredential = serverCredential(*c)
 	}
 	return body
 }

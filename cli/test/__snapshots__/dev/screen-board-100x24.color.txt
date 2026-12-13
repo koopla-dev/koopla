@@ -19,6 +19,6 @@
  {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:39{/}  shop.order…{d} → {/}invoicer.create_invoice  {g}✓ 41 ms{/}          {d}│{/}
  {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:38{/}  notes.entry.sav…{d} → {/}crm.upsert_contact  ↻ retry 2/5      {d}│{/}
  {g}┃{/}                          {g}┃{/} {d}│{/} {d}14:27:36{/}  shop.refund.…{d} → {/}invoicer.void_invoice  {g}✓ 74 ms{/}          {d}│{/}
- {g}┃{/} {d}↑↓ select · enter open{/}   {g}┃{/} {d}│{/} {d}↑↓ select · enter open{/}                                 {d}↓ 279 more{/} {d}│{/}
+ {g}┃{/} {d}↑↓ select · enter open{/}   {g}┃{/} {d}│{/} {d}/ filter · p pause · enter open{/}                        {d}↓ 279 more{/} {d}│{/}
  {g}┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛{/} {d}╰───────────────────────────────────────────────────────────────────╯{/}
  {v} 1 {/}{w} apps{/}  {v} 2 {/} events  {v} 3 {/} rules  {v} / {/} filter  {v} p {/} pause  {v} r {/} replay  {v} o {/} open  {v} ? {/} help  {v} q {/} quit

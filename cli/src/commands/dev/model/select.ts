@@ -166,7 +166,7 @@ export function selectedApp(state: State): App | undefined {
   return chosen ?? order.map((id) => byId.get(id)).find((a) => a !== undefined);
 }
 
-/** Pending deliveries to an app, among the rows held (ADR-0033 §5). */
+/** Pending deliveries to an app, among the rows held (ADR-0036 §5). */
 export function heldCalls(store: RowStore, app: string): number {
   let held = 0;
   for (const tracked of store.events.values())

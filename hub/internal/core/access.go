@@ -20,7 +20,7 @@ const lastUsedPrecision = time.Minute
 // Access authenticates requests and manages the credentials behind them:
 // the operator token, dashboard sessions, pairing codes and app tokens
 // (ADR-0007), the server credentials the hub presents under app tokens
-// (ADR-0030), and the one-time links that sign the dashboard in (ADR-0033
+// (ADR-0030), and the one-time links that sign the dashboard in (ADR-0036
 // §9).
 type Access struct {
 	store    Store
@@ -35,6 +35,9 @@ type Access struct {
 	hooks Hooks
 	// key seals and opens server credentials (ADR-0030 §3).
 	key domain.SealingKey
+	// consents are the pending and recent OAuth sign-ins, which Consents
+	// starts and finishes, and a revoke drops (ADR-0034 §5, §10).
+	consents *consentTable
 }
 
 // NewAccess returns an Access on store. Its use cases publish what they
@@ -50,6 +53,7 @@ func NewAccess(store Store, feed *Feed, now func() time.Time, random io.Reader, 
 	return &Access{
 		store: store, feed: feed, now: now, random: random, attempts: newAttempts(),
 		holds: publishHolds{contracts: newContracts(), ruleSets: &ruleSets{}}, hooks: hooks, key: key,
+		consents: newConsentTable(),
 	}
 }
 
@@ -84,7 +88,7 @@ type ListedToken struct {
 // checks the store, with no cache, so a revoked token fails on its next
 // request (ADR-0007 §7). It fails with domain.ErrUnauthenticated for a
 // secret that is unknown, revoked or expired. A sign-in link is not a token,
-// so it is unknown here: only SignInWithLink takes one (ADR-0033 §9).
+// so it is unknown here: only SignInWithLink takes one (ADR-0036 §9).
 func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Principal, error) {
 	if secret == "" {
 		return domain.Principal{}, domain.ErrUnauthenticated
@@ -307,7 +311,7 @@ func (a *Access) SignIn(ctx context.Context, who domain.Principal) (secret strin
 
 // CreateSignInLink creates a one-time link that signs the dashboard in, and
 // returns its secret and expiry: it works once, within
-// domain.SignInLinkLifetime (ADR-0033 §9). Only the operator token creates
+// domain.SignInLinkLifetime (ADR-0036 §9). Only the operator token creates
 // one, as only it signs in, so a session can't extend itself through a
 // link. It also deletes expired links. It writes no audit entry, as sessions
 // don't.
@@ -338,7 +342,7 @@ func (a *Access) CreateSignInLink(ctx context.Context, who domain.Principal) (se
 // SignInWithLink spends a sign-in link and creates a dashboard session for
 // the operator, as SignIn does, and returns the session's secret and expiry.
 // It checks the link, marks it used and creates the session in one Update
-// (ADR-0033 §9). The link is the credential, so it takes no principal. It
+// (ADR-0036 §9). The link is the credential, so it takes no principal. It
 // fails with domain.ErrUnauthenticated for a link that is unknown, used or
 // expired, and for any secret that isn't a link's.
 func (a *Access) SignInWithLink(ctx context.Context, link string) (secret string, expires time.Time, err error) {
@@ -652,7 +656,12 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 // domain.ErrPairingCodeInvalid, ErrPairingCodeUsed or ErrPairingCodeExpired,
 // the failures that spend a pairing attempt (ADR-0007 §4).
 func activeCode(ctx context.Context, tx ReadTx, normalized string, now time.Time) (domain.PairingCode, error) {
-	c, err := tx.PairingCodeByHash(ctx, domain.HashSecret(normalized))
+	return activeCodeByHash(ctx, tx, domain.HashSecret(normalized), now)
+}
+
+// activeCodeByHash is activeCode for the code whose hash is hash.
+func activeCodeByHash(ctx context.Context, tx ReadTx, hash string, now time.Time) (domain.PairingCode, error) {
+	c, err := tx.PairingCodeByHash(ctx, hash)
 	var notFound *domain.PairingCodeNotFoundError
 	switch {
 	case errors.As(err, &notFound):
@@ -672,11 +681,13 @@ func activeCode(ctx context.Context, tx ReadTx, normalized string, now time.Time
 
 // spendsAttempt reports whether a pairing that failed with err spends one
 // of the hub's attempts: only a code that is unknown, used or expired does
-// (ADR-0007 §4).
+// (ADR-0007 §4), and a wait for a sign-in another code started
+// (ADR-0034 §6).
 func spendsAttempt(err error) bool {
 	return errors.Is(err, domain.ErrPairingCodeInvalid) ||
 		errors.Is(err, domain.ErrPairingCodeExpired) ||
-		errors.Is(err, domain.ErrPairingCodeUsed)
+		errors.Is(err, domain.ErrPairingCodeUsed) ||
+		errors.Is(err, errConsentOfAnotherCode)
 }
 
 // Tokens returns the active app and CI tokens, ordered by app id and newest
@@ -724,6 +735,10 @@ func (a *Access) Tokens(ctx context.Context, who domain.Principal) ([]ListedToke
 // in the audit log (ADR-0030 §5). Revoking it again changes and records
 // nothing. It fails with a *domain.TokenNotFoundError for an id that is not
 // an app or CI token's.
+//
+// After the commit it drops the token's pending OAuth sign-ins, and asks
+// the authorization server of an OAuth grant it deleted to revoke the
+// grant's tokens, best effort, through Hooks.Revoke (ADR-0034 §10).
 func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domain.TokenID) error {
 	if err := who.RequireOperator(); err != nil {
 		return err
@@ -733,8 +748,12 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 	if err != nil {
 		return err
 	}
-	revoked := false
+	var (
+		revoked bool
+		removed *domain.SealedCredential
+	)
 	err = a.store.Update(ctx, func(tx Tx) error {
+		revoked, removed = false, nil
 		t, err := tx.Token(ctx, id)
 		if err != nil {
 			return err
@@ -743,11 +762,11 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 			return &domain.TokenNotFoundError{ID: id}
 		}
 		if !t.RevokedAt.IsZero() {
-			revoked = false
 			return nil
 		}
 		revoked = true
-		return revokeWithCredential(ctx, tx, t, who, auditID, now)
+		removed, err = revokeWithCredential(ctx, tx, t, who, auditID, now)
+		return err
 	})
 	if err != nil {
 		return err
@@ -755,6 +774,7 @@ func (a *Access) RevokeToken(ctx context.Context, who domain.Principal, id domai
 	if revoked {
 		a.feed.Publish(TopicTokens)
 		a.feed.Publish(TopicAudit)
+		a.dropped(ctx, []domain.TokenID{id}, removed)
 	}
 	return nil
 }

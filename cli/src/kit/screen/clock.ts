@@ -1,4 +1,4 @@
-// The frame clock (ADR-0033 §6): at most one paint per 100 ms. Anything that
+// The frame clock (ADR-0036 §6): at most one paint per 100 ms. Anything that
 // changes what's shown marks it dirty, and the paint happens at the next
 // slot, so a key shows within 100 ms however fast rows arrive. It keeps no
 // timer: the caller asks when the next paint is due, waits with ctx.sleep

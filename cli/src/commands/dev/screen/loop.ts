@@ -1,4 +1,4 @@
-// The loop between the model and the terminal (ADR-0033 §6): every message
+// The loop between the model and the terminal (ADR-0036 §6): every message
 // marks the screen dirty, and a paint happens when the frame clock says
 // one is due, at most 10 a second. It holds the last grid, so a paint
 // writes only the cells that changed, and the last KeyView, so a key is

@@ -12,8 +12,8 @@
  {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}                                           {d}│{/}
  {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/} {d}CONTRACT{/}                                  {d}│{/}
  {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}   {r}✕{/} {r}v3.1.0 breaks 2 rules{/}                 {d}│{/}
- {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}     add_row.output.amount  {d}number {/}→       {d}│{/}
- {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}       {d}string{/}                              {d}│{/}
+ {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}     add_row.output.amount                 {d}│{/}
+ {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}       {d}number {/}→{d} string{/}                     {d}│{/}
  {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}     add_row.output.currency  {d}removed{/}      {d}│{/}
  {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}     {d}… and 2 more · enter to see all{/}       {d}│{/}
  {d}│{/}                                    {d}│{/} {g}┃{/}                                                                       {g}┃{/} {d}│{/}                                           {d}│{/}

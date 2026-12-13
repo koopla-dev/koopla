@@ -13,15 +13,31 @@ GO_TEST_FLAGS := -race -shuffle=on
 # The Go conformance suites (ADR-0004 §5): the spec checker itself, and the hub.
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
-.DEFAULT_GOAL := all
-.PHONY: all install pnpm-version build build-spec build-sdk build-cli test conformance e2e dev-load readme-demo site lighthouse dist smoke draft-notes lint lint-go lint-ts lint-sh fmt check clean
+# The Python workspace (ADR-0033 §11). uv installs the Python that
+# .python-version pins. make test runs each member's tests but the conformance
+# ones, which make conformance runs.
+PY_SRC := spec/python sdk-py cli/python examples/invoicer-py
+PY_TESTS := spec/python/tests sdk-py/tests cli/python/tests examples/invoicer-py/tests
+PY_CONFORMANCE := spec/python/tests/test_conformance.py sdk-py/tests/conformance
+# The distributions make build-py builds into build/python/ and smoke-tests.
+PY_DISTS := koopla-spec koopla
+# How Python tools run. CI's Python 3.11 job syncs its own environment first.
+UV_RUN := uv run --frozen
 
-## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
+.DEFAULT_GOAL := all
+.PHONY: all install pnpm-version uv-version build build-py build-spec build-sdk build-cli test test-py conformance conformance-py e2e dev-load readme-demo site lighthouse dist smoke draft-notes lint lint-go lint-ts lint-py lint-sh fmt check clean
+
+## all: install, build, test and conformance. A fresh clone needs only Go, Node, pnpm and uv.
 all: install build test conformance
 
-## install: install JS dependencies from the lockfile. Go modules download on demand.
-install: pnpm-version
+## install: install JS and Python dependencies from their lockfiles. Go modules download on demand.
+install: pnpm-version uv-version
 	pnpm install --frozen-lockfile
+	uv sync --all-packages --frozen
+
+# pyproject.toml pins uv's version, and uv says so when it differs.
+uv-version:
+	@command -v uv >/dev/null 2>&1 || { echo "make install needs uv: https://docs.astral.sh/uv/getting-started/installation/" >&2; exit 1; }
 
 pnpm-version:
 	@installed=$$(pnpm --version 2>/dev/null || true); \
@@ -47,6 +63,15 @@ build:
 	go build ./...
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
 	pnpm --filter @koopla/site build
+	$(MAKE) build-py
+
+## build-py: build the Python wheels into build/python/, then install them in a fresh environment and check a fixture.
+build-py:
+	rm -rf build/python
+	for dist in $(PY_DISTS); do uv build --quiet --package $$dist --out-dir build/python || exit 1; done
+	uv venv --quiet build/python/smoke
+	uv pip install --quiet --python build/python/smoke build/python/*.whl
+	build/python/smoke/bin/python scripts/python-smoke.py
 
 ## build-spec: build @koopla/spec, whose checker and runner the TS tests import.
 build-spec:
@@ -64,13 +89,23 @@ build-cli: build-sdk
 test: build-spec build-sdk build-cli
 	go test $(GO_TEST_FLAGS) $$(go list ./... | grep -v -e '/spec/conformance$$' -e '/hub/internal/conformance$$')
 	pnpm -r test
+	$(MAKE) test-py
+
+## test-py: the Python members' tests, without conformance.
+test-py:
+	$(UV_RUN) pytest $(PY_TESTS) $(addprefix --ignore=,$(PY_CONFORMANCE))
 
 ## conformance: only the suites that run against spec/fixtures.
 conformance: build-spec
 	go test $(GO_TEST_FLAGS) -v $(CONFORMANCE_PKGS)
 	pnpm -r --if-present conformance
+	$(MAKE) conformance-py
 
-## e2e: the quickstart, MCP apps, a desktop app and koopla dev end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031, ADR-0033).
+## conformance-py: the Python members' conformance tests.
+conformance-py:
+	$(UV_RUN) pytest $(PY_CONFORMANCE)
+
+## e2e: the quickstart, MCP apps, a desktop app and koopla dev end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031, ADR-0036).
 # The hub is built without the dashboard: the test uses only /api/.
 e2e: build-cli
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
@@ -80,7 +115,7 @@ e2e: build-cli
 	pnpm --filter @koopla-examples/notifier exec install-electron
 	pnpm --filter @koopla/e2e e2e
 
-## dev-load: koopla dev full screen at 160x44 under script(1) at 50 events a second for 60 s: frames, key latency and a screenshot in e2e/.out/ (ADR-0033 §13).
+## dev-load: koopla dev full screen at 160x44 under script(1) at 50 events a second for 60 s: frames, key latency and a screenshot in e2e/.out/ (ADR-0036 §13).
 # Not part of CI: it needs script(1) and takes over a minute. OUT=<dir> writes elsewhere.
 dev-load: build-cli
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
@@ -131,8 +166,8 @@ draft-notes:
 	@if [ -z "$(VERSION)" ]; then echo "usage: make draft-notes VERSION=0.1.0" >&2; exit 1; fi
 	node release/src/main.ts $(VERSION)
 
-## lint: golangci-lint, tsc, astro check, ESLint, Prettier, shellcheck and check-todos.sh, with zero warnings.
-lint: lint-go lint-ts lint-sh
+## lint: golangci-lint, tsc, astro check, ESLint, Prettier, ruff, mypy, import-linter, shellcheck and check-todos.sh, with zero warnings.
+lint: lint-go lint-ts lint-py lint-sh
 	scripts/check-todos.sh
 
 lint-go:
@@ -150,6 +185,12 @@ lint-ts:
 	pnpm exec eslint --max-warnings 0 .
 	pnpm exec prettier --check .
 
+lint-py:
+	$(UV_RUN) ruff check .
+	$(UV_RUN) ruff format --check .
+	$(UV_RUN) mypy $(PY_SRC)
+	$(UV_RUN) lint-imports
+
 lint-sh:
 	@command -v shellcheck >/dev/null 2>&1 || { echo "make lint needs shellcheck: https://github.com/koalaman/shellcheck#installing" >&2; exit 1; }
 	shellcheck release/*.sh scripts/*.sh
@@ -159,12 +200,14 @@ fmt:
 	golangci-lint fmt ./...
 	pnpm exec prettier --write .
 	pnpm exec eslint --fix .
+	$(UV_RUN) ruff format .
+	$(UV_RUN) ruff check --fix .
 
 ## check: everything CI enforces.
 check: lint all e2e lighthouse
 
 ## clean: remove build outputs.
 clean:
-	rm -rf bin dist spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.astro site/.lighthouseci examples/shop/.next examples/mailer/dist examples/notifier/dist $(DASHBOARD_EMBED)
+	rm -rf bin dist build spec/dist sdk-js/dist cli/dist dashboard/dist site/dist site/.astro site/.lighthouseci examples/shop/.next examples/mailer/dist examples/notifier/dist $(DASHBOARD_EMBED)
 	mkdir -p $(DASHBOARD_EMBED) && touch $(DASHBOARD_EMBED)/.gitkeep
 	find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete

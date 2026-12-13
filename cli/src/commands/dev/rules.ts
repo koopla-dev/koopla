@@ -1,4 +1,4 @@
-// The rules folder merged into the dev hub's set (ADR-0033 §7). Reading is
+// The rules folder merged into the dev hub's set (ADR-0036 §7). Reading is
 // rules apply's (rules/read.ts), with each rule's source its file's absolute
 // path, so sessions sharing one dev hub each replace only the rules from
 // their own folder. The merge, ownership and counts are pure; applying,
@@ -39,7 +39,7 @@ export const RULES_FOLDER = "rules";
 
 /**
  * Merges tried on 409 rules_changed, and puts on 409 contracts_changed,
- * each at most (ADR-0017 §5, ADR-0033 §7).
+ * each at most (ADR-0017 §5, ADR-0036 §7).
  */
 export const ATTEMPTS = 3;
 

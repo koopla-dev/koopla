@@ -1,4 +1,4 @@
-// koopla dev's rules (ADR-0033 §7): the folder merged into the dev hub's
+// koopla dev's rules (ADR-0036 §7): the folder merged into the dev hub's
 // set by source, both conflicts, two folders sharing a hub, leaving, a file
 // that keeps the previous set, no change applying nothing, and the request
 // t sends. The hub is the rules commands' scripted one, which plans from

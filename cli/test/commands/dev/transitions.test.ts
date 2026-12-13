@@ -1,4 +1,4 @@
-// Transitions (ADR-0033 §5): each once per call id and run attempt, a
+// Transitions (ADR-0036 §5): each once per call id and run attempt, a
 // coalesced copy emits only what it shows, and a replay's run starts again.
 import type { DeliveryReplay } from "@koopla/spec/types";
 import { describe, expect, it } from "vitest";

@@ -12,8 +12,8 @@
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:51{/}  stock.level.low{d} → {/}shop.set_stock_flag      {g}✓ 17 ms{/}          {d}│{/} {d}│{/}                                           {d}│{/}
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:50{/}  shop.refund.crea…{d} → {/}invoicer.void_invoice  {g}✓ 29 ms{/}          {d}│{/} {d}│{/} {d}CONTRACT{/}                                  {d}│{/}
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:4{/}{g}┏━ {/}{gw}Keys{/}{g} ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓{/} {d}│{/} {d}│{/}   {r}✕{/} {r}v3.1.0 breaks 2 rules{/}                 {d}│{/}
- {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:4{/}{g}┃{/} {w}1 2 3{/}       focus apps, events, rules                      {g}┃{/} {d}│{/} {d}│{/}     add_row.output.amount  {d}number {/}→       {d}│{/}
- {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:4{/}{g}┃{/} {w}tab{/}         next pane · shift+tab goes back                {g}┃{/} {d}│{/} {d}│{/}       {d}string{/}                              {d}│{/}
+ {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:4{/}{g}┃{/} {w}1 2 3{/}       focus apps, events, rules                      {g}┃{/} {d}│{/} {d}│{/}     add_row.output.amount                 {d}│{/}
+ {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:4{/}{g}┃{/} {w}tab{/}         next pane · shift+tab goes back                {g}┃{/} {d}│{/} {d}│{/}       {d}number {/}→{d} string{/}                     {d}│{/}
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:4{/}{g}┃{/} {w}↑ ↓  j k{/}    move the selection                             {g}┃{/} {d}│{/} {d}│{/}     add_row.output.currency  {d}removed{/}      {d}│{/}
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:4{/}{g}┃{/} {w}pgup pgdn{/}   a page · g top and live · G bottom             {g}┃{/} {d}│{/} {d}│{/}     {d}… and 2 more · enter to see all{/}       {d}│{/}
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:3{/}{g}┃{/} {w}enter{/}       open the app, event or rule                    {g}┃{/} {d}│{/} {d}│{/}                                           {d}│{/}
@@ -39,6 +39,6 @@
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:32{/}  invoicer.invoice.created{d} → {/}budget.add_row  {r}✕ schema{/}         {d}│{/} {d}│{/}                                           {d}│{/}
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:32{/}  invoicer.invoice.p…{d} → {/}mailer.send_receipt  {g}✓ 29 ms{/}          {d}│{/} {d}│{/}                                           {d}│{/}
  {g}┃{/}                                    {g}┃{/} {d}│{/} {d}14:27:31{/}  shop.order.paid{d} → {/}invoicer.create_invoice  {g}✓ 20 ms{/}          {d}│{/} {d}│{/}                                           {d}│{/}
- {g}┃{/} {d}↑↓ select · enter open{/}             {g}┃{/} {d}│{/} {d}↑↓ select · enter open{/}                                     {d}↓ 259 more{/} {d}│{/} {d}│{/}                                           {d}│{/}
+ {g}┃{/} {d}↑↓ select · enter open{/}             {g}┃{/} {d}│{/} {d}/ filter · p pause · enter open{/}                            {d}↓ 259 more{/} {d}│{/} {d}│{/}                                           {d}│{/}
  {g}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛{/} {d}╰───────────────────────────────────────────────────────────────────────╯{/} {d}╰───────────────────────────────────────────╯{/}
  {v} 1 {/}{w} apps{/}  {v} 2 {/} events  {v} 3 {/} rules  {v} / {/} filter  {v} p {/} pause  {v} r {/} replay failed  {v} o {/} open in browser  {v} ? {/}{w} help{/}  {v} q {/} quit

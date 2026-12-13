@@ -98,8 +98,15 @@ export interface ExecResult {
 export type Exec = (
   command: string,
   args: readonly string[],
-  options: { readonly cwd: string; readonly signal: AbortSignal },
+  options: ExecOptions,
 ) => Promise<ExecResult>;
+
+export interface ExecOptions {
+  readonly cwd: string;
+  readonly signal: AbortSignal;
+  /** The program's whole environment, when it isn't koopla's own. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
+}
 
 /**
  * Starts a program that outlives koopla, such as the local daemon's hub
@@ -111,7 +118,7 @@ export type SpawnDetached = (
   args: readonly string[],
 ) => Promise<number>;
 
-/** How a child started with Spawn is wired to koopla (ADR-0033 §2). */
+/** How a child started with Spawn is wired to koopla (ADR-0036 §2). */
 export interface SpawnOptions {
   readonly cwd: string;
   /**
@@ -151,7 +158,7 @@ export type Spawn = (
 /**
  * Waits ms milliseconds. The run's signal ends the wait early, unless
  * ignoreSignal: a stop that must still wait after Ctrl-C, such as the dev
- * hub's (ADR-0033 §2).
+ * hub's (ADR-0036 §2).
  */
 export type Sleep = (
   ms: number,
@@ -175,7 +182,7 @@ export interface TerminalSize {
 
 /**
  * The terminal, for a command that draws its own screen, such as koopla
- * dev (ADR-0033 §6, §8). main.ts implements it on process.stdin and
+ * dev (ADR-0036 §6, §8). main.ts implements it on process.stdin and
  * process.stdout, and leaves the screen on every exit, uncaught errors and
  * signals included. Its escape sequences are the kit's.
  */
@@ -195,7 +202,7 @@ export interface Terminal {
   leave(): void;
   /**
    * Raw mode without the alternate screen, so a log keeps its keys (q,
-   * Ctrl-C) (ADR-0033 §8); false puts stdin back as it was.
+   * Ctrl-C) (ADR-0036 §8); false puts stdin back as it was.
    */
   raw(on: boolean): void;
   /** Calls fn with each read of stdin while raw. Returns what stops it. */
@@ -211,19 +218,13 @@ export interface Watcher {
 
 /**
  * Watches a folder with fs.watch, calling onChange with the changed file's
- * path relative to it, or null when the OS doesn't say (ADR-0033 §7).
+ * path relative to it, or null when the OS doesn't say (ADR-0036 §7).
  */
 export type Watch = (
   dir: string,
   options: { readonly recursive: boolean },
   onChange: (file: string | null) => void,
 ) => Watcher;
-
-/**
- * Opens a URL in the user's browser with the OS's opener, with no shell
- * (ADR-0033 §9). Resolves once the opener has run; false when it couldn't.
- */
-export type OpenUrl = (url: string) => Promise<boolean>;
 
 /**
  * Sends an HTTP request: the WHATWG fetch, which main.ts passes. Tests answer
@@ -258,20 +259,24 @@ export interface Context<F extends FlagSpecs> {
   readonly spawnDetached: SpawnDetached;
   /** Signals a process, or tests that it is alive. */
   readonly kill: Kill;
-  /** Starts a child koopla waits for: the dev hub, an editor (ADR-0033 §2). */
+  /** Starts a child koopla waits for: the dev hub, an editor (ADR-0036 §2). */
   readonly spawn: Spawn;
   /** koopla's own process id. */
   readonly pid: number;
-  /** The terminal, for a command that draws its own screen (ADR-0033 §6). */
+  /** The terminal, for a command that draws its own screen (ADR-0036 §6). */
   readonly terminal: Terminal;
-  /** Watches a folder for changes (ADR-0033 §7). */
+  /** Watches a folder for changes (ADR-0036 §7). */
   readonly watch: Watch;
-  /** Opens a URL in the browser (ADR-0033 §9). */
-  readonly openUrl: OpenUrl;
+  /**
+   * Opens an http or https address in the browser, with no output: false
+   * when it didn't start. A command that draws its own screen uses it; the
+   * others print through ui.browse (ADR-0034 §12, ADR-0036 §9).
+   */
+  readonly openBrowser: (url: string) => Promise<boolean>;
   /**
    * The output modes the kit prints in. Commands print through ui and never
    * read them; only a command that draws its own screen, such as koopla
-   * dev, decides from them which view runs (ADR-0033 §8).
+   * dev, decides from them which view runs (ADR-0036 §8).
    */
   readonly modes: Modes;
   /**
@@ -303,7 +308,7 @@ export interface CommandSpec<F extends FlagSpecs, R extends Result> {
   /**
    * It streams: with --json it writes one record per line with ui.record,
    * and its last record ends the output, so run() writes no object of its
-   * own, for a result or a failure it returns (ADR-0033 §11).
+   * own, for a result or a failure it returns (ADR-0036 §11).
    */
   readonly streams?: boolean;
   run(ctx: Context<F>): Promise<Outcome<R>>;

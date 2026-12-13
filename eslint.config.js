@@ -67,6 +67,9 @@ export default defineConfig(
   globalIgnores(["examples/shop/.next/", "examples/shop/next-env.d.ts"]),
   // What Astro and Lighthouse CI generate for the site (ADR-0027).
   globalIgnores(["site/.astro/", "site/.lighthouseci/", "site/e2e-output/"]),
+  // The uv workspace's environment (ADR-0033): installed packages ship their
+  // own JS. ESLint's flat config doesn't read .gitignore.
+  globalIgnores(["**/.venv/"]),
 
   eslint.configs.recommended,
   comments.recommended,
@@ -187,7 +190,7 @@ export default defineConfig(
     },
   },
   {
-    // kit/screen is inside the kit: its parent folder is kit/ (ADR-0033 §6).
+    // kit/screen is inside the kit: its parent folder is kit/ (ADR-0036 §6).
     files: ["cli/src/kit/screen/**/*.ts"],
     rules: {
       "no-restricted-imports": [

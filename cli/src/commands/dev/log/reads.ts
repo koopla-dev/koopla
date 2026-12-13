@@ -1,4 +1,4 @@
-// What a log line needs besides its transition (ADR-0033 §5): problems
+// What a log line needs besides its transition (ADR-0036 §5): problems
 // aren't in rows, so a failure that prints them, and an event that broke
 // its contract, wait for GET /api/v1/events/{id}; a breaking version for
 // its check's findings. The session reads them; a line whose read didn't

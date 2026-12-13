@@ -1,4 +1,4 @@
-// The why of a dev hub that failed (ADR-0033 §2): the last level=ERROR line
+// The why of a dev hub that failed (ADR-0036 §2): the last level=ERROR line
 // in hub.log, as Go's slog text handler writes it: key=value pairs, with a
 // value quoted when it holds a space, a quote or an equals sign.
 import { readOptional } from "../daemon/index.js";

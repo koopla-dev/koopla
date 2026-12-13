@@ -1,4 +1,4 @@
-// The log of koopla dev (ADR-0033 §11): pure. Transitions and start and
+// The log of koopla dev (ADR-0036 §11): pure. Transitions and start and
 // stop lines become the kit's LogLines for plain and pretty, and records
 // for --json.
 export { linesOf, saidLine } from "./lines.js";

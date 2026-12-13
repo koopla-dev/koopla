@@ -10,9 +10,9 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Server credentials: the bearer token the hub presents to a paired MCP
-// server, sealed under the hub's sealing key and owned by the app's serving
-// token (ADR-0030 §3 to §7).
+// Server credentials: the bearer token or OAuth grant the hub presents to
+// a paired MCP server, sealed under the hub's sealing key and owned by the
+// app's serving token (ADR-0030 §3 to §7, ADR-0034 §8, §10).
 
 // presentable reads, inside a View or an Update, the sealed credential the
 // hub presents to the server current reaches under one of tokens: the
@@ -41,18 +41,75 @@ func presentable(ctx context.Context, tx ReadTx, current domain.Transport, token
 }
 
 // endpoint opens sealed, after the transaction that read it, and returns
-// where the hub sends to: to, with the bearer token when sealed opens with
-// key. A credential sealed with another key is left out, as §4's last
-// condition says, and the server then answers as if it had none.
+// where the hub sends to: to, with the bearer token, or an OAuth grant's
+// access token, when sealed opens with key (ADR-0034 §8). A credential
+// sealed with another key is left out, as ADR-0030 §4's last condition
+// says, and the server then answers as if it had none.
 func endpoint(key domain.SealingKey, to domain.Transport, sealed *domain.SealedCredential) domain.Endpoint {
 	out := domain.Endpoint{Transport: to}
 	if sealed == nil {
 		return out
 	}
-	if secret, err := sealed.Open(key); err == nil {
+	if secret, err := sealed.Presented(key); err == nil {
 		out.Bearer = secret
 	}
 	return out
+}
+
+// oauthToken returns the token whose OAuth grant sealed is, and "" when
+// sealed is nil or a bearer token: a 401 to it triggers a refresh
+// (ADR-0034 §9).
+func oauthToken(sealed *domain.SealedCredential) domain.TokenID {
+	if sealed == nil || sealed.Kind != domain.CredentialOAuth {
+		return ""
+	}
+	return sealed.Token
+}
+
+// sealer seals the credential a write stores for token, at now, or returns
+// nil for none. It draws its nonce, so call it before an Update.
+type sealer func(token domain.TokenID, now time.Time) (*domain.SealedCredential, error)
+
+// bearerSealer seals bearer for the server at url, or nothing for no bearer.
+func (a *Access) bearerSealer(url string, bearer domain.Secret) sealer {
+	return func(token domain.TokenID, now time.Time) (*domain.SealedCredential, error) {
+		return sealFor(a.key, a.read, token, url, bearer, now)
+	}
+}
+
+// grantSealer seals the grant a sign-in got for the server at url, its
+// access token expiring expiresIn after now (ADR-0034 §8).
+func (a *Access) grantSealer(url string, grant domain.OAuthGrant, expiresIn time.Duration) sealer {
+	return func(token domain.TokenID, now time.Time) (*domain.SealedCredential, error) {
+		origin, ok := domain.ServerOrigin(url)
+		if !ok {
+			return nil, fmt.Errorf("seal a grant for %s: the url has no origin", token)
+		}
+		var nonce [domain.NonceBytes]byte
+		if err := a.read(nonce[:]); err != nil {
+			return nil, err
+		}
+		sealed := domain.SealGrant(a.key, nonce, domain.CredentialLabel{Token: token, Origin: origin}, grant, now, expiresIn)
+		return &sealed, nil
+	}
+}
+
+// dropped finishes, after the commit, what removing credentials from
+// tokens starts: the tokens' pending sign-ins are forgotten, and each
+// OAuth grant in removed that opens is revoked at its authorization server,
+// best effort (ADR-0034 §10). A nil in removed is skipped.
+func (a *Access) dropped(ctx context.Context, tokens []domain.TokenID, removed ...*domain.SealedCredential) {
+	a.consents.dropTokens(tokens)
+	var grants []domain.OAuthGrant
+	for _, c := range removed {
+		if c == nil || c.Kind != domain.CredentialOAuth {
+			continue
+		}
+		if g, err := c.OpenGrant(a.key); err == nil {
+			grants = append(grants, g)
+		}
+	}
+	a.hooks.revoke(ctx, grants)
 }
 
 // sealFor seals bearer for token, for the server at url, set at now, with a
@@ -113,30 +170,43 @@ func credentialStatuses(ctx context.Context, tx ReadTx, keyID string, tokens []d
 
 // revokeWithCredential revokes t at now in tx, deletes its server
 // credential, and appends its token.revoked entry by who, which names the
-// credential it deleted (ADR-0030 §5).
-func revokeWithCredential(ctx context.Context, tx Tx, t domain.Token, who domain.Principal, id domain.AuditID, now time.Time) error {
+// credential it deleted (ADR-0030 §5). It returns that credential, nil for
+// none, so an OAuth grant is revoked after the commit (ADR-0034 §10).
+func revokeWithCredential(ctx context.Context, tx Tx, t domain.Token, who domain.Principal, id domain.AuditID, now time.Time) (*domain.SealedCredential, error) {
+	removed, err := storedCredential(ctx, tx, t.ID)
+	if err != nil {
+		return nil, err
+	}
 	var kind domain.CredentialKind
-	c, err := tx.ServerCredential(ctx, t.ID)
-	var notFound *domain.CredentialNotFoundError
-	switch {
-	case errors.As(err, &notFound):
-	case err != nil:
-		return err
-	default:
-		kind = c.Kind
+	if removed != nil {
+		kind = removed.Kind
 		if err := tx.DeleteServerCredential(ctx, t.ID); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	t.RevokedAt = now
 	if err := tx.PutToken(ctx, t); err != nil {
-		return err
+		return nil, err
 	}
 	entry, err := domain.NewTokenRevokedAuditEntry(id, now, who, t, kind)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return appendAudit(ctx, tx, entry)
+	return removed, appendAudit(ctx, tx, entry)
+}
+
+// storedCredential returns token's server credential, nil when it has
+// none.
+func storedCredential(ctx context.Context, tx ReadTx, token domain.TokenID) (*domain.SealedCredential, error) {
+	c, err := tx.ServerCredential(ctx, token)
+	var notFound *domain.CredentialNotFoundError
+	switch {
+	case errors.As(err, &notFound):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return &c, nil
 }
 
 // UnreadableCredentials returns the apps whose stored server credentials
@@ -175,12 +245,10 @@ func (a *Access) UnreadableCredentials(ctx context.Context) ([]domain.AppID, err
 // *domain.TokenNotFoundError for a token that isn't an active listed one,
 // and a *domain.NotServingTokenError for any other. It lists the tools with
 // bearer, outside any transaction, and fails with a
-// *domain.MCPUnreachableError when it can't: nothing is stored then. In one
-// Update it checks all that again, starting over once if the app moved,
-// seals and puts the credential in place of the old one, publishes the list
-// as Sync does, marks the token used and writes token.credential_set. The
-// list is hearing from the app, so calls held while the server refused the
-// hub go out (ADR-0013).
+// *domain.MCPUnreachableError when it can't: nothing is stored then. Then
+// it stores the credential as storeCredential does, starting over once if
+// the app moved. An OAuth grant it replaces is revoked at its
+// authorization server after the commit (ADR-0034 §10).
 func (m *MCP) SetCredential(ctx context.Context, who domain.Principal, token domain.TokenID, bearer domain.Secret) (domain.MCPSync, error) {
 	if err := who.RequireOperator(); err != nil {
 		return domain.MCPSync{}, err
@@ -211,8 +279,24 @@ func (m *MCP) setCredential(ctx context.Context, who domain.Principal, id domain
 	if err != nil {
 		return domain.MCPSync{}, err
 	}
+	return m.storeCredential(ctx, who, id, url, draft, a.bearerSealer(url, bearer))
+}
+
+// storeCredential stores the credential seal makes for the serving token
+// id of the app at url, whose tools draft listed with it (ADR-0030 §7
+// steps 4 and 5, ADR-0034 §7). In one Update it checks that id is still
+// the serving token of an app at url, failing with errTargetMoved for
+// another url, puts the credential in place of the old one, publishes the
+// list as Sync does, marks the token used and writes token.credential_set
+// by who. The list is hearing from the app, so calls held while the server
+// refused the hub go out (ADR-0013). After the commit it revokes an OAuth
+// grant it replaced, best effort (ADR-0034 §10).
+func (m *MCP) storeCredential(ctx context.Context, who domain.Principal, id domain.TokenID, url string,
+	draft domain.MCPDraft, seal sealer,
+) (domain.MCPSync, error) {
+	a := m.access
 	now := a.now()
-	sealed, err := sealFor(a.key, a.read, id, url, bearer, now)
+	sealed, err := seal(id, now)
 	if err != nil {
 		return domain.MCPSync{}, err
 	}
@@ -221,7 +305,10 @@ func (m *MCP) setCredential(ctx context.Context, who domain.Principal, id domain
 		return domain.MCPSync{}, err
 	}
 
-	var step mcpStep
+	var (
+		step     mcpStep
+		replaced *domain.SealedCredential
+	)
 	err = a.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
 		token, moved, err := servingTarget(ctx, tx, id, now)
@@ -230,6 +317,9 @@ func (m *MCP) setCredential(ctx context.Context, who domain.Principal, id domain
 			return err
 		case moved != url:
 			return errTargetMoved
+		}
+		if replaced, err = storedCredential(ctx, tx, id); err != nil {
+			return err
 		}
 		if err := tx.PutServerCredential(ctx, *sealed); err != nil {
 			return err
@@ -255,6 +345,7 @@ func (m *MCP) setCredential(ctx context.Context, who domain.Principal, id domain
 	if step.reachable {
 		a.hooks.wake()
 	}
+	a.dropped(ctx, nil, replaced)
 	return step.sync, nil
 }
 

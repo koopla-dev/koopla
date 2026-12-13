@@ -1,4 +1,4 @@
-// The live model of koopla dev (ADR-0033 §5): pure. session.ts feeds it
+// The live model of koopla dev (ADR-0036 §5): pure. session.ts feeds it
 // messages and runs its effects; the screen and the log read its state
 // and transitions. This file is its public API.
 export { initialState } from "./state.js";

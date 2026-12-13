@@ -1,4 +1,4 @@
-// The pointer file, <Koopla home>/dev-hub.json (ADR-0033 §3): which dev hub
+// The pointer file, <Koopla home>/dev-hub.json (ADR-0036 §3): which dev hub
 // is running, who owns it and where its session folder is. Only the CLI
 // writes and reads it, so it is a type here, not a spec definition. The
 // exclusive create is what makes two koopla dev started at once agree.

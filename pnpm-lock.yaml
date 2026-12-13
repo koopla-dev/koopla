@@ -230,6 +230,9 @@ importers:
       '@koopla/spec':
         specifier: workspace:*
         version: link:../spec
+      smol-toml:
+        specifier: 1.9.1
+        version: 1.9.1
       string-width:
         specifier: 9.0.0
         version: 9.0.0

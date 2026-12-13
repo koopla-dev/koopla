@@ -1,4 +1,4 @@
-// The sequences that enter and leave the full screen (ADR-0033 §6, spec
+// The sequences that enter and leave the full screen (ADR-0036 §6, spec
 // cli-dev §4). main.ts writes them around raw mode: escape sequences live
 // only in the kit.
 import { ESC, RESET } from "../style.js";

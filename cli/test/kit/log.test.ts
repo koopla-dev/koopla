@@ -1,4 +1,4 @@
-// The log line block and JSON Lines records (ADR-0033 §11), against spec
+// The log line block and JSON Lines records (ADR-0036 §11), against spec
 // cli-dev §13's samples, exactly.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -254,7 +254,7 @@ describe("ui.logLine, pretty (spec cli-dev §13.2)", () => {
   });
 });
 
-describe("ui.record (ADR-0033 §11)", () => {
+describe("ui.record (ADR-0036 §11)", () => {
   const records = scenario("records", (ui) => {
     ui.logLine({ symbol: "done", subject: "printed only as text" });
     ui.record({ type: "started", at: "2026-12-12T14:28:00.000Z", rules: 2 });

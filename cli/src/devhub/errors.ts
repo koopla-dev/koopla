@@ -1,4 +1,4 @@
-// The dev hub's own failures (ADR-0033 §2, §3, §12). Not CliErrors:
+// The dev hub's own failures (ADR-0036 §2, §3, §12). Not CliErrors:
 // commands/dev words them as E-DEV-HUB-START. What devhub/ passes through
 // unchanged is daemon/'s (E-HUB-BINARY-MISSING, E-HUB-BINARY-INVALID,
 // E-PLATFORM-UNSUPPORTED, E-BAD-ARGUMENT for KOOPLA_HOME) and the kit's
@@ -19,7 +19,7 @@ export type StartFailure =
    */
   | { readonly kind: "pointer"; readonly file: string };
 
-/** E-DEV-HUB-START: the binary ran, but no hub was ready (ADR-0033 §12). */
+/** E-DEV-HUB-START: the binary ran, but no hub was ready (ADR-0036 §12). */
 export class DevHubStartError extends Error {
   readonly failure: StartFailure;
   /** The hub's last ERROR line, the why the spec shows, when it logged one. */

@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-ENV",
+    "message": "This app's packages aren't installed in .venv",
+    "why": "fastapi doesn't import in its Python 3.13, so init can't load the app.",
+    "try": [
+      {
+        "label": "install them",
+        "command": "uv sync"
+      },
+      {
+        "label": "then run init again",
+        "command": "koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-env",
+    "reason": "packages_missing",
+    "python": "3.13.1",
+    "environment": ".venv",
+    "module": "fastapi"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

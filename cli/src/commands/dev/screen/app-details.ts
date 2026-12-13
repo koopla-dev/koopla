@@ -1,7 +1,7 @@
 // The selected app's details, in the right pane (spec cli-dev §5.2): name
 // and version, how the hub reaches it, then its actions, events, contract
 // and the last 5 minutes; or, while it hasn't connected, what to do.
-import { itemsOf, t } from "../../../kit/index.js";
+import { t } from "../../../kit/index.js";
 import {
   APP_REACH,
   CONTRACT_OFFLINE,
@@ -107,11 +107,8 @@ function contract(d: AppDetails, focused: boolean): Line[] {
   return [
     said(contractBreaks(app.current.version, paused)),
     ...shown.map((f): Line => ({
-      text: [
-        findingPath(f),
-        "  ",
-        ...itemsOf(toned(findingChange(f), "detail")),
-      ],
+      text: findingPath(f),
+      apart: toned(findingChange(f), "detail"),
       indent: 4,
     })),
     ...(all

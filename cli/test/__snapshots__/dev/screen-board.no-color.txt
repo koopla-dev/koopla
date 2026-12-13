@@ -12,8 +12,8 @@
  ┃                                    ┃ │ 14:27:51  stock.level.low → shop.set_stock_flag      ✓ 17 ms          │ │                                           │
  ┃                                    ┃ │ 14:27:50  shop.refund.crea… → invoicer.void_invoice  ✓ 29 ms          │ │ CONTRACT                                  │
  ┃                                    ┃ │ 14:27:48  invoicer.invoice.created → budget.add_row  ✕ schema         │ │   ✕ v3.1.0 breaks 2 rules                 │
- ┃                                    ┃ │ 14:27:46  shop.order.paid → stock.reserve_item       ✓ 22 ms          │ │     add_row.output.amount  number →       │
- ┃                                    ┃ │ 14:27:45  mailer.reply.receiv… → notes.create_entry  ✓ 112 ms         │ │       string                              │
+ ┃                                    ┃ │ 14:27:46  shop.order.paid → stock.reserve_item       ✓ 22 ms          │ │     add_row.output.amount                 │
+ ┃                                    ┃ │ 14:27:45  mailer.reply.receiv… → notes.create_entry  ✓ 112 ms         │ │       number → string                     │
  ┃                                    ┃ │ 14:27:43  stock.level.low → calendar.create_event    ✓ 51 ms          │ │     add_row.output.currency  removed      │
  ┃                                    ┃ │ 14:27:41  shop.order.paid → invoicer.create_invoice  ✓ 38 ms          │ │     … and 2 more · enter to see all       │
  ┃                                    ┃ │ 14:27:39  shop.order.paid → invoicer.create_invoice  ✓ 41 ms          │ │                                           │
@@ -39,6 +39,6 @@
  ┃                                    ┃ │ 14:27:32  invoicer.invoice.created → budget.add_row  ✕ schema         │ │                                           │
  ┃                                    ┃ │ 14:27:32  invoicer.invoice.p… → mailer.send_receipt  ✓ 29 ms          │ │                                           │
  ┃                                    ┃ │ 14:27:31  shop.order.paid → invoicer.create_invoice  ✓ 20 ms          │ │                                           │
- ┃ ↑↓ select · enter open             ┃ │ ↑↓ select · enter open                                     ↓ 259 more │ │                                           │
+ ┃ ↑↓ select · enter open             ┃ │ / filter · p pause · enter open                            ↓ 259 more │ │                                           │
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰───────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────────────╯
  {v} 1 {/}{w} apps{/}  {v} 2 {/} events  {v} 3 {/} rules  {v} / {/} filter  {v} p {/} pause  {v} r {/} replay failed  {v} o {/} open in browser  {v} ? {/} help  {v} q {/} quit

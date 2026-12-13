@@ -19,6 +19,6 @@
  ┃                          ┃ │ 14:27:39  shop.order… → invoicer.create_invoice  ✓ 41 ms          │
  ┃                          ┃ │ 14:27:38  notes.entry.sav… → crm.upsert_contact  ↻ retry 2/5      │
  ┃                          ┃ │ 14:27:36  shop.refund.… → invoicer.void_invoice  ✓ 74 ms          │
- ┃ ↑↓ select · enter open   ┃ │ ↑↓ select · enter open                                 ↓ 279 more │
+ ┃ ↑↓ select · enter open   ┃ │ / filter · p pause · enter open                        ↓ 279 more │
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰───────────────────────────────────────────────────────────────────╯
  {v} 1 {/}{w} apps{/}  {v} 2 {/} events  {v} 3 {/} rules  {v} / {/} filter  {v} p {/} pause  {v} r {/} replay  {v} o {/} open  {v} ? {/} help  {v} q {/} quit

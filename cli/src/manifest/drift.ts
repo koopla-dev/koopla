@@ -30,7 +30,7 @@ export type Drift =
 
 /** Why drift wasn't checked (ADR-0021 §11.2). */
 export type DriftSkipped =
-  "no_project" | "not_installed" | "nothing_found" | "scan_failed";
+  "no_project" | "python" | "not_installed" | "nothing_found" | "scan_failed";
 
 /** The members of koopla.json that later runs keep (ADR-0014 §5). */
 const HEAD = ["koopla", "app", "version", "transport"] as const;
@@ -46,6 +46,9 @@ export async function driftOf(root: string, file: JsonObject): Promise<Drift> {
     const read = await readProject(root);
     if (read.kind === "no-package-json")
       return { status: "skipped", reason: "no_project" };
+    // Reading a Python app's code runs it in its own Python, which koopla
+    // test doesn't do yet: init --dry-run compares it (ADR-0033 §12).
+    if (read.kind === "python") return { status: "skipped", reason: "python" };
     const { project } = read;
     // Without the app's dependencies, an interface that extends a library
     // type loses members without a gap: drift that isn't there (§11.2).

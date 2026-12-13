@@ -83,6 +83,7 @@ func TestRunDefaults(t *testing.T) {
 		`-name string`, `$KOOPLA_HUB_NAME, then the host name`, `(default "` + host + `")`,
 		`-reset-operator-token`,
 		`-mcp-config string`,
+		`-public-url string`,
 		`-home string`,
 		`-stop-with-stdin`, `stop, as on SIGTERM, when standard input ends`,
 	} {
@@ -207,7 +208,7 @@ func TestRunServes(t *testing.T) {
 
 // TestStopWithStdin: with --stop-with-stdin the hub serves while its
 // standard input is open, and stops as on SIGTERM, a stream open included,
-// once it closes (ADR-0033 §2). Without the flag, stdin is never read.
+// once it closes (ADR-0036 §2). Without the flag, stdin is never read.
 func TestStopWithStdin(t *testing.T) {
 	t.Parallel()
 
@@ -581,7 +582,7 @@ func TestShutdownDrainsCalls(t *testing.T) {
 		stop  func(h *runningHub, t *testing.T)
 	}{
 		{"SIGTERM", func(t *testing.T, db string) *runningHub { return start(t, db) }, (*runningHub).stop},
-		// ADR-0033 §2: closing stdin stops the hub as SIGTERM does.
+		// ADR-0036 §2: closing stdin stops the hub as SIGTERM does.
 		{"stdin closed", startWithStdin, (*runningHub).closeStdin},
 	} {
 		t.Run(how.name, func(t *testing.T) {

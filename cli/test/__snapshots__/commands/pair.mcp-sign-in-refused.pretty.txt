@@ -1,0 +1,22 @@
+
+  {w}Pair an MCP server with a hub{/}
+
+{g}›{/} Hub address {d}(from --hub){/} {b}http://localhost:7400{/}
+{g}›{/} App id {d}(from --app){/} {w}mailer{/}
+{g}›{/} Pairing code {d}(Settings › Pairing in the dashboard){/} {w}KPL-7Q4-M2X{/}
+  Opening the sign-in page in your browser. If nothing opens, go to:
+  {b}https://auth.acme.internal/authorize?client_id=c_19f2&state=st-sentinel-5e1b{/}
+
+  {r}✕{/} {w}The sign-in for mailer didn't finish{/}
+    {d}auth.acme.internal refused the sign-in (invalid_scope). The code isn't{/}
+    {d}spent.{/}
+
+    {w}Try{/}
+    {d}·{/} check with whoever runs mailer.acme.internal
+    {d}·{/} run it again:
+      {g}npx koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code{/}
+{g} KPL-7Q4-M2X --oauth{/}
+
+  {d}E-MCP-SIGN-IN · koopla.dev/docs/errors/mcp-sign-in{/}
+
+[exit 1]

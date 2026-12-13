@@ -1,4 +1,4 @@
-// The Live events rows (ADR-0033 §5, spec cli-dev §6.1): events upserted by
+// The Live events rows (ADR-0036 §5, spec cli-dev §6.1): events upserted by
 // id, keeping the copy with more changes (ADR-0015 §8); one list row per
 // delivery, and one for an event with none, in arrival order, never
 // reordered, at most MAX_ROWS. A replayed call gets a new row with the

@@ -130,7 +130,7 @@ func (e *PairingCodeNotFoundError) Error() string {
 }
 
 // SignInLinkNotFoundError reports a sign-in link the hub does not have, or
-// no longer has (ADR-0033 §9). Links are looked up by hash only, so it names
+// no longer has (ADR-0036 §9). Links are looked up by hash only, so it names
 // nothing.
 type SignInLinkNotFoundError struct{}
 

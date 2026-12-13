@@ -11,6 +11,7 @@ import type {
   Candidate,
   EventCandidate,
   Finder,
+  TypeSource,
 } from "./finder.js";
 import { nextRoutes } from "./next-routes.js";
 import { nextServerActions } from "./next-server-actions.js";
@@ -32,9 +33,9 @@ export function appliesTo(project: Project): Finder[] {
   return finders.filter((finder) => finder.applies(project));
 }
 
-export interface Found {
-  readonly actions: readonly ActionCandidate[];
-  readonly events: readonly EventCandidate[];
+export interface Found<S = TypeSource> {
+  readonly actions: readonly ActionCandidate<S>[];
+  readonly events: readonly EventCandidate<S>[];
   /**
    * The SDK calls the SDK finder can't read, because @koopla/sdk isn't a
    * dependency or isn't installed (spec cli-init §1.1). Never offered.

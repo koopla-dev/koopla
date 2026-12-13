@@ -1,0 +1,10 @@
+{
+  "error": {
+    "files": 2,
+    "reason": "not_found",
+    "target": null
+  },
+  "koopla_scan": 1,
+  "python": "3.14.3",
+  "result": "error"
+}

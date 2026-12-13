@@ -1,4 +1,4 @@
-// The view's own counts (ADR-0033 §5): one-second buckets over the last 300
+// The view's own counts (ADR-0036 §5): one-second buckets over the last 300
 // seconds, for the hub, per app (its events and the calls to it) and per
 // rule (its calls, ok, failed and durations), at the hub's timestamps. The
 // spec's /m, sparklines, ev/s and LAST 5 MIN with its p95 are reads of

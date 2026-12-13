@@ -1,4 +1,4 @@
-// The dev hub (ADR-0033 §2, §3): koopla dev owns one, a child process with
+// The dev hub (ADR-0036 §2, §3): koopla dev owns one, a child process with
 // a throwaway home, or joins the one another koopla dev owns. The pointer
 // file decides which; a stale one is cleared and the create tried once
 // more. No Ui: it returns what it found and raises typed errors, which
@@ -117,7 +117,7 @@ export const WAIT = 15_000;
 export const POLL = 100;
 
 /**
- * Owns the dev hub, or joins it (ADR-0033 §3). Fails with
+ * Owns the dev hub, or joins it (ADR-0036 §3). Fails with
  * DevHubStartError, CancelledError, or daemon/'s errors for the platform,
  * KOOPLA_HOME and the binary.
  */

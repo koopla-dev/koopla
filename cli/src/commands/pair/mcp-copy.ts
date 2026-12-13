@@ -1,6 +1,7 @@
 // What pair --mcp says, built from facts (spec cli-pair §9). mcp.ts decides
 // when; this file decides the words.
 import type { ManifestSummary, McpSync } from "@koopla/spec/types";
+import { siteOf } from "../../hub/index.js";
 import { count, t, type Text, type Warning } from "../../kit/index.js";
 import type { BearerProblem } from "./bearer.js";
 import { APP_ID_ADVICE } from "./errors.js";
@@ -86,19 +87,10 @@ export function mcpClosing(app: string): Text {
   return `The hub checks ${app}'s tools every 30 seconds and publishes each change.`;
 }
 
-/**
- * The server as the bearer token's copy names it (§9.7.1): its host when
- * it's https://, its whole origin otherwise, as §2.1 writes addresses.
- */
-export function serverHost(server: string): string {
-  const url = new URL(server);
-  return url.protocol === "https:" ? url.host : url.origin;
-}
-
 /** The aside before the prompt (§9.7.1): why it asks, and that it's free. */
 export function bearerAside(server: string): Text {
   return [
-    t.subject(serverHost(server)),
+    t.subject(siteOf(server)),
     " needs a bearer token. The code isn't spent.",
   ];
 }
@@ -132,7 +124,7 @@ export function bearerReason(problem: BearerProblem): Text {
 /** The server refused the token the hub sent, asked again in place (§9.7.2). */
 export function refusedReason(server: string): Text {
   return [
-    t.subject(serverHost(server)),
+    t.subject(siteOf(server)),
     " refused that token",
     t.detail("check it and paste it again"),
   ];

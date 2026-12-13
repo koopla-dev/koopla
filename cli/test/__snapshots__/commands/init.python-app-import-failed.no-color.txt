@@ -1,0 +1,14 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+--- stderr
+
+error Importing app.main:app raised KeyError
+      why: init imports the app to read its routes and types, as uvicorn does. It loads no .env file.
+      out: KeyError: 'DATABASE_URL'
+      out:   at app/db.py:8
+      try: fix it, then run init again: npx koopla init
+      code: E-PYTHON-APP  docs: https://koopla.dev/docs/errors/python-app
+
+[exit 1]

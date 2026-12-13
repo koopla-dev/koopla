@@ -20,3 +20,11 @@ e2e/.out/
 # Astro's generated types and Lighthouse CI's reports (ADR-0027 §9).
 site/.astro/
 site/.lighthouseci/
+# Python (ADR-0033 §11): the workspace's environment, caches, and the wheels
+# make build-py builds into build/python/, outside spec/dist/, which npm publishes.
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+build/

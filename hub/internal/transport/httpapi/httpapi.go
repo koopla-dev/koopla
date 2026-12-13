@@ -9,10 +9,11 @@
 // Events feed, whose rows also stream as activity messages (ADR-0015),
 // preview rules, keep drafts of them and read one rule's revisions
 // (ADR-0026), read, verify and export the audit log and set its webhook
-// (ADR-0019), pair MCP servers and sync MCP apps' tools (ADR-0025 §8),
+// (ADR-0019), pair MCP servers and sync MCP apps' tools (ADR-0025 §8), sign
+// the hub in to MCP servers' authorization servers (ADR-0034 §11),
 // admit websocket apps' sessions, which transport/websocket then runs
 // (ADR-0031 §6), and create the one-time links that sign the dashboard in
-// (ADR-0033 §9).
+// (ADR-0036 §9).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -67,6 +68,9 @@ type Config struct {
 	Replays   *core.Replays
 	// MCP pairs MCP servers and syncs MCP apps (ADR-0025 §8).
 	MCP *core.MCP
+	// Consents pairs MCP servers, with or without an OAuth sign-in, and
+	// runs the sign-ins and their callback (ADR-0034 §11).
+	Consents *core.Consents
 	// Sessions admits websocket apps' sessions, and Sockets runs them
 	// (ADR-0031 §6). With no Sockets, the socket route answers not_found.
 	Sessions *core.Sessions
@@ -101,6 +105,7 @@ type api struct {
 	audit         *core.Audit
 	replays       *core.Replays
 	mcp           *core.MCP
+	consents      *core.Consents
 	sessions      *core.Sessions
 	sockets       Sockets
 	now           func() time.Time
@@ -132,6 +137,7 @@ func New(cfg Config) http.Handler {
 		audit:     cfg.Audit,
 		replays:   cfg.Replays,
 		mcp:       cfg.MCP,
+		consents:  cfg.Consents,
 		sessions:  cfg.Sessions,
 		sockets:   cfg.Sockets,
 		now:       cfg.Now,
@@ -148,11 +154,13 @@ func New(cfg Config) http.Handler {
 	}
 	mux := http.NewServeMux()
 
-	// The only public route: the pairing code in the body is the credential.
+	// The only public routes: the pairing code in the body is the
+	// credential, and the OAuth state in the callback's query (ADR-0034 §5).
 	// Adding a public route means updating ADR-0007 §6.
 	mux.HandleFunc("POST /api/v1/pairings", a.pair)
+	mux.HandleFunc("GET /api/v1/oauth/callback", a.oauthCallback)
 	// Not public, though it authenticates on its own: it takes the operator
-	// token, or a sign-in link, which only this route redeems (ADR-0033 §9).
+	// token, or a sign-in link, which only this route redeems (ADR-0036 §9).
 	mux.HandleFunc("POST /api/v1/session", a.signIn)
 
 	mux.Handle("GET /api/v1/hub", a.authenticated(a.hub))
@@ -204,6 +212,8 @@ func New(cfg Config) http.Handler {
 	mux.Handle("DELETE /api/v1/tokens/{id}", a.authenticated(a.revokeToken))
 	mux.Handle("PUT /api/v1/tokens/{id}/server-credential", a.authenticated(a.setServerCredential))
 	mux.Handle("POST /api/v1/sign-in-links", a.authenticated(a.createSignInLink))
+	mux.Handle("POST /api/v1/tokens/{id}/consents", a.authenticated(a.startConsent))
+	mux.Handle("GET /api/v1/consents/{id}", a.authenticated(a.readConsent))
 	mux.Handle("DELETE /api/v1/session", a.authenticated(a.signOut))
 	mux.Handle("/api/", a.authenticated(a.notFound))
 
@@ -494,7 +504,7 @@ func (a *api) revokeToken(w http.ResponseWriter, r *http.Request, who domain.Pri
 
 // signIn creates a dashboard session and sets its cookie. A sign-in link in
 // Authorization: Bearer is redeemed for it; any other credential is
-// authenticated, and must be the operator token (ADR-0007 §9, ADR-0033 §9).
+// authenticated, and must be the operator token (ADR-0007 §9, ADR-0036 §9).
 // A link in the cookie is never redeemed.
 func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 	secret, fromCookie := credential(r)
@@ -534,7 +544,7 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, secret string) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// createSignInLink answers 201 with a new SignInLink (ADR-0033 §9).
+// createSignInLink answers 201 with a new SignInLink (ADR-0036 §9).
 func (a *api) createSignInLink(w http.ResponseWriter, r *http.Request, who domain.Principal) {
 	secret, expires, err := a.access.CreateSignInLink(r.Context(), who)
 	if err != nil {

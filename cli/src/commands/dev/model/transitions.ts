@@ -1,4 +1,4 @@
-// What happened, read off the copies of an event the stream sends (ADR-0033
+// What happened, read off the copies of an event the stream sends (ADR-0036
 // §5): received, delivered, retrying, failed and not routed, each emitted
 // once per call id and run attempt (attempts − replay.base). A copy that
 // skipped states between two messages emits what its newest copy shows;

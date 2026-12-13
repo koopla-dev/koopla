@@ -1,4 +1,4 @@
-// koopla dev --json: one JSON object per line (ADR-0033 §11, spec cli-dev
+// koopla dev --json: one JSON object per line (ADR-0036 §11, spec cli-dev
 // §13.3). Every record starts with type, then at (RFC 3339 with
 // milliseconds: the hub's time when it has one, else the CLI's). Names are
 // snake_case (ADR-0006 §6); enumerations are the hub's own types. Public

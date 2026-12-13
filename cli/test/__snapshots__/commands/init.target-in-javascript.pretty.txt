@@ -1,0 +1,13 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+  {r}✕{/} {w}--target{/} {w}names a Python app object, and this app is JavaScript{/}
+    {d}init reads a JavaScript app's code without running it, so there is nothing{/}
+    {d}to choose.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}npx koopla init --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

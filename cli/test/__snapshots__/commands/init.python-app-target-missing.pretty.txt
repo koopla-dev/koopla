@@ -1,0 +1,14 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}FastAPI 0.115{/}  {d}Python · uv{/}
+
+  {r}✕{/} {w}No module app.mian in this app{/}
+    {d}Python can't find it from the app root.{/}
+
+    {w}Try{/}
+    {d}·{/} use the one init found: {g}npx koopla init --target app.main:app{/}
+
+  {d}E-PYTHON-APP · koopla.dev/docs/errors/python-app{/}
+
+[exit 1]

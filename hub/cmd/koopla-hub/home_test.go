@@ -281,9 +281,10 @@ func TestHomeResetWhileServing(t *testing.T) {
 	}
 }
 
-// startHome runs the hub with --home dir on a free loopback port, and waits
-// until hub.json says where it serves. Its token is the one in the file.
-func startHome(t *testing.T, dir string) *runningHub {
+// startHome runs the hub with --home dir on a free loopback port, with
+// flags, and waits until hub.json says where it serves. Its token is the
+// one in the file.
+func startHome(t *testing.T, dir string, flags ...string) *runningHub {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	stderr := &lockedBuffer{}
@@ -294,7 +295,8 @@ func startHome(t *testing.T, dir string) *runningHub {
 		exit:   make(chan int, 1),
 	}
 	go func() {
-		h.exit <- run(ctx, []string{"--home", dir, "--listen", "127.0.0.1:0", "--name", "hub.test"}, noEnv, nil, io.Discard, stderr)
+		args := append([]string{"--home", dir, "--listen", "127.0.0.1:0", "--name", "hub.test"}, flags...)
+		h.exit <- run(ctx, args, noEnv, nil, io.Discard, stderr)
 	}()
 
 	deadline := time.Now().Add(10 * time.Second)
@@ -362,7 +364,7 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-// TestHomeStopsWithStdin runs the hub as koopla dev does (ADR-0033 §2):
+// TestHomeStopsWithStdin runs the hub as koopla dev does (ADR-0036 §2):
 // --home with --stop-with-stdin. Closing stdin stops it cleanly, and it
 // removes hub.json on the way out, as on SIGTERM.
 func TestHomeStopsWithStdin(t *testing.T) {

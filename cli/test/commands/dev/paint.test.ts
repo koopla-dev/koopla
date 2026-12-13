@@ -1,4 +1,4 @@
-// 50 events a second, painted (ADR-0033 §13, spec cli-dev §4, §6.3): the
+// 50 events a second, painted (ADR-0036 §13, spec cli-dev §4, §6.3): the
 // model, the screen, the kit's frame clock and paintScreen on a fake clock.
 // A minute of activity at 50 events a second, the clock's tick, and keys
 // at scattered times: at most 10 paints in any second, every key painted
@@ -31,7 +31,7 @@ interface Scheduled {
   readonly msg: MsgBody | "key";
 }
 
-describe("the screen loop's slots (ADR-0033 §6)", () => {
+describe("the screen loop's slots (ADR-0036 §6)", () => {
   it("paints a key at once after a due paint that changed nothing on screen", () => {
     const run = world();
     const loop = new ScreenLoop(LOOK, SIZE);
@@ -49,7 +49,7 @@ describe("the screen loop's slots (ADR-0033 §6)", () => {
   });
 });
 
-describe("painting at 50 events a second (ADR-0033 §13)", () => {
+describe("painting at 50 events a second (ADR-0036 §13)", () => {
   it("paints at most 10 times a second and every key within 100 ms", () => {
     const start = T0 + 5000;
     const schedule: Scheduled[] = busyMinute(start).map(({ at, events }) => ({

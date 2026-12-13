@@ -2,8 +2,8 @@
   "ok": false,
   "error": {
     "code": "E-NO-PACKAGE-JSON",
-    "message": "No package.json in this folder",
-    "why": "init runs in an app's root folder, next to its package.json.",
+    "message": "No app in this folder",
+    "why": "init runs next to package.json, or in a Python app next to pyproject.toml, requirements.txt, setup.py or Pipfile.",
     "try": [
       {
         "label": "run it in the app's root",

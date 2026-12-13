@@ -55,7 +55,8 @@ export type PairResult = Result & {
     }[];
     /**
      * The credential the hub stored for the server with this pairing, as
-     * its token reports it: "bearer", or null for none. Never its value.
+     * its token reports it: "bearer", "oauth" for a sign-in's grant, or
+     * null for none. Never its value.
      */
     readonly credential: ServerCredential["kind"] | null;
   } | null;

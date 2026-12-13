@@ -1,5 +1,5 @@
 // Writing a file atomically, for pair's files and koopla dev's .env.local
-// block (ADR-0016 §5, ADR-0033 §4).
+// block (ADR-0016 §5, ADR-0036 §4).
 import { chmod, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 

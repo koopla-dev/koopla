@@ -1,4 +1,4 @@
-// koopla dev's loop (ADR-0033 §5, §9, §10): a scripted stream and keys on
+// koopla dev's loop (ADR-0036 §5, §9, §10): a scripted stream and keys on
 // the machine's clock, the frames read back as grids, and the effects the
 // keys ask for: a replay, the sign-in link, the editor.
 import { join } from "node:path";
@@ -149,7 +149,7 @@ describe("the session", () => {
         spawn: host.spawn,
         terminal: host.terminal,
         watch: host.watch,
-        openUrl: host.openUrl,
+        openBrowser: host.openBrowser,
       },
       client,
       folder,

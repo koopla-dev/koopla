@@ -1,4 +1,4 @@
-// The live stream (ADR-0033 §5) and the reads koopla dev needs, on a fake
+// The live stream (ADR-0036 §5) and the reads koopla dev needs, on a fake
 // fetch. Every message and body here is checked against hub-api.schema.json.
 import type {
   EventSummary,

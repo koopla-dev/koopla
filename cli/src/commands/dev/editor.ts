@@ -1,4 +1,4 @@
-// e: which editor runs, and how it is told the line (ADR-0033 §6, spec
+// e: which editor runs, and how it is told the line (ADR-0036 §6, spec
 // cli-dev §8.4). Pure: session.ts runs it through Host.spawn.
 import { basename } from "node:path";
 

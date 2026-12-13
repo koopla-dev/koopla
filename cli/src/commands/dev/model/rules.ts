@@ -1,6 +1,6 @@
 // The rules the view shows (spec cli-dev §8): the hub's active set and each
 // rule's state, this folder's files as the session last read them, and
-// what the last apply did (ADR-0033 §7).
+// what the last apply did (ADR-0036 §7).
 import type { ActiveRule, RuleSet, RuleState } from "@koopla/spec/types";
 
 /** A problem in a rule file, located (cli-rules.md's words). */
@@ -27,7 +27,7 @@ export interface RuleFileInfo {
   readonly problems: readonly FileProblem[];
 }
 
-/** What applying the folder did (ADR-0033 §7). */
+/** What applying the folder did (ADR-0036 §7). */
 export type ApplyOutcome =
   | {
       readonly kind: "applied";

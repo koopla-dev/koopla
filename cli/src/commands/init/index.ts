@@ -3,6 +3,7 @@
 // question comes before the first write, so Ctrl-C leaves nothing behind.
 import { join } from "node:path";
 import {
+  BadArgumentError,
   count,
   duration,
   t,
@@ -14,26 +15,16 @@ import {
   type Ui,
 } from "../../kit/index.js";
 import {
-  appIdOf,
-  appliesTo,
   chosenOf,
-  createScan,
   deepEqual,
   DEFAULT_FORMAT,
-  findCandidates,
-  generateEntries,
   isAppId,
-  loadTypeScript,
   MANIFEST_FILE,
   merge,
   offersOf,
   readManifest,
   readProject,
-  resolves,
-  ROUTE_FINDERS,
-  transportUrlOf,
   valueAt,
-  versionOfApp,
   writeAtomic,
   writeManifest,
   type Format,
@@ -44,7 +35,6 @@ import {
   type Offer,
   type Offered,
   type Origin,
-  type Project,
 } from "../../manifest/index.js";
 import {
   defineCommand,
@@ -53,7 +43,6 @@ import {
   type Result,
 } from "../../router/index.js";
 import {
-  agentsBlock,
   AGENTS_FILE,
   claudeMdMissesAgents,
   planAgentsMd,
@@ -63,16 +52,13 @@ import {
 import {
   ACTIONS_QUESTION,
   changeCounts,
-  detected,
   EVENTS_QUESTION,
-  EVENTS_TITLE,
   firstRunNote,
   foundText,
   gapFix,
   gapWarning,
   markersWarning,
   mismatchWarnings,
-  NO_EVENTS,
   nothingFoundSteps,
   nothingFoundWarning,
   staleFix,
@@ -81,6 +67,7 @@ import {
   unreadFix,
   unreadWarning,
   versionWarning,
+  type LanguageCopy,
   type NothingFoundReason,
   type Stale,
 } from "./copy.js";
@@ -91,29 +78,36 @@ import {
   planItem,
 } from "../shared/plan.js";
 import {
-  FrameworkUnsupportedError,
   InstallFailedError,
   NoPackageJsonError,
   unreadableManifest,
   yamlManifest,
 } from "./errors.js";
-import { addCommand, installAllCommand, lastLines, SDK } from "./install.js";
+import { lastLines } from "./install.js";
+import { javascript } from "./javascript.js";
+import type { Language, Scan } from "./language.js";
+import { python } from "./python.js";
 
 const flags = {
   actions: {
     type: "string",
     value: "<names>",
-    help: "Choose the actions other apps may call, comma-separated",
+    help: "Actions other apps may call, comma-separated",
   },
   events: {
     type: "string",
     value: "<names>",
-    help: "Choose the events this app publishes, comma-separated",
+    help: "Events this app publishes, comma-separated",
   },
   app: {
     type: "string",
     value: "<id>",
-    help: "The app id, when package.json's name doesn't fit",
+    help: "The app id, when the project's name doesn't fit",
+  },
+  target: {
+    type: "string",
+    value: "<module:attr>",
+    help: "The app object to import, in a Python app",
   },
   "dry-run": {
     type: "boolean",
@@ -121,7 +115,7 @@ const flags = {
   },
   "no-install": {
     type: "boolean",
-    help: "Don't add @koopla/sdk; print the command instead",
+    help: "Don't add the SDK; print the command instead",
   },
 } as const;
 
@@ -155,7 +149,10 @@ export type InitResult = Result & {
     readonly events: number;
     readonly schemas: number;
   };
-  readonly sdk: "added" | "present" | "skipped";
+  /** not_added: pip, which init never runs, has something to do (spec §12.4). */
+  readonly sdk: "added" | "present" | "skipped" | "not_added";
+  /** A Python app's: what ran (spec cli-init §12.8). */
+  readonly python?: JsonObject;
 };
 
 /** The write lines' detail column, as on the init artboard. */
@@ -177,43 +174,52 @@ async function session(ctx: Context<Flags>) {
   // 1. Detect the project.
   const read = await ui.step("Detecting project", () => readProject(ctx.cwd));
   if (read.kind === "no-package-json") throw new NoPackageJsonError(read.above);
-  const { project } = read;
-  const seen = detected(project);
-  ui.line("done", ["Detected ", t.subject(seen.subject)], seen.details, {
-    spaced: true,
-  });
+  const target = given.target;
+  if (read.kind === "found" && target !== undefined)
+    throw new BadArgumentError(
+      "--target",
+      "names a Python app object, and this app is JavaScript",
+      "init",
+      "init reads a JavaScript app's code without running it, so there is nothing to choose.",
+    );
+  const language: Language =
+    read.kind === "found"
+      ? javascript(read.project)
+      : python(read.project, target, ctx.env);
+  const { copy, root } = language;
+  ui.line(
+    "done",
+    ["Detected ", t.subject(language.detected.subject)],
+    language.detected.details,
+    { spaced: true },
+  );
 
-  const existing = await readExisting(ui, project.root);
+  const existing = await readExisting(ui, root);
   const firstRun = existing === undefined;
-  if (
-    firstRun &&
-    !appliesTo(project).some((finder) => ROUTE_FINDERS.includes(finder.id))
-  ) {
-    throw new FrameworkUnsupportedError(project.dependencies.has("next"));
-  }
+  const unsupported = firstRun ? language.unsupported() : undefined;
+  if (unsupported !== undefined) throw unsupported;
 
   // 2. Scan.
   const started = ctx.now();
-  const { scan, found } = await ui.step(
-    "Scanning routes and server actions",
-    async () => {
-      const ts = await loadTypeScript();
-      const scan = createScan(ts, project);
-      return { scan, found: await findCandidates(scan) };
-    },
-  );
+  const scan: Scan = await language.scan({
+    exec: ctx.exec,
+    signal: ctx.signal,
+    ui,
+  });
+  const { found } = scan;
   const file = existing?.document;
   const offered = offersOf(found, file, { yes: ctx.yes });
   const stale = staleOf(offered);
   const elapsed = duration(ctx.now() - started);
   // W-NOTHING-FOUND takes the Found line's place (spec cli-init §1.1).
-  const nothing = nothingFoundReason(project, found, file);
+  const nothing = nothingFoundReason(scan, file);
   if (nothing === undefined) {
     ui.line(
       "done",
       foundText(
         found,
         offered.actions.filter((o) => o.origin === undefined).length,
+        copy.nothingFound,
       ),
       [`in ${elapsed}`],
       {
@@ -224,9 +230,10 @@ async function session(ctx: Context<Flags>) {
     ui.warn(
       nothingFoundWarning(
         nothing,
-        scan.files.length,
+        scan.files,
         elapsed,
-        project.packageManager,
+        language.installAll,
+        copy,
       ),
     );
   }
@@ -234,9 +241,9 @@ async function session(ctx: Context<Flags>) {
     ui.warnUnder([unreadWarning(found.unread)], unreadFix(found.unread.length));
 
   const app =
-    file === undefined ? await appId(ui, project) : textOf(file["app"]);
+    file === undefined ? await appId(ui, language) : textOf(file["app"]);
   const version =
-    file === undefined ? versionOfApp(project) : textOf(file["version"]);
+    file === undefined ? language.version : textOf(file["version"]);
 
   // 3. and 4. Choose the actions, then confirm or choose the events.
   const actions = await chooseActions(
@@ -251,36 +258,24 @@ async function session(ctx: Context<Flags>) {
     offered.events,
     file,
     given.events !== undefined,
+    copy,
   );
   // The questions end with a blank line, as on the board (spec cli-init §6.1).
   if (actions.shown || events.shown) ui.blank();
 
   // 5. Build the schemas, and warn about each gap. With nothing found there
   // is nothing to build, and no Built line.
-  const build = () =>
-    generateEntries(
-      scan,
-      found.actions.filter((a) => actions.names.has(a.name)),
-      found.events.filter((e) => events.names.has(e.name)),
-    );
+  const build = () => scan.generate(actions.names, events.names);
   const built =
     nothing === undefined
-      ? await ui.step("Building schemas from your TypeScript types", () =>
-          Promise.resolve(build()),
-        )
+      ? await ui.step(copy.building, () => Promise.resolve(build()))
       : build();
   const merged = merge({
     head: {
       koopla: "0.1",
       app,
       version,
-      transport: {
-        kind: "http",
-        url: transportUrlOf(
-          project,
-          scan.files.map((f) => f.text),
-        ),
-      },
+      transport: { kind: "http", url: scan.transportUrl },
     },
     generated: built.generated,
     chosen: { actions: actions.names, events: events.names },
@@ -289,26 +284,27 @@ async function session(ctx: Context<Flags>) {
   const gaps = built.gaps.filter((gap) => stillOpen(merged.document, gap));
   const counts = countsOf(merged.document);
   if (nothing === undefined) builtLine(ui, counts, gaps);
-  ui.warnUnder(gaps.map(gapWarning), gapFix(gaps.length));
+  ui.warnUnder(gaps.map(gapWarning), gapFix(gaps));
 
-  const block = agentsBlock(project.frameworks.map((f) => f.id));
   const agents = planAgentsMd(
-    await readOptional(project.root, AGENTS_FILE),
-    block,
+    await readOptional(root, AGENTS_FILE),
+    language.agentsBlock(),
   );
-  const install = addCommand(project.packageManager);
-  const sdk: InitResult["sdk"] = project.dependencies.has(SDK)
+  const install = scan.sdk.add;
+  const sdk: InitResult["sdk"] = scan.sdk.present
     ? "present"
-    : given["no-install"] === true
-      ? "skipped"
-      : "added";
+    : install === undefined
+      ? "not_added"
+      : given["no-install"] === true
+        ? "skipped"
+        : "added";
   // Steps that let init read the SDK calls it couldn't, first in Next.
-  const rerun = rerunSteps(found.unread.length, project, sdk, dryRun);
+  const rerun = language.rerunSteps(found, sdk === "added" && !dryRun);
   // W-NOTHING-FOUND's fix line gives its commands, so Next prints none of
   // the usual steps: only --json's next gets them (spec cli-init §1.1).
   const fixNext = (): void => {
     if (nothing !== undefined)
-      ui.next(nothingFoundSteps(nothing, project.packageManager), {
+      ui.next(nothingFoundSteps(nothing, language.installAll), {
         said: true,
       });
     else if (rerun.length > 0) ui.next(rerun);
@@ -324,8 +320,8 @@ async function session(ctx: Context<Flags>) {
     app,
     version,
     dry_run: dryRun,
-    frameworks: project.frameworks.map((f) => ({ ...f })),
-    package_manager: project.packageManager,
+    frameworks: language.frameworks.map((f) => ({ ...f })),
+    package_manager: language.packageManager,
     files: {
       "koopla.json": written.manifest
         ? firstRun
@@ -361,11 +357,18 @@ async function session(ctx: Context<Flags>) {
           ]
         : []),
       ...(sdk === "added"
-        ? [{ kind: "dependency", name: SDK, change: "added" as const }]
+        ? [
+            {
+              kind: "dependency",
+              name: scan.sdk.name,
+              change: "added" as const,
+            },
+          ]
         : []),
     ],
     counts,
     sdk: sdkState,
+    ...scan.resultFields,
   });
 
   // 6. On a later run, or a dry run, show the plan and confirm.
@@ -374,7 +377,7 @@ async function session(ctx: Context<Flags>) {
   if (nothingToDo) {
     upToDate(ui, counts, agents);
     warnStale(ui, stale, merged.document);
-    mismatch(ui, found, merged, stale);
+    mismatch(ui, found, merged, stale, copy.sdk);
     fixNext();
     ui.note([
       t.detail("Docs koopla.dev/docs/cli/init"),
@@ -393,11 +396,11 @@ async function session(ctx: Context<Flags>) {
         planItem(change, originOf(change), methods, isStale(change)),
       ),
       ...agentsItems(agents, ctx.version),
-      ...(sdk === "added"
+      ...(sdk === "added" && install !== undefined
         ? [
             {
               change: "added" as const,
-              name: SDK,
+              name: scan.sdk.name,
               detail: t.detail(install.line),
             },
           ]
@@ -461,7 +464,7 @@ async function session(ctx: Context<Flags>) {
   const written: string[] = [];
   if (documentChanged) {
     await writeManifest(
-      project.root,
+      root,
       merged.document,
       existing?.format ?? DEFAULT_FORMAT,
     );
@@ -481,7 +484,7 @@ async function session(ctx: Context<Flags>) {
   if (agents.kind === "broken") {
     ui.warn(markersWarning);
   } else if (agentsChanged) {
-    await writeAtomic(join(project.root, AGENTS_FILE), agents.text);
+    await writeAtomic(join(root, AGENTS_FILE), agents.text);
     written.push(AGENTS_FILE);
     writeLine(
       ui,
@@ -493,7 +496,7 @@ async function session(ctx: Context<Flags>) {
         ? ["tells your coding tool to keep the manifest current"]
         : ["the koopla block", "rest untouched"],
     );
-    if (await claudeMdMissesAgents(project.root)) {
+    if (await claudeMdMissesAgents(root)) {
       ui.aside(
         [
           t.detail(
@@ -507,16 +510,17 @@ async function session(ctx: Context<Flags>) {
   }
 
   // 9. Add the SDK.
-  if (sdk === "added") {
+  if (sdk === "added" && install !== undefined) {
     const began = ctx.now();
-    const ran = await ui.step(`Adding ${SDK}`, () =>
+    const ran = await ui.step(`Adding ${scan.sdk.name}`, () =>
       ctx.exec(install.command, install.args, {
-        cwd: project.root,
+        cwd: root,
         signal: ctx.signal,
       }),
     );
     if (ran.exitCode !== 0) {
       throw new InstallFailedError(
+        scan.sdk.name,
         install.line,
         ran.exitCode,
         written,
@@ -526,12 +530,12 @@ async function session(ctx: Context<Flags>) {
     }
     writeLine(
       ui,
-      ["added ", t.subject(SDK)],
+      ["added ", t.subject(scan.sdk.name)],
       [install.verb, duration(ctx.now() - began)],
     );
   }
   warnStale(ui, stale, merged.document);
-  mismatch(ui, found, merged, stale);
+  mismatch(ui, found, merged, stale, copy.sdk);
 
   // 10. The Next block, or the closing hint on a later run.
   if (firstRun) {
@@ -545,14 +549,19 @@ async function session(ctx: Context<Flags>) {
     ) {
       ui.blank();
       ui.aside(firstRunNote(counts));
+      if (scan.sdk.note !== undefined) ui.aside(scan.sdk.note);
+    } else if (scan.sdk.note !== undefined) {
+      ui.blank();
+      ui.aside(scan.sdk.note);
     }
+    const byHand =
+      rerun.length > 0
+        ? undefined
+        : sdk === "skipped" && install !== undefined
+          ? { label: "Add the SDK", command: t.command(install.line) }
+          : scan.sdk.byHand;
     if (nothing === undefined)
-      ui.next([
-        ...rerun,
-        ...(await nextSteps(
-          rerun.length === 0 && sdk === "skipped" ? install.line : undefined,
-        )),
-      ]);
+      ui.next([...rerun, ...(await nextSteps(byHand))]);
     else fixNext();
     ui.note([
       t.detail("Docs koopla.dev/docs/quickstart"),
@@ -615,9 +624,9 @@ async function hasManifestFile(root: string): Promise<boolean> {
   return (await readOptional(root, MANIFEST_FILE)) !== undefined;
 }
 
-/** The app id: package.json's name when it fits, otherwise asked (spec §3.3). */
-async function appId(ui: Ui<keyof Flags>, project: Project): Promise<string> {
-  const id = appIdOf(project);
+/** The app id: the project's name when it fits, otherwise asked (spec §3.3). */
+async function appId(ui: Ui<keyof Flags>, language: Language): Promise<string> {
+  const id = language.appId;
   if (id.fits) return id.id;
   return ui.input({
     message: "App id",
@@ -625,7 +634,7 @@ async function appId(ui: Ui<keyof Flags>, project: Project): Promise<string> {
       id.suggestion === undefined
         ? "lowercase letters, digits and -"
         : [
-            t.detail("package.json's name doesn't fit"),
+            t.detail(`${language.nameFile}'s name doesn't fit`),
             t.detail(`Enter for ${id.suggestion}`),
           ],
     ...(id.suggestion === undefined ? {} : { default: id.suggestion }),
@@ -687,10 +696,11 @@ async function chooseActions(
 
 async function chooseEvents(
   ui: Ui<keyof Flags>,
-  found: Found,
+  found: Found<unknown>,
   offered: readonly Offer[],
   file: JsonObject | undefined,
   flagGiven: boolean,
+  copy: LanguageCopy,
 ): Promise<Answer> {
   const all = {
     names: chosenOf(offered),
@@ -714,7 +724,9 @@ async function chooseEvents(
   if (offered.length === 0) {
     if (file !== undefined) return all;
     ui.blank();
-    ui.section([t.subject("Events"), t.detail(NO_EVENTS)], [], { indent: 2 });
+    ui.section([t.subject("Events"), t.detail(copy.noEvents)], [], {
+      indent: 2,
+    });
     return { ...all, shown: true };
   }
   // A choose when an item defaults to unchosen: a later run's new event, or
@@ -729,7 +741,7 @@ async function chooseEvents(
     4;
   ui.blank();
   ui.section(
-    [t.subject("Events"), t.detail(EVENTS_TITLE)],
+    [t.subject("Events"), t.detail(copy.eventsTitle)],
     offered.map((o) => ({
       symbol: "added" as const,
       cells: [o.name, originDetail(o.origin)],
@@ -786,19 +798,17 @@ function stillOpen(document: JsonObject, gap: Gap): boolean {
  * W-SDK-UNRESOLVED says why.
  */
 function nothingFoundReason(
-  project: Project,
-  found: Found,
+  scan: Scan,
   file: JsonObject | undefined,
 ): NothingFoundReason | undefined {
+  const { found } = scan;
   const inFile = file === undefined ? undefined : countsOf(file);
   if (
     found.actions.length + found.events.length > 0 ||
     (inFile !== undefined && inFile.actions + inFile.events > 0)
   )
     return undefined;
-  // A framework's id is its npm package's name.
-  if (project.frameworks.some((f) => !resolves(project.root, f.id)))
-    return "not-installed";
+  if (scan.notInstalled) return "not-installed";
   return found.unread.length > 0 ? undefined : "no-matches";
 }
 
@@ -850,7 +860,7 @@ function asObject(value: unknown): JsonObject {
     : {};
 }
 
-function originsOf(found: Found): Map<string, Origin> {
+function originsOf(found: Found<unknown>): Map<string, Origin> {
   return new Map([
     ...found.actions.map((a) => [`action:${a.name}`, a.origin] as const),
     ...found.events.map((e) => [`event:${e.name}`, e.origin] as const),
@@ -956,9 +966,10 @@ function warnStale(
  */
 function mismatch(
   ui: Ui<keyof Flags>,
-  found: Found,
+  found: Found<unknown>,
   merged: Merged,
   stale: readonly Stale[],
+  sdk: string,
 ): void {
   const declared = [...found.actions, ...found.events]
     .filter((c) => c.origin.kind === "sdk")
@@ -974,50 +985,19 @@ function mismatch(
         !declared.includes(name) && !stale.some((entry) => entry.name === name),
     ),
     declared.filter((name) => !named.includes(name)),
+    sdk,
   );
   if (warnings.length > 0) ui.blank();
   for (const warning of warnings) ui.warn(warning);
 }
 
-/**
- * What lets init read the SDK calls it couldn't (spec cli-init §1.1): the
- * SDK installed, then init again. Nothing to install when this run added
- * it. Empty when there are no such calls.
- */
-function rerunSteps(
-  unread: number,
-  project: Project,
-  sdk: InitResult["sdk"],
-  dryRun: boolean,
-): NextStep[] {
-  if (unread === 0) return [];
-  const install: NextStep[] = project.dependencies.has(SDK)
-    ? [
-        {
-          label: "Install packages",
-          command: t.command(installAllCommand(project.packageManager)),
-        },
-      ]
-    : sdk === "added" && !dryRun
-      ? []
-      : [
-          {
-            label: "Add the SDK",
-            command: t.command(addCommand(project.packageManager).line),
-          },
-        ];
-  return [...install, { label: "Run init again", command: t.koopla("init") }];
-}
-
 /** Next steps whose koopla commands exist (spec cli-init §1). */
-async function nextSteps(addByHand: string | undefined): Promise<NextStep[]> {
+async function nextSteps(first: NextStep | undefined): Promise<NextStep[]> {
   const { commands } = await import("../index.js");
   const registered = (name: string): boolean =>
     commands.some((c) => c.path.join(" ") === name);
   return [
-    ...(addByHand === undefined
-      ? []
-      : [{ label: "Add the SDK", command: t.command(addByHand) }]),
+    ...(first === undefined ? [] : [first]),
     {
       label: "Run a hub",
       command: t.command("docker run -p 127.0.0.1:7400:7400 koopla/hub"),

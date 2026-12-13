@@ -1,4 +1,4 @@
-// stdin bytes to keys (ADR-0033 §6). A terminal in raw mode sends a key as
+// stdin bytes to keys (ADR-0036 §6). A terminal in raw mode sends a key as
 // one byte, a UTF-8 character or an escape sequence, and a read can end in
 // the middle of any of them. Time is passed in, so tests use a fake clock.
 

@@ -1,4 +1,4 @@
-// 50 events a second for a minute (ADR-0033 §13): the stream sends about
+// 50 events a second for a minute (ADR-0036 §13): the stream sends about
 // four activity messages a second of 12 or 13 rows each, and the clock
 // ticks. The list stops at 5,000 rows and the model keeps up.
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ const SECONDS = 60;
 const PER_SECOND = 50;
 const MESSAGES_PER_SECOND = 4;
 
-describe("50 events a second (ADR-0033 §13)", () => {
+describe("50 events a second (ADR-0036 §13)", () => {
   it("stays at 5,000 rows and handles a minute well within it", () => {
     const start = T0 + 5000;
     // Built first, so only the model is timed.

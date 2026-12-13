@@ -12,8 +12,8 @@
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:51{/}  stock.level.low{d} → {/}shop.set_stock_flag      {g}✓ 17 ms{/}          {d}│{/} {g}┃{/}                                           {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:50{/}  shop.refund.crea…{d} → {/}invoicer.void_invoice  {g}✓ 29 ms{/}          {d}│{/} {g}┃{/} {d}CONTRACT{/}                                  {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:48{/}  invoicer.invoice.created{d} → {/}budget.add_row  {r}✕ schema{/}         {d}│{/} {g}┃{/}   {r}✕{/} {r}v3.1.0 breaks 2 rules{/}                 {g}┃{/}
- {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:46{/}  shop.order.paid{d} → {/}stock.reserve_item       {g}✓ 22 ms{/}          {d}│{/} {g}┃{/}     add_row.output.amount  {d}number {/}→       {g}┃{/}
- {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:45{/}  mailer.reply.receiv…{d} → {/}notes.create_entry  {g}✓ 112 ms{/}         {d}│{/} {g}┃{/}       {d}string{/}                              {g}┃{/}
+ {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:46{/}  shop.order.paid{d} → {/}stock.reserve_item       {g}✓ 22 ms{/}          {d}│{/} {g}┃{/}     add_row.output.amount                 {g}┃{/}
+ {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:45{/}  mailer.reply.receiv…{d} → {/}notes.create_entry  {g}✓ 112 ms{/}         {d}│{/} {g}┃{/}       {d}number {/}→{d} string{/}                     {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:43{/}  stock.level.low{d} → {/}calendar.create_event    {g}✓ 51 ms{/}          {d}│{/} {g}┃{/}     add_row.output.currency  {d}removed{/}      {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:41{/}  shop.order.paid{d} → {/}invoicer.create_invoice  {g}✓ 38 ms{/}          {d}│{/} {g}┃{/}     add_row.input.category  {d}now required{/}  {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:39{/}  shop.order.paid{d} → {/}invoicer.create_invoice  {g}✓ 41 ms{/}          {d}│{/} {g}┃{/}     add_row.input.note  {d}string {/}→{d} array{/}    {g}┃{/}
@@ -39,6 +39,6 @@
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:32{/}  invoicer.invoice.created{d} → {/}budget.add_row  {r}✕ schema{/}         {d}│{/} {g}┃{/}                                           {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:32{/}  invoicer.invoice.p…{d} → {/}mailer.send_receipt  {g}✓ 29 ms{/}          {d}│{/} {g}┃{/}                                           {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:31{/}  shop.order.paid{d} → {/}invoicer.create_invoice  {g}✓ 20 ms{/}          {d}│{/} {g}┃{/}                                           {g}┃{/}
- {d}│{/} {d}↑↓ select · enter open{/}             {d}│{/} {d}│{/} {d}↑↓ select · enter open{/}                                     {d}↓ 259 more{/} {d}│{/} {g}┃{/}                                           {g}┃{/}
+ {d}│{/} {d}↑↓ select · enter open{/}             {d}│{/} {d}│{/} {d}/ filter · p pause · enter open{/}                            {d}↓ 259 more{/} {d}│{/} {g}┃{/}                                           {g}┃{/}
  {d}╰────────────────────────────────────╯{/} {d}╰───────────────────────────────────────────────────────────────────────╯{/} {g}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛{/}
  {v} 1 {/} apps  {v} 2 {/} events  {v} 3 {/} rules  {v} / {/} filter  {v} p {/} pause  {v} r {/} replay failed  {v} o {/} open in browser  {v} ? {/} help  {v} q {/} quit

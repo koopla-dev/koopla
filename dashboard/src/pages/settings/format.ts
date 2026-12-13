@@ -1,5 +1,6 @@
 // Text for the token table (BORG-438 spec §3). Every time is the browser's
 // local time.
+import { hoursMinutes } from "../../ui/time.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -25,6 +26,17 @@ export function shortDate(iso: string, now: number): string {
   return date.getFullYear() === new Date(now).getFullYear()
     ? monthDay.format(date)
     : monthDayYear.format(date);
+}
+
+/**
+ * "14:02" when it is today, 24-hour as Events shows times, else the date as
+ * shortDate writes it (credential spec §8.1).
+ */
+export function timeOrDate(iso: string, now: number): string {
+  const date = new Date(iso);
+  return date.toDateString() === new Date(now).toDateString()
+    ? hoursMinutes(date.getTime())
+    : shortDate(iso, now);
 }
 
 /** "December 6, 2026 at 3:21 PM": a time element's title. */

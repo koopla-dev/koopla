@@ -10,7 +10,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Sign-in links (ADR-0033 §9, migrations/0018_sign_in_links.sql).
+// Sign-in links (ADR-0036 §9, migrations/0019_sign_in_links.sql).
 
 func (r readTx) SignInLinkByHash(ctx context.Context, hash string) (domain.SignInLink, error) {
 	var (

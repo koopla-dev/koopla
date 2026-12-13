@@ -1,4 +1,4 @@
-// The dev hub's API for koopla dev's tests (ADR-0033 §4, §5), on top of a
+// The dev hub's API for koopla dev's tests (ADR-0036 §4, §5), on top of a
 // DevMachine: while the machine serves the port, http://localhost:<port>
 // answers pairing, the rules (a rulesHub), the reads the view makes, the
 // event stats and GET /api/v1/stream, an SSE body that stays open until the

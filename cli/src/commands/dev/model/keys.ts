@@ -404,7 +404,7 @@ export function scopeOf(state: State): ReplayScope | null {
   }
 }
 
-/** r: one replay at a time, with the current rules (ADR-0033 §10). */
+/** r: one replay at a time, with the current rules (ADR-0036 §10). */
 function replay(state: State): Step {
   if (state.replay !== null) return toast(state, REPLAY.running);
   const scope = scopeOf(state);
@@ -426,7 +426,7 @@ function replay(state: State): Step {
   };
 }
 
-/** The dashboard's page for what's selected (ADR-0033 §9). */
+/** The dashboard's page for what's selected (ADR-0036 §9). */
 export function pathOf(scope: ReplayScope | null): string {
   if (scope === null) return "/";
   switch (scope.kind) {

@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "app": "jobs",
+  "version": "0.1.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "fastapi",
+      "name": "FastAPI",
+      "version": "0.115.6"
+    }
+  ],
+  "package_manager": "uv",
+  "files": {
+    "koopla.json": "created",
+    "AGENTS.md": "created"
+  },
+  "changes": [
+    {
+      "kind": "action",
+      "name": "get_job",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Job",
+      "change": "added"
+    },
+    {
+      "kind": "file",
+      "name": "AGENTS.md",
+      "change": "added"
+    },
+    {
+      "kind": "dependency",
+      "name": "koopla",
+      "change": "added"
+    }
+  ],
+  "counts": {
+    "actions": 1,
+    "events": 0,
+    "schemas": 1
+  },
+  "sdk": "added",
+  "python": {
+    "version": "3.14.3",
+    "environment": ".venv",
+    "target": "app.main:app"
+  },
+  "warnings": [
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/schemas/Job/properties/run",
+      "message": "Job.run is a Callable. It accepts any value for now. Type it in code or set it in koopla.json.",
+      "reason": "unsupported",
+      "file": "app/main.py",
+      "line": 13
+    }
+  ],
+  "next": [
+    "docker run -p 127.0.0.1:7400:7400 koopla/hub",
+    "koopla pair",
+    "koopla dev"
+  ]
+}
+
+[exit 0]

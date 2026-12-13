@@ -1,0 +1,15 @@
+200 OK
+Content-Type: application/json
+
+{
+  "id": "cs_aae89fc0f03e2959",
+  "app": "mailer",
+  "token": null,
+  "issuer": "https://auth.example",
+  "authorizationUrl": "https://auth.example/authorize?response_type=code&client_id=client-1&redirect_uri=http%3A%2F%2F127.0.0.1%3A7400%2Fapi%2Fv1%2Foauth%2Fcallback&scope=mail.send&state=bMFqvXDu-5DcC6DRT7CIYwhzssatlD90QjVnNZhMNaM&code_challenge=AERdAcPS-eujTebpE6e2rW9o07yaAXgkgQ32UJoc4Pw&code_challenge_method=S256&resource=https%3A%2F%2Fmailer.example%2Fmcp",
+  "redirectUri": "http://127.0.0.1:7400/api/v1/oauth/callback",
+  "expiresAt": "2026-12-06T15:30:15.091Z",
+  "state": "failed",
+  "reason": "denied",
+  "error": null
+}

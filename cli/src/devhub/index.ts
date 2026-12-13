@@ -1,4 +1,4 @@
-// devhub/: koopla dev's hub (ADR-0033 §2, §3): starting one as a child with
+// devhub/: koopla dev's hub (ADR-0036 §2, §3): starting one as a child with
 // a throwaway home, finding and joining the one another koopla dev owns,
 // clearing a stale pointer, and stopping. No Ui and no prompts:
 // commands/dev words what it returns and raises. This file is its public

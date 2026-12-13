@@ -188,6 +188,26 @@ export function bearerWithoutServer(): BadArgumentError {
   );
 }
 
+/** --oauth without --mcp: an app's own pairing needs no sign-in (§9.8.2). */
+export function oauthWithoutServer(): BadArgumentError {
+  return new BadArgumentError(
+    "--oauth",
+    "only goes with --mcp",
+    "pair",
+    "It signs the hub in to an MCP server. An app's own pairing needs no sign-in.",
+  );
+}
+
+/** --oauth with --bearer-stdin: two ways in, and one is enough (§9.8.2). */
+export function oauthWithBearer(): BadArgumentError {
+  return new BadArgumentError(
+    "--oauth",
+    ["and ", t.subject("--bearer-stdin"), " don't go together"],
+    "pair",
+    "Each is a way for the hub to sign in to the server. Pick one.",
+  );
+}
+
 /** What went wrong reading --bearer-stdin: nothing piped, or not a token. */
 export type PipedProblem = "tty" | BearerProblem;
 

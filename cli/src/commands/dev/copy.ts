@@ -297,7 +297,7 @@ export const APPS_FOOTER = "↑↓ select · enter open";
  * Live events' footer: its keys, as each pane's footer names them (§14).
  * The board draws none; the Designer reviews it.
  */
-export const EVENTS_FOOTER = "↑↓ select · enter open";
+export const EVENTS_FOOTER = "/ filter · p pause · enter open";
 
 /** The right pane's title for an app: "Budget details" (§4). */
 export const detailsTitle = (app: string): string => `${app} details`;

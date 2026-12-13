@@ -1,4 +1,4 @@
-// The view's counts (ADR-0033 §5) on a fake clock: one-second buckets over
+// The view's counts (ADR-0036 §5) on a fake clock: one-second buckets over
 // 300 s, /m, the sparklines, ev/s and LAST 5 MIN's p95 (nearest rank).
 import { describe, expect, it } from "vitest";
 import type { DeliveryTransition } from "../../../src/commands/dev/model/index.js";

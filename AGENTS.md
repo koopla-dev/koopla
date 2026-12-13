@@ -17,21 +17,22 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 ### Packages
 
-| Folder                              | Job                                                                                                                                                                | Depends on                               |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| [`spec/`](spec/AGENTS.md)           | The contract: schemas, the specification, shared fixtures, the checker, call signatures, rule maps, the compatibility checker, MCP tool translation and the runner | nothing                                  |
-| [`design/`](design/AGENTS.md)       | Every canvas artboard (PNG and source) and `tokens.json`                                                                                                           | nothing                                  |
-| [`hub/`](hub/AGENTS.md)             | `koopla-hub`, one Go binary: registry, routing, rules and contract checks; serves the dashboard                                                                    | `spec`                                   |
-| [`sdk-js/`](sdk-js/AGENTS.md)       | `@koopla/sdk`: what a JS or TS app uses to join a hub                                                                                                              | `spec`                                   |
-| [`cli/`](cli/AGENTS.md)             | `koopla`, the CLI, with `koopla dev`: a throwaway hub and its apps, events and rules live in the terminal                                                          | `spec`                                   |
-| [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                                                                                      | `design` (tokens, BORG-403)              |
-| [`examples/`](examples/AGENTS.md)   | The example apps that talk through Koopla, the MCP mailer, and the quickstart                                                                                      | `sdk-js`, `cli` (dev)                    |
-| [`site/`](site/AGENTS.md)           | `@koopla/site`: koopla.dev, one static Astro build: the landing page, the docs, the spec page and the changelog                                                    | `design`, `spec`, `cli` (its reference)  |
-| [`release/`](release/AGENTS.md)     | `@koopla/release`: builds, smoke-tests and publishes the release artefacts, and drafts the release notes                                                           | nothing; the rest as files and processes |
-| [`e2e/`](e2e/AGENTS.md)             | `@koopla/e2e`: the quickstart, MCP apps and `koopla dev` end to end, on the hub, the CLI and the examples (the MCP mailer too) as processes                        | `spec` (types); the rest as processes    |
+| Folder                              | Job                                                                                                                                                                       | Depends on                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| [`spec/`](spec/AGENTS.md)           | The contract: schemas, the specification, shared fixtures, the checker, call signatures, rule maps, the compatibility checker, MCP tool translation and the runner        | nothing                                  |
+| [`design/`](design/AGENTS.md)       | Every canvas artboard (PNG and source) and `tokens.json`                                                                                                                  | nothing                                  |
+| [`hub/`](hub/AGENTS.md)             | `koopla-hub`, one Go binary: registry, routing, rules and contract checks; serves the dashboard                                                                           | `spec`                                   |
+| [`sdk-js/`](sdk-js/AGENTS.md)       | `@koopla/sdk`: what a JS or TS app uses to join a hub                                                                                                                     | `spec`                                   |
+| [`sdk-py/`](sdk-py/AGENTS.md)       | `koopla` on PyPI: what a Python app (FastAPI, Flask or any other) uses to join a hub                                                                                      | `spec` (`koopla-spec`)                   |
+| [`cli/`](cli/AGENTS.md)             | `koopla`, the CLI; `koopla init` reads Python apps with its scanner in `cli/python/`; `koopla dev` shows a throwaway hub, its apps, events and rules live in the terminal | `spec`                                   |
+| [`dashboard/`](dashboard/AGENTS.md) | `@koopla/dashboard`: the hub's web UI, embedded in the binary                                                                                                             | `design` (tokens, BORG-403)              |
+| [`examples/`](examples/AGENTS.md)   | The example apps that talk through Koopla, the FastAPI invoicer, the MCP mailer, and the quickstart                                                                       | `sdk-js`, `sdk-py`, `cli` (dev)          |
+| [`site/`](site/AGENTS.md)           | `@koopla/site`: koopla.dev, one static Astro build: the landing page, the docs, the spec page and the changelog                                                           | `design`, `spec`, `cli` (its reference)  |
+| [`release/`](release/AGENTS.md)     | `@koopla/release`: builds, smoke-tests and publishes the release artefacts, and drafts the release notes                                                                  | nothing; the rest as files and processes |
+| [`e2e/`](e2e/AGENTS.md)             | `@koopla/e2e`: the quickstart, MCP apps and `koopla dev` end to end, on the hub, the CLI and the examples (the MCP mailer too) as processes                               | `spec` (types); the rest as processes    |
 
 - **Dependencies point inward**, towards `spec` and `design`. Imports also follow the licences in [LICENSING.md](LICENSING.md): AGPL code (`hub`, `dashboard`) may use anything, and nothing imports AGPL code.
-- **Contracts come from `spec/` only.** Go reads it through the `spec` package and TypeScript through `@koopla/spec`, never through a relative path or a copy. Documents are checked with the spec's checker (`spec/validate`, `@koopla/spec/validate`), and each package wraps its problems in its own typed errors ([ADR-0004 §4](docs/adr/0004-conformance-fixtures-checker-and-runner.md#4-one-checker-per-language-in-spec)).
+- **Contracts come from `spec/` only.** Go reads it through the `spec` package, TypeScript through `@koopla/spec` and Python through `koopla-spec` (`spec/python/`), never through a relative path or a copy. Documents are checked with the spec's checker (`spec/validate`, `@koopla/spec/validate`, `koopla_spec.validate`), and each package wraps its problems in its own typed errors ([ADR-0004 §4](docs/adr/0004-conformance-fixtures-checker-and-runner.md#4-one-checker-per-language-in-spec)).
 - **The hub is layered:** `cmd/koopla-hub` wires adapters, adapters (store, transport, dashboard) implement the ports that `core` declares, and `domain` is pure. depguard enforces the import rules in [ADR-0001 §2](docs/adr/0001-monorepo-layout-and-toolchain.md#2-go-one-module-at-the-root).
 - **The dashboard knows nothing about the hub's code.** The hub embeds its build output ([ADR-0001 §6](docs/adr/0001-monorepo-layout-and-toolchain.md#6-how-the-dashboard-is-embedded)).
 
@@ -39,7 +40,6 @@ An app publishes its manifest when it connects. The hub validates and versions i
 
 These are named here only. Each arrives with its ADR or issue:
 
-- a Python SDK (P4)
 - `adapters/`, MIT (Later)
 
 The root `README.md` is not a package. It implements `design/artboards/site/github-readme.png` (`design/source/Repo.dc.html`) to [`design/specs/readme.md`](design/specs/readme.md). Its images in `.github/readme/` are generated: `design/` draws them from the tokens and the demo's transcript, which `e2e/readme/capture.ts` records from a real run (`make readme-demo`). `design`'s tests fail when they or the README's captured blocks are stale.
@@ -66,7 +66,7 @@ Run from the repo root. [CONTRIBUTING.md](CONTRIBUTING.md) lists the tool versio
 ```sh
 make install      # after cloning and whenever pnpm-lock.yaml changes
 make              # build, test and conformance
-make e2e          # the quickstart, MCP apps and koopla dev end to end: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0033)
+make e2e          # the quickstart, MCP apps and koopla dev end to end: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0036)
 make check        # everything CI enforces: run it before you push
 make fmt          # rewrite Go, TS, JSON and Markdown in their canonical format
 ```

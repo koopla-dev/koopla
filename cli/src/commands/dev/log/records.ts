@@ -1,4 +1,4 @@
-// Transitions as JSON Lines records (ADR-0033 §11, spec cli-dev §13.3):
+// Transitions as JSON Lines records (ADR-0036 §11, spec cli-dev §13.3):
 // the same facts as the log's lines, with the hub's enumerations.
 import type { JsonObject } from "../../../kit/index.js";
 import { runAttempts } from "../copy.js";

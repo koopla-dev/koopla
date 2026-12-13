@@ -4,7 +4,6 @@ import type {
   Exec,
   Fetch,
   Kill,
-  OpenUrl,
   Platform,
   Sleep,
   Spawn,
@@ -28,6 +27,11 @@ export interface Host {
   readonly exec: Exec;
   /** Sends an HTTP request: globalThis.fetch (ADR-0016 §1). */
   readonly fetch: Fetch;
+  /**
+   * Opens an address in the system's browser (kit/browser.ts), with no
+   * shell: whether the opener started. Never throws.
+   */
+  readonly openBrowser: (url: string) => Promise<boolean>;
   /** A fresh random token, such as the github format's stop-commands token. */
   readonly randomToken: () => string;
   /** process.platform (ADR-0032 §6). */
@@ -40,14 +44,12 @@ export interface Host {
   readonly spawnDetached: SpawnDetached;
   /** process.kill, false when there is no such process. */
   readonly kill: Kill;
-  /** Starts a child koopla waits for: the dev hub, an editor (ADR-0033 §2). */
+  /** Starts a child koopla waits for: the dev hub, an editor (ADR-0036 §2). */
   readonly spawn: Spawn;
   /** process.pid. */
   readonly pid: number;
-  /** The terminal, for a command that draws its own screen (ADR-0033 §6). */
+  /** The terminal, for a command that draws its own screen (ADR-0036 §6). */
   readonly terminal: Terminal;
-  /** fs.watch on a folder (ADR-0033 §7). */
+  /** fs.watch on a folder (ADR-0036 §7). */
   readonly watch: Watch;
-  /** The OS's opener: open, xdg-open, or rundll32 on Windows (ADR-0033 §9). */
-  readonly openUrl: OpenUrl;
 }

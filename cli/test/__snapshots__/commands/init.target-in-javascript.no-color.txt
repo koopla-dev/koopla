@@ -1,0 +1,9 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+--- stderr
+error --target names a Python app object, and this app is JavaScript
+      why: init reads a JavaScript app's code without running it, so there is nothing to choose.
+      try: see its arguments and flags: npx koopla init --help
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

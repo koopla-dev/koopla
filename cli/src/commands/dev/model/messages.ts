@@ -1,4 +1,4 @@
-// What the model takes in and what it asks for (ADR-0033 §5). Messages come
+// What the model takes in and what it asks for (ADR-0036 §5). Messages come
 // from the stream, the reads, the rules watcher, keys and the clock; every
 // one carries the time it happened. Effects are data: session.ts runs them
 // and answers with messages.
@@ -107,7 +107,7 @@ export type Effect =
       readonly id: string;
       readonly delayMs: number;
     }
-  /** The rule as its file reads now, previewed (ADR-0033 §7). */
+  /** The rule as its file reads now, previewed (ADR-0036 §7). */
   | {
       readonly type: "preview";
       readonly rule: string;

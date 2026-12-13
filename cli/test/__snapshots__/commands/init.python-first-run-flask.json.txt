@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "app": "shop",
+  "version": "2.1.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "flask",
+      "name": "Flask",
+      "version": "3.1.3"
+    }
+  ],
+  "package_manager": "pip",
+  "files": {
+    "koopla.json": "created",
+    "AGENTS.md": "created"
+  },
+  "changes": [
+    {
+      "kind": "action",
+      "name": "get_order",
+      "change": "added"
+    },
+    {
+      "kind": "action",
+      "name": "refund_order",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Order",
+      "change": "added"
+    },
+    {
+      "kind": "schema",
+      "name": "Refund",
+      "change": "added"
+    },
+    {
+      "kind": "file",
+      "name": "AGENTS.md",
+      "change": "added"
+    }
+  ],
+  "counts": {
+    "actions": 2,
+    "events": 0,
+    "schemas": 2
+  },
+  "sdk": "not_added",
+  "python": {
+    "version": "3.14.3",
+    "environment": ".venv",
+    "target": "shop:create_app()"
+  },
+  "warnings": [
+    {
+      "code": "W-SCHEMA-ANY",
+      "at": "/actions/refund_order/input",
+      "message": "refund_order.input has no type. It accepts any value for now. Type it in code or set it in koopla.json.",
+      "reason": "missing",
+      "file": "shop/__init__.py",
+      "line": 25
+    }
+  ],
+  "next": [
+    "docker run -p 127.0.0.1:7400:7400 koopla/hub",
+    "koopla pair",
+    "koopla dev"
+  ]
+}
+
+[exit 0]

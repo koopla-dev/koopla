@@ -2,7 +2,7 @@
 // reading the manifest, checking the files before anything is sent, the
 // exchange, and writing .gitignore then .env.local. pair runs them under its
 // own lines and questions, and koopla dev with the code it makes itself
-// (ADR-0033 §4). None of them prints.
+// (ADR-0036 §4). None of them prints.
 import { join } from "node:path";
 import { ENV_FILE, ENV_FILE_MODE } from "../../env-file.js";
 import {

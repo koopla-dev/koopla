@@ -1,4 +1,4 @@
-// koopla dev as a command (ADR-0033 §3, §4, spec cli-dev §2, §11): the
+// koopla dev as a command (ADR-0036 §3, §4, spec cli-dev §2, §11): the
 // start lines, every way out and what it leaves behind, on a scripted
 // machine (DevMachine) and the dev hub's scripted API. The full screen's
 // frames are the session test's; these snapshots are stdout and stderr.

@@ -1,7 +1,7 @@
 // The words of a rule check failure (spec cli-rules §6, §7): where a hub
 // problem points in the rules sent, read from its rule, and what a file
 // the parser can't read says. rules apply words them as E-RULES-INVALID and
-// E-RULE-SYNTAX, and koopla dev as a file that didn't load (ADR-0033 §7).
+// E-RULE-SYNTAX, and koopla dev as a file that didn't load (ADR-0036 §7).
 import type { Unreadable } from "../../rules/index.js";
 
 const RULE_AT = /^\/rules\/(\d+)\/rule(\/.*)?$/u;

@@ -1,4 +1,4 @@
-// The log of koopla dev against spec cli-dev §13, exactly (ADR-0033 §13):
+// The log of koopla dev against spec cli-dev §13, exactly (ADR-0036 §13):
 // the session's messages go through the model, and its transitions through
 // the log's lines and records. Nothing here writes a LogLine by hand.
 import { readFileSync } from "node:fs";
@@ -406,7 +406,7 @@ describe("the log, pretty (spec cli-dev §13.2)", () => {
   });
 });
 
-describe("JSON Lines (spec cli-dev §13.3, ADR-0033 §11)", () => {
+describe("JSON Lines (spec cli-dev §13.3, ADR-0036 §11)", () => {
   const records = (): DevRecord[] =>
     session().flatMap((tr) => recordsOf(tr, readsOf(tr)));
 

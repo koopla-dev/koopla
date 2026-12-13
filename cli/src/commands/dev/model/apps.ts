@@ -1,5 +1,5 @@
 // The apps on the hub, as the view keeps them (spec cli-dev §5): in a fixed
-// order, the app this session paired waiting until it connects (ADR-0033
+// order, the app this session paired waiting until it connects (ADR-0036
 // §4), and the changes between two reads: connected, offline, back and a
 // new version.
 import type { App, AppCheck, ManifestDetail } from "@koopla/spec/types";
@@ -40,7 +40,7 @@ export function initialApps(
   };
 }
 
-/** Whether the paired app hasn't connected since it was paired (ADR-0033 §4). */
+/** Whether the paired app hasn't connected since it was paired (ADR-0036 §4). */
 export function isWaiting(apps: AppsState, id: string): boolean {
   return apps.paired?.app === id && !apps.connected;
 }

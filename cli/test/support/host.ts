@@ -1,11 +1,12 @@
 // A fake Host (ADR-0006 §7): captured streams, TTY flags and width per
 // stream, env, scripted answers on stdin, a clock and an abortable
 // signal, scripted children, and a terminal, watchers and a browser
-// opener a test drives (ADR-0033 §6, §7, §9).
+// opener a test drives (ADR-0036 §6, §7, §9).
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
 import type {
   Child,
+  ExecOptions,
   ExecResult,
   Fetch,
   Sleep,
@@ -33,13 +34,19 @@ export interface FakeOptions {
   /** The working directory: a fixture app's copy. */
   readonly cwd?: string;
   /** What each program run exits with: exit 0 and no output by default. */
-  readonly exec?: (command: string, args: readonly string[]) => ExecResult;
+  readonly exec?: (
+    command: string,
+    args: readonly string[],
+    options: ExecOptions,
+  ) => ExecResult;
   /** Answers HTTP requests: test/support/hub.ts scripts a hub. */
   readonly fetch?: Fetch;
   /** The clock, in milliseconds: 0 for ever by default. */
   readonly now?: () => number;
   /** Waits on the clock: at once by default. A test moves its clock here. */
   readonly sleep?: Sleep;
+  /** Whether the browser opener starts: it does by default. */
+  readonly opens?: boolean;
   /** The OS: linux by default. */
   readonly platform?: string;
   /** The home directory: /home/ada by default. */
@@ -64,8 +71,6 @@ export interface FakeOptions {
   readonly pid?: number;
   /** The terminal's rows: 24 by default. Its columns are columns'. */
   readonly rows?: number;
-  /** Whether the opener ran: true by default. */
-  readonly openUrl?: (url: string) => boolean;
 }
 
 /**
@@ -230,11 +235,14 @@ export interface ExecCall {
   readonly command: string;
   readonly args: readonly string[];
   readonly cwd: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 export interface FakeHost extends Host {
   readonly writes: Write[];
   readonly execs: ExecCall[];
+  /** The addresses handed to the browser opener, in order. */
+  readonly opened: string[];
   readonly spawns: SpawnCall[];
   /** Every signal sent, not the alive tests. */
   readonly kills: KillCall[];
@@ -243,8 +251,6 @@ export interface FakeHost extends Host {
   readonly terminal: FakeTerminal;
   /** Every folder watched, closed ones included. */
   readonly watchers: FakeWatcher[];
-  /** Every URL opened. */
-  readonly opened: string[];
   text(stream: "stdout" | "stderr"): string;
   abort(reason: "SIGINT" | "SIGTERM"): void;
 }
@@ -279,13 +285,13 @@ class FakeStdin extends PassThrough {
 export function fakeHost(options: FakeOptions = {}): FakeHost {
   const writes: Write[] = [];
   const execs: ExecCall[] = [];
+  const opened: string[] = [];
   const spawns: SpawnCall[] = [];
   const kills: KillCall[] = [];
   const children: ChildCall[] = [];
   const platform = options.platform ?? "linux";
   const controller = new AbortController();
   const watchers: FakeWatcher[] = [];
-  const opened: string[] = [];
   const watch: Watch = (dir, { recursive }, onChange) => {
     const watcher: FakeWatcher = {
       dir,
@@ -313,6 +319,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
   return {
     writes,
     execs,
+    opened,
     spawns,
     kills,
     children,
@@ -321,10 +328,18 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     stdin: new FakeStdin(stdinTTY, options.answers ?? [], options.piped),
     env: options.env ?? {},
     cwd: options.cwd ?? "/work/shop",
-    exec: (command, args, { cwd }) => {
-      execs.push({ command, args, cwd });
+    exec: (command, args, execOptions) => {
+      execs.push({
+        command,
+        args,
+        cwd: execOptions.cwd,
+        ...(execOptions.env === undefined ? {} : { env: execOptions.env }),
+      });
       return Promise.resolve(
-        options.exec?.(command, args) ?? { exitCode: 0, output: "" },
+        options.exec?.(command, args, execOptions) ?? {
+          exitCode: 0,
+          output: "",
+        },
       );
     },
     fetch:
@@ -332,6 +347,10 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
     now: options.now ?? (() => 0),
     sleep: options.sleep ?? (() => Promise.resolve()),
+    openBrowser: (url) => {
+      opened.push(url);
+      return Promise.resolve(options.opens ?? true);
+    },
     randomToken: () => RANDOM_TOKEN,
     platform,
     homedir: options.homedir ?? "/home/ada",
@@ -359,11 +378,6 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     }),
     watch,
     watchers,
-    openUrl: (url) => {
-      opened.push(url);
-      return Promise.resolve(options.openUrl?.(url) ?? true);
-    },
-    opened,
     signal: controller.signal,
     text: (name) =>
       writes

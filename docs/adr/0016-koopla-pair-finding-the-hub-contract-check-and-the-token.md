@@ -207,7 +207,7 @@ A token without its hub would make the app connect to the default hub and get `4
 - **The token line says what it replaced,** naming the old token's prefix, such as `kpl_live_9c1e`, the form Settings › Pairing and tokens lists. The operator can find it there and revoke it. The old value is read only to take that prefix: only an app token (`kpl_live_` and 64 hex characters) has one shown, and no secret is ever printed (ADR-0006 §6).
 - **Shadowing.** Next.js and `node --env-file` both let the environment win over the file. So when the environment already sets `KOOPLA_TOKEN`, or sets `KOOPLA_HUB` to another hub, the app won't use what `pair` wrote. `pair` warns with `W-ENV-SHADOWED`, naming the variable.
 
-> [ADR-0033 §4](0033-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md#4-pairing-and-what-happens-to-envlocal): `koopla dev` writes these lines for its throwaway hub with the same rule, adds one comment line holding what it replaced, and puts the old values back when it quits.
+> [ADR-0036 §4](0036-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md#4-pairing-and-what-happens-to-envlocal): `koopla dev` writes these lines for its throwaway hub with the same rule, adds one comment line holding what it replaced, and puts the old values back when it quits.
 
 ### 6. `.gitignore`
 

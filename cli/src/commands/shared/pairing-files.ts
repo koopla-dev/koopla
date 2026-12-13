@@ -1,5 +1,5 @@
 // Checking and writing the files pairing changes (ADR-0016 §5, §6, §7), for
-// pair and koopla dev (ADR-0033 §4).
+// pair and koopla dev (ADR-0036 §4).
 import { constants } from "node:fs";
 import { access, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";

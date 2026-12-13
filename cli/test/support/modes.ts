@@ -31,15 +31,27 @@ export interface Invocation {
   /** What's piped to stdin, which then isn't a terminal. */
   readonly piped?: string;
   /**
-   * A secret, such as a token typed or piped: no write on stdout or stderr
-   * may contain it, in any mode, escape sequences and redraws included.
+   * Secrets, such as a token typed or piped: no write on stdout or stderr
+   * may contain one, in any mode, escape sequences and redraws included.
    */
-  readonly secret?: string;
+  readonly secret?: string | readonly string[];
+  /**
+   * The one string that may carry a secret, such as a sign-in address with
+   * its state: every copy of it is taken out before the check.
+   */
+  readonly carrier?: string;
+  /**
+   * --json may write one line on stderr: a sign-in's address (OUTPUT.md
+   * §2). The json snapshot then shows stderr too.
+   */
+  readonly jsonStderr?: boolean;
+  /** Whether the browser opener starts: it does by default. */
+  readonly opens?: boolean;
   readonly columns?: number;
-  /** The terminal's rows, for a full-screen command (ADR-0033 §6). */
+  /** The terminal's rows, for a full-screen command (ADR-0036 §6). */
   readonly rows?: number;
   /**
-   * A command that streams JSON Lines (ADR-0033 §11): --json writes one
+   * A command that streams JSON Lines (ADR-0036 §11): --json writes one
    * object per line, and its last record even when a signal stops it.
    */
   readonly jsonLines?: boolean;
@@ -56,7 +68,7 @@ export interface Invocation {
   readonly spawnDetached?: FakeOptions["spawnDetached"];
   /** A fresh kill for each mode, as fetch. */
   readonly kill?: () => NonNullable<FakeOptions["kill"]>;
-  /** A fresh spawn for each mode, as fetch: the children it starts (ADR-0033 §2). */
+  /** A fresh spawn for each mode, as fetch: the children it starts (ADR-0036 §2). */
   readonly spawn?: () => NonNullable<FakeOptions["spawn"]>;
   /** koopla's own pid. */
   readonly pid?: number;
@@ -97,6 +109,7 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
     ...(invocation.fetch === undefined ? {} : { fetch: invocation.fetch() }),
     ...(invocation.now === undefined ? {} : { now: invocation.now }),
     ...(invocation.sleep === undefined ? {} : { sleep: invocation.sleep }),
+    ...(invocation.opens === undefined ? {} : { opens: invocation.opens }),
     ...(invocation.platform === undefined
       ? {}
       : { platform: invocation.platform }),
@@ -124,12 +137,19 @@ export async function capture(
   const running = run(args, VERSION, host, invocation.commands ?? []);
   invocation.during?.(host);
   const exit = await running;
-  if (invocation.secret !== undefined)
-    for (const stream of ["stdout", "stderr"] as const)
+  const secrets =
+    invocation.secret === undefined ? [] : [invocation.secret].flat();
+  for (const stream of ["stdout", "stderr"] as const) {
+    const text =
+      invocation.carrier === undefined
+        ? host.text(stream)
+        : host.text(stream).replaceAll(invocation.carrier, "");
+    for (const secret of secrets)
       expect(
-        host.text(stream),
+        text,
         `${stream} never shows the secret, in ${mode}`,
-      ).not.toContain(invocation.secret);
+      ).not.toContain(secret);
+  }
   return { exit, host };
 }
 
@@ -139,6 +159,7 @@ export function render(
   { exit, host }: Captured,
   columns = 80,
   jsonLines = false,
+  jsonStderr = false,
 ): string {
   const footer = `[exit ${String(exit)}]\n`;
   if (mode === "pretty") {
@@ -150,8 +171,9 @@ export function render(
   }
   if (mode === "json") {
     const stdout = host.text("stdout");
-    expect(host.text("stderr"), "--json leaves stderr silent").toBe("");
+    const stderr = host.text("stderr");
     if (jsonLines) {
+      expect(stderr, "--json leaves stderr silent").toBe("");
       const lines = stdout.split("\n");
       expect(lines.pop(), "every record ends with a newline").toBe("");
       for (const line of lines)
@@ -161,6 +183,11 @@ export function render(
         ).not.toThrow();
       return `${stdout}\n${footer}`;
     }
+    if (jsonStderr)
+      expect(stderr, "--json writes at most one line on stderr").toMatch(
+        /^(?:[^\n]*\n)?$/u,
+      );
+    else expect(stderr, "--json leaves stderr silent").toBe("");
     if (exit === 130 || exit === 143) {
       expect(stdout, "a signal stops the run without writing anything").toBe(
         "",
@@ -171,7 +198,9 @@ export function render(
       () => JSON.parse(stdout) as unknown,
       "--json prints one JSON object",
     ).not.toThrow();
-    return `${stdout}\n${footer}`;
+    return jsonStderr
+      ? `${stdout}\n--- stderr\n${stderr === "" ? "(nothing)\n" : stderr}\n${footer}`
+      : `${stdout}\n${footer}`;
   }
   const stream = (name: "stdout" | "stderr"): string => {
     const text = host.text(name);
@@ -199,6 +228,7 @@ export async function snapshot(
       captured,
       invocation.columns,
       invocation.jsonLines,
+      invocation.jsonStderr,
     );
     await expect(invocation.shown?.(text) ?? text).toMatchFileSnapshot(
       `../__snapshots__/${name}.${mode}.txt`,

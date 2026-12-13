@@ -39,6 +39,6 @@
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:32{/}  invoicer.invoice.created{d} → {/}budget.add_row  {r}✕ schema{/}         {d}│{/} {g}┃{/}     {w}"amount"{/}: 42.5,                       {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:32{/}  invoicer.invoice.p…{d} → {/}mailer.send_receipt  {g}✓ 29 ms{/}          {d}│{/} {g}┃{/}     {w}"currency"{/}: "EUR",                    {g}┃{/}
  {d}│{/}                                    {d}│{/} {d}│{/} {d}14:27:31{/}  shop.order.paid{d} → {/}invoicer.create_invoice  {g}✓ 20 ms{/}          {d}│{/} {g}┃{/}     {w}"note"{/}: "ord_8812"                    {g}┃{/}
- {d}│{/} {d}↑↓ select · enter open{/}             {d}│{/} {d}│{/} {d}↑↓ select · enter open{/}                                     {d}↓ 259 more{/} {d}│{/} {g}┃{/}                                 {d}↓ 18 more{/} {g}┃{/}
+ {d}│{/} {d}↑↓ select · enter open{/}             {d}│{/} {d}│{/} {d}/ filter · p pause · enter open{/}                            {d}↓ 259 more{/} {d}│{/} {g}┃{/}                                 {d}↓ 18 more{/} {g}┃{/}
  {d}╰────────────────────────────────────╯{/} {d}╰───────────────────────────────────────────────────────────────────────╯{/} {g}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛{/}
  {v} 1 {/} apps  {v} 2 {/} events  {v} 3 {/} rules  {v} / {/} filter  {v} p {/} pause  {v} r {/} replay failed  {v} o {/} open in browser  {v} ? {/} help  {v} q {/} quit

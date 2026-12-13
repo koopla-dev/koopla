@@ -122,7 +122,7 @@ export function world(more: Parameters<typeof config>[0] = {}): Run {
 }
 
 /**
- * Event n of a busy minute (ADR-0033 §13), received at ms, with two
+ * Event n of a busy minute (ADR-0036 §13), received at ms, with two
  * deliveries: one delivered, one queued.
  */
 export function busy(n: number, ms: number): EventSummary {

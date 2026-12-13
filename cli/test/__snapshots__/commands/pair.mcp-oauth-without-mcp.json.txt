@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "--oauth only goes with --mcp",
+    "why": "It signs the hub in to an MCP server. An app's own pairing needs no sign-in.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla pair --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "--oauth"
+  },
+  "warnings": [],
+  "next": []
+}
+
+--- stderr
+(nothing)
+
+[exit 2]

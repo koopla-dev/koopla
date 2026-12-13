@@ -1,4 +1,4 @@
-// koopla dev's start and stop (spec cli-dev §2, ADR-0033 §3, §4): the
+// koopla dev's start and stop (spec cli-dev §2, ADR-0036 §3, §4): the
 // checks before any hub starts, owning or joining the dev hub, pairing the
 // app with its .env.local dev block, loading the rules, and on every way
 // out putting .env.local back before the hub stops.
@@ -81,7 +81,7 @@ export function say(ui: Ui, said: Said): void {
   ui.logLine(saidLine(said));
 }
 
-/** What the checks found, before any hub starts (ADR-0033 §4). */
+/** What the checks found, before any hub starts (ADR-0036 §4). */
 export interface Checked {
   /** koopla.json, or null: W-DEV-NO-MANIFEST, nothing is paired. */
   readonly manifest: AppManifest | null;
@@ -170,7 +170,7 @@ export interface Paired {
 }
 
 /**
- * Pairs the app with the operator token (ADR-0033 §4): a code with the
+ * Pairs the app with the operator token (ADR-0036 §4): a code with the
  * default scopes, pair's exchange, then .gitignore and the dev block.
  */
 export async function pairApp(
@@ -250,7 +250,7 @@ export async function loadRules(
 
 /**
  * .env.local as it was: the dev block put back, or the file removed when
- * the block was all there was and koopla dev made it (ADR-0033 §4).
+ * the block was all there was and koopla dev made it (ADR-0036 §4).
  */
 export async function putBack(root: string, paired: Paired): Promise<void> {
   const text = await readOptional(root, ENV_FILE);
@@ -269,7 +269,7 @@ export interface Counts {
 
 /**
  * GET /api/v1/event-stats with the smallest range that covers the
- * session (ADR-0033 §8), before the hub stops. Null when it doesn't answer.
+ * session (ADR-0036 §8), before the hub stops. Null when it doesn't answer.
  */
 export async function countsOf(
   client: HubClient,

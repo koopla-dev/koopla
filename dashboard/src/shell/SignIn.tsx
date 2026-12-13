@@ -50,7 +50,7 @@ function failureText(error: unknown): string {
 
 /**
  * The error line when the hub refused the sign-in link the page was opened
- * with (ADR-0033 §9). Provisional words: the Designer adds this case to the
+ * with (ADR-0036 §9). Provisional words: the Designer adds this case to the
  * copy table of dashboard-sign-in.md §3.
  */
 export const signInLinkRefused =

@@ -17,7 +17,7 @@ import (
 //     *domain.PairingCodeNotFoundError (ADR-0007 §10),
 //     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8),
 //     *domain.RevisionNotFoundError (ADR-0017 §4) or
-//     *domain.SignInLinkNotFoundError (ADR-0033 §9). Any other failure is
+//     *domain.SignInLinkNotFoundError (ADR-0036 §9). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
@@ -62,6 +62,12 @@ type ReadTx interface {
 	// ServerCredentials returns every sealed server credential, in any
 	// order.
 	ServerCredentials(ctx context.Context) ([]domain.SealedCredential, error)
+	// DueGrants returns the oauth credentials whose Grant.RefreshAt is at
+	// or before by, in any order (ADR-0034 §8).
+	DueGrants(ctx context.Context, by time.Time) ([]domain.SealedCredential, error)
+	// NextGrantRefresh returns the earliest Grant.RefreshAt of every oauth
+	// credential, and the zero time when none is scheduled.
+	NextGrantRefresh(ctx context.Context) (time.Time, error)
 
 	// CallRecords returns every attempt of one call, in any order. It
 	// returns none, and no error, for a call it does not have.
@@ -213,7 +219,8 @@ type Tx interface {
 	// exist.
 	PutToken(ctx context.Context, t domain.Token) error
 	// PutServerCredential inserts the token's server credential or
-	// replaces it. The token must exist.
+	// replaces it, with an oauth credential's Grant columns. The token must
+	// exist.
 	PutServerCredential(ctx context.Context, c domain.SealedCredential) error
 	// DeleteServerCredential deletes the token's server credential.
 	// Nothing to delete is not an error.

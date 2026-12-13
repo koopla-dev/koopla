@@ -1,4 +1,4 @@
-// A full screen as a grid of cells (ADR-0033 §6). Each cell holds one
+// A full screen as a grid of cells (ADR-0036 §6). Each cell holds one
 // grapheme, its width in cells and its style. Text goes in through the kit's
 // roles and sanitiser, so nothing written here can move the cursor, and a
 // wide character never straddles a column edge.

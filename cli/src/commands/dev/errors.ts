@@ -1,4 +1,4 @@
-// koopla dev's errors and warnings (ADR-0033 §12, spec cli-dev §2). The
+// koopla dev's errors and warnings (ADR-0036 §12, spec cli-dev §2). The
 // binary's errors and W-VERSION-SKEW are daemon/'s, the manifest's and
 // pairing's are commands/shared/'s: the fix is the same for every command.
 import type { DevHubStartError, StartFailure } from "../../devhub/index.js";
@@ -77,7 +77,7 @@ export class DevHubStoppedError extends CliError {
 
 /**
  * E-DEV-ALREADY-RUNNING: a live koopla dev holds this folder's .env.local
- * (ADR-0033 §3). Provisional words, for the Designer to settle in the spec.
+ * (ADR-0036 §3). Provisional words, for the Designer to settle in the spec.
  */
 export class DevAlreadyRunningError extends CliError {
   readonly code = "E-DEV-ALREADY-RUNNING";

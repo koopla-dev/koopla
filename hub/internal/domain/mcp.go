@@ -135,6 +135,13 @@ type MCPUnreachableError struct {
 	// HTTPStatus is the server's status for MCPHTTPStatus,
 	// MCPNeedsAuthorization and MCPAuthorizationRefused, and 0 otherwise.
 	HTTPStatus int
+	// Challenge is what a 401's WWW-Authenticate Bearer challenge said,
+	// for MCPNeedsAuthorization and MCPAuthorizationRefused (ADR-0034 §4).
+	Challenge AuthChallenge
+	// AuthorizationServer is the issuer of the authorization server the
+	// hub can sign in to, for MCPNeedsAuthorization when a pairing's
+	// discovery found a usable one (ADR-0034 §6); "" otherwise.
+	AuthorizationServer string
 	// Err is the underlying error, when there was one.
 	Err error
 }
@@ -172,3 +179,9 @@ func (e *MCPUnreachableError) Error() string {
 }
 
 func (e *MCPUnreachableError) Unwrap() error { return e.Err }
+
+// Unauthorized reports whether the server refused the list's credential, or
+// asked for one, with HTTP status 401 (ADR-0034 §9).
+func (e *MCPUnreachableError) Unauthorized() bool {
+	return (e.Reason == MCPNeedsAuthorization || e.Reason == MCPAuthorizationRefused) && e.HTTPStatus == httpUnauthorized
+}

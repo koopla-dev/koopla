@@ -50,6 +50,7 @@ export type { Annotation, OutputFormat } from "./annotations.js";
 export { createUi } from "./ui.js";
 export type {
   AsideOptions,
+  BrowseLead,
   NoteOptions,
   ChoosePrompt,
   ConfirmPrompt,
@@ -57,6 +58,7 @@ export type {
   LineOptions,
   SecretPrompt,
   Step,
+  StepOptions,
   Unaskable,
   Ui,
   UiOptions,
@@ -71,7 +73,7 @@ export { clockText, clockTime } from "./log.js";
 export type { ClockTime, LogLine, LogProblem } from "./log.js";
 export { hiddenCounts, markText, sparkline, spinnerFrame } from "./symbols.js";
 export type { MarkName } from "./symbols.js";
-// The full screen (ADR-0033 §6): knows nothing about Koopla.
+// The full screen (ADR-0036 §6): knows nothing about Koopla.
 export { Grid, measure, PLAIN } from "./screen/grid.js";
 export type {
   Cell,
@@ -92,3 +94,5 @@ export { KeyDecoder, ESCAPE_WAIT_MS } from "./screen/keys.js";
 export type { Key, KeyName } from "./screen/keys.js";
 export { FrameClock, FRAME_MS } from "./screen/clock.js";
 export { ENTER_SCREEN, LEAVE_SCREEN } from "./screen/terminal.js";
+export { canOpenBrowser, openBrowser, openerFor } from "./browser.js";
+export type { Launch, Opener } from "./browser.js";

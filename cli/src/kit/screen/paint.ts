@@ -1,4 +1,4 @@
-// The escape sequences that turn the last grid into the next (ADR-0033 §6):
+// The escape sequences that turn the last grid into the next (ADR-0036 §6):
 // only the cells that changed, in one synchronized update, which terminals
 // that lack it ignore.
 import { ESC, RESET, sgr, type Color } from "../style.js";

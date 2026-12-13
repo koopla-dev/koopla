@@ -1,4 +1,4 @@
-// The why of a failed dev hub (ADR-0033 §2): the last level=ERROR line of
+// The why of a failed dev hub (ADR-0036 §2): the last level=ERROR line of
 // hub.log, its msg and error, as Go's slog text handler writes them.
 import { describe, expect, it } from "vitest";
 import { lastLoggedError } from "../../src/devhub/index.js";
