@@ -1,5 +1,5 @@
 {
-  "//": "Scans of the fixture apps here, recorded by the real scanner, which init's command tests answer with (ADR-0033 §12). cli/python/tests/test_recordings.py fails when one is stale; KOOPLA_SCAN_RECORD=1 rewrites them. app is relative to this folder.",
+  "//": "Scans of the fixture apps here, recorded by the real scanner, which init's command tests answer with (ADR-0033 \u00a712). cli/python/tests/test_recordings.py fails when one is stale; KOOPLA_SCAN_RECORD=1 rewrites them. app is relative to this folder.",
   "recordings": [
     {
       "name": "fastapi-orders.discover",
@@ -45,6 +45,16 @@
       "name": "fastapi-two.target",
       "app": "fastapi-two",
       "args": ["--framework", "fastapi", "--target", "shop.main:api"]
+    },
+    {
+      "name": "fastapi-two-sdk.discover",
+      "app": "fastapi-two-sdk",
+      "args": ["--discover"]
+    },
+    {
+      "name": "fastapi-two-sdk",
+      "app": "fastapi-two-sdk",
+      "args": ["--framework", "fastapi"]
     },
     {
       "name": "fastapi-unsupported.discover",

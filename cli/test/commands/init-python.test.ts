@@ -233,6 +233,13 @@ describe("koopla init in a Python app: E-PYTHON-APP", () => {
     });
   });
 
+  it("python-app-several-sdk: two Koopla objects", async () => {
+    await state("python-app-several-sdk", {
+      app: () => copyPythonApp("fastapi-two-sdk"),
+      exec: recordedScans("fastapi-two-sdk"),
+    });
+  });
+
   it("python-app-import-failed: the import raises KeyError", async () => {
     await state("python-app-import-failed", {
       app: () => copyPythonApp("fastapi-broken"),
