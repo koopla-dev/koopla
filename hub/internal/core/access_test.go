@@ -630,7 +630,8 @@ type hub struct {
 	access   *core.Access
 	feed     *core.Feed
 	clock    *clock
-	secret   string // the operator token
+	store    *sqlite.Store // for tests that read what a use case stored
+	secret   string        // the operator token
 	operator domain.Principal
 }
 
@@ -652,6 +653,7 @@ func newHub(t *testing.T) *hub {
 		access:   core.NewAccess(store, feed, c.Now, &counterRandom{}, core.Hooks{}, testSealingKey),
 		feed:     feed,
 		clock:    c,
+		store:    store,
 	}
 	var created bool
 	h.secret, created, err = h.access.EnsureOperator(t.Context())

@@ -163,6 +163,7 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 		{def: "ContractCheckRule", doc: `{"rule": "purge", "on": "budget.row.deleted", "call": "ledger.purge", "map": {}}`},
 		{def: "TokenRequest", doc: `{"kind": "ci", "app": "budget"}`},
 		{def: "CreatedToken", doc: `{"secret": "kpl_ci_55f1` + zeros60 + `", "token": ` + okCIToken + `}`},
+		{def: "SignInLink", doc: `{"secret": "kpl_link_55f1` + zeros60 + `", "expiresAt": "2026-12-12T09:00:00.000Z"}`},
 		{def: "Token", doc: okCIToken},
 		{def: "Token", doc: okMCPToken},
 		{def: "Token", doc: strings.Replace(okMCPToken, `"ok"`, `"unreadable"`, 1)},
@@ -511,6 +512,17 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 			name: "a created token with an app token's secret",
 			def:  "CreatedToken",
 			doc:  `{"secret": "kpl_live_55f1` + zeros60 + `", "token": ` + okCIToken + `}`,
+		},
+		{
+			name: "a sign-in link with a session's secret",
+			def:  "SignInLink",
+			doc:  `{"secret": "kpl_sess_55f1` + zeros60 + `", "expiresAt": "2026-12-12T09:00:00.000Z"}`,
+		},
+		{
+			name: "a sign-in link without its expiry",
+			def:  "SignInLink",
+			doc:  `{"secret": "kpl_link_55f1` + zeros60 + `"}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: "missing property 'expiresAt'"}},
 		},
 		{
 			name: "a check without its rules",

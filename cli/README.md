@@ -11,13 +11,14 @@ npx koopla --help
 | `koopla init`           | Describe this app in `koopla.json`               |
 | `koopla pair`           | Connect this app to a hub                        |
 | `koopla pair --mcp`     | Connect an MCP server to a hub, as an app        |
+| `koopla dev`            | Watch apps, events and rules live                |
 | `koopla rules apply`    | Apply rule files to the hub                      |
 | `koopla rules rollback` | Restore the rules from before the last apply     |
 | `koopla rules pull`     | Write dashboard drafts into rule files           |
 | `koopla test`           | Check this app against its live contract         |
 | `koopla audit verify`   | Check that no audit entry was changed or removed |
 
-Every command takes `--json` for one JSON object on stdout, and `--help` for its options. Docs: [koopla.dev/docs/cli](https://koopla.dev/docs/cli).
+Every command takes `--json` for one JSON object on stdout (`koopla dev` streams JSON Lines instead), and `--help` for its options. Docs: [koopla.dev/docs/cli](https://koopla.dev/docs/cli).
 
 ## Contract tests in CI
 

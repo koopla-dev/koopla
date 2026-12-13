@@ -1,0 +1,12 @@
+--- stdout
+warn  No koopla.json here, so no app was paired
+      Describe this app first: npx koopla init
+ok    Started a hub on localhost:7400  throwaway, nothing is kept after you quit
+ok    Loaded 1 rule from rules/  watching for changes
+ok    Stopped the hub on localhost:7400  0 events in 5.1s
+
+Nothing here is kept, npx koopla rules apply sends your rules to a real hub
+--- stderr
+(nothing)
+
+[exit 0]

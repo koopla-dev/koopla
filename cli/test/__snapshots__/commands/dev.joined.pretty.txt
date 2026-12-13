@@ -1,0 +1,9 @@
+
+{g}✓{/} Joined the dev hub on localhost:7400  {d}started in ~/invoicer · it stops when that one quits{/}
+{g}✓{/} Paired shop with localhost:7400  {d}3 actions · 2 events · token in .env.local{/}
+{g}✓{/} Loaded 1 rule from rules/  {d}watching for changes{/}
+{g}✓{/} Left the dev hub on localhost:7400  {d}it keeps running for ~/invoicer{/}
+
+{d}Nothing here is kept · {/}{g}npx koopla rules apply{/}{d} sends your rules to a real hub{/}
+
+[exit 0]

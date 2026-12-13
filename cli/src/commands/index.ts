@@ -5,6 +5,7 @@ import { verify } from "./audit/verify.js";
 import { start } from "./daemon/start.js";
 import { status } from "./daemon/status.js";
 import { stop } from "./daemon/stop.js";
+import { dev } from "./dev/index.js";
 import { init } from "./init/index.js";
 import { pair } from "./pair/index.js";
 import { replay } from "./replay/index.js";
@@ -16,6 +17,7 @@ import { test } from "./test/index.js";
 export const commands: readonly Command[] = [
   init,
   pair,
+  dev,
   apply,
   rollback,
   pull,

@@ -1,0 +1,9 @@
+{w} koopla dev {/}{vw} │ localhost:7400 ● online             14:28:04 {/}
+ ┏━ {w}[1] Apps{/} ━━━━━━━━━━━┓ ╭─ [2] Live events ─────────────╮
+ ┃ ● shop               ┃ │ ✓ 14:28:03 shop.order.paid →… │
+ ┃{v} ○ budget             {/}┃ │ – 14:28:06 stock.level.low    │
+ ┃ ◌ 漢字 app           ┃ │ ❚ paused ▂▄▃█▅                │
+ ┃                      ┃ │                               │
+ ┃ ↓ 12 more            ┃ │                               │
+ ┗━━━━━━━━━━━━━━━━━━━━━━┛ ╰───────────────────────────────╯
+ {v} 1 {/}{w} apps  {/}{v} ? {/} help  {v} q {/} quit

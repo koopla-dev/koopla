@@ -14,9 +14,10 @@ import (
 //     has no other side effects.
 //   - A lookup that finds nothing returns the matching not-found error:
 //     *domain.NotFoundError, *domain.TokenNotFoundError,
-//     *domain.PairingCodeNotFoundError (ADR-0007 §10) or
-//     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8)
-//     or *domain.RevisionNotFoundError (ADR-0017 §4). Any other failure is
+//     *domain.PairingCodeNotFoundError (ADR-0007 §10),
+//     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8),
+//     *domain.RevisionNotFoundError (ADR-0017 §4) or
+//     *domain.SignInLinkNotFoundError (ADR-0036 §9). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
@@ -50,6 +51,8 @@ type ReadTx interface {
 	PairingCode(ctx context.Context, id domain.PairingCodeID) (domain.PairingCode, error)
 	// PairingCodeByHash looks a code up by the hash of its normalised text.
 	PairingCodeByHash(ctx context.Context, hash string) (domain.PairingCode, error)
+	// SignInLinkByHash looks a sign-in link up by the hash of its secret.
+	SignInLinkByHash(ctx context.Context, hash string) (domain.SignInLink, error)
 	// AppTokens returns one app's tokens, revoked ones included, in any
 	// order.
 	AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error)
@@ -229,6 +232,12 @@ type Tx interface {
 	DeletePairingCodes(ctx context.Context, expiredBefore time.Time) error
 	// DeleteSessions deletes the sessions that expired before a time.
 	DeleteSessions(ctx context.Context, expiredBefore time.Time) error
+	// PutSignInLink inserts the sign-in link or replaces the one with its
+	// hash.
+	PutSignInLink(ctx context.Context, l domain.SignInLink) error
+	// DeleteSignInLinks deletes the sign-in links that expired before a
+	// time, used or not.
+	DeleteSignInLinks(ctx context.Context, expiredBefore time.Time) error
 
 	// AddCallRecord stores the record of a new attempt. Its (ID, Attempt)
 	// must be new.

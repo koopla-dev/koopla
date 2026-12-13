@@ -5,7 +5,11 @@ import type {
   Fetch,
   Kill,
   Platform,
+  Sleep,
+  Spawn,
   SpawnDetached,
+  Terminal,
+  Watch,
 } from "./router/index.js";
 
 export interface Host {
@@ -15,8 +19,8 @@ export interface Host {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
   readonly now: () => number;
-  /** Waits ms milliseconds, or less when the signal aborts. */
-  readonly sleep: (ms: number) => Promise<void>;
+  /** Waits ms milliseconds, or less when the signal aborts unless told not to. */
+  readonly sleep: Sleep;
   /** Aborted with "SIGINT" or "SIGTERM" as its reason. */
   readonly signal: AbortSignal;
   /** Runs a program, such as the package manager (ADR-0014 §7). */
@@ -40,4 +44,12 @@ export interface Host {
   readonly spawnDetached: SpawnDetached;
   /** process.kill, false when there is no such process. */
   readonly kill: Kill;
+  /** Starts a child koopla waits for: the dev hub, an editor (ADR-0036 §2). */
+  readonly spawn: Spawn;
+  /** process.pid. */
+  readonly pid: number;
+  /** The terminal, for a command that draws its own screen (ADR-0036 §6). */
+  readonly terminal: Terminal;
+  /** fs.watch on a folder (ADR-0036 §7). */
+  readonly watch: Watch;
 }

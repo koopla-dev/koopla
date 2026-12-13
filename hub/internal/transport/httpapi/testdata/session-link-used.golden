@@ -1,0 +1,11 @@
+401 Unauthorized
+Content-Type: application/problem+json
+WWW-Authenticate: Bearer
+
+{
+  "type": "https://koopla.dev/docs/errors/unauthenticated",
+  "title": "Authentication required",
+  "status": 401,
+  "detail": "Send a token in the Authorization header as Bearer <token>. If the app's token was revoked, run koopla pair again.",
+  "code": "unauthenticated"
+}

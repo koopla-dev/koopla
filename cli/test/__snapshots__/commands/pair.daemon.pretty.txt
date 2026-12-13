@@ -12,6 +12,6 @@
     {d}scopes{/}      actions:serve · contracts:publish · events:publish
     {d}dashboard{/}   {b}http://localhost:7400/apps/notes{/}
 
-{d}The SDK connects when your app starts, so restart it if it's running.{/}
+{d}The SDK connects when your app starts. Run {/}{g}npx koopla dev{/}{d} to watch traffic.{/}
 
 [exit 0]

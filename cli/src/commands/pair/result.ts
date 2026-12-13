@@ -4,7 +4,7 @@ import type { JsonObject } from "../../kit/index.js";
 import type { Result } from "../../router/index.js";
 import { pausedJson } from "./errors.js";
 import type { EnvPlan } from "./env-file.js";
-import type { GitignorePlan } from "./gitignore.js";
+import type { GitignorePlan } from "../shared/pairing-gitignore.js";
 
 /** The --json result. Public API from P3. */
 export type PairResult = Result & {

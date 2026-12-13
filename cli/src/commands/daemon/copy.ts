@@ -122,20 +122,6 @@ export function noAutostart(): Warning {
   };
 }
 
-export function versionSkew(hub: string, cli: string, binary: string): Warning {
-  return {
-    code: "W-VERSION-SKEW",
-    message: [
-      "koopla-hub is ",
-      t.subject(hub),
-      " and koopla is ",
-      t.subject(cli),
-    ],
-    fix: "Install the same version of both: they ship together",
-    details: { hub, cli, binary },
-  };
-}
-
 export function binaryMissing(binary: string): Warning {
   return {
     code: "W-DAEMON-BINARY-MISSING",

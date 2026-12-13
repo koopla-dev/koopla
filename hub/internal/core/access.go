@@ -19,8 +19,9 @@ const lastUsedPrecision = time.Minute
 
 // Access authenticates requests and manages the credentials behind them:
 // the operator token, dashboard sessions, pairing codes and app tokens
-// (ADR-0007), and the server credentials the hub presents under app tokens
-// (ADR-0030).
+// (ADR-0007), the server credentials the hub presents under app tokens
+// (ADR-0030), and the one-time links that sign the dashboard in (ADR-0036
+// §9).
 type Access struct {
 	store    Store
 	feed     *Feed
@@ -86,7 +87,8 @@ type ListedToken struct {
 // Authenticate returns the principal a secret acts for. Every request
 // checks the store, with no cache, so a revoked token fails on its next
 // request (ADR-0007 §7). It fails with domain.ErrUnauthenticated for a
-// secret that is unknown, revoked or expired.
+// secret that is unknown, revoked or expired. A sign-in link is not a token,
+// so it is unknown here: only SignInWithLink takes one (ADR-0036 §9).
 func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Principal, error) {
 	if secret == "" {
 		return domain.Principal{}, domain.ErrUnauthenticated
@@ -293,12 +295,8 @@ func (a *Access) SignIn(ctx context.Context, who domain.Principal) (secret strin
 	}
 	session.ExpiresAt = session.CreatedAt.Add(domain.SessionLifetime)
 	err = a.store.Update(ctx, func(tx Tx) error {
-		credential, err := tx.Token(ctx, who.Token)
-		if err != nil {
+		if err := requireOperatorToken(ctx, tx, who); err != nil {
 			return err
-		}
-		if credential.Kind != domain.TokenOperator {
-			return &domain.ForbiddenError{}
 		}
 		if err := tx.DeleteSessions(ctx, session.CreatedAt); err != nil {
 			return err
@@ -309,6 +307,92 @@ func (a *Access) SignIn(ctx context.Context, who domain.Principal) (secret strin
 		return "", time.Time{}, err
 	}
 	return secret, session.ExpiresAt, nil
+}
+
+// CreateSignInLink creates a one-time link that signs the dashboard in, and
+// returns its secret and expiry: it works once, within
+// domain.SignInLinkLifetime (ADR-0036 §9). Only the operator token creates
+// one, as only it signs in, so a session can't extend itself through a
+// link. It also deletes expired links. It writes no audit entry, as sessions
+// don't.
+func (a *Access) CreateSignInLink(ctx context.Context, who domain.Principal) (secret string, expires time.Time, err error) {
+	if err := who.RequireOperator(); err != nil {
+		return "", time.Time{}, err
+	}
+	var random [domain.SecretBytes]byte
+	if err := a.read(random[:]); err != nil {
+		return "", time.Time{}, err
+	}
+	link, secret := domain.NewSignInLink(random, a.now())
+	err = a.store.Update(ctx, func(tx Tx) error {
+		if err := requireOperatorToken(ctx, tx, who); err != nil {
+			return err
+		}
+		if err := tx.DeleteSignInLinks(ctx, link.CreatedAt); err != nil {
+			return err
+		}
+		return tx.PutSignInLink(ctx, link)
+	})
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return secret, link.ExpiresAt, nil
+}
+
+// SignInWithLink spends a sign-in link and creates a dashboard session for
+// the operator, as SignIn does, and returns the session's secret and expiry.
+// It checks the link, marks it used and creates the session in one Update
+// (ADR-0036 §9). The link is the credential, so it takes no principal. It
+// fails with domain.ErrUnauthenticated for a link that is unknown, used or
+// expired, and for any secret that isn't a link's.
+func (a *Access) SignInWithLink(ctx context.Context, link string) (secret string, expires time.Time, err error) {
+	if !domain.IsSignInLink(link) {
+		return "", time.Time{}, domain.ErrUnauthenticated
+	}
+	session, secret, err := a.newToken(domain.TokenSession)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	now := session.CreatedAt
+	session.ExpiresAt = now.Add(domain.SessionLifetime)
+	hash := domain.HashSecret(link)
+	err = a.store.Update(ctx, func(tx Tx) error {
+		l, err := tx.SignInLinkByHash(ctx, hash)
+		var notFound *domain.SignInLinkNotFoundError
+		switch {
+		case errors.As(err, &notFound):
+			return domain.ErrUnauthenticated
+		case err != nil:
+			return err
+		case !l.Usable(now):
+			return domain.ErrUnauthenticated
+		}
+		l.UsedAt = now
+		if err := tx.PutSignInLink(ctx, l); err != nil {
+			return err
+		}
+		if err := tx.DeleteSessions(ctx, now); err != nil {
+			return err
+		}
+		return tx.PutToken(ctx, session)
+	})
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return secret, session.ExpiresAt, nil
+}
+
+// requireOperatorToken checks that who authenticated with the operator
+// token itself, not a session, inside the transaction that acts on it.
+func requireOperatorToken(ctx context.Context, tx ReadTx, who domain.Principal) error {
+	credential, err := tx.Token(ctx, who.Token)
+	if err != nil {
+		return err
+	}
+	if credential.Kind != domain.TokenOperator {
+		return &domain.ForbiddenError{}
+	}
+	return nil
 }
 
 // SignOut revokes the session the principal authenticated with. For any

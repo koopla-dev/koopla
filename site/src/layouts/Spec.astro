@@ -14,6 +14,8 @@ interface Props {
   menu: string;
   /** Only the newest version is indexed for search (ADR-0028 §7). */
   indexed: boolean;
+  /** Geist Mono 600 is on the first screen (see Base). */
+  monoBold?: boolean | undefined;
 }
 
 const p = Astro.props;
@@ -28,6 +30,7 @@ const section: Section = "spec";
   exact={p.exact}
   twin={p.twin}
   canonical={p.canonical}
+  monoBold={p.monoBold}
 >
   <div class="mx-auto grid max-w-spec grid-cols-1 items-start gap-x-64 px-28 md:grid-cols-spec">
     <div class="max-md:hidden md:sticky md:top-sticky">

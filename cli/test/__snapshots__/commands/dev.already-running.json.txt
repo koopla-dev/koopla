@@ -1,0 +1,3 @@
+{"type":"stopped","at":"2026-12-12T14:28:00.000Z","ok":false,"error":{"code":"E-DEV-ALREADY-RUNNING","message":"koopla dev is already running here","why":"Another koopla dev (pid 4242) holds this folder's .env.local.","try":[{"label":"quit that one first"}],"docs":"https://koopla.dev/docs/errors/dev-already-running","pid":4242,"file":".env.local"}}
+
+[exit 1]

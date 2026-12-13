@@ -19,6 +19,7 @@ import {
   type GitState,
   type Unreadable,
 } from "../../rules/index.js";
+import { unreadableMessage } from "../shared/rule-problems.js";
 import { docsHint, planTitle, uncommittedWarning } from "./copy.js";
 import {
   RuleDocumentsError,
@@ -223,17 +224,8 @@ function syntaxError(
       line: f.line,
       column: f.column,
       format: f.kind === "syntax" ? f.format : "yaml",
-      message:
-        f.kind === "syntax"
-          ? cleaned(f.message)
-          : `holds ${String(f.count)} rules, and a rule file holds one`,
+      message: unreadableMessage(f),
     })),
     again,
   );
-}
-
-/** The parser's words after a location: first letter lower case, no period. */
-function cleaned(message: string): string {
-  const line = message.split("\n")[0]?.trim().replace(/\.$/u, "") ?? "";
-  return line.charAt(0).toLowerCase() + line.slice(1);
 }

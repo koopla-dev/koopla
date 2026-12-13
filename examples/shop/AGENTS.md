@@ -35,6 +35,7 @@ Change one of these and update `e2e/test/quickstart.test.ts` in the same PR (ADR
 - `POST /orders/{id}/pay` answers `303` with `Location: /?paid=<order>&event=<evt id>` when the hub took the event, and `/?failed=<order>&reason=<KooplaErrorCode>` when it didn't. An unknown order is `404`. A paid order, or one whose Pay is still publishing (a double-click), publishes nothing and goes back to `/`, so each order sends one event.
 - `GET /` answers `200` once the server is ready.
 - The payload holds `customer.email`, `total` and `currency`, which `../rules/invoice-on-order.yaml` maps.
+- `e2e/test/dev.test.ts` and `e2e/scripts/dev-load.ts` run a copy of `.gitignore`, `.next`, `app`, `src`, `instrumentation.ts`, `next.config.ts`, `package.json`, `tsconfig.json` and `koopla.json` with `pnpm start`, on this folder's `node_modules`, with `KOOPLA_*` only in its `.env.local`. They wait for the line `shop connected to the hub` (or `shop isn't connected: …`) that `instrumentation.ts` prints.
 
 ## Boundaries
 

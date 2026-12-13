@@ -4,6 +4,7 @@ import type {
   StreamMessage,
   Topic,
 } from "@koopla/spec/types";
+import type { ApiError, NetworkError } from "../api/errors.js";
 import { SseParser } from "./sse.js";
 
 /**
@@ -45,6 +46,11 @@ export interface HubStatus {
   settled: boolean;
   /** This page load was signed in, then signed out: "Signed out of …". */
   sessionEnded: boolean;
+  /**
+   * Why the hub refused the sign-in link this page was opened with (ADR-0036
+   * §9), until the dashboard is signed in. The sign-in panel's error line.
+   */
+  refusedLink: ApiError | NetworkError | undefined;
 }
 
 /** Every threshold of the Designer's banner spec, in one place (ADR-0008 §6). */
@@ -106,6 +112,7 @@ const initial: HubStatus = {
   restored: false,
   settled: false,
   sessionEnded: false,
+  refusedLink: undefined,
 };
 
 /**
@@ -203,6 +210,7 @@ export class Connection {
     this.set({
       phase: "connecting",
       sessionEnded: false,
+      refusedLink: undefined,
       downSince: undefined,
     });
     this.timer("lost", TIMING.lostAfterMs, () => {
@@ -221,6 +229,11 @@ export class Connection {
     if (attempting || phase !== "signedOut") return;
     void this.attempt();
   };
+
+  /** The hub refused the sign-in link this page was opened with. */
+  refuseLink(error: ApiError | NetworkError): void {
+    this.set({ refusedLink: error });
+  }
 
   /** An API request was answered 401: the session is gone. */
   signOut(): void {
@@ -364,6 +377,7 @@ export class Connection {
         restored: wasShown,
         settled: true,
         sessionEnded: false,
+        refusedLink: undefined,
       });
     } else {
       this.set({ hub });

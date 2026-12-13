@@ -38,6 +38,7 @@ export const online: HubStatus = {
   restored: false,
   settled: true,
   sessionEnded: false,
+  refusedLink: undefined,
 };
 
 /** A fresh browser: the hub refused the first attempt. */

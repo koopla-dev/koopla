@@ -100,7 +100,7 @@ func TestSealingKeyFileRefusals(t *testing.T) {
 			t.Fatal(err)
 		}
 		var stderr bytes.Buffer
-		code := run(t.Context(), []string{"--listen", "127.0.0.1:0", "--db", db, "--sealing-key-file", keyFile}, noEnv, io.Discard, &stderr)
+		code := run(t.Context(), []string{"--listen", "127.0.0.1:0", "--db", db, "--sealing-key-file", keyFile}, noEnv, nil, io.Discard, &stderr)
 		if code != 2 || !strings.Contains(stderr.String(), keyFile) {
 			t.Errorf("a key file of %q: exit %d, want 2 naming the file; stderr:\n%s", text, code, stderr.String())
 		}
@@ -134,7 +134,7 @@ func TestResetOperatorTokenNeedsNoSealingKey(t *testing.T) {
 	dir := t.TempDir()
 	db := filepath.Join(dir, "hub.db")
 	var stderr bytes.Buffer
-	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token"}, noEnv, io.Discard, &stderr); code != 0 {
+	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token"}, noEnv, nil, io.Discard, &stderr); code != 0 {
 		t.Fatalf("--reset-operator-token = %d; stderr:\n%s", code, stderr.String())
 	}
 	if _, err := os.Stat(db + ".key"); err == nil {
@@ -144,7 +144,7 @@ func TestResetOperatorTokenNeedsNoSealingKey(t *testing.T) {
 	if err := os.WriteFile(broken, []byte("not a key"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token", "--sealing-key-file", broken}, noEnv, io.Discard, &stderr); code != 0 {
+	if code := run(t.Context(), []string{"--db", db, "--reset-operator-token", "--sealing-key-file", broken}, noEnv, nil, io.Discard, &stderr); code != 0 {
 		t.Errorf("--reset-operator-token with a broken key file = %d; stderr:\n%s", code, stderr.String())
 	}
 }

@@ -23,6 +23,7 @@ export const nav: readonly NavGroup[] = [
       { page: "web-apps" },
       { page: "desktop-apps" },
       { page: "mcp-servers" },
+      { page: "koopla-dev" },
     ],
   },
   {

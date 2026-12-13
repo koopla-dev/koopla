@@ -20,6 +20,8 @@ export type {
   McpPairing,
   RequestOptions,
 } from "./client.js";
+export { SseParser, StreamDecoder, streamEventsOf } from "./stream.js";
+export type { StreamEvent } from "./stream.js";
 export { candidateOf, probe, unreachableContext } from "./discover.js";
 export type { Candidate, CandidateRead, Source } from "./discover.js";
 export {

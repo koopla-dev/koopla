@@ -11,7 +11,7 @@ ok    shop is paired with hub.local
       scopes      actions:serve, contracts:publish, events:publish
       dashboard   https://hub.acme.internal/apps/shop
 
-The SDK connects when your app starts, so restart it if it's running.
+The SDK connects when your app starts. Run npx koopla dev to watch traffic.
 --- stderr
 ask   Hub address (found one running on localhost:7400) https://hub.acme.internal
 ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X

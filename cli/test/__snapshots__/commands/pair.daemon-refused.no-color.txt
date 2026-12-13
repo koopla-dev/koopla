@@ -13,7 +13,7 @@ ok    notes is paired with ada-laptop
       scopes      actions:serve, contracts:publish, events:publish
       dashboard   http://localhost:7400/apps/notes
 
-The SDK connects when your app starts, so restart it if it's running.
+The SDK connects when your app starts. Run npx koopla dev to watch traffic.
 --- stderr
 ask   Hub address (found the local hub on localhost:7400) http://localhost:7400
 ask   Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X

@@ -11,6 +11,7 @@ import {
   type Text,
 } from "../../kit/index.js";
 import type { FileProblem, Position, RuleFile } from "../../rules/index.js";
+import { inRule } from "../shared/rule-problems.js";
 import { flowOf } from "./copy.js";
 import { RulesInvalidError } from "./errors.js";
 
@@ -58,18 +59,6 @@ export function localInvalid(
   });
 }
 
-const RULE_AT = /^\/rules\/(\d+)\/rule(\/.*)?$/u;
-
-/**
- * A pointer of the hub's into the request, read from its rule:
- * /rules/3/rule/map/billTo is /map/billTo. Any other stays as it is.
- */
-export function ruleAt(at: string): string {
-  const match = RULE_AT.exec(at);
-  const relative = match === null ? at : (match[2] ?? "");
-  return relative === "" ? "/" : relative;
-}
-
 /**
  * The hub's problems, which point into the request: /rules/3/rule/map/billTo.
  * files are the request's rules, in order. title words the headline from
@@ -89,16 +78,16 @@ export function hubInvalid(
     byFile.set(i, [...(byFile.get(i) ?? []), entry]);
   };
   for (const problem of problems) {
-    const match = RULE_AT.exec(problem.at);
-    const file = match === null ? undefined : files[Number(match[1])];
-    if (match === null || file === undefined) {
+    const found = inRule(problem.at);
+    const file = found === undefined ? undefined : files[found.index];
+    if (found === undefined || file === undefined) {
       loose.push([problem.at === "" ? "/" : problem.at, "  ", problem.message]);
       json.push(problemJson(problem));
       continue;
     }
-    const at = match[2] ?? "";
+    const { at } = found;
     const position = file.locate(at);
-    add(Number(match[1]), item(problem, at, position));
+    add(found.index, item(problem, at, position));
     json.push({ ...problemJson(problem), file: file.file, ...position });
     // Two files with one id: the hub names the second, so name the first.
     if (problem.code === "rule_duplicate") {
@@ -160,9 +149,9 @@ export function rollbackRefused(
   const byRule = new Map<number, Item[]>();
   const json: JsonObject[] = [];
   for (const problem of problems) {
-    const match = RULE_AT.exec(problem.at);
-    const i = match === null ? -1 : Number(match[1]);
-    const at = match?.[2] ?? problem.at;
+    const found = inRule(problem.at);
+    const i = found === undefined ? -1 : found.index;
+    const at = found === undefined || found.at === "" ? problem.at : found.at;
     byRule.set(i, [
       ...(byRule.get(i) ?? []),
       {

@@ -1,0 +1,5 @@
+{"type":"started","at":"2026-12-12T14:28:00.000Z","hub":"http://localhost:7400","joined":false,"paired":"shop","rules":0,"warnings":[]}
+{"type":"rules","at":"2026-12-12T14:28:00.000Z","applied":false,"files":["rules/broken.yaml"],"changed":[],"added":[],"removed":[],"problems":[{"file":"rules/broken.yaml","line":2,"column":1,"code":"E-RULE-SYNTAX","at":"","message":"flow sequence in block collection must be sufficiently indented and end with a ]"}]}
+{"type":"stopped","at":"2026-12-12T14:28:05.100Z","ok":true,"events":0,"failed":0,"duration_ms":5100,"warnings":[],"next":["koopla rules apply"]}
+
+[exit 0]

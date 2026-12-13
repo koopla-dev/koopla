@@ -1,0 +1,24 @@
+{w} koopla dev {/}{vw}│ localhost:7400 ● online │ 8 apps · 1 offline │ 14 rules · 3 paused │ 1.0 ev/s         {/}
+ ┏━ {w}[1] Apps{/} ━━━━━━━━━━━━━━━┓ ╭─ [2] Live events ─────────────────────────────────────────────────╮
+ ┃ ● shop              65/m ┃ │ 14:28:04  notes.entry.sav… → crm.upsert_contact  ↻ retry 2/5      │
+ ┃ ● invoicer          82/m ┃ │ 14:28:03  shop.order… → invoicer.create_invoice  ✓ 41 ms          │
+ ┃ ● notes             23/m ┃ │ 14:28:02  shop.order… → invoicer.create_invoice  ✓ 38 ms          │
+ ┃ ○ crm            offline ┃ │ 14:28:01  stock.level.… → calendar.create_event  ✓ 51 ms          │
+ ┃ ● mailer            39/m ┃ │ 14:28:00  mailer.reply.re… → notes.create_entry  ✓ 112 ms         │
+ ┃{v} ● budget        contract {/}┃ │ 14:27:58  shop.order… → invoicer.create_invoice  ✓ 38 ms          │
+ ┃ ● stock             41/m ┃ │ 14:27:56  shop.order… → invoicer.create_invoice  ✓ 41 ms          │
+ ┃ ● calendar          20/m ┃ │ 14:27:55  notes.entry.sav… → crm.upsert_contact  ↻ retry 2/5      │
+ ┃                          ┃ │ 14:27:53  invoicer.invoi… → mailer.send_receipt  ✓ 64 ms          │
+ ┃                          ┃ │ 14:27:51  stock.level.low → shop.set_stock_flag  ✓ 17 ms          │
+ ┃                          ┃ │ 14:27:50  shop.refund.… → invoicer.void_invoice  ✓ 29 ms          │
+ ┃                          ┃ │ 14:27:48  invoicer.invoice.cr… → budget.add_row  ✕ schema         │
+ ┃                          ┃ │ 14:27:46  shop.order.paid → stock.reserve_item   ✓ 22 ms          │
+ ┃                          ┃ │ 14:27:45  mailer.reply.re… → notes.create_entry  ✓ 112 ms         │
+ ┃                          ┃ │ 14:27:43  stock.level.… → calendar.create_event  ✓ 51 ms          │
+ ┃                          ┃ │ 14:27:41  shop.order… → invoicer.create_invoice  ✓ 38 ms          │
+ ┃                          ┃ │ 14:27:39  shop.order… → invoicer.create_invoice  ✓ 41 ms          │
+ ┃                          ┃ │ 14:27:38  notes.entry.sav… → crm.upsert_contact  ↻ retry 2/5      │
+ ┃                          ┃ │ 14:27:36  shop.refund.… → invoicer.void_invoice  ✓ 74 ms          │
+ ┃ ↑↓ select · enter open   ┃ │ / filter · p pause · enter open                        ↓ 279 more │
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰───────────────────────────────────────────────────────────────────╯
+ {v} 1 {/}{w} apps{/}  {v} 2 {/} events  {v} 3 {/} rules  {v} / {/} filter  {v} p {/} pause  {v} r {/} replay  {v} o {/} open  {v} ? {/} help  {v} q {/} quit
