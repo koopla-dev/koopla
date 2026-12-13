@@ -9,6 +9,9 @@
       "path": "sdk-js"
     },
     {
+      "path": "adapters/openapi"
+    },
+    {
       "path": "cli"
     },
     {

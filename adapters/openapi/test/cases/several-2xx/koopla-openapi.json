@@ -1,0 +1,9 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "put_job": {
+      "operation": "putJob"
+    }
+  }
+}

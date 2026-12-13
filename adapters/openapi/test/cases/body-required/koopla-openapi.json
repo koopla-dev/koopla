@@ -1,0 +1,10 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "create_invoice": {
+      "operation": "POST /invoices",
+      "description": "Bill a customer"
+    }
+  }
+}

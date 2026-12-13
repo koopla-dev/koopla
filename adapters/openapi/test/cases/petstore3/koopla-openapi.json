@@ -1,0 +1,31 @@
+{
+  "app": "petstore",
+  "group": "Demo",
+  "openapi": "openapi.json",
+  "server": "https://petstore3.swagger.io/api/v3",
+  "actions": {
+    "add_pet": {
+      "operation": "addPet"
+    },
+    "find_pets_by_status": {
+      "operation": "findPetsByStatus"
+    },
+    "find_pets_by_tags": {
+      "operation": "findPetsByTags"
+    },
+    "get_pet": {
+      "operation": "getPetById",
+      "timeoutMs": 5000
+    },
+    "place_order": {
+      "operation": "placeOrder"
+    },
+    "update_pet_with_form": {
+      "operation": "POST /pet/{petId}"
+    },
+    "delete_pet": {
+      "operation": "deletePet",
+      "idempotent": true
+    }
+  }
+}

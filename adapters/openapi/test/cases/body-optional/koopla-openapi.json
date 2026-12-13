@@ -1,0 +1,11 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "start_job": {
+      "operation": "startJob",
+      "idempotent": true,
+      "timeoutMs": 30000
+    }
+  }
+}

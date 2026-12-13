@@ -1,0 +1,75 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "t",
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "https://api.example.com/v1"
+    }
+  ],
+  "paths": {
+    "/a": {
+      "get": {
+        "operationId": "a",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/List"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Page": {
+        "name": "page",
+        "in": "query",
+        "schema": {
+          "$ref": "#/components/schemas/PageNumber"
+        }
+      }
+    },
+    "responses": {
+      "List": {
+        "description": "list",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Tree.Node"
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "PageNumber": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "Tree.Node": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tree.Node"
+            }
+          }
+        }
+      },
+      "Unused": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "app": "tasks",
+  "openapi": "openapi.yaml",
+  "actions": { "get_task": { "operation": "getTask" } }
+}

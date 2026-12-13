@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koopla.dev/adapters/openapi/config.schema.json",
+  "title": "koopla-openapi.json",
+  "description": "What the OpenAPI adapter exposes of one upstream API. Written by a person, kept in git. ADR-0037 §4.",
+  "type": "object",
+  "required": ["app", "openapi", "actions"],
+  "properties": {
+    "app": {
+      "description": "The manifest's app id.",
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "group": {
+      "description": "The manifest's group.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[^\\p{Cc}\\p{Z}]([^\\p{Cc}]*[^\\p{Cc}\\p{Z}])?$"
+    },
+    "openapi": {
+      "description": "The OpenAPI document: a path relative to this file, or an http(s) URL. JSON or YAML.",
+      "type": "string",
+      "minLength": 1
+    },
+    "server": {
+      "description": "The upstream's base URL. May hold ${NAME}, read from the environment by run. Default: the document's first server.",
+      "type": "string",
+      "minLength": 1
+    },
+    "headers": {
+      "description": "Sent with every upstream request. Values may hold ${NAME}, read from the environment by run.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" },
+      "additionalProperties": { "type": "string" }
+    },
+    "actions": {
+      "description": "Action name to operation. Only these operations are exposed.",
+      "type": "object",
+      "propertyNames": {
+        "maxLength": 64,
+        "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["operation"],
+        "properties": {
+          "operation": {
+            "description": "An operationId, or METHOD /path with the path as the document writes it.",
+            "type": "string",
+            "minLength": 1
+          },
+          "description": { "type": "string" },
+          "idempotent": {
+            "description": "Whether the hub may retry the action. Default: true for GET and HEAD, false for the rest.",
+            "type": "boolean"
+          },
+          "timeoutMs": {
+            "description": "How long the hub waits for the upstream, in milliseconds. Default: the hub's 10 seconds.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300000
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

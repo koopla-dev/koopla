@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Tasks
+  version: "1"
+servers:
+  - url: https://tasks.example.com/api
+paths:
+  /tasks/{id}:
+    get:
+      operationId: getTask
+      summary: Get a task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, done]
+                properties:
+                  id:
+                    type: string
+                  done:
+                    type: boolean

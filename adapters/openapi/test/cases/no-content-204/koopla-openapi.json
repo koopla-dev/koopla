@@ -1,0 +1,9 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "delete_job": {
+      "operation": "deleteJob"
+    }
+  }
+}

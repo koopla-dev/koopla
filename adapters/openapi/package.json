@@ -1,0 +1,44 @@
+{
+  "name": "@koopla/adapter-openapi",
+  "version": "0.0.0",
+  "description": "Brings an API that publishes an OpenAPI document into a Koopla hub, without changing the API.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://koopla.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koopla-dev/koopla.git",
+    "directory": "adapters/openapi"
+  },
+  "bugs": "https://github.com/koopla-dev/koopla/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "koopla-openapi": "./dist/src/bin.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "config.schema.json",
+    "dist"
+  ],
+  "scripts": {
+    "test": "vitest run --dir test"
+  },
+  "dependencies": {
+    "@koopla/sdk": "workspace:*",
+    "@koopla/spec": "workspace:*",
+    "@standard-schema/spec": "1.1.0",
+    "ajv": "8.20.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "vitest": "5.1.2"
+  }
+}
