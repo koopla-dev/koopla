@@ -44,3 +44,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0033](0033-python-sdk-api-schemas-transports-packaging-and-init.md)               | The Python SDK: the app object, schemas from type hints, serving, both transports, packaging and `koopla init` for Python | Accepted |
 | [0034](0034-mcp-oauth-discovery-registration-callback-and-refresh.md)              | MCP servers that need OAuth 2.1: discovery, registration, the hub's callback, sealed grants and the refresher             | Accepted |
 | [0036](0036-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md)  | `koopla dev`: the dev hub and joining it, the live model, the terminal renderer, rules on save and `.env.local`           | Accepted |
+| [0037](0037-members-roles-settings-notifications-and-audit.md)                     | Members and roles: invites, member tokens, one role check in `core`, hub settings, notifications and the audit entries    | Accepted |
