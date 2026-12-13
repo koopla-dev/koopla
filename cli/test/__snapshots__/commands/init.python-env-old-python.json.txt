@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-ENV",
+    "message": "This app's Python is 3.9, and init needs 3.11 or later",
+    "why": "init imports the app in its own Python, the one in .venv.",
+    "try": [
+      {
+        "label": "make one",
+        "command": "uv sync --python 3.11"
+      },
+      {
+        "label": "then run init again",
+        "command": "koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-env",
+    "reason": "old_python",
+    "python": "3.9.6",
+    "environment": ".venv"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

@@ -91,11 +91,14 @@ linters:
         # Only the hub's MCP adapter uses the MCP SDK; spec/mcptools reads
         # tools, not the protocol (ADR-0025 §1). Tests that run a real MCP
         # server against the hub may use it too: the conformance suite and
-        # koopla-hub's own tests (ADR-0025 §9).
+        # koopla-hub's own tests (ADR-0025 §9). transport/oauth uses the
+        # SDK's oauthex and auth, and the transport-oauth rule keeps it to
+        # those (ADR-0034 §2).
         mcp-sdk:
           files:
             - $all
             - "!**/hub/internal/transport/mcp/**"
+            - "!**/hub/internal/transport/oauth/**"
             - "!**/hub/internal/conformance/**"
             - "!**/hub/cmd/koopla-hub/*_test.go"
           list-mode: lax
@@ -253,6 +256,32 @@ linters:
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/websocket
               desc: adapters never import each other
+        # transport/oauth is core.AuthorizationServers: it reaches out through
+        # egress, with the MCP SDK's oauthex and auth, and imports no other
+        # transport (ADR-0034 §2).
+        transport-oauth:
+          files:
+            - "**/hub/internal/transport/oauth/**"
+            # Tests may also use go-cmp and core, whose port they assert.
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/koopla-dev/koopla/hub/internal/domain
+            - github.com/koopla-dev/koopla/hub/internal/transport/egress
+            - github.com/modelcontextprotocol/go-sdk/oauthex
+            - github.com/modelcontextprotocol/go-sdk/auth
+            - golang.org/x/oauth2
+        # Only cmd wires transport/oauth into core (ADR-0034 §2).
+        transport-oauth-importers:
+          files:
+            - $all
+            - "!**/hub/cmd/koopla-hub/**"
+            - "!**/hub/internal/transport/oauth/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/oauth
+              desc: only hub/cmd/koopla-hub wires transport/oauth; core reaches it through core.AuthorizationServers (ADR-0034 §2)
         # The WebSocket adapter speaks the protocol through callmsg, which it
         # shares with jsonrpc, and imports no other transport (ADR-0031 §6).
         transport-websocket:

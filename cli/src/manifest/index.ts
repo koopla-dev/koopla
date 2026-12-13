@@ -2,15 +2,45 @@
 // prompts, no process. This file is its public API: the only file other
 // folders import. P2's koopla test reuses it.
 export {
+  appIdFrom,
   appIdOf,
   isAppId,
   majorOf,
   readProject,
   resolves,
   transportUrlOf,
+  versionFrom,
   versionOfApp,
 } from "./project.js";
+export {
+  isPythonFolder,
+  PYTHON_MARKERS,
+  pythonMajorOf,
+  readPythonProject,
+} from "./python-project.js";
 export type {
+  PythonFramework,
+  PythonPackageManager,
+  PythonProject,
+} from "./python-project.js";
+export {
+  foundOf,
+  generatePython,
+  interpreterOf,
+  pythonTransportUrl,
+  SCAN_MARKER,
+  scanDocumentOf,
+} from "./python.js";
+export type {
+  Interpreter,
+  ScanDocument,
+  ScanError,
+  ScanFound,
+  ScanPlace,
+  Scanned,
+} from "./python.js";
+export type {
+  AppIdOf,
   Framework,
   Language,
   PackageManager,

@@ -1,0 +1,16 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}FastAPI 0.115{/}  {d}Python · uv{/}
+
+  {r}✕{/} {w}No Python 3.11 or later for this app{/}
+    {d}init imports the app in its own Python, and found none: no active virtual{/}
+    {d}environment, no .venv or venv, and no python3 on PATH.{/}
+
+    {w}Try{/}
+    {d}·{/} make one: {g}uv sync --python 3.11{/}
+    {d}·{/} then run init again: {g}npx koopla init{/}
+
+  {d}E-PYTHON-ENV · koopla.dev/docs/errors/python-env{/}
+
+[exit 1]

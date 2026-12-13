@@ -319,7 +319,7 @@
           ]
         },
         "reason": {
-          "description": "Why the hub couldn't list the MCP server's tools, for mcp_unreachable (ADR-0025 §7, ADR-0030 §6). authorization: the server answered 401 or 403 to a request without a bearer token. authorization_refused: it answered 401 or 403 to the bearer token the hub sent. For pairing_code_invalid, wrong_kind: the code is a link code sent to POST /api/v1/pairings, or an app's code sent to POST /api/v1/links (ADR-0035 §4).",
+          "description": "Why the request failed, for four codes. For mcp_unreachable, why the hub couldn't list the MCP server's tools (ADR-0025 §7, ADR-0030 §6): authorization: the server answered 401 or 403 to a request without a credential; authorization_refused: it answered 401 or 403 to the credential the hub sent. For oauth_unavailable, why the hub can't sign in to the server's authorization server (ADR-0034 §4): no_metadata, metadata_invalid, no_pkce, no_registration, registration_refused or unreachable. For consent_failed, the sign-in's own reason (ADR-0034 §5): denied, refused, token_request_failed, tools_unlisted or expired. For pairing_code_invalid, wrong_kind: the code is a link code sent to POST /api/v1/pairings, or an app's code sent to POST /api/v1/links (ADR-0035 §4).",
           "enum": [
             "no_connection",
             "tls",
@@ -331,8 +331,28 @@
             "egress",
             "not_running",
             "too_long",
+            "no_metadata",
+            "metadata_invalid",
+            "no_pkce",
+            "no_registration",
+            "registration_refused",
+            "unreachable",
+            "denied",
+            "refused",
+            "token_request_failed",
+            "tools_unlisted",
+            "expired",
             "wrong_kind"
           ]
+        },
+        "authorizationServer": {
+          "description": "The issuer of the MCP server's authorization server, for mcp_unreachable with the reason authorization when the hub found one it can sign in to, and for oauth_unavailable when it is known (ADR-0034 §6).",
+          "type": "string",
+          "format": "uri"
+        },
+        "error": {
+          "description": "The authorization server's error code, for consent_failed with the reason refused (ADR-0034 §5).",
+          "$ref": "#/$defs/OAuthErrorCode"
         }
       }
     },
@@ -2621,14 +2641,14 @@
       }
     },
     "ServerCredential": {
-      "description": "A credential the hub stores, sealed, for an MCP server it calls under an app token, and sends only to the origin it was given for (README §7, ADR-0030 §4). Its value is never shown.",
+      "description": "A credential the hub stores, sealed, for an MCP server it calls under an app token, and sends only to the origin it was given for (README §7, ADR-0030 §4). Its value is never shown. An oauth grant also says which authorization server it came from, when its access token expires and how its last refresh went (ADR-0034 §8, §9).",
       "type": "object",
       "required": ["kind", "origin", "setAt", "state"],
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "description": "bearer: sent as Authorization: Bearer on every request to the server.",
-          "const": "bearer"
+          "description": "bearer: a static token sent as Authorization: Bearer on every request to the server. oauth: a grant from the server's authorization server, whose access token is sent the same way and which the hub refreshes.",
+          "enum": ["bearer", "oauth"]
         },
         "origin": {
           "description": "The scheme, host and port of the url it was given for, such as https://mailer.acme.internal.",
@@ -2636,12 +2656,90 @@
           "pattern": "^https?://[^/\\s]+$"
         },
         "setAt": {
-          "description": "When it was set, by a pairing or PUT /api/v1/tokens/{id}/server-credential.",
+          "description": "When it was set, by a pairing, PUT /api/v1/tokens/{id}/server-credential or a sign-in.",
           "$ref": "#/$defs/Timestamp"
         },
         "state": {
-          "description": "ok: the hub sends it. unreadable: it was sealed with another sealing key, so the hub can't open it and sends nothing. other_origin: the app's server has moved to another origin since, so the hub sends nothing. Either way the server answers as if it had none until the credential is replaced.",
-          "enum": ["ok", "unreadable", "other_origin"]
+          "description": "ok: the hub sends it. unreadable: it was sealed with another sealing key, so the hub can't open it and sends nothing. other_origin: the app's server has moved to another origin since, so the hub sends nothing. needs_consent: an oauth grant's authorization server refused to refresh it, or it has no refresh token and its access token was refused, so someone has to sign in again; the hub keeps sending its access token until the server refuses it. When several apply, the first of unreadable, other_origin, needs_consent and ok wins.",
+          "enum": ["ok", "unreadable", "other_origin", "needs_consent"]
+        },
+        "issuer": {
+          "description": "The authorization server an oauth grant came from.",
+          "type": "string",
+          "format": "uri"
+        },
+        "expiresAt": {
+          "description": "When an oauth grant's access token expires; null when the authorization server didn't say.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refreshFailure": {
+          "description": "The first refresh of an oauth grant that failed since the last one that worked; null when the last one worked.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefreshFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "oauth"
+          }
+        }
+      },
+      "then": {
+        "required": ["issuer", "expiresAt", "refreshFailure"]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["issuer"]
+            },
+            {
+              "required": ["expiresAt"]
+            },
+            {
+              "required": ["refreshFailure"]
+            }
+          ]
+        }
+      }
+    },
+    "RefreshFailure": {
+      "description": "A refresh of an oauth grant that failed (ADR-0034 §9). refused: the authorization server refused the refresh token, with its error code. no_refresh_token: it gave none, and the access token was refused. unreachable: the hub couldn't reach it or read its answer, and retries.",
+      "type": "object",
+      "required": ["at", "failure", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "When the first failure of this run of failures happened.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "failure": {
+          "enum": ["refused", "no_refresh_token", "unreachable"]
+        },
+        "error": {
+          "description": "The authorization server's error code, for refused; null otherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OAuthErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -2948,7 +3046,7 @@
       }
     },
     "McpPairingRequest": {
-      "description": "A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7). With bearer, the hub presents it to the server, and stores it sealed for the new token (ADR-0030 §7).",
+      "description": "A PairingRequest that pairs an MCP server: the hub lists its tools and publishes them as the app's actions (README §7). With bearer, the hub presents it to the server, and stores it sealed for the new token (ADR-0030 §7). With oauth, the hub signs in to the server's authorization server after a person allows it in a browser, and stores the grant sealed for the new token (ADR-0034 §6). Never both.",
       "type": "object",
       "required": ["code", "mcp"],
       "additionalProperties": false,
@@ -2977,7 +3075,20 @@
             "bearer": {
               "description": "The bearer token the server takes, when it needs one. The hub lists the tools with it, and stores it only when the pairing succeeds.",
               "$ref": "#/$defs/BearerToken"
+            },
+            "oauth": {
+              "description": "Sign the hub in with OAuth. {} starts a sign-in, and the hub answers 202 with a PairingPending when the server needs one. { consent } asks how that sign-in stands: 202 while it is pending, 201 with the Pairing once it is done.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "consent": {
+                  "$ref": "#/$defs/Consent/properties/id"
+                }
+              }
             }
+          },
+          "not": {
+            "required": ["bearer", "oauth"]
           }
         }
       }
@@ -3429,6 +3540,138 @@
           "type": "boolean"
         }
       }
+    },
+    "PairingPending": {
+      "description": "The 202 of POST /api/v1/pairings with mcp.oauth: the sign-in the pairing waits for. The code isn't spent (ADR-0034 §6).",
+      "type": "object",
+      "required": ["consent"],
+      "additionalProperties": false,
+      "properties": {
+        "consent": {
+          "$ref": "#/$defs/Consent"
+        }
+      }
+    },
+    "Consent": {
+      "description": "One OAuth sign-in: the authorization code flow the hub runs for an MCP server, from the request that starts it to the authorization server's redirect to the hub's callback (ADR-0034 §5). The hub keeps it in memory for at most 10 minutes. It never holds a token, a code or the PKCE verifier.",
+      "type": "object",
+      "required": [
+        "id",
+        "app",
+        "token",
+        "issuer",
+        "authorizationUrl",
+        "redirectUri",
+        "expiresAt",
+        "state",
+        "reason",
+        "error"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "cs_ and 16 hex characters.",
+          "type": "string",
+          "pattern": "^cs_[0-9a-f]{16}$"
+        },
+        "app": {
+          "description": "The app the sign-in is for.",
+          "$ref": "#/$defs/McpPairingRequest/properties/mcp/properties/app"
+        },
+        "token": {
+          "description": "The serving token a sign-in from Settings is for (POST /api/v1/tokens/{id}/consents); null for a pairing's.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Token/properties/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issuer": {
+          "description": "The authorization server, such as https://auth.acme.internal.",
+          "type": "string",
+          "format": "uri"
+        },
+        "authorizationUrl": {
+          "description": "The address a person opens in a browser to sign in. It carries the state and the PKCE challenge, works once and lasts until expiresAt.",
+          "type": "string",
+          "format": "uri"
+        },
+        "redirectUri": {
+          "description": "Where the authorization server sends the browser afterwards: the hub's --public-url plus /api/v1/oauth/callback (ADR-0034 §3).",
+          "type": "string",
+          "format": "uri"
+        },
+        "expiresAt": {
+          "description": "When the sign-in expires if it hasn't finished: 10 minutes after it started, and never after its pairing code expires.",
+          "$ref": "#/$defs/Timestamp"
+        },
+        "state": {
+          "description": "pending until the callback comes, then done or failed.",
+          "enum": ["pending", "done", "failed"]
+        },
+        "reason": {
+          "description": "Why it failed; null unless state is failed. denied: the person denied access. refused: the authorization server answered with another error, or an iss that isn't its issuer. token_request_failed: the hub couldn't trade the code for a token. tools_unlisted: the server didn't list its tools with the new access. expired: it didn't finish in time, or the hub restarted.",
+          "anyOf": [
+            {
+              "enum": [
+                "denied",
+                "refused",
+                "token_request_failed",
+                "tools_unlisted",
+                "expired"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "description": "The authorization server's error code, for refused; null otherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OAuthErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {
+            "type": "null"
+          },
+          "error": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "OAuthErrorCode": {
+      "description": "An OAuth error code as RFC 6749 §4.1.2.1 allows it, such as invalid_scope: at most 64 visible ASCII characters, spaces, but no \" or \\.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[ !#-\\[\\]-~]+$"
     },
     "AppRules": {
       "description": "The active rules that use an app, after the manifest just published (ADR-0022 §3). It is advice: a rule applied meanwhile isn't in it.",
@@ -4167,7 +4410,8 @@
         "pairing-codes",
         "traffic",
         "event-stats",
-        "audit"
+        "audit",
+        "consents"
       ]
     },
     "HubMessage": {

@@ -59,10 +59,13 @@ export interface HttpMailer {
 
 /**
  * What else the mailer does over HTTP: demand a bearer token
- * (MAILER_BEARER) and log each request it answers (MAILER_REQUESTS).
+ * (MAILER_BEARER), be its own OAuth authorization server whose access tokens
+ * last oauthTtl seconds (MAILER_OAUTH, MAILER_OAUTH_TTL), and log each
+ * request it answers (MAILER_REQUESTS).
  */
 export interface HttpMailerOptions {
   bearer?: string;
+  oauthTtl?: number;
   requests?: string;
 }
 
@@ -88,6 +91,10 @@ export async function startHttpMailer(
         MAILER_OUTBOX: outbox,
         MAILER_TOOLS: tools.join(","),
         ...(options.bearer !== undefined && { MAILER_BEARER: options.bearer }),
+        ...(options.oauthTtl !== undefined && {
+          MAILER_OAUTH: "1",
+          MAILER_OAUTH_TTL: String(options.oauthTtl),
+        }),
         ...(options.requests !== undefined && {
           MAILER_REQUESTS: options.requests,
         }),
@@ -118,6 +125,11 @@ export interface MailerRequest {
   path: string;
   status: number;
   bearer: "none" | "ok" | "wrong";
+  /**
+   * For the OAuth endpoints: the token request's grant type, or the kind of
+   * token a revocation named, such as "revoke refresh_token". Never a value.
+   */
+  oauth?: string;
   at: string;
 }
 

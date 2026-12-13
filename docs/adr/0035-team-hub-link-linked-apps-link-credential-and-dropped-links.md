@@ -36,7 +36,7 @@ BORG-524 lets apps on a developer's local daemon take part in a team hub's share
 - **[ADR-0010](0010-events-and-rules.md):** one active rule set per hub, applied by its operator; rules name apps by id; events are matched against one revision.
 - **[ADR-0030](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md):** secrets a hub must present are sealed under the hub's sealing key, and outbound requests go through egress.
 - **[ADR-0019](0019-audit-log-hash-chain-verify-export-and-webhook.md):** every change that commits writes one audit entry in its `Update`, with an actor of `operator`, `app` or `hub`.
-- **[ADR-0033](https://github.com/koopla-dev/koopla/pull/87) (open):** claims the `kpl_link_` prefix for sign-in links, and migration `0018`, as does ADR-0034 (open).
+- **[ADR-0033](https://github.com/koopla-dev/koopla/pull/87) (open):** claims the `kpl_link_` prefix for sign-in links. [ADR-0034](0034-mcp-oauth-discovery-registration-callback-and-refresh.md) took migration `0018`, so links take `0019`.
 
 ## Decision
 
@@ -110,7 +110,7 @@ site/                       docs/team-hub-link.md (§14)
 
 - **The token** is `kpl_hub_` and 64 lowercase hex characters: a secret a hub holds to link to another. (`kpl_link_` is ADR-0033's sign-in link.) The team hub stores only its hash, as for every token (ADR-0007 §2), and lists its prefix, `kpl_hub_3f9a`.
 - **Link codes are pairing codes that name a link.** `POST /api/v1/pairing-codes` (operator) takes `{ "link": "ada" }` in place of `scopes`. The code has the same format, 10 minutes, single use and attempt limit. A link code grants no scopes, so `link` with `scopes` is `422 scope_invalid`. A name that breaks the pattern is `422 link_name_invalid`.
-- **The exchange** is `POST /api/v1/links` with `{ "code": "KPL-7Q4-M2X" }` and no credential: the code is one. It becomes the hub's second public route (ADR-0007 §6). `core.Access.Link` checks the code as `Pair` does, then in one `Update` adds the link token, revokes every older token of the same link, marks the code used and writes `link.created` (§12). It answers `201 { secret, link }`.
+- **The exchange** is `POST /api/v1/links` with `{ "code": "KPL-7Q4-M2X" }` and no credential: the code is one. It becomes the hub's third public route (ADR-0007 §6), after the OAuth callback (ADR-0034). `core.Access.Link` checks the code as `Pair` does, then in one `Update` adds the link token, revokes every older token of the same link, marks the code used and writes `link.created` (§12). It answers `201 { secret, link }`.
   - An app code at `/links`, or a link code at `/pairings`, is `pairing_code_invalid`, spends no code and counts against the attempt limit. Its `detail` says which kind of code the route takes.
 - **One daemon per name.** Exchanging a new code for `ada` replaces Ada's link: her old token stops working, and her sessions close within 5 s (ADR-0007 §7). The team operator decides who `ada` is. Nobody can act for `ada-notes` without a code the operator made for that name, which is the fourth "done when" against impersonation.
 - **Receiving calls.** `domain.CanReceiveCalls` gains a case: a linked app can receive calls while its link has an active token (ADR-0009 §5). `Sessions.Admit` admits a link principal for an app it acts for, and runs ADR-0031 §3's other checks unchanged. The 5-second recheck covers link tokens too.
@@ -287,7 +287,7 @@ Every change is to the hub's API, none to a document schema, so it goes into spe
 
 ### 11. Storage
 
-One migration, `0018_links.sql`:
+One migration, `0019_links.sql` (0018 went to MCP OAuth, ADR-0034):
 
 - **`tokens`** is rebuilt with SQLite's table-rebuild steps, as `0013` did, keeping every row: `kind` also accepts `link`, a new `link TEXT` column is set exactly for that kind, and `app` stays set exactly for `app` and `ci`. `pairing_codes` is rebuilt in the same transaction, because it references `tokens`, and gains `link TEXT`, set for a link code.
 - **`audit_log`** is rebuilt the same way so that `actor` accepts `link`. Rows are copied as they are, so the chain still verifies.
@@ -429,7 +429,7 @@ The build kept to this ADR except where it found these. Each is in its section a
 
 - **A developer links once,** with a code the team operator made for their name. Shared rules then name their apps as `<name>-<app>`, one rule per developer who should take part.
 - **The team hub never connects to a laptop,** and a link can't make it call a URL.
-- **The team hub gains a principal, a token kind, a second public route and three routes,** and reserves the ids under each link's name for that link. A link code for a name whose prefix an app already has is refused (`link_name_taken`), so a link never takes over an app paired before it.
+- **The team hub gains a principal, a token kind, a third public route and three routes,** and reserves the ids under each link's name for that link. A link code for a name whose prefix an app already has is refused (`link_name_taken`), so a link never takes over an app paired before it.
 - **Linked apps look like desktop apps** on the team's dashboard, offline whenever the laptop or the local app is closed. Pages for links are a non-goal.
 - **A shared rule can name a linked app only after its link has published it.**
 - **Events cross the link once, upward.** A cycle that apps make by publishing from call handlers behaves as it does on one hub.

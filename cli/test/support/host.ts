@@ -3,7 +3,7 @@
 // signal.
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
-import type { ExecResult, Fetch } from "../../src/router/index.js";
+import type { ExecOptions, ExecResult, Fetch } from "../../src/router/index.js";
 
 export interface Write {
   readonly stream: "stdout" | "stderr";
@@ -23,13 +23,19 @@ export interface FakeOptions {
   /** The working directory: a fixture app's copy. */
   readonly cwd?: string;
   /** What each program run exits with: exit 0 and no output by default. */
-  readonly exec?: (command: string, args: readonly string[]) => ExecResult;
+  readonly exec?: (
+    command: string,
+    args: readonly string[],
+    options: ExecOptions,
+  ) => ExecResult;
   /** Answers HTTP requests: test/support/hub.ts scripts a hub. */
   readonly fetch?: Fetch;
   /** The clock, in milliseconds: 0 for ever by default. */
   readonly now?: () => number;
   /** Waits on the clock: at once by default. A test moves its clock here. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** Whether the browser opener starts: it does by default. */
+  readonly opens?: boolean;
   /** The OS: linux by default. */
   readonly platform?: string;
   /** The home directory: /home/ada by default. */
@@ -56,11 +62,14 @@ export interface ExecCall {
   readonly command: string;
   readonly args: readonly string[];
   readonly cwd: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 export interface FakeHost extends Host {
   readonly writes: Write[];
   readonly execs: ExecCall[];
+  /** The addresses handed to the browser opener, in order. */
+  readonly opened: string[];
   readonly spawns: SpawnCall[];
   /** Every signal sent, not the alive tests. */
   readonly kills: KillCall[];
@@ -98,6 +107,7 @@ class FakeStdin extends PassThrough {
 export function fakeHost(options: FakeOptions = {}): FakeHost {
   const writes: Write[] = [];
   const execs: ExecCall[] = [];
+  const opened: string[] = [];
   const spawns: SpawnCall[] = [];
   const kills: KillCall[] = [];
   const platform = options.platform ?? "linux";
@@ -112,6 +122,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
   return {
     writes,
     execs,
+    opened,
     spawns,
     kills,
     stdout: stream("stdout", options.stdoutTTY ?? false),
@@ -123,10 +134,18 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     ),
     env: options.env ?? {},
     cwd: options.cwd ?? "/work/shop",
-    exec: (command, args, { cwd }) => {
-      execs.push({ command, args, cwd });
+    exec: (command, args, execOptions) => {
+      execs.push({
+        command,
+        args,
+        cwd: execOptions.cwd,
+        ...(execOptions.env === undefined ? {} : { env: execOptions.env }),
+      });
       return Promise.resolve(
-        options.exec?.(command, args) ?? { exitCode: 0, output: "" },
+        options.exec?.(command, args, execOptions) ?? {
+          exitCode: 0,
+          output: "",
+        },
       );
     },
     fetch:
@@ -134,6 +153,10 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       ((url) => Promise.reject(new Error(`no answer scripted for ${url}`))),
     now: options.now ?? (() => 0),
     sleep: options.sleep ?? (() => Promise.resolve()),
+    openBrowser: (url) => {
+      opened.push(url);
+      return Promise.resolve(options.opens ?? true);
+    },
     randomToken: () => RANDOM_TOKEN,
     platform,
     homedir: options.homedir ?? "/home/ada",

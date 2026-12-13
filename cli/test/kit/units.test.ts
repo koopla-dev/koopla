@@ -28,6 +28,10 @@ import {
   NoPackageJsonError,
 } from "../../src/commands/init/errors.js";
 import {
+  PythonAppError,
+  PythonEnvError,
+} from "../../src/commands/init/python-errors.js";
+import {
   EnvFileTrackedError,
   FileUnwritableError,
   ManifestMissingError,
@@ -78,8 +82,10 @@ import {
 } from "../../src/commands/test/errors.js";
 import {
   AppManagedError,
+  ConsentFailedError,
   HubError,
   McpAuthorizationError,
+  McpSignInError,
   McpUnreachableError,
   NotAHubError,
   PairingCodeExpiredError,
@@ -419,13 +425,43 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new HubUnreachableError("http://localhost:7400", "refused"),
     new InternalError({ cause: new Error("boom") }, ["pair"]),
     new NoPackageJsonError(".."),
-    new FrameworkUnsupportedError(false),
+    new FrameworkUnsupportedError(["package.json"]),
+    new PythonEnvError("no_python", {
+      project: {
+        root: "/app",
+        name: "shop",
+        version: "0.1.0",
+        dependencies: new Set(["fastapi"]),
+        declaredIn: ["pyproject.toml"],
+        listedIn: "pyproject.toml",
+        requirements: undefined,
+        packageManager: "uv",
+        frameworks: [{ id: "fastapi", name: "FastAPI", version: "0.115.6" }],
+        pythonVersion: "3.11",
+      },
+      interpreter: {
+        command: "python3",
+        environment: undefined,
+        pip: "python3 -m pip",
+      },
+    }),
+    new PythonAppError(
+      { reason: "not_found", files: 3 },
+      { frameworks: ["FastAPI"], packages: "uv sync" },
+    ),
     new ManifestInvalidError(
       { kind: "invalid", problems: [] },
       { why: "", tries: [] },
     ),
     new ManifestYamlError("koopla.yaml", { title: "", why: "", tries: [] }),
-    new InstallFailedError("pnpm add @koopla/sdk", 1, ["koopla.json"], [], ""),
+    new InstallFailedError(
+      "@koopla/sdk",
+      "pnpm add @koopla/sdk",
+      1,
+      ["koopla.json"],
+      [],
+      "",
+    ),
     new ManifestMissingError(),
     new NotAHubError(
       "http://localhost:3000",
@@ -462,6 +498,15 @@ describe("the code catalogue (ADR-0006 §5)", () => {
       },
       new ServerAuthorizationError("authorization", "It answered 401."),
       "no-terminal",
+    ),
+    new McpSignInError(
+      {
+        server: "https://mailer.acme.internal/mcp",
+        app: "mailer",
+        code: "KPL-7Q4-M2X",
+      },
+      "https://auth.acme.internal",
+      new ConsentFailedError("denied"),
     ),
     new AppManagedError({
       server: "https://mailer.acme.internal/mcp",

@@ -1,8 +1,9 @@
 
   {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
 
-  {r}✕{/} {w}No package.json in this folder{/}
-    {d}init runs in an app's root folder, next to its package.json.{/}
+  {r}✕{/} {w}No app in this folder{/}
+    {d}init runs next to package.json, or in a Python app next to pyproject.toml,{/}
+    {d}requirements.txt, setup.py or Pipfile.{/}
 
     {w}Try{/}
     {d}·{/} run it in the app's root: {g}cd ../.. && npx koopla init{/}

@@ -155,6 +155,8 @@ export const VERSION: string;
 
 > [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §7 adds `app.connection`, `app.onConnection()` and the `ConnectionState` type. A `websocket` app takes its calls on the connection it opens, and never mounts `app.fetch`.
 
+> The Python SDK, `koopla`, has this API in Python's shape: a `Koopla` with `@app.action`, `app.event`, `publish` and `apublish`, and mounts for FastAPI and Flask ([ADR-0033 §2](0033-python-sdk-api-schemas-transports-packaging-and-init.md#2-the-api-at-a-glance)).
+
 ### 2. Schemas: types at build time, the contract in `koopla.json`, parsers in code
 
 There are three jobs, and each has one home:

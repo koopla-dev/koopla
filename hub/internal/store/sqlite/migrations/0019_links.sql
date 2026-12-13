@@ -5,7 +5,7 @@
 -- link actor; events gains the publisher's Idempotency-Key. On the local
 -- hub: its one upstream, the apps it shares and the outbox of their events.
 --
--- tokens, and the two tables that reference it, are rebuilt as 0013 did,
+-- tokens, and the two tables that reference it, are rebuilt as 0013 did (server_credentials as 0018 left it),
 -- following SQLite's table-rebuild steps: the referencing tables first,
 -- referencing the new table, so dropping the old one deletes nothing; then
 -- the renames rewrite their references. Every row keeps its id. audit_log
@@ -50,16 +50,24 @@ INSERT INTO pairing_codes_new (id, hash, scopes, created_at, expires_at, used_at
 SELECT id, hash, scopes, created_at, expires_at, used_at, token FROM pairing_codes;
 
 CREATE TABLE server_credentials_new (
-  token  TEXT    PRIMARY KEY REFERENCES tokens_new (id),
-  kind   TEXT    NOT NULL CHECK (kind IN ('bearer')),
-  origin TEXT    NOT NULL,
-  key_id TEXT    NOT NULL,
-  sealed BLOB    NOT NULL,
-  set_at INTEGER NOT NULL
+  token         TEXT    PRIMARY KEY REFERENCES tokens_new (id),
+  kind          TEXT    NOT NULL CHECK (kind IN ('bearer', 'oauth')),
+  origin        TEXT    NOT NULL,
+  key_id        TEXT    NOT NULL,
+  sealed        BLOB    NOT NULL,
+  set_at        INTEGER NOT NULL,
+  issuer        TEXT,
+  expires_at    INTEGER,
+  refresh_at    INTEGER,
+  failed_at     INTEGER,
+  failure       TEXT    CHECK (failure IN ('refused', 'unreachable', 'no_refresh_token')),
+  failure_error TEXT,
+  CHECK ((kind = 'oauth') = (issuer IS NOT NULL)),
+  CHECK ((failed_at IS NULL) = (failure IS NULL))
 ) STRICT;
 
-INSERT INTO server_credentials_new (token, kind, origin, key_id, sealed, set_at)
-SELECT token, kind, origin, key_id, sealed, set_at FROM server_credentials;
+INSERT INTO server_credentials_new (token, kind, origin, key_id, sealed, set_at, issuer, expires_at, refresh_at, failed_at, failure, failure_error)
+SELECT token, kind, origin, key_id, sealed, set_at, issuer, expires_at, refresh_at, failed_at, failure, failure_error FROM server_credentials;
 
 DROP TABLE server_credentials;
 DROP TABLE pairing_codes;
@@ -67,6 +75,7 @@ DROP TABLE tokens;
 ALTER TABLE tokens_new RENAME TO tokens;
 ALTER TABLE pairing_codes_new RENAME TO pairing_codes;
 ALTER TABLE server_credentials_new RENAME TO server_credentials;
+CREATE INDEX server_credentials_by_refresh ON server_credentials (refresh_at) WHERE refresh_at IS NOT NULL;
 
 CREATE TABLE audit_log_new (
   seq    INTEGER PRIMARY KEY,

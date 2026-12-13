@@ -1,0 +1,17 @@
+
+  {w}koopla{/}{d} 0.1.0 · describe this app so other apps can use it{/}
+
+{g}✓{/} Detected {w}FastAPI 0.115{/}  {d}Python · uv{/}
+
+  {r}✕{/} {w}This app makes 2 Koopla objects, and init reads one{/}
+    {d}An app has one Koopla, which declares all of its actions and events.{/}
+
+    {d}·{/} app/admin.py:4
+    {d}·{/} app/koopla.py:6
+
+    {w}Try{/}
+    {d}·{/} keep one, then run init again: {g}npx koopla init{/}
+
+  {d}E-PYTHON-APP · koopla.dev/docs/errors/python-app{/}
+
+[exit 1]

@@ -209,21 +209,22 @@ Prints right after the token line, one warning per variable, each with its fix l
 
 The ADR's names stay: `--hub` and `--code` say what they answer, and `--hub` is already on the help board.
 
-| Flag             | Answers                            | Notes                                                                                                                                                             |
-| ---------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--hub <url>`    | "Hub address". Probed, never asked | an invalid address is `E-BAD-ARGUMENT` (exit 2): headline `--hub hub.acme.internal?x=1 isn't a hub address`, why `Use http:// or https://, with no query.`        |
-| `--code <code>`  | "Pairing code"                     | normalised and checked locally first (ADR-0016 §4). Invalid: `E-BAD-ARGUMENT`, headline `--code KPL-7Q4 isn't a pairing code`, why `Codes look like KPL-7Q4-M2X.` |
-| `--yes`          | "Hub address" with the hub found   | global. Doesn't answer the code, which has no default: without `--code` it's `E-NEEDS-ANSWER`                                                                     |
-| `--mcp <url>`    | nothing: it pairs an MCP server    | §9. With it, pair reads no `koopla.json` and writes no file                                                                                                       |
-| `--app <id>`     | "App id", with `--mcp` only        | §9.1. Without `--mcp`: `E-BAD-ARGUMENT`, headline `--app only names an MCP server`, why `Use it with --mcp <url>. This app's id comes from its koopla.json.`      |
-| `--bearer-stdin` | "Bearer token", with `--mcp` only  | §9.7.3. Reads the MCP server's bearer token from a pipe. No flag takes the token as a value                                                                       |
+| Flag             | Answers                                      | Notes                                                                                                                                                             |
+| ---------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--hub <url>`    | "Hub address". Probed, never asked           | an invalid address is `E-BAD-ARGUMENT` (exit 2): headline `--hub hub.acme.internal?x=1 isn't a hub address`, why `Use http:// or https://, with no query.`        |
+| `--code <code>`  | "Pairing code"                               | normalised and checked locally first (ADR-0016 §4). Invalid: `E-BAD-ARGUMENT`, headline `--code KPL-7Q4 isn't a pairing code`, why `Codes look like KPL-7Q4-M2X.` |
+| `--yes`          | "Hub address" with the hub found             | global. Doesn't answer the code, which has no default: without `--code` it's `E-NEEDS-ANSWER`                                                                     |
+| `--mcp <url>`    | nothing: it pairs an MCP server              | §9. With it, pair reads no `koopla.json` and writes no file                                                                                                       |
+| `--app <id>`     | "App id", with `--mcp` only                  | §9.1. Without `--mcp`: `E-BAD-ARGUMENT`, headline `--app only names an MCP server`, why `Use it with --mcp <url>. This app's id comes from its koopla.json.`      |
+| `--bearer-stdin` | "Bearer token", with `--mcp` only            | §9.7.3. Reads the MCP server's bearer token from a pipe. No flag takes the token as a value                                                                       |
+| `--oauth`        | "Sign in with a browser?", with `--mcp` only | §9.8.2. Signs the hub in to the MCP server with OAuth. Not with `--bearer-stdin`                                                                                  |
 
 **Invalid answers in place** (OUTPUT.md §7), never spending one of the hub's attempts:
 
 - `✕ hub.acme.internal?x=1 isn't a hub address · use http:// or https://, with no query`
 - `✕ KPL-7Q4 isn't a pairing code · codes look like KPL-7Q4-M2X`
 
-**Per-command help** (`koopla pair --help`) is the router's generated help, as for every command: `Options` lists `--hub <url>` (`The hub's address, instead of looking for one`), `--code <code>` (`The pairing code from Settings › Pairing`), `--mcp <url>` (`Pair the MCP server at this address instead of this app`), `--app <id>` (`The MCP server's app id, with --mcp`) and `--bearer-stdin` (`Read the MCP server's bearer token from stdin, with --mcp`), and `Global options` lists the kit's global flags.
+**Per-command help** (`koopla pair --help`) is the router's generated help, as for every command: `Options` lists `--hub <url>` (`The hub's address, instead of looking for one`), `--code <code>` (`The pairing code from Settings › Pairing`), `--mcp <url>` (`Pair the MCP server at this address instead of this app`), `--app <id>` (`The MCP server's app id, with --mcp`), `--bearer-stdin` (`Read the MCP server's bearer token from stdin, with --mcp`) and `--oauth` (`Sign the hub in to the MCP server in a browser, with --mcp`), and `Global options` lists the kit's global flags.
 
 ## 6. Errors
 
@@ -436,7 +437,7 @@ Each has OUTPUT.md §5's layout. A try that runs pair again repeats `--mcp` and 
 
 Each state gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/pair.<state>.<mode>.txt`: `mcp-first-pair`, `mcp-unchanged`, `mcp-skipped-tool`, `mcp-relaxed-pattern`, `mcp-skipped-and-relaxed` (pretty and no-color), `mcp-rule-paused`, `mcp-app-flag`, `mcp-no-default`, `mcp-needs-app` (piped and json), `mcp-app-invalid-in-place` (pretty and no-color), `mcp-bad-app-flag`, `app-without-mcp`, `mcp-bad-address`, `mcp-bad-address-credentials`, `mcp-unreachable`, `mcp-unreachable-http`, `mcp-app-managed`, `mcp-code-expired`, `mcp-scope-missing`, `mcp-request-invalid` and `mcp-wrong-form` (json: a `201` without `mcp` is `E-HUB-ERROR`, `response_invalid`).
 
-The bearer token's states are listed in §9.7.7.
+The bearer token's states are listed in §9.7.7, and the OAuth sign-in's in §9.8.6.
 
 ### 9.7 Servers that need a bearer token (BORG-486)
 
@@ -468,7 +469,7 @@ The names stay: `--bearer-stdin` says what it reads and where from, as `docker l
 The hub checks mailer's tools every 30 seconds and publishes each change.
 ```
 
-- **When it asks.** The first request carries no token. When the hub answers `502` `mcp_unreachable` with the `reason` `authorization` or `authorization_refused`, and the run is interactive (OUTPUT.md §7), the `Checking the code` spinner clears without a line, and the aside and the prompt print. The code isn't spent: a server that can't be listed never spends it (ADR-0025 §7).
+- **When it asks.** When the problem names an authorization server, §9.8.1's choice comes first, and this prompt follows a no. The first request carries no token. When the hub answers `502` `mcp_unreachable` with the `reason` `authorization` or `authorization_refused`, and the run is interactive (OUTPUT.md §7), the `Checking the code` spinner clears without a line, and the aside and the prompt print. The code isn't spent: a server that can't be listed never spends it (ADR-0025 §7).
 - **The aside** is a line at indent 2 in default fg, with the host bold: `<host> needs a bearer token. The code isn't spent.` It says why a question the user didn't expect has appeared, and that stopping now costs nothing. The host is written as §2.1 writes addresses: no scheme when it's `https://`, the full origin otherwise (`http://127.0.0.1:4101`).
 - **The prompt** is the kit's new secret prompt (`cli/src/kit/prompt.ts`, ADR-0030 §8): `› Bearer token (nothing shows as you type)`. It echoes nothing as it's typed or pasted, and has no default. Enter on nothing is §9.7.2's empty answer.
 - **The answered line** ends with `entered`, dim, in place of the answer, so the screen shows a token was given without showing it or its length. Plain mode has no prompts, so there is no plain form.
@@ -610,3 +611,207 @@ Each gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/c
 - **`--bearer-stdin`:** `mcp-bearer-stdin`, `mcp-bearer-stdin-not-needed` (a server that needs none still stores it), `mcp-bearer-stdin-plain-http`, `mcp-bearer-stdin-refused`, `mcp-bearer-stdin-without-mcp`, `mcp-bearer-stdin-tty` (pretty, no-color), `mcp-bearer-stdin-empty`, `mcp-bearer-stdin-prefixed`, `mcp-bearer-stdin-invalid`, `mcp-bearer-stdin-needs-answer` (no `--code`).
 - **Can't ask:** `mcp-authorization-needed` (piped and json), `mcp-authorization-needed-json-tty`, `mcp-authorization-needed-yes` (pretty, no-color).
 - **The token in no output:** every state above runs with the sentinel token `mcp-sentinel-7f3c9a`, and a test fails if it appears in any snapshot, on stdout or on stderr.
+
+### 9.8 Servers that need an OAuth sign-in (BORG-507)
+
+[ADR-0034](../../docs/adr/0034-mcp-oauth-discovery-registration-callback-and-refresh.md) §6 and §12 let the hub sign in to an MCP server's authorization server with OAuth 2.1, after a person allows it in a browser. The hub keeps the grant sealed and refreshes it with nobody present. pair starts the sign-in, shows the address to open, and waits until the browser has been through it. No token, code or state is ever printed, in any mode.
+
+**Words.** The person doesn't "consent", they sign in and allow access, so the copy says **sign in** and **sign-in** throughout. "OAuth" names what the hub keeps, where a bearer token is the other kind: the flag, the `credential` row and Settings. The ADR's names change, as §12 allows: `E-MCP-CONSENT` is **`E-MCP-SIGN-IN`**, and `W-CONSENT-ADDRESS` is **`W-CALLBACK-ADDRESS`**, after the address it is about. `--oauth` stays: it names what the hub will keep, as `--bearer-stdin` does, and it's the word the server's own docs use.
+
+Hosts are written as §2.1 writes addresses: no scheme when it's `https://`, the full origin otherwise. The authorization server is the problem's `authorizationServer` or the consent's `issuer`, written the same way (`auth.acme.internal`).
+
+#### 9.8.1 The choice, the browser and the wait
+
+When the hub answers `502` `mcp_unreachable` with the reason `authorization` and the problem has `authorizationServer`, an interactive run asks how the hub should sign in:
+
+```text
+
+  Pair an MCP server with a hub
+
+› Hub address (found one running on localhost:7400) http://localhost:7400
+› App id (from mailer.acme.internal) mailer
+› Pairing code (Settings › Pairing in the dashboard) KPL-7Q4-M2X
+  mailer.acme.internal needs a sign-in at auth.acme.internal, or a bearer
+  token. The code isn't spent.
+› Sign in with a browser? (Y/n) yes
+  Opening the sign-in page in your browser. If nothing opens, go to:
+  https://auth.acme.internal/authorize?response_type=code&client_id=c_19f2…
+⠋ Waiting for you to sign in at auth.acme.internal  Ctrl-C stops waiting
+```
+
+and once the browser has been through it:
+
+```text
+✓ Signed in at auth.acme.internal
+✓ Code accepted · single use, now spent
+✓ Published mailer@1.0.0  2 actions from 2 tools
+✓ No rules use mailer yet
+
+  ✓ mailer is paired with hub.local
+    server       https://mailer.acme.internal/mcp
+    credential   OAuth · auth.acme.internal · sealed by the hub
+    scopes       actions:serve
+    dashboard    http://localhost:7400/apps/mailer
+
+The hub checks mailer's tools every 30 seconds and publishes each change.
+```
+
+- **The aside** replaces §9.7.1's when there is a choice: `<host> needs a sign-in at <issuer host>, or a bearer token. The code isn't spent.`, default fg at indent 2, both hosts bold. It wraps with the kit's hanging indent. Without `authorizationServer`, §9.7.1's aside and the bearer prompt print, as now.
+- **The choice is a yes/no prompt,** the kit's confirm (OUTPUT.md §7), not a new list prompt: `› Sign in with a browser? (Y/n)`. Yes, the default, signs in. No goes straight to §9.7.1's `› Bearer token` prompt, with no second aside. The sign-in is the default because the server named an authorization server, and a browser needs nothing pasted. `--yes` in a terminal takes the default.
+- **The address lines** print to stderr, at indent 2 in default fg, the URL blue on its own line. The URL is atomic and never cut (OUTPUT.md §8): a terminal's soft wrap may break it, and it still copies whole. Which first line:
+
+  | The run                                                        | First line                                                           |
+  | -------------------------------------------------------------- | -------------------------------------------------------------------- |
+  | interactive, and the opener started (`cli/src/kit/browser.ts`) | `Opening the sign-in page in your browser. If nothing opens, go to:` |
+  | interactive, and the opener failed (no display, no `xdg-open`) | `Open this address in a browser to sign in:`                         |
+  | not interactive (`--oauth` in a pipe, CI, a script)            | `Open this address in a browser to sign in:`                         |
+
+  The CLI can't tell whether a browser really opened, so the first line never says it did. The URL is printed every time, so a person on another machine can open it (ADR-0034 §12).
+
+- **The wait** is a spinner on stderr: `Waiting for you to sign in at <issuer host>`, with `Ctrl-C stops waiting` as its dim detail. It polls every 2 seconds. Without a spinner (plain, forced colour on a non-TTY), one aside prints instead, dim: `Waiting for the sign-in at auth.acme.internal, for up to 10 minutes`. It never counts down: a line that redraws every second is noise in a log.
+- **When the hub answers `201`,** the spinner clears and `✓ Signed in at <issuer host>` prints, then §9.1's lines. `Signed in` has its subject last, so nothing follows it.
+- **The `credential` row** is `OAuth` in default fg, then ` · <issuer host> · sealed by the hub` dim, between `server` and `scopes` as §9.7.1's. Keys pad to `credential` plus 3.
+- **No `W-PLAIN-HTTP`.** No secret crosses from the CLI to the hub: the browser carries the code to the hub, and the CLI sends only the pairing code, as §9.1 does.
+
+**`W-CALLBACK-ADDRESS`** prints between the choice and the address lines, so it is read before the browser opens. It prints when the consent's `redirectUri` isn't at the hub address the CLI uses: `127.0.0.1`, `localhost` and `[::1]` on the same port count as one address (ADR-0034 §12). The redirect's own address is written as §2.1 writes hub addresses.
+
+```text
+› Sign in with a browser? (Y/n) yes
+! After the sign-in, your browser goes to 127.0.0.1:7400  not hub.acme.internal
+    That's the hub's own machine. From another machine, tunnel to it with
+    ssh -L 7400:127.0.0.1:7400 <host>, or start the hub with
+    --public-url https://hub.acme.internal
+  Open this address in a browser to sign in:
+```
+
+- **The warning line** says where the browser goes, the detail says where the CLI reached the hub.
+- **The fix line** depends on the redirect. Loopback: as above, both ways out, the commands green. Anything else: `If this browser can't reach the hub there, start the hub with --public-url https://hub.acme.internal`. `--public-url` carries the address the CLI used, which is the likeliest right answer.
+- **It doesn't ask to continue.** A browser on the hub's machine, or one already tunnelled, is fine, and pair can't tell.
+- **JSON:** `{ "code": "W-CALLBACK-ADDRESS", "message": "…", "redirect": "http://127.0.0.1:7400/api/v1/oauth/callback", "hub": "https://hub.acme.internal" }`.
+- **Catalogue summary:** `After an OAuth sign-in, the browser is sent to a hub address other than the one pair used.`
+
+**Ctrl-C while waiting** clears the spinner, prints one dim aside on stderr, and exits 130:
+
+```text
+  Stopped waiting. A sign-in finished in the next 10 minutes still pairs mailer.
+```
+
+This is the one Ctrl-C that prints (§6 prints nothing). The hub pairs the server at the callback whether or not pair is still waiting (ADR-0034 §6), so stopping silently would let a person think nothing will happen. Running the same command again with the same code picks up the same sign-in: the hub returns the pending one.
+
+**A server that turns out not to need a sign-in** (with `--oauth`, the hub listed the tools without one) pairs as §9.1, with no address lines and no `credential` row.
+
+#### 9.8.2 `--oauth`
+
+```sh
+koopla pair --mcp https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --oauth
+```
+
+- **It picks the browser without asking,** and sends `oauth: {}` with the first request (ADR-0034 §6). The run prints the address lines and waits, interactive or not: a person opens the URL wherever they are.
+- **Every other question** needs its flag or `--yes` when the run isn't interactive, as §9.7.3.
+- **Its errors** are local, before anything is sent, and exit 2. Both are `E-BAD-ARGUMENT`:
+
+  | Case                  | Headline                                       | Why                                                                            | Try                                                 |
+  | --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------- |
+  | without `--mcp`       | `--oauth only goes with --mcp`                 | `It signs the hub in to an MCP server. An app's own pairing needs no sign-in.` | `· see its arguments and flags: koopla pair --help` |
+  | with `--bearer-stdin` | `--oauth and --bearer-stdin don't go together` | `Each is a way for the hub to sign in to the server. Pick one.`                | `· see its arguments and flags: koopla pair --help` |
+
+**Help:** `Options` adds `--oauth` (`Sign the hub in to the MCP server in a browser, with --mcp`), after `--bearer-stdin`. §5's table gains the row: `--oauth` answers "Sign in with a browser?" with yes, with `--mcp` only.
+
+#### 9.8.3 `E-MCP-SIGN-IN`
+
+For `409` `consent_failed`, at any poll. The spinner clears and the error block prints:
+
+```text
+
+  ✕ The sign-in for mailer didn't finish
+    You denied access at auth.acme.internal. The code isn't spent.
+
+    Try
+    · run it again: koopla pair --mcp https://mailer.acme.internal/mcp --app
+      mailer --code KPL-7Q4-M2X --oauth
+
+  E-MCP-SIGN-IN · koopla.dev/docs/errors/mcp-sign-in
+```
+
+| `reason`               | Why                                                                                                         | Tries before "run it again"                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `denied`               | `You denied access at auth.acme.internal. The code isn't spent.`                                            | none                                                                                             |
+| `refused`              | `auth.acme.internal refused the sign-in (invalid_scope). The code isn't spent.`                             | `· check with whoever runs mailer.acme.internal`                                                 |
+| `token_request_failed` | `auth.acme.internal didn't give the hub a token after the sign-in. The code isn't spent.`                   | `· check with whoever runs mailer.acme.internal`                                                 |
+| `tools_unlisted`       | `The hub signed in, but mailer.acme.internal didn't list its tools with that access. The code isn't spent.` | `· check that the account you signed in with can use mailer's tools`                             |
+| `expired`              | `The sign-in wasn't finished within 10 minutes, or the hub restarted. The code isn't spent.`                | none; after "run it again": `· if the code has expired too, get a new one in Settings › Pairing` |
+
+- **The `refused` why** carries the server's error code in brackets, cleaned (OUTPUT.md §8). With none, the brackets go.
+- **pair's own deadline:** when `expiresAt` passes and the hub still says pending, pair stops polling and prints the `expired` row.
+- **The try** runs the same command with `--oauth`, so a second run doesn't ask the choice again. It keeps the code, which is still good.
+- **Exit 1,** as `E-MCP-UNREACHABLE`: the hub answered.
+- **Catalogue summary:** `The browser sign-in for an MCP server was denied, refused, or didn't finish.`
+- **JSON:** the kit's `error` object, with `"reason"`, `"error"` (the server's code for `refused`, else `null`), `"url"` and `"issuer"`.
+
+#### 9.8.4 `E-MCP-AUTHORIZATION` and OAuth
+
+ADR-0034 §12 widens §9.7.5's error in two ways.
+
+**It can't ask, and the hub named an authorization server.** The run isn't interactive or has `--json`, has neither `--oauth` nor `--bearer-stdin`, and the problem has `authorizationServer`. The headline names both ways in, and the first try is the browser:
+
+```text
+
+  ✕ The MCP server at https://mailer.acme.internal/mcp needs a sign-in
+    The server answered 401 Unauthorized. It signs in at auth.acme.internal.
+    The code isn't spent.
+
+    Try
+    · sign in with a browser: koopla pair --mcp
+      https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X --oauth
+    · or pipe a bearer token in: printf %s "$MCP_TOKEN" | koopla pair --mcp
+      https://mailer.acme.internal/mcp --app mailer --code KPL-7Q4-M2X
+      --bearer-stdin
+
+  E-MCP-AUTHORIZATION · koopla.dev/docs/errors/mcp-authorization
+```
+
+Without `authorizationServer` it stays §9.7.5's.
+
+**The hub can't sign in: `502` `oauth_unavailable`.** It comes back to `oauth: {}`, from `--oauth` or the choice. Headline: `The hub can't sign in to the MCP server at https://mailer.acme.internal/mcp`. The why is the reason's, then `The code isn't spent.`:
+
+| `reason`               | Why                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `no_metadata`          | `The server answered 401, but publishes no OAuth details the hub could find.`                                           |
+| `metadata_invalid`     | `The server's OAuth details aren't valid: {detail}`, the problem's, with its final full stop removed and one added back |
+| `no_pkce`              | `auth.acme.internal doesn't offer PKCE with S256, and the hub won't sign in without it.`                                |
+| `no_registration`      | `auth.acme.internal doesn't let the hub register itself, and the hub can't sign in any other way yet.`                  |
+| `registration_refused` | `auth.acme.internal refused to register the hub.`                                                                       |
+| `unreachable`          | `The hub couldn't reach auth.acme.internal.`                                                                            |
+
+When the authorization server isn't known, "auth.acme.internal" reads "The server's authorization server". The tries are the bearer token's, since that's the other way in: `· if the server takes a bearer token, pipe it in: printf %s "$MCP_TOKEN" | koopla pair --mcp <url> --app <id> --code <code> --bearer-stdin`, then, in a terminal, `· or run it again without --oauth, and answer no to use a bearer token`. A run that came through the choice, not the flag, ends instead with `· or run it again, and answer no to use a bearer token`.
+
+- **Catalogue summary** grows: `The MCP server needs a sign-in or a bearer token, refused the one given, or signs in at a server the hub can't use.`
+- **JSON:** the `error` object's `reason` is the problem's own (`authorization`, `authorization_refused`, or one of the six above), plus `"url"` and `"authorizationServer"` (`null` when unknown).
+
+#### 9.8.5 `--json`
+
+- **The result** is §9.5's, with `mcp.credential` `"oauth"` when the hub stored a grant. No token, code or state.
+- **The address goes to stderr,** alone on one line, with nothing before or after it, so a script or the e2e test can read it (ADR-0034 §12). This is the one exception to OUTPUT.md §2's "nothing on stderr" for `--json`, and only with `--oauth`: `--json` never asks, so the choice can't print.
+- **`W-CALLBACK-ADDRESS`** goes in `warnings`, never to stderr.
+- **Waiting** prints nothing more.
+
+#### 9.8.6 Snapshots for the build
+
+Each gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/pair.<state>.<mode>.txt`, unless it says otherwise. The opener is faked: it succeeds unless the state says it fails.
+
+- **The choice** (pretty, no-color): `mcp-oauth-choice` (yes, then paired), `mcp-oauth-choose-bearer` (no, then §9.7.1's prompt), `mcp-oauth-choice-yes-flag` (`--yes` in a terminal), `mcp-oauth-opener-failed`, `mcp-oauth-ctrl-c`.
+- **`--oauth`:** `mcp-oauth-flag`, `mcp-oauth-flag-piped` (no spinner: the waiting aside), `mcp-oauth-not-needed`, `mcp-oauth-without-mcp`, `mcp-oauth-with-bearer-stdin`.
+- **`W-CALLBACK-ADDRESS`:** `mcp-oauth-callback-loopback` (the hub reached at `https://hub.acme.internal`, the redirect on `127.0.0.1`), `mcp-oauth-callback-other` (the redirect at another HTTPS address), `mcp-oauth-callback-same` (`localhost` against `127.0.0.1` on one port: no warning).
+- **`E-MCP-SIGN-IN`:** `mcp-sign-in-denied`, `mcp-sign-in-refused`, `mcp-sign-in-refused-no-error`, `mcp-sign-in-token-request-failed`, `mcp-sign-in-tools-unlisted`, `mcp-sign-in-expired`, `mcp-sign-in-deadline` (pair's own deadline passes).
+- **`E-MCP-AUTHORIZATION`:** `mcp-authorization-needed-oauth` (piped and json, the problem with `authorizationServer`), and one per `oauth_unavailable` reason: `mcp-oauth-unavailable-no-metadata`, `…-metadata-invalid`, `…-no-pkce`, `…-no-registration`, `…-registration-refused`, `…-unreachable`, plus `mcp-oauth-unavailable-no-issuer` (the authorization server unknown).
+- **Secrets in no output:** every state above runs with a sentinel state, code and access token in the fake hub's answers, and a test fails if any of them appears in a snapshot, on stdout or on stderr. The authorization URL carries a sentinel state too, and it may appear only on the address line.
+
+#### 9.8.7 The name the authorization server shows
+
+The hub registers itself with a `client_name` (ADR-0034 §4). The authorization server shows it on its sign-in and consent page, in its own sentence, such as "**Koopla hub (hub.local)** wants to access your account", and in the person's list of connected apps afterwards. So it says what is asking and which hub, and nothing else:
+
+- **`Koopla hub (<name>)`**, where `<name>` is the hub's `--name`: `Koopla hub (hub.local)`, `Koopla hub (acme-prod)`.
+- **Just `Koopla hub`** when the name is the hub's fallback, `koopla-hub`, since `Koopla hub (koopla-hub)` says nothing twice.
+- **The name is cleaned** before it goes: control characters removed, spaces collapsed, and cut to 64 characters with `…`, so the whole stays under 80. The authorization server renders it, and the hub doesn't know how.
+- **`client_uri`** is `https://koopla.dev`, so the page can link to what Koopla is. No `logo_uri`: it would be one more URL the authorization server fetches, and the name already says it.
+- **Not "Koopla"** alone: the person may run several hubs, and the list of connected apps has to tell them apart when one is revoked.

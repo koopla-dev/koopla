@@ -13,9 +13,13 @@ export interface Finder {
   find(scan: Scan): Promise<readonly Candidate[]>;
 }
 
-export type Candidate = ActionCandidate | EventCandidate;
+/**
+ * S is where a candidate's types are: a TypeSource for TypeScript, or a
+ * place in the Python scan's document (ADR-0033 §12).
+ */
+export type Candidate<S = TypeSource> = ActionCandidate<S> | EventCandidate<S>;
 
-export interface ActionCandidate {
+export interface ActionCandidate<S = TypeSource> {
   readonly kind: "action";
   /** Matches the spec's actionName: refund_order */
   readonly name: string;
@@ -26,23 +30,23 @@ export interface ActionCandidate {
   readonly idempotent?: true;
   /** The handler's doc comment. */
   readonly description?: string;
-  readonly input: TypeSource;
-  readonly output: TypeSource;
+  readonly input: S;
+  readonly output: S;
 }
 
-export interface EventCandidate {
+export interface EventCandidate<S = TypeSource> {
   readonly kind: "event";
   /** Matches the spec's eventName: order.paid */
   readonly name: string;
   readonly origin: Origin;
   readonly suggested: boolean;
   readonly description?: string;
-  readonly payload: TypeSource;
+  readonly payload: S;
 }
 
 export interface Origin {
   readonly kind: "sdk" | "route" | "server-action" | "db-write";
-  /** "POST /api/orders/[id]/refund", "server action", "app.action" */
+  /** "POST /api/orders/[id]/refund", "POST /orders/{order_id}", "server action", "app.action" */
   readonly label: string;
   /** Relative to the app root, with "/". */
   readonly file: string;
@@ -60,7 +64,9 @@ export type GapReason =
   | "set"
   | "function"
   | "recursive"
-  | "missing";
+  | "missing"
+  /** Python: a type Pydantic can't describe (ADR-0033 §12). */
+  | "unsupported";
 
 export type TypeSource =
   | { readonly kind: "type"; readonly type: Type; readonly node: Node }

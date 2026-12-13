@@ -25,6 +25,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -399,11 +400,41 @@ func (h hubs) withStore(servers core.MCPServers, fn func(ctx context.Context, st
 	}
 	if servers != nil {
 		cfg.MCP = core.NewMCP(access, servers)
+		redirect, err := domain.ParsePublicURL("http://127.0.0.1:7400")
+		if err != nil {
+			return err
+		}
+		cfg.Consents = core.NewConsents(cfg.MCP, noAuthorizationServers{}, redirect, "conformance")
 	}
 	api := httpapi.New(cfg)
 
 	return fn(ctx, store, api, token)
 }
+
+// noAuthorizationServers is core.AuthorizationServers for MCP servers that
+// need no sign-in, as the reference servers don't: it finds none.
+type noAuthorizationServers struct{}
+
+func (noAuthorizationServers) Discover(context.Context, string, domain.AuthChallenge) (domain.AuthorizationServer, error) {
+	return domain.AuthorizationServer{}, &domain.OAuthUnavailableError{Reason: domain.OAuthNoMetadata}
+}
+
+func (noAuthorizationServers) Register(context.Context, domain.AuthorizationServer, domain.ClientMetadata) (domain.ClientRegistration, error) {
+	return domain.ClientRegistration{}, errNoSignIn
+}
+
+func (noAuthorizationServers) Exchange(context.Context, domain.Consent, domain.Secret) (domain.OAuthTokens, error) {
+	return domain.OAuthTokens{}, errNoSignIn
+}
+
+func (noAuthorizationServers) Refresh(context.Context, domain.OAuthGrant) (domain.OAuthTokens, error) {
+	return domain.OAuthTokens{}, errNoSignIn
+}
+
+func (noAuthorizationServers) Revoke(context.Context, domain.OAuthGrant) error { return errNoSignIn }
+
+// errNoSignIn is what noAuthorizationServers fails with past discovery.
+var errNoSignIn = errors.New("the conformance suite signs in to no authorization server")
 
 // readBack GETs the published version and requires the document back,
 // compared as JSON values.

@@ -212,6 +212,16 @@ func (r CallRecord) ContractFailure() bool {
 	return r.Outcome == CallInputInvalid || r.Outcome == CallOutputInvalid
 }
 
+// httpUnauthorized is HTTP's 401. domain doesn't import net/http.
+const httpUnauthorized = 401
+
+// Unauthorized reports whether the app refused the attempt's credential:
+// it was unreachable with HTTP status 401. For an MCP server with an OAuth
+// grant, that starts a refresh (ADR-0034 §9).
+func (r CallRecord) Unauthorized() bool {
+	return r.Outcome == CallUnreachable && r.HTTPStatus == httpUnauthorized
+}
+
 // CanReceiveCalls reports whether an app reached by to, with these tokens,
 // may be sent calls at now: it has a ServingToken, an active app token with
 // actions:serve (ADR-0007 §7, ADR-0030 §4), or it is a linked app whose

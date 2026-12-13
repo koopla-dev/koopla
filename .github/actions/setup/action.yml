@@ -1,5 +1,5 @@
 name: Setup
-description: Install Go, pnpm and Node at the repo's pinned versions, then make install.
+description: Install Go, pnpm, Node and uv at the repo's pinned versions, then make install.
 
 inputs:
   node-version:
@@ -24,6 +24,12 @@ runs:
         # Takes precedence over the file when set.
         node-version: ${{ inputs.node-version }}
         cache: pnpm
+
+    # Reads required-version from pyproject.toml. uv then installs the Python
+    # that .python-version pins (ADR-0033 §11).
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: true
 
     - shell: bash
       run: make install

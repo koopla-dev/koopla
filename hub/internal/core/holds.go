@@ -14,7 +14,7 @@ import (
 // Rules share.
 
 // Hooks tell the rest of the hub what a use case changed, after its commit.
-// Neither may block, and a nil one does nothing.
+// Wake, Changed and Unauthorized never block, and a nil one does nothing.
 type Hooks struct {
 	// Wake wakes the dispatcher, as after a resume releases deliveries;
 	// cmd passes Dispatcher.Notify.
@@ -22,6 +22,28 @@ type Hooks struct {
 	// Changed reports an event whose delivery moved, for the Events feed's
 	// live rows (ADR-0015 §7); cmd passes Activity.Changed.
 	Changed func(domain.EventID)
+	// Unauthorized reports the serving token of an MCP app whose OAuth
+	// grant's access token the server refused with 401, on a call or a
+	// sync, so it is refreshed (ADR-0034 §9); cmd passes
+	// Refresher.Trigger.
+	Unauthorized func(domain.TokenID)
+	// Revoke asks the authorization servers of the OAuth grants a commit
+	// removed to revoke their tokens, best effort, and returns when they
+	// answered or gave up, within 10 seconds (ADR-0034 §10); cmd passes
+	// Revoker.Revoke.
+	Revoke func(context.Context, []domain.OAuthGrant)
+}
+
+func (h Hooks) unauthorized(token domain.TokenID) {
+	if h.Unauthorized != nil {
+		h.Unauthorized(token)
+	}
+}
+
+func (h Hooks) revoke(ctx context.Context, grants []domain.OAuthGrant) {
+	if h.Revoke != nil && len(grants) > 0 {
+		h.Revoke(ctx, grants)
+	}
 }
 
 func (h Hooks) wake() {

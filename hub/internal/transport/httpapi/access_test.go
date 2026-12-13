@@ -199,6 +199,8 @@ func TestEveryEndpointNeedsACredential(t *testing.T) {
 		get("/api/v1/links"),
 		del("/api/v1/links/ada"),
 		del("/api/v1/tokens/tok_0000000000000000"),
+		post("/api/v1/tokens/tok_0000000000000000/consents", ""),
+		get("/api/v1/consents/cs_0000000000000000"),
 		{method: http.MethodPost, path: "/api/v1/session"},
 	}
 	others := []request{

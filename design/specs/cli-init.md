@@ -2,7 +2,7 @@
 
 The "koopla init" artboard (`artboards/cli/init.png`, `source/CliInit.dc.html`) shows one state: the first run in a Next.js app, in a terminal. This spec is the target for everything else: later runs, the plan and its confirm, "nothing to change", `--dry-run`, the flags, each error and warning, odd data, and the AGENTS.md block. Where it changes the board, it says why, and "Known issues in the canvas" in [`../README.md`](../README.md) lists the change.
 
-It builds on [`cli/OUTPUT.md`](../../cli/OUTPUT.md), the kit's spec, and on [ADR-0014](../../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md), which decides what init finds, builds and merges. Samples are pretty mode shown without ANSI, as in OUTPUT.md. Styles are named by role: **bold** subject, _dim_ (bright black) detail, green commands, blue paths outside the detail and types. Every sample fits 80 columns.
+It builds on [`cli/OUTPUT.md`](../../cli/OUTPUT.md), the kit's spec, and on [ADR-0014](../../docs/adr/0014-koopla-init-finders-schemas-and-re-runs.md), which decides what init finds, builds and merges. Python projects (FastAPI and Flask, [ADR-0033 §12](../../docs/adr/0033-python-sdk-api-schemas-transports-packaging-and-init.md#12-koopla-init-for-python-projects)) follow every rule here, and §12 gives what is theirs alone. Samples are pretty mode shown without ANSI, as in OUTPUT.md. Styles are named by role: **bold** subject, _dim_ (bright black) detail, green commands, blue paths outside the detail and types. Every sample fits 80 columns.
 
 ---
 
@@ -401,6 +401,7 @@ A gap is a type init can't describe. ADR-0014 §4 leaves it open (`{}`, or `{"ty
   | a function                                                    | `is a function`     |
   | recursion through an anonymous type                           | `refers to itself`  |
   | a `missing` source, such as an untyped `await request.json()` | `has no type`       |
+  | Python: a type Pydantic can't describe (`unsupported`, §12.5) | `is a Callable`     |
 
 - **The build line:** `Built N schemas`, where N counts entries in `schemas`, as the `wrote` line does. With no named types: `✓ Built the schemas  3 actions · 2 events`. Gaps add `1 needs a look` or `N need a look`.
 - **A gap the user filled** in `koopla.json` isn't warned about again (ADR-0014 §8), so the warning goes away once fixed.
@@ -430,14 +431,15 @@ The kit's catalogue summary for `W-SCHEMA-ANY` already reads "A schema accepts a
 
 The ADR's names stay. They are what the user sees in `koopla.json` (`--app`, `--actions`, `--events`) or what other tools use (`--dry-run`, `--no-install`, as in npm and create-next-app).
 
-| Flag                | Answers                                                              | Notes                                                                                                                           |
-| ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `--actions <names>` | the actions question                                                 | comma-separated names. `--actions ""` chooses none. Any name not offered fails with `E-BAD-ARGUMENT` (exit 2)                   |
-| `--events <names>`  | the events question, whatever its shape (§3.1)                       | as `--actions`                                                                                                                  |
-| `--app <id>`        | the app id, when asked                                               | invalid: `E-BAD-ARGUMENT`. Ignored on a later run, where `koopla.json`'s `app` stands                                           |
-| `--dry-run`         | the plan's confirm: nothing is written, and the SDK isn't added (§7) | the questions are still asked, or answered by flags and `--yes`                                                                 |
-| `--no-install`      | skips adding `@koopla/sdk`                                           | the add command becomes Next step 1                                                                                             |
-| `--yes`             | every question with its default, the plan's confirm with yes         | global. Never removes an entry or adds an endpoint the code doesn't declare (ADR-0014 §5). Keeps stale entries and warns (§2.1) |
+| Flag                     | Answers                                                              | Notes                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `--actions <names>`      | the actions question                                                 | comma-separated names. `--actions ""` chooses none. Any name not offered fails with `E-BAD-ARGUMENT` (exit 2)                    |
+| `--events <names>`       | the events question, whatever its shape (§3.1)                       | as `--actions`                                                                                                                   |
+| `--app <id>`             | the app id, when asked                                               | invalid: `E-BAD-ARGUMENT`. Ignored on a later run, where `koopla.json`'s `app` stands                                            |
+| `--target <module:attr>` | which app object a Python app's scan imports (§12.3)                 | as uvicorn and `flask --app` take it: `invoicer.main:api`, or a factory, `app:create_app`. In a JavaScript app: `E-BAD-ARGUMENT` |
+| `--dry-run`              | the plan's confirm: nothing is written, and the SDK isn't added (§7) | the questions are still asked, or answered by flags and `--yes`                                                                  |
+| `--no-install`           | skips adding `@koopla/sdk`                                           | the add command becomes Next step 1                                                                                              |
+| `--yes`                  | every question with its default, the plan's confirm with yes         | global. Never removes an entry or adds an endpoint the code doesn't declare (ADR-0014 §5). Keeps stale entries and warns (§2.1)  |
 
 The `E-BAD-ARGUMENT` for an unknown name lists what was offered in its `why`, so the fix is in the error: `--actions names refund, which isn't one of the choices` · why: `The choices are refund_order, get_order, list_products and create_discount.`
 
@@ -450,16 +452,21 @@ The `E-BAD-ARGUMENT` for an unknown name lists what was offered in its `why`, so
   Usage  koopla init [options]
 
   Options
-    --actions <names>   Choose the actions other apps may call, comma-separated
-    --events <names>    Choose the events this app publishes, comma-separated
-    --app <id>          The app id, when package.json's name doesn't fit
-    --dry-run           Show what would change, and write nothing
-    --no-install        Don't add @koopla/sdk; print the command instead
-    --yes               Take every default; never removes an entry
-    --json              Print one JSON result
+    --actions <names>       Actions other apps may call, comma-separated
+    --events <names>        Events this app publishes, comma-separated
+    --app <id>              The app id, when the project's name doesn't fit
+    --target <module:attr>  The app object to import, in a Python app
+    --dry-run               Show what would change, and write nothing
+    --no-install            Don't add the SDK; print the command instead
+    --yes                   Take every default; never removes an entry
+    --json                  Print one JSON result
 
   Docs koopla.dev/docs/cli/init
 ```
+
+`--target` widens the option column to 24 cells, so `--actions` and `--events` lose `Choose the`: with it their lines would take 83 columns (BORG-422). `--app` and `--no-install` name no file or package, because they serve Python apps too.
+
+`--target` in a JavaScript app fails with `E-BAD-ARGUMENT` (exit 2): `--target names a Python app object, and this app is JavaScript` · why: `init reads a JavaScript app's code without running it, so there is nothing to choose.`
 
 ## 6. Later runs
 
@@ -681,12 +688,13 @@ ADR-0014 §7's `InitResult`, plus `dry_run`:
 
 Every error has the layout of OUTPUT.md §5. The `why` says what init saw, and the try items are runnable. Pretty samples:
 
-**`E-NO-PACKAGE-JSON`** (exit 1). When a folder above has a `package.json`, the try item goes there.
+**`E-NO-PACKAGE-JSON`** (exit 1). When a folder above has a `package.json` or a Python marker, the try item goes there. The code stays, because codes are public; since BORG-422 its copy names the Python markers too (ADR-0033 §12).
 
 ```text
 
-  ✕ No package.json in this folder
-    init runs in an app's root folder, next to its package.json.
+  ✕ No app in this folder
+    init runs next to package.json, or in a Python app next to pyproject.toml,
+    requirements.txt, setup.py or Pipfile.
 
     Try
     · run it in the app's root: cd ../.. && npx koopla init
@@ -696,12 +704,13 @@ Every error has the layout of OUTPUT.md §5. The `why` says what init saw, and t
 
 With none above, the why adds `None of the folders above has one either.` and there is no Try.
 
-**`E-FRAMEWORK-UNSUPPORTED`** (exit 1). The why names what init reads, and what it found instead:
+**`E-FRAMEWORK-UNSUPPORTED`** (exit 1). The why names what init reads, and the file it looked in. In a Python app that file is whichever declares the dependencies: `pyproject.toml`, `requirements.txt`, or both (`pyproject.toml and requirements.txt list none of them.`).
 
 ```text
 
   ✕ init can't find routes in this app yet
-    It reads Next.js (app router) and Express apps. package.json has neither.
+    It reads Next.js (app router), Express, FastAPI and Flask apps. package.json
+    has none of them.
 
     Try
     · write koopla.json by hand: koopla.dev/docs/manifest
@@ -864,3 +873,362 @@ Declare every action and event in `koopla.json` in code, with the same name. The
 ADR-0014 §9 lists the command tests. Each state below gets `pretty`, `no-color` and `json` snapshots in `cli/test/__snapshots__/commands/init.<state>.<mode>.txt`, and the Designer reviews the pretty ones against this spec and the board:
 
 `first-run` (the board, on the `next-shop` fixture), `first-run-express`, `first-run-yes-express` (`--yes` adds no route, and the empty note of §1.2), `first-run-none-chosen-express` (§1.2, interactive, nothing chosen), `first-run-yes-sdk` (`--yes` adds what the SDK declares, on `express-billing`), `first-run-no-install`, `first-run-dry-run`, `first-run-app-id`, `later-nothing`, `later-plan` (yes), `later-plan-declined`, `later-dry-run`, `later-yes-no-tty`, `needs-answer`, `agents-md-markers`, `manifest-mismatch`, `stale-entry` (§6.4, interactive, the plan's `-` line), `stale-entry-yes` (§6.4, `--yes`), `sixty-routes` (§3.4), and one per error of §8. From §1.1 (BORG-503): `first-run-express-js` (a JavaScript Express app with no `@types/express`, routes found), `nothing-found` (`no-matches`), `nothing-found-not-installed`, `sdk-unresolved` (the SDK added this run), `sdk-unresolved-no-install`. In every snapshot, Found's actions total the number of actions offered, and its SDK part counts every `app.event` too (§1). `first-run-yes-sdk` (`express-billing`, one action and one event) prints `✓ Found 1 action and 1 event declared with the SDK, and 1 route`, and `manifest-mismatch` prints `✓ Found 1 action declared with the SDK, 2 routes and 1 server action`.
+
+## 12. Python projects (BORG-422)
+
+[ADR-0033 §12](../../docs/adr/0033-python-sdk-api-schemas-transports-packaging-and-init.md#12-koopla-init-for-python-projects) keeps everything after the scan as ADR-0014 decided, so §1 to §10 hold for FastAPI and Flask apps as they are: the questions, the flags, the plan, the warnings, the write lines and JSON. This section gives the copy that is Python's alone: the Detected line, the new Imported line, origins and gaps, adding the SDK, the Next block, the two new errors and the AGENTS.md block.
+
+The CLI is still the npm package, so every command a Python user is told to run is `npx koopla …`, as in a JavaScript app (ADR-0033 Consequences: Python developers need Node 24 for the CLI).
+
+### 12.1 The first run
+
+A FastAPI app with uv, before it uses the SDK. It's the common case: a vibe-coded backend with routes and Pydantic models.
+
+```text
+
+  koopla 0.1.0 · describe this app so other apps can use it
+
+✓ Detected FastAPI 0.115  Python · uv
+✓ Imported app.main:app  Python 3.13 · .venv
+✓ Found 4 routes  in 0.9s
+
+Which of these should other apps be able to call?
+  ◉ create_order     POST   /orders
+  ◉ get_order        GET    /orders/{order_id}
+  ◯ list_orders      GET    /orders
+  ◯ delete_order     DELETE /orders/{order_id}
+  space to toggle · a for all · enter to confirm
+› 2 of 4 selected ✓
+
+Events · none declared with app.event
+
+✓ Built 2 schemas  1 needs a look
+  ! get_order.output is Any  app/main.py:31
+    It accepts any value for now. Type it in code or set it in koopla.json.
+
+✓ wrote koopla.json       2 actions · 0 events · 2 schemas
+✓ wrote AGENTS.md         tells your coding tool to keep the manifest current
+✓ added koopla            uv add · 1.4s
+
+  Your code doesn't serve these yet. AGENTS.md tells your coding tool how.
+
+┃ Next
+┃ 1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
+┃ 2  Pair this app     npx koopla pair
+
+Docs koopla.dev/docs/quickstart · add --json for machine-readable output
+```
+
+Line by line, where it differs from §1:
+
+- **Detected.** The subject is the framework and its version: the major version (`Flask 3`), or major and minor while the major is 0 (`FastAPI 0.115`), because FastAPI's 0.x minors are its breaking releases. The version is the locked one (`uv.lock`, `poetry.lock`, `pdm.lock`), else an exact `==` pin; a range alone gives no version (`✓ Detected FastAPI  Python · pip`), since its lower bound may not be what's installed. Both frameworks: `FastAPI 0.115 and Flask 3`. The detail is `Python` and the package manager as it writes itself: `uv`, `Poetry`, `PDM`, `pip`. Detected still prints before anything runs (ADR-0033 §12), so it carries no Python version.
+- **Imported** is a new step between `Read koopla.json` (later runs) and Found. Its spinner label is `Importing app.main:app`, with the target as soon as discovery names it, so a slow import shows what is running. The result:
+  - **The subject** is the target as uvicorn takes it, `module:attr`. A Flask factory shows the call: `app:create_app()`.
+  - **The detail** is the Python version, major and minor, and where it came from: the virtual environment's path relative to the app root (`.venv`, `venv`, `../../.venv`); for `$VIRTUAL_ENV` outside the repository, its path with `~` for the home folder, dropped from the end at narrow widths as any detail is; `python3 on PATH` when there is no environment.
+  - It's what the user needs when the scan surprises them: which object init ran, and in which Python. `E-PYTHON-ENV` and `E-PYTHON-APP` (§12.6) take its place when it fails.
+- **Found** has no `server action` part in a Python app. Its parts are `N actions declared with the SDK` (with its events, as §1 sets), `N routes` and `N only in koopla.json`. Nothing found: `✓ Found no routes  in 0.9s`. The time counts the import and the scan, which run in one process.
+- **Events.** Python has no webhook or database finder, so the SDK is the only source of events. The title line reads `Events · declared with app.event` above the first run's list, and `Events · none declared with app.event` when there are none. The first run's confirm is §3.1's: `› Publish these 2 events? (Y/n)`.
+- **Spinner labels:** `Detecting project`, `Reading koopla.json`, `Importing <target>` (it lasts until the scan ends, so there is no `Scanning routes`), `Building schemas from your type hints`, `Adding koopla`.
+- **The wiring note, the empty note and Next** follow §1 and §1.2, with §12.4's changes for adding the SDK.
+
+Plain:
+
+```text
+ok    Detected FastAPI 0.115  Python, uv
+ok    Imported app.main:app  Python 3.13, .venv
+ok    Found 4 routes  in 0.9s
+```
+
+### 12.2 Origins and names
+
+| Origin                    | Detail                                       |
+| ------------------------- | -------------------------------------------- |
+| `app.action`, `app.event` | `app.action · invoicer/actions.py:11`, as §1 |
+| FastAPI route             | `POST /orders/{order_id}/refund`             |
+| Flask route               | `POST /orders/<int:order_id>/refund`         |
+| entry in koopla.json only | `only in koopla.json`, as §1                 |
+
+- **Paths are shown as the app writes them,** `{order_id}` in FastAPI and `<int:order_id>` in Flask, so the user finds the route by searching for it. Names come from `names.ts` as in JavaScript (ADR-0033 §12), so both give `refund_order`.
+- The method column is padded as in §1. A Flask rule with several methods is one row per method, each with its own name, as Express's `app.route().get().post()` is.
+- File paths are relative to the app root with `/`, on Windows too.
+
+### 12.3 `--target`
+
+`--target <module:attr>` names the object the scan imports: a FastAPI or Flask app, or a Flask factory, which init calls with no arguments. It's the form uvicorn and `flask --app` take, so a user can copy it from how they start the app.
+
+- **Given,** it replaces discovery: init imports exactly that, and the Imported line shows it.
+- **Not given,** discovery finds one object or stops with `E-PYTHON-APP` (§12.6): `not_found` when there is none, `ambiguous` when there are several. The `ambiguous` error lists each with its `--target` value, so the fix is a copy.
+- **On a later run** `--target` must be given again: init keeps no state (ADR-0014 §5). The AGENTS.md block (§12.7) names it when the run used it, so a coding tool re-runs init the same way.
+
+### 12.4 Adding the SDK, and Next
+
+uv, Poetry and PDM record a dependency, so init adds `koopla` as it adds `@koopla/sdk`: `✓ added koopla  uv add · 1.4s`, with `poetry add` and `pdm add`. `--no-install`, a dry run, or a failed add put `Add the SDK  uv add koopla` first in Next, as §1 does. `E-INSTALL-FAILED` (§8) keeps its layout with `koopla` in place of `@koopla/sdk`: `✕ Couldn't add koopla` / `uv add koopla exited with 1. koopla.json and AGENTS.md are written.` Until BORG-419 publishes `koopla` this is what a real add prints, as it was for `@koopla/sdk` before P3.
+
+**pip** can't record a dependency, so init never runs it (ADR-0033 §12). What prints depends on two facts the scan reports: whether a dependency file lists `koopla`, and whether `koopla` imports in the app's Python.
+
+| Listed | Imports | Output                                                                                |
+| ------ | ------- | ------------------------------------------------------------------------------------- |
+| yes    | yes     | nothing                                                                               |
+| yes    | no      | Next starts with `1  Install the SDK  pip install koopla`                             |
+| no     | yes     | the dependency note                                                                   |
+| no     | no      | Next starts with `1  Add the SDK  pip install koopla`, and the dependency note prints |
+
+- **The dependency note** is an aside like the wiring note (indent 2, default fg, the file in blue), after it when both print: `  pip doesn't record dependencies, so add koopla to requirements.txt too.` The file is the one that lists the framework: `requirements.txt` (or the `requirements*.txt` that does), else `pyproject.toml's dependencies`. 73 columns with `requirements.txt`, so it fits.
+- **The pip command** is the one that reaches the app's Python: `pip install koopla` when that environment is active (`$VIRTUAL_ENV`), `.venv/bin/pip install koopla` when init found it itself (`.venv\Scripts\pip` on Windows), and `python3 -m pip install koopla` for `python3 on PATH`.
+- JSON's `sdk` is `"added"`, `"present"`, or `"not_added"` for every row where pip has something to do. `next` lists the command, as for every other Next step.
+
+The pip first run, below the questions:
+
+```text
+✓ wrote koopla.json       2 actions · 0 events · 2 schemas
+✓ wrote AGENTS.md         tells your coding tool to keep the manifest current
+
+  Your code doesn't serve these yet. AGENTS.md tells your coding tool how.
+  pip doesn't record dependencies, so add koopla to requirements.txt too.
+
+┃ Next
+┃ 1  Add the SDK       .venv/bin/pip install koopla
+┃ 2  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
+┃ 3  Pair this app     npx koopla pair
+
+Docs koopla.dev/docs/quickstart · add --json for machine-readable output
+```
+
+### 12.5 Gaps and warnings
+
+Gaps are §4's, with Python's type names in the reason, so the user sees the type they wrote:
+
+| Gap (ADR-0033 §12)                            | `reason`      | Reason text                                     |
+| --------------------------------------------- | ------------- | ----------------------------------------------- |
+| `Any`, `object`                               | `any`         | `is Any`, `is object`                           |
+| a type Pydantic can't describe                | `unsupported` | `is a Callable`, `is a deque` (the type's name) |
+| no annotation (an input, or a missing return) | `missing`     | `has no type`                                   |
+| a Flask request body                          | `missing`     | `has no type`                                   |
+
+- **The type is blue,** as in §4. Its name is the one in the code, without the module (`deque`, not `collections.deque`).
+- **The fix line** is §4's. When every gap listed is a Flask body, it reads `Flask doesn't type request bodies. Declare it with @app.action, or set it in koopla.json.` (one) or `… Declare them with @app.action, …` (several), since "type it in code" has no Flask form.
+- **`W-NOTHING-FOUND`** (§1.1): `no-matches` only, since an app whose packages aren't installed stops with `E-PYTHON-ENV`. `! Found no routes  9 files in 0.9s` / `Declare actions with @app.action, then run npx koopla init again.`
+- **`W-SDK-UNRESOLVED`** never prints for Python: code that imports `koopla` while it isn't installed can't be imported, and that is `E-PYTHON-ENV`.
+
+### 12.6 Errors
+
+Both are exit 1 and have OUTPUT.md §5's layout. Their pages are `koopla.dev/docs/errors/python-env` and `…/python-app`.
+
+#### `E-PYTHON-ENV`: the app's Python can't run the scan
+
+The headline says what's missing, the why says where init looked, and the try items install it. Every case ends with `· then run init again: npx koopla init`.
+
+No Python at all, or one older than 3.11:
+
+```text
+
+  ✕ No Python 3.11 or later for this app
+    init imports the app in its own Python, and found none: no active virtual
+    environment, no .venv or venv, and no python3 on PATH.
+
+    Try
+    · make one: uv sync --python 3.11
+    · then run init again: npx koopla init
+
+  E-PYTHON-ENV · koopla.dev/docs/errors/python-env
+```
+
+```text
+
+  ✕ This app's Python is 3.9, and init needs 3.11 or later
+    init imports the app in its own Python, the one in .venv.
+```
+
+The framework isn't installed:
+
+```text
+
+  ✕ This app's packages aren't installed in .venv
+    fastapi doesn't import in its Python 3.13, so init can't load the app.
+
+    Try
+    · install them: uv sync
+    · then run init again: npx koopla init
+
+  E-PYTHON-ENV · koopla.dev/docs/errors/python-env
+```
+
+The code imports `koopla`, and it isn't installed:
+
+```text
+
+  ✕ koopla isn't installed in .venv
+    app/koopla.py imports it, so init can't load the app without it.
+
+    Try
+    · add it: uv add koopla
+    · then run init again: npx koopla init
+```
+
+- **Where it looked** is the Imported line's detail (§12.1): `in .venv`, `in ../../.venv`, `for python3 on PATH`. With no environment, the framework headline is `This app's packages aren't installed` and the why adds `, and init found no virtual environment`.
+- **The version in "make one"** is `.python-version`'s when it names 3.11 or later, else `requires-python`'s lower bound when that is 3.11 or later, else `3.11`.
+- **Try commands, by package manager:**
+
+  | Case                 | uv                      | Poetry                                  | PDM                           | pip                                                                     |
+  | -------------------- | ----------------------- | --------------------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
+  | no or old Python     | `uv sync --python 3.11` | `poetry env use 3.11 && poetry install` | `pdm use 3.11 && pdm install` | `python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt` |
+  | packages             | `uv sync`               | `poetry install`                        | `pdm install`                 | `<pip> install -r requirements.txt`, or `<pip> install -e .`            |
+  | `koopla`, listed     | `uv sync`               | `poetry install`                        | `pdm install`                 | `<pip> install koopla`                                                  |
+  | `koopla`, not listed | `uv add koopla`         | `poetry add koopla`                     | `pdm add koopla`              | `<pip> install koopla`                                                  |
+
+  `<pip>` is §12.4's pip command. With no environment, the pip "packages" item makes one first: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`. uv fetches Python itself; for the others, when init found no Python 3.11 or later anywhere, a first item reads `· install Python 3.11 or later: python.org/downloads`. Long commands wrap with a hanging indent (OUTPUT.md §8).
+
+- **JSON** `details`: `reason` (`no_python`, `old_python`, `packages_missing`, `koopla_missing`), `python` (`"3.9.6"`, or `null`), `environment` (the Imported detail's path, or `null`), and `module` (`"fastapi"`, `"koopla"`) for the last two.
+- **Catalogue summary:** "init needs the app's own Python, 3.11 or later, with its packages installed, to read the app's types."
+
+#### `E-PYTHON-APP`: the app object can't be loaded
+
+`not_found`, FastAPI:
+
+```text
+
+  ✕ init can't find the app's FastAPI object
+    It looks for a module-level FastAPI(…). None of the 14 .py files has one.
+
+    Try
+    · name it as uvicorn takes it: npx koopla init --target main:app
+
+  E-PYTHON-APP · koopla.dev/docs/errors/python-app
+```
+
+Flask's why is two lines, `It looks for a module-level Flask(…) or a create_app or make_app factory.` / `None of the 9 .py files has one.`, and its try `· name it as flask --app takes it: npx koopla init --target app:create_app`. The try is the one item that isn't the app's own value, because init found none: the example is each tool's documented default, so it teaches the form.
+
+`--target` that names nothing is `not_found` too, with the target in the headline:
+
+| `--target` names              | Headline and why                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| a module Python can't find    | `No module app.mian in this app` / `Python can't find it from the app root.`   |
+| an attribute the module lacks | `app.main has no attribute api` / `It imported, and has nothing by that name.` |
+| something that isn't an app   | `app.main:api isn't a FastAPI or Flask app` / `It's a dict.` (the type's name) |
+
+Its try is `· use the one init found: npx koopla init --target invoicer.main:api` when discovery finds exactly one, else `· let init look for it: npx koopla init`.
+
+`ambiguous`:
+
+```text
+
+  ✕ This app has 2 FastAPI objects, and init imports one
+    Choose the one your server runs.
+
+    · invoicer.admin:admin   invoicer/admin.py:12
+    · invoicer.main:api      invoicer/main.py:31
+
+    Try
+    · choose one: npx koopla init --target invoicer.admin:admin
+
+  E-PYTHON-APP · koopla.dev/docs/errors/python-app
+```
+
+The facts list every object found, in path order, with its `--target` value and where it's made. The try uses the first. A FastAPI and a Flask object: `This app has 2 app objects, and init imports one`.
+
+`several_sdk_apps` (BORG-422's build): the app makes more than one `Koopla`, and the `sdk` finder reads one (ADR-0033 §12):
+
+```text
+
+  ✕ This app makes 2 Koopla objects, and init reads one
+    An app has one Koopla, which declares all of its actions and events.
+
+    · app/koopla.py:7
+    · app/admin.py:4
+
+    Try
+    · keep one, then run init again: npx koopla init
+
+  E-PYTHON-APP · koopla.dev/docs/errors/python-app
+```
+
+`import_failed`:
+
+```text
+
+  ✕ Importing app.main:app raised KeyError
+    init imports the app to read its routes and types, as uvicorn does. It
+    loads no .env file.
+
+    KeyError: 'DATABASE_URL'
+      at app/db.py:8
+
+    Try
+    · fix it, then run init again: npx koopla init
+
+  E-PYTHON-APP · koopla.dev/docs/errors/python-app
+```
+
+- **The exception** prints as E-INSTALL-FAILED's output does (§8): dim, indent 4, cleaned as untrusted text, at most 5 lines. The first is `<type>: <message>`; then `at <file>:<line>`, indent 6, for the innermost frame in the app's own files, so the user lands in their code, not in a library. JSON has the whole message.
+- **`It loads no .env file`** is in the why because a missing variable is the likeliest failure: init's Python gets the shell's environment without `KOOPLA_*` (ADR-0033 §12), and nothing from `.env`.
+- **A `ModuleNotFoundError`** for a module other than the framework or `koopla` puts `· install the app's packages: uv sync` (§12.6's "packages" command) before the fix item: it's the likeliest cause.
+- **JSON** `details`: `reason`; `target` (or `null` for `not_found` without `--target`); for `not_found`, `files`; for `ambiguous`, `candidates`, each `{ "target", "file", "line" }`; for `several_sdk_apps`, `apps`, each `{ "file", "line" }`; for `import_failed`, `exception`: `{ "type", "message", "file", "line" }`.
+- **Catalogue summary:** "init can't load the app object it needs to read a Python app's routes and types."
+
+**Ctrl-C** during `Importing …` stops the scanner's process. Nothing is written before it, as §8 says.
+
+### 12.7 The AGENTS.md block
+
+The Python block replaces §10's whenever init detected a Python project, so a folder gets one language's block. Its framework lines are the variable part, as in §10: one for FastAPI, one for Flask, both when both were found. The `(FastAPI)` and `(Flask)` marks below say which line is which and aren't printed.
+
+```md
+<!-- koopla:begin -->
+
+## Koopla
+
+This app works with other apps through a [Koopla](https://koopla.dev/docs) hub. `koopla.json` is its contract: other apps rely on every action and event in it, so keep it true. `npx koopla init` writes this section; edit outside the markers.
+
+### Serve the contract with `koopla`
+
+Declare every action and event in `koopla.json` in code, with the same name. The app can't connect while the two disagree.
+
+    # app/koopla.py
+    from koopla import Call, Koopla
+
+    app = Koopla(name="<the app in koopla.json>")
+
+    @app.action("refund_order")
+    def refund_order(input: RefundInput, call: Call) -> Refund: …
+
+    order_paid = app.event("order.paid", OrderPaid)
+
+- Type each input, output and payload with a Pydantic model, a dataclass or a `TypedDict`. `koopla init` builds the schemas in `koopla.json` from these types.
+- Publish an event after the change it reports is saved: `order_paid.publish(payload)`, or `await order_paid.apublish(payload)` in async code.
+- Hub calls arrive through `api.include_router(router(app))`, from `koopla.fastapi`. Call `app.connect()` in the app's lifespan and `app.close()` when it ends. (FastAPI)
+- Hub calls arrive through `flask_app.register_blueprint(blueprint(app))`, from `koopla.flask`. Call `app.connect()` once the app is created. (Flask)
+- The SDK reads `KOOPLA_HUB` and `KOOPLA_TOKEN` from the environment, never from `.env` files: load `.env.local` when you start the app.
+
+### When you change the code
+
+- After adding an endpoint or changing the types a handler takes or returns, declare it with the SDK, then run `npx koopla init --yes`. It imports the app to read its types, so run it with the app's virtual environment active. It updates `koopla.json` and keeps what was edited there by hand.
+- Fix a `W-SCHEMA-ANY` warning by giving the value a real type in code, or by setting its schema in `koopla.json`.
+- Bump `version` in `koopla.json` whenever the contract changes. Removing or renaming an action, event or field, or making an input stricter, breaks other apps: bump the major version.
+
+<!-- koopla:end -->
+```
+
+- **The sample is the same for every app,** as §10's is, and indented rather than fenced for the same reason. Its names match §10's, so the naming rules read the same in both languages.
+- **With `--target`,** the init command in "When you change the code" carries it: `npx koopla init --yes --target invoicer.main:api`. It's the one value from the run in the block, and without it a coding tool's re-run stops at `E-PYTHON-APP`.
+- **Updating:** the block depends on the CLI version, the language, the frameworks and the target, so a change in any of them is the plan's `~ AGENTS.md  the koopla block · …` item (§6.1).
+
+### 12.8 JSON
+
+§7's `InitResult` as it is, with Python's values: `frameworks` entries `{ "id": "fastapi", "name": "FastAPI", "version": "0.115.6", "detail": null }` and `{ "id": "flask", … }`, and `package_manager` `"uv"`, `"poetry"`, `"pdm"` or `"pip"`. One field is added, absent for JavaScript apps, so a script can see what ran:
+
+```json
+{
+  "python": {
+    "version": "3.13.1",
+    "environment": ".venv",
+    "target": "app.main:app"
+  }
+}
+```
+
+`environment` is the Imported line's detail, or `null` for `python3 on PATH`.
+
+### 12.9 Snapshots
+
+Each gets `pretty`, `no-color` and `json`, on a recorded scan (ADR-0033 §12), and the Designer reviews the pretty ones against this section:
+
+`python-first-run` (§12.1, FastAPI with uv), `python-first-run-pip` (§12.4, the "no, no" row), `python-first-run-flask` (a factory, the Flask origins of §12.2 and a Flask body's fix line), `python-first-run-sdk` (an app declaring one action and one event, so `Events · declared with app.event` and its confirm), `python-later-nothing` (`examples/invoicer-py` with `--yes`, §13 step 4 of ADR-0033), `python-target` (`--target` given, with the AGENTS.md command that carries it), `python-schema-unsupported`, `python-nothing-found`, and one per case of §12.6: `python-env-no-python`, `python-env-old-python`, `python-env-packages`, `python-env-koopla`, `python-app-not-found`, `python-app-not-found-flask`, `python-app-target-missing`, `python-app-ambiguous`, `python-app-several-sdk`, `python-app-import-failed`. Plus `no-package-json` and `framework-unsupported-python` for §8's new copy, and `target-in-javascript` for §5's `E-BAD-ARGUMENT`.

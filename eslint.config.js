@@ -67,6 +67,9 @@ export default defineConfig(
   globalIgnores(["examples/shop/.next/", "examples/shop/next-env.d.ts"]),
   // What Astro and Lighthouse CI generate for the site (ADR-0027).
   globalIgnores(["site/.astro/", "site/.lighthouseci/", "site/e2e-output/"]),
+  // The uv workspace's environment (ADR-0033): installed packages ship their
+  // own JS. ESLint's flat config doesn't read .gitignore.
+  globalIgnores(["**/.venv/"]),
 
   eslint.configs.recommended,
   comments.recommended,

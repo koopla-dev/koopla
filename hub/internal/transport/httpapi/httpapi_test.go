@@ -297,6 +297,9 @@ type env struct {
 	// servers are the MCP servers behind the API's MCP, which declares
 	// mailer-local as a stdio server.
 	servers *fakeServers
+	// auth is the authorization servers behind the API's sign-ins, which
+	// find none until a test sets one.
+	auth *fakeAuth
 	// logs holds everything the hub logged.
 	logs *logBuffer
 	// sockets records the sessions the API hands over (ADR-0031 §6).
@@ -347,10 +350,16 @@ func buildEnv(t *testing.T, wrap func(core.Store) core.Store, link func(core.Sto
 	rulesStore := &hookStore{Store: store}
 	activity := core.NewActivity(store, feed, log)
 	servers := newFakeServers("mailer-local")
+	auth := &fakeAuth{}
 	sockets := &fakeSockets{}
+	mcpApps := core.NewMCP(access, servers)
+	redirect, err := domain.ParsePublicURL(testPublicURL)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var upstream *core.Upstream
 	if link != nil {
-		calls := core.NewCalls(store, feed, map[domain.TransportKind]core.Caller{}, c.Now, &counterRandom{}, log, testSealingKey)
+		calls := core.NewCalls(store, feed, map[domain.TransportKind]core.Caller{}, c.Now, &counterRandom{}, log, testSealingKey, core.Hooks{})
 		upstream = link(store, calls, feed, c.Now)
 	}
 	handler := httpapi.New(httpapi.Config{
@@ -365,7 +374,8 @@ func buildEnv(t *testing.T, wrap func(core.Store) core.Store, link func(core.Sto
 		EventLog:  core.NewEventLog(store, c.Now),
 		Audit:     core.NewAudit(store, feed, c.Now, streamRandom(3)),
 		Replays:   core.NewReplays(store, c.Now, streamRandom(4), feed, func() {}, activity.Changed),
-		MCP:       core.NewMCP(access, servers),
+		MCP:       mcpApps,
+		Consents:  core.NewConsents(mcpApps, auth, redirect, "hub.local"),
 		Sessions:  core.NewSessions(store, feed, core.Hooks{}, c.Now),
 		Sockets:   sockets,
 		Now:       c.Now,
@@ -378,7 +388,7 @@ func buildEnv(t *testing.T, wrap func(core.Store) core.Store, link func(core.Sto
 	})
 	return &env{
 		handler: handler, clock: c, operator: operator, access: access, feed: feed, monitor: monitor, activity: activity,
-		rulesStore: rulesStore, store: store, path: path, servers: servers, sockets: sockets, logs: logs,
+		rulesStore: rulesStore, store: store, path: path, servers: servers, auth: auth, sockets: sockets, logs: logs,
 	}
 }
 

@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "app": "invoicer",
+  "version": "1.2.0",
+  "dry_run": false,
+  "frameworks": [
+    {
+      "id": "fastapi",
+      "name": "FastAPI",
+      "version": "0.168.0"
+    }
+  ],
+  "package_manager": "uv",
+  "files": {
+    "koopla.json": "unchanged",
+    "AGENTS.md": "unchanged"
+  },
+  "changes": [],
+  "counts": {
+    "actions": 1,
+    "events": 0,
+    "schemas": 2
+  },
+  "sdk": "present",
+  "python": {
+    "version": "3.14.3",
+    "environment": ".venv",
+    "target": "invoicer.main:api"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

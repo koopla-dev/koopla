@@ -1,0 +1,32 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+ok    Imported app.main:api  Python 3.14, .venv
+ok    Found 1 action and 1 event declared with the SDK, and 1 route  in <0.1s
+
+
+Events, declared with app.event
+  add   order.refunded    app.event, app/koopla.py:31
+
+ok    Built 3 schemas
+
+ok    wrote koopla.json       2 actions, 1 event, 3 schemas
+ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
+
+warn  koopla.json names 1 thing your code doesn't declare  get_refund
+      Serve it with koopla, or connect() fails. AGENTS.md says how.
+
+next  1  Run a hub         docker run -p 127.0.0.1:7400:7400 koopla/hub
+next  2  Pair this app     npx koopla pair
+
+Docs koopla.dev/docs/quickstart, add --json for machine-readable output
+--- stderr
+Which of these should other apps be able to call?
+      [x] refund_order    app.action, app/koopla.py:25
+      [x] get_refund      GET /refunds/{refund_id}
+      space to toggle, a for all, enter to confirm
+ask   2 of 2 selected ok
+ask   Publish this event? (Y/n) yes
+
+[exit 0]

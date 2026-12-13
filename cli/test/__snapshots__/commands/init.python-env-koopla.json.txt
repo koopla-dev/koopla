@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-ENV",
+    "message": "koopla isn't installed in .venv",
+    "why": "app/koopla.py imports it, so init can't load the app without it.",
+    "try": [
+      {
+        "label": "add it",
+        "command": "uv add koopla"
+      },
+      {
+        "label": "then run init again",
+        "command": "koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-env",
+    "reason": "koopla_missing",
+    "python": "3.13.1",
+    "environment": ".venv",
+    "module": "koopla"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

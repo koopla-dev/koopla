@@ -7,6 +7,7 @@ export type {
   Context,
   Exec,
   ExtraFormat,
+  ExecOptions,
   ExecResult,
   Failure,
   Fetch,

@@ -4,10 +4,10 @@ description: "Wire two apps together: run a hub, add the SDK to both apps, pair 
 ---
 
 :::note[Before you start]
-Docker or the `koopla-hub` binary for the hub. Node 24 or later to run the `koopla` CLI, and Node 22 or later for `@koopla/sdk` in your apps.
+Docker or the `koopla-hub` binary for the hub. Node 24 or later to run the `koopla` CLI, in Python apps too. In your apps, Node 22 or later for `@koopla/sdk`, or Python 3.11 or later for `koopla`.
 :::
 
-The apps on this page are the examples in the repo: a Next.js shop that publishes `order.paid`, and an Express invoicer whose `create_invoice` action bills the customer. Neither knows about the other. One rule connects them.
+The apps on this page are the examples in the repo: a Next.js shop that publishes `order.paid`, and an invoicer whose `create_invoice` action bills the customer, in Express or in FastAPI. Neither knows about the other. One rule connects them.
 
 ::::steps
 
@@ -34,7 +34,7 @@ The hub calls your apps at the address in their `koopla.json`, here `localhost`.
 
 ## Add the SDK
 
-In each app's folder, run `koopla init`. It reads your routes, writes `koopla.json` and adds an `AGENTS.md` so your coding tool keeps the manifest current. It reads Next.js (app router) and Express apps.
+In each app's folder, run `koopla init`. It reads your routes, writes `koopla.json` and adds an `AGENTS.md` so your coding tool keeps the manifest current. It reads Next.js (app router), Express, FastAPI and Flask apps.
 
 ```console title="npm"
 $ npm install @koopla/sdk
@@ -46,7 +46,19 @@ $ pnpm add @koopla/sdk
 $ pnpm dlx koopla init
 ```
 
-Then declare what the app can do. Each action and event gets a schema, which becomes the app's contract. The shop publishes an event, and the invoicer serves an action:
+```console title="pip"
+$ pip install koopla
+$ npx koopla init
+```
+
+```console title="uv"
+$ uv add koopla
+$ npx koopla init
+```
+
+In a Python app, run init with the app's virtual environment active. It imports the app to read its routes and type hints, as uvicorn does, so the app's packages need to be installed. With pip, also add `koopla` to `requirements.txt`: pip doesn't record it.
+
+Then declare what the app can do. Each action and event gets a schema, which becomes the app's contract. The shop publishes an event:
 
 ```ts title="shop/src/koopla.ts" file="examples/shop/src/koopla.ts"
 // The shop joins the hub here: it publishes one event, order.paid.
@@ -58,6 +70,8 @@ export const app = koopla({ name: "shop" });
 // events this app publishes
 export const orderPaid = app.event("order.paid", OrderPaid);
 ```
+
+The invoicer serves an action. The repo has it twice, with one contract: in TypeScript for Express, and in Python for FastAPI, where init builds the schema from the type hints:
 
 ```ts title="invoicer/src/koopla.ts" file="examples/invoicer/src/koopla.ts"
 // The invoicer joins the hub here: it serves one action, create_invoice.
@@ -74,7 +88,24 @@ app.action("create_invoice", CreateInvoiceInput, (input, call): Invoice =>
 );
 ```
 
-The hub sends calls to the path in `koopla.json`'s `transport.url`, so one line serves them. In Next.js it is a route file, and in Express a handler mounted before `express.json()`:
+```py title="invoicer/actions.py" file="examples/invoicer-py/invoicer/actions.py"
+"""The invoicer joins the hub here: it serves one action, create_invoice."""
+
+from koopla import Call, Koopla
+
+from .invoices import CreateInvoiceInput, Invoice, invoices
+
+app = Koopla(name="invoicer")
+
+
+# actions other apps can call
+@app.action("create_invoice")
+def create_invoice(input: CreateInvoiceInput, call: Call) -> Invoice:
+    """Create an invoice, or return the one this call already created."""
+    return invoices.create(input, call.id)
+```
+
+The hub sends calls to the path in `koopla.json`'s `transport.url`, so one line serves them: a route file in Next.js, a handler mounted before `express.json()` in Express, a router in FastAPI and a blueprint in Flask:
 
 ```ts title="app/api/koopla/route.ts" file="examples/shop/app/api/koopla/route.ts"
 // The hub's calls to the shop. The shop serves no actions yet, but its
@@ -91,7 +122,19 @@ import { expressHandler } from "@koopla/sdk/express";
 server.post("/koopla", expressHandler(app));
 ```
 
-The shop publishes the event when an order is paid, with `await orderPaid.publish(payload)`. [Web apps](/docs/web-apps/) covers connecting, publishing and errors.
+```py title="invoicer/main.py"
+from koopla.fastapi import router
+
+api.include_router(router(app))  # POST /koopla
+```
+
+```py title="app.py"
+from koopla.flask import blueprint
+
+flask_app.register_blueprint(blueprint(app))  # POST /koopla
+```
+
+The shop publishes the event when an order is paid, with `await orderPaid.publish(payload)`. In Python it's `order_paid.publish(payload)`, or `await order_paid.apublish(payload)` in async code. [Web apps](/docs/web-apps/) covers connecting, publishing and errors.
 
 ## Pair the app
 
@@ -165,7 +208,7 @@ Logged in the audit log as the operator · undo with npx koopla rules rollback
 
 ## Watch it run
 
-Start both apps, then pay for a test order in the shop. In the dashboard under **Events** you'll see it arrive and the invoice call go out:
+Start both apps. The Python SDK doesn't read `.env.local`, so start the FastAPI invoicer with it loaded: `uvicorn invoicer.main:api --env-file .env.local`. Then pay for a test order in the shop. In the dashboard under **Events** you'll see it arrive and the invoice call go out:
 
 ::event{time="11:42:07" on="shop.order.paid" call="invoicer.create_invoice" status="ok" ms="18"}
 

@@ -2,7 +2,7 @@
 // checks before one is sent (design/specs/dashboard-settings-server-credential.md,
 // ADR-0030 §7, §9). The words live here, so the line, the panel and the live
 // region can't disagree.
-import type { McpSync } from "@koopla/spec/types";
+import type { McpSync, ServerCredential } from "@koopla/spec/types";
 import type { ReactNode } from "react";
 import { ApiError, NetworkError } from "../../api/errors.js";
 
@@ -95,8 +95,23 @@ interface FailureContext {
   app: string;
   /** The app's current host, as hostOf writes it; undefined when unknown. */
   host: string | undefined;
-  /** Replace: a credential is stored now, and stays. */
-  replace: boolean;
+  /** The kind of credential stored now, which stays; undefined for none. */
+  stored: ServerCredential["kind"] | undefined;
+}
+
+/**
+ * How a failed save ends (spec §3.5, §8.2): nothing was stored, and what
+ * is stored now stays.
+ */
+export function saveEnding(stored: ServerCredential["kind"] | undefined) {
+  switch (stored) {
+    case undefined:
+      return "Nothing was stored.";
+    case "bearer":
+      return "Nothing was stored, and the current token stays.";
+    case "oauth":
+      return "Nothing was stored, and the current sign-in stays.";
+  }
 }
 
 /**
@@ -105,11 +120,9 @@ interface FailureContext {
  */
 export function saveFailure(
   err: Error,
-  { app, host, replace }: FailureContext,
+  { app, host, stored }: FailureContext,
 ): SaveFailure {
-  const ending = replace
-    ? "Nothing was stored, and the current token stays."
-    : "Nothing was stored.";
+  const ending = saveEnding(stored);
   const at =
     host === undefined ? (
       "the server"

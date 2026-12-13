@@ -6,6 +6,7 @@ import type {
   AuditPage,
   AuditStats,
   AuditWebhook,
+  Consent,
   ContractComparison,
   CreatedToken,
   EventDetail,
@@ -84,6 +85,29 @@ export function mcpSync(app: string, patch: Partial<McpSync> = {}): McpSync {
   };
 }
 
+/** The authorization URL's state: tests look for it where it mustn't be. */
+export const STATE_SENTINEL = `st_sentinel_${"beef".repeat(8)}`;
+
+/**
+ * A pending sign-in, as POST /api/v1/tokens/{id}/consents answers it, for
+ * a hub on the dashboard's own address (jsdom's).
+ */
+export function consent(app: string, patch: Partial<Consent> = {}): Consent {
+  return {
+    id: "cs_4f1c09a2e7b3d815",
+    app,
+    token: null,
+    issuer: "https://auth.acme.internal",
+    authorizationUrl: `https://auth.acme.internal/authorize?response_type=code&client_id=c1&state=${STATE_SENTINEL}&code_challenge=x&code_challenge_method=S256`,
+    redirectUri: `${window.location.origin}/api/v1/oauth/callback`,
+    expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    state: "pending",
+    reason: null,
+    error: null,
+    ...patch,
+  };
+}
+
 const problem = (
   status: number,
   code: string,
@@ -126,6 +150,16 @@ export class FakeHubApi {
   credentialOrigin = "https://mailer.acme.internal";
   /** The ids and bodies PUT /api/v1/tokens/{id}/server-credential got. */
   readonly credentialRequests: { id: string; body: unknown }[] = [];
+  /** What POST /api/v1/tokens/{id}/consents answers next. */
+  consentAnswer: Answer | undefined;
+  /** What GET /api/v1/consents/{id} answers, every time, when set. */
+  consentReadAnswer: Answer | undefined;
+  /** The sign-ins the hub knows, by id. */
+  readonly consents = new Map<string, Consent>();
+  /** The token ids POST /api/v1/tokens/{id}/consents got. */
+  readonly consentRequests: string[] = [];
+  /** What a new sign-in's consent holds, over the defaults. */
+  consentPatch: Partial<Consent> = {};
   /** Each code's status, as GET /api/v1/pairing-codes/{id} returns it. */
   readonly codes = new Map<string, PairingCode>();
   readonly requests: string[] = [];
@@ -219,6 +253,38 @@ export class FakeHubApi {
       });
     }
 
+    const signIn = /^\/api\/v1\/tokens\/([^/]+)\/consents$/.exec(url)?.[1];
+    if (method === "POST" && signIn !== undefined) {
+      const id = decodeURIComponent(signIn);
+      this.consentRequests.push(id);
+      const next = this.consentAnswer;
+      this.consentAnswer = undefined;
+      return answer(next, () => {
+        const found = this.tokens.find((t) => t.id === id);
+        if (found === undefined)
+          return problem(404, "token_not_found", "No active token has the id.");
+        const started = consent(found.app, {
+          id: `cs_${this.consentRequests.length.toString(16).padStart(16, "0")}`,
+          token: id,
+          ...this.consentPatch,
+        });
+        this.consents.set(started.id, started);
+        return Response.json(started, {
+          status: 201,
+          headers: { Location: `/api/v1/consents/${started.id}` },
+        });
+      });
+    }
+
+    const read = /^\/api\/v1\/consents\/([^/]+)$/.exec(url)?.[1];
+    if (method === "GET" && read !== undefined)
+      return answer(this.consentReadAnswer, () => {
+        const found = this.consents.get(decodeURIComponent(read));
+        return found === undefined
+          ? problem(404, "consent_not_found", "No such sign-in.")
+          : Response.json(found);
+      });
+
     const id = /^\/api\/v1\/tokens\/(.+)$/.exec(url)?.[1];
     if (method === "DELETE" && id !== undefined) {
       const next = this.revokeAnswer;
@@ -231,6 +297,36 @@ export class FakeHubApi {
 
     return Promise.resolve(problem(404, "not_found", `No ${method} ${url}.`));
   };
+
+  /**
+   * The callback came: the sign-in is done and the token holds the grant, or
+   * it failed with a reason. The test then sends the consents topic.
+   */
+  finish(
+    id: string,
+    outcome: Pick<Consent, "state" | "reason" | "error">,
+  ): void {
+    const found = this.consents.get(id);
+    if (found === undefined) throw new Error(`no consent ${id}`);
+    this.consents.set(id, { ...found, ...outcome });
+    if (outcome.state !== "done") return;
+    this.tokens = this.tokens.map((t) =>
+      t.id === found.token
+        ? {
+            ...t,
+            serverCredential: {
+              kind: "oauth",
+              origin: this.credentialOrigin,
+              setAt: new Date().toISOString(),
+              state: "ok",
+              issuer: found.issuer,
+              expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+              refreshFailure: null,
+            },
+          }
+        : t,
+    );
+  }
 
   /** A code created now, on the hub's clock, with 10 minutes to live. */
   private newCode(n: number): PairingCode & { code: string } {

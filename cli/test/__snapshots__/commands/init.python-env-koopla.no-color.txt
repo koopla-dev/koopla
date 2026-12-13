@@ -1,0 +1,13 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+--- stderr
+
+error koopla isn't installed in .venv
+      why: app/koopla.py imports it, so init can't load the app without it.
+      try: add it: uv add koopla
+      try: then run init again: npx koopla init
+      code: E-PYTHON-ENV  docs: https://koopla.dev/docs/errors/python-env
+
+[exit 1]

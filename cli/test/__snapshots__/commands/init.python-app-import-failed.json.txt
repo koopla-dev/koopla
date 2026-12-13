@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-PYTHON-APP",
+    "message": "Importing app.main:app raised KeyError",
+    "why": "init imports the app to read its routes and types, as uvicorn does. It loads no .env file.",
+    "try": [
+      {
+        "label": "fix it, then run init again",
+        "command": "koopla init"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/python-app",
+    "reason": "import_failed",
+    "target": "app.main:app",
+    "exception": {
+      "type": "KeyError",
+      "message": "'DATABASE_URL'",
+      "file": "app/db.py",
+      "line": 8
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

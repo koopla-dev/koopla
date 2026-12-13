@@ -1,0 +1,70 @@
+# koopla-spec: the Python checker, call signatures and conformance runner over
+# the spec's own files (ADR-0033 §10). It sits at spec/'s root so the wheel can
+# carry the schemas and fixtures as they are, never as copies.
+
+[project]
+name = "koopla-spec"
+version = "0.0.0"
+description = "Koopla's manifest and protocol schemas, the shared conformance fixtures, and the checker and runner that use them."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["jsonschema>=4.23,<5", "jsonschema-specifications>=2023.12", "cryptography>=42"]
+classifiers = [
+  # PyPI refuses this classifier, so nothing is published by accident until
+  # the release pipeline turns publishing on (BORG-473, BORG-419).
+  "Private :: Do Not Upload",
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://koopla.dev"
+Repository = "https://github.com/koopla-dev/koopla"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["python/koopla_spec"]
+
+# The spec's files, mapped into the package. An editable install doesn't see
+# them, so the workspace installs this package with editable = false and
+# rebuilds it whenever one of cache-keys changes.
+[tool.hatch.build.targets.wheel.force-include]
+"manifest.schema.json" = "koopla_spec/_files/manifest.schema.json"
+"call.schema.json" = "koopla_spec/_files/call.schema.json"
+"event.schema.json" = "koopla_spec/_files/event.schema.json"
+"rule.schema.json" = "koopla_spec/_files/rule.schema.json"
+"hub-api.schema.json" = "koopla_spec/_files/hub-api.schema.json"
+"manifest.messages.json" = "koopla_spec/_files/manifest.messages.json"
+"problem-codes.json" = "koopla_spec/_files/problem-codes.json"
+"fixtures" = "koopla_spec/_files/fixtures"
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+  "python/koopla_spec",
+  "manifest.schema.json",
+  "call.schema.json",
+  "event.schema.json",
+  "rule.schema.json",
+  "hub-api.schema.json",
+  "manifest.messages.json",
+  "problem-codes.json",
+  "fixtures",
+  "README.md",
+  "LICENSE",
+]
+
+[tool.uv]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "*.json" },
+  { file = "fixtures/**" },
+  { file = "python/koopla_spec/**/*.py" },
+]
+
+[dependency-groups]
+dev = ["standardwebhooks==1.4.2"]

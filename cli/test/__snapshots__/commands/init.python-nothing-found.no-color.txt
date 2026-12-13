@@ -1,0 +1,19 @@
+--- stdout
+  koopla 0.1.0, describe this app so other apps can use it
+
+ok    Detected FastAPI 0.115  Python, uv
+ok    Imported app.main:app  Python 3.14, .venv
+warn  Found no routes  2 files in <0.1s
+      Declare actions with @app.action, then run npx koopla init again.
+
+Events, none declared with app.event
+
+ok    wrote koopla.json       0 actions, 0 events, 0 schemas
+ok    wrote AGENTS.md         tells your coding tool to keep the manifest current
+ok    added koopla            uv add, <0.1s
+
+Docs koopla.dev/docs/quickstart, add --json for machine-readable output
+--- stderr
+(nothing)
+
+[exit 0]

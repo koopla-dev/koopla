@@ -17,26 +17,53 @@ import {
   type Found,
   type Gap,
   type Origin,
-  type PackageManager,
   type Project,
   type Unread,
 } from "../../manifest/index.js";
 import { ONLY_IN_FILE } from "../shared/plan.js";
 import { AGENTS_FILE } from "./agents-md.js";
-import { installAllCommand } from "./install.js";
 
 export const TAGLINE = "describe this app so other apps can use it";
 export const ACTIONS_QUESTION =
   "Which of these should other apps be able to call?";
 export const EVENTS_QUESTION = "Which events should this app publish?";
-export const EVENTS_TITLE =
-  "found in your webhook handlers and database writes";
-export const NO_EVENTS =
-  "none found in your webhook handlers and database writes";
 /** One piece of a Text. */
 type Item = string | Span;
 
-const NOTHING_FOUND = "Found no routes or server actions";
+/** The words that differ by language (spec cli-init §1, §12). */
+export interface LanguageCopy {
+  /** The Found line when the scan found nothing. */
+  readonly nothingFound: string;
+  /** Where the code declares actions, for W-NOTHING-FOUND's fix. */
+  readonly declareWith: string;
+  /** The events list's title, and its line when there are none. */
+  readonly eventsTitle: string;
+  readonly noEvents: string;
+  /** The Built step's spinner label. */
+  readonly building: string;
+  /** The SDK, as W-MANIFEST-MISMATCH names it. */
+  readonly sdk: string;
+}
+
+export const JAVASCRIPT_COPY: LanguageCopy = {
+  nothingFound: "Found no routes or server actions",
+  declareWith: "@koopla/sdk",
+  eventsTitle: "found in your webhook handlers and database writes",
+  noEvents: "none found in your webhook handlers and database writes",
+  building: "Building schemas from your TypeScript types",
+  sdk: "@koopla/sdk",
+};
+
+/** Python has no webhook or database finder: the SDK is the only source of events. */
+export const PYTHON_COPY: LanguageCopy = {
+  nothingFound: "Found no routes",
+  declareWith: "@app.action",
+  eventsTitle: "declared with app.event",
+  noEvents: "none declared with app.event",
+  building: "Building schemas from your type hints",
+  sdk: "koopla",
+};
+
 const AGAIN: readonly Item[] = [", then run ", t.koopla("init"), " again."];
 
 const GAP_FIX =
@@ -95,11 +122,12 @@ export function detected(project: Project): {
  * counts the actions in koopla.json that no finder found.
  */
 export function foundText(
-  found: Pick<Found, "actions" | "events">,
+  found: Pick<Found<unknown>, "actions" | "events">,
   onlyInFile: number,
+  nothingFound: string,
 ): Text {
   const by = (
-    candidates: readonly (ActionCandidate | EventCandidate)[],
+    candidates: readonly (ActionCandidate<unknown> | EventCandidate<unknown>)[],
     kind: Origin["kind"],
   ): number =>
     candidates.filter((candidate) => candidate.origin.kind === kind).length;
@@ -129,7 +157,7 @@ export function foundText(
   ];
   const inFile = counted([[onlyInFile, ONLY_IN_FILE, ONLY_IN_FILE]]);
   if (parts.length === 0)
-    return [NOTHING_FOUND, ...inFile.flatMap((item) => [", and ", ...item])];
+    return [nothingFound, ...inFile.flatMap((item) => [", and ", ...item])];
   // Two "and"s around "declared with the SDK" read as one list: the last
   // joiner becomes ", and" instead.
   return [
@@ -149,13 +177,13 @@ export function nothingFoundWarning(
   reason: NothingFoundReason,
   files: number,
   elapsed: string,
-  packageManager: PackageManager,
+  install: string,
+  copy: LanguageCopy,
 ): Warning {
-  const install = installAllCommand(packageManager);
   return {
     code: "W-NOTHING-FOUND",
     message: [
-      NOTHING_FOUND,
+      copy.nothingFound,
       ...(reason === "not-installed"
         ? [t.advice("this app's dependencies aren't installed")]
         : []),
@@ -164,7 +192,7 @@ export function nothingFoundWarning(
     fix:
       reason === "not-installed"
         ? ["Install them with ", t.command(install), ...AGAIN]
-        : ["Declare actions with @koopla/sdk", ...AGAIN],
+        : [`Declare actions with ${copy.declareWith}`, ...AGAIN],
     details: { reason, files },
   };
 }
@@ -172,12 +200,10 @@ export function nothingFoundWarning(
 /** What W-NOTHING-FOUND's fix line runs, for --json's next. */
 export function nothingFoundSteps(
   reason: NothingFoundReason,
-  packageManager: PackageManager,
+  install: string,
 ): NextStep[] {
   return [
-    ...(reason === "not-installed"
-      ? [{ command: t.command(installAllCommand(packageManager)) }]
-      : []),
+    ...(reason === "not-installed" ? [{ command: t.command(install) }] : []),
     { command: t.koopla("init") },
   ];
 }
@@ -210,28 +236,41 @@ export function gapWarning(gap: Gap): Warning {
   return {
     code: "W-SCHEMA-ANY",
     at: gap.at,
-    message: [t.subject(gap.path), ...reasonText(gap.reason)],
+    message: [t.subject(gap.path), ...reasonText(gap)],
     context: [`${gap.file}:${String(gap.line)}`],
     fix: `It ${GAP_FIX}`,
     details: { reason: gap.reason, file: gap.file, line: gap.line },
   };
 }
 
-/** The one fix line under every gap. */
-export function gapFix(gaps: number): Text {
-  return `${gaps === 1 ? "It" : "Each"} ${GAP_FIX}`;
+/**
+ * The one fix line under every gap. Flask never types a request body, so
+ * when every gap is one, "type it in code" has no Flask form (spec §12.5).
+ */
+export function gapFix(gaps: readonly Gap[]): Text {
+  if (gaps.length > 0 && gaps.every((gap) => gap.body === true))
+    return `Flask doesn't type request bodies. Declare ${gaps.length === 1 ? "it" : "them"} with @app.action, or set it in koopla.json.`;
+  return `${gaps.length === 1 ? "It" : "Each"} ${GAP_FIX}`;
 }
 
-function reasonText(reason: Gap["reason"]): Item[] {
-  switch (reason) {
+/**
+ * Why a gap accepts any value. A Python gap names the type as the code
+ * writes it: "is Any", "is a Callable" (spec cli-init §12.5).
+ */
+function reasonText(gap: Gap): Item[] {
+  if (gap.type !== undefined && gap.reason !== "missing")
+    return gap.reason === "any"
+      ? [" is ", t.type(gap.type)]
+      : [" is a ", t.type(gap.type)];
+  switch (gap.reason) {
     case "any":
     case "unknown":
     case "never":
-      return [" is ", t.type(reason)];
+      return [" is ", t.type(gap.reason)];
     case "bigint":
     case "symbol":
     case "function":
-      return [" is a ", t.type(reason)];
+      return [" is a ", t.type(gap.reason)];
     case "map":
       return [" is a ", t.type("Map")];
     case "set":
@@ -240,6 +279,8 @@ function reasonText(reason: Gap["reason"]): Item[] {
       return [" refers to itself"];
     case "missing":
       return [" has no type"];
+    case "unsupported":
+      return [" is a type init can't describe"];
   }
 }
 
@@ -256,6 +297,7 @@ export function versionWarning(version: string): Warning {
 export function mismatchWarnings(
   onlyInManifest: readonly string[],
   onlyInCode: readonly string[],
+  sdk: string,
 ): Warning[] {
   const details = {
     only_in_manifest: [...onlyInManifest],
@@ -272,7 +314,7 @@ export function mismatchWarnings(
         " your code doesn't declare",
       ],
       context: onlyInManifest,
-      fix: `Serve ${one ? "it" : "them"} with @koopla/sdk, or connect() fails. AGENTS.md says how.`,
+      fix: `Serve ${one ? "it" : "them"} with ${sdk}, or connect() fails. AGENTS.md says how.`,
       details,
     });
   }

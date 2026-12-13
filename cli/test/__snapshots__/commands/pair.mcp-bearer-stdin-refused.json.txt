@@ -15,7 +15,8 @@
     ],
     "docs": "https://koopla.dev/docs/errors/mcp-authorization",
     "reason": "authorization_refused",
-    "url": "https://mailer.acme.internal/mcp"
+    "url": "https://mailer.acme.internal/mcp",
+    "authorizationServer": null
   },
   "warnings": [],
   "next": []
