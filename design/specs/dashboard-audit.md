@@ -4,7 +4,7 @@ The Audit artboard (`source/Audit.dc.html`, `artboards/dashboard/audit-log.png`)
 
 Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`. Sizes that aren't tokens go in `dashboard/src/styles/theme.css`, each naming this spec or its artboard. Everything else follows the BORG-403 shell spec, the BORG-404 Overview and Apps spec and [`dashboard-events.md`](dashboard-events.md): the Retry style, the 300 ms loading delay, the focus ring, the polite announcer, app ids instead of display names, and tabular numerals.
 
-**Contract:** ADR-0019. An entry has `seq`, `id`, `at`, `actor` (`operator`, `app` or `hub`), `token`, `app`, `apps`, `action` (`<kind>.<verb>`), `kind`, `detail`, `prev` and `hash` (§2, §6).
+**Contract:** ADR-0019, and ADR-0037 §7 for members. An entry has `seq`, `id`, `at`, `actor` (`operator`, `member`, `app` or `hub`), `token`, `app`, `apps`, `action` (`<kind>.<verb>`), `kind`, `detail`, `prev` and `hash` (§2, §6).
 
 **Sample data on the board:** the invite, the retention change, the lost contact and the upgrade are actions later issues write (BORG-427). BORG-411 writes the eight actions in §3.1 to §3.8, BORG-408 adds the paused rules and pins (§3.11 to §3.13), and BORG-410 adds `replay.started` (§3.14). The others show through the fallback sentence (§3.9) until their issue adds wording here.
 
@@ -53,7 +53,7 @@ As on the board, one row per entry: padding `12 0` inside the card's `0 16`, a 1
 | **Details**         | a text button after the tag, gap `10`: 12px `text.muted`, "Details" or "Hide details", `aria-expanded` and `aria-controls`. Every entry has one, because every entry has at least its number, id and hash (§3)                                                                                |
 | **The Details box** | `margin-top: 10`, padding `10 12`, radius `9`, `bg.canvas`, 1px `border.row`, mono 12px, line height 1.75. One line per fact: the key in `text.subtle` with `min-width: 110px`, the value in `text.secondary` unless §3 says otherwise, `white-space: pre-wrap` and `overflow-wrap: anywhere` |
 
-- **Who** (ADR-0019 §11): "Operator" for the operator, "Hub" for the hub, and the **app id** for an app. ADR §11 says "its manifest's name", but spec 0.1's manifest has no display name, so the page shows ids as Events and Settings do. An app that has since gone still shows its id.
+- **Who** (ADR-0019 §11): the member's name for a member (§3.15), "Operator" for the operator, "Hub" for the hub, and the **app id** for an app. ADR §11 says "its manifest's name", but spec 0.1's manifest has no display name, so the page shows ids as Events and Settings do. An app that has since gone still shows its id.
 - **Opening** Details doesn't move focus. Open entries stay open across refetches and live updates, keyed by `id`. When the entry's own tag or app button sets a filter, its Details stay open and the old list stays on screen, marked `aria-busy`, until the new page arrives, so focus stays on the button. Other filter changes close them.
 - **Exact id search:** when `q` is exactly an entry's `id` and the page has that one entry, its Details start open. That is where `koopla audit verify`'s link lands (§9).
 - No hover background. The board has none, and a row isn't a control.
@@ -168,7 +168,7 @@ For `setting` `audit.webhook`, with `before` and `after` holding `enabled` and t
 
 ### 3.9 Actions this page doesn't know
 
-`member.*`, `hub.*` and anything else until its issue adds its wording here:
+`hub.*` and anything else until its issue adds its wording here:
 
 - **Sentence:** "**{actor}** made a {kind} change". The kind is the tag's word.
 - **Details:** `action` the full action, such as "replay.started"; then one line per top-level field of `detail`, the key as stored and the value as compact JSON.
@@ -274,15 +274,55 @@ Then the lines every entry ends with (§3).
 - The board's "contract still breaking" is sample data. The why comes from the shared words, so the Audit and Events pages say the same thing.
 - `result` describes the calls **now**, not as they were when the replay ended: a call replayed again since counts as `untracked`. The line says "since" for that reason.
 
+### 3.15 People: the `member` actor (BORG-427)
+
+[ADR-0037 §7](../../docs/adr/0037-members-roles-settings-notifications-and-audit.md#7-the-audit-log) adds `actor` `member` and `AuditEntry.member` (`{ id, name, email }` or `null`). Every action above can now have a member as its actor; only the name in front of the sentence changes.
+
+- **Who:** the member's `name`, as the board shows "Alex N.". The operator stays "Operator". A member who has since been removed keeps their name: the hub never deletes members.
+- **`member` is `null`** (the lookup failed): "A member", and Details add `member` "unknown (token tok_…)".
+- **Avatar:** as the operator's circle (`border.control` fill, `text.primary`), with the member's initials from [`dashboard-settings.md`](dashboard-settings.md) §3.4.
+- **Details** for any entry by a member start with `by` "Mira K. · mira@acme.io", then the action's own lines. The `credential` line (§3) still shows the member token's id.
+- **Sentences above say "Operator"** in their examples; read them with the actor's name. Nothing else in §3.1 to §3.14 changes.
+
+### 3.16 `member.*` and the new settings (BORG-427)
+
+The emails here are the `detail`'s, written as stored, in `<bdi>`. Roles are lower-case in sentences, with "a" or "an": "as a viewer", "as an editor", "as an owner".
+
+| Action                   | Sentence                                                                                                                                   | Details (then §3's closing lines)                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `member.invited`         | "**Alex N.** invited jonas@acme.io as a viewer", as on the board                                                                           | `invite` the id; `role` "viewer"; `expires` "Dec 20, 15:30"             |
+| `member.invite_revoked`  | "**Alex N.** withdrew the invite for jonas@acme.io". With `replacedBy`: "**Alex N.** replaced the invite for jonas@acme.io with a new one" | `invite`; `replaced by`, when set                                       |
+| `member.joined`          | "**Jonas B.** joined as a viewer". The actor is the new member                                                                             | `member` the id; `email`; `invite`                                      |
+| `member.signed_in_again` | "**Mira K.** signed in again with a new sign-in link"                                                                                      | `member`; `invite`                                                      |
+| `member.sign_in_reset`   | "**Alex N.** reset the sign-in for mira@acme.io". With tokens revoked: "… and revoked 2 tokens", "1 token"                                 | `member`; `invite`; one `revoked` line per token id                     |
+| `member.role_changed`    | "**Alex N.** changed mira@acme.io from viewer to editor"                                                                                   | `role` "viewer → editor", the new value in `accent.fg` as §3.8's arrows |
+| `member.removed`         | "**Alex N.** removed mira@acme.io, an editor". `tone` is `default`: removing people is routine, and the sentence says it                   | `member`; `role`; one `revoked` line per token id                       |
+
+**`settings.changed`,** for the settings ADR-0037 adds. §3.8 keeps `audit.webhook`.
+
+| `setting`                                   | Change        | Sentence                                                                                           |
+| ------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------- |
+| `hub.name`                                  | any           | "**Alex N.** renamed the hub from hub.local to acme-hub"                                           |
+| `events.retention`                          | any           | "**Mira K.** changed event retention from 7 to 30 days", as on the board                           |
+| `notifications.email`, `.slack`, `.webhook` | turned on     | "**Alex N.** turned on Slack notifications". Webhook and Slack add " to https://hooks.slack.com/…" |
+|                                             | turned off    | "**Alex N.** turned off Slack notifications"                                                       |
+|                                             | kinds changed | "**Alex N.** changed what Slack notifications send"                                                |
+|                                             | URL changed   | "**Alex N.** moved Slack notifications to https://hooks.slack.com/…"                               |
+
+- More than one change in one entry: the first that applies in the table's order (on, off, URL, kinds), and Details list them all.
+- **Details,** with §3.8's arrows and only the lines that changed: `hub.name` "hub.local → acme-hub"; `events.retention` "7d → 30d", as the board's line; `notifications` "off → on"; `sends` "contract breaks → contract breaks, failing rules", or "nothing"; `endpoint` "none → https://hooks.slack.com/…".
+- **Channels** read "email", "Slack" and "webhook"; kinds read "contract breaks" and "failing rules".
+- **The tags** are `member` and `settings`, as on the board.
+
 ## 4. Filters
 
 ### Actor chips
 
 As on the board: Everyone, People, Apps and Hub in a row with padding `12 16`, gap `6` and a 1px `border.row` bottom edge.
 
-- **One is always pressed.** Each is a button with `aria-pressed`, in a `role="group"` named "Who made the change". Everyone sets no `actor`, People `operator`, Apps `app`, Hub `hub` (ADR-0019 §11).
+- **One is always pressed.** Each is a button with `aria-pressed`, in a `role="group"` named "Who made the change". Everyone sets no `actor`, People `operator,member` (ADR-0037 §7), Apps `app`, Hub `hub` (ADR-0019 §11).
 - **Style:** radius `pill`, padding `5 11`, 12px. Pressed: `text.primary` fill, `bg.canvas` text, transparent border. Not pressed: transparent, 1px `border.tag`, `text.muted`.
-- "People" stays, though until members exist (BORG-427) the only person is the operator.
+- "People" covers the operator and every member (§3.15).
 
 ### Search
 
@@ -604,7 +644,7 @@ The `hash` values are full in real output and shortened here, and the sample lea
 
 ## 12. Deviations from the artboard (the PR names these)
 
-1. **"Operator"** for people, with "OP" in the avatar, until members exist (BORG-427). The board's "Alex N." and "Mira K." are sample data.
+1. **"Operator"** for the operator token, with "OP" in the avatar. Members show by name, as the board's "Alex N." and "Mira K." do (§3.15).
 2. **App ids,** not display names: spec 0.1 has none ("budget", not "Budget").
 3. **The footer** drops "· kept for 90 days": entries are kept for good (ADR-0019 §9). It also says when the end is reached.
 4. **Sentences** follow §3: no "for Scanner" on a pairing code, no "as a desktop app" on a pairing, and rule Details list ids, not each rule's change. A contract pause's reason names the contract, not the board's "breaks add_row" (§3.11).

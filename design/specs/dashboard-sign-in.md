@@ -8,6 +8,8 @@ The session contract is [ADR-0007 §3 and §7](../../docs/adr/0007-hub-authentic
 
 **Non-goals:** a sign-out button, token rotation in the UI, and multi-user accounts (BORG-427).
 
+**Members (BORG-427):** the field also takes a member token. [`dashboard-settings.md`](dashboard-settings.md) §7 replaces this spec's copy, and §1.2 adds Sign out to the sidebar footer. Everything else here holds.
+
 ---
 
 ## 1. Where sign-in lives
