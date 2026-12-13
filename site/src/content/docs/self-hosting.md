@@ -53,6 +53,21 @@ The binary listens on loopback by default, because the hub serves plain HTTP. Ch
 
 In the image, the hub listens on `0.0.0.0:7400` inside the container, and the host side of `-p` decides who can reach it. `-p 127.0.0.1:7400:7400` keeps it on your machine. Arguments after the image name replace the image's own, `--listen=0.0.0.0:7400 --db=/data/koopla-hub.db`, so repeat them when you add a flag. `--version` alone needs neither. To rename the hub, pass `-e KOOPLA_HUB_NAME=…` before the image name instead.
 
+## For a team
+
+A hub is for one person until its operator invites others. The operator token acts as an owner: sign in with it, open Settings › Members and invite people by email. Each person opens their invite link once, picks a name and gets a member token, shown once, which works in the dashboard and in the CLI (set `KOOPLA_OPERATOR_TOKEN` to it). A person has one of three roles:
+
+- **Viewer:** reads everything, and changes nothing.
+- **Editor:** also changes how apps work together: applies rules, replays failed calls, pairs apps and keeps their tokens.
+- **Owner:** also invites and removes people, changes roles and sets the hub's name, how long it keeps events, and its notifications.
+
+Two things make a team hub work off your machine:
+
+- **`--public-url`** is the address invite links start with. Without it they point at `http://127.0.0.1`, which only works on the hub's own machine. Set it to the address your team uses, such as `https://hub.example.com`.
+- **Email** needs an SMTP server of yours. Set `KOOPLA_SMTP_URL` (`smtp://user:password@mail.example.com:587`, which starts with STARTTLS, or `smtps://…` for TLS from the first byte) and `KOOPLA_SMTP_FROM` (an address, such as `koopla@example.com`) in the hub's environment, not as flags: `ps` shows flags. The hub then emails each invite, and owners can turn on the email channel in Settings › Notifications, which goes to every owner and editor. Without them, Settings › Members shows each invite's link once, to copy and send yourself, and notifications can go to Slack or a webhook.
+
+A hub started with `--home`, the [local daemon](/docs/daemon/), has no members: it serves one person on loopback.
+
 To reset the operator token of a hub in Docker:
 
 ```console

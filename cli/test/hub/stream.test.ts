@@ -26,6 +26,7 @@ const hub: Hub = {
   name: "koopla dev",
   version: "0.2.0",
   health: { status: "ok", checks: [] },
+  you: { kind: "operator", role: "owner", member: null },
 };
 const row: EventSummary = {
   id: "evt_01KC2D4F6H8J0K2M4N6P8Q0R2S",

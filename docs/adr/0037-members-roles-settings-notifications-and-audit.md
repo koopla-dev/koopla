@@ -59,7 +59,7 @@ This ADR decides:
 | `dashboard`                      | Settings › General, Members and Notifications; the public invite page; controls that follow the role (§11)                                                                                                                                                                                                                                                                                                                                       |
 | `e2e`                            | invite, accept, then a viewer and an editor applying rules (§12)                                                                                                                                                                                                                                                                                                                                                                                 |
 
-The CLI doesn't change. It sends whatever token `KOOPLA_OPERATOR_TOKEN` holds, and a member token works there (§2).
+The CLI changes in one line. It sends whatever token `KOOPLA_OPERATOR_TOKEN` holds, but it checked that the token starts with `kpl_op_` before it sent anything, so it now accepts `kpl_mem_` too. A member token then works there (§2).
 
 ### 2. People: the operator and members
 
@@ -467,6 +467,21 @@ One PR, with this ADR as its first commit. The same commit adds the index row an
 9. the docs: `hub/AGENTS.md`, `dashboard/AGENTS.md`, ADR-0001 §2's package table and depguard rules for `smtp` and `slack` (no other transport imports them, and they import none but `egress`), the operator docs on `KOOPLA_SMTP_URL` and `--public-url` for teams, and `design/README.md`'s known issues
 
 The Designer reviews the pages against the artboards before QA merges.
+
+## Changes made while building
+
+The build followed the decisions above, with these changes, which the code and its tests now hold:
+
+- **Previews are a viewer's** (§4), as the Designer's spec asked: `Rules.Preview` needs a viewer, and plans stay with editors.
+- **The CLI accepts `kpl_mem_`** (§1): its check of `KOOPLA_OPERATOR_TOKEN` took only `kpl_op_`. Its closing lines still say "the operator", as §Consequences notes.
+- **A request's session is on the principal.** `Principal.Session` is the session a request came through, since for a member `Token` is the member token's id and sign-out needs the session. A session made by a sign-in link has the active operator token as its `parent`.
+- **The route table's classes are `Access` values** (`httpapi.Routes()`), not `audited` and `notAudited` flags. The routes test runs every route as every kind of caller against them. The audit test (§7) lists each route that isn't a `GET` and changes something, and names the rest with the reason they write no entry.
+- **The migration** rebuilds `tokens`, `audit_log` and `replays` (which `deliveries` names) with the foreign-key violations of dropping a table deferred to the commit, and the rows kept in a temporary table. `invites.created_by` has no foreign key, because it can name a session, and sessions expire.
+- **A role change reaches an open dashboard** because the stream re-authenticates every 5 seconds, and sends a `hub` message when the role it finds differs from the one it sent (§8's `you`).
+- **`transport/smtp` imports no other package of the hub** but `domain`, since the mail server is the operator's own and not an address the hub's calls may reach. `transport/slack` imports `egress`. Only `cmd` imports either (depguard).
+- **A failed call** for `rule_failing` is any attempt that didn't end `ok` or `interrupted`.
+- **Email with no owner or editor to send to** counts as sent: there is no one to tell.
+- **The audit webhook's messages** carry `member`, as the API's entries do.
 
 ## Options considered
 

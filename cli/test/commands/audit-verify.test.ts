@@ -69,6 +69,7 @@ const HUB_BODY = {
   name: "hub.local",
   version: "0.1.0",
   health: { status: "ok", checks: [] },
+  you: { kind: "operator", role: "owner", member: null },
 };
 
 interface State {

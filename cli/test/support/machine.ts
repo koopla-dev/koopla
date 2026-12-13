@@ -169,6 +169,7 @@ export class FakeMachine {
           name: "ada-laptop",
           version: this.hub.version,
           health: { status: "ok", checks: [] },
+          you: { kind: "operator", role: "owner", member: null },
         };
         return { status: 200, body };
       },
