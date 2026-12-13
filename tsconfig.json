@@ -12,6 +12,9 @@
       "path": "adapters/openapi"
     },
     {
+      "path": "adapters/shortcuts"
+    },
+    {
       "path": "cli"
     },
     {
@@ -34,6 +37,9 @@
     },
     {
       "path": "examples/billing-adapter"
+    },
+    {
+      "path": "examples/mac-bridge"
     },
     {
       "path": "examples/notifier"

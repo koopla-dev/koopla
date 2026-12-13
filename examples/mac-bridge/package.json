@@ -1,0 +1,25 @@
+{
+  "name": "@koopla-examples/mac-bridge",
+  "version": "1.0.0",
+  "description": "A shortcut on a Mac as an app in a hub: koopla-shortcuts serves its calls once the person at the Mac agrees.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "generate": "koopla-shortcuts generate",
+    "start": "koopla-shortcuts run",
+    "test": "vitest run --dir test"
+  },
+  "dependencies": {
+    "@koopla/adapter-shortcuts": "workspace:*"
+  },
+  "devDependencies": {
+    "@koopla/spec": "workspace:*",
+    "@types/node": "24.19.4",
+    "koopla": "workspace:*",
+    "vitest": "5.1.2"
+  }
+}

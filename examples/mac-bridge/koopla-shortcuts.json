@@ -1,0 +1,20 @@
+{
+  "app": "mac",
+  "group": "Desktop",
+  "actions": {
+    "echo": {
+      "shortcut": "Koopla Echo",
+      "description": "Gives back the title it was given",
+      "input": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 200 }
+        },
+        "additionalProperties": false
+      },
+      "output": { "type": "string" },
+      "idempotent": true
+    }
+  }
+}

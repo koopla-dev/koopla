@@ -105,7 +105,7 @@ mac-bridge/
 | `koopla-shortcuts consent [list]`                                    | Lists this Mac's decisions for this app (§5.4)                                                                                                                          |
 | `koopla-shortcuts consent allow <rule> <action>` / `deny` / `revoke` | Records or removes a decision from the terminal (§5.4)                                                                                                                  |
 
-`generate` owns every field of `koopla.json` except `version`, exactly as ADR-0037 §5.6. On any platform other than `darwin`, `generate` and `run` fail with `platform_unsupported`; `consent` works anywhere, so tests and CI run it on Linux.
+`generate` owns every field of `koopla.json` except `version`, exactly as ADR-0037 §5.6. On any platform other than `darwin`, `generate` and `run` fail with `platform_unsupported`; `consent list` and `consent revoke` work anywhere, because they only read and write the decision file; `consent allow` and `deny` need a Mac, to find the shortcut's identifier. Tests and CI run every command through fakes.
 
 ### 4. Strict scopes: four gates before anything runs
 
@@ -126,7 +126,7 @@ Each gate is held by someone different, so no single person or file opens all fo
 
 ### 5. Consent on the Mac, the first time each rule acts
 
-**5.1 The key** is `(hub, app, rule, action, shortcut identifier)`. `hub` is the hub's URL as `KOOPLA_HUB` gives it: a rule id on one hub is not the same rule on another. The key does not include the rule's revision. A person who agreed to "rule `todo-on-order` may run Add to Things" has agreed to that rule, and its edits go through git review like any other change. A new rule with a new id always asks.
+**5.1 The key** is `(hub, app, rule, action, shortcut identifier)`. `hub` is the hub's URL as `KOOPLA_HUB` gives it, or the SDK's default `http://localhost:7400` when it is unset: a rule id on one hub is not the same rule on another. The key does not include the rule's revision. A person who agreed to "rule `todo-on-order` may run Add to Things" has agreed to that rule, and its edits go through git review like any other change. A new rule with a new id always asks.
 
 **5.2 The flow,** for each call, before the shortcut runs:
 
@@ -175,6 +175,7 @@ The final copy, button labels and the terminal lines are the Designer's, reviewe
       "rule": "todo-on-order",
       "action": "add_todo",
       "shortcut": "6C3E1F2A-…",
+      "name": "Add to Things",
       "decision": "allow",
       "decidedAt": "2026-12-13T16:40:02.000Z",
       "via": "dialog"
@@ -183,13 +184,14 @@ The final copy, button labels and the terminal lines are the Designer's, reviewe
 }
 ```
 
-`koopla-shortcuts consent allow|deny` records `via: "terminal"`, resolving the shortcut's identifier from the config. `revoke` removes a decision, so the next call asks again. `run` reads the file on each call, so a change from the terminal applies at once without a restart. An unreadable or invalid file fails `run` with `consent_invalid` at start, and answers calls with `consent_pending` if it breaks later: a broken file never means "allowed".
+`name` is the shortcut's name when it was decided, for `consent list`; it is not part of the key. `koopla-shortcuts consent allow|deny` records `via: "terminal"`, resolving the shortcut's identifier from the config. `revoke` removes every decision for the rule and action, whichever shortcut it was about, so the next call asks again. `run` reads the file on each call, so a change from the terminal applies at once without a restart. An unreadable or invalid file fails `run` with `consent_invalid` at start, and answers calls with `consent_pending` if it breaks later: a broken file never means "allowed".
 
 ### 6. Running a shortcut
 
 - **`execFile("/usr/bin/shortcuts", ["run", <identifier>, ...])`,** with an absolute path and no shell. The identifier comes from §4.3, never from the input.
+- **Deadline.** It counts from the call's arrival, as the hub's does. A call still queued when its deadline passes is answered `ActionError(503)` with `reason: "bridge_busy"`: nothing ran, so the hub retries.
 - **Input:** when the action has an `input`, the call's input (already checked by the SDK against `koopla.json`) is written as JSON to `input.json` in a fresh `mkdtemp` folder (mode `0700`) and passed with `--input-path`. The shortcut reads it with "Get Dictionary from Input". The folder is removed after the call, whatever happens.
-- **Output:** when the action has an `output`, `--output-path` points at a file in the same folder. An output schema of exactly `{ "type": "string" }` returns the file's text with one trailing newline removed; any other schema parses it as JSON, and text that isn't JSON is `ActionError(502)`. The SDK then checks it against `output`.
+- **Output:** when the action has an `output`, `--output-path` points at a file in the same folder, and `--output-type` asks for `public.utf8-plain-text` or `public.json`. An output schema of exactly `{ "type": "string" }` returns the file's text with one trailing newline removed; any other schema parses it as JSON, and text that isn't JSON is `ActionError(502)`. The SDK then checks it against `output`.
 - **One shortcut at a time.** Calls queue in the bridge, each within its own deadline. Shortcuts often drive a GUI app, and two at once can fight over it.
 - **Exit and deadline.** Exit 0 is success. A non-zero exit, or reaching the action's deadline (the process is sent SIGTERM, then SIGKILL after a second), is "maybe ran": a shortcut can fail halfway. As ADR-0037 §6: an idempotent action answers `ActionError(500)` (retried); a non-idempotent one is **not answered**, so the hub records `timeout` and never retries it, and a person can replay it.
 - **Logs** are stderr lines with the call id, the rule, the action and the outcome, never the input or output: `✓ add_todo  todo-on-order  Add to Things  call_1`, `! add_todo  todo-on-order  waiting for consent  call_2`, `✕ add_todo  todo-on-order  denied on this Mac  call_3`.
@@ -209,13 +211,15 @@ adapters/shortcuts/           @koopla/adapter-shortcuts, MIT, bin koopla-shortcu
 │   ├── consent.ts      the decision store and the key (§5.1, §5.4). Pure over a Files port
 │   ├── prompt.ts       the Prompter port; the real one runs osascript with argv only
 │   ├── gate.ts         call + store + prompter → run | pending | denied (§5.2). Pure
-│   ├── run.ts          the run command: the SDK app, the queue, §6
+│   ├── handler.ts      one call: the gates, the queue, §6
+│   ├── run.ts          the run command: the checks at the start, the SDK app
+│   ├── exec.ts, scratch.ts, files.ts, serial.ts, source.ts   the other ports, the queue and what both commands read
 │   ├── generate.ts, consent-command.ts
 │   └── errors.ts       BridgeError with a closed union of codes
 └── test/
 ```
 
-- **Ports for everything that touches the Mac** (`Shortcuts`, `Prompter`, `Files`), so every gate and every row of §5.2 and §6 is tested on Linux CI with fakes. Only `shortcuts.ts` and `prompt.ts` hold the real implementations, and they are thin.
+- **Ports for everything that touches the Mac** (`Shortcuts`, `Prompter`, `Scratch`, `Files` and `Exec`), so every gate and every row of §5.2 and §6 is tested on Linux CI with fakes. Only `shortcuts.ts`, `prompt.ts`, `scratch.ts`, `files.ts` and `exec.ts` hold the real implementations, and they are thin. `exec.ts` is the only file that starts a program: an absolute path, no shell.
 - **Errors:** `BridgeError` with `code` from `config_invalid`, `actions_missing`, `shortcut_missing`, `manifest_invalid`, `koopla_json_stale`, `consent_invalid`, `platform_unsupported`.
 - **Dependencies:** `@koopla/sdk`, `@koopla/spec` (`workspace:*`) and `ajv` at the version `@koopla/spec` pins. Nothing else. Node 22 and later, ESM only.
 - **Consent stays in this package.** When a second bridge needs it, it moves to a shared package then, not before.
@@ -226,7 +230,7 @@ adapters/shortcuts/           @koopla/adapter-shortcuts, MIT, bin koopla-shortcu
 **Unit tests (Vitest), written first, on Linux:**
 
 - **The gate:** every row of §5.2's table; one dialog per key with concurrent calls; a dialog that gives up records nothing; a dialog that can't open; a replaced shortcut (new identifier) asks again; a different hub URL asks again; no `call.rule` is denied; a broken consent file is never "allowed".
-- **The dialog's arguments:** the fake `Prompter` asserts the script text is the same constant for every call and that the rule id, including one with quotes and `"; do shell script "`, arrives only in `argv`.
+- **The dialog's arguments:** the real `Prompter` runs over a fake `Exec`, which asserts the script text is the same constant for every call and that the rule id, including one with quotes and `"; do shell script "`, arrives only in `argv`.
 - **Running:** `execFile` gets the identifier and never a shell; input file written and the folder removed on success, failure and deadline; the string and JSON output rules; the exit and deadline rows for idempotent and non-idempotent actions.
 - **generate and run:** `actions_missing` lists shortcuts; `shortcut_missing`; `--check`; `koopla_json_stale`; `platform_unsupported`.
 
