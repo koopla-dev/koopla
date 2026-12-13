@@ -7,7 +7,11 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetInvite, takeInviteLink } from "../src/live/inviteLink.js";
+import {
+  forgetInvite,
+  takeInviteLink,
+  watchInviteLink,
+} from "../src/live/inviteLink.js";
 import { startDashboard } from "../src/start.js";
 import { renderDashboard, signedOut } from "./render.js";
 
@@ -104,6 +108,24 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   window.localStorage.clear();
   window.sessionStorage.clear();
+});
+
+describe("a link pasted into the open page (spec §5.1)", () => {
+  it("takes the new fragment out of the address bar and shows the form", async () => {
+    await visit("");
+    expect(heading().textContent).toBe("This invite link is incomplete");
+    const stop = watchInviteLink(window);
+    window.history.replaceState(null, "", `/invite#${SECRET}`);
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    stop();
+    await waitFor(() => {
+      expect(heading().textContent).toBe("You're invited to a Koopla hub");
+    });
+    expect(window.location.hash).toBe("");
+    expect(window.location.href).not.toContain("kpl_inv_");
+  });
 });
 
 describe("joining (spec §5.2)", () => {

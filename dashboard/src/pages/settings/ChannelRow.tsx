@@ -210,7 +210,13 @@ export function ChannelRow({
       `Off. Would go to ${to}${sentFrom}.`
     );
   } else if (!channel.configured) {
-    status = `Off. Turn it on to add ${URL_FIELD[name].short}.`;
+    // The hint is for an owner who hasn't opened the field: it is the way to
+    // it. While the field is open, and for people who can't turn it on,
+    // the line is just the state (spec §4.2, §6.2).
+    status =
+      owner && editing === undefined
+        ? `Off. Turn it on to add ${URL_FIELD[name].short}.`
+        : "Off.";
   } else if (channel.enabled) {
     status = (
       <>
@@ -227,7 +233,10 @@ export function ChannelRow({
   }
 
   const showNothing = nothing && !(isEmail && !configured);
-  const warn = fieldWords !== undefined && plainHttp(draft);
+  // Slack takes https only: its error says so, and the webhook alone gets
+  // the note about plain http (spec §4.3).
+  const warn =
+    name === "webhook" && fieldWords !== undefined && plainHttp(draft);
 
   return (
     <li className="border-t border-border-divider px-20 py-14">

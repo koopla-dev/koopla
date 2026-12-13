@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Member } from "@koopla/spec/types";
 import { acceptInvite } from "../../api/queries.js";
-import { forgetInvite, heldInvite } from "../../live/inviteLink.js";
+import {
+  forgetInvite,
+  heldInvite,
+  onInviteLink,
+} from "../../live/inviteLink.js";
 import { Logo } from "../../ui/Logo.js";
 import { outcomeOf, REFUSALS, type Refusal, type Result } from "./copy.js";
 import { JoinForm } from "./JoinForm.js";
@@ -26,6 +30,19 @@ export function InvitePage() {
     heldInvite() === undefined
       ? { kind: "refused", refusal: "incomplete" }
       : { kind: "joining" },
+  );
+  // A link pasted into this tab replaces what it shows: the fragment was
+  // taken, and the form is for that invite (spec §5.1).
+  useEffect(
+    () =>
+      onInviteLink(() => {
+        setView(
+          heldInvite() === undefined
+            ? { kind: "refused", refusal: "incomplete" }
+            : { kind: "joining" },
+        );
+      }),
+    [],
   );
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);

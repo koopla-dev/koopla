@@ -197,6 +197,27 @@ describe("each channel's status line (spec §4.2)", () => {
     ).toBeTruthy();
   });
 
+  it("titles the tab with the section's name", async () => {
+    await ready("owner");
+    await waitFor(() => {
+      expect(document.title).toBe(
+        "Notifications · Settings · hub.local · Koopla",
+      );
+    });
+  });
+
+  it("an open URL field says only Off, and so does a role that can't turn the channel on", async () => {
+    const user = userEvent.setup();
+    await ready("owner");
+    await user.click(slack());
+    expect(row("Slack").queryByText(/Turn it on to add/)).toBeNull();
+    expect(row("Slack").getByText("Off.")).toBeTruthy();
+    cleanup();
+    await ready("editor");
+    expect(row("Slack").getByText("Off.")).toBeTruthy();
+    expect(row("Webhook").queryByText(/Turn it on/)).toBeNull();
+  });
+
   it("Slack and the webhook, never set, say how to turn them on", async () => {
     await ready("owner");
     expect(
@@ -385,6 +406,8 @@ describe("turning a channel on and off (spec §4.3, §4.4)", () => {
     await user.type(field, "http://hooks.slack.com/x");
     await user.click(screen.getByRole("button", { name: "Start sending" }));
     expect(screen.getByText("Slack URLs start with https://.")).toBeTruthy();
+    // Slack's error already says it: the plain-http note is the webhook's.
+    expect(screen.queryByText(/plain http only on localhost/)).toBeNull();
     expect(field.getAttribute("aria-invalid")).toBe("true");
     expect(puts("slack")).toEqual([]);
 
