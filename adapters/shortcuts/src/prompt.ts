@@ -7,6 +7,13 @@
  */
 import type { Exec } from "./exec.js";
 
+/**
+ * The command the dialog names for changing a decision later. It is one short
+ * line, so the dialog never wraps it: it lists the decisions and the exact
+ * commands to allow, deny or revoke one.
+ */
+export const consentCommand = "koopla-shortcuts consent";
+
 /** What the dialog states. */
 export interface Question {
   readonly rule: string;
@@ -14,7 +21,7 @@ export interface Question {
   readonly host: string;
   /** The shortcut's name. */
   readonly shortcut: string;
-  /** The command that changes the decision later. */
+  /** The command that leads to changing the decision later. */
   readonly command: string;
 }
 

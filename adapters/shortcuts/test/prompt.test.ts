@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  consentCommand,
   dialogScript,
   osascriptBinary,
   osascriptPrompter,
@@ -10,7 +11,7 @@ const question = {
   rule: "todo-on-order",
   host: "127.0.0.1:7777",
   shortcut: "Add to Things",
-  command: "koopla-shortcuts consent allow todo-on-order add_todo",
+  command: consentCommand,
 };
 
 describe("osascriptPrompter", () => {
@@ -27,7 +28,7 @@ describe("osascriptPrompter", () => {
           "todo-on-order",
           "127.0.0.1:7777",
           "Add to Things",
-          "koopla-shortcuts consent allow todo-on-order add_todo",
+          "koopla-shortcuts consent",
         ],
       },
     ]);
@@ -45,6 +46,12 @@ describe("osascriptPrompter", () => {
     expect(calls[1]?.args[1]).not.toContain("pwn");
     expect(calls[1]?.args).toContain(hostile);
     expect(dialogScript).toContain("on run argv");
+  });
+
+  it("names a recovery command short enough to stay on one dialog line", () => {
+    expect(consentCommand).toBe("koopla-shortcuts consent");
+    expect(consentCommand.length).toBeLessThanOrEqual(24);
+    expect(consentCommand).not.toContain("\u00a0");
   });
 
   it("has two buttons, with Don't Allow the default and the one Escape presses", () => {

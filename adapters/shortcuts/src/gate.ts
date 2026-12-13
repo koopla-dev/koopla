@@ -6,7 +6,7 @@
  */
 import { ConsentStore, type ConsentKey } from "./consent.js";
 import { BridgeError } from "./errors.js";
-import type { Prompter } from "./prompt.js";
+import { consentCommand, type Prompter } from "./prompt.js";
 import type { Shortcut } from "./shortcuts.js";
 
 /** What the gate says to do with a call. */
@@ -76,13 +76,13 @@ export class Gate {
 
   private async ask(key: ConsentKey, id: string, name: string): Promise<void> {
     const { store, prompter, out } = this.options;
-    const command = `koopla-shortcuts consent allow ${key.rule} ${key.action}`;
+    const allowCommand = `koopla-shortcuts consent allow ${key.rule} ${key.action}`;
     try {
       const answer = await prompter.ask({
         rule: key.rule,
         host: hostOf(key.hub),
         shortcut: name,
-        command,
+        command: consentCommand,
       });
       if (answer === "allow" || answer === "deny") {
         await store.record(key, answer, "dialog", name);
@@ -92,7 +92,7 @@ export class Gate {
         );
       } else {
         out(
-          `! Can't ask about rule ${key.rule} on this Mac. Run ${command} to allow it.`,
+          `! Can't ask about rule ${key.rule} on this Mac. Run ${allowCommand} to allow it.`,
         );
       }
     } catch (error) {
