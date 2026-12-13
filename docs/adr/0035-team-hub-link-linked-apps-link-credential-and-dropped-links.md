@@ -85,16 +85,17 @@ site/                       docs/team-hub-link.md (§14)
 
 ### 3. How local apps show up on the team hub
 
-**A shared app appears on the team hub as an app of its own, `<link>--<app>`.** Ada's `notes` is `ada--notes`, and Bo's is `bo--notes`. Each is an ordinary `websocket` app there: the registry, contract versions, the compatibility check, auto-pause, presence, held calls, the Events page and replay all work as they do for any app, with no change.
+**A shared app appears on the team hub as an app of its own, `<link>-<app>`.** Ada's `notes` is `ada-notes`, and Bo's is `bo-notes`. Each is an ordinary `websocket` app there: the registry, contract versions, the compatibility check, auto-pause, presence, held calls, the Events page and replay all work as they do for any app, with no change.
 
-- **The link name** comes from the team's operator, who names it when creating the link code (§4). It is lowercase letters and digits in groups joined by single hyphens, starting with a letter, at most 20 characters: `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. It can't contain `--` or end in `-`, so `<link>--<app>` splits into exactly one link and one app.
-- **Length.** A linked id must fit the spec's 63 characters. With a 20-character name, local ids of up to 41 characters can be shared. The daemon refuses to share a longer one (`E-LINK-APP-ID-TOO-LONG`).
-- **`--` is reserved for links.** `Access.Pair` and `MCP.Pair` refuse a manifest whose app id contains `--`, with `422 app_id_reserved`. Only a link creates such an app, and only under its own name (§4). The operator still passes every check, as everywhere. The spec doesn't change: the manifest schema still allows `--`, and the reservation is the hub's policy.
-- **Shared rules name a linked app by its linked id:** `on: ada--notes.saved`, `call: bo--notes.create_note`. A rule always names whose app it means. A team that wants each developer's copy writes one rule per developer. A rule can be applied once the link has published the app, because the apply-time check needs its contract.
+- **The link name** comes from the team's operator, who names it when creating the link code (§4). It is lowercase letters and digits, starting with a letter, with no hyphen, at most 20 characters: `^[a-z][a-z0-9]*$`. So `<link>-<app>` splits at its first hyphen into exactly one link and one app.
+  - _Changed in the build (§15):_ this ADR first joined them with `--`, which spec 0.1's app id pattern, `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, doesn't allow, and v0.1.0 has shipped it.
+- **Length.** A linked id must fit the spec's 63 characters. With a 20-character name and its hyphen, local ids of up to 42 characters can be shared (`domain.MaxSharedAppIDLength`). The daemon refuses to share a longer one (`E-LINK-APP-ID-TOO-LONG`).
+- **A link's prefix is reserved for it.** `Access.Pair` and `MCP.Pair` refuse a manifest whose app id starts with the name of a link this hub has had and a hyphen, with `422 app_id_reserved`, also after the link is revoked. Only a link creates such an app, and only under its own name (§4). The operator still passes every check, as everywhere. The other way round, a link code for a name is `409 link_name_taken` while the hub has an app under that prefix that no link of that name made. The spec doesn't change: the reservation is the hub's policy.
+- **Shared rules name a linked app by its linked id:** `on: ada-notes.saved`, `call: bo-notes.create_note`. A rule always names whose app it means. A team that wants each developer's copy writes one rule per developer. A rule can be applied once the link has published the app, because the apply-time check needs its contract.
 - **The contract is the local one, rewritten.** `domain.LinkedManifest(doc, link)` sets `app` to the linked id and `transport` to `{ "kind": "websocket" }`, and keeps everything else, members in their order. The same local document always gives the same linked document. So a republish is idempotent (ADR-0007 §4), and a changed local contract is a changed linked contract, which ADR-0020's check and ADR-0022's pauses treat as for any app.
 - **The team hub reaches a linked app only through a session the daemon opened.** It refuses a link's manifest whose transport isn't `websocket`, with `403 forbidden`, so a link can't make the team hub call a URL. Together with the daemon's loopback-only listener (ADR-0032 §2), that is the third "done when".
 - **At most 32 apps per link.** Creating a 33rd is `403 forbidden`. An app token can only ever create its own app, but a link can create several, so it gets a bound.
-- **The fourth "done when", two developers,** follows from ownership: `ada--notes` and `bo--notes` are different apps, and each link acts only for its own (§4).
+- **The fourth "done when", two developers,** follows from ownership: `ada-notes` and `bo-notes` are different apps, and each link acts only for its own (§4).
 
 ### 4. The link credential: a new principal with its own token
 
@@ -103,7 +104,7 @@ site/                       docs/team-hub-link.md (§14)
 | Principal `link` | Holds                                                                                                                                                                                      |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Fields           | `Link`, the name. `Token`, the token's id. `Scopes`: `actions:serve`, `contracts:publish` and `events:publish`, fixed                                                                      |
-| `ActsFor(app)`   | true exactly when `app` starts with `<name>--`. Pure, in `domain`, like the other kinds                                                                                                    |
+| `ActsFor(app)`   | true exactly when `app` starts with `<name>-`. Pure, in `domain`, like the other kinds                                                                                                     |
 | May              | publish its apps' contracts (creating the app on first publish), publish their events, open their sessions, send their heartbeats, and revoke itself                                       |
 | May not          | call any app, apply rules, create codes, or read the registry, events, calls or audit log. Every operator route answers `403 forbidden`, and `Sessions.Admit` refuses it for any other app |
 
@@ -111,7 +112,7 @@ site/                       docs/team-hub-link.md (§14)
 - **Link codes are pairing codes that name a link.** `POST /api/v1/pairing-codes` (operator) takes `{ "link": "ada" }` in place of `scopes`. The code has the same format, 10 minutes, single use and attempt limit. A link code grants no scopes, so `link` with `scopes` is `422 scope_invalid`. A name that breaks the pattern is `422 link_name_invalid`.
 - **The exchange** is `POST /api/v1/links` with `{ "code": "KPL-7Q4-M2X" }` and no credential: the code is one. It becomes the hub's second public route (ADR-0007 §6). `core.Access.Link` checks the code as `Pair` does, then in one `Update` adds the link token, revokes every older token of the same link, marks the code used and writes `link.created` (§12). It answers `201 { secret, link }`.
   - An app code at `/links`, or a link code at `/pairings`, is `pairing_code_invalid`, spends no code and counts against the attempt limit. Its `detail` says which kind of code the route takes.
-- **One daemon per name.** Exchanging a new code for `ada` replaces Ada's link: her old token stops working, and her sessions close within 5 s (ADR-0007 §7). The team operator decides who `ada` is. Nobody can act for `ada--notes` without a code the operator made for that name, which is the fourth "done when" against impersonation.
+- **One daemon per name.** Exchanging a new code for `ada` replaces Ada's link: her old token stops working, and her sessions close within 5 s (ADR-0007 §7). The team operator decides who `ada` is. Nobody can act for `ada-notes` without a code the operator made for that name, which is the fourth "done when" against impersonation.
 - **Receiving calls.** `domain.CanReceiveCalls` gains a case: a linked app can receive calls while its link has an active token (ADR-0009 §5). `Sessions.Admit` admits a link principal for an app it acts for, and runs ADR-0031 §3's other checks unchanged. The 5-second recheck covers link tokens too.
 - **Revoking.** `DELETE /api/v1/links/{name}`, by the operator or by the link itself (unlinking, §7), revokes the link's tokens in one `Update` and writes `link.revoked`. It answers `204`, also when they were already revoked, and `404 link_not_found` for a name that never had a token.
 - **Listing.** `GET /api/v1/links` (operator) answers `{ "links": [Link] }`, each with an active token: `name`, `tokenId`, `prefix`, `createdAt`, `lastUsedAt`, its `apps` and how many of them are `connected`. Link tokens stay out of `GET /api/v1/tokens`, so the dashboard's Settings needs no change.
@@ -126,9 +127,9 @@ sequenceDiagram
   participant T as team hub
   App->>D: POST /api/v1/apps/notes/events
   D->>D: record, match local rules, add an outbox row
-  D->>T: POST /api/v1/apps/ada--notes/events, Idempotency-Key: evt_…
+  D->>T: POST /api/v1/apps/ada-notes/events, Idempotency-Key: evt_…
   T->>T: record, match shared rules
-  T->>D: a call, on the ada--notes session the daemon opened
+  T->>D: a call, on the ada-notes session the daemon opened
   D->>App: Calls.Call(notes.create_note)
   App-->>D: the answer
   D-->>T: the answer, as the app sent it
@@ -161,10 +162,10 @@ sequenceDiagram
 
 **Events cross the link only upward, and at most once. Calls cross it only downward. Nothing is sent back.**
 
-- **The daemon forwards only events its own apps published to it,** and only for shared apps. A shared app is a local one: its id can't contain `--`, so an app that a link created on a hub can never be shared onward.
+- **The daemon forwards only events its own apps published to it,** and only for shared apps. Only a hub started with `--home` forwards, and nothing links to a daemon, so an app that a link created on a hub is never shared onward.
 - **The team hub sends no event anywhere.** Only a hub started with `--home` can have an upstream (§8), and a team hub has none.
 - **A forwarded event is recorded once.** The team hub keeps `(app, Idempotency-Key)` unique for the event's retention. A repeat answers `202` with the first event's receipt and records nothing, so a forward retried after a lost answer doesn't run shared rules twice. The same key with another body is `409 idempotency_key_reused`.
-- **So a rule on each hub can't make an event loop:** the daemon's rule on `notes.saved` and the team's rule on `ada--notes.saved` each run once for the one event, and neither hub sends the event back. That is the fifth "done when"'s test (§13).
+- **So a rule on each hub can't make an event loop:** the daemon's rule on `notes.saved` and the team's rule on `ada-notes.saved` each run once for the one event, and neither hub sends the event back. That is the fifth "done when"'s test (§13).
 - **What this doesn't stop:** an app that publishes an event from inside a call's handler, wired by rules into a cycle. It cycles on one hub too, with or without a link. Stopping it would need events to carry their cause, a member `event.schema.json` doesn't have. That is a spec 0.2 decision, not this one.
 
 ### 7. A dropped link, and unlinking
@@ -192,7 +193,7 @@ sequenceDiagram
 5. Delete the sealed secret, the shared apps and the outbox.
 
 - **If the team hub can't be reached** at step 2 or 4, unlink stops with `E-LINK-UNREACHABLE`, and the link stays as it was. `--force` (`?force=true`) skips the team hub: it drops the waiting rows, deletes the secret, and warns that the token stays active on the team hub until its operator runs `koopla links revoke <name>`.
-- **No lost calls.** The team hub keeps `ada--notes` and the rules that name it. Its calls are held, as for any closed desktop app. A later `koopla daemon link` with a new code for `ada` opens the sessions, and the held calls go out as attempt 1. After 72 hours they are dead letters that replay can send.
+- **No lost calls.** The team hub keeps `ada-notes` and the rules that name it. Its calls are held, as for any closed desktop app. A later `koopla daemon link` with a new code for `ada` opens the sessions, and the held calls go out as attempt 1. After 72 hours they are dead letters that replay can send.
 - **One window is left:** a call the team hub writes on a session after the daemon's last answer and before its close arrives ends `interrupted`. That is ADR-0031's rule for an app that closes its socket, and it lasts one round trip.
 
 ### 8. The daemon's side: `/api/v1/upstream` and the link's state
@@ -223,7 +224,7 @@ sequenceDiagram
   "hub": "https://hub.team.dev",
   "link": "ada",
   "apps": [
-    { "app": "notes", "as": "ada--notes", "online": true, "session": true }
+    { "app": "notes", "as": "ada-notes", "online": true, "session": true }
   ],
   "outbox": { "waiting": 0, "failed": 0 },
   "reason": null,
@@ -281,12 +282,12 @@ Every change is to the hub's API, none to a document schema, so it goes into spe
 - **Existing routes that take a link principal** for its own apps: `POST /api/v1/manifests`, `POST /api/v1/apps/{app}/events`, `POST /api/v1/apps/{app}/heartbeat` and `GET /api/v1/apps/{app}/socket`.
 - **`Idempotency-Key` on `POST /api/v1/apps/{app}/events`** is optional for every publisher: 1 to 128 visible ASCII characters, naming one event of that app for the event's retention (§6). The SDK can use it later to retry a publish safely.
 - **`hub-api.schema.json`:** `PairingCodeRequest` and `PairingCode` gain `link`. New: `LinkRequest`, `LinkCreated`, `Link`, `LinkList`, `UpstreamRequest`, `Upstream`. `AuditActor` gains `link` (§12).
-- **`problem-codes.json`:** `app_id_reserved` (422), `link_name_invalid` (422), `link_not_found` (404), `idempotency_key_reused` (409), `upstream_request_invalid` (422), `upstream_exists` (409) and `upstream_unreachable` (502).
+- **`problem-codes.json`:** `app_id_reserved` (422), `link_name_invalid` (422), `link_name_taken` (409), `link_not_found` (404), `idempotency_key_invalid` (400), `idempotency_key_reused` (409), `upstream_request_invalid` (422), `upstream_exists` (409), `upstream_unreachable` (502) and `upstream_unsupported` (502). `pairing_code_invalid` gains `reason: "wrong_kind"` for a code of the other kind.
 - **README §8** lists the routes and the header.
 
 ### 11. Storage
 
-One migration, `NNNN_links.sql`, numbered the next free one when it merges (`0018` is claimed by two open PRs):
+One migration, `0018_links.sql`:
 
 - **`tokens`** is rebuilt with SQLite's table-rebuild steps, as `0013` did, keeping every row: `kind` also accepts `link`, a new `link TEXT` column is set exactly for that kind, and `app` stays set exactly for `app` and `ci`. `pairing_codes` is rebuilt in the same transaction, because it references `tokens`, and gains `link TEXT`, set for a link code.
 - **`audit_log`** is rebuilt the same way so that `actor` accepts `link`. Rows are copied as they are, so the chain still verifies.
@@ -336,7 +337,7 @@ Tests come first.
 
 | Where                | Tests                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain`             | Link names: valid, `--`, a trailing `-`, 21 characters. `LinkedApp` and `LinkOf`. `ActsFor` for a link: its own prefix, another link's, a plain app, and `ada-x--y` for link `ada`. `LinkedManifest`: golden files for an `http`, a `websocket` and an `mcp` app, members in their order. `RelayAnswer` for every outcome. `CanReceiveCalls` for a linked app with and without an active link token            |
+| `domain`             | Link names: valid, a hyphen, 21 characters. `LinkName.App` and `LinkOf`. `ActsFor` for a link: its own prefix, another link's, a plain app, and `adam-notes` for link `ada`. `LinkedManifest`: golden files for an `http`, a `websocket` and an `mcp` app, members in their order. `RelayAnswer` for every outcome. `CanReceiveCalls` for a linked app with and without an active link token                   |
 | `store/sqlite`       | Migrating from the previous schema keeps every token, code and audit row, and the chain verifies. The idempotency index. The upstream tables and the outbox, with retention keeping an event while its row waits                                                                                                                                                                                               |
 | `core`, team side    | Link codes. The exchange: each kind of code at the wrong route, expired, used, and a second code replacing the first token. The reservation on `Pair` and MCP pairing. A link's publish: its own prefix only, `websocket` only, a 33rd app refused. `Idempotency-Key`: a repeat, and another body. `Admit` and `CanReceiveCalls` for links. Revoking by the operator and by the link itself. The audit entries |
 | `core`, daemon side  | `Upstream` with a fake `UpstreamClient` and clock: outbox rows only for shared apps' valid events; forwarding order; a network failure stops it; `404` publishes then resends; `422` fails the row; `401` unlinks with `revoked`; expiry. Sessions follow local presence. The relay table. Unlink's steps, `--force`, and the team hub unreachable. Each state and its transitions                             |
@@ -349,14 +350,14 @@ Tests come first.
 **The "done when": `e2e/test/link.test.ts`,** on real processes, in `make e2e`. A team hub `T`, and two daemons `A` (Ada) and `B` (Bo), each `koopla-hub --home <temp dir>` on its own loopback port, with `KOOPLA_HOME` set per daemon for the CLI. Each daemon reaches `T` through a TCP proxy the test controls.
 
 1. On each daemon, pair the fixture app `echo` with `koopla pair --yes`: a `websocket` app in Node that serves `record` (slow when the test asks) and publishes `pinged`. On `T`, pair the fixture `sink`: an `http` app that serves `record` and publishes `tick`. Each appends its calls to an outbox file.
-2. `koopla links code ada` and `koopla links code bo` on `T`. `koopla daemon link <proxy URL> --code … --app echo` on each daemon. `daemon status --json` says `linked`, with `echo` as `ada--echo` and `bo--echo`.
-3. Rules. On `A`: `echo.pinged → echo.record`. On `T`: `ada--echo.pinged → sink.record`, `bo--echo.pinged → sink.record` and `sink.tick → ada--echo.record`.
+2. `koopla links code ada` and `koopla links code bo` on `T`. `koopla daemon link <proxy URL> --code … --app echo` on each daemon. `daemon status --json` says `linked`, with `echo` as `ada-echo` and `bo-echo`.
+3. Rules. On `A`: `echo.pinged → echo.record`. On `T`: `ada-echo.pinged → sink.record`, `bo-echo.pinged → sink.record` and `sink.tick → ada-echo.record`.
 4. **Done when 2.** Ada's `echo` publishes `pinged`: it gets the local rule's call, and `sink` gets one call whose `meta.event` is `T`'s event. `sink` publishes `tick`: Ada's `echo` gets the call.
-5. **Done when 4.** Bo's `echo` got nothing in step 4. Bo's `echo` publishes `pinged`, and `sink` gets the call from Bo's rule. A third link, `mallory`, whose secret the test takes from `POST /api/v1/links`, gets `403` for publishing an event to `ada--echo`, opening `ada--echo`'s socket, publishing a manifest for `ada--x` and any operator route. Pairing an app `ada--echo` with an app code is `422 app_id_reserved`.
-6. **Done when 5.** Once the calls settle, `A` has one `pinged` event and `T` one `ada--echo.pinged`. `A` recorded no event from `T`'s `tick`. Ada's `echo` got exactly one call from each rule. The test posts Ada's forward to `T` again as the operator, with the same `Idempotency-Key`: the same event id comes back, and `T` still has one.
-7. **Done when 6.** With `record` slowed to 5 s, `sink` publishes `tick`. While the call runs, the test cuts the proxy's connections and refuses new ones. `T` records the call `interrupted`, and `daemon status` says `reconnecting`. Two more `tick`s: their deliveries are `pending` with no attempt, and `GET /api/v1/traffic` shows no failing call for `ada--echo`. Ada's `echo` publishes `pinged`, which waits in `A`'s outbox. The proxy accepts again. With no command run, the state becomes `linked`, both held calls reach Ada's `echo` as attempt 1, and `T` records the waiting `pinged` once.
-8. **Done when 7.** `koopla daemon unlink` on `A`. `koopla links list` on `T` no longer lists `ada`. `A`'s local rule still runs, and a `bo--echo` round trip still works. A `tick` now is held for `ada--echo`: `pending`, no attempt. A new `koopla links code ada` and `koopla daemon link` on `A`, and the held call reaches Ada's `echo` as attempt 1.
-9. **Done when 3.** The proxy sees only connections the daemons opened. Each daemon's `hub.json` URL is loopback. `T`'s `ada--echo` manifest has the `websocket` transport and no URL. A manifest from a link with the `http` transport is `403`.
+5. **Done when 4.** Bo's `echo` got nothing in step 4. Bo's `echo` publishes `pinged`, and `sink` gets the call from Bo's rule. A third link, `mallory`, whose secret the test takes from `POST /api/v1/links`, gets `403` for publishing an event to `ada-echo`, opening `ada-echo`'s socket, publishing a manifest for `ada-x` and any operator route. Pairing an app `ada-echo` with an app code is `422 app_id_reserved`.
+6. **Done when 5.** Once the calls settle, `A` has one `pinged` event and `T` one `ada-echo.pinged`. `A` recorded no event from `T`'s `tick`. Ada's `echo` got exactly one call from each rule. The test posts Ada's forward to `T` again as the operator, with the same `Idempotency-Key`: the same event id comes back, and `T` still has one.
+7. **Done when 6.** With `record` slowed to 5 s, `sink` publishes `tick`. While the call runs, the test cuts the proxy's connections and refuses new ones. `T` records the call `interrupted`, and `daemon status` says `reconnecting`. Two more `tick`s: their deliveries are `pending` with no attempt, and `GET /api/v1/traffic` shows no failing call for `ada-echo`. Ada's `echo` publishes `pinged`, which waits in `A`'s outbox. The proxy accepts again. With no command run, the state becomes `linked`, both held calls reach Ada's `echo` as attempt 1, and `T` records the waiting `pinged` once.
+8. **Done when 7.** `koopla daemon unlink` on `A`. `koopla links list` on `T` no longer lists `ada`. `A`'s local rule still runs, and a `bo-echo` round trip still works. A `tick` now is held for `ada-echo`: `pending`, no attempt. A new `koopla links code ada` and `koopla daemon link` on `A`, and the held call reaches Ada's `echo` as attempt 1.
+9. **Done when 3.** The proxy sees only connections the daemons opened. Each daemon's `hub.json` URL is loopback. `T`'s `ada-echo` manifest has the `websocket` transport and no URL. A manifest from a link with the `http` transport is `403`.
 10. **Done when 8.** `daemon status --json` is checked at each step: `linked`, `reconnecting`, `linked`, `unlinked`, `linked`.
 
 ### 14. Delivery
@@ -371,7 +372,18 @@ One PR, with this ADR as its first commit, together with the pointer lines in AD
 6. **e2e:** the fixtures and `link.test.ts`
 7. **docs:** `site/src/content/docs/team-hub-link.md` (linking, what the team sees, naming linked apps in shared rules, unlinking, revoking, `-32001`), a pointer from `local-daemon.md`, the CLI reference and error pages, and the `AGENTS.md` files of the root, `hub/`, `cli/` and `e2e/`
 
-The Designer reviews the snapshots and the audit page before QA merges. The PR's `## Changelog` names `koopla daemon link` and `unlink`, the `links` commands, linked apps and the `--` reservation, and `Idempotency-Key` on events.
+The Designer reviews the snapshots and the audit page before QA merges. The PR's `## Changelog` names `koopla daemon link` and `unlink`, the `links` commands, linked apps and the reservation of their ids, and `Idempotency-Key` on events.
+
+### 15. What the build changed
+
+The build kept to this ADR except where it found these. Each is in its section above too.
+
+- **Linked ids are `<link>-<app>`, and link names have no hyphen** (§3). Spec 0.1's app id pattern allows no `--`, and v0.1.0 has shipped, so `ada--notes` could never be published. The reservation is by known link names instead of by `--`: pairing under a link's prefix is `app_id_reserved`, and a link code for a prefix an app already holds is `409 link_name_taken`. Shared ids are up to 42 characters. In rules, `on: ada-notes.note.saved`.
+- **Errors the routes needed:** `idempotency_key_invalid` (400) for a malformed key; `upstream_unsupported` (502) for a team hub older than links; `pairing_code_invalid` with `reason: "wrong_kind"`. `PUT /api/v1/upstream` passes the team hub's `pairing_code_*` and `too_many_attempts` through with their status and code and a `detail` that names the team hub; any other refusal is `502 upstream_unreachable`. Without a link and without a code it is `422 upstream_request_invalid`.
+- **`DELETE /api/v1/upstream` answers `200 UpstreamUnlinked`:** the link it undid, its apps by their linked ids, the events it sent or dropped, whether it was forced, and whether the team hub revoked the token.
+- **The revoked link is kept** in `upstream_revoked` (its team hub, name and when), so `GET /api/v1/upstream` can say which link was revoked until the next link or unlink.
+- **Storage:** the outbox's `event` references `events` with `ON DELETE CASCADE`, and retention skips events whose row is waiting. `tokens_by_link` indexes link tokens.
+- **Core:** `Access.CreateLinkCode` is its own use case beside `CreatePairingCode`; `link` with `scopes` is refused in `httpapi`. `Events.PublishOnce` takes the key, and `Events` takes a `forward` hook that wakes `Upstream`. `core.Upstream` checks the team hub's address itself (`domain` parses no URLs). `transport/egress` gains `For(url)`, the checked client a WebSocket dial uses.
 
 ## Options considered
 
@@ -385,12 +397,12 @@ The Designer reviews the snapshots and the audit page before QA merges. The PR's
 - **One app id for every developer's copy, with ADR-0031's newest session taking each call.** Ada's event could end up on Bo's laptop, which is calling the other's app. Rejected.
 - **One id, many copies, with fan-out or with calls routed to the copy that sent the event.** Copies on different branches would flip one contract back and forth and set off auto-pause. A delivery per copy changes the delivery model, and who gets a call becomes a rule nobody wrote in git. Rejected for distinct ids.
 - **Plain local ids, first link wins.** The second developer couldn't link. Rejected.
-- **A separator outside the app id pattern,** such as `ada/notes` or `notes@ada`. Rules' `on` and `call` patterns would change, which is a document schema change and so spec 0.2. Rejected for `--`, which the pattern already allows.
+- **A separator outside the app id pattern,** such as `ada/notes` or `notes@ada`, or `--`, which the pattern doesn't allow either. Rules' `on` and `call` patterns or the app id pattern would change, which is a document schema change and so spec 0.2. Rejected for a single hyphen after a name that has none.
 - **The developer picks each app's id on the team hub.** More to type, and the team hub would still need to check ownership. Rejected for the link's name as prefix.
 
 **The credential**
 
-- **Pairing each local app with an ordinary app code.** A code per app, and ADR-0007 §4's re-pairing would let anyone with a code take `ada--notes`. Rejected.
+- **Pairing each local app with an ordinary app code.** A code per app, and ADR-0007 §4's re-pairing would let anyone with a code take `ada-notes`. Rejected.
 - **A link token that mints app tokens for its apps.** Two credentials, and two revocations, for one job. Rejected.
 - **The developer names the link when linking, with a second secret that proves it's the same daemon next time.** A second secret, and names could be squatted before their owner links. Rejected for codes the operator names.
 - **Link tokens in `GET /api/v1/tokens`.** The Settings page would have to show a token with no app, and dashboard pages for links are a non-goal. Rejected for `GET /api/v1/links`.
@@ -415,9 +427,9 @@ The Designer reviews the snapshots and the audit page before QA merges. The PR's
 
 ## Consequences
 
-- **A developer links once,** with a code the team operator made for their name. Shared rules then name their apps as `<name>--<app>`, one rule per developer who should take part.
+- **A developer links once,** with a code the team operator made for their name. Shared rules then name their apps as `<name>-<app>`, one rule per developer who should take part.
 - **The team hub never connects to a laptop,** and a link can't make it call a URL.
-- **The team hub gains a principal, a token kind, a second public route and three routes,** and reserves app ids with `--` for links. An app paired before this ADR whose id contains `--` could be acted for by a link with that prefix; the operator, who names links, can avoid that name.
+- **The team hub gains a principal, a token kind, a second public route and three routes,** and reserves the ids under each link's name for that link. A link code for a name whose prefix an app already has is refused (`link_name_taken`), so a link never takes over an app paired before it.
 - **Linked apps look like desktop apps** on the team's dashboard, offline whenever the laptop or the local app is closed. Pages for links are a non-goal.
 - **A shared rule can name a linked app only after its link has published it.**
 - **Events cross the link once, upward.** A cycle that apps make by publishing from call handlers behaves as it does on one hub.

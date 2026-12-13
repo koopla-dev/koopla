@@ -47,7 +47,7 @@ A request acts for one **principal**. There are three kinds:
 
 Every credential is a bearer secret. Only one request needs no credential: the pairing exchange, where the code in the body is the credential.
 
-> [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token): a fourth principal, `link`, is a local daemon linked to this hub. It acts only for the apps named `<link>--<app>`, with `actions:serve`, `contracts:publish` and `events:publish`, and its token comes from exchanging a link code at `POST /api/v1/links`.
+> [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token): a fourth principal, `link`, is a local daemon linked to this hub. It acts only for the apps named `<link>-<app>`, with `actions:serve`, `contracts:publish` and `events:publish`, and its token comes from exchanging a link code at `POST /api/v1/links`.
 
 ### 2. Formats and storage
 
@@ -250,6 +250,7 @@ flowchart LR
   - A missing or rejected credential gets `401 unauthenticated`.
   - The transport never looks at scopes.
   - Its public routes are listed in one place: in P1 that is only `POST /api/v1/pairings`. Adding a public route means updating this ADR.
+  - [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token) adds the second, `POST /api/v1/links`, where a link code is the credential, as a pairing code is here.
 - **`core` authorises.** Every use case takes `who domain.Principal` as the argument after `ctx` and checks it before doing anything else, using pure `domain` functions: `who.Allows(scope)` and `who.ActsFor(app)`. The registry's methods become `Publish(ctx, who, doc)`, `Heartbeat(ctx, who, app)`, `Apps(ctx, who)` and so on.
   - `Publish` checks `contracts:publish` before it parses.
   - After parsing, it checks the app and the scopes for declared actions and events. That way an app without the scope can't use the hub as a free validator.

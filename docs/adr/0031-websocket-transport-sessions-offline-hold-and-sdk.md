@@ -147,7 +147,7 @@ stateDiagram-v2
 - **No audit entries.** A desktop app connects and disconnects every time its laptop sleeps. Presence shows it, and the log would fill with noise.
 - **Logs.** Each open and close is one `Info` line with the app, a session id and the close code. A dropped frame is one `Warn` line with the app and the reason, never the frame and never the token (ADR-0007 §10).
 
-> [ADR-0035 §5](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#5-events-go-up-calls-come-down): `Admit` also admits a link principal for an app it acts for (`<link>--<app>`). A linked daemon holds one session per shared app, open while the local app is online.
+> [ADR-0035 §5](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#5-events-go-up-calls-come-down): `Admit` also admits a link principal for an app it acts for (`<link>-<app>`). A linked daemon holds one session per shared app, open while the local app is online.
 
 ### 4. Reachability: the offline hold for websocket apps
 

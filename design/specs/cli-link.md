@@ -15,9 +15,9 @@ One name per thing, everywhere: CLI, docs page and audit log.
 | the daemon                                  | **the local hub**, as `daemon start` already does         | daemon, local daemon, laptop hub        |
 | the hub it links to                         | **the team hub**; in a sentence, its host: `hub.team.dev` | upstream, remote, parent, server        |
 | the connection                              | **the link**; the verb is **link** / **unlink**           | federation, bridge, tunnel, upstream    |
-| `ada` in `ada--notes`                       | **the link's name**, or "as ada"                          | prefix, namespace, user                 |
+| `ada` in `ada-notes`                       | **the link's name**, or "as ada"                          | prefix, namespace, user                 |
 | a local app on the link                     | **shared**; "share notes with hub.team.dev"               | exported, published, exposed, forwarded |
-| `ada--notes`                                | **its name on the team hub**; in a line: `as ada--notes`  | linked id, alias                        |
+| `ada-notes`                                | **its name on the team hub**; in a line: `as ada-notes`  | linked id, alias                        |
 | the code from `links code`                  | **link code**                                             | invite, pairing code, token             |
 | events waiting in the outbox                | **waiting to send**                                       | outbox, queued, buffered                |
 | outbox rows the team hub refused (`failed`) | **refused by the team hub**                               | failed, dropped                         |
@@ -77,8 +77,8 @@ The link block goes after the local hub's facts and before the Next block, separ
     outbox     nothing waiting to send
 
   Shared apps
-    ● notes          as ada--notes
-    ○ budget-sync    as ada--budget-sync · closed here, so hub.team.dev holds its calls
+    ● notes          as ada-notes
+    ○ budget-sync    as ada-budget-sync · closed here, so hub.team.dev holds its calls
 
 ┃ Next
 ┃ 1  Pair an app                     koopla pair
@@ -102,9 +102,9 @@ The link block goes after the local hub's facts and before the Next block, separ
 
   | `online`, `session` | Row                                                                     |
   | ------------------- | ----------------------------------------------------------------------- |
-  | true, true          | `● notes  as ada--notes`                                                |
-  | true, false         | `○ notes  as ada--notes · reconnecting`                                 |
-  | false, —            | `○ notes  as ada--notes · closed here, so hub.team.dev holds its calls` |
+  | true, true          | `● notes  as ada-notes`                                                |
+  | true, false         | `○ notes  as ada-notes · reconnecting`                                 |
+  | false, —            | `○ notes  as ada-notes · closed here, so hub.team.dev holds its calls` |
 
   Sorted by local id. All 32 are listed: it's the list the person shares.
 
@@ -120,8 +120,8 @@ The link block goes after the local hub's facts and before the Next block, separ
     outbox     2 events waiting to send
 
   Shared apps
-    ○ notes          as ada--notes · reconnecting
-    ○ budget-sync    as ada--budget-sync · closed here, so hub.team.dev holds its calls
+    ○ notes          as ada-notes · reconnecting
+    ○ budget-sync    as ada-budget-sync · closed here, so hub.team.dev holds its calls
 ```
 
 - **`why`** is `error.detail` (§2.1), in default fg: it's what someone acts on. Left out when `error` is `null`.
@@ -163,11 +163,11 @@ One line, no fields. The detail is advice (`t.advice`), so it's default fg, with
     "apps": [
       {
         "app": "budget-sync",
-        "as": "ada--budget-sync",
+        "as": "ada-budget-sync",
         "online": false,
         "session": false
       },
-      { "app": "notes", "as": "ada--notes", "online": true, "session": true }
+      { "app": "notes", "as": "ada-notes", "online": true, "session": true }
     ],
     "outbox": { "waiting": 0, "failed": 0 },
     "reason": null,
@@ -195,7 +195,7 @@ Each stops before anything is asked or sent, so a mistake never costs a typed an
 2. **`http://` off loopback** → `E-LINK-INSECURE-URL`.
 3. **The local hub runs** (`hub.json`, ADR-0032 §7) → else `E-DAEMON-NOT-RUNNING`.
 4. **Linked to another team hub** (`GET /api/v1/upstream`) → `E-LINK-OTHER-HUB`.
-5. **`--app` ids exist** on the local hub → else `E-LINK-APP-UNKNOWN`. Longer than 41 characters → `E-LINK-APP-ID-TOO-LONG`. More than 32 → `E-BAD-ARGUMENT` (`A link shares up to 32 apps`).
+5. **`--app` ids exist** on the local hub → else `E-LINK-APP-UNKNOWN`. Longer than 42 characters → `E-LINK-APP-ID-TOO-LONG`. More than 32 → `E-BAD-ARGUMENT` (`A link shares up to 32 apps`).
 6. **No apps on the local hub at all** → `E-LINK-APP-UNKNOWN` with its "no apps" words (§6).
 7. **The questions** (§4.2), then the request.
 
@@ -221,7 +221,7 @@ Which local apps should join hub.team.dev's shared rules?
   - **Nothing is selected the first time.** Sharing lets another hub call the app, so it is chosen, never defaulted (OUTPUT.md §7's "changes a hub defaults to No").
   - **When already linked,** the shared apps start selected, so the prompt is how to change them.
   - **Enter with nothing selected** keeps the prompt open and adds a line under the hint: `! Choose at least one app · use koopla daemon unlink to share none`. To share nothing is to unlink.
-  - **Ids longer than 41 characters** aren't rows. Under the hint, dim at indent 2: `Not listed: a-very-long-app-id-that-goes-on… · ids over 41 characters can't be shared`, ids whole, `… and 3 more` after 3.
+  - **Ids longer than 42 characters** aren't rows. Under the hint, dim at indent 2: `Not listed: a-very-long-app-id-that-goes-on… · ids over 42 characters can't be shared`, ids whole, `… and 3 more` after 3.
   - Without a TTY, `--app` is required: `E-NEEDS-ANSWER`, whose try is `--app <id>` and the ids it could take (up to 5).
 - **`--yes`** doesn't answer either question: the code has no default, and choosing apps by default is what this prompt avoids. `--yes` with neither flag is `E-NEEDS-ANSWER`.
 
@@ -233,14 +233,14 @@ The spinner reads `Linking to hub.team.dev` while the request runs and the CLI w
 ✓ Linked to hub.team.dev as ada  in 1.4s
 
   Shared apps
-    ● notes          as ada--notes
+    ● notes          as ada-notes
 
-Shared rules call these apps ada--<app> · koopla.dev/docs/team-hub-link
+Shared rules call these apps ada-<app> · koopla.dev/docs/team-hub-link
 ```
 
 - **The result line:** `Linked to` default fg, the host bold, `as`, the link's name bold, then the time dim. The name comes from the answer: the operator chose it with the code.
 - **Shared apps** is §3.1's section, the same rows.
-- **The closing hint** says what the team writes in rules, and links the docs page. With one app it names it: `Shared rules call this app ada--notes · koopla.dev/docs/team-hub-link`.
+- **The closing hint** says what the team writes in rules, and links the docs page. With one app it names it: `Shared rules call this app ada-notes · koopla.dev/docs/team-hub-link`.
 - **A new code while already linked to this hub** (a new token for the same link) reads `✓ Linked to hub.team.dev as ada again  in 0.9s · with a new link code`.
 - **Exit 0.**
 
@@ -255,7 +255,7 @@ The code was exchanged, so the link exists, but a session isn't up yet:
     it's connected.
 
   Shared apps
-    ○ notes          as ada--notes · reconnecting
+    ○ notes          as ada-notes · reconnecting
 ```
 
 - The detail is `error.detail` (§2.1), or nothing when `error` is `null`.
@@ -271,10 +271,10 @@ $ koopla daemon link https://hub.team.dev --app notes --app budget-sync
 ✓ Updated the apps shared with hub.team.dev  2 shared · 1 added · 1 removed
 
   Shared apps
-    ● notes          as ada--notes
-    ○ budget-sync    as ada--budget-sync · closed here, so hub.team.dev holds its calls
+    ● notes          as ada-notes
+    ○ budget-sync    as ada-budget-sync · closed here, so hub.team.dev holds its calls
 
-  No longer shared: scanner. hub.team.dev holds calls for ada--scanner
+  No longer shared: scanner. hub.team.dev holds calls for ada-scanner
   until you share it again.
 ```
 
@@ -307,7 +307,7 @@ $ koopla daemon unlink
 
 ✓ Unlinked from hub.team.dev  ada · sent 3 waiting events · revoked the link
 
-  hub.team.dev holds calls for ada--notes and ada--budget-sync until this
+  hub.team.dev holds calls for ada-notes and ada-budget-sync until this
   local hub links again.
 ```
 
@@ -456,15 +456,15 @@ The suggested command swaps the scheme and keeps the rest. Catalogue summary: `T
 ### `E-LINK-APP-ID-TOO-LONG`
 
 ```text
-  ✕ a-very-long-app-id-that-goes-on-and-on-past-41 can't be shared
+  ✕ a-very-long-app-id-that-goes-on-and-on-past-42 can't be shared
     Its id is 46 characters. On the team hub it gets a link name of up to
-    20 in front, and an id can be 63 at most, so shared ids stop at 41.
+    21 in front, and an id can be 63 at most, so shared ids stop at 42.
 
     Try
     · share the others: koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X --app notes
 ```
 
-The try keeps the other `--app` flags; with none left, it is left out. Catalogue summary: `An app id is longer than 41 characters, so its name on the team hub would pass 63.`
+The try keeps the other `--app` flags; with none left, it is left out. Catalogue summary: `An app id is longer than 42 characters, so its name on the team hub would pass 63.`
 
 ### `E-LINK-NOT-FOUND` (`links revoke`)
 
@@ -520,7 +520,7 @@ $ koopla links code ada
 - **The Next block** has one step whose command is long: the label stays on the `Next` line and the command goes on its own line, whole (OUTPUT.md §8's atomic rule). In plain: `next  Run on ada's machine: koopla daemon link …` on one line.
 - **The URL in the command** is the `--hub` the operator used. When that is a loopback address (`http://localhost:7400`, run on the team hub's own machine), the command can't work on ada's machine: it reads `koopla daemon link <team-hub-url> --code KPL-7Q4-M2X`, and an aside under the block says `Use the address ada's machine reaches this hub at.`
 - **When `ada` is already linked:** an aside at indent 2, default fg, under the key-value block: `ada is linked now. Using this code replaces that link, and its local hub is unlinked.` It's the one thing about a new code that surprises.
-- **The name** is checked locally first: lower-case letters and digits in groups joined by single hyphens, starting with a letter, at most 20 characters. Else `E-BAD-ARGUMENT`: `ada--x isn't a valid link name`, why `A link name is lower-case letters and digits, with single hyphens, starting with a letter, up to 20 characters: ada, bo, ci-runner.` (the hub's `link_name_invalid` gets the same words).
+- **The name** is checked locally first: lower-case letters and digits, starting with a letter, with no hyphen, at most 20 characters. Else `E-BAD-ARGUMENT`: `ada-x isn't a valid link name`, why `A link name is lower-case letters and digits, starting with a letter, up to 20 characters: ada, bo, ci2.` (the hub's `link_name_invalid` gets the same words).
 - **JSON:** `{ "ok": true, "hub": "https://hub.team.dev", "link": "ada", "code": "KPL-7Q4-M2X", "expires_at": "…", "replaces": false, "next": ["koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X"], "warnings": [] }`. The code is in JSON because it is the result; it is single use and expires, unlike a token (OUTPUT.md §4).
 
 ### 7.2 `koopla links list`
@@ -531,9 +531,9 @@ $ koopla links list
   Links on hub.team.dev  2
 
   ● ada    1 of 2 apps connected · last used just now · kpl_hub_3f9a…
-           ada--budget-sync · ada--notes
+           ada-budget-sync · ada-notes
   ○ bo     0 of 1 app connected · last used 3 hours ago · kpl_hub_81c2…
-           bo--notes
+           bo-notes
 
 Revoke one with koopla links revoke <name>
 ```
@@ -554,14 +554,14 @@ $ koopla links revoke ada
 
 ✓ Revoked ada's link on hub.team.dev  2 apps offline
 
-  hub.team.dev keeps ada--budget-sync and ada--notes, and holds their calls.
+  hub.team.dev keeps ada-budget-sync and ada-notes, and holds their calls.
   To link ada again: koopla links code ada
 ```
 
 - **The confirm** defaults to No (OUTPUT.md §7). The CLI reads `GET /api/v1/links` first, for the count and to know whether `ada` is linked. `--yes` answers it.
 - **The aside** says calls are kept, with the command to bring the link back in green.
 - **Not linked now** (no active token, but the name had one): `✓ ada isn't linked · nothing to revoke`, no question. A name the hub never had: `E-LINK-NOT-FOUND`.
-- **JSON:** `{ "ok": true, "hub": …, "link": "ada", "revoked": true, "apps": ["ada--budget-sync", "ada--notes"], … }`. `revoked` is `false` when there was nothing to revoke.
+- **JSON:** `{ "ok": true, "hub": …, "link": "ada", "revoked": true, "apps": ["ada-budget-sync", "ada-notes"], … }`. `revoked` is `false` when there was nothing to revoke.
 
 ## 9. Help
 
@@ -587,8 +587,8 @@ Per-command help uses the kit's parts. `daemon link`'s options: `--code <code>  
         team hub  https://hub.team.dev
         outbox    nothing waiting to send
   Shared apps
-  live  notes        as ada--notes
-  off   budget-sync  as ada--budget-sync, closed here, so hub.team.dev holds its calls
+  live  notes        as ada-notes
+  off   budget-sync  as ada-budget-sync, closed here, so hub.team.dev holds its calls
   ```
 
 - **Prompts** follow OUTPUT.md §7: keys, `Ctrl-C` exits 130, no time limit. The apps prompt's "at least one" line is text, not only colour.
@@ -599,7 +599,7 @@ Per-command help uses the kit's parts. `daemon link`'s options: `--code <code>  
 Pretty, NO_COLOR and JSON for each (ADR-0035 §13), compared against this spec's samples:
 
 - `daemon status`: linked; reconnecting (unreachable, and a session down); not linked; revoked; linked with 3 waiting and 1 refused; a 32-app link; the local hub stopped (no block).
-- `daemon link`: both prompts answered; the "at least one" line; an id over 41 hidden from the list; linked; linked again with a new code; `W-LINK-RECONNECTING`; changed apps; no changes; each error in §6, and `E-LINK-CODE` with each `reason`.
+- `daemon link`: both prompts answered; the "at least one" line; an id over 42 hidden from the list; linked; linked again with a new code; `W-LINK-RECONNECTING`; changed apps; no changes; each error in §6, and `E-LINK-CODE` with each `reason`.
 - `daemon unlink`: unlinked with events sent; nothing to unlink; already revoked; unreachable; `--force` with `W-LINK-FORCED`.
 - `links code` (plain, loopback `--hub`, a name already linked, a bad name), `links list` (two links, one with no apps, none), `links revoke` (revoked, nothing to revoke, not found).
 - The odd data of OUTPUT.md §10: a 63-character name on the team hub, an ANSI-injection app id, width 60 and 200.

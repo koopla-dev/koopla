@@ -244,7 +244,7 @@ The implementation PR adds this to spec §7. It is the contract the SDK (BORG-39
 - **The receiving side** is a pure `domain` function, such as `CanReceiveCalls(tokens []Token, now time.Time) bool`.
 - **`ReadTx` gains `AppTokens(ctx, app)`,** so the check reads one app's tokens instead of every token on the hub.
 
-> [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token): a linked app (`<link>--<app>`) can receive calls while its link has an active token, and only through a session its link opened.
+> [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token): a linked app (`<link>-<app>`) can receive calls while its link has an active token, and only through a session its link opened.
 
 ### 6. The call log
 

@@ -294,11 +294,11 @@ Written when a developer's local hub exchanges a link code ([ADR-0035 §12](../.
 | the link itself | "**Link ada** unlinked its local hub" |
 
 - `tone` is `default`: unlinking is routine, and the operator's revoke names what happened.
-- **Details:** `tokens` one token id per line. Then the lines every entry ends with: `apps` lists the link's apps ("ada--notes ada--budget-sync") as filter buttons, so "what did ada's apps do" is one click.
+- **Details:** `tokens` one token id per line. Then the lines every entry ends with: `apps` lists the link's apps ("ada-notes ada-budget-sync") as filter buttons, so "what did ada's apps do" is one click.
 
 ### 3.17 Linked apps in other entries
 
-A link acting for one of its apps is that app (ADR-0035 §12), so `ada--notes`'s `contract.published` reads "**ada--notes** published its first contract, v0.3.0", with the app avatar. Its `credential` line shows the link's token id, which is how the two connect. No other change.
+A link acting for one of its apps is that app (ADR-0035 §12), so `ada-notes`'s `contract.published` reads "**ada-notes** published its first contract, v0.3.0", with the app avatar. Its `credential` line shows the link's token id, which is how the two connect. No other change.
 
 ## 4. Filters
 
