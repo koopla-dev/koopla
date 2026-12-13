@@ -35,7 +35,7 @@ const reconnectMs = 45_000;
 /** How long a held call is watched to see that nothing sends it. */
 const heldMs = 1_500;
 
-/** What daemon status --json and daemon link --json say of the link. */
+/** What GET /api/v1/upstream and daemon link --json say of the link. */
 interface LinkState {
   readonly state: "unlinked" | "linked" | "reconnecting";
   readonly hub: string | null;
@@ -110,17 +110,19 @@ describe("a team hub link", () => {
     ];
   }
 
+  /**
+   * l's link as its hub reports it, the state `daemon status` shows. The CLI
+   * asks only the daemon on localhost:7400, and these hubs run on free
+   * ports, so the test reads GET /api/v1/upstream itself.
+   */
   async function status(l: Local): Promise<LinkState> {
-    const out = run.cli(
-      await koopla(["daemon", "status"], { cwd: run.dir, env: l.env }),
-    );
-    const link = out.result["link"] as LinkState | null | undefined;
-    if (link === null || link === undefined) {
+    const answer = await l.hub.request("GET", "/api/v1/upstream");
+    if (answer.status !== 200) {
       throw new Error(
-        `daemon status has no link: ${JSON.stringify(out.result)}`,
+        `GET /api/v1/upstream answered ${String(answer.status)}: ${await answer.text()}`,
       );
     }
-    return link;
+    return (await answer.json()) as LinkState;
   }
 
   /** Waits until l's link is in state, with every shared app's session open when linked. */
