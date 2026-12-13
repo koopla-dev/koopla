@@ -1,0 +1,43 @@
+{
+  "name": "@koopla/adapter-shortcuts",
+  "version": "0.0.0",
+  "description": "Brings the shortcuts on a Mac into a Koopla hub, with a decision from the person at the Mac for each rule.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://koopla.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koopla-dev/koopla.git",
+    "directory": "adapters/shortcuts"
+  },
+  "bugs": "https://github.com/koopla-dev/koopla/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "koopla-shortcuts": "./dist/src/bin.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "config.schema.json",
+    "dist"
+  ],
+  "scripts": {
+    "test": "vitest run --dir test"
+  },
+  "dependencies": {
+    "@koopla/sdk": "workspace:*",
+    "@koopla/spec": "workspace:*",
+    "@standard-schema/spec": "1.1.0",
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "vitest": "5.1.2"
+  }
+}

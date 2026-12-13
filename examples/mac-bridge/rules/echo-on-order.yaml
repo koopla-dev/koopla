@@ -1,0 +1,9 @@
+# When the shop takes a payment, this Mac runs the shortcut "Koopla Echo"
+# with the order's id (ADR-0039 §8). The first time, the Mac asks its owner.
+rule: echo-on-order
+on: shop.order.paid
+call: mac.echo
+map:
+  title: $.order.id
+retry:
+  attempts: 5

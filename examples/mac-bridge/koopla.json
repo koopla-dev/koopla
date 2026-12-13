@@ -1,0 +1,30 @@
+{
+  "koopla": "0.1",
+  "app": "mac",
+  "version": "0.1.0",
+  "group": "Desktop",
+  "transport": {
+    "kind": "websocket"
+  },
+  "actions": {
+    "echo": {
+      "description": "Gives back the title it was given",
+      "idempotent": true,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": ["title"],
+        "type": "object"
+      },
+      "output": {
+        "type": "string"
+      },
+      "timeoutMs": 30000
+    }
+  }
+}

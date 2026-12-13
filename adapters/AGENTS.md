@@ -1,13 +1,14 @@
 # adapters/: guide for coding agents
 
-Adapters bring an app whose code can't change into a hub: a SaaS API, a backend someone else runs, an app that will never import an SDK. Each is a process that joins the hub **as an ordinary app** through `@koopla/sdk`, one per upstream, and publishes a normal manifest. MIT. [ADR-0037](../docs/adr/0037-adapters-openapi-first-an-sdk-app-per-upstream.md) decides which come first and why, and the OpenAPI adapter's design.
+Adapters bring an app whose code can't change into a hub: a SaaS API, a backend someone else runs, an app that will never import an SDK. Each is a process that joins the hub **as an ordinary app** through `@koopla/sdk`, one per upstream, and publishes a normal manifest. MIT. [ADR-0037](../docs/adr/0037-adapters-openapi-first-an-sdk-app-per-upstream.md) decides which come first and why, and the OpenAPI adapter's design; [ADR-0039](../docs/adr/0039-os-bridges-macos-shortcuts-first-scopes-and-local-consent.md) adds the bridge to a Mac's apps and what it asks of the person at the machine.
 
-| Folder                          | Job                                                                                       | Status                           |
-| ------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------- |
-| [`openapi/`](openapi/AGENTS.md) | `@koopla/adapter-openapi`: the actions of an API that publishes an OpenAPI document       | built (BORG-424)                 |
-| incoming webhooks               | The events of an API that calls a URL: a public URL and a signature check for each sender | next, with its own ADR           |
-| Postgres change feed            | Row changes as events, by logical replication                                             | after webhooks, with its own ADR |
-| Stripe, GitHub                  | Presets on the generic adapters, not new code paths                                       | after both                       |
+| Folder                              | Job                                                                                                                | Status                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| [`openapi/`](openapi/AGENTS.md)     | `@koopla/adapter-openapi`: the actions of an API that publishes an OpenAPI document                                | built (BORG-424)                 |
+| [`shortcuts/`](shortcuts/AGENTS.md) | `@koopla/adapter-shortcuts`: the shortcuts on a Mac, each rule running one only after the person at the Mac agrees | built (BORG-425)                 |
+| incoming webhooks                   | The events of an API that calls a URL: a public URL and a signature check for each sender                          | next, with its own ADR           |
+| Postgres change feed                | Row changes as events, by logical replication                                                                      | after webhooks, with its own ADR |
+| Stripe, GitHub                      | Presets on the generic adapters, not new code paths                                                                | after both                       |
 
 ## What every adapter follows
 
@@ -26,6 +27,8 @@ Run from the repo root. Each adapter's `AGENTS.md` has the commands scoped to it
 ```sh
 pnpm exec tsc -b adapters/openapi          # typechecks and builds to adapters/openapi/dist
 pnpm --filter @koopla/adapter-openapi test
+pnpm exec tsc -b adapters/shortcuts
+pnpm --filter @koopla/adapter-shortcuts test
 pnpm exec eslint --max-warnings 0 adapters
 pnpm exec prettier --check adapters
 make e2e                                   # includes test/adapter-openapi.test.ts

@@ -47,3 +47,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0036](0036-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md)  | `koopla dev`: the dev hub and joining it, the live model, the terminal renderer, rules on save and `.env.local`           | Accepted |
 | [0037](0037-adapters-openapi-first-an-sdk-app-per-upstream.md)                     | Adapters: OpenAPI first, as an SDK app per upstream with a generated `koopla.json`; webhooks and the rest after           | Accepted |
 | [0038](0038-members-roles-settings-notifications-and-audit.md)                     | Members and roles: invites, member tokens, one role check in `core`, hub settings, notifications and the audit entries    | Accepted |
+| [0039](0039-os-bridges-macos-shortcuts-first-scopes-and-local-consent.md)          | OS bridges: macOS Shortcuts first, as an adapter; four gates and consent on the Mac for each rule                         | Accepted |
