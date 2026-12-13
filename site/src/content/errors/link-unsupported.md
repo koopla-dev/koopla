@@ -8,4 +8,4 @@ The address answers as a Koopla hub, but its `koopla-hub` is from before links: 
 
 ## What to try
 
-The team hub's operator upgrades `koopla-hub` on it ([upgrading](/docs/upgrading/)). Then run the command again. If you run `koopla links …` against that hub, you are its operator.
+The team hub's operator upgrades `koopla-hub` on it ([upgrading](/docs/upgrading/)). Then run the command again. If you run `koopla links code`, `list` or `revoke` against that hub, you are its operator.
