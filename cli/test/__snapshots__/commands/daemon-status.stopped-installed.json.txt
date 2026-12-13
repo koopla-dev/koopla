@@ -16,6 +16,7 @@
     "binary": "/tmp/koopla-test-ada/.local/bin/koopla-hub"
   },
   "dashboard": null,
+  "link": null,
   "warnings": [],
   "next": [
     "koopla daemon start"

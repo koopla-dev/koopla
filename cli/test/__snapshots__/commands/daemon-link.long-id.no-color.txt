@@ -1,0 +1,18 @@
+--- stdout
+
+ok    Linked to hub.team.dev as ada  in <0.1s
+
+Shared apps
+live  notes    as ada-notes
+
+Shared rules call this app ada-notes, koopla.dev/docs/team-hub-link
+--- stderr
+Which local apps should join hub.team.dev's shared rules?
+      [ ] budget-sync     2.0.1 · closed
+      [x] notes           1.2.0 · running
+      [ ] time-tracker    1.2.0 · running
+      space to toggle, a for all, enter to confirm
+  Not listed: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx · ids over 42 characters can't be shared
+ask   1 of 3 selected ok
+
+[exit 0]

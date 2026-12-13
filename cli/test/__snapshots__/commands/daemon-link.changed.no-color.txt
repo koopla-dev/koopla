@@ -1,0 +1,12 @@
+--- stdout
+ok    Updated the apps shared with hub.team.dev  2 shared, 1 added, 1 removed
+
+Shared apps
+live  notes           as ada-notes
+live  time-tracker    as ada-time-tracker
+
+  No longer shared: budget-sync. hub.team.dev holds calls for ada-budget-sync until you share it again.
+--- stderr
+(nothing)
+
+[exit 0]

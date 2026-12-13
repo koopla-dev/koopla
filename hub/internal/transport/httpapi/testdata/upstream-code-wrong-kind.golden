@@ -1,0 +1,11 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/pairing-code-invalid",
+  "title": "The team hub refused the link code",
+  "status": 400,
+  "detail": "hub.team.dev answered: This is a pairing code for an app. Linking takes a link code, made with koopla links code. The code isn't spent.",
+  "code": "pairing_code_invalid",
+  "reason": "wrong_kind"
+}

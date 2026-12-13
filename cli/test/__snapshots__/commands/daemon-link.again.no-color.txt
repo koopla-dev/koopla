@@ -1,0 +1,12 @@
+--- stdout
+ok    Linked to hub.team.dev as ada again  in <0.1s, with a new link code
+
+Shared apps
+off   budget-sync    as ada-budget-sync, closed here, calls held
+live  notes          as ada-notes
+
+Shared rules call these apps ada-<app>, koopla.dev/docs/team-hub-link
+--- stderr
+(nothing)
+
+[exit 0]

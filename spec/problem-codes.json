@@ -1,5 +1,11 @@
 {
   "codes": {
+    "app_id_reserved": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The app id starts with a link's name and a hyphen, so only that link can create it."
+    },
     "app_managed": {
       "status": {
         "hub": 409
@@ -78,11 +84,41 @@
       },
       "summary": "The token lacks a scope, acts for another app, or isn't the operator's."
     },
+    "idempotency_key_invalid": {
+      "status": {
+        "hub": 400
+      },
+      "summary": "The Idempotency-Key header isn't 1 to 128 visible ASCII characters."
+    },
+    "idempotency_key_reused": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The app already published an event with this Idempotency-Key and another body."
+    },
     "internal": {
       "status": {
         "hub": 500
       },
       "summary": "The hub failed while handling the request. Its log has the details."
+    },
+    "link_name_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The link's name isn't lowercase letters and digits starting with a letter, up to 20 characters."
+    },
+    "link_name_taken": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The hub has apps whose ids start with this name and a hyphen, so a link can't take the name."
+    },
+    "link_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "The hub never had a link with this name."
     },
     "manifest_invalid": {
       "status": {
@@ -324,6 +360,30 @@
         "hub": 415
       },
       "summary": "The request body isn't sent as application/json."
+    },
+    "upstream_exists": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "This hub is already linked to another team hub."
+    },
+    "upstream_request_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The link request breaks UpstreamRequest, or names an app this hub can't share. Nothing was sent to the team hub."
+    },
+    "upstream_unreachable": {
+      "status": {
+        "hub": 502
+      },
+      "summary": "This hub couldn't reach the team hub to link or unlink."
+    },
+    "upstream_unsupported": {
+      "status": {
+        "hub": 502
+      },
+      "summary": "The team hub answers as a Koopla hub, but its version is older than links."
     },
     "version_conflict": {
       "status": {

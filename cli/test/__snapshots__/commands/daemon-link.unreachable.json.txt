@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-UNREACHABLE",
+    "message": "The local hub can't reach https://hub.team.dev",
+    "why": "hub.team.dev isn't answering: connection refused. The code isn't spent.",
+    "try": [
+      {
+        "label": "check the address, then run",
+        "command": "koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X --app notes --app budget-sync"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-unreachable",
+    "hub": "https://hub.team.dev",
+    "detail": "hub.team.dev isn't answering: connection refused"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

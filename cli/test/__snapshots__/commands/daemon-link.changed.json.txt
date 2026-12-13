@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "change": "apps_changed",
+  "added": [
+    "time-tracker"
+  ],
+  "removed": [
+    "budget-sync"
+  ],
+  "link": {
+    "state": "linked",
+    "since": "2026-12-12T09:14:03.000Z",
+    "hub": "https://hub.team.dev",
+    "link": "ada",
+    "apps": [
+      {
+        "app": "notes",
+        "as": "ada-notes",
+        "online": true,
+        "session": true
+      },
+      {
+        "app": "time-tracker",
+        "as": "ada-time-tracker",
+        "online": true,
+        "session": true
+      }
+    ],
+    "outbox": {
+      "waiting": 0,
+      "failed": 0
+    },
+    "reason": null,
+    "error": null,
+    "retry_at": null
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

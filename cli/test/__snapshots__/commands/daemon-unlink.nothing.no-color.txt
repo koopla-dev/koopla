@@ -1,0 +1,6 @@
+--- stdout
+ok    Not linked to a team hub, nothing to unlink
+--- stderr
+(nothing)
+
+[exit 0]

@@ -1,0 +1,6 @@
+# On the team hub: Ada's shared echo's pings reach sink (ADR-0035 §13).
+rule: ada-pings-to-sink
+on: ada-echo.ping.sent
+call: sink.record
+map:
+  message: "$.message"

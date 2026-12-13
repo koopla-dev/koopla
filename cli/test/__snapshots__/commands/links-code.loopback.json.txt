@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "hub": "http://localhost:7400",
+  "link": "cy",
+  "code": "KPL-7Q4-M2X",
+  "expires_at": "2026-12-12T11:24:03.000Z",
+  "replaces": false,
+  "warnings": [],
+  "next": [
+    "koopla daemon link <team-hub-url> --code KPL-7Q4-M2X"
+  ]
+}
+
+[exit 0]

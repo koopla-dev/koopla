@@ -221,6 +221,13 @@ export interface ChoosePrompt<T, F extends string> {
   readonly choices: readonly Choice<T>[];
   /** Answered by a comma-separated list of labels: --actions a,b */
   readonly flag: F;
+  /** Dim lines under the hint, such as what the list leaves out. */
+  readonly footer?: readonly Text[];
+  /**
+   * Set when at least one choice must be selected: Enter with none keeps
+   * the list open and shows this line under the hint.
+   */
+  readonly required?: Text;
 }
 
 export interface Ui<FlagName extends string = string> {
@@ -270,7 +277,17 @@ export interface Ui<FlagName extends string = string> {
    * The Next block. said: the output already gave these commands, such as
    * an error's tries, so only --json's next gets them.
    */
-  next(steps: readonly NextStep[], options?: { readonly said?: boolean }): void;
+  next(
+    steps: readonly NextStep[],
+    options?: {
+      readonly said?: boolean;
+      /**
+       * One labelled step whose command is long: the label on the Next line
+       * and the command whole on its own, "label: command" in plain mode.
+       */
+      readonly wide?: boolean;
+    },
+  ): void;
   /**
    * One line of a streaming command's log, such as a delivery in koopla
    * dev's (spec cli-dev §13): spec §13.1's format in plain mode, §13.2's in
@@ -582,7 +599,7 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       if (nextSteps.length > 0) throw new Error("next() called twice");
       nextSteps = steps;
       if (out.look && steps.length > 0 && nextOptions.said !== true)
-        out.print(nextLines(steps, out.look), true);
+        out.print(nextLines(steps, out.look, nextOptions.wide === true), true);
     },
     logLine(line) {
       if (out.look) out.print(logLines(line, out.look));
@@ -810,7 +827,12 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
               .join(","),
           );
         const term = terminal();
-        const picked = await readChoices(term, prompt.message, prompt.choices);
+        const picked = await readChoices(term, prompt.message, prompt.choices, {
+          ...(prompt.footer === undefined ? {} : { footer: prompt.footer }),
+          ...(prompt.required === undefined
+            ? {}
+            : { required: prompt.required }),
+        });
         err.print([
           paintPieces(
             [...promptPieces(summary(picked), undefined, term.look)],

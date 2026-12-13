@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-UNSUPPORTED",
+    "message": "hub.team.dev can't take links",
+    "why": "It answers as a Koopla hub, but its koopla-hub is from before links.",
+    "try": [
+      {
+        "label": "upgrade koopla-hub on it, then",
+        "command": "koopla links code cy"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-unsupported",
+    "hub": "https://hub.team.dev"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

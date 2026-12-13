@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-OTHER-HUB",
+    "message": "The local hub is already linked to https://hub.team.dev",
+    "why": "It links to one team hub at a time. The code isn't spent.",
+    "try": [
+      {
+        "label": "unlink it",
+        "command": "koopla daemon unlink"
+      },
+      {
+        "label": "then run",
+        "command": "koopla daemon link https://hub.other.dev --code KPL-7Q4-M2X --app notes --app budget-sync"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-other-hub",
+    "linked": "https://hub.team.dev"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

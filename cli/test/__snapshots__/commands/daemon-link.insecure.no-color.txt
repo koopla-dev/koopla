@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error http://hub.team.dev isn't encrypted
+      why: The link's token would cross the network in the clear. Only a team hub on this machine may use http://.
+      try: use its https:// address: koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X
+      code: E-LINK-INSECURE-URL  docs: https://koopla.dev/docs/errors/link-insecure-url
+
+[exit 1]

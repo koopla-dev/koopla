@@ -1,0 +1,20 @@
+--- stdout
+
+
+ok    Linked to hub.team.dev as ada  in <0.1s
+
+Shared apps
+off   budget-sync    as ada-budget-sync, closed here, calls held
+live  notes          as ada-notes
+
+Shared rules call these apps ada-<app>, koopla.dev/docs/team-hub-link
+--- stderr
+ask   Link code (from hub.team.dev's operator) KPL-7Q4-M2X
+Which local apps should join hub.team.dev's shared rules?
+      [x] budget-sync     2.0.1 · closed
+      [x] notes           1.2.0 · running
+      [ ] time-tracker    1.2.0 · running
+      space to toggle, a for all, enter to confirm
+ask   2 of 3 selected ok
+
+[exit 0]

@@ -1,0 +1,11 @@
+--- stdout
+Links on hub.team.dev  1
+
+  off   ada    0 of 2 apps connected, never used, kpl_hub_3f9a…
+        ada-budget-sync · ada-notes
+
+Revoke one with koopla links revoke <name>
+--- stderr
+(nothing)
+
+[exit 0]

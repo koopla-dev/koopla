@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}KPL-7Q4-M2X has expired{/}
+    {d}A link code lasts 10 minutes.{/}
+
+    {w}Try{/}
+    {d}·{/} ask hub.team.dev's operator for a new link code, then:
+      {g}koopla daemon link https://hub.team.dev --code <code>{/}
+
+  {d}E-LINK-CODE · koopla.dev/docs/errors/link-code{/}
+
+[exit 1]

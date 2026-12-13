@@ -1,0 +1,8 @@
+
+{g}✓{/} No changes{d} · hub.team.dev already has these 2 apps{/}
+
+  {w}Shared apps{/}
+    {d}○{/} budget-sync    as {w}ada-budget-sync{/}{d} · closed here, calls held{/}
+    {g}●{/} notes          as {w}ada-notes{/}
+
+[exit 0]

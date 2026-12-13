@@ -30,6 +30,7 @@ export {
   badAddress,
   ForbiddenError,
   HubError,
+  HubProblemError,
   ManifestRefusedError,
   mcpArgv,
   McpUnreachableError,

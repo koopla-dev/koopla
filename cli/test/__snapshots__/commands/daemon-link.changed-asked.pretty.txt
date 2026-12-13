@@ -1,0 +1,16 @@
+
+{w}Which local apps should join hub.team.dev's shared rules?{/}
+  {g}◉{/} budget-sync     {d}2.0.1 · closed{/}
+  {g}◉{/} notes           {d}1.2.0 · running{/}
+  {g}◉{/} time-tracker    {d}1.2.0 · running{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+{g}›{/} 3 of 3 selected {g}✓{/}
+
+{g}✓{/} Updated the apps shared with {w}hub.team.dev{/}  {d}3 shared · 1 added{/}
+
+  {w}Shared apps{/}
+    {d}○{/} budget-sync     as {w}ada-budget-sync{/}{d} · closed here, calls held{/}
+    {g}●{/} notes           as {w}ada-notes{/}
+    {g}●{/} time-tracker    as {w}ada-time-tracker{/}
+
+[exit 0]

@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-LINK-UNREACHABLE",
+    "message": "Can't unlink: the local hub can't reach https://hub.team.dev",
+    "why": "hub.team.dev isn't answering: connection refused. The link is as it was, and 2 events are still waiting to send.",
+    "try": [
+      {
+        "label": "run it again when hub.team.dev is back",
+        "command": "koopla daemon unlink"
+      },
+      {
+        "label": "or unlink here only, leaving the link valid there",
+        "command": "koopla daemon unlink --force"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/link-unreachable",
+    "hub": "https://hub.team.dev",
+    "detail": "hub.team.dev isn't answering: connection refused"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

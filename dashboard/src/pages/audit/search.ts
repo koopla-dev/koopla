@@ -8,11 +8,13 @@ export const KINDS = [
   "replay",
   "app",
   "token",
+  "link",
   "member",
   "settings",
   "hub",
 ] as const;
 
+/** The actors with a chip: links have none (ADR-0035 §12). */
 const ACTORS: readonly AuditActor[] = ["operator", "app", "hub"];
 
 /** An app id, as the manifest schema allows it. */

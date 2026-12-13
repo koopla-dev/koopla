@@ -447,10 +447,36 @@ export function noteLines(text: Text, look: Look, link?: string): string[] {
 }
 
 /** ┃ Next  npx koopla dev, or a numbered list. */
-export function nextLines(steps: readonly NextStep[], look: Look): string[] {
+export function nextLines(
+  steps: readonly NextStep[],
+  look: Look,
+  wide = false,
+): string[] {
   const bar = symbolPiece("next", look);
   const command = (step: NextStep): Piece[] => piecesOf(step.command, look);
   const [only] = steps;
+  if (wide && steps.length === 1 && only?.label !== undefined) {
+    // One step whose command is long: the label stays on the Next line and
+    // the command goes whole on its own (cli-link §7.1).
+    const label = piece(escape(only.label), null);
+    if (!look.glyphs) {
+      const lead = [bar, piece(" ".repeat(WORD_COLUMN - cells(bar.text)))];
+      return fit(
+        {
+          lead,
+          hang: widthOf(lead),
+          body: [label, piece(": "), ...command(only)],
+        },
+        look,
+      );
+    }
+    const head = [bar, piece(" "), piece("Next", bold(look)), piece("  ")];
+    const under = [bar, piece(" ".repeat(widthOf(head) - widthOf([bar])))];
+    return [
+      paintPieces([...head, label], look),
+      ...fit({ lead: under, hang: widthOf(under), body: command(only) }, look),
+    ];
+  }
   if (steps.length === 1 && only !== undefined && only.label === undefined) {
     const lead = look.glyphs
       ? [bar, piece(" "), piece("Next", bold(look)), piece("  ")]

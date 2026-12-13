@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "change": null,
+  "forced": false,
+  "hub": null,
+  "link": null,
+  "sent": 0,
+  "dropped": 0,
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

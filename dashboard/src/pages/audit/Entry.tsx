@@ -27,6 +27,7 @@ const AVATAR = {
   operator: "rounded-circle bg-border-control text-text-primary",
   app: "rounded-7 bg-accent-default/22 text-accent-fg",
   hub: "rounded-7 bg-bg-control text-text-muted",
+  link: "rounded-7 border border-border-control text-text-secondary",
 } as const;
 
 /**
@@ -85,6 +86,7 @@ export function Entry({
             className="m-0 text-13-5 leading-150 wrap-anywhere text-text-secondary"
           >
             <span className="font-medium text-text-primary">
+              {said.actorLabel === undefined ? "" : `${said.actorLabel} `}
               <bdi>{said.actor}</bdi>
             </span>{" "}
             <Parts parts={said.sentence} />

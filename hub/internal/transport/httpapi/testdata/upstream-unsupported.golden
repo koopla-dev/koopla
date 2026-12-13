@@ -1,0 +1,10 @@
+502 Bad Gateway
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/upstream-unsupported",
+  "title": "The team hub can't take links",
+  "status": 502,
+  "detail": "It answers as a Koopla hub, but its koopla-hub is from before links.",
+  "code": "upstream_unsupported"
+}

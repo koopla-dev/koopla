@@ -47,6 +47,8 @@ A request acts for one **principal**. There are three kinds:
 
 Every credential is a bearer secret. Only one request needs no credential: the pairing exchange, where the code in the body is the credential.
 
+> [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token): a fourth principal, `link`, is a local daemon linked to this hub. It acts only for the apps named `<link>-<app>`, with `actions:serve`, `contracts:publish` and `events:publish`, and its token comes from exchanging a link code at `POST /api/v1/links`.
+
 ### 2. Formats and storage
 
 | Credential     | Format                                                                          | Example                        | Lives                                                       |
@@ -71,6 +73,8 @@ Every credential is a bearer secret. Only one request needs no credential: the p
 
 - **An MCP server's bearer token** ([ADR-0030 §3](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#3-sealing-the-hubs-sealing-key)) is a third party's secret the hub must present, so it is sealed rather than hashed. It appears only in the pairing's `mcp.bearer`, the body of `PUT /api/v1/tokens/{id}/server-credential`, and the `Authorization` header the hub sends that server.
 - **An MCP server's OAuth grant** ([ADR-0034 §8](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#8-the-sealed-grant-and-the-schema)) is sealed the same way. The authorization code and the state appear only in the query of the hub's OAuth callback, which the hub never logs.
+
+> [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token): a link token is `kpl_hub_` and 64 lowercase hex characters, hashed like the others. A daemon seals the one it holds under its sealing key. A link code is a pairing code that names a link instead of granting scopes.
 
 ### 3. The operator
 
@@ -251,6 +255,7 @@ flowchart LR
   - The transport never looks at scopes.
   - Its public routes are listed in one place: in P1 that is only `POST /api/v1/pairings`. Adding a public route means updating this ADR.
   - [ADR-0034 §5](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#5-consents) adds the second: `GET /api/v1/oauth/callback`, where a single-use `state` is the credential.
+  - [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token) adds the third, `POST /api/v1/links`, where a link code is the credential, as a pairing code is here.
 - **`core` authorises.** Every use case takes `who domain.Principal` as the argument after `ctx` and checks it before doing anything else, using pure `domain` functions: `who.Allows(scope)` and `who.ActsFor(app)`. The registry's methods become `Publish(ctx, who, doc)`, `Heartbeat(ctx, who, app)`, `Apps(ctx, who)` and so on.
   - `Publish` checks `contracts:publish` before it parses.
   - After parsing, it checks the app and the scopes for declared actions and events. That way an app without the scope can't use the hub as a free validator.
@@ -259,6 +264,8 @@ flowchart LR
   - The JSON-RPC transport (BORG-395) and the WebSocket transport (P4) reuse the checks instead of copying a route table.
   - A use case can't be called without a principal, so a missing check is a compile error rather than a review finding.
 - **The `Principal` type.** `domain.Principal` holds `Kind` (`PrincipalOperator` or `PrincipalApp`), `App`, `Scopes` and `Token` (the credential's id, for `lastUsedAt` and P2's audit log). The zero value allows nothing.
+
+> [ADR-0035 §10](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#10-the-spec-and-the-api): `POST /api/v1/links`, which exchanges a link code, is the second public route.
 
 ### 7. Revocation
 

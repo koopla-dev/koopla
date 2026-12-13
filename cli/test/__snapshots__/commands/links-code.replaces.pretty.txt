@@ -1,0 +1,12 @@
+
+{g}✓{/} Made a link code for {w}ada{/} on {w}hub.team.dev{/}  {d}expires in 10 minutes · single use{/}
+
+    {d}code{/}   {w}KPL-7Q4-M2X{/}
+
+  {w}ada{/} is linked now. Using this code replaces that link, and its local hub is
+  unlinked.
+
+{g}┃{/} {w}Next{/}  Run on ada's machine
+{g}┃{/}       {g}koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X{/}
+
+[exit 0]

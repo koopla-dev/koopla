@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"syscall"
 	"time"
@@ -62,6 +63,14 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	return client.Do(req) //nolint:gosec // G704: this is where outbound URLs are checked: the scheme and host above, each address as it is dialed
+}
+
+// For returns the client that may reach u, for a library that sends its
+// own requests, such as a WebSocket dial: it checks u's scheme and host as
+// Do does, and each address as it is dialed. It fails with an error
+// wrapping domain.ErrURLNotAllowed.
+func (c *Client) For(u *url.URL) (*http.Client, error) {
+	return c.clientFor(&http.Request{URL: u})
 }
 
 // clientFor picks the client for a request's URL, or refuses the URL.

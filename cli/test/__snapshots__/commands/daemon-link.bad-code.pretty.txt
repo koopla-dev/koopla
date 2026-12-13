@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}--code{/} {w}hello isn't a link code{/}
+    {d}Link codes look like KPL-7Q4-M2X.{/}
+
+    {w}Try{/}
+    {d}·{/} see its arguments and flags: {g}koopla daemon link --help{/}
+
+  {d}E-BAD-ARGUMENT · koopla.dev/docs/errors/bad-argument{/}
+
+[exit 2]

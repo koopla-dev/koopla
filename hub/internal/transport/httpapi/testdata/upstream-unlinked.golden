@@ -1,0 +1,17 @@
+200 OK
+Content-Type: application/json
+
+{
+  "state": "unlinked",
+  "since": null,
+  "hub": null,
+  "link": null,
+  "apps": [],
+  "outbox": {
+    "waiting": 0,
+    "failed": 0
+  },
+  "reason": null,
+  "error": null,
+  "retryAt": null
+}

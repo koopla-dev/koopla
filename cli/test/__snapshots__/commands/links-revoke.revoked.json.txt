@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "hub": "https://hub.team.dev",
+  "link": "ada",
+  "revoked": true,
+  "apps": [
+    "ada-budget-sync",
+    "ada-notes"
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

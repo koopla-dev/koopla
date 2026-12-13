@@ -1,0 +1,9 @@
+
+{g}›{/} Unlink from {w}hub.team.dev{/}? {d}Linking again takes a new link code{/} {d}(y/N){/} {g}yes{/}
+
+{g}✓{/} Unlinked from {w}hub.team.dev{/}  {d}ada · revoked the link{/}
+
+  hub.team.dev holds calls for {w}ada-budget-sync{/} and {w}ada-notes{/} until this local
+  hub links again.
+
+[exit 0]

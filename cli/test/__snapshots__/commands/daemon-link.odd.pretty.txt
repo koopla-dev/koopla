@@ -1,0 +1,10 @@
+
+{g}✓{/} Linked to {w}hub.team.dev{/} as {w}ada{/}
+{y}!{/} Not connected yet  {d}hub.team.dev answered evil{/}
+    The local hub keeps trying on its own.
+    {g}koopla daemon status{/} shows when it's connected.
+
+  {w}Shared apps{/}
+    {g}●{/} notes    as {w}ada-notes{/}
+
+[exit 0]

@@ -277,6 +277,8 @@ It can ship on its own because nothing in §1–§7 depends on it, and it depend
 
 **What it may rely on from here:** the daemon's home and `LocalHub`, loopback-only serving, and ADR-0031's binding. Because the daemon serves loopback only, the link must be a connection the daemon opens to the team hub, never one the team hub opens to a laptop.
 
+> [ADR-0035](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md) decides the link: the team hub runs shared rules, a shared app appears there as `<link>-<app>`, the link is a `link` principal whose token the daemon seals, events cross once upward, and a drop leaves ADR-0031's hold and `interrupted` in place.
+
 ### 9. Tests and the "done when"
 
 Tests come first.

@@ -1,0 +1,11 @@
+
+{g}✓{/} Updated the apps shared with {w}hub.team.dev{/}  {d}2 shared · 1 added · 1 removed{/}
+
+  {w}Shared apps{/}
+    {g}●{/} notes           as {w}ada-notes{/}
+    {g}●{/} time-tracker    as {w}ada-time-tracker{/}
+
+  No longer shared: budget-sync. hub.team.dev holds calls for {w}ada-budget-sync{/}
+  until you share it again.
+
+[exit 0]

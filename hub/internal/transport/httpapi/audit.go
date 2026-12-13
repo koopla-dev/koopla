@@ -65,6 +65,7 @@ func (a *api) auditStats(w http.ResponseWriter, r *http.Request, who domain.Prin
 		Since: timestamp(s.Since), Total: s.Total(),
 		ByActor: auditCounts{
 			Operator: s.ByActor[domain.AuditByOperator], App: s.ByActor[domain.AuditByApp], Hub: s.ByActor[domain.AuditByHub],
+			Link: s.ByActor[domain.AuditByLink],
 		},
 	})
 }
@@ -255,6 +256,7 @@ type auditCounts struct {
 	Operator int `json:"operator"`
 	App      int `json:"app"`
 	Hub      int `json:"hub"`
+	Link     int `json:"link"`
 }
 
 type auditVerificationBody struct {

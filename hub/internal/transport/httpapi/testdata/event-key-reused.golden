@@ -1,0 +1,11 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/idempotency-key-reused",
+  "title": "The Idempotency-Key was used for another event",
+  "status": 409,
+  "detail": "The app published the event evt_01M95Z7FRKFJFT2DPM84ZTC5SP with this Idempotency-Key and another body. Send a new key for a new event.",
+  "code": "idempotency_key_reused",
+  "id": "evt_01M95Z7FRKFJFT2DPM84ZTC5SP"
+}

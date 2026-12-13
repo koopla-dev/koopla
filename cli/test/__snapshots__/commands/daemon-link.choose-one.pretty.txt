@@ -1,0 +1,9 @@
+
+{w}Which local apps should join hub.team.dev's shared rules?{/}
+{g}›{/} {d}◯ budget-sync     2.0.1 · closed{/}
+  {d}◯ notes           1.2.0 · running{/}
+  {d}◯ time-tracker    1.2.0 · running{/}
+  {d}space to toggle · a for all · enter to confirm{/}
+  {y}!{/} Choose at least one app · use {g}koopla daemon unlink{/} to share none
+
+[exit 130]

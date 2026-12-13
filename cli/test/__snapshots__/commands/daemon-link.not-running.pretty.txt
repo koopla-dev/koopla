@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}The local hub isn't running{/}
+    {d}It makes the link to the team hub, so it has to run first.{/}
+
+    {w}Try{/}
+    {d}·{/} start it: {g}koopla daemon start{/}
+    {d}·{/} then run: {g}koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X{/}
+
+  {d}E-DAEMON-NOT-RUNNING · koopla.dev/docs/errors/daemon-not-running{/}
+
+[exit 1]

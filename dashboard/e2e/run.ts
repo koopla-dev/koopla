@@ -84,6 +84,7 @@ import {
   boardAudit,
   emptyAudit,
   LONG_AUDIT_APP,
+  linkAudit,
   longAudit,
   replayAudit,
   WEBHOOK_OFF,
@@ -2188,6 +2189,15 @@ async function auditPages(browser: Browser): Promise<number> {
       }
       serveAudit(board, hooks["failing-http-status"]);
       await at("/audit", "audit-webhook-failing-page", BOARD_READY);
+
+      note("\n### Links to local hubs (§3.5, §3.15 to §3.17)");
+      serveAudit(linkAudit(now));
+      await open("/audit", "unlinked its local hub");
+      for (const b of await page.getByRole("button", { name: "Details" }).all())
+        await b.click();
+      await page.waitForTimeout(100);
+      await shot(page, `audit-links-${theme}`, "full");
+      await check("audit-links");
 
       note("\n### Long and odd data");
       serveAudit(longAudit(now));

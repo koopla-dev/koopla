@@ -1,0 +1,47 @@
+{
+  "ok": true,
+  "running": true,
+  "change": null,
+  "url": "http://localhost:7400",
+  "pid": 4242,
+  "version": "0.1.0",
+  "started_at": "2026-12-12T09:14:03.120Z",
+  "home": "/tmp/koopla-test-ada/Library/Application Support/Koopla",
+  "log": "/tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log",
+  "operator_token": "/tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token",
+  "autostart": {
+    "kind": "launchd",
+    "entry": "/tmp/koopla-test-ada/Library/LaunchAgents/dev.koopla.hub.plist",
+    "installed": true,
+    "binary": "/tmp/koopla-test-ada/.local/bin/koopla-hub"
+  },
+  "dashboard": "http://localhost:7400",
+  "link": {
+    "state": "unlinked",
+    "since": "2026-12-12T08:14:03.000Z",
+    "hub": "https://hub.team.dev",
+    "link": "ada",
+    "apps": [],
+    "outbox": {
+      "waiting": 0,
+      "failed": 0
+    },
+    "reason": "revoked",
+    "error": null,
+    "retry_at": null
+  },
+  "warnings": [
+    {
+      "code": "W-LINK-REVOKED",
+      "message": "hub.team.dev revoked this link. Ask its operator for a new link code, then run koopla daemon link https://hub.team.dev --code <code>",
+      "hub": "https://hub.team.dev",
+      "link": "ada"
+    }
+  ],
+  "next": [
+    "koopla pair",
+    "http://localhost:7400"
+  ]
+}
+
+[exit 0]

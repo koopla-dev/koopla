@@ -1,0 +1,11 @@
+--- stdout
+(nothing)
+--- stderr
+Which local apps should join hub.team.dev's shared rules?
+ask   [ ] budget-sync     2.0.1 · closed
+      [ ] notes           1.2.0 · running
+      [ ] time-tracker    1.2.0 · running
+      space to toggle, a for all, enter to confirm
+  warn  Choose at least one app · use koopla daemon unlink to share none
+
+[exit 130]

@@ -1,0 +1,23 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-HUB-ERROR",
+    "message": "hub.team.dev can't make a link code for cy",
+    "why": "Apps named cy-… are already on this hub, and no link made them. (link_name_taken)",
+    "try": [
+      {
+        "label": "run it again",
+        "command": "koopla links code cy"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/hub-error",
+    "problem": {
+      "code": "link_name_taken",
+      "detail": "Apps named cy-… are already on this hub, and no link made them."
+    }
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 1]

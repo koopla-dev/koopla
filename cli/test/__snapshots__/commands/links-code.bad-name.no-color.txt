@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error ada-x isn't a valid link name
+      why: A link name is lower-case letters and digits, starting with a letter, up to 20 characters: ada, bo, ci2.
+      try: see its arguments and flags: koopla links code --help
+      code: E-BAD-ARGUMENT  docs: https://koopla.dev/docs/errors/bad-argument
+
+[exit 2]

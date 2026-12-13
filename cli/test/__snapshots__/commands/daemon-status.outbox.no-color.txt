@@ -1,0 +1,25 @@
+--- stdout
+live  The local hub is running, koopla-hub 0.1.0, pid 4242
+
+      url     http://localhost:7400
+      login   starts it · LaunchAgent dev.koopla.hub
+      home    /tmp/koopla-test-ada/Library/Application Support/Koopla
+      log     /tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log
+      token   /tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token
+
+off   Reconnecting to hub.team.dev as ada  down for 4 minutes, next try in 8s
+
+      team hub   https://hub.team.dev
+      why        hub.team.dev isn't answering: connection refused
+      outbox     3 events waiting to send · 1 refused by hub.team.dev
+
+Shared apps
+off   budget-sync    as ada-budget-sync, closed here, calls held
+live  notes          as ada-notes
+
+next  1  Pair an app                     koopla pair
+next  2  Sign in with the token file     http://localhost:7400
+--- stderr
+(nothing)
+
+[exit 0]

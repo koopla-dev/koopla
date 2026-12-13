@@ -16,6 +16,7 @@
     "binary": "/opt/old/koopla-hub"
   },
   "dashboard": null,
+  "link": null,
   "warnings": [
     {
       "code": "W-DAEMON-BINARY-MISSING",

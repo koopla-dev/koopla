@@ -1,0 +1,9 @@
+
+  {w}Links on hub.team.dev{/}  {d}1{/}
+
+  {d}○{/} {w}ada{/}    {d}0 of 2 apps connected · never used · kpl_hub_3f9a…{/}
+    ada-budget-sync · ada-notes
+
+{d}Revoke one with {/}{g}koopla links revoke <name>{/}
+
+[exit 0]

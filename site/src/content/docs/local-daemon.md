@@ -5,7 +5,7 @@ description: Run a hub on your own machine that starts at every login, so your a
 
 The local daemon is a hub for you alone, on your own machine. `koopla daemon start` runs `koopla-hub` at `http://localhost:7400`, the address every SDK and the CLI try first, and has your OS start it again at every login. Apps you pair with it keep working after a restart, with no terminal left open.
 
-It is the same `koopla-hub` as any other, in a single-user mode: it serves only this machine, keeps its database, operator token and log in one folder, and makes the operator token itself. To share a hub with a team, run one on a server instead ([Self-hosting](/docs/self-hosting/)).
+It is the same `koopla-hub` as any other, in a single-user mode: it serves only this machine, keeps its database, operator token and log in one folder, and makes the operator token itself. To share a hub with a team, run one on a server instead ([Self-hosting](/docs/self-hosting/)), and link the local hub to it to take part in the team's shared rules ([Linking to a team hub](/docs/team-hub-link/)).
 
 ## Install it
 

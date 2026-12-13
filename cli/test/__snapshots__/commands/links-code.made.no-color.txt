@@ -1,0 +1,10 @@
+--- stdout
+ok    Made a link code for cy on hub.team.dev  expires in 10 minutes, single use
+
+      code   KPL-7Q4-M2X
+
+next  Run on cy's machine: koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X
+--- stderr
+(nothing)
+
+[exit 0]
