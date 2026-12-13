@@ -70,6 +70,11 @@ describe("consent list", () => {
     expect(lines).toEqual([
       "✓ allow  todo-on-order  add_todo  Add to Things  127.0.0.1:7777  2026-12-13 16:40 UTC, dialog",
       "✕ deny   other  add_todo  ID2  127.0.0.1:7777  2026-12-13 16:40 UTC, terminal",
+      "",
+      "To change a decision, run:",
+      "  koopla-shortcuts consent allow <rule> <action>",
+      "  koopla-shortcuts consent deny <rule> <action>",
+      "  koopla-shortcuts consent revoke <rule> <action>",
     ]);
   });
 

@@ -54,7 +54,7 @@ describe("gate: ADR-0039 §5.2", () => {
         rule: "todo-on-order",
         host: "127.0.0.1:7777",
         shortcut: "Add to Things",
-        command: "koopla-shortcuts consent allow todo-on-order add_todo",
+        command: "koopla-shortcuts consent",
       },
     ]);
   });

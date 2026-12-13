@@ -52,6 +52,11 @@ export async function consent(options: ConsentOptions): Promise<void> {
         `${e.decision === "allow" ? "✓ allow" : "✕ deny "}  ${e.rule}  ${e.action}  ${e.name ?? e.shortcut}  ${hostOf(e.hub)}  ${e.decidedAt.slice(0, 16).replace("T", " ")} UTC, ${e.via}`,
       );
     }
+    out("");
+    out("To change a decision, run:");
+    for (const verb of ["allow", "deny", "revoke"]) {
+      out(`  koopla-shortcuts consent ${verb} <rule> <action>`);
+    }
     return;
   }
 

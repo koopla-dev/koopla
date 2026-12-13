@@ -159,7 +159,7 @@ stateDiagram-v2
 
 - which rule (its id) on which hub (its URL's host)
 - which shortcut it wants to run, by name
-- that the decision is remembered for this rule on this Mac, and the command that changes it
+- that the decision is remembered for this rule on this Mac, and where to change it: the bare `koopla-shortcuts consent`, short enough that the dialog never wraps it. With no arguments it lists the decisions and the exact `allow`, `deny` and `revoke` commands
 
 The final copy, button labels and the terminal lines are the Designer's, reviewed on this PR. The dialog is deliberately plain: macOS draws it, so it is keyboard-operable and read by VoiceOver without work on our side.
 
