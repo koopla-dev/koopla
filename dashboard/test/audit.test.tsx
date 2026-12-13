@@ -497,7 +497,7 @@ describe("states (spec §8)", () => {
     hub.stats = {
       ...hub.stats,
       total: 0,
-      byActor: { operator: 0, app: 0, hub: 0 },
+      byActor: { operator: 0, member: 0, app: 0, hub: 0 },
     };
     await open();
     expect(

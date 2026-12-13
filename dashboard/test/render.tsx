@@ -25,7 +25,36 @@ export const hub: Hub = {
   name: "hub.local",
   version: "0.1.0",
   health: { status: "ok", checks: [{ name: "store", status: "ok" }] },
+  you: { kind: "operator", role: "owner", member: null },
 };
+
+/**
+ * The status of a connection signed in as someone: a member of a role, or,
+ * with none, the operator. Pass it as renderDashboard's `status`.
+ */
+export function asRole(
+  role?: "viewer" | "editor" | "owner",
+  name = "Mira K.",
+): Partial<HubStatus> {
+  if (role === undefined) return { hub };
+  return {
+    hub: {
+      ...hub,
+      you: {
+        kind: "member",
+        role,
+        member: {
+          id: "mem_0123456789abcdef",
+          email: "mira@acme.io",
+          name,
+          role,
+          joinedAt: "2026-12-01T09:00:00.000Z",
+          removedAt: null,
+        },
+      },
+    },
+  };
+}
 
 export const online: HubStatus = {
   phase: "online",

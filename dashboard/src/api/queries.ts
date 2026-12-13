@@ -16,9 +16,17 @@ import type {
   EventStatus,
   ManifestDetail,
   ManifestList,
+  InviteAccepted,
+  InviteCreated,
   ManifestSummary,
   McpSync,
+  MemberList,
+  NotificationChannel,
+  NotificationChannelName,
+  NotificationChannelRequest,
+  Notifications,
   PairingCode,
+  Role,
   Replay,
   ReplayPlan,
   ReplayRequest,
@@ -34,6 +42,8 @@ import type {
   RuleState,
   RuleStates,
   ServerCredentialRequest,
+  Settings,
+  SettingsRequest,
   Token,
   TokenList,
   TokenRequest,
@@ -51,6 +61,7 @@ import {
   getJSON,
   postEmpty,
   postJSON,
+  postWithBearer,
   putJSON,
 } from "./client.js";
 import { ApiError } from "./errors.js";
@@ -90,6 +101,10 @@ export const queryKeys = {
     ["rules", "preview", definition, against, onVersion, callVersion] as const,
   ruleDrafts: ["rule-drafts"] satisfies [Topic],
   tokens: ["tokens"] satisfies [Topic],
+  /** Members and their pending invites (ADR-0037 §8). */
+  members: ["members"] satisfies [Topic],
+  settings: ["settings"] satisfies [Topic],
+  notifications: ["notifications"] satisfies [Topic],
   /** One OAuth sign-in: the consents topic says one finished (ADR-0034 §7). */
   consent: (id: string) => ["consents", id] satisfies [Topic, string],
   pairingCode: (id: string) => ["pairing-codes", id] satisfies [Topic, string],
@@ -134,6 +149,94 @@ export const tokensQuery = queryOptions({
   queryFn: ({ signal }): Promise<Token[]> =>
     getJSON<TokenList>("/api/v1/tokens", signal).then((list) => list.tokens),
 });
+
+/** The hub's members and the invites that can still be accepted. */
+export const membersQuery = queryOptions({
+  queryKey: queryKeys.members,
+  queryFn: ({ signal }): Promise<MemberList> =>
+    getJSON<MemberList>("/api/v1/members", signal),
+});
+
+/** The hub's name, retention, public URL and mail setup (ADR-0037 §5). */
+export const settingsQuery = queryOptions({
+  queryKey: queryKeys.settings,
+  queryFn: ({ signal }): Promise<Settings> =>
+    getJSON<Settings>("/api/v1/settings", signal),
+});
+
+/** The three notification channels, in the order email, Slack, webhook. */
+export const notificationsQuery = queryOptions({
+  queryKey: queryKeys.notifications,
+  queryFn: ({ signal }): Promise<NotificationChannel[]> =>
+    getJSON<Notifications>("/api/v1/notifications", signal).then(
+      (list) => list.channels,
+    ),
+});
+
+/** Changes the hub's name or how long it keeps events (owners). */
+export function updateSettings(request: SettingsRequest): Promise<Settings> {
+  return putJSON<Settings>("/api/v1/settings", request);
+}
+
+/**
+ * Sets a notification channel up (owners). A Slack or webhook URL is sealed
+ * by the hub and never read back: only its origin is shown.
+ */
+export function setNotificationChannel(
+  channel: NotificationChannelName,
+  request: NotificationChannelRequest,
+): Promise<NotificationChannel> {
+  return putJSON<NotificationChannel>(
+    `/api/v1/notifications/${segment(channel)}`,
+    request,
+  );
+}
+
+/** Invites an address (owners). The link in the answer is shown once. */
+export function inviteMember(
+  email: string,
+  role: Role,
+): Promise<InviteCreated> {
+  return postJSON<InviteCreated>("/api/v1/invites", { email, role });
+}
+
+/** Revokes a pending invite (owners). */
+export function revokeInvite(id: string): Promise<unknown> {
+  return deleteResource(`/api/v1/invites/${segment(id)}`);
+}
+
+/** Changes a member's role (owners). */
+export function setMemberRole(id: string, role: Role): Promise<unknown> {
+  return putJSON(`/api/v1/members/${segment(id)}/role`, { role });
+}
+
+/** Removes a member (owners). */
+export function removeMember(id: string): Promise<unknown> {
+  return deleteResource(`/api/v1/members/${segment(id)}`);
+}
+
+/** Gives a member a new sign-in link and ends their tokens (owners). */
+export function resetMemberSignIn(id: string): Promise<InviteCreated> {
+  return postEmpty<InviteCreated>(
+    `/api/v1/members/${segment(id)}/sign-in-reset`,
+  );
+}
+
+/**
+ * Accepts an invite: the invite's secret is the bearer token, and the
+ * answer holds the member token, shown once (ADR-0037 §3). It uses no
+ * cookie and no cache: the secret is never kept.
+ */
+export function acceptInvite(
+  secret: string,
+  name: string,
+): Promise<InviteAccepted> {
+  return postWithBearer<InviteAccepted>(
+    "/api/v1/invites/accept",
+    secret,
+    name === "" ? {} : { name },
+  );
+}
 
 /** A pairing code's status: active, used or expired. It has no code text. */
 export const pairingCodeQuery = (id: string) =>
