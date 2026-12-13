@@ -15,9 +15,9 @@ One name per thing, everywhere: CLI, docs page and audit log.
 | the daemon                                  | **the local hub**, as `daemon start` already does         | daemon, local daemon, laptop hub        |
 | the hub it links to                         | **the team hub**; in a sentence, its host: `hub.team.dev` | upstream, remote, parent, server        |
 | the connection                              | **the link**; the verb is **link** / **unlink**           | federation, bridge, tunnel, upstream    |
-| `ada` in `ada-notes`                       | **the link's name**, or "as ada"                          | prefix, namespace, user                 |
+| `ada` in `ada-notes`                        | **the link's name**, or "as ada"                          | prefix, namespace, user                 |
 | a local app on the link                     | **shared**; "share notes with hub.team.dev"               | exported, published, exposed, forwarded |
-| `ada-notes`                                | **its name on the team hub**; in a line: `as ada-notes`  | linked id, alias                        |
+| `ada-notes`                                 | **its name on the team hub**; in a line: `as ada-notes`   | linked id, alias                        |
 | the code from `links code`                  | **link code**                                             | invite, pairing code, token             |
 | events waiting in the outbox                | **waiting to send**                                       | outbox, queued, buffered                |
 | outbox rows the team hub refused (`failed`) | **refused by the team hub**                               | failed, dropped                         |
@@ -100,8 +100,8 @@ The link block goes after the local hub's facts and before the Next block, separ
 
 - **Shared apps** is a section (OUTPUT.md §9.4): `Shared apps` bold at indent 2, rows at indent 4. Each row: the glyph, the local id in default fg padded to the longest plus 4 (capped at 32), then `as` and the name on the team hub **bold** (it's what shared rules use), then the detail, dim:
 
-  | `online`, `session` | Row                                                                     |
-  | ------------------- | ----------------------------------------------------------------------- |
+  | `online`, `session` | Row                                                                    |
+  | ------------------- | ---------------------------------------------------------------------- |
   | true, true          | `● notes  as ada-notes`                                                |
   | true, false         | `○ notes  as ada-notes · reconnecting`                                 |
   | false, —            | `○ notes  as ada-notes · closed here, so hub.team.dev holds its calls` |
