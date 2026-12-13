@@ -13,6 +13,9 @@ export const python = join(root, ".venv/bin/python");
 /** Built by make e2e, without the dashboard. */
 export const hubBinary = join(root, "bin/koopla-hub");
 
+/** koopla-openapi, built by make e2e (ADR-0037 §9). */
+export const adapterBin = join(root, "adapters/openapi/dist/src/bin.js");
+
 /** The koopla bin, found through the koopla package's package.json. */
 export const kooplaBin = ((): string => {
   const manifest = createRequire(import.meta.url).resolve(

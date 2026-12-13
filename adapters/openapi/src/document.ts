@@ -44,7 +44,7 @@ export async function loadDocument(
   } catch (error) {
     throw new AdapterError(
       "document_unreadable",
-      `can't read ${openapi}: ${(error as Error).message}`,
+      `can't read ${openapi}: ${describe(error)}`,
     );
   }
   return { document: parseDocument(text, openapi), url };
@@ -70,6 +70,13 @@ async function download(url: URL, io: DocumentIO): Promise<string> {
     throw new Error(`${url.href} answered ${String(res.status)}`);
   }
   return res.text();
+}
+
+/** An error and its cause, such as fetch's ECONNREFUSED. */
+function describe(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause instanceof Error ? `: ${error.cause.message}` : "";
+  return `${error.message}${cause}`;
 }
 
 /**

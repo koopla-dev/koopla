@@ -1,0 +1,16 @@
+{
+  "app": "billing",
+  "group": "Finance",
+  "openapi": "http://127.0.0.1:8000/openapi.json",
+  "headers": { "X-Api-Key": "${BILLING_API_KEY}" },
+  "actions": {
+    "create_invoice": {
+      "operation": "POST /invoices",
+      "description": "Create an invoice in the billing API"
+    },
+    "get_invoice": {
+      "operation": "GET /invoices/{invoice_id}",
+      "timeoutMs": 5000
+    }
+  }
+}

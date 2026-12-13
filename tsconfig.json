@@ -33,6 +33,9 @@
       "path": "examples/mailer"
     },
     {
+      "path": "examples/billing-adapter"
+    },
+    {
       "path": "examples/notifier"
     },
     {
