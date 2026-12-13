@@ -66,7 +66,7 @@ Two things make a team hub work off your machine:
 - **`--public-url`** is the address invite links start with. Without it they point at `http://127.0.0.1`, which only works on the hub's own machine. Set it to the address your team uses, such as `https://hub.example.com`.
 - **Email** needs an SMTP server of yours. Set `KOOPLA_SMTP_URL` (`smtp://user:password@mail.example.com:587`, which starts with STARTTLS, or `smtps://…` for TLS from the first byte) and `KOOPLA_SMTP_FROM` (an address, such as `koopla@example.com`) in the hub's environment, not as flags: `ps` shows flags. The hub then emails each invite, and owners can turn on the email channel in Settings › Notifications, which goes to every owner and editor. Without them, Settings › Members shows each invite's link once, to copy and send yourself, and notifications can go to Slack or a webhook.
 
-A hub started with `--home`, the [local daemon](/docs/daemon/), has no members: it serves one person on loopback.
+A hub started with `--home`, the [local daemon](/docs/local-daemon/), has no members: it serves one person on loopback.
 
 To reset the operator token of a hub in Docker:
 
