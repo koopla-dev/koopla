@@ -465,7 +465,7 @@ export class HubClient {
    * not_found: a team hub, or a local hub from before links.
    */
   async upstream(options: RequestOptions): Promise<Upstream | undefined> {
-    const answer = await this.exchange(
+    const answer = await this.ask(
       "/api/v1/upstream",
       { method: "GET" },
       200,
@@ -489,7 +489,7 @@ export class HubClient {
     request: UpstreamRequest,
     options: RequestOptions,
   ): Promise<Upstream> {
-    const answer = await this.exchange(
+    const answer = await this.ask(
       "/api/v1/upstream",
       { method: "PUT", body: JSON.stringify(request) },
       200,
@@ -505,7 +505,7 @@ export class HubClient {
     force: boolean,
     options: RequestOptions,
   ): Promise<UpstreamUnlinked> {
-    const answer = await this.exchange(
+    const answer = await this.ask(
       force ? "/api/v1/upstream?force=true" : "/api/v1/upstream",
       { method: "DELETE" },
       200,
@@ -524,7 +524,7 @@ export class HubClient {
     link: string,
     options: RequestOptions,
   ): Promise<PairingCode> {
-    const answer = await this.exchange(
+    const answer = await this.ask(
       "/api/v1/pairing-codes",
       { method: "POST", body: JSON.stringify({ link }) },
       201,
@@ -540,7 +540,7 @@ export class HubClient {
    * undefined from a hub older than links, which answers 404 not_found.
    */
   async links(options: RequestOptions): Promise<LinkList | undefined> {
-    const answer = await this.exchange(
+    const answer = await this.ask(
       "/api/v1/links",
       { method: "GET" },
       200,
@@ -557,7 +557,7 @@ export class HubClient {
    * they already were. link_not_found fails with HubProblemError.
    */
   async revokeLink(name: string, options: RequestOptions): Promise<void> {
-    const answer = await this.exchange(
+    const answer = await this.ask(
       `/api/v1/links/${encodeURIComponent(name)}`,
       { method: "DELETE" },
       204,
@@ -574,7 +574,7 @@ export class HubClient {
    * else that isn't the success comes back as its problem, or fails with
    * HubError when it isn't one.
    */
-  private async exchange(
+  private async ask(
     path: string,
     init: {
       readonly method: "GET" | "POST" | "PUT" | "DELETE";
