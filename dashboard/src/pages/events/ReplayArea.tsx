@@ -26,13 +26,18 @@ import {
 } from "../../features/events/replay.js";
 import { failureWhy } from "../../features/events/wording.js";
 import type { Announce } from "../../features/pairing/announce.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
 import { hoursMinutesSeconds } from "../../ui/time.js";
 import { WordsOf } from "./Words.js";
 
 /** What the area says under its button, after an answer (spec §12.4). */
 type Message =
   | { kind: "rulesChanged" }
-  | { kind: "error"; title: string }
+  | { kind: "error"; title: string; forbidden: boolean }
   | { kind: "nothing" };
 
 /** The button that is waiting for its answer: the main one, or a skip's. */
@@ -58,6 +63,7 @@ export function ReplayArea({
   announce: Announce;
 }) {
   const queryClient = useQueryClient();
+  const guard = useGuard();
   const ids = { description: useId(), name: useId() };
   const [chosen, setChosen] = useState<ReplayAgainst>("original");
   const [sending, setSending] = useState<string | undefined>(undefined);
@@ -127,7 +133,7 @@ export function ReplayArea({
     setSending(key);
     setMessage(undefined);
     try {
-      const answer = await startReplay(request);
+      const answer = await guard(() => startReplay(request));
       setStarted(answer);
       setNotes(notesOf(answer.calls));
       focusStarted.current = true;
@@ -146,7 +152,9 @@ export function ReplayArea({
         // The page plans the same request to say why (§12.4): skips say
         // it themselves; without any, the calls moved on elsewhere.
         try {
-          const skipped = notesOf((await replayPlan(request)).calls);
+          const skipped = notesOf(
+            (await guard(() => replayPlan(request))).calls,
+          );
           setNotes(skipped);
           setMessage(skipped.length === 0 ? { kind: "nothing" } : undefined);
         } catch {
@@ -157,8 +165,10 @@ export function ReplayArea({
         setMessage({ kind: "rulesChanged" });
         void queryClient.invalidateQueries({ queryKey: queryKeys.rules });
       } else {
+        announceForbidden(error, announce);
         setMessage({
           kind: "error",
+          forbidden: error instanceof Forbidden,
           title:
             error instanceof ApiError
               ? (error.problem?.title ?? error.message)
@@ -304,9 +314,11 @@ export function ReplayArea({
       )}
       {message?.kind === "error" && (
         <div className="flex flex-col gap-2">
-          <p className="m-0 text-12-5 font-semibold">
-            Couldn't start the replay.
-          </p>
+          {!message.forbidden && (
+            <p className="m-0 text-12-5 font-semibold">
+              Couldn't start the replay.
+            </p>
+          )}
           <p className="m-0 text-12-5 text-text-muted">{message.title}</p>
         </div>
       )}

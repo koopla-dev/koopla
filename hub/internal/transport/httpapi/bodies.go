@@ -72,6 +72,15 @@ type hubBody struct {
 	Name    string     `json:"name"`
 	Version string     `json:"version"`
 	Health  healthBody `json:"health"`
+	You     youBody    `json:"you"`
+}
+
+// youBody is who is asking: the operator, which acts as an owner, or a
+// member.
+type youBody struct {
+	Kind   string      `json:"kind"`
+	Role   string      `json:"role"`
+	Member *memberBody `json:"member"`
 }
 
 type healthBody struct {
@@ -289,7 +298,7 @@ type invalidateMessage struct {
 	Topics []string `json:"topics"`
 }
 
-func hub(name, version string, h core.Health) hubBody {
+func hub(name, version string, h core.Health, you youBody) hubBody {
 	status := "ok"
 	if h.Degraded() {
 		status = "degraded"
@@ -302,7 +311,7 @@ func hub(name, version string, h core.Health) hubBody {
 		}
 		checks = append(checks, body)
 	}
-	return hubBody{Name: name, Version: version, Health: healthBody{Status: status, Checks: checks}}
+	return hubBody{Name: name, Version: version, Health: healthBody{Status: status, Checks: checks}, You: you}
 }
 
 func app(s core.AppStatus) appBody {

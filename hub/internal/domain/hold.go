@@ -362,3 +362,15 @@ func (e *RuleIncompatibleError) Error() string {
 func (e *RuleIncompatibleError) Unwrap() error {
 	return &validate.InvalidError{Problems: e.Problems}
 }
+
+// BreakingFindings counts the report's breaking changes, whether or not a
+// rule uses them.
+func BreakingFindings(r CompatReport) int {
+	n := 0
+	for _, f := range r.Findings {
+		if f.Effect == compat.Breaking {
+			n++
+		}
+	}
+	return n
+}

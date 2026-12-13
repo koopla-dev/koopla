@@ -164,6 +164,7 @@ export function mapNote(rule: string, why: "unchanged" | "inactive"): Words[] {
 export function byWhom(actor: AuditActor): string {
   switch (actor) {
     case "operator":
+    case "member":
       return "you";
     case "hub":
       return "the hub";

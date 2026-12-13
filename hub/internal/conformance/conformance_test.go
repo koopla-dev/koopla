@@ -387,6 +387,10 @@ func (h hubs) withStore(servers core.MCPServers, fn func(ctx context.Context, st
 	if err != nil {
 		return err
 	}
+	settings, err := core.NewSettings(ctx, store, feed, now, rand.Reader, core.SettingsDefaults{Name: "conformance", PublicURL: "http://127.0.0.1:7400"})
+	if err != nil {
+		return err
+	}
 	cfg := httpapi.Config{
 		Registry: core.NewRegistry(store, feed, now, rand.Reader, core.Hooks{}),
 		Access:   access,
@@ -394,7 +398,7 @@ func (h hubs) withStore(servers core.MCPServers, fn func(ctx context.Context, st
 		Rules:    core.NewRules(store, feed, now, rand.Reader, core.Hooks{}),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, now, log),
-		Name:     "conformance",
+		Settings: settings,
 		Version:  "dev",
 		Log:      log,
 	}

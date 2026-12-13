@@ -64,7 +64,7 @@ func TestGoldenAudit(t *testing.T) {
 		{name: "audit-page", path: "/api/v1/audit?limit=2&before=6", body: "AuditPage"},
 		{name: "audit-filtered", path: "/api/v1/audit?actor=operator,app&kind=token&app=minimal", body: "AuditPage"},
 		{name: "audit-search", path: "/api/v1/audit?q=MAIN@4F2A", body: "AuditPage"},
-		{name: "audit-query-invalid", path: "/api/v1/audit?actor=member&kind=Rule&limit=0&before=0"},
+		{name: "audit-query-invalid", path: "/api/v1/audit?actor=robot&kind=Rule&limit=0&before=0"},
 		{name: "audit-stats", path: "/api/v1/audit/stats?since=2026-12-06T15:22:00%2B01:00", body: "AuditStats"},
 		{name: "audit-stats-invalid", path: "/api/v1/audit/stats"},
 		{name: "audit-verify", path: "/api/v1/audit/verify", body: "AuditVerification"},
@@ -157,7 +157,7 @@ func TestAuditExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diff := cmp.Diff([]string{"seq", "id", "at", "actor", "token", "app", "apps", "action", "kind", "detail", "prev", "hash"}, rows[0]); diff != "" {
+	if diff := cmp.Diff([]string{"seq", "id", "at", "actor", "token", "app", "apps", "action", "kind", "detail", "prev", "hash", "member"}, rows[0]); diff != "" {
 		t.Errorf("header (-want +got):\n%s", diff)
 	}
 	if len(rows) != 11 {
@@ -192,7 +192,7 @@ func TestAuditExport(t *testing.T) {
 	}
 
 	empty := e.do(get("/api/v1/audit/export?app=nobody").as(e.operator))
-	if empty.Code != http.StatusOK || empty.Body.String() != "seq,id,at,actor,token,app,apps,action,kind,detail,prev,hash\r\n" {
+	if empty.Code != http.StatusOK || empty.Body.String() != "seq,id,at,actor,token,app,apps,action,kind,detail,prev,hash,member\r\n" {
 		t.Errorf("an export with no match: %d %q, want the header only", empty.Code, empty.Body)
 	}
 }

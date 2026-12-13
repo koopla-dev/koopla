@@ -1,10 +1,11 @@
-import type { AuditActor, AuditEntry } from "@koopla/spec/types";
+import type { AuditEntry } from "@koopla/spec/types";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Announce } from "../../features/pairing/announce.js";
 import { Entry } from "./Entry.js";
 import { problemTitle } from "../../api/errors.js";
+import type { AuditActorFilter } from "../../api/queries.js";
 import { RetryButton, useShownAfterDelay } from "../../ui/LoadStates.js";
-import type { AuditSearch } from "./search.js";
+import { PEOPLE, type AuditSearch } from "./search.js";
 import { dayHeading, dayKey } from "./time.js";
 
 /** Older entries start loading this far below the viewport (spec §2). */
@@ -13,9 +14,12 @@ const LOAD_MARGIN = "600px";
 /** Empty reads before the page stops looking: 10 × 5,000 entries (§8). */
 export const MAX_EMPTY_READS = 10;
 
-const CHIPS: readonly { actor: AuditActor | undefined; label: string }[] = [
+const CHIPS: readonly {
+  actor: AuditActorFilter | undefined;
+  label: string;
+}[] = [
   { actor: undefined, label: "Everyone" },
-  { actor: "operator", label: "People" },
+  { actor: PEOPLE, label: "People" },
   { actor: "app", label: "Apps" },
   { actor: "hub", label: "Hub" },
 ];
@@ -72,7 +76,7 @@ export function Log({
   /** Each animating entry's delay in ms. */
   animate: ReadonlyMap<string, number>;
   announce: Announce;
-  onActor: (actor: AuditActor | undefined) => void;
+  onActor: (actor: AuditActorFilter | undefined) => void;
   /** From the entry whose tag or app button was pressed, by id. */
   onKind: (kind: string, entry: string) => void;
   onApp: (app: string, entry: string) => void;

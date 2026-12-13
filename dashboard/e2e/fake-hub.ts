@@ -94,6 +94,7 @@ const HUB: Hub = {
   name: "hub.local",
   version: "0.1.0",
   health: { status: "ok", checks: [{ name: "store", status: "ok" }] },
+  you: { kind: "operator", role: "owner", member: null },
 };
 
 /** The most events one page reads, as the hub's 5,000-candidate cap. */

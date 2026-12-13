@@ -32,7 +32,7 @@ func (a *api) setUpstream(w http.ResponseWriter, r *http.Request, who domain.Pri
 		writeProblem(w, problemNotFound(r.Method, r.URL.Path))
 		return
 	}
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleOwner); err != nil {
 		a.fail(w, r, err)
 		return
 	}

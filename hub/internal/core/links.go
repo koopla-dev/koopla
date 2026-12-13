@@ -37,7 +37,7 @@ type LinkCreated struct {
 // the hub has apps whose ids start with the name and a hyphen and no link
 // of that name made them.
 func (a *Access) CreateLinkCode(ctx context.Context, who domain.Principal, name string) (CreatedCode, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleOwner); err != nil {
 		return CreatedCode{}, err
 	}
 	link, err := domain.ParseLinkName(name)
@@ -153,7 +153,7 @@ func (a *Access) link(ctx context.Context, code string) (LinkCreated, error) {
 // its apps and how many of them are connected. Only the operator reads
 // them.
 func (a *Access) Links(ctx context.Context, who domain.Principal) ([]LinkStatus, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return nil, err
 	}
 	now := a.now()
@@ -198,7 +198,7 @@ func (a *Access) Links(ctx context.Context, who domain.Principal) ([]LinkStatus,
 // *domain.LinkNotFoundError for a name that never had a token.
 func (a *Access) RevokeLink(ctx context.Context, who domain.Principal, name domain.LinkName) error {
 	if who.Kind != domain.PrincipalLink || who.Link != name {
-		if err := who.RequireOperator(); err != nil {
+		if err := who.RequireRole(domain.RoleOwner); err != nil {
 			return err
 		}
 	}

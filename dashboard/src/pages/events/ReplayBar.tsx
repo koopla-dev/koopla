@@ -9,6 +9,11 @@ import { replayPlan } from "../../api/queries.js";
 import { progressParts, running } from "../../features/events/replay.js";
 import { useReplay } from "../../features/events/useReplay.js";
 import type { Announce } from "../../features/pairing/announce.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
 import { ReplayDialog } from "./ReplayDialog.js";
 
 type State =
@@ -17,7 +22,7 @@ type State =
   /** The plan took no call. */
   | { kind: "nothing" }
   | { kind: "tooLarge" }
-  | { kind: "error"; title: string }
+  | { kind: "error"; title: string; forbidden: boolean }
   | { kind: "dialog"; plan: ReplayPlan }
   | { kind: "progress"; started: ReplayStarted; planned: number };
 
@@ -41,6 +46,7 @@ export function ReplayBar({
   announce: Announce;
 }) {
   const [state, setState] = useState<State>({ kind: "idle" });
+  const guard = useGuard();
   const busy = state.kind !== "idle";
   useEffect(() => {
     onBusy(busy);
@@ -65,7 +71,9 @@ export function ReplayBar({
     if (state.kind === "checking") return;
     setState({ kind: "checking" });
     try {
-      const plan = await replayPlan({ select, against: "original" });
+      const plan = await guard(() =>
+        replayPlan({ select, against: "original" }),
+      );
       if (plan.calls.length === 0) {
         setState({ kind: "nothing" });
         onRefetch();
@@ -76,9 +84,11 @@ export function ReplayBar({
         error.problem?.code === "replay_too_large"
       )
         setState({ kind: "tooLarge" });
-      else
+      else {
+        announceForbidden(error, announce);
         setState({
           kind: "error",
+          forbidden: error instanceof Forbidden,
           title:
             error instanceof ApiError
               ? (error.problem?.title ?? error.message)
@@ -86,6 +96,7 @@ export function ReplayBar({
                 ? error.message
                 : "",
         });
+      }
     }
   };
 
@@ -117,9 +128,11 @@ export function ReplayBar({
           </p>
         ) : state.kind === "error" ? (
           <p className="m-0">
-            <span className="text-text-primary">
-              Couldn't check what to replay.
-            </span>{" "}
+            {!state.forbidden && (
+              <span className="text-text-primary">
+                Couldn't check what to replay.{" "}
+              </span>
+            )}
             {state.title}
           </p>
         ) : (
@@ -147,6 +160,7 @@ export function ReplayBar({
       {state.kind === "dialog" && (
         <ReplayDialog
           select={select}
+          announce={announce}
           plan={state.plan}
           onClose={() => {
             setState({ kind: "idle" });

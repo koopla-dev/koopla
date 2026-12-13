@@ -2,8 +2,7 @@ import { Logo } from "../ui/Logo.js";
 import { HubCard } from "./HubCard.js";
 import { Nav } from "./Nav.js";
 import type { ShellPage } from "./pages.js";
-
-export const DOCS_URL = "https://koopla.dev/docs";
+import { SidebarFooter } from "./SidebarFooter.js";
 
 /**
  * The sidebar from the Overview artboard: brand, hub card, nav and footer.
@@ -18,17 +17,7 @@ export function Sidebar({ pages }: { pages: readonly ShellPage[] }) {
       </div>
       <HubCard />
       <Nav pages={pages} />
-      <div className="mt-auto flex flex-col gap-6 border-t border-border-pane px-10 pt-14 text-13">
-        <a
-          href={DOCS_URL}
-          className="focus-ring rounded-4 text-text-muted no-underline hover:text-text-primary"
-        >
-          Docs and spec
-        </a>
-        <span className="font-mono text-12 text-text-subtle">
-          AGPL-3.0 · open source
-        </span>
-      </div>
+      <SidebarFooter />
     </aside>
   );
 }

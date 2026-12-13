@@ -8,7 +8,7 @@ type PrincipalKind uint8
 // The kinds of principal. The zero value is neither, and allows nothing.
 const (
 	// PrincipalOperator is the hub's operator, through the operator token or
-	// a dashboard session. It passes every check.
+	// a dashboard session. It passes every check, as an owner does.
 	PrincipalOperator PrincipalKind = iota + 1
 	// PrincipalApp is an app, through one of its app tokens. It may do what
 	// its scopes allow, and only for its own app.
@@ -16,6 +16,9 @@ const (
 	// PrincipalCI is a CI token. It may check its app's contract and
 	// nothing else: it never acts for the app (ADR-0021 §3).
 	PrincipalCI
+	// PrincipalMember is a person of the hub, through a member token or a
+	// session it started. It may do what its Role allows (ADR-0038 §2).
+	PrincipalMember
 	// PrincipalLink is a link from a local hub (ADR-0035 §4). It acts for
 	// the apps its name owns, with LinkScopes, and for nothing else.
 	PrincipalLink
@@ -34,8 +37,33 @@ type Principal struct {
 	// Scopes are an app, CI or link principal's scopes, sorted. Empty for
 	// the operator.
 	Scopes []Scope
-	// Token is the id of the credential the request used.
+	// Token is the id of the credential the request used. For a member it
+	// is the member token's id, also when the request came through a
+	// session (ADR-0038 §2).
 	Token TokenID
+	// Member and Role name the person a member principal acts for. Empty
+	// for every other kind.
+	Member MemberID
+	Role   Role
+	// Session is the id of the session the request came through, empty for
+	// a bearer token. Signing out ends it: for a member, Token is their
+	// member token's, not the session's.
+	Session TokenID
+}
+
+// mayChange reports whether the principal changes how apps work together:
+// the operator, an editor or an owner.
+func (p Principal) mayChange() bool {
+	switch p.Kind {
+	case PrincipalOperator:
+		return true
+	case PrincipalMember:
+		return p.Role.AtLeast(RoleEditor)
+	case PrincipalApp, PrincipalCI, PrincipalLink:
+		return false
+	default:
+		return false
+	}
 }
 
 // Allows reports whether the principal may do what scope names.
@@ -43,6 +71,8 @@ func (p Principal) Allows(scope Scope) bool {
 	switch p.Kind {
 	case PrincipalOperator:
 		return true
+	case PrincipalMember:
+		return p.mayChange()
 	case PrincipalApp, PrincipalCI, PrincipalLink:
 		return slices.Contains(p.Scopes, scope)
 	default:
@@ -56,6 +86,8 @@ func (p Principal) ActsFor(app AppID) bool {
 	switch p.Kind {
 	case PrincipalOperator:
 		return true
+	case PrincipalMember:
+		return p.mayChange()
 	case PrincipalApp:
 		return p.App == app
 	case PrincipalLink:
@@ -77,22 +109,29 @@ func (p Principal) ActingAs(app AppID) Principal {
 	return Principal{Kind: PrincipalApp, App: app, Scopes: p.Scopes, Token: p.Token}
 }
 
-// RequireOperator fails with a *ForbiddenError, with neither Scope nor App
-// set, unless the principal is the operator.
-func (p Principal) RequireOperator() error {
-	if p.Kind != PrincipalOperator {
-		return &ForbiddenError{}
+// RequireRole fails with a *ForbiddenError naming least unless the
+// principal is the operator, which acts as an owner, or a member whose role
+// is at least least. Apps, CI tokens and links never pass (ADR-0038 §4).
+func (p Principal) RequireRole(least Role) error {
+	switch p.Kind {
+	case PrincipalOperator:
+		return nil
+	case PrincipalMember:
+		if p.Role.AtLeast(least) {
+			return nil
+		}
+	case PrincipalApp, PrincipalCI, PrincipalLink:
 	}
-	return nil
+	return &ForbiddenError{Role: least}
 }
 
-// RequireCredential allows the operator and any app. It fails with a
+// RequireCredential allows the operator, any member and any app. It fails with a
 // *ForbiddenError for a CI principal, which may only check contracts, and
 // for a link, which may only act as its apps, and with ErrUnauthenticated
 // for anyone else.
 func (p Principal) RequireCredential() error {
 	switch p.Kind {
-	case PrincipalOperator, PrincipalApp:
+	case PrincipalOperator, PrincipalMember, PrincipalApp:
 		return nil
 	case PrincipalCI, PrincipalLink:
 		return &ForbiddenError{}

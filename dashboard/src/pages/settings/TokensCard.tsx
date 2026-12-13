@@ -29,6 +29,12 @@ import { CredentialPanel } from "./CredentialPanel.js";
 import { signedInAnnouncement } from "./oauth.js";
 import { SignInPanel, type PendingSignIn } from "./SignInPanel.js";
 import type { Announce } from "../../features/pairing/announce.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { TokenRowView } from "./TokenRow.js";
 import { servingTokens, tokenRows } from "./tokens.js";
 import { tokenWording } from "./wording.js";
@@ -78,6 +84,10 @@ const buttonKey = (token: string, panel: PanelKind) => `${token} ${panel}`;
  */
 export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
   const queryClient = useQueryClient();
+  const guard = useGuard();
+  // Creating and revoking tokens, and an MCP server's credential, are for
+  // editors and owners (settings spec §6.2): a viewer keeps the table.
+  const mayEdit = useCan()("editor");
   const tokens = useQuery(tokensQuery);
   // The shell already loads the apps; an MCP server's token says so.
   const apps = useQuery(appsQuery);
@@ -201,7 +211,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
   };
 
   const revoke = useMutation({
-    mutationFn: (token: Token) => revokeToken(token.id),
+    mutationFn: (token: Token) => guard(() => revokeToken(token.id)),
     onSuccess: (_, token) => {
       setRevoked((m) => new Map(m).set(token.id, token));
       setConfirm(undefined);
@@ -210,6 +220,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
       announce(tokenWording(token, isMcp(token)).revoked);
     },
     onError: (err, token) => {
+      announceForbidden(err, announce);
       if (err instanceof ApiError && err.code === "token_not_found") {
         // Another tab or the CLI revoked it first.
         void queryClient.invalidateQueries({ queryKey: queryKeys.tokens });
@@ -222,9 +233,11 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
         id: token.id,
         phase: "failed",
         error:
-          err instanceof NetworkError
-            ? "Couldn't reach the hub. The token still works."
-            : `Couldn't revoke: ${err.message.replace(/\.$/, "")}. The token still works.`,
+          err instanceof Forbidden
+            ? err.message
+            : err instanceof NetworkError
+              ? "Couldn't reach the hub. The token still works."
+              : `Couldn't revoke: ${err.message.replace(/\.$/, "")}. The token still works.`,
       });
     },
   });
@@ -257,7 +270,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
           )}
           {/* Gone while the panel is open: it has its own Cancel or Done,
               and this can't throw away a secret still on screen. */}
-          {!panelOpen && (
+          {mayEdit && !panelOpen && (
             <button
               ref={ciButton}
               type="button"
@@ -273,7 +286,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
           )}
         </div>
       </div>
-      {panelOpen && (
+      {mayEdit && panelOpen && (
         <CITokenPanel
           announce={announce}
           revoked={revoked}
@@ -357,7 +370,9 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
               const open = confirm?.id === token.id ? confirm : undefined;
               const line = lineOf(token, isRevoked);
               const panel =
-                line?.kind === "serving" && credentialFor?.token === token.id
+                mayEdit &&
+                line?.kind === "serving" &&
+                credentialFor?.token === token.id
                   ? credentialFor.panel
                   : undefined;
               const credentialOpen = panel !== undefined;
@@ -389,11 +404,15 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
                   onToggleScopes={() => {
                     toggleScopes(token.id);
                   }}
-                  onRevoke={() => {
-                    // Revoke closes the row's panel and drops its value.
-                    if (credentialOpen) setCredentialFor(undefined);
-                    setConfirm({ id: token.id, phase: "asking" });
-                  }}
+                  onRevoke={
+                    mayEdit
+                      ? () => {
+                          // Revoke closes the row's panel and drops its value.
+                          if (credentialOpen) setCredentialFor(undefined);
+                          setConfirm({ id: token.id, phase: "asking" });
+                        }
+                      : undefined
+                  }
                   buttonRef={(el) => {
                     if (el) buttons.current.set(token.id, el);
                     else buttons.current.delete(token.id);
@@ -407,6 +426,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
                     host={hosts.get(token.app)}
                     now={now}
                     open={credentialOpen}
+                    mayEdit={mayEdit}
                     onOpen={(opened) => {
                       // A new sign-in panel speaks for its own sign-in.
                       if (opened === "oauth")
@@ -453,7 +473,7 @@ export function TokensCard({ announce, fallbackFocus }: TokensCardProps) {
                     onGone={onGone}
                   />
                 ),
-                open !== undefined && !isRevoked && (
+                mayEdit && open !== undefined && !isRevoked && (
                   <ConfirmRow
                     key={`${token.id}-confirm`}
                     token={token}

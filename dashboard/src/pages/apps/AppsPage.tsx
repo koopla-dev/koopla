@@ -12,6 +12,8 @@ import { groupApps } from "../../features/apps/groups.js";
 import { useAppsView, type AppView } from "../../features/apps/view.js";
 import { NoApps } from "../../features/pairing/NoApps.js";
 import { PairingPanel } from "../../features/pairing/PairingPanel.js";
+import { RoleNote } from "../../features/roles/RoleNote.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { LoadError, LoadingRows } from "../../ui/LoadStates.js";
 import { AppList } from "./AppList.js";
 import { AppsTable } from "./AppsTable.js";
@@ -54,6 +56,8 @@ export function AppsPage() {
   const pairHeading = useRef<HTMLHeadingElement>(null);
   const pairId = useId();
   const tabsId = useId();
+  // Pairing is for editors and owners (settings spec §6.2).
+  const mayPair = useCan()("editor");
   const view: View = search.view ?? "focus";
 
   const setSearch = (patch: SearchPatch, replace: boolean) => {
@@ -205,21 +209,24 @@ export function AppsPage() {
               }}
             />
           )}
+          <RoleNote />
         </div>
         {views?.length !== 0 && (
           <div className="flex flex-wrap items-center gap-10">
-            <button
-              ref={pairButton}
-              type="button"
-              aria-expanded={pairOpen}
-              aria-controls={pairId}
-              onClick={() => {
-                setSearch({ pair: pairOpen ? undefined : true }, false);
-              }}
-              className="focus-ring flex h-field items-center rounded-10 border border-border-control px-14 text-13 text-text-secondary hover:border-border-hover hover:text-text-primary"
-            >
-              Pair an app
-            </button>
+            {mayPair && (
+              <button
+                ref={pairButton}
+                type="button"
+                aria-expanded={pairOpen}
+                aria-controls={pairId}
+                onClick={() => {
+                  setSearch({ pair: pairOpen ? undefined : true }, false);
+                }}
+                className="focus-ring flex h-field items-center rounded-10 border border-border-control px-14 text-13 text-text-secondary hover:border-border-hover hover:text-text-primary"
+              >
+                Pair an app
+              </button>
+            )}
             <div
               role="tablist"
               aria-label="View"

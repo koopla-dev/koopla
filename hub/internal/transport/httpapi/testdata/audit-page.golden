@@ -23,7 +23,8 @@ Content-Type: application/json
         "expiresAt": "2026-12-06T15:33:15.091Z"
       },
       "prev": "29b767c1e6f8b066bb7c6887807a05e212f1cd08a6131fc1bb35db047c7c346d",
-      "hash": "837d3a9791c8d1471ffbdc8631cd4ba343f4cfd92cf68a0ffc9fdd4c4f6e2fde"
+      "hash": "837d3a9791c8d1471ffbdc8631cd4ba343f4cfd92cf68a0ffc9fdd4c4f6e2fde",
+      "member": null
     },
     {
       "seq": 4,
@@ -50,7 +51,8 @@ Content-Type: application/json
         "unchanged": 0
       },
       "prev": "f09f35fff15ee964352eb81f18f80be33d37d793958b7264053d8b562050172b",
-      "hash": "29b767c1e6f8b066bb7c6887807a05e212f1cd08a6131fc1bb35db047c7c346d"
+      "hash": "29b767c1e6f8b066bb7c6887807a05e212f1cd08a6131fc1bb35db047c7c346d",
+      "member": null
     }
   ],
   "next": 4

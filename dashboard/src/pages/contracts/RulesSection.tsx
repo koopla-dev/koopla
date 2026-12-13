@@ -11,6 +11,12 @@ import { ApiError, problemTitle } from "../../api/errors.js";
 import { pinRule, queryKeys, unpinRule } from "../../api/queries.js";
 import { count, plural } from "../../features/apps/format.js";
 import type { Announce } from "../../features/pairing/announce.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { RetryButton } from "../../ui/LoadStates.js";
 import { MoreList } from "../../ui/MoreList.js";
 import { versionText } from "../../ui/version.js";
@@ -29,6 +35,8 @@ const FIELDS_SHOWN = 3;
 
 /** Why a pin or an undo of one rule failed (spec §7.1). */
 export type PinFailure =
+  /** 403: the role changed. The words are settings spec §6.4's. */
+  | { kind: "forbidden"; words: string }
   | { kind: "incompatible"; version: string; problems: readonly CheckProblem[] }
   | { kind: "removed" }
   | { kind: "problem"; title: string; undo: boolean }
@@ -39,6 +47,8 @@ export function pinFailure(
   version: string,
   undo: boolean,
 ): PinFailure {
+  if (error instanceof Forbidden)
+    return { kind: "forbidden", words: error.message };
   if (error instanceof ApiError) {
     if (!undo && error.code === "rule_incompatible")
       return {
@@ -83,6 +93,9 @@ export function RulesSection({
   announce: Announce;
 }) {
   const queryClient = useQueryClient();
+  const guard = useGuard();
+  // Pinning is for editors and owners (settings spec §6.2).
+  const mayPin = useCan()("editor");
   const heading = useId();
   const [all, setAll] = useState(false);
   const [runs, setRuns] = useState<ReadonlyMap<string, PinRun>>(new Map());
@@ -161,7 +174,7 @@ export function RulesSection({
   ) => {
     setRun({ version, asked, pinned: kept, phase: "sending" });
     const results = await Promise.allSettled(
-      asked.map((r) => pinRule(r, app, version)),
+      asked.map((r) => guard(() => pinRule(r, app, version))),
     );
     const pinned = asked.filter((_, i) => results[i]?.status === "fulfilled");
     const failed = new Map<string, PinFailure | undefined>();
@@ -184,13 +197,19 @@ export function RulesSection({
     });
     await refresh();
     const lost = asked.filter((r) => !pinned.includes(r));
-    announce(pinWords(version, held.length, held.length + lost.length, lost));
+    const refused = results.find(
+      (res) => res.status === "rejected" && res.reason instanceof Forbidden,
+    );
+    if (refused?.status === "rejected")
+      announceForbidden(refused.reason, announce);
+    else
+      announce(pinWords(version, held.length, held.length + lost.length, lost));
   };
 
   const undo = async (run: PinRun) => {
     setRun({ ...run, phase: "undoing" });
     const results = await Promise.allSettled(
-      run.pinned.map((r) => unpinRule(r, app)),
+      run.pinned.map((r) => guard(() => unpinRule(r, app))),
     );
     const still = run.pinned.filter(
       (_, i) => results[i]?.status === "rejected",
@@ -220,13 +239,14 @@ export function RulesSection({
   const unpin = async (rule: string) => {
     setUnpinning((s) => new Set(s).add(rule));
     try {
-      const state = await unpinRule(rule, app);
+      const state = await guard(() => unpinRule(rule, app));
       setFailed(new Map([[rule, undefined]]));
       if (pauseAt(state, app))
         announce(
           `${rule} is paused again: ${versionText(current)} still breaks it.`,
         );
     } catch (e) {
+      announceForbidden(e, announce);
       setFailed(new Map([[rule, pinFailure(e, "", true)]]));
     } finally {
       setUnpinning((s) => {
@@ -274,7 +294,7 @@ export function RulesSection({
             held={stateOf.get(u.rule)?.held ?? 0}
             failure={failures.get(u.rule)}
             unpinning={unpinning.has(u.rule)}
-            onUnpin={() => void unpin(u.rule)}
+            onUnpin={mayPin ? () => void unpin(u.rule) : undefined}
             onRetry={() => {
               retry(u.rule);
             }}
@@ -293,7 +313,7 @@ export function RulesSection({
           {all ? "Show fewer rules" : `Show all ${count(uses.length)} rules`}
         </button>
       )}
-      {versions.length > 0 && (
+      {mayPin && versions.length > 0 && (
         <PinArea heading={heading}>
           <div className="flex flex-wrap gap-8">
             {versions.map((v) => {
@@ -534,7 +554,8 @@ function RuleRow({
   held: number;
   failure: PinFailure | undefined;
   unpinning: boolean;
-  onUnpin: () => void;
+  /** Undefined for a viewer: there is no Unpin. */
+  onUnpin: (() => void) | undefined;
   onRetry: () => void;
 }) {
   const s = stateText(use, held);
@@ -588,7 +609,7 @@ function RuleRow({
           ) : (
             <span>{s.text}</span>
           )}
-          {use.line.kind === "pinnedHere" && (
+          {use.line.kind === "pinnedHere" && onUnpin !== undefined && (
             <button
               type="button"
               aria-disabled={unpinning}
@@ -622,6 +643,12 @@ function Callout({
   const box =
     "flex flex-col gap-6 border-t border-status-danger/40 bg-bg-danger-subtle px-12 py-10 text-12-5";
   switch (failure.kind) {
+    case "forbidden":
+      return (
+        <div className={box}>
+          <p className="m-0 text-status-danger">{failure.words}</p>
+        </div>
+      );
     case "incompatible":
       return (
         <div className={box}>

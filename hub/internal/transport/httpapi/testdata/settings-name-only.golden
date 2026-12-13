@@ -1,0 +1,13 @@
+200 OK
+Content-Type: application/json
+
+{
+  "name": "Acme · Hub",
+  "eventRetentionDays": 7,
+  "publicUrl": "http://127.0.0.1:7400",
+  "singleUser": false,
+  "email": {
+    "configured": false,
+    "from": null
+  }
+}

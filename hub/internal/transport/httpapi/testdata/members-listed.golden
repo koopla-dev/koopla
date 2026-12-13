@@ -1,0 +1,33 @@
+200 OK
+Content-Type: application/json
+
+{
+  "members": [
+    {
+      "id": "mem_bbd7d38ab4f6c381",
+      "email": "owner@acme.io",
+      "name": "A owner",
+      "role": "owner",
+      "joinedAt": "2026-12-06T15:20:15.091Z",
+      "removedAt": null
+    },
+    {
+      "id": "mem_cb90d204ac3a83bd",
+      "email": "viewer@acme.io",
+      "name": "A viewer",
+      "role": "viewer",
+      "joinedAt": "2026-12-06T15:20:15.091Z",
+      "removedAt": null
+    }
+  ],
+  "invites": [
+    {
+      "id": "inv_5b75b1ad3c85d9dd",
+      "email": "pending@acme.io",
+      "role": "editor",
+      "createdAt": "2026-12-06T15:20:15.091Z",
+      "expiresAt": "2026-12-13T15:20:15.091Z",
+      "member": null
+    }
+  ]
+}

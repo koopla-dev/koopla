@@ -30,6 +30,12 @@ import type { Announce } from "../../features/pairing/announce.js";
 import { count } from "../../ui/format.js";
 import { catalogOf, inputFields } from "./catalog.js";
 import { Combobox, type ComboOption } from "./Combobox.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { DraftBar, LandedBar, type Version } from "./DraftBar.js";
 import {
   answerOf,
@@ -115,6 +121,7 @@ export interface DetailProps {
 
 export function Detail(props: DetailProps) {
   const { selection, style } = props;
+  const mayEdit = useCan()("editor");
   if (selection.kind === "none")
     return (
       <section
@@ -123,8 +130,8 @@ export function Detail(props: DetailProps) {
         style={style}
       >
         <p className="m-0 text-center text-13 text-text-subtle">
-          Select a rule to see its mapping, try it on a recent event, or edit
-          it.
+          Select a rule to see its mapping, try it on a recent event
+          {mayEdit ? ", or edit it." : "."}
         </p>
       </section>
     );
@@ -241,6 +248,8 @@ function RuleDetail({
   const idInput = useRef<HTMLInputElement>(null);
   const firstExpr = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
+  const mayEdit = useCan()("editor");
+  const guard = useGuard();
 
   const active = item?.active;
   const draft = item?.draft;
@@ -302,17 +311,18 @@ function RuleDetail({
     queryClient.invalidateQueries({ queryKey: queryKeys.ruleStates });
   const held = item?.state?.held ?? 0;
   const pause = useMutation({
-    mutationFn: () => pauseRule(id),
+    mutationFn: () => guard(() => pauseRule(id)),
     onSuccess: () => {
       announce("Paused");
       void invalidateStates();
     },
     onError: (e) => {
+      announceForbidden(e, announce);
       if (e instanceof ApiError && e.code === "rule_not_found") setGone(true);
     },
   });
   const resume = useMutation({
-    mutationFn: () => resumeRule(id),
+    mutationFn: () => guard(() => resumeRule(id)),
     onSuccess: () => {
       announce(
         held === 0
@@ -322,6 +332,7 @@ function RuleDetail({
       void invalidateStates();
     },
     onError: (e) => {
+      announceForbidden(e, announce);
       if (e instanceof ApiError && e.code === "rule_not_found") setGone(true);
     },
   });
@@ -469,11 +480,13 @@ function RuleDetail({
 
   const save = useMutation({
     mutationFn: (v: { form: RuleForm; base: string | null; from?: string }) =>
-      saveRuleDraft(v.form.id, {
-        source: v.form.source,
-        base: v.base,
-        rule: definitionOf(v.form),
-      }),
+      guard(() =>
+        saveRuleDraft(v.form.id, {
+          source: v.form.source,
+          base: v.base,
+          rule: definitionOf(v.form),
+        }),
+      ),
     onSuccess: async (saved, v) => {
       // A renamed new rule: the old draft goes after the new one is saved.
       if (v.from !== undefined && v.from !== saved.rule)
@@ -484,6 +497,7 @@ function RuleDetail({
       onSaved(saved.rule);
     },
     onError: (error) => {
+      announceForbidden(error, announce);
       setEdit((e) => (e ? { ...e, answer: answerOf(error) } : e));
     },
   });
@@ -688,6 +702,7 @@ function RuleDetail({
       );
   }
 
+  const failed = pause.error ?? resume.error;
   const state = item?.state;
   const pinnedRunning = state !== undefined && !paused && state.pins.length > 0;
   return (
@@ -716,6 +731,7 @@ function RuleDetail({
           latest={latest}
           editing={editing}
           hasDraft={draft !== undefined}
+          mayEdit={mayEdit}
           pause={
             active === undefined || item?.status === undefined
               ? undefined
@@ -739,10 +755,9 @@ function RuleDetail({
         />
         {!paused && (pause.isError || resume.isError) && !gone && (
           <p className="m-0 mx-20 mt-10 text-12-5 text-status-danger">
-            {pause.isError
-              ? "Couldn't pause the rule."
-              : "Couldn't resume the rule."}{" "}
-            {reason(pause.error ?? resume.error)}
+            {failed instanceof Forbidden
+              ? failed.message
+              : `${pause.isError ? "Couldn't pause the rule." : "Couldn't resume the rule."} ${reason(failed)}`}
           </p>
         )}
         {statesError && active !== undefined && (
@@ -771,7 +786,9 @@ function RuleDetail({
                     ""),
               error:
                 resume.isError && incompatible === undefined && !gone
-                  ? reason(resume.error)
+                  ? resume.error instanceof Forbidden
+                    ? resume.error.message
+                    : `Couldn't resume the rule. ${reason(resume.error)}`
                   : undefined,
             }}
             now={now}

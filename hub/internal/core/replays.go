@@ -58,7 +58,7 @@ type selection struct {
 // run or why it would skip it. It writes nothing. A selection that takes
 // more than domain.MaxReplayCalls fails with domain.ErrReplayTooLarge.
 func (r *Replays) Plan(ctx context.Context, who domain.Principal, req domain.ReplayRequest) (domain.ReplayPlan, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.ReplayPlan{}, err
 	}
 	at := r.now()
@@ -83,7 +83,7 @@ func (r *Replays) Plan(ctx context.Context, who domain.Principal, req domain.Rep
 // and, against current, with a *domain.RulesChangedError when rules were
 // applied each of the startTries times it mapped them.
 func (r *Replays) Start(ctx context.Context, who domain.Principal, req domain.ReplayRequest) (domain.ReplayStarted, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.ReplayStarted{}, err
 	}
 	at := r.now()
@@ -96,8 +96,12 @@ func (r *Replays) Start(ctx context.Context, who domain.Principal, req domain.Re
 	if err != nil {
 		return domain.ReplayStarted{}, err
 	}
+	actor, ok := who.AuditActor()
+	if !ok {
+		return domain.ReplayStarted{}, &domain.ForbiddenError{Role: domain.RoleEditor}
+	}
 	record := domain.ReplayRecord{
-		ID: domain.NewReplayID(at, b), At: at, Actor: domain.AuditByOperator, Token: who.Token,
+		ID: domain.NewReplayID(at, b), At: at, Actor: actor, Token: who.Token,
 		Against: req.Against, Select: req.Select,
 	}
 
@@ -388,7 +392,7 @@ func takeFailed(ctx context.Context, tx ReadTx, s domain.ReplaySelection) ([]tak
 // Read answers a replay with how its deliveries stand now. It fails with a
 // *domain.ReplayNotFoundError for a replay the hub doesn't have.
 func (r *Replays) Read(ctx context.Context, who domain.Principal, id domain.ReplayID) (domain.Replay, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.Replay{}, err
 	}
 	var out domain.Replay

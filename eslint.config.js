@@ -353,9 +353,12 @@ function dashboardFolders() {
       });
     }
     if (folder === "features") {
+      // roles/ is the one feature the others may read: who is asking is the
+      // context of every control (settings spec §6).
       patterns.push({
-        regex: "^\\.\\./(?!\\.\\./)",
-        message: "A feature never imports another feature (ADR-0012 §8).",
+        regex: "^\\.\\./(?!\\.\\./|roles/)",
+        message:
+          "A feature never imports another feature, except roles/ (ADR-0012 §8).",
       });
     }
     if (folder === "pages") {

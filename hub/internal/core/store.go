@@ -17,7 +17,8 @@ import (
 //     *domain.PairingCodeNotFoundError (ADR-0007 §10),
 //     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8),
 //     *domain.RevisionNotFoundError (ADR-0017 §4) or
-//     *domain.SignInLinkNotFoundError (ADR-0036 §9). Any other failure is
+//     *domain.SignInLinkNotFoundError (ADR-0036 §9), *domain.MemberNotFoundError or
+//     *domain.InviteNotFoundError (ADR-0038 §9). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
@@ -53,6 +54,42 @@ type ReadTx interface {
 	PairingCodeByHash(ctx context.Context, hash string) (domain.PairingCode, error)
 	// SignInLinkByHash looks a sign-in link up by the hash of its secret.
 	SignInLinkByHash(ctx context.Context, hash string) (domain.SignInLink, error)
+	// Member returns a member, removed or not, or a
+	// *domain.MemberNotFoundError (ADR-0038 §2).
+	Member(ctx context.Context, id domain.MemberID) (domain.Member, error)
+	// MemberByEmail returns the current member with a lower-cased email, or
+	// a *domain.MemberNotFoundError.
+	MemberByEmail(ctx context.Context, email string) (domain.Member, error)
+	// Members returns every current member, in any order.
+	Members(ctx context.Context) ([]domain.Member, error)
+	// Invite returns an invite, or a *domain.InviteNotFoundError.
+	Invite(ctx context.Context, id domain.InviteID) (domain.Invite, error)
+	// InviteByHash looks an invite up by the hash of its secret.
+	InviteByHash(ctx context.Context, hash string) (domain.Invite, error)
+	// OpenInvites returns the invites that were neither used nor revoked,
+	// expired ones included, newest first.
+	OpenInvites(ctx context.Context) ([]domain.Invite, error)
+	// HubSettings returns the hub's settings: the defaults while no owner
+	// has changed one (ADR-0038 §5).
+	HubSettings(ctx context.Context) (domain.HubSettings, error)
+	// NotificationChannels returns the channels an owner has set up, in any
+	// order. A channel never set up is left out (ADR-0038 §6).
+	NotificationChannels(ctx context.Context) ([]domain.ChannelConfig, error)
+	// DueNotifications returns up to limit pending deliveries on channel
+	// that are due at now, oldest notification first.
+	DueNotifications(ctx context.Context, channel domain.Channel, now time.Time, limit int) ([]domain.DueNotification, error)
+	// NextNotificationDue returns when the earliest pending delivery on
+	// channel is due, and the zero time for none.
+	NextNotificationDue(ctx context.Context, channel domain.Channel) (time.Time, error)
+	// LatestDeliveries returns, for each channel that has one, the delivery
+	// of its newest notification.
+	LatestDeliveries(ctx context.Context) (map[domain.Channel]domain.NotifyDelivery, error)
+	// FailedCalls counts the attempts of a rule's calls that started at or
+	// after since and did not end ok or interrupted.
+	FailedCalls(ctx context.Context, rule domain.RuleID, since time.Time) (int, error)
+	// LastRuleNotification returns when the rule's newest notification was
+	// made, and the zero time for none.
+	LastRuleNotification(ctx context.Context, rule domain.RuleID) (time.Time, error)
 	// AppTokens returns one app's tokens, revoked ones included, in any
 	// order. A linked app's are its link's tokens: those whose link is the
 	// app id's first segment (ADR-0035 §11).
@@ -281,6 +318,23 @@ type Tx interface {
 	DeletePairingCodes(ctx context.Context, expiredBefore time.Time) error
 	// DeleteSessions deletes the sessions that expired before a time.
 	DeleteSessions(ctx context.Context, expiredBefore time.Time) error
+	// PutMember inserts the member or replaces the one with its id. A removed
+	// member keeps their row.
+	PutMember(ctx context.Context, m domain.Member) error
+	// PutInvite inserts the invite or replaces the one with its id.
+	PutInvite(ctx context.Context, i domain.Invite) error
+	// PutHubSettings stores the hub's settings.
+	PutHubSettings(ctx context.Context, s domain.HubSettings) error
+	// PutNotificationChannel stores a channel's setup.
+	PutNotificationChannel(ctx context.Context, c domain.ChannelConfig) error
+	// AddNotification stores a notification with one pending delivery, due
+	// at its time, on each of channels.
+	AddNotification(ctx context.Context, n domain.Notification, channels []domain.Channel) error
+	// PutNotifyDelivery stores a delivery's new state. It must exist.
+	PutNotifyDelivery(ctx context.Context, d domain.NotifyDelivery) error
+	// DeleteNotifications deletes the notifications made before a time, with
+	// their deliveries.
+	DeleteNotifications(ctx context.Context, before time.Time) error
 	// PutSignInLink inserts the sign-in link or replaces the one with its
 	// hash.
 	PutSignInLink(ctx context.Context, l domain.SignInLink) error

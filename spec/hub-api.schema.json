@@ -295,8 +295,12 @@
           "description": "The scope the request lacks, for forbidden, or the scope the hub doesn't grant, for scope_invalid.",
           "type": "string"
         },
+        "role": {
+          "description": "The least role that may do what the request asked, for forbidden.",
+          "enum": ["viewer", "editor", "owner"]
+        },
         "problems": {
-          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
+          "description": "The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid, server_credential_invalid, members_invalid, settings_invalid and notifications_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -419,7 +423,7 @@
     "Hub": {
       "description": "GET /api/v1/hub: the hub's name, version and health.",
       "type": "object",
-      "required": ["name", "version", "health"],
+      "required": ["name", "version", "health", "you"],
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -446,6 +450,30 @@
               "items": {
                 "$ref": "#/$defs/HealthCheck"
               }
+            }
+          }
+        },
+        "you": {
+          "description": "Who is asking: the operator, which acts as an owner, or a member. The dashboard follows it to show only what the role may do (ADR-0038 §4).",
+          "type": "object",
+          "required": ["kind", "role", "member"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": ["operator", "member"]
+            },
+            "role": {
+              "$ref": "#/$defs/Role"
+            },
+            "member": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Member"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         }
@@ -3952,8 +3980,8 @@
       }
     },
     "AuditActor": {
-      "description": "Who made a change: the operator (the Audit page's People), an app, the hub itself, or a link to a local hub, for its own lifecycle (ADR-0035 §12).",
-      "enum": ["operator", "app", "hub", "link"]
+      "description": "Who made a change: the operator (the Audit page's People), a member, an app, the hub itself, or a link to a local hub, for its own lifecycle (ADR-0035 §12).",
+      "enum": ["operator", "member", "app", "hub", "link"]
     },
     "AuditHash": {
       "description": "A lowercase hex SHA-256 (README §8, the audit log).",
@@ -3961,7 +3989,7 @@
       "pattern": "^[0-9a-f]{64}$"
     },
     "AuditEntry": {
-      "description": "One entry of the audit log (README §8). Every member but kind is what the hash covers, as stored. Entries never change.",
+      "description": "One entry of the audit log (README §8). Every member but kind and member is what the hash covers, as stored. Entries never change.",
       "type": "object",
       "required": [
         "seq",
@@ -3972,6 +4000,7 @@
         "app",
         "apps",
         "action",
+        "member",
         "kind",
         "detail",
         "prev",
@@ -4053,6 +4082,30 @@
         },
         "hash": {
           "$ref": "#/$defs/AuditHash"
+        },
+        "member": {
+          "description": "The member behind a member entry, looked up when the entry is read. Not hashed, as kind is not; null for every other actor, and for a member the hub doesn't know.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["id", "name", "email"],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/Member/properties/id"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -4090,7 +4143,7 @@
         "actor": {
           "description": "Entries whose actor is one of these, separated by commas.",
           "type": "string",
-          "pattern": "^(operator|app|hub|link)(,(operator|app|hub|link))*$"
+          "pattern": "^(operator|member|app|hub|link)(,(operator|member|app|hub|link))*$"
         },
         "kind": {
           "description": "Entries whose kind is one of these, separated by commas.",
@@ -4150,10 +4203,14 @@
         },
         "byActor": {
           "type": "object",
-          "required": ["operator", "app", "hub", "link"],
+          "required": ["operator", "member", "app", "hub", "link"],
           "additionalProperties": false,
           "properties": {
             "operator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "member": {
               "type": "integer",
               "minimum": 0
             },
@@ -4426,7 +4483,10 @@
         "traffic",
         "event-stats",
         "audit",
-        "consents"
+        "consents",
+        "members",
+        "settings",
+        "notifications"
       ]
     },
     "HubMessage": {
@@ -4475,6 +4535,379 @@
           "$ref": "#/$defs/ActivityMessage"
         }
       ]
+    },
+    "Role": {
+      "description": "What a person may do on the hub, lowest first: viewer reads; editor changes how apps work together; owner runs the hub (ADR-0038 §4).",
+      "enum": ["viewer", "editor", "owner"]
+    },
+    "Member": {
+      "description": "A person of the hub. Removing a member keeps the row, so audit entries can still name them.",
+      "type": "object",
+      "required": ["id", "email", "name", "role", "joinedAt", "removedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "mem_ and 16 hex characters.",
+          "type": "string",
+          "pattern": "^mem_[0-9a-f]{16}$"
+        },
+        "email": {
+          "description": "Lower-cased: 3 to 254 characters with one @.",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "joinedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "removedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Invite": {
+      "description": "A pending invite. It never carries its secret. member is set for a sign-in reset: the person it signs in again.",
+      "type": "object",
+      "required": ["id", "email", "role", "createdAt", "expiresAt", "member"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "inv_ and 16 hex characters.",
+          "type": "string",
+          "pattern": "^inv_[0-9a-f]{16}$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "member": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Member/properties/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "MemberList": {
+      "description": "GET /api/v1/members: current members, owners first and then by name, and pending invites, newest first.",
+      "type": "object",
+      "required": ["members", "invites"],
+      "additionalProperties": false,
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Member"
+          }
+        },
+        "invites": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Invite"
+          }
+        }
+      }
+    },
+    "InviteRequest": {
+      "description": "The body of POST /api/v1/invites. Only an owner sends it.",
+      "type": "object",
+      "required": ["email"],
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "role": {
+          "description": "Defaults to viewer.",
+          "$ref": "#/$defs/Role"
+        }
+      }
+    },
+    "InviteCreated": {
+      "description": "The 201 of POST /api/v1/invites and of POST /api/v1/members/{id}/sign-in-reset. The link is shown only here: it carries the invite's secret in its fragment, so the owner can copy it whether or not email works. emailed is true once the SMTP server accepted the message; otherwise emailError says why.",
+      "type": "object",
+      "required": ["invite", "link", "emailed"],
+      "additionalProperties": false,
+      "properties": {
+        "invite": {
+          "$ref": "#/$defs/Invite"
+        },
+        "link": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "#kpl_inv_[0-9a-f]{64}$"
+        },
+        "emailed": {
+          "type": "boolean"
+        },
+        "emailError": {
+          "description": "Present when emailed is false. not_configured: the hub has no SMTP server (README §8). refused: the server refused the message. unreachable: the hub couldn't reach it.",
+          "enum": ["not_configured", "refused", "unreachable"]
+        }
+      }
+    },
+    "InviteAcceptRequest": {
+      "description": "The body of POST /api/v1/invites/accept, which takes the invite's secret as the bearer token.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Defaults to the email's local part.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "InviteAccepted": {
+      "description": "The 201 of POST /api/v1/invites/accept, with the session cookie. The member token is shown only here.",
+      "type": "object",
+      "required": ["secret", "member"],
+      "additionalProperties": false,
+      "properties": {
+        "secret": {
+          "type": "string",
+          "pattern": "^kpl_mem_[0-9a-f]{64}$"
+        },
+        "member": {
+          "$ref": "#/$defs/Member"
+        }
+      }
+    },
+    "RoleRequest": {
+      "description": "The body of PUT /api/v1/members/{id}/role.",
+      "type": "object",
+      "required": ["role"],
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      }
+    },
+    "EventRetentionDays": {
+      "description": "How long the hub keeps events and call records.",
+      "enum": [7, 30, 90]
+    },
+    "Settings": {
+      "description": "GET and PUT /api/v1/settings. publicUrl is read-only: it comes from --public-url. singleUser is true for a hub run with --home, which has no members.",
+      "type": "object",
+      "required": [
+        "name",
+        "eventRetentionDays",
+        "publicUrl",
+        "singleUser",
+        "email"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "eventRetentionDays": {
+          "$ref": "#/$defs/EventRetentionDays"
+        },
+        "publicUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "singleUser": {
+          "type": "boolean"
+        },
+        "email": {
+          "description": "The SMTP setup of the hub's environment (README §8).",
+          "type": "object",
+          "required": ["configured", "from"],
+          "additionalProperties": false,
+          "properties": {
+            "configured": {
+              "type": "boolean"
+            },
+            "from": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "SettingsRequest": {
+      "description": "The body of PUT /api/v1/settings: the settings to change.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "eventRetentionDays": {
+          "$ref": "#/$defs/EventRetentionDays"
+        }
+      }
+    },
+    "NotificationKind": {
+      "description": "What a notification is about. contract_broke: a published version broke at least one active rule, which it paused. rule_failing: a rule went above 5 failed calls in 10 minutes.",
+      "enum": ["contract_broke", "rule_failing"]
+    },
+    "NotificationChannelName": {
+      "enum": ["email", "slack", "webhook"]
+    },
+    "NotificationChannel": {
+      "description": "One channel and the kinds it sends. state is from its newest delivery: off when not enabled, live when it worked or none failed, failing when it didn't.",
+      "type": "object",
+      "required": [
+        "channel",
+        "enabled",
+        "kinds",
+        "configured",
+        "origin",
+        "state",
+        "lastError"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/NotificationChannelName"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "kinds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/NotificationKind"
+          }
+        },
+        "configured": {
+          "description": "email: the hub's SMTP setup exists. slack and webhook: a URL is set.",
+          "type": "boolean"
+        },
+        "origin": {
+          "description": "The scheme and host of a set URL. Its path often holds a key, so the URL is never read back.",
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": ["off", "live", "failing"]
+        },
+        "lastError": {
+          "description": "Why the newest delivery failed; null unless failing.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Notifications": {
+      "description": "GET /api/v1/notifications: all three channels, in this order: email, slack and webhook.",
+      "type": "object",
+      "required": ["channels"],
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/NotificationChannel"
+          }
+        }
+      }
+    },
+    "NotificationChannelRequest": {
+      "description": "The body of PUT /api/v1/notifications/{channel}. A url is required to enable slack or webhook the first time, and is sealed when stored.",
+      "type": "object",
+      "required": ["enabled", "kinds"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "kinds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/NotificationKind"
+          }
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048
+        }
+      }
+    },
+    "NotificationMessage": {
+      "description": "What the hub sends to a webhook channel, as a Standard Webhooks message signed with the call key and the endpoint id koopla:notifications (README §8). data holds what the kind says: contract_broke has app, version, previous, paused (the rule ids it paused) and findings (a count); rule_failing has rule, failures, window, app, action and outcome.",
+      "type": "object",
+      "required": ["type", "timestamp", "data"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^notification\\.(contract_broke|rule_failing)$"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "data": {
+          "type": "object"
+        }
+      }
     }
   }
 }

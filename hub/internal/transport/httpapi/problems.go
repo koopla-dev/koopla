@@ -25,6 +25,7 @@ type problem struct {
 	App      string        `json:"app,omitempty"`
 	Version  string        `json:"version,omitempty"`
 	Scope    string        `json:"scope,omitempty"`
+	Role     string        `json:"role,omitempty"`
 	ID       string        `json:"id,omitempty"`
 	Revision *int          `json:"revision,omitempty"`
 	Problems []problemItem `json:"problems,omitempty"`
@@ -88,6 +89,9 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := accessProblem(err); ok {
 		return p, true
 	}
+	if p, ok := membersProblem(err); ok {
+		return p, true
+	}
 	if p, ok := rulesProblem(err); ok {
 		return p, true
 	}
@@ -137,7 +141,7 @@ func problemFor(err error) (p problem, known bool) {
 	case errors.As(err, &invalid):
 		return problemManifestInvalid(invalid), true
 	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
-		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
+		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrRequestNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
 		errors.Is(err, domain.ErrReplayNotJSON), errors.Is(err, domain.ErrPairingRequestNotJSON),
 		errors.Is(err, domain.ErrServerCredentialRequestNotJSON), errors.Is(err, domain.ErrUpstreamRequestNotJSON):
 		return problemNotJSON(), true
@@ -311,11 +315,13 @@ func problemForbidden(e *domain.ForbiddenError) problem {
 		detail = fmt.Sprintf("This token lacks the %s scope. Pair the app again with a code that grants it.", e.Scope)
 	case e.App != "":
 		detail = fmt.Sprintf("This token acts for another app than %q.", e.App)
+	case e.Role != "":
+		detail = fmt.Sprintf("This needs the %s role, which you don't have.", e.Role)
 	default:
 		detail = "Only the hub's operator may do this."
 	}
 	p := newProblem(http.StatusForbidden, "forbidden", "Forbidden", detail)
-	p.Scope, p.App = string(e.Scope), string(e.App)
+	p.Scope, p.App, p.Role = string(e.Scope), string(e.App), string(e.Role)
 	return p
 }
 

@@ -194,7 +194,7 @@ func (c *Consents) waitForPairing(code string, server domain.MCPPairing) (Pairin
 // *domain.OAuthUnavailableError when either does. The credential stored now
 // keeps working while the sign-in is pending, and after it fails.
 func (c *Consents) Start(ctx context.Context, who domain.Principal, id domain.TokenID) (domain.Consent, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.Consent{}, err
 	}
 	a := c.mcp.access
@@ -304,7 +304,7 @@ func (c *Consents) start(ctx context.Context, target domain.ConsentTarget, who d
 // operator may. It fails with a *domain.ConsentNotFoundError when the hub
 // doesn't have it: it expired, or the hub restarted.
 func (c *Consents) Consent(_ context.Context, who domain.Principal, id domain.ConsentID) (domain.Consent, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.Consent{}, err
 	}
 	a := c.mcp.access

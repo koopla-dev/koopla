@@ -10,6 +10,7 @@ import {
   type AppView,
 } from "../../features/apps/view.js";
 import { NoApps } from "../../features/pairing/NoApps.js";
+import { RoleNote } from "../../features/roles/RoleNote.js";
 import { useHubName } from "../../live/live.js";
 import { LoadError, LoadingRows } from "../../ui/LoadStates.js";
 import { PageHeader } from "../../ui/PageHeader.js";
@@ -82,6 +83,7 @@ export function OverviewPage() {
       <PageHeader
         title="Overview"
         subtitle={subtitle}
+        note={<RoleNote />}
         actions={
           <>
             <SearchButton />

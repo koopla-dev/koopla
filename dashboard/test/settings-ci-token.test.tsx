@@ -382,7 +382,7 @@ describe("errors", () => {
     await openPanel(user);
     await user.selectOptions(select(), "notes");
     await user.click(createToken());
-    await screen.findByLabelText("Operator token");
+    await screen.findByLabelText("Token");
   });
 });
 

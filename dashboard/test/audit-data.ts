@@ -35,6 +35,7 @@ export function entry(
     action,
     kind: action.split(".")[0] ?? action,
     detail,
+    member: null,
     prev: hex(seq - 1),
     hash: `5e8848a1c0d2${hex(seq).slice(12)}`,
     ...patch,

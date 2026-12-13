@@ -10,6 +10,9 @@ import {
   trafficQuery,
 } from "../../api/queries.js";
 import { LiveRegion, useAnnouncer } from "../../features/pairing/announce.js";
+import { RoleNote } from "../../features/roles/RoleNote.js";
+import { useEditingClosed } from "../../features/roles/useRoleChange.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { statesById } from "../../features/rules/status.js";
 import { useClock } from "../../ui/clock.js";
 import { ago, count } from "../../ui/format.js";
@@ -74,6 +77,10 @@ export function RulesPage() {
   const apps = useQuery(appsQuery);
   const now = useClock(60_000);
   const [message, announce] = useAnnouncer();
+  // Changing rules is for editors and owners (settings spec §6.2). A person
+  // demoted mid-edit loses the edit, and the live region says so (§6.5).
+  const mayEdit = useCan()("editor");
+  useEditingClosed(announce);
 
   const items = useMemo(
     () =>
@@ -95,11 +102,13 @@ export function RulesPage() {
 
   // Edit mode (§6). It ends when the selection changes.
   const [edit, setEdit] = useState<EditState | undefined>(() =>
-    search.new === 1 ? startNew() : undefined,
+    search.new === 1 && mayEdit ? startNew() : undefined,
   );
   const selKey = search.new === 1 ? NEW : search.rule;
-  if (edit !== undefined && edit.key !== selKey) setEdit(undefined);
-  else if (edit === undefined && search.new === 1) setEdit(startNew());
+  if (edit !== undefined && (!mayEdit || edit.key !== selKey))
+    setEdit(undefined);
+  else if (edit === undefined && mayEdit && search.new === 1)
+    setEdit(startNew());
   const dirty = edit !== undefined && isDirty(edit);
   const [focus, setFocus] = useState<DetailProps["focus"]>(
     search.new === 1 ? { target: "id", n: 0 } : undefined,
@@ -186,6 +195,12 @@ export function RulesPage() {
     withResolver: true,
   });
   const [asking, setAsking] = useState(false);
+  // An edit that ended (a demotion) leaves nothing to keep or discard: a
+  // navigation it had held up goes ahead.
+  const nothingToLose = edit === undefined;
+  useEffect(() => {
+    if (nothingToLose && blocker.status === "blocked") blocker.proceed();
+  }, [nothingToLose, blocker]);
 
   const endEdit = () => {
     if (edit?.key === NEW) setSearch({ new: undefined }, true);
@@ -241,6 +256,7 @@ export function RulesPage() {
             Rules
           </h1>
           <StatsLine set={rules.data} counts={counts} now={now} />
+          <RoleNote />
         </div>
         <div className="flex flex-wrap gap-10">
           <DeployPanel
@@ -250,13 +266,15 @@ export function RulesPage() {
             now={now}
             announce={announce}
           />
-          <button
-            type="button"
-            onClick={newRule}
-            className={`${ACCENT} h-field px-16 text-14`}
-          >
-            + New rule
-          </button>
+          {mayEdit && (
+            <button
+              type="button"
+              onClick={newRule}
+              className={`${ACCENT} h-field px-16 text-14`}
+            >
+              + New rule
+            </button>
+          )}
         </div>
       </div>
       <div
@@ -298,7 +316,7 @@ export function RulesPage() {
                 filter={search.filter}
                 searching={search.q !== undefined}
                 onClear={clearFilters}
-                onNew={newRule}
+                onNew={mayEdit ? newRule : undefined}
               />
             }
           />
@@ -362,9 +380,9 @@ export function RulesPage() {
           style={paneStyle}
         />
       </div>
-      {(blocker.status === "blocked" || asking) && (
+      {edit !== undefined && (blocker.status === "blocked" || asking) && (
         <DiscardDialog
-          rule={edit?.form.id}
+          rule={edit.form.id}
           onKeep={() => {
             setAsking(false);
             if (blocker.status === "blocked") blocker.reset();
@@ -470,7 +488,8 @@ function ListState({
   filter: RuleFilter | undefined;
   searching: boolean;
   onClear: () => void;
-  onNew: () => void;
+  /** Undefined for a viewer: they can't start a rule. */
+  onNew: (() => void) | undefined;
 }) {
   if (loading) return <Skeleton />;
   if (error !== undefined)
@@ -486,17 +505,19 @@ function ListState({
         <p className="m-0 text-13 text-text-muted">
           Rules live in git, one file each. Add one to{" "}
           <code className="font-mono">rules/</code> and run{" "}
-          <code className="font-mono">npx koopla rules apply</code>, or start
-          one here.
+          <code className="font-mono">npx koopla rules apply</code>
+          {onNew === undefined ? "." : ", or start one here."}
         </p>
         <div className="flex flex-wrap items-center gap-12">
-          <button
-            type="button"
-            onClick={onNew}
-            className={`${ACCENT} h-control px-12 text-13`}
-          >
-            + New rule
-          </button>
+          {onNew !== undefined && (
+            <button
+              type="button"
+              onClick={onNew}
+              className={`${ACCENT} h-control px-12 text-13`}
+            >
+              + New rule
+            </button>
+          )}
           <a
             href={DOCS_URL}
             className="focus-ring rounded-4 text-13 text-accent-fg no-underline hover:text-accent-hover"

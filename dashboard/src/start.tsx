@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { newQueryClient } from "./api/queries.js";
 import { connectToHub, LiveProvider } from "./live/live.js";
+import { takeInviteLink, watchInviteLink } from "./live/inviteLink.js";
 import { redeemSignInLink, takeSignInLink } from "./live/signInLink.js";
 import { newRouter } from "./routes.js";
 
@@ -20,6 +21,10 @@ export function startDashboard(root: HTMLElement): () => void {
   // First of all: a sign-in link's secret leaves the URL before any request
   // or render could carry it (ADR-0036 §9).
   const link = takeSignInLink(window.location, window.history);
+  // An invite's secret leaves the URL the same way, before the router reads
+  // it (settings spec §5.1).
+  takeInviteLink(window.location, window.history);
+  const stopWatching = watchInviteLink(window);
   const queryClient = newQueryClient();
   const connection = connectToHub(queryClient);
   const router = newRouter();
@@ -42,6 +47,7 @@ export function startDashboard(root: HTMLElement): () => void {
   return () => {
     stopped = true;
     reactRoot.unmount();
+    stopWatching();
     connection.stop();
   };
 }

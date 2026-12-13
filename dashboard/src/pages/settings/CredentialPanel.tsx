@@ -12,6 +12,11 @@ import {
 } from "react";
 import { queryKeys, setServerCredential } from "../../api/queries.js";
 import type { Announce } from "../../features/pairing/announce.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
 import { useDelayed } from "../../ui/delayed.js";
 import { Icon } from "../../ui/Icon.js";
 import { PRIMARY, SECONDARY } from "./buttons.js";
@@ -57,6 +62,7 @@ export function CredentialPanel({
   onGone,
 }: CredentialPanelProps) {
   const queryClient = useQueryClient();
+  const guard = useGuard();
   // The state when it opened: a save refetches the row under the panel.
   const [stored] = useState(token.serverCredential);
   const [value, setValue] = useState("");
@@ -80,7 +86,7 @@ export function CredentialPanel({
     mutationFn: (id: string): Promise<McpSync> => {
       const bearer = secret.current ?? "";
       secret.current = undefined;
-      return setServerCredential(id, bearer);
+      return guard(() => setServerCredential(id, bearer));
     },
     // The PUT answers with the sync, not the token: Saving… stays until
     // the tokens are refetched, so the line never shows the old state.
@@ -98,6 +104,12 @@ export function CredentialPanel({
     },
     onError: (err) => {
       secret.current = undefined;
+      if (err instanceof Forbidden) {
+        announceForbidden(err, announce);
+        setError(err.message);
+        setFailures((n) => n + 1);
+        return;
+      }
       const failure = saveFailure(err, {
         app: token.app,
         host,

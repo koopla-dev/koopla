@@ -131,6 +131,13 @@ func (o CallOutcome) Attempted() bool {
 	return o != CallInputInvalid && o != CallRefused
 }
 
+// Failed reports whether the attempt counts towards a rule that keeps
+// failing: it didn't end ok, and it wasn't cut short by the hub stopping
+// (ADR-0038 §6).
+func (o CallOutcome) Failed() bool {
+	return o != CallOK && o != CallInterrupted
+}
+
 // Unreached reports whether the attempt didn't reach the app: it was
 // unreachable or timed out. Such an attempt marks the app unreached
 // (ADR-0013 §5).

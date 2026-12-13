@@ -127,7 +127,7 @@ func (s *stream) data() string {
 	return body
 }
 
-const hubMessage = `{"type":"hub","hub":{"name":"hub.local","version":"0.1.0","health":{"status":"ok","checks":[{"name":"store","status":"ok"}]}}}`
+const hubMessage = `{"type":"hub","hub":{"name":"hub.local","version":"0.1.0","health":{"status":"ok","checks":[{"name":"store","status":"ok"}]},"you":{"kind":"operator","role":"owner","member":null}}}`
 
 func TestStreamStartsWithTheHub(t *testing.T) {
 	t.Parallel()
@@ -177,7 +177,7 @@ func TestStreamKeepAlive(t *testing.T) {
 		Access:    env.access,
 		Feed:      env.feed,
 		Monitor:   env.monitor,
-		Name:      "hub.local",
+		Settings:  testSettings(t),
 		Version:   "0.1.0",
 		KeepAlive: 10 * time.Millisecond,
 		Log:       slog.New(slog.DiscardHandler),
@@ -215,7 +215,7 @@ func TestStreamEndsWhenTheCredentialStopsWorking(t *testing.T) {
 		Access:         env.access,
 		Feed:           env.feed,
 		Monitor:        env.monitor,
-		Name:           "hub.local",
+		Settings:       testSettings(t),
 		Version:        "0.1.0",
 		KeepAlive:      time.Hour,
 		Reauthenticate: 10 * time.Millisecond,

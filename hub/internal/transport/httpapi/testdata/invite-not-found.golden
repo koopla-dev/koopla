@@ -1,0 +1,10 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/invite-not-found",
+  "title": "Invite not found",
+  "status": 404,
+  "detail": "The hub has no invite \"inv_0000000000000000\".",
+  "code": "invite_not_found"
+}

@@ -71,6 +71,10 @@ type Config struct {
 	// Consents pairs MCP servers, with or without an OAuth sign-in, and
 	// runs the sign-ins and their callback (ADR-0034 §11).
 	Consents *core.Consents
+	// Members keeps the hub's people and their invites (ADR-0038).
+	Members *core.Members
+	// Notifications keeps the notification channels (ADR-0038 §6).
+	Notifications *core.Notifications
 	// Upstream is the hub's link to a team hub, only with --home (ADR-0035
 	// §8). With none, /api/v1/upstream answers not_found.
 	Upstream *core.Upstream
@@ -85,8 +89,11 @@ type Config struct {
 	Feed *core.Feed
 	// Monitor holds the hub's health.
 	Monitor *core.Monitor
-	// Name and Version are the hub's, as GET /api/v1/hub reports them.
-	Name, Version string
+	// Settings holds the hub's name, which GET /api/v1/hub and a pairing
+	// report, and the rest of its settings (ADR-0038 §5).
+	Settings *core.Settings
+	// Version is the hub's, as GET /api/v1/hub reports it.
+	Version string
 	// KeepAlive is how often an idle stream sends a comment. Zero means 15
 	// seconds.
 	KeepAlive time.Duration
@@ -109,13 +116,16 @@ type api struct {
 	replays       *core.Replays
 	mcp           *core.MCP
 	consents      *core.Consents
+	members       *core.Members
+	notifications *core.Notifications
 	sessions      *core.Sessions
 	sockets       Sockets
 	upstream      *core.Upstream
 	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
-	name, version string
+	settings      *core.Settings
+	version       string
 	keepAlive     time.Duration
 	reauth        time.Duration
 	log           *slog.Logger
@@ -130,102 +140,39 @@ type api struct {
 // request body.
 func New(cfg Config) http.Handler {
 	a := &api{
-		registry:  cfg.Registry,
-		access:    cfg.Access,
-		contracts: cfg.Contracts,
-		events:    cfg.Events,
-		rules:     cfg.Rules,
-		drafts:    cfg.Drafts,
-		traffic:   cfg.Traffic,
-		eventLog:  cfg.EventLog,
-		audit:     cfg.Audit,
-		replays:   cfg.Replays,
-		mcp:       cfg.MCP,
-		consents:  cfg.Consents,
-		sessions:  cfg.Sessions,
-		sockets:   cfg.Sockets,
-		upstream:  cfg.Upstream,
-		now:       cfg.Now,
-		feed:      cfg.Feed,
-		monitor:   cfg.Monitor,
-		name:      cfg.Name,
-		version:   cfg.Version,
-		keepAlive: cmp.Or(cfg.KeepAlive, defaultKeepAlive),
-		reauth:    cmp.Or(cfg.Reauthenticate, defaultReauthenticate),
-		log:       cfg.Log,
+		registry:      cfg.Registry,
+		access:        cfg.Access,
+		contracts:     cfg.Contracts,
+		events:        cfg.Events,
+		rules:         cfg.Rules,
+		drafts:        cfg.Drafts,
+		traffic:       cfg.Traffic,
+		eventLog:      cfg.EventLog,
+		audit:         cfg.Audit,
+		replays:       cfg.Replays,
+		mcp:           cfg.MCP,
+		consents:      cfg.Consents,
+		members:       cfg.Members,
+		notifications: cfg.Notifications,
+		sessions:      cfg.Sessions,
+		sockets:       cfg.Sockets,
+		upstream:      cfg.Upstream,
+		now:           cfg.Now,
+		feed:          cfg.Feed,
+		monitor:       cfg.Monitor,
+		settings:      cfg.Settings,
+		version:       cfg.Version,
+		keepAlive:     cmp.Or(cfg.KeepAlive, defaultKeepAlive),
+		reauth:        cmp.Or(cfg.Reauthenticate, defaultReauthenticate),
+		log:           cfg.Log,
 	}
 	if a.now == nil {
 		a.now = time.Now
 	}
 	mux := http.NewServeMux()
-
-	// The only public routes: the pairing or link code in the body is the
-	// credential, and the OAuth state in the callback's query (ADR-0034 §5,
-	// ADR-0035 §4). Adding a public route means updating ADR-0007 §6.
-	mux.HandleFunc("POST /api/v1/pairings", a.pair)
-	mux.HandleFunc("POST /api/v1/links", a.link)
-	mux.HandleFunc("GET /api/v1/oauth/callback", a.oauthCallback)
-	// Not public, though it authenticates on its own: it takes the operator
-	// token, or a sign-in link, which only this route redeems (ADR-0036 §9).
-	mux.HandleFunc("POST /api/v1/session", a.signIn)
-
-	mux.Handle("GET /api/v1/hub", a.authenticated(a.hub))
-	mux.Handle("GET /api/v1/call-keys", a.authenticated(a.callKeys))
-	mux.Handle("GET /api/v1/stream", a.authenticated(a.stream))
-	mux.Handle("POST /api/v1/manifests", a.authenticated(a.publish))
-	mux.Handle("POST /api/v1/manifests/check", a.authenticated(a.checkManifest))
-	mux.Handle("POST /api/v1/apps/{app}/heartbeat", a.authenticated(a.heartbeat))
-	mux.Handle("POST /api/v1/apps/{app}/events", a.authenticated(a.publishEvent))
-	mux.Handle("GET /api/v1/apps/{app}/socket", a.authenticated(a.socket))
-	mux.Handle("GET /api/v1/rules", a.authenticated(a.activeRules))
-	mux.Handle("GET /api/v1/rules/revisions", a.authenticated(a.ruleRevisions))
-	mux.Handle("GET /api/v1/rules/revisions/{revision}", a.authenticated(a.ruleRevision))
-	mux.Handle("POST /api/v1/rules/preview", a.authenticated(a.previewRule))
-	mux.Handle("POST /api/v1/rules/plan", a.authenticated(a.planRules))
-	mux.Handle("PUT /api/v1/rules", a.authenticated(a.applyRules))
-	mux.Handle("GET /api/v1/rules/state", a.authenticated(a.ruleStates))
-	mux.Handle("POST /api/v1/rules/{rule}/pause", a.authenticated(a.pauseRule))
-	mux.Handle("POST /api/v1/rules/{rule}/resume", a.authenticated(a.resumeRule))
-	mux.Handle("PUT /api/v1/rules/{rule}/pins/{app}", a.authenticated(a.pinRule))
-	mux.Handle("DELETE /api/v1/rules/{rule}/pins/{app}", a.authenticated(a.unpinRule))
-	mux.Handle("GET /api/v1/rule-drafts", a.authenticated(a.ruleDrafts))
-	mux.Handle("PUT /api/v1/rule-drafts/{rule}", a.authenticated(a.saveRuleDraft))
-	mux.Handle("DELETE /api/v1/rule-drafts/{rule}", a.authenticated(a.discardRuleDraft))
-	mux.Handle("GET /api/v1/apps", a.authenticated(a.apps))
-	mux.Handle("GET /api/v1/apps/{app}", a.authenticated(a.app))
-	mux.Handle("GET /api/v1/apps/{app}/check", a.authenticated(a.appCheck))
-	mux.Handle("GET /api/v1/apps/{app}/compare", a.authenticated(a.compareApp))
-	mux.Handle("POST /api/v1/apps/{app}/sync", a.authenticated(a.syncApp))
-	mux.Handle("GET /api/v1/apps/{app}/manifests", a.authenticated(a.manifests))
-	mux.Handle("GET /api/v1/apps/{app}/manifests/{version}", a.authenticated(a.manifest))
-	mux.Handle("GET /api/v1/traffic", a.authenticated(a.readTraffic))
-	mux.Handle("GET /api/v1/events", a.authenticated(a.listEvents))
-	mux.Handle("GET /api/v1/events/{id}", a.authenticated(a.readEvent))
-	mux.Handle("GET /api/v1/event-stats", a.authenticated(a.eventStats))
-	mux.Handle("POST /api/v1/replays/plan", a.authenticated(a.planReplay))
-	mux.Handle("POST /api/v1/replays", a.authenticated(a.startReplay))
-	mux.Handle("GET /api/v1/replays/{id}", a.authenticated(a.readReplay))
-	mux.Handle("GET /api/v1/audit", a.authenticated(a.listAudit))
-	mux.Handle("GET /api/v1/audit/stats", a.authenticated(a.auditStats))
-	mux.Handle("GET /api/v1/audit/export", a.authenticated(a.exportAudit))
-	mux.Handle("GET /api/v1/audit/verify", a.authenticated(a.verifyAudit))
-	mux.Handle("GET /api/v1/audit/webhook", a.authenticated(a.auditWebhook))
-	mux.Handle("PUT /api/v1/audit/webhook", a.authenticated(a.setAuditWebhook))
-	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
-	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
-	mux.Handle("GET /api/v1/upstream", a.authenticated(a.upstreamState))
-	mux.Handle("PUT /api/v1/upstream", a.authenticated(a.setUpstream))
-	mux.Handle("DELETE /api/v1/upstream", a.authenticated(a.unlink))
-	mux.Handle("GET /api/v1/links", a.authenticated(a.links))
-	mux.Handle("DELETE /api/v1/links/{name}", a.authenticated(a.revokeLink))
-	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))
-	mux.Handle("POST /api/v1/tokens", a.authenticated(a.createToken))
-	mux.Handle("DELETE /api/v1/tokens/{id}", a.authenticated(a.revokeToken))
-	mux.Handle("PUT /api/v1/tokens/{id}/server-credential", a.authenticated(a.setServerCredential))
-	mux.Handle("POST /api/v1/sign-in-links", a.authenticated(a.createSignInLink))
-	mux.Handle("POST /api/v1/tokens/{id}/consents", a.authenticated(a.startConsent))
-	mux.Handle("GET /api/v1/consents/{id}", a.authenticated(a.readConsent))
-	mux.Handle("DELETE /api/v1/session", a.authenticated(a.signOut))
+	for _, r := range routeTable {
+		mux.Handle(r.pattern, r.handler(a))
+	}
 	mux.Handle("/api/", a.authenticated(a.notFound))
 
 	protection := http.NewCrossOriginProtection()
@@ -299,7 +246,7 @@ func (a *api) checkManifest(w http.ResponseWriter, r *http.Request, who domain.P
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, contractCheck(check, a.name))
+	writeJSON(w, http.StatusOK, contractCheck(check, a.settings.Name()))
 }
 
 func (a *api) heartbeat(w http.ResponseWriter, r *http.Request, who domain.Principal) {
@@ -539,7 +486,8 @@ func (a *api) revokeToken(w http.ResponseWriter, r *http.Request, who domain.Pri
 
 // signIn creates a dashboard session and sets its cookie. A sign-in link in
 // Authorization: Bearer is redeemed for it; any other credential is
-// authenticated, and must be the operator token (ADR-0007 §9, ADR-0036 §9).
+// authenticated, and must be the operator token or a member token (ADR-0007
+// §9, ADR-0036 §9, ADR-0038 §2).
 // A link in the cookie is never redeemed.
 func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 	secret, fromCookie := credential(r)
@@ -564,6 +512,13 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 
 // setSessionCookie answers 204 with the session's cookie.
 func setSessionCookie(w http.ResponseWriter, r *http.Request, secret string) {
+	addSessionCookie(w, r, secret)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// addSessionCookie sets the session's cookie and leaves the status to the
+// caller.
+func addSessionCookie(w http.ResponseWriter, r *http.Request, secret string) {
 	//nolint:gosec // G124: Secure is set when the request came over TLS; the hub serves plain HTTP on loopback by default (ADR-0007 §3)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
@@ -576,7 +531,6 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, secret string) {
 		// it does, the cookie is not Secure (BORG-418 decides on TLS).
 		Secure: r.TLS != nil,
 	})
-	w.WriteHeader(http.StatusNoContent)
 }
 
 // createSignInLink answers 201 with a new SignInLink (ADR-0036 §9).
@@ -609,7 +563,7 @@ func (a *api) signOut(w http.ResponseWriter, r *http.Request, who domain.Princip
 }
 
 func (a *api) hub(w http.ResponseWriter, r *http.Request, who domain.Principal) {
-	body, err := a.hubBody(who)
+	body, err := a.hubBody(r.Context(), who)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -617,14 +571,23 @@ func (a *api) hub(w http.ResponseWriter, r *http.Request, who domain.Principal) 
 	writeJSON(w, http.StatusOK, body)
 }
 
-// hubBody is the hub's name, version and health, which only the operator
-// reads.
-func (a *api) hubBody(who domain.Principal) (hubBody, error) {
+// hubBody is the hub's name, version and health, and who is asking, which
+// only a person reads.
+func (a *api) hubBody(ctx context.Context, who domain.Principal) (hubBody, error) {
 	health, err := a.monitor.Health(who)
 	if err != nil {
 		return hubBody{}, err
 	}
-	return hub(a.name, a.version, health), nil
+	you := youBody{Kind: "operator", Role: string(domain.RoleOwner)}
+	if who.Kind == domain.PrincipalMember {
+		member, _, err := a.members.Me(ctx, who)
+		if err != nil {
+			return hubBody{}, err
+		}
+		m := memberOf(member)
+		you = youBody{Kind: "member", Role: string(member.Role), Member: &m}
+	}
+	return hub(a.settings.Name(), a.version, health, you), nil
 }
 
 // callKeys lists the public keys the hub signs its calls with, for any app

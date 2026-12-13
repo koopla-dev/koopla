@@ -11,6 +11,9 @@ import {
   useOfflineApps,
 } from "../../features/events/useEventFeed.js";
 import { LiveRegion, useAnnouncer } from "../../features/pairing/announce.js";
+import { RoleNote } from "../../features/roles/RoleNote.js";
+import { useEditingClosed } from "../../features/roles/useRoleChange.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { useHubStatus } from "../../live/live.js";
 import { useClock } from "../../ui/clock.js";
 import { useFillHeight } from "../../ui/useFillHeight.js";
@@ -64,6 +67,10 @@ export function EventsPage() {
   const now = useClock(60_000);
   const connected = useHubStatus().phase === "online";
   const [message, announce] = useAnnouncer();
+  // Replaying is for editors and owners (settings spec §6.2); a demoted
+  // person's open dialog closes with the bar (§6.5).
+  const mayReplay = useCan()("editor");
+  useEditingClosed(announce);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // The detail follows the keyboard 150 ms late, a click at once (§7).
@@ -144,6 +151,7 @@ export function EventsPage() {
             Events
           </h1>
           <StatsLine range={range} stats={stats.data} />
+          <RoleNote />
         </div>
         <div className="flex flex-wrap items-center gap-10">
           <div
@@ -213,7 +221,8 @@ export function EventsPage() {
             }}
             onClear={clearFilters}
           />
-          {chipsOf(search.status).has("failed") &&
+          {mayReplay &&
+            chipsOf(search.status).has("failed") &&
             (feed.rows.length > 0 || barBusy) && (
               <ReplayBar
                 key={batchKey}

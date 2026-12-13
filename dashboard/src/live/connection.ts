@@ -240,6 +240,15 @@ export class Connection {
     if (this.status.phase !== "signedOut") this.unauthorized();
   }
 
+  /**
+   * The person signed out (DELETE /api/v1/session answered): sign-in shows
+   * without the "session ended" notice, because nothing ended unasked
+   * (design/specs/dashboard-settings.md §1.2).
+   */
+  endSession = (): void => {
+    this.unauthorized(false);
+  };
+
   private set(patch: Partial<HubStatus>): void {
     this.status = { ...this.status, ...patch };
     for (const l of this.listeners) l();
@@ -427,7 +436,7 @@ export class Connection {
    * The hub refused this browser's credential. A page load that had heard
    * from the hub was signed in, so its session ended.
    */
-  private unauthorized(): void {
+  private unauthorized(ended?: boolean): void {
     this.abandon();
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
@@ -439,7 +448,8 @@ export class Connection {
       downSince: undefined,
       restored: false,
       settled: true,
-      sessionEnded: phase === "signedOut" ? sessionEnded : hub !== undefined,
+      sessionEnded:
+        ended ?? (phase === "signedOut" ? sessionEnded : hub !== undefined),
     });
   }
 

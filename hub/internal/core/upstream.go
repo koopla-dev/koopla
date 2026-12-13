@@ -160,7 +160,7 @@ func (u *Upstream) Notify() {
 
 // State returns the link's state (ADR-0035 §8).
 func (u *Upstream) State(ctx context.Context, who domain.Principal) (domain.UpstreamStatus, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.UpstreamStatus{}, err
 	}
 	return u.status(ctx)
@@ -266,7 +266,7 @@ func (u *Upstream) settle(link domain.UpstreamLink, apps []domain.SharedApp, now
 // linked to another team hub; and with the client's errors from the
 // exchange.
 func (u *Upstream) Set(ctx context.Context, who domain.Principal, req domain.UpstreamRequest) (domain.UpstreamStatus, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleOwner); err != nil {
 		return domain.UpstreamStatus{}, err
 	}
 	hub, err := parseUpstreamHub(req.Hub)
@@ -353,7 +353,7 @@ func (u *Upstream) Set(ctx context.Context, who domain.Principal, req domain.Ups
 // team hub can't be reached, and the link stays as it was. A link the team
 // hub had already revoked unlinks with Revoked false.
 func (u *Upstream) Unlink(ctx context.Context, who domain.Principal, force bool) (domain.Unlinked, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleOwner); err != nil {
 		return domain.Unlinked{}, err
 	}
 	u.work.Lock()

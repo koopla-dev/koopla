@@ -60,6 +60,12 @@
       },
       "summary": "The rule changed in git after its edit began, so the draft wasn't saved."
     },
+    "email_not_configured": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The email channel needs the hub's SMTP setup (KOOPLA_SMTP_URL and KOOPLA_SMTP_FROM)."
+    },
     "event_invalid": {
       "status": {
         "hub": 422
@@ -82,7 +88,7 @@
       "status": {
         "hub": 403
       },
-      "summary": "The token lacks a scope, acts for another app, or isn't the operator's."
+      "summary": "The token lacks a scope or a role, acts for another app, or isn't the operator's."
     },
     "idempotency_key_invalid": {
       "status": {
@@ -101,6 +107,42 @@
         "hub": 500
       },
       "summary": "The hub failed while handling the request. Its log has the details."
+    },
+    "invite_expired": {
+      "status": {
+        "hub": 410
+      },
+      "summary": "The invite link is older than 7 days."
+    },
+    "invite_invalid": {
+      "status": {
+        "hub": 400
+      },
+      "summary": "The invite link is malformed or the hub doesn't know it."
+    },
+    "invite_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "The hub has no invite with that id."
+    },
+    "invite_revoked": {
+      "status": {
+        "hub": 410
+      },
+      "summary": "An owner revoked the invite link, or replaced it with a newer one."
+    },
+    "invite_used": {
+      "status": {
+        "hub": 410
+      },
+      "summary": "The invite link was already used."
+    },
+    "last_owner": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "The hub keeps at least one owner: this would demote or remove the last one."
     },
     "link_name_invalid": {
       "status": {
@@ -137,6 +179,24 @@
         "hub": 502
       },
       "summary": "The hub couldn't reach the MCP server to list its tools, so nothing was published."
+    },
+    "member_exists": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "A current member already has this email address."
+    },
+    "member_not_found": {
+      "status": {
+        "hub": 404
+      },
+      "summary": "The hub has no member with that id."
+    },
+    "members_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The body of an invite, an accept or a role change doesn't match its schema."
     },
     "method_not_allowed": {
       "status": {
@@ -191,6 +251,12 @@
         "hub": 409
       },
       "summary": "No failed call matched that could be replayed, so nothing was replayed."
+    },
+    "notifications_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The body of a notification channel change doesn't match its schema."
     },
     "oauth_unavailable": {
       "status": {
@@ -312,11 +378,23 @@
       },
       "summary": "The server credential request isn't valid, such as a bearer token with spaces or over 4,096 characters."
     },
+    "settings_invalid": {
+      "status": {
+        "hub": 422
+      },
+      "summary": "The body of a settings change doesn't match its schema."
+    },
     "signature_invalid": {
       "status": {
         "app": 401
       },
       "summary": "The call's signature is missing, doesn't verify with the hub's keys, or is more than 5 minutes off the app's clock."
+    },
+    "single_user_hub": {
+      "status": {
+        "hub": 409
+      },
+      "summary": "A hub run with --home has no members: it serves loopback only, so an invite link could reach no one."
     },
     "token_not_found": {
       "status": {

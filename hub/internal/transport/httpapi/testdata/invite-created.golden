@@ -1,0 +1,17 @@
+201 Created
+Content-Type: application/json
+Location: /api/v1/invites/inv_eca75f8497701d62
+
+{
+  "invite": {
+    "id": "inv_eca75f8497701d62",
+    "email": "mira@acme.io",
+    "role": "editor",
+    "createdAt": "2026-12-06T15:20:15.091Z",
+    "expiresAt": "2026-12-13T15:20:15.091Z",
+    "member": null
+  },
+  "link": "http://127.0.0.1:7400/invite#kpl_inv_a01fd7895ceb904c3b612ebf136c2ec8a3fc5672e319ebc9bbb0f446209a7406",
+  "emailed": false,
+  "emailError": "not_configured"
+}

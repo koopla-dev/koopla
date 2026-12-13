@@ -250,7 +250,7 @@ func (a *Access) UnreadableCredentials(ctx context.Context) ([]domain.AppID, err
 // the app moved. An OAuth grant it replaces is revoked at its
 // authorization server after the commit (ADR-0034 §10).
 func (m *MCP) SetCredential(ctx context.Context, who domain.Principal, token domain.TokenID, bearer domain.Secret) (domain.MCPSync, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.MCPSync{}, err
 	}
 	out, err := m.setCredential(ctx, who, token, bearer)

@@ -3,13 +3,16 @@
 import type { AuditEntry, Replay } from "@koopla/spec/types";
 import { describe as group, expect, it } from "vitest";
 import {
+  actorName,
   describe,
   failedLines,
+  initials,
   replayResult,
   type DetailLine,
   type Part,
 } from "../src/pages/audit/describe.js";
 import { auditSearch } from "../src/pages/audit/search.js";
+import { initials as memberInitials } from "../src/ui/initials.js";
 import {
   appPaired,
   codeCreated,
@@ -790,10 +793,10 @@ group("a replay's result (§3.14)", () => {
 });
 
 it("an action the page doesn't know (§3.9)", () => {
-  const e = entry(15, "member.invited", { member: "mira", role: "admin" });
+  const e = entry(15, "member.promoted", { member: "mira", role: "admin" });
   expect(sentence(e)).toBe("Operator made a member change");
   expect(lines(e).slice(0, 3)).toEqual([
-    "action member.invited",
+    "action member.promoted",
     'member "mira"',
     'role "admin"',
   ]);
@@ -826,6 +829,13 @@ group("missing or broken data (§3.10)", () => {
       "token.revoked",
       "token.operator_created",
       "settings.changed",
+      "member.invited",
+      "member.invite_revoked",
+      "member.joined",
+      "member.signed_in_again",
+      "member.sign_in_reset",
+      "member.role_changed",
+      "member.removed",
       "rule.paused",
       "rule.resumed",
       "rule.pinned",
@@ -839,6 +849,14 @@ group("missing or broken data (§3.10)", () => {
         { breaking: "x", previous: 2, expiresAt: "soon", reason: 7 },
         { rules: "x", cause: 1, released: "2", findings: [{ at: "/" }] },
         { rules: [], findings: { at: 1 }, breaking: -1 },
+        {
+          setting: "notifications.slack",
+          before: { enabled: 1, kinds: "x", origin: 2 },
+          after: [],
+        },
+        { setting: "hub.name", before: 1, after: null },
+        { setting: "events.retention", before: "7", after: {} },
+        { email: 1, role: 2, revoked: "x", expiresAt: 3, replacedBy: 4 },
       ])
         expect(() => describe(entry(18, action, detail))).not.toThrow();
   });
@@ -879,5 +897,431 @@ group("the URL (§4)", () => {
   it("keeps a numeric search as text, up to 100 characters", () => {
     expect(auditSearch({ q: 42 })).toEqual({ q: "42" });
     expect(auditSearch({ q: "x".repeat(150) }).q).toHaveLength(100);
+  });
+});
+
+/** An entry made by a member, as the hub reads it: with the member joined. */
+const byMember = (
+  seq: number,
+  action: string,
+  detail: AuditEntry["detail"],
+  who: AuditEntry["member"] = {
+    id: "mem_0123456789abcdef",
+    name: "Alex N.",
+    email: "alex@acme.io",
+  },
+  patch: Partial<AuditEntry> = {},
+) =>
+  entry(seq, action, detail, {
+    actor: "member",
+    token: "tok_5a1f0c3d9e7b2a48",
+    member: who,
+    ...patch,
+  });
+
+group("a member as the actor (§3.18)", () => {
+  const applied = byMember(20, "rule.applied", {
+    added: ["a"],
+    changed: [],
+    removed: [],
+  });
+
+  it("names the member, with their initials, and starts Details with by", () => {
+    expect(describe(applied).actor).toBe("Alex N.");
+    expect(sentence(applied)).toBe("Alex N. deployed 1 rule change");
+    expect(initials(applied)).toBe("AN");
+    expect(lines(applied)[0]).toBe("by Alex N. · alex@acme.io");
+    expect(lines(applied)).toContain("credential tok_5a1f0c3d9e7b2a48");
+  });
+
+  it("falls back to the email when the name is empty", () => {
+    const e = byMember(
+      21,
+      "rule.applied",
+      {},
+      {
+        id: "mem_0123456789abcdef",
+        name: "",
+        email: "mira@acme.io",
+      },
+    );
+    expect(describe(e).actor).toBe("mira@acme.io");
+    expect(initials(e)).toBe("M");
+  });
+
+  it("says A member when the hub doesn't know them, and notes the token", () => {
+    const e = byMember(22, "rule.applied", {}, null);
+    expect(describe(e).actor).toBe("A member");
+    expect(lines(e)[0]).toBe("member unknown (token tok_5a1f0c3d9e7b2a48)");
+    expect(
+      lines(byMember(23, "rule.applied", {}, null, { token: null }))[0],
+    ).toBe("member unknown");
+  });
+
+  it("keeps a removed member's name", () => {
+    expect(
+      sentence(
+        byMember(
+          24,
+          "rule.paused",
+          { rules: ["a"] },
+          {
+            id: "mem_0123456789abcdef",
+            name: "Mira K.",
+            email: "mira@acme.io",
+          },
+        ),
+      ),
+    ).toBe("Mira K. paused rule a");
+  });
+
+  it("takes initials by the shared rule", () => {
+    expect(memberInitials("Mira K.")).toBe("MK");
+    expect(memberInitials("mira")).toBe("M");
+    expect(memberInitials("  jean-luc picard")).toBe("JP");
+    expect(memberInitials("Ада Лавлейс")).toBe("АЛ");
+    expect(memberInitials("42 things")).toBe("#");
+    expect(memberInitials("")).toBe("#");
+    expect(memberInitials("Mira 2")).toBe("M");
+  });
+
+  it("an operator, hub and app keep theirs", () => {
+    expect(actorName(entry(25, "rule.applied", {}))).toBe("Operator");
+    expect(initials(entry(25, "rule.applied", {}))).toBe("OP");
+  });
+});
+
+group("member.* (§3.19)", () => {
+  const sentenceOf = (e: AuditEntry) => sentence(e);
+  const detailsOf = (e: AuditEntry, n: number) => lines(e).slice(1, 1 + n);
+  const JONAS = "jonas@acme.io";
+
+  it("member.invited: the role with its article, and when it expires", () => {
+    const e = byMember(30, "member.invited", {
+      invite: "inv_0123456789abcdef",
+      email: JONAS,
+      role: "viewer",
+      expiresAt: "2026-12-20T15:30:00.000Z",
+    });
+    expect(sentenceOf(e)).toBe("Alex N. invited jonas@acme.io as a viewer");
+    const [invite, role, expires] = detailsOf(e, 3);
+    expect(invite).toBe("invite inv_0123456789abcdef");
+    expect(role).toBe("role viewer");
+    expect(expires).toMatch(/^expires Dec 2\d, \d\d:\d\d$/);
+    expect(describe(e).tone).toBe("default");
+  });
+
+  it.each([
+    ["viewer", "a viewer"],
+    ["editor", "an editor"],
+    ["owner", "an owner"],
+  ])("member.invited says %s as %s", (role, words) => {
+    expect(
+      sentenceOf(byMember(31, "member.invited", { email: JONAS, role })),
+    ).toBe(`Alex N. invited ${JONAS} as ${words}`);
+  });
+
+  it("member.invited keeps a long email whole, in <bdi>", () => {
+    const long = `${"a".repeat(64)}@${"b".repeat(60)}.example.org`;
+    const d = describe(
+      byMember(32, "member.invited", { email: long, role: "viewer" }),
+    );
+    expect(d.sentence.find((p) => p.text === long)?.id).toBe(true);
+  });
+
+  it("member.invite_revoked: withdrawn, or replaced with a new one", () => {
+    const withdrawn = byMember(33, "member.invite_revoked", {
+      invite: "inv_a",
+      email: JONAS,
+      replacedBy: null,
+    });
+    expect(sentenceOf(withdrawn)).toBe(
+      "Alex N. withdrew the invite for jonas@acme.io",
+    );
+    expect(detailsOf(withdrawn, 1)).toEqual(["invite inv_a"]);
+    const replaced = byMember(34, "member.invite_revoked", {
+      invite: "inv_a",
+      email: JONAS,
+      replacedBy: "inv_b",
+    });
+    expect(sentenceOf(replaced)).toBe(
+      "Alex N. replaced the invite for jonas@acme.io with a new one",
+    );
+    expect(detailsOf(replaced, 2)).toEqual([
+      "invite inv_a",
+      "replaced by inv_b",
+    ]);
+  });
+
+  it("member.joined: the new member is the actor", () => {
+    const e = byMember(
+      35,
+      "member.joined",
+      {
+        member: "mem_0123456789abcdef",
+        email: JONAS,
+        name: "Jonas B.",
+        role: "viewer",
+        invite: "inv_a",
+      },
+      { id: "mem_0123456789abcdef", name: "Jonas B.", email: JONAS },
+    );
+    expect(sentenceOf(e)).toBe("Jonas B. joined as a viewer");
+    expect(detailsOf(e, 4)).toEqual([
+      "member mem_0123456789abcdef",
+      `email ${JONAS}`,
+      "invite inv_a",
+      "credential tok_5a1f0c3d9e7b2a48",
+    ]);
+  });
+
+  it("member.signed_in_again", () => {
+    const e = byMember(
+      36,
+      "member.signed_in_again",
+      { member: "mem_0123456789abcdef", invite: "inv_a" },
+      { id: "mem_0123456789abcdef", name: "Mira K.", email: "mira@acme.io" },
+    );
+    expect(sentenceOf(e)).toBe(
+      "Mira K. signed in again with a new sign-in link",
+    );
+    expect(detailsOf(e, 2)).toEqual([
+      "member mem_0123456789abcdef",
+      "invite inv_a",
+    ]);
+  });
+
+  it.each([
+    [0, "Alex N. reset the sign-in for mira@acme.io"],
+    [1, "Alex N. reset the sign-in for mira@acme.io and revoked 1 token"],
+    [2, "Alex N. reset the sign-in for mira@acme.io and revoked 2 tokens"],
+  ])("member.sign_in_reset with %i tokens revoked", (n, words) => {
+    const revoked = ["tok_0000000000000001", "tok_0000000000000002"].slice(
+      0,
+      n,
+    );
+    const e = byMember(37, "member.sign_in_reset", {
+      member: "mem_a",
+      email: "mira@acme.io",
+      invite: "inv_a",
+      revoked,
+    });
+    expect(sentenceOf(e)).toBe(words);
+    expect(detailsOf(e, 2 + n)).toEqual([
+      "member mem_a",
+      "invite inv_a",
+      ...revoked.map((t) => `revoked ${t}`),
+    ]);
+  });
+
+  it("member.role_changed: from and to, the new role in accent", () => {
+    const e = byMember(38, "member.role_changed", {
+      member: "mem_a",
+      email: "mira@acme.io",
+      before: "viewer",
+      after: "editor",
+    });
+    expect(sentenceOf(e)).toBe(
+      "Alex N. changed mira@acme.io from viewer to editor",
+    );
+    expect(detailsOf(e, 2)).toEqual(["member mem_a", "role viewer → editor"]);
+    const role = describe(e).details[2];
+    expect(role?.kind === "text" && role.parts[1]?.tone).toBe("accent");
+  });
+
+  it("member.removed: a routine change, with its role and each token revoked", () => {
+    const e = byMember(39, "member.removed", {
+      member: "mem_a",
+      email: "mira@acme.io",
+      role: "editor",
+      revoked: ["tok_1", "tok_2"],
+    });
+    expect(sentenceOf(e)).toBe("Alex N. removed mira@acme.io, an editor");
+    expect(describe(e).tone).toBe("default");
+    expect(detailsOf(e, 4)).toEqual([
+      "member mem_a",
+      "role editor",
+      "revoked tok_1",
+      "revoked tok_2",
+    ]);
+  });
+
+  it("the operator can make every one of them", () => {
+    expect(
+      sentence(
+        entry(40, "member.removed", { email: "mira@acme.io", role: "viewer" }),
+      ),
+    ).toBe("Operator removed mira@acme.io, a viewer");
+  });
+});
+
+/** A notification channel as an entry stores it. */
+const channel = (
+  enabled: boolean,
+  kinds: string[],
+  origin: string | null = null,
+) => ({ enabled, kinds, origin });
+
+const settingChanged = (setting: string, before: unknown, after: unknown) =>
+  byMember(50, "settings.changed", { setting, before, after });
+
+group("settings.changed, the new settings (§3.19)", () => {
+  it("hub.name", () => {
+    const e = settingChanged("hub.name", "hub.local", "acme-hub");
+    expect(sentence(e)).toBe(
+      "Alex N. renamed the hub from hub.local to acme-hub",
+    );
+    expect(lines(e)[1]).toBe("hub.name hub.local → acme-hub");
+  });
+
+  it("events.retention, as on the board", () => {
+    const e = settingChanged("events.retention", 7, 30);
+    expect(sentence(e)).toBe(
+      "Alex N. changed event retention from 7 to 30 days",
+    );
+    expect(lines(e)[1]).toBe("events.retention 7d → 30d");
+    const after = describe(e).details[1];
+    expect(after?.kind === "text" && after.parts[1]?.tone).toBe("accent");
+  });
+
+  const SLACK = "https://hooks.slack.com";
+
+  it("a channel turned on says where it sends, for Slack and webhook", () => {
+    const slack = settingChanged(
+      "notifications.slack",
+      channel(false, ["contract_broke"]),
+      channel(true, ["contract_broke"], SLACK),
+    );
+    expect(sentence(slack)).toBe(
+      `Alex N. turned on Slack notifications to ${SLACK}`,
+    );
+    expect(lines(slack).slice(1, 3)).toEqual([
+      "notifications off → on",
+      `endpoint none → ${SLACK}`,
+    ]);
+    expect(
+      sentence(
+        settingChanged(
+          "notifications.webhook",
+          channel(false, []),
+          channel(true, ["rule_failing"], "https://ops.acme.io"),
+        ),
+      ),
+    ).toBe("Alex N. turned on webhook notifications to https://ops.acme.io");
+  });
+
+  it("email has no URL", () => {
+    const e = settingChanged(
+      "notifications.email",
+      channel(false, []),
+      channel(true, ["contract_broke", "rule_failing"]),
+    );
+    expect(sentence(e)).toBe("Alex N. turned on email notifications");
+    expect(lines(e).slice(1, 3)).toEqual([
+      "notifications off → on",
+      "sends nothing → contract breaks, failing rules",
+    ]);
+  });
+
+  it("turned off", () => {
+    const e = settingChanged(
+      "notifications.slack",
+      channel(true, ["contract_broke"], SLACK),
+      channel(false, ["contract_broke"], SLACK),
+    );
+    expect(sentence(e)).toBe("Alex N. turned off Slack notifications");
+    expect(lines(e)[1]).toBe("notifications on → off");
+    expect(lines(e)).not.toContain(expect.stringMatching(/^endpoint/));
+  });
+
+  it("the URL changed", () => {
+    const e = settingChanged(
+      "notifications.slack",
+      channel(true, ["contract_broke"], SLACK),
+      channel(true, ["contract_broke"], "https://hooks.example.org"),
+    );
+    expect(sentence(e)).toBe(
+      "Alex N. moved Slack notifications to https://hooks.example.org",
+    );
+    expect(lines(e)[1]).toBe(`endpoint ${SLACK} → https://hooks.example.org`);
+  });
+
+  it("the kinds changed", () => {
+    const e = settingChanged(
+      "notifications.slack",
+      channel(true, ["contract_broke"], SLACK),
+      channel(true, ["contract_broke", "rule_failing"], SLACK),
+    );
+    expect(sentence(e)).toBe("Alex N. changed what Slack notifications send");
+    expect(lines(e)[1]).toBe(
+      "sends contract breaks → contract breaks, failing rules",
+    );
+  });
+
+  it("sends nothing when the last kind goes", () => {
+    const e = settingChanged(
+      "notifications.webhook",
+      channel(true, ["rule_failing"], SLACK),
+      channel(true, [], SLACK),
+    );
+    expect(lines(e)[1]).toBe("sends failing rules → nothing");
+  });
+
+  it("says the first change that applies, and lists them all", () => {
+    const e = settingChanged(
+      "notifications.slack",
+      channel(false, ["contract_broke"], SLACK),
+      channel(true, ["rule_failing"], "https://hooks.example.org"),
+    );
+    expect(sentence(e)).toBe(
+      "Alex N. turned on Slack notifications to https://hooks.example.org",
+    );
+    expect(lines(e).slice(1, 4)).toEqual([
+      "notifications off → on",
+      "sends contract breaks → failing rules",
+      `endpoint ${SLACK} → https://hooks.example.org`,
+    ]);
+    const off = settingChanged(
+      "notifications.slack",
+      channel(true, ["contract_broke"], SLACK),
+      channel(false, ["rule_failing"], "https://hooks.example.org"),
+    );
+    expect(sentence(off)).toBe("Alex N. turned off Slack notifications");
+  });
+
+  it("a kind it doesn't know is written as stored", () => {
+    expect(
+      lines(
+        settingChanged(
+          "notifications.slack",
+          channel(true, ["contract_broke"], SLACK),
+          channel(true, ["contract_broke", "app_offline"], SLACK),
+        ),
+      )[1],
+    ).toBe("sends contract breaks → contract breaks, app_offline");
+  });
+
+  it("a setting with no change it can say falls back to a plain sentence", () => {
+    const same = channel(true, ["contract_broke"], SLACK);
+    expect(sentence(settingChanged("notifications.slack", same, same))).toBe(
+      "Alex N. changed Slack notifications",
+    );
+    expect(sentence(settingChanged("notifications.slack", "x", "y"))).toBe(
+      "Alex N. changed notifications.slack",
+    );
+    expect(sentence(settingChanged("hub.name", 1, 2))).toBe(
+      "Alex N. renamed the hub",
+    );
+  });
+
+  it("audit.webhook is unchanged", () => {
+    const e = webhookChanged(
+      51,
+      { enabled: false, url: null },
+      { enabled: true, url: "https://logs.acme.io/…" },
+    );
+    expect(sentence(e)).toBe(
+      "Operator started streaming the audit log to https://logs.acme.io/…",
+    );
   });
 });

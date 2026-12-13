@@ -38,6 +38,28 @@ var testSealingKey = domain.NewSealingKey([domain.SealingKeyBytes]byte{0x5e, 0xa
 
 var t0 = time.Date(2026, 12, 6, 15, 20, 15, 91_000_000, time.UTC)
 
+// testSettings are the settings of a hub named hub.local, on a store of
+// their own: a test that fails the hub's store still needs a name.
+func testSettings(t *testing.T) *core.Settings {
+	t.Helper()
+	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	settings, err := core.NewSettings(t.Context(), store, core.NewFeed(), func() time.Time { return t0 }, &counterRandom{}, core.SettingsDefaults{
+		Name: "hub.local", PublicURL: testPublicURL, Email: core.EmailSetup{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return settings
+}
+
 type request struct {
 	method, path, contentType, body string
 	// bearer is sent as Authorization: Bearer, and cookie as the session
@@ -213,7 +235,7 @@ func TestGoldenInternal(t *testing.T) {
 		Traffic:  core.NewTraffic(failingStore{}, now),
 		Feed:     feed,
 		Monitor:  core.NewMonitor(failingStore{}, feed, now, log),
-		Name:     "hub.local",
+		Settings: testSettings(t),
 		Version:  "0.1.0",
 		Log:      log,
 	})
@@ -357,6 +379,12 @@ func buildEnv(t *testing.T, wrap func(core.Store) core.Store, link func(core.Sto
 	if err != nil {
 		t.Fatal(err)
 	}
+	settings, err := core.NewSettings(t.Context(), store, feed, c.Now, streamRandom(8), core.SettingsDefaults{
+		Name: "hub.local", PublicURL: testPublicURL,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var upstream *core.Upstream
 	if link != nil {
 		calls := core.NewCalls(store, feed, map[domain.TransportKind]core.Caller{}, c.Now, &counterRandom{}, log, testSealingKey, core.Hooks{})
@@ -376,12 +404,15 @@ func buildEnv(t *testing.T, wrap func(core.Store) core.Store, link func(core.Sto
 		Replays:   core.NewReplays(store, c.Now, streamRandom(4), feed, func() {}, activity.Changed),
 		MCP:       mcpApps,
 		Consents:  core.NewConsents(mcpApps, auth, redirect, "hub.local"),
+		Members:   core.NewMembers(store, feed, c.Now, streamRandom(5), nil, testPublicURL, false, func() string { return "hub.local" }),
+		Notifications: core.NewNotifications(store, feed, c.Now, streamRandom(6), testSealingKey, nil, core.EmailSetup{},
+			func() string { return "hub.local" }, testPublicURL, log),
 		Sessions:  core.NewSessions(store, feed, core.Hooks{}, c.Now),
 		Sockets:   sockets,
 		Now:       c.Now,
 		Feed:      feed,
 		Monitor:   monitor,
-		Name:      "hub.local",
+		Settings:  settings,
 		Version:   "0.1.0",
 		KeepAlive: time.Hour,
 		Log:       log,

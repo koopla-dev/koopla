@@ -1,3 +1,4 @@
+import type { AuditStats } from "@koopla/spec/types";
 import { useQuery } from "@tanstack/react-query";
 import { auditStatsQuery } from "../../api/queries.js";
 import { count } from "../../features/apps/format.js";
@@ -6,11 +7,19 @@ import { RetryButton, useShownAfterDelay } from "../../ui/LoadStates.js";
 import { firstDayOfWeek, startOfWeek } from "./time.js";
 
 const PARTS = [
-  { key: "operator", label: "People", fill: "bg-text-primary" },
+  { key: "people", label: "People", fill: "bg-text-primary" },
   { key: "app", label: "Apps", fill: "bg-accent-default" },
   { key: "hub", label: "Hub", fill: "bg-text-hint" },
   { key: "link", label: "Links", fill: "bg-border-control" },
 ] as const;
+
+/** People are the operator and every member (spec §5). */
+function countOf(
+  byActor: AuditStats["byActor"],
+  key: (typeof PARTS)[number]["key"],
+): number {
+  return key === "people" ? byActor.operator + byActor.member : byActor[key];
+}
 
 /**
  * This week (Audit.dc.html, spec §5): changes since the start of the
@@ -65,13 +74,13 @@ export function WeekCard() {
               <span className="block w-full bg-bg-control" />
             ) : (
               parts
-                .filter((p) => stats.data.byActor[p.key] > 0)
+                .filter((p) => countOf(stats.data.byActor, p.key) > 0)
                 .map((p) => (
                   <span
                     key={p.key}
                     className={`block ${p.fill}`}
                     style={{
-                      width: `${String((stats.data.byActor[p.key] / total) * 100)}%`,
+                      width: `${String((countOf(stats.data.byActor, p.key) / total) * 100)}%`,
                     }}
                   />
                 ))
@@ -86,7 +95,7 @@ export function WeekCard() {
                 />
                 <span className="flex-1 text-text-secondary">{p.label}</span>
                 <span className="font-mono text-text-muted tabular-nums">
-                  {count(stats.data.byActor[p.key])}
+                  {count(countOf(stats.data.byActor, p.key))}
                 </span>
               </li>
             ))}

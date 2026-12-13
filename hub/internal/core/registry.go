@@ -269,7 +269,7 @@ func (r *Registry) Heartbeat(ctx context.Context, who domain.Principal, id domai
 // Apps returns every app, ordered by id. Only the operator reads the
 // registry.
 func (r *Registry) Apps(ctx context.Context, who domain.Principal) ([]AppStatus, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return nil, err
 	}
 	now := r.now()
@@ -302,7 +302,7 @@ func (r *Registry) Apps(ctx context.Context, who domain.Principal) ([]AppStatus,
 // App returns one app. It fails with a *domain.NotFoundError for an app that
 // never published. Only the operator reads the registry.
 func (r *Registry) App(ctx context.Context, who domain.Principal, id domain.AppID) (AppStatus, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return AppStatus{}, err
 	}
 	now := r.now()
@@ -329,7 +329,7 @@ func (r *Registry) App(ctx context.Context, who domain.Principal, id domain.AppI
 // newest first. It fails with a *domain.NotFoundError for an unknown app.
 // Only the operator reads the registry.
 func (r *Registry) Manifests(ctx context.Context, who domain.Principal, id domain.AppID) ([]domain.ManifestRecord, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return nil, err
 	}
 	var out []domain.ManifestRecord
@@ -359,7 +359,7 @@ func (r *Registry) Manifests(ctx context.Context, who domain.Principal, id domai
 // app, and set for an unknown version of a known app. Only the operator
 // reads the registry.
 func (r *Registry) Manifest(ctx context.Context, who domain.Principal, id domain.AppID, version string) (domain.ManifestRecord, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.ManifestRecord{}, err
 	}
 	var out domain.ManifestRecord
@@ -403,7 +403,7 @@ func appStatus(ctx context.Context, tx ReadTx, app domain.App, pauses []domain.R
 // Against and an empty report. It fails with a *domain.NotFoundError for
 // an app that never published. Only the operator reads it.
 func (r *Registry) Check(ctx context.Context, who domain.Principal, id domain.AppID) (domain.AppCheck, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.AppCheck{}, err
 	}
 	var out domain.AppCheck
@@ -424,7 +424,7 @@ func (r *Registry) Check(ctx context.Context, who domain.Principal, id domain.Ap
 // One View reads both versions and the active set; the compare runs after
 // it, so no read transaction is held while it computes.
 func (r *Registry) Compare(ctx context.Context, who domain.Principal, id domain.AppID, from, to string) (domain.ContractComparison, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.ContractComparison{}, err
 	}
 	var (

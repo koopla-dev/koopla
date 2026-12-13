@@ -23,7 +23,7 @@ import (
 // and an error matching domain.ErrSampleTooLarge when the event's schema
 // can't be sampled.
 func (r *Rules) Preview(ctx context.Context, who domain.Principal, req domain.RulePreviewRequest) (domain.RulePreview, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.RulePreview{}, err
 	}
 	rule, err := domain.ParseRule("", req.Document)
@@ -141,7 +141,7 @@ func (r *Rules) previewContracts(in planRead, rule domain.Rule, change domain.Ru
 // added, changed or removed the rule q names: none for a rule never
 // applied. Only the operator reads them.
 func (r *Rules) Revisions(ctx context.Context, who domain.Principal, q domain.RuleRevisionsQuery) ([]domain.RuleRevision, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return nil, err
 	}
 	var out []domain.RuleRevision

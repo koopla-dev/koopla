@@ -1,0 +1,10 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/email-not-configured",
+  "title": "Email isn't set up",
+  "status": 409,
+  "detail": "The email channel needs the hub's SMTP server: start the hub with KOOPLA_SMTP_URL and KOOPLA_SMTP_FROM.",
+  "code": "email_not_configured"
+}

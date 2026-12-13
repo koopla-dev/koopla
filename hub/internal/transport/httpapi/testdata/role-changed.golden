@@ -1,0 +1,11 @@
+200 OK
+Content-Type: application/json
+
+{
+  "id": "mem_cb90d204ac3a83bd",
+  "email": "viewer@acme.io",
+  "name": "A viewer",
+  "role": "editor",
+  "joinedAt": "2026-12-06T15:20:15.091Z",
+  "removedAt": null
+}

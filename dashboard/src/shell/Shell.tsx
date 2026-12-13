@@ -25,10 +25,19 @@ function pageOf(pathname: string): string {
   return pathname.split("/")[1] ?? "";
 }
 
+/** Settings' sections by their path, named as the sub-nav names them. */
+const SECTIONS: Readonly<Record<string, string>> = {
+  general: "General",
+  pairing: "Pairing and tokens",
+  members: "Members",
+  notifications: "Notifications",
+};
+
 /** The item a path names below its page, such as shop in /apps/shop. */
 function itemOf(pathname: string): string | undefined {
   const segment = pathname.split("/")[2];
   if (segment === undefined || segment === "") return undefined;
+  if (pathname.startsWith("/settings/")) return SECTIONS[segment] ?? segment;
   try {
     return decodeURIComponent(segment);
   } catch {

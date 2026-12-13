@@ -12,6 +12,7 @@ import { appsQuery } from "../../api/queries.js";
 import { count } from "../../features/apps/format.js";
 import { LiveRegion, useAnnouncer } from "../../features/pairing/announce.js";
 import { NoApps } from "../../features/pairing/NoApps.js";
+import { RoleNote } from "../../features/roles/RoleNote.js";
 import { useClock } from "../../ui/clock.js";
 import { LoadError, useShownAfterDelay } from "../../ui/LoadStates.js";
 import { AppList } from "./AppList.js";
@@ -86,6 +87,7 @@ export function ContractsPage() {
             Contracts
           </h1>
           <Counts apps={list} />
+          <RoleNote />
         </div>
       </div>
       {apps.isError && list === undefined ? (

@@ -330,10 +330,10 @@ describe("filters (spec §4)", () => {
       within(group).getByRole("button", { name: "People" }),
     );
     await waitFor(() => {
-      expect(lastList()).toBe("GET /api/v1/audit?actor=operator");
+      expect(lastList()).toBe("GET /api/v1/audit?actor=operator%2Cmember");
     });
     expect(pressed()).toEqual(["People"]);
-    expect(router.state.location.search).toEqual({ actor: "operator" });
+    expect(router.state.location.search).toEqual({ actor: "operator,member" });
     await userEvent.click(
       within(group).getByRole("button", { name: "Everyone" }),
     );
@@ -455,13 +455,50 @@ describe("filters (spec §4)", () => {
 
   it("Clear filters in the row clears kind and app only", async () => {
     board();
-    const { router } = await open("/audit?actor=operator&kind=rule&app=shop");
+    const { router } = await open(
+      "/audit?actor=operator%2Cmember&kind=rule&app=shop",
+    );
     await userEvent.click(
       await screen.findByRole("button", { name: "Clear filters" }),
     );
     await waitFor(() => {
-      expect(router.state.location.search).toEqual({ actor: "operator" });
+      expect(router.state.location.search).toEqual({
+        actor: "operator,member",
+      });
     });
+  });
+
+  it("People covers members: the hub gets operator,member, and the other chips stay single", async () => {
+    board();
+    await open("/audit?actor=operator%2Cmember");
+    await screen.findByText(/deployed 2 rule changes/);
+    expect(lastList()).toBe("GET /api/v1/audit?actor=operator%2Cmember");
+    expect(
+      screen
+        .getAllByRole("button", { pressed: true })
+        .map((b) => b.textContent),
+    ).toEqual(["People"]);
+    await userEvent.click(screen.getByRole("button", { name: "Apps" }));
+    await waitFor(() => {
+      expect(lastList()).toBe("GET /api/v1/audit?actor=app");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Hub" }));
+    await waitFor(() => {
+      expect(lastList()).toBe("GET /api/v1/audit?actor=hub");
+    });
+  });
+
+  it("an older link with actor=operator still means People", async () => {
+    board();
+    const { router } = await open("/audit?actor=operator");
+    await screen.findByText(/deployed 2 rule changes/);
+    expect(lastList()).toBe("GET /api/v1/audit?actor=operator%2Cmember");
+    expect(
+      screen
+        .getAllByRole("button", { pressed: true })
+        .map((b) => b.textContent),
+    ).toEqual(["People"]);
+    expect(router.state.location.search).toEqual({ actor: "operator,member" });
   });
 
   it("drops what the page doesn't know from the URL", async () => {
@@ -528,7 +565,7 @@ describe("states (spec §8)", () => {
     hub.stats = {
       ...hub.stats,
       total: 0,
-      byActor: { operator: 0, app: 0, hub: 0, link: 0 },
+      byActor: { operator: 0, member: 0, app: 0, hub: 0, link: 0 },
     };
     await open();
     expect(
@@ -660,6 +697,112 @@ describe("states (spec §8)", () => {
   });
 });
 
+describe("members in the log (spec §3.18, §3.19)", () => {
+  const MIRA = {
+    id: "mem_0123456789abcdef",
+    name: "Mira K.",
+    email: "mira@acme.io",
+  };
+  const byMira = (seq: number, action: string, detail: AuditEntry["detail"]) =>
+    entry(seq, action, detail, {
+      actor: "member",
+      member: MIRA,
+      token: "tok_5a1f0c3d9e7b2a48",
+      at: at(seq * MIN),
+    });
+
+  it("shows the member by name with their initials, and filters by kind", async () => {
+    hub.entries = [
+      byMira(3, "member.removed", {
+        member: "mem_x",
+        email: "jonas@acme.io",
+        role: "editor",
+        revoked: ["tok_1"],
+      }),
+      byMira(2, "settings.changed", {
+        setting: "events.retention",
+        before: 7,
+        after: 30,
+      }),
+      byMira(1, "member.invited", {
+        invite: "inv_a",
+        email: "jonas@acme.io",
+        role: "viewer",
+        expiresAt: "2026-12-20T15:30:00.000Z",
+      }),
+    ];
+    await open();
+    await screen.findByText(/removed/);
+    const items = screen
+      .getAllByRole("listitem")
+      .filter((i) => i.textContent.includes("Mira K."));
+    // The hidden ", " after a sentence is for screen readers' list reading.
+    expect(
+      items.map((i) => i.querySelector("p")?.textContent.replace(/, $/, "")),
+    ).toEqual([
+      "Mira K. removed jonas@acme.io, an editor",
+      "Mira K. changed event retention from 7 to 30 days",
+      "Mira K. invited jonas@acme.io as a viewer",
+    ]);
+    const [first] = items;
+    if (!first) throw new Error("no entry");
+    const avatar = within(first).getByText("MK");
+    expect(avatar.getAttribute("aria-hidden")).toBe("true");
+    expect(avatar.className).toContain("rounded-circle");
+    expect(avatar.className).toContain("bg-border-control");
+    // A removed member is routine: the tag is not danger.
+    const tag = within(first).getByRole("button", {
+      name: "Show only member changes",
+    });
+    expect(tag.className).not.toContain("text-status-danger");
+    await userEvent.click(
+      within(first).getByRole("button", { name: "Details" }),
+    );
+    const box = first.querySelector("[id]:not(p)");
+    expect(box?.textContent).toContain("byMira K. · mira@acme.io");
+    expect(box?.textContent).toContain("revokedtok_1");
+    expect(await violations()).toEqual([]);
+  });
+
+  it("says A member for one the hub doesn't know", async () => {
+    hub.entries = [
+      entry(
+        1,
+        "rule.applied",
+        { added: [], changed: ["a"], removed: [] },
+        {
+          actor: "member",
+          member: null,
+          token: "tok_5a1f0c3d9e7b2a48",
+        },
+      ),
+    ];
+    await open();
+    expect(
+      await screen.findByText("A member", { selector: "bdi" }),
+    ).toBeTruthy();
+  });
+
+  it("People finds members' entries", async () => {
+    hub.entries = [
+      byMira(2, "member.invited", { email: "jonas@acme.io", role: "viewer" }),
+      entry(
+        1,
+        "rule.applied",
+        { added: [], changed: ["a"], removed: [] },
+        {
+          actor: "app",
+          app: "shop",
+          apps: ["shop"],
+        },
+      ),
+    ];
+    await open("/audit?actor=operator%2Cmember");
+    await screen.findByText(/invited/);
+    expect(screen.queryByText(/rule change/)).toBeNull();
+  });
+});
+
 describe("this week (spec §5)", () => {
   it("shows the total and each part", async () => {
     board();
@@ -692,7 +835,7 @@ describe("this week (spec §5)", () => {
     hub.stats = {
       ...hub.stats,
       total: 45,
-      byActor: { operator: 23, app: 11, hub: 7, link: 4 },
+      byActor: { operator: 23, member: 0, app: 11, hub: 7, link: 4 },
     };
     await open();
     const card = (await screen.findByRole("heading", { name: "This week" }))
@@ -703,6 +846,40 @@ describe("this week (spec §5)", () => {
     const bar = card.querySelector("[aria-hidden='true'].flex");
     expect(bar?.children).toHaveLength(4);
     expect(bar?.children[3]?.className).toContain("bg-border-control");
+  });
+
+  it("counts the members in People", async () => {
+    board();
+    hub.stats = {
+      ...hub.stats,
+      total: 46,
+      byActor: { operator: 23, member: 5, app: 11, hub: 7, link: 0 },
+    };
+    await open();
+    const card = (await screen.findByRole("heading", { name: "This week" }))
+      .parentElement;
+    if (!card) throw new Error("no card");
+    expect(await within(card).findByText("46")).toBeTruthy();
+    expect(card.textContent).toContain("People28");
+    expect(card.textContent).toContain("Apps11");
+    expect(card.textContent).toContain("Hub7");
+  });
+
+  it("shows People from members alone", async () => {
+    board();
+    hub.stats = {
+      ...hub.stats,
+      total: 3,
+      byActor: { operator: 0, member: 3, app: 0, hub: 0, link: 0 },
+    };
+    await open();
+    const card = (await screen.findByRole("heading", { name: "This week" }))
+      .parentElement;
+    if (!card) throw new Error("no card");
+    await waitFor(() => {
+      expect(card.textContent).toContain("People3");
+    });
+    expect(card.textContent).toContain("Apps0");
   });
 
   it("says when it couldn't load", async () => {

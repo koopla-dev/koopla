@@ -36,6 +36,10 @@ const (
 	// TokenCI is a CI token: it checks one app's contract and does nothing
 	// else (ADR-0021 §3).
 	TokenCI TokenKind = "ci"
+	// TokenMember is a member's token: a person's own credential, which
+	// signs the dashboard in and works as a bearer token within their role
+	// (ADR-0038 §2).
+	TokenMember TokenKind = "member"
 	// TokenLink is a link's token: a local hub acts with it for the apps
 	// its link's name owns (ADR-0035 §4).
 	TokenLink TokenKind = "link"
@@ -68,6 +72,13 @@ type Token struct {
 	LastUsedAt time.Time
 	// RevokedAt is zero while the token has not been revoked.
 	RevokedAt time.Time
+	// Member is the member a member token belongs to; empty for every
+	// other kind.
+	Member MemberID
+	// Parent is the token that signed a session in: the operator token or a
+	// member token. Empty for every other kind. Authenticate follows it on
+	// every request, so revoking the parent ends the session.
+	Parent TokenID
 }
 
 // Active reports whether the token still authenticates at now.
@@ -97,6 +108,10 @@ func (t Token) Principal() Principal {
 		return Principal{Kind: PrincipalApp, App: t.App, Scopes: t.Scopes, Token: t.ID}
 	case TokenCI:
 		return Principal{Kind: PrincipalCI, App: t.App, Scopes: t.Scopes, Token: t.ID}
+	case TokenMember:
+		// A member's role is the member's, which Authenticate reads: the
+		// token alone allows nothing.
+		return Principal{}
 	case TokenLink:
 		return Principal{Kind: PrincipalLink, Link: t.Link, Scopes: LinkScopes(), Token: t.ID}
 	default:
@@ -134,6 +149,8 @@ func secretPrefix(kind TokenKind) string {
 		return "kpl_live_"
 	case TokenCI:
 		return "kpl_ci_"
+	case TokenMember:
+		return "kpl_mem_"
 	case TokenLink:
 		return "kpl_hub_"
 	default:

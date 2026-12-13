@@ -84,7 +84,7 @@ func NewAudit(store Store, feed *Feed, now func() time.Time, random io.Reader) *
 // reads at most domain.AuditCandidates entries, so a page can be short and
 // still have a Next.
 func (a *Audit) List(ctx context.Context, who domain.Principal, q domain.AuditQuery) (domain.AuditPage, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.AuditPage{}, err
 	}
 	var out domain.AuditPage
@@ -130,7 +130,7 @@ func olderThan(seq int64) int64 {
 
 // Stats counts the entries made since a time, by actor.
 func (a *Audit) Stats(ctx context.Context, who domain.Principal, since time.Time) (domain.AuditStats, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.AuditStats{}, err
 	}
 	out := domain.AuditStats{Since: since}
@@ -145,7 +145,7 @@ func (a *Audit) Stats(ctx context.Context, who domain.Principal, since time.Time
 // Verify checks the whole chain, oldest first, in one View. Its memory
 // doesn't grow with the log (ADR-0019 §5).
 func (a *Audit) Verify(ctx context.Context, who domain.Principal) (domain.AuditVerification, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.AuditVerification{}, err
 	}
 	var v domain.ChainVerifier
@@ -178,7 +178,7 @@ func (a *Audit) Verify(ctx context.Context, who domain.Principal) (domain.AuditV
 // open while the client downloads (ADR-0019 §7). It stops at each's first
 // error and returns it.
 func (a *Audit) Export(ctx context.Context, who domain.Principal, filter domain.AuditFilter, each func(domain.AuditEntry) error) error {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return err
 	}
 	var head domain.AuditHead
@@ -229,7 +229,7 @@ type WebhookStatus struct {
 
 // Webhook returns the webhook's settings and progress.
 func (a *Audit) Webhook(ctx context.Context, who domain.Principal) (WebhookStatus, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleOwner); err != nil {
 		return WebhookStatus{}, err
 	}
 	var out WebhookStatus
@@ -250,7 +250,7 @@ func (a *Audit) Webhook(ctx context.Context, who domain.Principal) (WebhookStatu
 // its URL while enabled, starts it at that entry (ADR-0019 §8). A request
 // that changes nothing writes nothing.
 func (a *Audit) SetWebhook(ctx context.Context, who domain.Principal, req domain.AuditWebhookRequest) (WebhookStatus, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleOwner); err != nil {
 		return WebhookStatus{}, err
 	}
 	now := a.now()

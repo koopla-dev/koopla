@@ -24,6 +24,7 @@ export type Live = Pick<
   | "subscribeActivity"
   | "retryNow"
   | "signedIn"
+  | "endSession"
   | "recheck"
 >;
 
@@ -89,6 +90,11 @@ export function useRetryNow(): () => void {
 /** Tells the connection that sign-in created a session. */
 export function useSignedIn(): () => void {
   return useLive().signedIn;
+}
+
+/** Tells the connection that the person signed out on purpose. */
+export function useEndSession(): () => void {
+  return useLive().endSession;
 }
 
 /** While signed out, tries the stream once, silently. */

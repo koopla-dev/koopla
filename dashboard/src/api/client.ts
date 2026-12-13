@@ -43,6 +43,27 @@ export async function postEmpty<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+/**
+ * POSTs a JSON body with a secret as the bearer token, for the one route
+ * whose credential is in the request: accepting an invite (ADR-0038 §3).
+ */
+export async function postWithBearer<T>(
+  path: string,
+  secret: string,
+  body: unknown,
+): Promise<T> {
+  const response = await send(path, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${secret}`,
+    },
+    body: JSON.stringify(body),
+  });
+  return (await response.json()) as T;
+}
+
 /** PUTs a JSON body and returns the JSON answer. */
 export async function putJSON<T>(path: string, body: unknown): Promise<T> {
   const response = await send(path, {
@@ -82,6 +103,14 @@ export async function createSession(operatorToken: string): Promise<void> {
       Authorization: `Bearer ${operatorToken}`,
     },
   });
+}
+
+/**
+ * Signs out: ends the session and clears its cookie (ADR-0007 §3). The hub
+ * answers 204.
+ */
+export async function deleteSession(): Promise<void> {
+  await deleteResource("/api/v1/session");
 }
 
 /** fetch for the API: a network failure or a non-2xx answer throws. */

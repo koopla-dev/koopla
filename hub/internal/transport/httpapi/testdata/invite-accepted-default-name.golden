@@ -1,0 +1,15 @@
+201 Created
+Content-Type: application/json
+Set-Cookie: koopla_session=kpl_sess_f858fde6c68ba9e32020abbe920f5a4dfbcd0454666895f0d9f4527542379dbc; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict
+
+{
+  "secret": "kpl_mem_fd8d4bebf98a7da0408538907bbd7392339b3105d2c844b21de0937891f0eeed",
+  "member": {
+    "id": "mem_cb90d204ac3a83bd",
+    "email": "mira@acme.io",
+    "name": "mira",
+    "role": "viewer",
+    "joinedAt": "2026-12-06T15:20:15.091Z",
+    "removedAt": null
+  }
+}

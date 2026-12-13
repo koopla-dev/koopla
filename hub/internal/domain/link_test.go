@@ -200,8 +200,8 @@ func TestLinkPrincipal(t *testing.T) {
 		}
 	}
 	var forbidden *domain.ForbiddenError
-	if err := ada.RequireOperator(); !errors.As(err, &forbidden) {
-		t.Errorf("RequireOperator = %v", err)
+	if err := ada.RequireRole(domain.RoleViewer); !errors.As(err, &forbidden) {
+		t.Errorf("RequireRole(viewer) = %v: a link never has a role", err)
 	}
 	if err := ada.RequireCredential(); !errors.As(err, &forbidden) {
 		t.Errorf("RequireCredential = %v", err)

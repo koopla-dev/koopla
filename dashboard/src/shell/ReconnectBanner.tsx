@@ -141,8 +141,8 @@ export function ReconnectBanner() {
       {state === "signedOut" && (
         <Banner tone="neutral">
           <Text title={`Signed out of ${hub}.`}>
-            Your session ended or the operator token was reset. Sign in to pick
-            up where you left off.
+            Your session ended, or your sign-in was reset or removed. Sign in to
+            pick up where you left off.
           </Text>
         </Banner>
       )}

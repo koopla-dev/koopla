@@ -422,7 +422,7 @@ func TestRegistryAuthorises(t *testing.T) {
 		t.Errorf("Heartbeat for another app: error = %v, want ForbiddenError{App: invoicer}", err)
 	}
 
-	// Only the operator reads the registry.
+	// Only a person reads the registry.
 	reads := map[string]func(domain.Principal) error{
 		"Apps":      func(w domain.Principal) error { _, err := reg.Apps(ctx, w); return err },
 		"App":       func(w domain.Principal) error { _, err := reg.App(ctx, w, "invoicer"); return err },
@@ -431,8 +431,8 @@ func TestRegistryAuthorises(t *testing.T) {
 	}
 	for name, read := range reads {
 		for _, who := range []domain.Principal{invoicer, {}} {
-			if err := read(who); !errors.As(err, &forbidden) || *forbidden != (domain.ForbiddenError{}) {
-				t.Errorf("%s by %+v: error = %v, want ForbiddenError{} (operator only)", name, who, err)
+			if err := read(who); !errors.As(err, &forbidden) || *forbidden != (domain.ForbiddenError{Role: domain.RoleViewer}) {
+				t.Errorf("%s by %+v: error = %v, want ForbiddenError{Role: viewer}", name, who, err)
 			}
 		}
 		if err := read(operator); err != nil {

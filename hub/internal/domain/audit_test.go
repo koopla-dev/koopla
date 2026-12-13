@@ -371,7 +371,7 @@ func TestParseAuditQuery(t *testing.T) {
 		t.Errorf("default limit = %d", got.Limit)
 	}
 	for _, bad := range []string{
-		`{"actor":"member"}`, `{"kind":"Rule"}`, `{"app":"Shop"}`, `{"q":""}`, `{"before":0}`, `{"before":"x"}`,
+		`{"actor":"robot"}`, `{"kind":"Rule"}`, `{"app":"Shop"}`, `{"q":""}`, `{"before":0}`, `{"before":"x"}`,
 		`{"limit":201}`, `{"actor":["app","hub"]}`, `{"other":"x"}`,
 	} {
 		_, err := domain.ParseAuditQuery([]byte(bad))

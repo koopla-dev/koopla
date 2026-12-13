@@ -7,6 +7,8 @@ interface PageHeaderProps {
   actions?: ReactNode;
   /** The h1's id, for a form the heading names. */
   titleId?: string;
+  /** A line under the subtitle: the viewer's note (settings spec §6.3). */
+  note?: ReactNode;
 }
 
 /**
@@ -18,6 +20,7 @@ export function PageHeader({
   subtitle,
   actions,
   titleId,
+  note,
 }: PageHeaderProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-16">
@@ -30,6 +33,7 @@ export function PageHeader({
           {title}
         </h1>
         <p className="m-0 mt-4 text-13 text-text-subtle">{subtitle}</p>
+        {note}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-10">{actions}</div>

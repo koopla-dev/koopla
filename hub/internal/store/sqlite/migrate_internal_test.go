@@ -928,3 +928,158 @@ func TestMigrateToLinks(t *testing.T) {
 		t.Fatalf("a link after 0020: %v", err)
 	}
 }
+
+// TestMigrateMembers: 0021 rebuilds tokens, audit_log and replays. Every
+// token but the sessions is kept, the audit chain still verifies, and the
+// rows that name a rebuilt table (pairing codes, server credentials and
+// deliveries) still do.
+func TestMigrateMembers(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:20]); err != nil {
+		t.Fatal(err)
+	}
+
+	// An audit chain of two entries, sealed as the hub does.
+	operator := domain.Token{ID: "tok_1", Kind: domain.TokenOperator, Prefix: "kpl_op_0000", CreatedAt: fromMillis(5)}
+	first, err := domain.NewOperatorCreatedAuditEntry("aud_01M95Z1ZZK6PZ34B899YEHAJMA", operator, domain.OperatorTokenFirstStart, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err = domain.SealAuditEntry(domain.EmptyAuditHead, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := domain.NewOperatorCreatedAuditEntry("aud_01M95Z1ZZK6PZ34B899YEHAJMB", operator, domain.OperatorTokenReset, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err = domain.SealAuditEntry(domain.AuditHead{Seq: first.Seq, Hash: first.Hash}, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests (app, version, digest, document, published_at) VALUES ('shop', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps (app, current_version, last_seen_at) VALUES ('shop', '1.0.0', 0)`,
+		`INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at, expires_at) VALUES
+		   ('tok_1', 'sha256:01', 'operator', NULL, '', 'kpl_op_0000', 5, NULL),
+		   ('tok_2', 'sha256:02', 'session', NULL, '', 'kpl_sess_0000', 6, 99),
+		   ('tok_3', 'sha256:03', 'app', 'shop', 'actions:serve', 'kpl_live_0000', 7, NULL)`,
+		`INSERT INTO pairing_codes (id, hash, scopes, created_at, expires_at, used_at, token) VALUES ('pc_1', 'sha256:c1', 'actions:serve', 0, 1, 0, 'tok_3')`,
+		`INSERT INTO server_credentials (token, kind, origin, key_id, sealed, set_at) VALUES ('tok_3', 'bearer', 'https://mailer.example', '0123456789abcdef', x'00', 5)`,
+		`INSERT INTO rule_sets VALUES (1, 0, 'tok_1', '')`,
+		`INSERT INTO rules (revision, id, source, digest, document) VALUES (1, 'a', 'rules/a.yaml', 'sha256:0a', '{"rule":"a","call":"shop.x"}')`,
+		`INSERT INTO events (id, app, event, version, received_at, payload, rule_set) VALUES ('evt_1', 'shop', 'e', '1.0.0', 1000, '{}', 1)`,
+		`INSERT INTO replays (id, at, actor, token, against, selection, count) VALUES ('rpl_1', 8, 'operator', 'tok_1', 'original', '{}', 1)`,
+		`INSERT INTO deliveries (event, rule, rule_set, call, app, params, state, attempts, due_at, replay, base)
+		 VALUES ('evt_1', 'a', 1, 'call_1', 'shop', '{}', 'pending', 1, 1000, 'rpl_1', 1)`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	for _, e := range []domain.AuditEntry{first, second} {
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO audit_log (seq, id, at, actor, token, app, apps, action, detail, prev, hash) VALUES (?, ?, ?, ?, ?, NULL, '', ?, ?, ?, ?)`,
+			e.Seq, string(e.ID), e.At.UnixMilli(), string(e.Actor), nullString(string(e.Token)), string(e.Action), string(e.Detail), e.Prev, e.Hash); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	err = store.Update(ctx, func(tx core.Tx) error {
+		tokens, err := tx.Tokens(ctx)
+		if err != nil {
+			return err
+		}
+		var ids []string
+		for _, tok := range tokens {
+			ids = append(ids, string(tok.ID))
+		}
+		slices.Sort(ids)
+		if want := []string{"tok_1", "tok_3"}; !slices.Equal(ids, want) {
+			t.Errorf("tokens after the upgrade = %v, want %v: the session goes, the rest stays", ids, want)
+		}
+
+		entries, err := tx.AuditEntriesAfter(ctx, 0, 10)
+		if err != nil {
+			return err
+		}
+		var verifier domain.ChainVerifier
+		for _, e := range entries {
+			verifier.Add(e)
+		}
+		if result := verifier.Result(); !result.Intact || result.Entries != 2 {
+			t.Errorf("the audit chain after the upgrade = %+v, want 2 entries that verify", result)
+		}
+
+		// The new kinds are accepted.
+		now := fromMillis(100)
+		if err := tx.PutMember(ctx, domain.Member{ID: "mem_1", Email: "mira@acme.io", Name: "Mira", Role: domain.RoleEditor, JoinedAt: now}); err != nil {
+			return err
+		}
+		if err := tx.PutToken(ctx, domain.Token{
+			ID: "tok_0000000000000004", Kind: domain.TokenMember, Hash: "sha256:04", Prefix: "kpl_mem_0000", CreatedAt: now, Member: "mem_1",
+		}); err != nil {
+			return err
+		}
+		if err := tx.PutToken(ctx, domain.Token{
+			ID: "tok_5", Kind: domain.TokenSession, Hash: "sha256:05", Prefix: "kpl_sess_0000", CreatedAt: now, ExpiresAt: now.Add(time.Hour), Parent: "tok_0000000000000004",
+		}); err != nil {
+			return err
+		}
+		member, err := domain.NewMemberJoinedAuditEntry("aud_01M95Z1ZZK6PZ34B899YEHAJMC", now, domain.Token{ID: "tok_0000000000000004"}, domain.Member{ID: "mem_1", Email: "mira@acme.io", Name: "Mira", Role: domain.RoleEditor}, "inv_1")
+		if err != nil {
+			return err
+		}
+		member, err = domain.SealAuditEntry(domain.AuditHead{Seq: second.Seq, Hash: second.Hash}, member)
+		if err != nil {
+			return err
+		}
+		return tx.AddAuditEntry(ctx, member)
+	})
+	if err != nil {
+		t.Fatalf("members after the upgrade: %v", err)
+	}
+
+	var replayActors, violations int
+	if err := store.reader.QueryRowContext(ctx, `SELECT count(*) FROM deliveries WHERE replay = 'rpl_1'`).Scan(&replayActors); err != nil {
+		t.Fatal(err)
+	}
+	if replayActors != 1 {
+		t.Errorf("deliveries naming the rebuilt replays table = %d, want 1", replayActors)
+	}
+	rows, err := store.reader.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		violations++
+	}
+	if violations != 0 {
+		t.Errorf("foreign_key_check reports %d violations after the upgrade", violations)
+	}
+}

@@ -1,0 +1,10 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/member-not-found",
+  "title": "Member not found",
+  "status": 404,
+  "detail": "The hub has no member \"mem_0000000000000000\".",
+  "code": "member_not_found"
+}

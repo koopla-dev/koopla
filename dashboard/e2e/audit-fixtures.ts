@@ -97,6 +97,7 @@ function chain(drafts: readonly Draft[]): AuditEntry[] {
       action: d.action,
       kind: d.action.split(".")[0] ?? d.action,
       detail: d.detail,
+      member: null,
       prev,
       hash: "",
     };
@@ -141,7 +142,7 @@ function today(now: number, minutesAgo: number): number {
 const STATS: AuditStats = {
   since: "2026-12-07T00:00:00.000Z",
   total: 41,
-  byActor: { operator: 23, app: 11, hub: 7, link: 0 },
+  byActor: { operator: 23, member: 0, app: 11, hub: 7, link: 0 },
 };
 
 export const WEBHOOK_OFF: AuditWebhook = {
@@ -627,7 +628,7 @@ export function emptyAudit(): AuditFixture {
     stats: {
       ...STATS,
       total: 0,
-      byActor: { operator: 0, app: 0, hub: 0, link: 0 },
+      byActor: { operator: 0, member: 0, app: 0, hub: 0, link: 0 },
     },
     webhook: WEBHOOK_OFF,
   };

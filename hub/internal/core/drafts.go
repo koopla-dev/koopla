@@ -34,7 +34,7 @@ type Draft struct {
 
 // List returns every draft, by rule id. Only the operator reads them.
 func (d *Drafts) List(ctx context.Context, who domain.Principal) ([]Draft, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return nil, err
 	}
 	var out []Draft
@@ -68,7 +68,7 @@ func (d *Drafts) List(ctx context.Context, who domain.Principal) ([]Draft, error
 // domain.ErrTooManyDrafts for a new draft past domain.MaxRuleDrafts. A rule
 // that fails its check against the apps is saved: the preview shows why.
 func (d *Drafts) Save(ctx context.Context, who domain.Principal, id domain.RuleID, body []byte) (Draft, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return Draft{}, err
 	}
 	draft, err := domain.ParseRuleDraft(id, body, d.now(), who.Token)
@@ -108,7 +108,7 @@ func (d *Drafts) Save(ctx context.Context, who domain.Principal, id domain.RuleI
 // *domain.DraftNotFoundError when there is none. Only the operator
 // discards.
 func (d *Drafts) Discard(ctx context.Context, who domain.Principal, id domain.RuleID) error {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return err
 	}
 	err := d.store.Update(ctx, func(tx Tx) error {

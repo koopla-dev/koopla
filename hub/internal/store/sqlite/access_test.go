@@ -31,7 +31,7 @@ func TestTokenRoundTrip(t *testing.T) {
 	}
 	session := domain.Token{
 		ID: "tok_0000000000000003", Kind: domain.TokenSession, Hash: "sha256:03",
-		Prefix: "kpl_sess_aa00", CreatedAt: t0, ExpiresAt: t0.Add(domain.SessionLifetime),
+		Prefix: "kpl_sess_aa00", CreatedAt: t0, ExpiresAt: t0.Add(domain.SessionLifetime), Parent: operator.ID,
 	}
 	ci := domain.Token{
 		ID: "tok_0000000000000004", Kind: domain.TokenCI, Hash: "sha256:04",
@@ -183,10 +183,10 @@ func TestDeleteExpired(t *testing.T) {
 	old := domain.PairingCode{ID: "pc_old", Hash: "sha256:old", CreatedAt: t0, ExpiresAt: t0.Add(time.Minute)}
 	fresh := domain.PairingCode{ID: "pc_fresh", Hash: "sha256:fresh", CreatedAt: t0, ExpiresAt: t0.Add(time.Hour)}
 	putCodes(t, store, old, fresh)
-	expired := domain.Token{ID: "tok_old", Kind: domain.TokenSession, Hash: "sha256:s1", CreatedAt: t0, ExpiresAt: t0.Add(time.Minute)}
-	live := domain.Token{ID: "tok_new", Kind: domain.TokenSession, Hash: "sha256:s2", CreatedAt: t0, ExpiresAt: t0.Add(time.Hour)}
+	expired := domain.Token{ID: "tok_old", Kind: domain.TokenSession, Hash: "sha256:s1", CreatedAt: t0, ExpiresAt: t0.Add(time.Minute), Parent: "tok_op"}
+	live := domain.Token{ID: "tok_new", Kind: domain.TokenSession, Hash: "sha256:s2", CreatedAt: t0, ExpiresAt: t0.Add(time.Hour), Parent: "tok_op"}
 	operator := domain.Token{ID: "tok_op", Kind: domain.TokenOperator, Hash: "sha256:op", CreatedAt: t0}
-	putTokens(t, store, expired, live, operator)
+	putTokens(t, store, operator, expired, live)
 
 	cutoff := t0.Add(30 * time.Minute)
 	err := store.Update(ctx, func(tx core.Tx) error {

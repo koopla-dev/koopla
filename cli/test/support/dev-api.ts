@@ -39,6 +39,7 @@ export const DEV_HUB_INFO: Hub = {
   name: "koopla dev",
   version: "0.2.0",
   health: { status: "ok", checks: [] },
+  you: { kind: "operator", role: "owner", member: null },
 };
 
 export interface DevApiOptions {

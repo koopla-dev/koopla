@@ -14,5 +14,10 @@ Content-Type: application/json
         "since": "2026-12-06T15:20:15.091Z"
       }
     ]
+  },
+  "you": {
+    "kind": "operator",
+    "role": "owner",
+    "member": null
   }
 }

@@ -25,6 +25,7 @@ export const LINES_SHOWN = 10;
 
 const AVATAR = {
   operator: "rounded-circle bg-border-control text-text-primary",
+  member: "rounded-circle bg-border-control text-text-primary",
   app: "rounded-7 bg-accent-default/22 text-accent-fg",
   hub: "rounded-7 bg-bg-control text-text-muted",
   link: "rounded-7 border border-border-control text-text-secondary",

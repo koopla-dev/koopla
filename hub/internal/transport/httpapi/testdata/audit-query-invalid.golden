@@ -11,7 +11,7 @@ Content-Type: application/problem+json
     {
       "code": "schema",
       "at": "/actor",
-      "message": "'member' does not match pattern '^(operator|app|hub|link)(,(operator|app|hub|link))*$'"
+      "message": "'robot' does not match pattern '^(operator|member|app|hub|link)(,(operator|member|app|hub|link))*$'"
     },
     {
       "code": "schema",

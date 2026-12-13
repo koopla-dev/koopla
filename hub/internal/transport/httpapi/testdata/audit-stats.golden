@@ -6,6 +6,7 @@ Content-Type: application/json
   "total": 10,
   "byActor": {
     "operator": 7,
+    "member": 0,
     "app": 2,
     "hub": 1,
     "link": 0

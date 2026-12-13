@@ -105,7 +105,11 @@ const okConsent = `{"id": "cs_4f1c09a2e7b3d815", "app": "mailer", "token": null,
 const okCIToken = `{"id": "tok_5d1c0b7e9a2f4c12", "kind": "ci", "app": "budget", "prefix": "kpl_ci_55f1",
 	"scopes": ["contracts:check"], "createdAt": "2026-12-07T10:21:40.502Z", "lastUsedAt": null, "serverCredential": null}`
 
-const okHub = `{"name": "hub.local", "version": "0.1.0", "health": {"status": "ok", "checks": [{"name": "store", "status": "ok"}]}}`
+const okMember = `{"id": "mem_0123456789abcdef", "email": "mira@acme.io", "name": "Mira K.", "role": "editor",
+	"joinedAt": "2026-12-13T09:00:00.000Z", "removedAt": null}`
+
+const okHub = `{"name": "hub.local", "version": "0.1.0", "health": {"status": "ok", "checks": [{"name": "store", "status": "ok"}]},
+	"you": {"kind": "operator", "role": "owner", "member": null}}`
 
 const okLocalHub = `{"pid": 4242, "url": "http://127.0.0.1:7400", "version": "0.2.0", "startedAt": "2026-12-12T09:14:03.120Z"}`
 
@@ -115,7 +119,30 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 	for _, tt := range []struct{ def, doc string }{
 		{def: "Hub", doc: okHub},
 		{def: "Hub", doc: `{"name": "h", "version": "dev", "health": {"status": "degraded", "checks": [
-			{"name": "store", "status": "failing", "detail": "The database can't be read.", "since": "2026-12-06T14:27:46.120Z"}]}}`},
+			{"name": "store", "status": "failing", "detail": "The database can't be read.", "since": "2026-12-06T14:27:46.120Z"}]},
+			"you": {"kind": "member", "role": "viewer", "member": ` + okMember + `}}`},
+		{def: "Member", doc: okMember},
+		{def: "MemberList", doc: `{"members": [` + okMember + `], "invites": [{"id": "inv_0123456789abcdef", "email": "sam@acme.io", "role": "editor",
+			"createdAt": "2026-12-13T09:00:00.000Z", "expiresAt": "2026-12-20T09:00:00.000Z", "member": null}]}`},
+		{def: "InviteRequest", doc: `{"email": "mira@acme.io"}`},
+		{def: "InviteRequest", doc: `{"email": "mira@acme.io", "role": "editor"}`},
+		{def: "InviteCreated", doc: `{"invite": {"id": "inv_0123456789abcdef", "email": "mira@acme.io", "role": "viewer",
+			"createdAt": "2026-12-13T09:00:00.000Z", "expiresAt": "2026-12-20T09:00:00.000Z", "member": null},
+			"link": "https://hub.example.com/invite#kpl_inv_` + zeros64 + `", "emailed": false, "emailError": "not_configured"}`},
+		{def: "InviteAcceptRequest", doc: `{}`},
+		{def: "InviteAcceptRequest", doc: `{"name": "Mira K."}`},
+		{def: "InviteAccepted", doc: `{"secret": "kpl_mem_` + zeros64 + `", "member": ` + okMember + `}`},
+		{def: "RoleRequest", doc: `{"role": "owner"}`},
+		{def: "Settings", doc: `{"name": "acme-hub", "eventRetentionDays": 30, "publicUrl": "https://hub.example.com", "singleUser": false,
+			"email": {"configured": true, "from": "koopla@acme.io"}}`},
+		{def: "SettingsRequest", doc: `{"eventRetentionDays": 90}`},
+		{def: "Notifications", doc: `{"channels": [
+			{"channel": "email", "enabled": true, "kinds": ["contract_broke"], "configured": true, "origin": null, "state": "live", "lastError": null},
+			{"channel": "slack", "enabled": true, "kinds": ["contract_broke", "rule_failing"], "configured": true, "origin": "https://hooks.slack.com", "state": "failing", "lastError": "slack answered 404"},
+			{"channel": "webhook", "enabled": false, "kinds": [], "configured": false, "origin": null, "state": "off", "lastError": null}]}`},
+		{def: "NotificationChannelRequest", doc: `{"enabled": true, "kinds": ["rule_failing"], "url": "https://hooks.example.com/T0/B0/xyz"}`},
+		{def: "NotificationMessage", doc: `{"type": "notification.contract_broke", "timestamp": "2026-12-13T09:00:00.000Z",
+			"data": {"app": "invoicer", "version": "2.0.0", "previous": "1.2.0", "paused": ["invoice-on-order"], "findings": 1}}`},
 		{def: "StreamMessage", doc: `{"type": "hub", "hub": ` + okHub + `}`},
 		{def: "LocalHub", doc: okLocalHub},
 		{def: "LocalHub", doc: `{"pid": 1, "url": "http://[::1]:7400", "version": "dev", "startedAt": "2026-12-12T09:14:03.120Z"}`},
@@ -200,6 +227,8 @@ func TestHubAPIAcceptsEachBody(t *testing.T) {
 			"detail": "The MCP server refused the bearer token (HTTP status 401).", "code": "mcp_unreachable", "reason": "authorization_refused"}`},
 		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/forbidden", "title": "Forbidden", "status": 403,
 			"detail": "No.", "code": "forbidden", "scope": "actions:serve"}`},
+		{def: "Problem", doc: `{"type": "https://koopla.dev/docs/errors/forbidden", "title": "Forbidden", "status": 403,
+			"detail": "No.", "code": "forbidden", "role": "editor"}`},
 	} {
 		if err := validate.HubAPI(tt.def, []byte(tt.doc)); err != nil {
 			t.Errorf("HubAPI(%s, %s): %v", tt.def, tt.doc, err)
@@ -215,15 +244,39 @@ func TestHubAPIRejectsBodiesThatBreakTheSchema(t *testing.T) {
 		want           []validate.Problem
 	}{
 		{
+			name: "an invite for a role that doesn't exist",
+			def:  "InviteRequest",
+			doc:  `{"email": "mira@acme.io", "role": "admin"}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "/role", Message: `value must be one of 'viewer', 'editor', 'owner'`}},
+		},
+		{
+			name: "retention of 14 days",
+			def:  "SettingsRequest",
+			doc:  `{"eventRetentionDays": 14}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "/eventRetentionDays", Message: `value must be one of 7, 30, 90`}},
+		},
+		{
+			name: "settings that change nothing",
+			def:  "SettingsRequest",
+			doc:  `{}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "", Message: `minProperties: got 0, want 1`}},
+		},
+		{
+			name: "a notification kind that doesn't exist",
+			def:  "NotificationChannelRequest",
+			doc:  `{"enabled": true, "kinds": ["app_offline"]}`,
+			want: []validate.Problem{{Code: validate.CodeSchema, At: "/kinds/0", Message: `value must be one of 'contract_broke', 'rule_failing'`}},
+		},
+		{
 			name: "unknown member",
 			def:  "Hub",
-			doc:  `{"name": "h", "version": "dev", "uptime": 3, "health": {"status": "ok", "checks": []}}`,
+			doc:  `{"name": "h", "version": "dev", "uptime": 3, "health": {"status": "ok", "checks": []}, "you": {"kind": "operator", "role": "owner", "member": null}}`,
 			want: []validate.Problem{{Code: validate.CodeSchema, At: "/uptime", Message: `"uptime" is not allowed`}},
 		},
 		{
 			name: "failing check without its detail",
 			def:  "Hub",
-			doc:  `{"name": "h", "version": "dev", "health": {"status": "degraded", "checks": [{"name": "store", "status": "failing"}]}}`,
+			doc:  `{"name": "h", "version": "dev", "health": {"status": "degraded", "checks": [{"name": "store", "status": "failing"}]}, "you": {"kind": "operator", "role": "owner", "member": null}}`,
 			want: []validate.Problem{{Code: validate.CodeSchema, At: "/health/checks/0", Message: "missing properties 'detail', 'since'"}},
 		},
 		{

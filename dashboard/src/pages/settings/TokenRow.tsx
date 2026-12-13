@@ -15,7 +15,8 @@ interface TokenRowProps {
   now: number;
   expanded: boolean;
   onToggleScopes: () => void;
-  onRevoke: () => void;
+  /** Undefined for a viewer: there is no Revoke (settings spec §6.2). */
+  onRevoke: (() => void) | undefined;
   buttonRef: Ref<HTMLButtonElement>;
 }
 
@@ -98,7 +99,7 @@ export function TokenRowView({
         )}
       </td>
       <td className="justify-self-end">
-        {!revoked && (
+        {!revoked && onRevoke !== undefined && (
           <button
             ref={buttonRef}
             type="button"

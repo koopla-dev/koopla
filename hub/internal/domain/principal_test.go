@@ -66,14 +66,7 @@ func TestPrincipalAllowsAndActsFor(t *testing.T) {
 func TestPrincipalRequire(t *testing.T) {
 	t.Parallel()
 
-	operator := domain.Principal{Kind: domain.PrincipalOperator}
 	shop := domain.Principal{Kind: domain.PrincipalApp, App: "shop", Scopes: []domain.Scope{domain.ScopeContractsPublish}}
-
-	if err := operator.RequireOperator(); err != nil {
-		t.Errorf("operator.RequireOperator: %v", err)
-	}
-	wantForbidden(t, "shop.RequireOperator", shop.RequireOperator(), domain.ForbiddenError{})
-	wantForbidden(t, "zero.RequireOperator", domain.Principal{}.RequireOperator(), domain.ForbiddenError{})
 
 	if err := shop.Require(domain.ScopeContractsPublish); err != nil {
 		t.Errorf("shop.Require(contracts:publish): %v", err)
@@ -204,5 +197,92 @@ func TestPrincipalCheck(t *testing.T) {
 		case tt.forApp != "" && (!errors.As(err, &forbidden) || forbidden.App != tt.forApp):
 			t.Errorf("%s: AuthorizeCheck(shop) = %v, want a *ForbiddenError naming shop", tt.name, err)
 		}
+	}
+}
+
+func member(role domain.Role) domain.Principal {
+	return domain.Principal{Kind: domain.PrincipalMember, Member: "mem_0000000000000001", Role: role, Token: "tok_0000000000000004"}
+}
+
+func TestPrincipalRequireRole(t *testing.T) {
+	t.Parallel()
+
+	// Each principal passes the minimums up to the role it holds, and fails
+	// the ones above it, naming the minimum.
+	for _, tt := range []struct {
+		name string
+		who  domain.Principal
+		max  int // how many of viewer, editor, owner it passes
+	}{
+		{"the operator", domain.Principal{Kind: domain.PrincipalOperator}, 3},
+		{"an owner", member(domain.RoleOwner), 3},
+		{"an editor", member(domain.RoleEditor), 2},
+		{"a viewer", member(domain.RoleViewer), 1},
+		{"a member with no role", member(""), 0},
+		{"an app", domain.Principal{Kind: domain.PrincipalApp, App: "shop", Scopes: domain.DefaultScopes()}, 0},
+		{"a CI token", domain.Principal{Kind: domain.PrincipalCI, App: "shop", Scopes: domain.CIScopes()}, 0},
+		{"the zero Principal", domain.Principal{}, 0},
+	} {
+		for i, min := range domain.Roles() {
+			err := tt.who.RequireRole(min)
+			if i < tt.max {
+				if err != nil {
+					t.Errorf("%s.RequireRole(%s): %v", tt.name, min, err)
+				}
+				continue
+			}
+			wantForbidden(t, tt.name+".RequireRole("+string(min)+")", err, domain.ForbiddenError{Role: min})
+		}
+	}
+}
+
+func TestPrincipalAllowsAndActsForByRole(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		who  domain.Principal
+		want bool
+	}{
+		{member(domain.RoleOwner), true},
+		{member(domain.RoleEditor), true},
+		{member(domain.RoleViewer), false},
+		{member(""), false},
+	} {
+		if got := tt.who.Allows(domain.ScopeContractsPublish); got != tt.want {
+			t.Errorf("%s.Allows = %t, want %t", tt.who.Role, got, tt.want)
+		}
+		if got := tt.who.ActsFor("shop"); got != tt.want {
+			t.Errorf("%s.ActsFor = %t, want %t", tt.who.Role, got, tt.want)
+		}
+		if got := tt.who.RequireCheck() == nil; got != tt.want {
+			t.Errorf("%s.RequireCheck passes = %t, want %t", tt.who.Role, got, tt.want)
+		}
+		if got := tt.who.AuthorizeCheck("shop") == nil; got != tt.want {
+			t.Errorf("%s.AuthorizeCheck passes = %t, want %t", tt.who.Role, got, tt.want)
+		}
+	}
+	// Every member reads the call keys, as the operator and apps do.
+	if err := member(domain.RoleViewer).RequireCredential(); err != nil {
+		t.Errorf("viewer.RequireCredential: %v", err)
+	}
+}
+
+func TestParseRole(t *testing.T) {
+	t.Parallel()
+
+	for _, role := range domain.Roles() {
+		if got, err := domain.ParseRole(string(role)); err != nil || got != role {
+			t.Errorf("ParseRole(%q) = %q, %v", role, got, err)
+		}
+	}
+	for _, bad := range []string{"", "admin", "Owner", " viewer"} {
+		_, err := domain.ParseRole(bad)
+		var invalid *domain.InvalidRoleError
+		if !errors.As(err, &invalid) || invalid.Role != bad {
+			t.Errorf("ParseRole(%q) error = %v, want *InvalidRoleError", bad, err)
+		}
+	}
+	if domain.Role("").AtLeast(domain.RoleViewer) || domain.RoleOwner.AtLeast("") {
+		t.Error("a value that isn't a role is at least nothing")
 	}
 }

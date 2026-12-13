@@ -38,7 +38,7 @@ func NewRules(store Store, feed *Feed, now func() time.Time, random io.Reader, h
 // Active returns the active rule set: revision 0 with no rules when none
 // was ever applied. Only the operator reads it.
 func (r *Rules) Active(ctx context.Context, who domain.Principal) (domain.RuleSetRecord, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.RuleSetRecord{}, err
 	}
 	var out domain.RuleSetRecord
@@ -55,7 +55,7 @@ func (r *Rules) Active(ctx context.Context, who domain.Principal) (domain.RuleSe
 // *domain.RevisionNotFoundError for a revision the hub doesn't have. Only
 // the operator reads it.
 func (r *Rules) Revision(ctx context.Context, who domain.Principal, revision int) (domain.RuleSetRecord, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.RuleSetRecord{}, err
 	}
 	var out domain.RuleSetRecord
@@ -83,7 +83,7 @@ func (r *Rules) Revision(ctx context.Context, who domain.Principal, revision int
 // *domain.ForbiddenError. A set with any other problem fails with a
 // *domain.InvalidRulesError holding every problem, each pointing into req.
 func (r *Rules) Plan(ctx context.Context, who domain.Principal, req domain.RuleSetRequest) (domain.RulePlan, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.RulePlan{}, err
 	}
 	p, err := r.plan(ctx, req)
@@ -109,7 +109,7 @@ func (r *Rules) Plan(ctx context.Context, who domain.Principal, req domain.RuleS
 // released under the new revision. A removed rule loses its pauses and
 // pins, and its paused deliveries fail as rule_removed (ADR-0022 §8).
 func (r *Rules) Apply(ctx context.Context, who domain.Principal, req domain.RuleSetRequest) (domain.RulePlan, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.RulePlan{}, err
 	}
 	p, err := r.plan(ctx, req)

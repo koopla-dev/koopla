@@ -1,0 +1,10 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/member-exists",
+  "title": "Already a member",
+  "status": 409,
+  "detail": "editor@acme.io is a member already. To give them a new way in, reset their sign-in.",
+  "code": "member_exists"
+}

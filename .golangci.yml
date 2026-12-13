@@ -282,6 +282,40 @@ linters:
           deny:
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/oauth
               desc: only hub/cmd/koopla-hub wires transport/oauth; core reaches it through core.AuthorizationServers (ADR-0034 §2)
+        # transport/slack posts through egress and imports no other
+        # transport; transport/smtp talks to the self-hoster's own mail server
+        # and imports no transport at all. Only cmd wires either into core
+        # (ADR-0038 §6).
+        transport-slack:
+          files:
+            - "**/hub/internal/transport/slack/**"
+            # Tests may also use go-cmp.
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/koopla-dev/koopla/hub/internal/domain
+            - github.com/koopla-dev/koopla/hub/internal/transport/egress
+        transport-smtp:
+          files:
+            - "**/hub/internal/transport/smtp/**"
+            - "!$test"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/koopla-dev/koopla/hub/internal/domain
+        transport-mail-importers:
+          files:
+            - $all
+            - "!**/hub/cmd/koopla-hub/**"
+            - "!**/hub/internal/transport/slack/**"
+            - "!**/hub/internal/transport/smtp/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/slack
+              desc: only hub/cmd/koopla-hub wires transport/slack; core reaches it through core.NotificationSender (ADR-0038 §6)
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/smtp
+              desc: only hub/cmd/koopla-hub wires transport/smtp; core reaches it through core.Mailer and core.NotificationSender (ADR-0038 §6)
         # The WebSocket adapter speaks the protocol through callmsg, which it
         # shares with jsonrpc, and imports no other transport (ADR-0031 §6).
         transport-websocket:

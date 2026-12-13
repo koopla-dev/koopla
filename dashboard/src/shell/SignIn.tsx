@@ -11,25 +11,30 @@ import { ApiError, NetworkError } from "../api/errors.js";
 import { useHubStatus, useRecheck, useSignedIn } from "../live/live.js";
 import { Icon } from "../ui/Icon.js";
 import { PageHeader } from "../ui/PageHeader.js";
-import { readOperatorToken, type TokenProblem } from "./operatorToken.js";
+import { readSignInToken, type TokenProblem } from "./signInToken.js";
 
 const Code = ({ children }: { children: string }) => (
   <code className="font-mono text-12 text-text-secondary">{children}</code>
 );
 
 const PROBLEM_TEXT: Record<TokenProblem, ReactNode> = {
-  empty: "Paste the operator token first.",
+  empty: "Paste your token first.",
   appToken: (
     <>
-      That&apos;s an app token. Sign in with the operator token, which starts
-      with <code className="font-mono">kpl_op_</code>.
+      That&apos;s an app token. Sign in with your own token, which starts with{" "}
+      <code className="font-mono">kpl_mem_</code>.
+    </>
+  ),
+  invite: (
+    <>
+      That&apos;s an invite, not a token. Open the invite link to join the hub.
     </>
   ),
   malformed: (
     <>
-      That isn&apos;t an operator token. It starts with{" "}
-      <code className="font-mono">kpl_op_</code> followed by 64 letters and
-      digits.
+      That isn&apos;t a sign-in token. Yours starts with{" "}
+      <code className="font-mono">kpl_mem_</code>, the operator&apos;s with{" "}
+      <code className="font-mono">kpl_op_</code>, then 64 letters and digits.
     </>
   ),
 };
@@ -38,7 +43,7 @@ const PROBLEM_TEXT: Record<TokenProblem, ReactNode> = {
 function failureText(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401)
-      return "The hub didn't accept this token. If the token was reset, use the new one.";
+      return "The hub didn't accept this token. If an owner reset your sign-in, open the new link they sent you.";
     if (error.status === 403 && error.code === "cross_origin")
       return "The hub only accepts sign-in from its own address. Open the dashboard at the address koopla-hub serves, then try again.";
     return `The hub couldn't sign you in (error ${String(error.status)}). Try again in a moment.`;
@@ -54,7 +59,7 @@ function failureText(error: unknown): string {
  * copy table of dashboard-sign-in.md §3.
  */
 export const signInLinkRefused =
-  "That sign-in link has expired or was already used. Sign in with the operator token instead.";
+  "That sign-in link has expired or was already used. Sign in with your token instead.";
 
 /** What the error line says when the hub refused a sign-in link. */
 function linkFailureText(error: unknown): string {
@@ -114,7 +119,7 @@ export function SignIn({ focusField }: { focusField: boolean }) {
   const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submitting) return;
-    const read = readOperatorToken(value);
+    const read = readSignInToken(value);
     if ("problem" in read) {
       fail(PROBLEM_TEXT[read.problem]);
       return;
@@ -136,7 +141,7 @@ export function SignIn({ focusField }: { focusField: boolean }) {
     <>
       <PageHeader
         title="Sign in"
-        subtitle="Paste the operator token to open this hub's dashboard."
+        subtitle="Paste your token to open this hub's dashboard."
         titleId={ids.title}
       />
       <form
@@ -148,7 +153,7 @@ export function SignIn({ focusField }: { focusField: boolean }) {
       >
         <div className="flex flex-col">
           <label htmlFor={ids.input} className="text-13 text-text-muted">
-            Operator token
+            Token
           </label>
           <div className="mt-6 flex gap-8">
             <input
@@ -163,7 +168,7 @@ export function SignIn({ focusField }: { focusField: boolean }) {
               spellCheck={false}
               autoCapitalize="off"
               autoCorrect="off"
-              placeholder="kpl_op_…"
+              placeholder="kpl_mem_…"
               value={value}
               readOnly={submitting}
               aria-invalid={failure ? true : undefined}
@@ -197,7 +202,8 @@ export function SignIn({ focusField }: { focusField: boolean }) {
             </p>
           )}
           <p id={ids.help} className="m-0 mt-6 text-12-5 text-text-subtle">
-            koopla-hub printed it in its terminal the first time it started.
+            Your invite showed your token once. On a hub without members, use
+            the operator token koopla-hub printed when it first started.
           </p>
         </div>
         <div className="flex justify-end">
@@ -211,9 +217,10 @@ export function SignIn({ focusField }: { focusField: boolean }) {
         </div>
         <hr className="m-0 border-0 border-t border-border-row" />
         <p className="m-0 text-13 text-text-muted">
-          Lost it? Run <Code>koopla-hub --reset-operator-token</Code> on the
-          hub&apos;s machine, with the same <Code>--db</Code> the hub uses. It
-          prints a new token and signs out every browser.
+          Lost your token? Ask an owner of this hub for a new sign-in link. Lost
+          the operator token? Run <Code>koopla-hub --reset-operator-token</Code>{" "}
+          on the hub&apos;s machine, with the same <Code>--db</Code> the hub
+          uses.
         </p>
       </form>
     </>

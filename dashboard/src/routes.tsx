@@ -16,6 +16,7 @@ import { ContractsPage } from "./pages/contracts/ContractsPage.js";
 import { contractsSearch } from "./pages/contracts/search.js";
 import { EventsPage } from "./pages/events/EventsPage.js";
 import { eventsSearch } from "./pages/events/search.js";
+import { InvitePage } from "./pages/invite/InvitePage.js";
 import { NotFoundPage } from "./pages/not-found/NotFoundPage.js";
 import { OAuthResultPage } from "./pages/oauth-result/OAuthResultPage.js";
 import { oauthResultSearch } from "./pages/oauth-result/search.js";
@@ -23,6 +24,9 @@ import { OverviewPage } from "./pages/overview/OverviewPage.js";
 import { overviewSearch } from "./pages/overview/search.js";
 import { RulesPage } from "./pages/rules/RulesPage.js";
 import { rulesSearch } from "./pages/rules/search.js";
+import { GeneralSection } from "./pages/settings/GeneralSection.js";
+import { MembersSection } from "./pages/settings/MembersSection.js";
+import { NotificationsSection } from "./pages/settings/NotificationsSection.js";
 import { PairingSection } from "./pages/settings/PairingSection.js";
 import { SettingsPage } from "./pages/settings/SettingsPage.js";
 import type { ShellPage } from "./shell/pages.js";
@@ -47,8 +51,8 @@ export const PAGES = [
   { to: "/settings", label: "Settings", icon: "settings" },
 ] as const satisfies readonly ShellPage[];
 
-/** The one public page: outside the shell and its sign-in gate. */
-const PUBLIC_PATHS: readonly string[] = ["/oauth/result"];
+/** The public pages: outside the shell and its sign-in gate. */
+const PUBLIC_PATHS: readonly string[] = ["/oauth/result", "/invite"];
 
 /**
  * The root holds two layouts: the shell, around every page and its sign-in
@@ -81,6 +85,13 @@ const oauthResultRoute = createRoute({
   path: "/oauth/result",
   component: OAuthResultPage,
   validateSearch: oauthResultSearch,
+});
+
+/** Where an invite's link opens: public, with its secret in the fragment. */
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invite",
+  component: InvitePage,
 });
 
 const overviewRoute = createRoute({
@@ -183,6 +194,24 @@ const pairingRoute = createRoute({
   component: PairingSection,
 });
 
+const generalRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/general",
+  component: GeneralSection,
+});
+
+const membersRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/members",
+  component: MembersSection,
+});
+
+const notificationsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/notifications",
+  component: NotificationsSection,
+});
+
 const routeTree = rootRoute.addChildren([
   overviewRoute,
   appsRoute,
@@ -193,8 +222,15 @@ const routeTree = rootRoute.addChildren([
   contractsRoute,
   contractRoute,
   auditRoute,
-  settingsRoute.addChildren([settingsIndexRoute, pairingRoute]),
+  settingsRoute.addChildren([
+    settingsIndexRoute,
+    generalRoute,
+    pairingRoute,
+    membersRoute,
+    notificationsRoute,
+  ]),
   oauthResultRoute,
+  inviteRoute,
 ]);
 
 /** The router. Tests pass a memory history. */

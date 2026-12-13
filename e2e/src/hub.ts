@@ -9,10 +9,13 @@ import type {
   EventDetail,
   EventPage,
   EventReceipt,
+  InviteAccepted,
+  InviteCreated,
   ManifestSummary,
   McpSync,
   PairingCode,
   Problem,
+  Role,
   RuleStates,
   TokenList,
   Traffic,
@@ -227,6 +230,34 @@ export class Hub {
       "GET",
       `/api/v1/consents/${encodeURIComponent(id)}`,
     );
+  }
+
+  /**
+   * Invites an address as the operator and accepts as that person, as the
+   * invite's link does in a browser: the link's fragment is the bearer token
+   * of POST /api/v1/invites/accept. It returns their member token, which
+   * works wherever the operator token does, within their role.
+   */
+  async joinAs(email: string, role: Role, name: string): Promise<string> {
+    const invite = await this.api<InviteCreated>("POST", "/api/v1/invites", {
+      email,
+      role,
+    });
+    const secret = invite.link.split("#")[1] ?? "";
+    const res = await fetch(`${this.url}/api/v1/invites/accept`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) {
+      throw new Error(
+        `accept ${email}: ${String(res.status)} ${await res.text()}`,
+      );
+    }
+    return ((await res.json()) as InviteAccepted).secret;
   }
 
   /** DELETE /api/v1/tokens/{id}: revokes an app or CI token. */

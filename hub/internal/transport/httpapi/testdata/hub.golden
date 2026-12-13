@@ -12,5 +12,10 @@ Content-Type: application/json
         "status": "ok"
       }
     ]
+  },
+  "you": {
+    "kind": "operator",
+    "role": "owner",
+    "member": null
   }
 }

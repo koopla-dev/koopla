@@ -200,6 +200,7 @@ describe("the operator's commands on the local daemon", () => {
           name: "ada-laptop",
           version: "0.1.0",
           health: { status: "ok", checks: [] },
+          you: { kind: "operator", role: "owner", member: null },
         },
       },
       [`${LOCAL}/api/v1/audit/verify`]: {

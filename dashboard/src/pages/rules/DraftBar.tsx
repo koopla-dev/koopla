@@ -8,6 +8,12 @@ import {
   saveRuleDraft,
 } from "../../api/queries.js";
 import type { Announce } from "../../features/pairing/announce.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { ago } from "../../ui/format.js";
 import { DANGER, reason, SECONDARY } from "./parts.js";
 
@@ -41,6 +47,8 @@ const BUTTON = `${SECONDARY} h-control px-12`;
 /**
  * The draft bar (spec §4.2): what the draft is, the version switch, and
  * Export, Keep my version, Save as a new rule, Rename… and Discard draft.
+ * A viewer keeps the switch and Export: the buttons that change the draft
+ * are not rendered for them (settings spec §6.2).
  */
 export function DraftBar({
   draft,
@@ -69,6 +77,8 @@ export function DraftBar({
   announce: Announce;
 }) {
   const kind = draftKind(draft, activeDigest);
+  const mayEdit = useCan()("editor");
+  const guard = useGuard();
   const queryClient = useQueryClient();
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.ruleDrafts });
@@ -76,20 +86,26 @@ export function DraftBar({
   // Keep my version and Save as a new rule save it again on a new base.
   const resave = useMutation({
     mutationFn: (base: string | null) =>
-      saveRuleDraft(draft.rule, {
-        source: draft.source,
-        base,
-        rule: draft.definition,
-      }),
+      guard(() =>
+        saveRuleDraft(draft.rule, {
+          source: draft.source,
+          base,
+          rule: draft.definition,
+        }),
+      ),
     onSuccess: () => {
       announce("Draft saved");
       void refresh();
     },
+    onError: (error) => {
+      announceForbidden(error, announce);
+    },
   });
   const [confirming, setConfirming] = useState(false);
   const discard = useMutation({
-    mutationFn: () => discardRuleDraft(draft.rule),
+    mutationFn: () => guard(() => discardRuleDraft(draft.rule)),
     onSettled: (_, error) => {
+      announceForbidden(error, announce);
       const done =
         error === null ||
         (error instanceof ApiError && error.code === "draft_not_found");
@@ -123,7 +139,7 @@ export function DraftBar({
     </>
   );
 
-  if (confirming)
+  if (confirming && mayEdit)
     return (
       <Confirm
         onCancel={() => {
@@ -133,7 +149,7 @@ export function DraftBar({
           discard.mutate();
         }}
         pending={discard.isPending}
-        error={discard.isError ? reason(discard.error) : undefined}
+        error={discard.isError ? discard.error : undefined}
       />
     );
 
@@ -157,7 +173,7 @@ export function DraftBar({
             Export
           </button>
         )}
-        {kind === "changed" && (
+        {mayEdit && kind === "changed" && (
           <button
             type="button"
             aria-disabled={resave.isPending || undefined}
@@ -169,7 +185,7 @@ export function DraftBar({
             Keep my version
           </button>
         )}
-        {kind === "removed" && (
+        {mayEdit && kind === "removed" && (
           <button
             type="button"
             aria-disabled={resave.isPending || undefined}
@@ -181,24 +197,28 @@ export function DraftBar({
             Save as a new rule
           </button>
         )}
-        {kind === "taken" && (
+        {mayEdit && kind === "taken" && (
           <button type="button" onClick={onRename} className={BUTTON}>
             Rename…
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            setConfirming(true);
-          }}
-          className={BUTTON}
-        >
-          Discard draft
-        </button>
+        {mayEdit && (
+          <button
+            type="button"
+            onClick={() => {
+              setConfirming(true);
+            }}
+            className={BUTTON}
+          >
+            Discard draft
+          </button>
+        )}
       </div>
       {resave.isError && (
         <p className="m-0 w-full text-12-5 text-status-danger">
-          Couldn't save the draft. {reason(resave.error)}
+          {resave.error instanceof Forbidden
+            ? resave.error.message
+            : `Couldn't save the draft. ${reason(resave.error)}`}
         </p>
       )}
     </div>
@@ -250,7 +270,7 @@ function Confirm({
   onCancel: () => void;
   onDiscard: () => void;
   pending: boolean;
-  error: string | undefined;
+  error: Error | undefined;
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -289,7 +309,9 @@ function Confirm({
       </div>
       {error !== undefined && (
         <p className="m-0 w-full text-12-5 text-status-danger">
-          Couldn't discard the draft. {error}
+          {error instanceof Forbidden
+            ? error.message
+            : `Couldn't discard the draft. ${reason(error)}`}
         </p>
       )}
     </div>

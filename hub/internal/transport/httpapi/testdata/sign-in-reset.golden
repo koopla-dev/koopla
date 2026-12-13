@@ -1,0 +1,17 @@
+201 Created
+Content-Type: application/json
+Location: /api/v1/invites/inv_776d571ce6d85ee3
+
+{
+  "invite": {
+    "id": "inv_776d571ce6d85ee3",
+    "email": "editor@acme.io",
+    "role": "editor",
+    "createdAt": "2026-12-06T15:20:15.091Z",
+    "expiresAt": "2026-12-13T15:20:15.091Z",
+    "member": "mem_cb90d204ac3a83bd"
+  },
+  "link": "http://127.0.0.1:7400/invite#kpl_inv_54cc6e3945ddeb9071084cd374b10da33ee04a7f5ae3ef835834ed6fab36418f",
+  "emailed": false,
+  "emailError": "not_configured"
+}

@@ -25,7 +25,7 @@ func NewTraffic(store Store, now func() time.Time) *Traffic {
 // apps, the rules and their calls are one snapshot, and builds the result
 // with domain.ComputeTraffic.
 func (t *Traffic) Read(ctx context.Context, who domain.Principal) (domain.Traffic, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleViewer); err != nil {
 		return domain.Traffic{}, err
 	}
 	at := t.now()

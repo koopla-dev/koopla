@@ -58,7 +58,7 @@ func NewMCP(access *Access, servers MCPServers) *MCP {
 // answers 401 to an OAuth grant's access token gets the grant refreshed,
 // through Hooks.Unauthorized (ADR-0034 §9).
 func (m *MCP) Sync(ctx context.Context, who domain.Principal, app domain.AppID) (domain.MCPSync, error) {
-	if err := who.RequireOperator(); err != nil {
+	if err := who.RequireRole(domain.RoleEditor); err != nil {
 		return domain.MCPSync{}, err
 	}
 	out, err := m.sync(ctx, app)

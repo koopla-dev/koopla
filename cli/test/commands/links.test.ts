@@ -61,6 +61,7 @@ function routes(s: State, sent: Request[] = []): Record<string, Route> {
         name: hub === TEAM ? TEAM_NAME : "hub.local",
         version: "0.2.0",
         health: { status: "ok", checks: [] },
+        you: { kind: "operator", role: "owner", member: null },
       },
     },
     [`${hub}/api/v1/links`]: logged(

@@ -61,11 +61,12 @@ var ErrUnauthenticated = errors.New("not authenticated")
 
 // ForbiddenError reports a principal that may not do what it asked. Scope is
 // the scope that would have allowed it; App is the app the request acts for,
-// which is not the principal's. With neither set, the request needs the
-// operator.
+// which is not the principal's; Role is the least role that would have
+// allowed it (ADR-0038 §10). With none set, the request needs the operator.
 type ForbiddenError struct {
 	Scope Scope
 	App   AppID
+	Role  Role
 }
 
 func (e *ForbiddenError) Error() string {
@@ -74,6 +75,8 @@ func (e *ForbiddenError) Error() string {
 		return fmt.Sprintf("forbidden: needs the %s scope", e.Scope)
 	case e.App != "":
 		return fmt.Sprintf("forbidden: cannot act for app %q", e.App)
+	case e.Role != "":
+		return fmt.Sprintf("forbidden: needs the %s role", e.Role)
 	default:
 		return "forbidden: needs the operator"
 	}

@@ -17,6 +17,12 @@ import (
 
 const auditColumns = `seq, id, at, actor, token, app, apps, action, detail, prev, hash`
 
+// auditSelect reads entries with the member behind a member entry, who is
+// found through the token the entry used (ADR-0038 §7).
+const auditSelect = `SELECT a.seq, a.id, a.at, a.actor, a.token, a.app, a.apps, a.action, a.detail, a.prev, a.hash,
+	m.id, m.name, m.email
+	FROM audit_log a LEFT JOIN tokens t ON t.id = a.token LEFT JOIN members m ON m.id = t.member`
+
 func (r readTx) AuditHead(ctx context.Context) (domain.AuditHead, error) {
 	var head domain.AuditHead
 	err := r.tx.QueryRowContext(ctx, `SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1`).
@@ -32,13 +38,13 @@ func (r readTx) AuditHead(ctx context.Context) (domain.AuditHead, error) {
 
 func (r readTx) AuditEntriesBefore(ctx context.Context, before int64, n int) ([]domain.AuditEntry, error) {
 	if before <= 0 {
-		return r.auditEntries(ctx, `SELECT `+auditColumns+` FROM audit_log ORDER BY seq DESC LIMIT ?`, n)
+		return r.auditEntries(ctx, auditSelect+` ORDER BY a.seq DESC LIMIT ?`, n)
 	}
-	return r.auditEntries(ctx, `SELECT `+auditColumns+` FROM audit_log WHERE seq < ? ORDER BY seq DESC LIMIT ?`, before, n)
+	return r.auditEntries(ctx, auditSelect+` WHERE a.seq < ? ORDER BY a.seq DESC LIMIT ?`, before, n)
 }
 
 func (r readTx) AuditEntriesAfter(ctx context.Context, after int64, n int) ([]domain.AuditEntry, error) {
-	return r.auditEntries(ctx, `SELECT `+auditColumns+` FROM audit_log WHERE seq > ? ORDER BY seq LIMIT ?`, after, n)
+	return r.auditEntries(ctx, auditSelect+` WHERE a.seq > ? ORDER BY a.seq LIMIT ?`, after, n)
 }
 
 func (r readTx) auditEntries(ctx context.Context, query string, args ...any) (_ []domain.AuditEntry, err error) {
@@ -50,12 +56,14 @@ func (r readTx) auditEntries(ctx context.Context, query string, args ...any) (_ 
 	var out []domain.AuditEntry
 	for rows.Next() {
 		var (
-			e                               domain.AuditEntry
-			at                              int64
-			token, app                      sql.NullString
-			id, actor, apps, action, detail string
+			e                                domain.AuditEntry
+			at                               int64
+			token, app                       sql.NullString
+			id, actor, apps, action, detail  string
+			memberID, memberName, memberMail sql.NullString
 		)
-		if err := rows.Scan(&e.Seq, &id, &at, &actor, &token, &app, &apps, &action, &detail, &e.Prev, &e.Hash); err != nil {
+		if err := rows.Scan(&e.Seq, &id, &at, &actor, &token, &app, &apps, &action, &detail, &e.Prev, &e.Hash,
+			&memberID, &memberName, &memberMail); err != nil {
 			return nil, fmt.Errorf("sqlite: audit entries: %w", err)
 		}
 		e.ID, e.At, e.Actor = domain.AuditID(id), fromMillis(at), domain.AuditActor(actor)
@@ -67,6 +75,9 @@ func (r readTx) auditEntries(ctx context.Context, query string, args ...any) (_ 
 			}
 		}
 		e.Action, e.Detail = domain.AuditAction(action), []byte(detail)
+		if memberID.Valid {
+			e.Member = &domain.AuditMember{ID: domain.MemberID(memberID.String), Name: memberName.String, Email: memberMail.String}
+		}
 		out = append(out, e)
 	}
 	if err := rows.Err(); err != nil {
