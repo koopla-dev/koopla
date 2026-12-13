@@ -127,7 +127,7 @@ func (s *stream) data() string {
 	return body
 }
 
-const hubMessage = `{"type":"hub","hub":{"name":"hub.local","version":"0.1.0","health":{"status":"ok","checks":[{"name":"store","status":"ok"}]}}}`
+const hubMessage = `{"type":"hub","hub":{"name":"hub.local","version":"0.1.0","health":{"status":"ok","checks":[{"name":"store","status":"ok"}]},"you":{"kind":"operator","role":"owner","member":null}}}`
 
 func TestStreamStartsWithTheHub(t *testing.T) {
 	t.Parallel()

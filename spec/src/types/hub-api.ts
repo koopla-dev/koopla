@@ -6,11 +6,15 @@
  */
 export type Timestamp = string;
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid, server_credential_invalid, members_invalid, settings_invalid and notifications_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
 export type Problems = CheckProblem[];
+/**
+ * What a person may do on the hub, lowest first: viewer reads; editor changes how apps work together; owner runs the hub (ADR-0037 §4).
+ */
+export type Role = "viewer" | "editor" | "owner";
 /**
  * An event's status, derived from whether it broke its contract and from its deliveries; the worst delivery decides. failed: it broke its contract or a delivery failed. paused: a delivery waits for its rule to resume (ADR-0022 §6). retrying: a delivery waits for or is making a second or later attempt. pending: a delivery waits for or is making its first. unmatched: it matched no rule. delivered: every delivery was delivered.
  */
@@ -83,9 +87,9 @@ export type DeliverySummary = {
  */
 export type ReplayID = string;
 /**
- * Who made a change: the operator (the Audit page's People), an app, or the hub itself.
+ * Who made a change: the operator (the Audit page's People), a member, an app, or the hub itself.
  */
-export type AuditActor = "operator" | "app" | "hub";
+export type AuditActor = "operator" | "member" | "app" | "hub";
 /**
  * Which rules a replay runs with: original, the revision each call was made by, with its stored input; current, the active rule with the same id, whose map runs again on the event's payload.
  */
@@ -151,7 +155,7 @@ export type DeliveryDetail = {
   calls: CallAttempt[];
 };
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid, server_credential_invalid, members_invalid, settings_invalid and notifications_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
@@ -225,7 +229,7 @@ export type Fields = string[];
  */
 export type Unchecked = string[];
 /**
- * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid and server_credential_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
+ * The checker's problems, for manifest_invalid, event_invalid, rules_invalid, rule_incompatible, query_invalid, webhook_invalid, token_request_invalid, replay_invalid, pairing_request_invalid, server_credential_invalid, members_invalid, settings_invalid and notifications_invalid. Each code is in README §9's table or ADR-0004 §1, or is one of the hub's own: rule_duplicate, rule_mismatch and draft_unchanged.
  *
  * @minItems 1
  */
@@ -279,11 +283,27 @@ export type Topic =
   | "traffic"
   | "event-stats"
   | "audit"
-  | "consents";
+  | "consents"
+  | "members"
+  | "settings"
+  | "notifications";
 /**
  * The JSON object in one data: line of GET /api/v1/stream. Clients ignore types they don't know.
  */
 export type StreamMessage = HubMessage | InvalidateMessage | ActivityMessage;
+/**
+ * How long the hub keeps events and call records.
+ */
+export type EventRetentionDays = 7 | 30 | 90;
+/**
+ * What a notification is about. contract_broke: a published version broke at least one active rule, which it paused. rule_failing: a rule went above 5 failed calls in 10 minutes.
+ */
+export type NotificationKind = "contract_broke" | "rule_failing";
+/**
+ * This interface was referenced by `GeneratedRoot`'s JSON-Schema
+ * via the `definition` "NotificationChannelName".
+ */
+export type NotificationChannelName = "email" | "slack" | "webhook";
 
 /**
  * One published version of an app's manifest, without the document.
@@ -560,6 +580,31 @@ export interface Hub {
     status: "ok" | "degraded";
     checks: HealthCheck[];
   };
+  /**
+   * Who is asking: the operator, which acts as an owner, or a member. The dashboard follows it to show only what the role may do (ADR-0037 §4).
+   */
+  you: {
+    kind: "operator" | "member";
+    role: Role;
+    member: Member | null;
+  };
+}
+/**
+ * A person of the hub. Removing a member keeps the row, so audit entries can still name them.
+ */
+export interface Member {
+  /**
+   * mem_ and 16 hex characters.
+   */
+  id: string;
+  /**
+   * Lower-cased: 3 to 254 characters with one @.
+   */
+  email: string;
+  name: string;
+  role: Role;
+  joinedAt: Timestamp;
+  removedAt: Timestamp | null;
 }
 /**
  * hub.json in a hub's home (koopla-hub --home): the process serving that home. The hub writes it once it listens and removes it after a clean shutdown. It is a file, not a route: the koopla CLI reads it to find the local daemon.
@@ -2037,7 +2082,7 @@ export interface ContractCheckRule {
   };
 }
 /**
- * One entry of the audit log (README §8). Every member but kind is what the hash covers, as stored. Entries never change.
+ * One entry of the audit log (README §8). Every member but kind and member is what the hash covers, as stored. Entries never change.
  */
 export interface AuditEntry {
   /**
@@ -2086,6 +2131,17 @@ export interface AuditEntry {
    */
   prev: string;
   hash: AuditHash;
+  /**
+   * The member behind a member entry, looked up when the entry is read. Not hashed, as kind is not; null for every other actor, and for a member the hub doesn't know.
+   */
+  member: {
+    /**
+     * mem_ and 16 hex characters.
+     */
+    id: string;
+    name: string;
+    email: string;
+  } | null;
 }
 /**
  * GET /api/v1/audit: entries newest first. A page can be shorter than limit and still have a next.
@@ -2143,6 +2199,7 @@ export interface AuditStats {
   total: number;
   byActor: {
     operator: number;
+    member: number;
     app: number;
     hub: number;
   };
@@ -2274,4 +2331,141 @@ export interface InvalidateMessage {
    * @minItems 1
    */
   topics: Topic[];
+}
+/**
+ * A pending invite. It never carries its secret. member is set for a sign-in reset: the person it signs in again.
+ */
+export interface Invite {
+  /**
+   * inv_ and 16 hex characters.
+   */
+  id: string;
+  email: string;
+  role: Role;
+  createdAt: Timestamp;
+  expiresAt: Timestamp;
+  member: string | null;
+}
+/**
+ * GET /api/v1/members: current members, owners first and then by name, and pending invites, newest first.
+ */
+export interface MemberList {
+  members: Member[];
+  invites: Invite[];
+}
+/**
+ * The body of POST /api/v1/invites. Only an owner sends it.
+ */
+export interface InviteRequest {
+  email: string;
+  /**
+   * What a person may do on the hub, lowest first: viewer reads; editor changes how apps work together; owner runs the hub (ADR-0037 §4).
+   */
+  role?: "viewer" | "editor" | "owner";
+}
+/**
+ * The 201 of POST /api/v1/invites and of POST /api/v1/members/{id}/sign-in-reset. The link is shown only here: it carries the invite's secret in its fragment, so the owner can copy it whether or not email works. emailed is true once the SMTP server accepted the message; otherwise emailError says why.
+ */
+export interface InviteCreated {
+  invite: Invite;
+  link: string;
+  emailed: boolean;
+  /**
+   * Present when emailed is false. not_configured: the hub has no SMTP server (README §8). refused: the server refused the message. unreachable: the hub couldn't reach it.
+   */
+  emailError?: "not_configured" | "refused" | "unreachable";
+}
+/**
+ * The body of POST /api/v1/invites/accept, which takes the invite's secret as the bearer token.
+ */
+export interface InviteAcceptRequest {
+  /**
+   * Defaults to the email's local part.
+   */
+  name?: string;
+}
+/**
+ * The 201 of POST /api/v1/invites/accept, with the session cookie. The member token is shown only here.
+ */
+export interface InviteAccepted {
+  secret: string;
+  member: Member;
+}
+/**
+ * The body of PUT /api/v1/members/{id}/role.
+ */
+export interface RoleRequest {
+  role: Role;
+}
+/**
+ * GET and PUT /api/v1/settings. publicUrl is read-only: it comes from --public-url. singleUser is true for a hub run with --home, which has no members.
+ */
+export interface Settings {
+  name: string;
+  eventRetentionDays: EventRetentionDays;
+  publicUrl: string;
+  singleUser: boolean;
+  /**
+   * The SMTP setup of the hub's environment (README §8).
+   */
+  email: {
+    configured: boolean;
+    from: string | null;
+  };
+}
+/**
+ * The body of PUT /api/v1/settings: the settings to change.
+ */
+export interface SettingsRequest {
+  name?: string;
+  eventRetentionDays?: EventRetentionDays;
+}
+/**
+ * One channel and the kinds it sends. state is from its newest delivery: off when not enabled, live when it worked or none failed, failing when it didn't.
+ */
+export interface NotificationChannel {
+  channel: NotificationChannelName;
+  enabled: boolean;
+  kinds: NotificationKind[];
+  /**
+   * email: the hub's SMTP setup exists. slack and webhook: a URL is set.
+   */
+  configured: boolean;
+  /**
+   * The scheme and host of a set URL. Its path often holds a key, so the URL is never read back.
+   */
+  origin: string | null;
+  state: "off" | "live" | "failing";
+  /**
+   * Why the newest delivery failed; null unless failing.
+   */
+  lastError: string | null;
+}
+/**
+ * GET /api/v1/notifications: all three channels, in this order: email, slack and webhook.
+ */
+export interface Notifications {
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  channels: NotificationChannel[];
+}
+/**
+ * The body of PUT /api/v1/notifications/{channel}. A url is required to enable slack or webhook the first time, and is sealed when stored.
+ */
+export interface NotificationChannelRequest {
+  enabled: boolean;
+  kinds: NotificationKind[];
+  url?: string;
+}
+/**
+ * What the hub sends to a webhook channel, as a Standard Webhooks message signed with the call key and the endpoint id koopla:notifications (README §8). data holds what the kind says: contract_broke has app, version, previous, paused (the rule ids it paused) and findings (a count); rule_failing has rule, failures, window, app, action and outcome.
+ */
+export interface NotificationMessage {
+  type: string;
+  timestamp: Timestamp;
+  data: {
+    [k: string]: unknown;
+  };
 }

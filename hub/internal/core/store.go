@@ -17,7 +17,8 @@ import (
 //     *domain.PairingCodeNotFoundError (ADR-0007 §10),
 //     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8),
 //     *domain.RevisionNotFoundError (ADR-0017 §4) or
-//     *domain.SignInLinkNotFoundError (ADR-0036 §9). Any other failure is
+//     *domain.SignInLinkNotFoundError (ADR-0036 §9), *domain.MemberNotFoundError or
+//     *domain.InviteNotFoundError (ADR-0037 §9). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
@@ -53,6 +54,21 @@ type ReadTx interface {
 	PairingCodeByHash(ctx context.Context, hash string) (domain.PairingCode, error)
 	// SignInLinkByHash looks a sign-in link up by the hash of its secret.
 	SignInLinkByHash(ctx context.Context, hash string) (domain.SignInLink, error)
+	// Member returns a member, removed or not, or a
+	// *domain.MemberNotFoundError (ADR-0037 §2).
+	Member(ctx context.Context, id domain.MemberID) (domain.Member, error)
+	// MemberByEmail returns the current member with a lower-cased email, or
+	// a *domain.MemberNotFoundError.
+	MemberByEmail(ctx context.Context, email string) (domain.Member, error)
+	// Members returns every current member, in any order.
+	Members(ctx context.Context) ([]domain.Member, error)
+	// Invite returns an invite, or a *domain.InviteNotFoundError.
+	Invite(ctx context.Context, id domain.InviteID) (domain.Invite, error)
+	// InviteByHash looks an invite up by the hash of its secret.
+	InviteByHash(ctx context.Context, hash string) (domain.Invite, error)
+	// OpenInvites returns the invites that were neither used nor revoked,
+	// expired ones included, newest first.
+	OpenInvites(ctx context.Context) ([]domain.Invite, error)
 	// AppTokens returns one app's tokens, revoked ones included, in any
 	// order.
 	AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error)
@@ -232,6 +248,11 @@ type Tx interface {
 	DeletePairingCodes(ctx context.Context, expiredBefore time.Time) error
 	// DeleteSessions deletes the sessions that expired before a time.
 	DeleteSessions(ctx context.Context, expiredBefore time.Time) error
+	// PutMember inserts the member or replaces the one with its id. A removed
+	// member keeps their row.
+	PutMember(ctx context.Context, m domain.Member) error
+	// PutInvite inserts the invite or replaces the one with its id.
+	PutInvite(ctx context.Context, i domain.Invite) error
 	// PutSignInLink inserts the sign-in link or replaces the one with its
 	// hash.
 	PutSignInLink(ctx context.Context, l domain.SignInLink) error

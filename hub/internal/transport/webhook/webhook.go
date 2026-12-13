@@ -125,6 +125,14 @@ type entry struct {
 	Detail json.RawMessage `json:"detail"`
 	Prev   string          `json:"prev"`
 	Hash   string          `json:"hash"`
+	Member *entryMember    `json:"member"`
+}
+
+// entryMember is the member behind a member entry (ADR-0037 §7).
+type entryMember struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
 }
 
 // messageBody encodes e as the message. Its detail is the stored object as
@@ -149,6 +157,9 @@ func messageBody(e domain.AuditEntry) ([]byte, error) {
 	}
 	if detail := e.ReadableDetail(); detail != nil {
 		data.Detail = detail
+	}
+	if e.Member != nil {
+		data.Member = &entryMember{ID: string(e.Member.ID), Name: e.Member.Name, Email: e.Member.Email}
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

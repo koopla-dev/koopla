@@ -40,6 +40,10 @@ type Principal struct {
 	// for every other kind.
 	Member MemberID
 	Role   Role
+	// Session is the id of the session the request came through, empty for
+	// a bearer token. Signing out ends it: for a member, Token is their
+	// member token's, not the session's.
+	Session TokenID
 }
 
 // mayChange reports whether the principal changes how apps work together:

@@ -1,0 +1,10 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/last-owner",
+  "title": "The hub needs an owner",
+  "status": 409,
+  "detail": "This would leave the hub without an owner. Make someone else an owner first.",
+  "code": "last_owner"
+}

@@ -71,6 +71,8 @@ type Config struct {
 	// Consents pairs MCP servers, with or without an OAuth sign-in, and
 	// runs the sign-ins and their callback (ADR-0034 §11).
 	Consents *core.Consents
+	// Members keeps the hub's people and their invites (ADR-0037).
+	Members *core.Members
 	// Sessions admits websocket apps' sessions, and Sockets runs them
 	// (ADR-0031 §6). With no Sockets, the socket route answers not_found.
 	Sessions *core.Sessions
@@ -106,6 +108,7 @@ type api struct {
 	replays       *core.Replays
 	mcp           *core.MCP
 	consents      *core.Consents
+	members       *core.Members
 	sessions      *core.Sessions
 	sockets       Sockets
 	now           func() time.Time
@@ -138,6 +141,7 @@ func New(cfg Config) http.Handler {
 		replays:   cfg.Replays,
 		mcp:       cfg.MCP,
 		consents:  cfg.Consents,
+		members:   cfg.Members,
 		sessions:  cfg.Sessions,
 		sockets:   cfg.Sockets,
 		now:       cfg.Now,
@@ -445,7 +449,8 @@ func (a *api) revokeToken(w http.ResponseWriter, r *http.Request, who domain.Pri
 
 // signIn creates a dashboard session and sets its cookie. A sign-in link in
 // Authorization: Bearer is redeemed for it; any other credential is
-// authenticated, and must be the operator token (ADR-0007 §9, ADR-0036 §9).
+// authenticated, and must be the operator token or a member token (ADR-0007
+// §9, ADR-0036 §9, ADR-0037 §2).
 // A link in the cookie is never redeemed.
 func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 	secret, fromCookie := credential(r)
@@ -470,6 +475,13 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 
 // setSessionCookie answers 204 with the session's cookie.
 func setSessionCookie(w http.ResponseWriter, r *http.Request, secret string) {
+	addSessionCookie(w, r, secret)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// addSessionCookie sets the session's cookie and leaves the status to the
+// caller.
+func addSessionCookie(w http.ResponseWriter, r *http.Request, secret string) {
 	//nolint:gosec // G124: Secure is set when the request came over TLS; the hub serves plain HTTP on loopback by default (ADR-0007 §3)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
@@ -482,7 +494,6 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, secret string) {
 		// it does, the cookie is not Secure (BORG-418 decides on TLS).
 		Secure: r.TLS != nil,
 	})
-	w.WriteHeader(http.StatusNoContent)
 }
 
 // createSignInLink answers 201 with a new SignInLink (ADR-0036 §9).
@@ -515,7 +526,7 @@ func (a *api) signOut(w http.ResponseWriter, r *http.Request, who domain.Princip
 }
 
 func (a *api) hub(w http.ResponseWriter, r *http.Request, who domain.Principal) {
-	body, err := a.hubBody(who)
+	body, err := a.hubBody(r.Context(), who)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -523,14 +534,23 @@ func (a *api) hub(w http.ResponseWriter, r *http.Request, who domain.Principal) 
 	writeJSON(w, http.StatusOK, body)
 }
 
-// hubBody is the hub's name, version and health, which only the operator
-// reads.
-func (a *api) hubBody(who domain.Principal) (hubBody, error) {
+// hubBody is the hub's name, version and health, and who is asking, which
+// only a person reads.
+func (a *api) hubBody(ctx context.Context, who domain.Principal) (hubBody, error) {
 	health, err := a.monitor.Health(who)
 	if err != nil {
 		return hubBody{}, err
 	}
-	return hub(a.name, a.version, health), nil
+	you := youBody{Kind: "operator", Role: string(domain.RoleOwner)}
+	if who.Kind == domain.PrincipalMember {
+		member, _, err := a.members.Me(ctx, who)
+		if err != nil {
+			return hubBody{}, err
+		}
+		m := memberOf(member)
+		you = youBody{Kind: "member", Role: string(member.Role), Member: &m}
+	}
+	return hub(a.name, a.version, health, you), nil
 }
 
 // callKeys lists the public keys the hub signs its calls with, for any app

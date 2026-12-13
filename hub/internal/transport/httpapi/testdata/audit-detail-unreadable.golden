@@ -17,7 +17,8 @@ Content-Type: application/json
       "kind": "contract",
       "detail": null,
       "prev": "51101478aeac293e823091b64f4341a7e2d25cea2c94ff57a590cc2db8661f3f",
-      "hash": "48ca89b491c6a454d625d277757cc161fa705146305a4bf821950e91a8df1756"
+      "hash": "48ca89b491c6a454d625d277757cc161fa705146305a4bf821950e91a8df1756",
+      "member": null
     }
   ],
   "next": 2

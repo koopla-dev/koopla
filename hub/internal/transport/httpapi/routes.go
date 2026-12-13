@@ -23,6 +23,9 @@ const (
 	AccessOperator
 	// AccessCredential is open to the operator, any member and any app.
 	AccessCredential
+	// AccessAppToken is an app's own socket: its token with the scope, and
+	// nobody else, the operator included.
+	AccessAppToken
 	// AccessApp is an app's own route: its token with the scope the route
 	// needs, or an editor or an owner for any app. Viewers get 403.
 	AccessApp
@@ -43,7 +46,7 @@ func (a Access) Role() (domain.Role, bool) {
 		return domain.RoleEditor, true
 	case AccessOwner:
 		return domain.RoleOwner, true
-	case AccessPublic, AccessPersonal, AccessOperator, AccessCredential:
+	case AccessPublic, AccessPersonal, AccessOperator, AccessCredential, AccessAppToken:
 		return "", false
 	default:
 		return "", false
@@ -93,6 +96,9 @@ var routeTable = []route{
 	// token, or a sign-in link, which only this route redeems (ADR-0036 §9).
 	{"POST /api/v1/session", AccessPersonal, open((*api).signIn)},
 	{"DELETE /api/v1/session", AccessPersonal, authed((*api).signOut)},
+	// The invite's secret in the bearer header is the credential, as a
+	// sign-in link is (ADR-0037 §3).
+	{"POST /api/v1/invites/accept", AccessPublic, open((*api).acceptInvite)},
 
 	{"GET /api/v1/hub", AccessViewer, authed((*api).hub)},
 	{"GET /api/v1/call-keys", AccessCredential, authed((*api).callKeys)},
@@ -101,7 +107,7 @@ var routeTable = []route{
 	{"POST /api/v1/manifests/check", AccessApp, authed((*api).checkManifest)},
 	{"POST /api/v1/apps/{app}/heartbeat", AccessApp, authed((*api).heartbeat)},
 	{"POST /api/v1/apps/{app}/events", AccessApp, authed((*api).publishEvent)},
-	{"GET /api/v1/apps/{app}/socket", AccessApp, authed((*api).socket)},
+	{"GET /api/v1/apps/{app}/socket", AccessAppToken, authed((*api).socket)},
 	{"GET /api/v1/rules", AccessViewer, authed((*api).activeRules)},
 	{"GET /api/v1/rules/revisions", AccessViewer, authed((*api).ruleRevisions)},
 	{"GET /api/v1/rules/revisions/{revision}", AccessViewer, authed((*api).ruleRevision)},
@@ -145,6 +151,12 @@ var routeTable = []route{
 	{"POST /api/v1/sign-in-links", AccessOperator, authed((*api).createSignInLink)},
 	{"POST /api/v1/tokens/{id}/consents", AccessEditor, authed((*api).startConsent)},
 	{"GET /api/v1/consents/{id}", AccessEditor, authed((*api).readConsent)},
+	{"GET /api/v1/members", AccessViewer, authed((*api).listMembers)},
+	{"POST /api/v1/invites", AccessOwner, authed((*api).createInvite)},
+	{"DELETE /api/v1/invites/{id}", AccessOwner, authed((*api).revokeInvite)},
+	{"PUT /api/v1/members/{id}/role", AccessOwner, authed((*api).setMemberRole)},
+	{"DELETE /api/v1/members/{id}", AccessOwner, authed((*api).removeMember)},
+	{"POST /api/v1/members/{id}/sign-in-reset", AccessOwner, authed((*api).resetSignIn)},
 }
 
 // Routes lists the API's routes, for tests that run every one.

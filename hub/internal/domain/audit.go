@@ -31,12 +31,15 @@ type AuditActor string
 // The actors.
 const (
 	AuditByOperator AuditActor = "operator"
-	AuditByApp      AuditActor = "app"
-	AuditByHub      AuditActor = "hub"
+	// AuditByMember is a person who signed in with their own token
+	// (ADR-0037 §7).
+	AuditByMember AuditActor = "member"
+	AuditByApp    AuditActor = "app"
+	AuditByHub    AuditActor = "hub"
 )
 
 // AuditActors are the actors, in the Audit page's order.
-var AuditActors = []AuditActor{AuditByOperator, AuditByApp, AuditByHub}
+var AuditActors = []AuditActor{AuditByOperator, AuditByMember, AuditByApp, AuditByHub}
 
 // AuditAction is what an audit entry records, as <kind>.<verb>. Each action
 // shapes its own Detail (ADR-0019 §2).
@@ -97,6 +100,9 @@ type AuditEntry struct {
 	// Detail is a JSON object shaped by the action: the bytes that are
 	// hashed, stored and served, never encoded again.
 	Detail []byte
+	// Member names the member behind a member entry, when the store reads
+	// it. It is not hashed, like Kind.
+	Member *AuditMember
 	// Prev is the hash of entry Seq − 1, or ZeroHash for entry 1.
 	Prev string
 	// Hash is AuditHash of the entry.
@@ -114,8 +120,26 @@ func (e AuditEntry) ReadableDetail() json.RawMessage {
 	return detail
 }
 
+// AuditActor is the actor an entry made by the principal names: the
+// operator, a member or an app. The zero Principal and a CI token, which
+// change nothing, have none.
+func (p Principal) AuditActor() (AuditActor, bool) {
+	switch p.Kind {
+	case PrincipalOperator:
+		return AuditByOperator, true
+	case PrincipalMember:
+		return AuditByMember, true
+	case PrincipalApp:
+		return AuditByApp, true
+	case PrincipalCI:
+		return "", false
+	default:
+		return "", false
+	}
+}
+
 // newAuditEntry starts an entry made by who at at, with its detail encoded
-// once. who is the operator or an app; the hub's own entries are built by
+// once. who is the operator, a member or an app; the hub's own entries are built by
 // their constructor.
 func newAuditEntry(id AuditID, at time.Time, who Principal, action AuditAction, apps []AppID, detail any) (AuditEntry, error) {
 	e := AuditEntry{ID: id, At: auditTime(at), Token: who.Token, Action: action, Apps: sortedApps(apps)}
@@ -126,8 +150,7 @@ func newAuditEntry(id AuditID, at time.Time, who Principal, action AuditAction, 
 		e.Actor, e.App = AuditByApp, who.App
 		e.Apps = sortedApps(append(e.Apps, who.App))
 	case PrincipalMember:
-		// Members act in the audit log from the members step on.
-		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})
+		e.Actor = AuditByMember
 	case PrincipalCI:
 		// A CI token only checks contracts, which changes nothing.
 		return AuditEntry{}, fmt.Errorf("audit: %w", &ForbiddenError{})

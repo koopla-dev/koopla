@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -26,7 +27,7 @@ import (
 func (a *api) stream(w http.ResponseWriter, r *http.Request, who domain.Principal) {
 	// Subscribe before the first message, so no change falls between them.
 	sub := a.feed.Subscribe(r.Context())
-	first, err := a.hubBody(who)
+	first, err := a.hubBody(r.Context(), who)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -52,15 +53,24 @@ func (a *api) stream(w http.ResponseWriter, r *http.Request, who domain.Principa
 		case <-sub.Done():
 			return
 		case <-reauth.C:
-			if _, err := a.access.Authenticate(r.Context(), secret); err != nil {
+			now, err := a.access.Authenticate(r.Context(), secret)
+			if err != nil {
 				return
+			}
+			// A role changed while the stream is open: tell the client at
+			// once, so it shows what the new role may do (ADR-0037 §11).
+			if now.Role != who.Role || now.Member != who.Member {
+				who = now
+				if !a.sendChanges(r.Context(), w, rc, who, []core.Topic{core.TopicHub}) {
+					return
+				}
 			}
 		case <-keepAlive.C:
 			if !write(w, rc, ": keep-alive\n\n") {
 				return
 			}
 		case <-sub.Ready():
-			if !a.sendChanges(w, rc, who, sub.Take()) {
+			if !a.sendChanges(r.Context(), w, rc, who, sub.Take()) {
 				return
 			}
 			if rows, gap := sub.TakeActivity(); !a.sendActivity(w, rc, rows, gap) {
@@ -73,11 +83,11 @@ func (a *api) stream(w http.ResponseWriter, r *http.Request, who domain.Principa
 // sendChanges sends the messages for topics: a hub message if the hub
 // changed, and one invalidate message for the collections. It reports
 // whether the client is still there.
-func (a *api) sendChanges(w http.ResponseWriter, rc *http.ResponseController, who domain.Principal, topics []core.Topic) bool {
+func (a *api) sendChanges(ctx context.Context, w http.ResponseWriter, rc *http.ResponseController, who domain.Principal, topics []core.Topic) bool {
 	var collections []string
 	for _, t := range topics {
 		if t == core.TopicHub {
-			body, err := a.hubBody(who)
+			body, err := a.hubBody(ctx, who)
 			if err != nil || !a.send(w, rc, hubMessage{Type: "hub", Hub: body}) {
 				return false
 			}

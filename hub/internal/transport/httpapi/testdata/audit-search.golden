@@ -28,7 +28,8 @@ Content-Type: application/json
         "unchanged": 0
       },
       "prev": "f09f35fff15ee964352eb81f18f80be33d37d793958b7264053d8b562050172b",
-      "hash": "29b767c1e6f8b066bb7c6887807a05e212f1cd08a6131fc1bb35db047c7c346d"
+      "hash": "29b767c1e6f8b066bb7c6887807a05e212f1cd08a6131fc1bb35db047c7c346d",
+      "member": null
     }
   ],
   "next": null

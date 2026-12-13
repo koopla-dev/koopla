@@ -1,0 +1,10 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/invite-invalid",
+  "title": "The invite is not valid",
+  "status": 400,
+  "detail": "Check the link: it is the whole address, including everything after the #. Ask the owner who invited you for a new one.",
+  "code": "invite_invalid"
+}

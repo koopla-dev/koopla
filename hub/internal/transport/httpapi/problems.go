@@ -81,6 +81,9 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := accessProblem(err); ok {
 		return p, true
 	}
+	if p, ok := membersProblem(err); ok {
+		return p, true
+	}
 	if p, ok := rulesProblem(err); ok {
 		return p, true
 	}
@@ -130,7 +133,7 @@ func problemFor(err error) (p problem, known bool) {
 	case errors.As(err, &invalid):
 		return problemManifestInvalid(invalid), true
 	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
-		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
+		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrRequestNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
 		errors.Is(err, domain.ErrReplayNotJSON), errors.Is(err, domain.ErrPairingRequestNotJSON),
 		errors.Is(err, domain.ErrServerCredentialRequestNotJSON):
 		return problemNotJSON(), true

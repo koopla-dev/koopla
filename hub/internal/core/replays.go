@@ -96,8 +96,12 @@ func (r *Replays) Start(ctx context.Context, who domain.Principal, req domain.Re
 	if err != nil {
 		return domain.ReplayStarted{}, err
 	}
+	actor, ok := who.AuditActor()
+	if !ok {
+		return domain.ReplayStarted{}, &domain.ForbiddenError{Role: domain.RoleEditor}
+	}
 	record := domain.ReplayRecord{
-		ID: domain.NewReplayID(at, b), At: at, Actor: domain.AuditByOperator, Token: who.Token,
+		ID: domain.NewReplayID(at, b), At: at, Actor: actor, Token: who.Token,
 		Against: req.Against, Select: req.Select,
 	}
 

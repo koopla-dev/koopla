@@ -94,7 +94,7 @@ func TestMessage(t *testing.T) {
 		`"at":"2026-12-07T10:12:03.114Z","actor":"operator","token":"tok_9c1e4be27a10c9d3","app":null,"apps":["crm","invoicer","notes","shop"],` +
 		`"action":"rule.applied","kind":"rule","detail":{"revision":8,"basedOn":7,"commit":"main@4f2a91c","added":["notify-on-refund"],` +
 		`"changed":["invoice-on-order","notes-to-crm"],"removed":["old-weekly-digest"],"unchanged":10},` +
-		`"prev":"b5a553db83fedec5d921606fef7ac106de64b8e113fb761a8c4cf90b4f7bfa7f","hash":"2be9d3edca8a20877b38b1abdf5c586903f42ff24528f5cf68728ccc8bdfe23a"}}`
+		`"prev":"b5a553db83fedec5d921606fef7ac106de64b8e113fb761a8c4cf90b4f7bfa7f","hash":"2be9d3edca8a20877b38b1abdf5c586903f42ff24528f5cf68728ccc8bdfe23a","member":null}}`
 	if string(body) != want {
 		t.Errorf("body:\n got %s\nwant %s", body, want)
 	}
@@ -124,6 +124,26 @@ func TestDetailThatIsNotAnObject(t *testing.T) {
 	body := *r.body.Load()
 	if !strings.Contains(string(body), `"detail":null`) || validate.HubAPI("AuditWebhookMessage", body) != nil {
 		t.Errorf("body = %s, want a valid message with a null detail", body)
+	}
+}
+
+// TestMemberEntryNamesTheMember: an entry made by a member carries who they
+// are in data.member, which the hash doesn't cover (ADR-0037 §7).
+func TestMemberEntryNamesTheMember(t *testing.T) {
+	t.Parallel()
+	r := newReceiver(t, http.StatusOK)
+	e := entry()
+	e.Actor = domain.AuditByMember
+	e.Member = &domain.AuditMember{ID: "mem_0123456789abcdef", Name: "Mira K.", Email: "mira@acme.io"}
+	if err := send(t, newSender(), r.URL, e); err != nil {
+		t.Fatal(err)
+	}
+	body := *r.body.Load()
+	if err := validate.HubAPI("AuditWebhookMessage", body); err != nil {
+		t.Errorf("the body breaks AuditWebhookMessage: %v\n%s", err, body)
+	}
+	if want := `"member":{"id":"mem_0123456789abcdef","name":"Mira K.","email":"mira@acme.io"}`; !strings.Contains(string(body), want) {
+		t.Errorf("body = %s, want it to hold %s", body, want)
 	}
 }
 

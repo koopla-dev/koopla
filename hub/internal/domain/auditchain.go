@@ -105,7 +105,7 @@ func checkAuditEntry(e AuditEntry) error {
 		if e.Token != "" {
 			return bad("token", string(e.Token))
 		}
-	case AuditByOperator, AuditByApp:
+	case AuditByOperator, AuditByMember, AuditByApp:
 		if !auditTokenPattern.MatchString(string(e.Token)) {
 			return bad("token", string(e.Token))
 		}

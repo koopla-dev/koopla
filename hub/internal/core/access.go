@@ -86,9 +86,13 @@ type ListedToken struct {
 
 // Authenticate returns the principal a secret acts for. Every request
 // checks the store, with no cache, so a revoked token fails on its next
-// request (ADR-0007 §7). It fails with domain.ErrUnauthenticated for a
-// secret that is unknown, revoked or expired. A sign-in link is not a token,
-// so it is unknown here: only SignInWithLink takes one (ADR-0036 §9).
+// request (ADR-0007 §7). A session also asks its parent, the token that
+// signed it in, and a member token its member, so revoking the parent,
+// removing the member and changing their role all take effect on the next
+// request (ADR-0037 §2). It fails with domain.ErrUnauthenticated for a
+// secret that is unknown, revoked or expired. A sign-in link or an invite
+// is not a token, so each is unknown here: only SignInWithLink and
+// Members.Accept take one (ADR-0036 §9, ADR-0037 §3).
 func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Principal, error) {
 	if secret == "" {
 		return domain.Principal{}, domain.ErrUnauthenticated
@@ -96,22 +100,25 @@ func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Princi
 	hash := domain.HashSecret(secret)
 	now := a.now()
 
-	var token domain.Token
+	var (
+		token domain.Token
+		who   domain.Principal
+	)
 	err := a.store.View(ctx, func(tx ReadTx) error {
 		var err error
-		token, err = activeToken(ctx, tx, hash, now)
+		token, who, err = authenticated(ctx, tx, hash, now)
 		return err
 	})
 	if err != nil {
 		return domain.Principal{}, err
 	}
 	if !token.LastUsedAt.IsZero() && now.Sub(token.LastUsedAt) <= lastUsedPrecision {
-		return token.Principal(), nil
+		return who, nil
 	}
 	err = a.store.Update(ctx, func(tx Tx) error {
 		// Read again: the token may have been revoked since.
 		var err error
-		token, err = activeToken(ctx, tx, hash, now)
+		token, who, err = authenticated(ctx, tx, hash, now)
 		if err != nil {
 			return err
 		}
@@ -125,7 +132,68 @@ func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Princi
 		// The token list shows lastUsedAt; other tokens aren't listed.
 		a.feed.Publish(TopicTokens)
 	}
-	return token.Principal(), nil
+	return who, nil
+}
+
+// authenticated finds the active token with hash and the principal it acts
+// for.
+func authenticated(ctx context.Context, tx ReadTx, hash string, now time.Time) (domain.Token, domain.Principal, error) {
+	token, err := activeToken(ctx, tx, hash, now)
+	if err != nil {
+		return domain.Token{}, domain.Principal{}, err
+	}
+	who, err := principalOf(ctx, tx, token, now)
+	return token, who, err
+}
+
+// principalOf is who an active token acts for. A session acts as its parent
+// does, a member token as its member does, with the member's role as it is
+// now.
+func principalOf(ctx context.Context, tx ReadTx, token domain.Token, now time.Time) (domain.Principal, error) {
+	switch token.Kind {
+	case domain.TokenSession:
+		parent, err := tx.Token(ctx, token.Parent)
+		var notFound *domain.TokenNotFoundError
+		switch {
+		case errors.As(err, &notFound):
+			return domain.Principal{}, domain.ErrUnauthenticated
+		case err != nil:
+			return domain.Principal{}, err
+		case !parent.Active(now):
+			return domain.Principal{}, domain.ErrUnauthenticated
+		case parent.Kind == domain.TokenMember:
+			who, err := memberPrincipal(ctx, tx, parent)
+			who.Session = token.ID
+			return who, err
+		default:
+			who := token.Principal()
+			who.Session = token.ID
+			return who, nil
+		}
+	case domain.TokenMember:
+		return memberPrincipal(ctx, tx, token)
+	case domain.TokenOperator, domain.TokenApp, domain.TokenCI:
+		return token.Principal(), nil
+	default:
+		return domain.Principal{}, domain.ErrUnauthenticated
+	}
+}
+
+// memberPrincipal is the principal of a member token: its member, with
+// their role now. A removed member's tokens are revoked with them, so one
+// that still authenticates and names a removed member is refused anyway.
+func memberPrincipal(ctx context.Context, tx ReadTx, token domain.Token) (domain.Principal, error) {
+	member, err := tx.Member(ctx, token.Member)
+	var notFound *domain.MemberNotFoundError
+	switch {
+	case errors.As(err, &notFound):
+		return domain.Principal{}, domain.ErrUnauthenticated
+	case err != nil:
+		return domain.Principal{}, err
+	case !member.Current():
+		return domain.Principal{}, domain.ErrUnauthenticated
+	}
+	return domain.Principal{Kind: domain.PrincipalMember, Member: member.ID, Role: member.Role, Token: token.ID}, nil
 }
 
 func activeToken(ctx context.Context, tx ReadTx, hash string, now time.Time) (domain.Token, error) {
@@ -233,7 +301,7 @@ func (a *Access) CallKeys(ctx context.Context, who domain.Principal) ([]domain.P
 	return out, nil
 }
 
-// ResetOperator revokes the operator token and every session, and returns
+// ResetOperator revokes the operator token and the sessions it signed in, and returns
 // a new operator token. It is how an operator who lost the token gets back
 // in (ADR-0007 §3). It runs on the hub's machine with no credential, so the
 // hub is the actor of its token.operator_created entry, which counts the
@@ -253,10 +321,17 @@ func (a *Access) ResetOperator(ctx context.Context) (string, error) {
 		if err != nil {
 			return err
 		}
+		kinds := make(map[domain.TokenID]domain.TokenKind, len(tokens))
+		for _, t := range tokens {
+			kinds[t.ID] = t.Kind
+		}
 		sessions := 0
 		for _, t := range tokens {
-			if t.Listed() || !t.RevokedAt.IsZero() {
-				continue // app and CI tokens outlive the operator's
+			if t.Listed() || t.Kind == domain.TokenMember || !t.RevokedAt.IsZero() {
+				continue // app, CI and member tokens outlive the operator's
+			}
+			if t.Kind == domain.TokenSession && kinds[t.Parent] == domain.TokenMember {
+				continue // so do the sessions that members signed in
 			}
 			if t.Kind == domain.TokenSession && t.Active(now) {
 				sessions++
@@ -282,21 +357,28 @@ func (a *Access) ResetOperator(ctx context.Context) (string, error) {
 	return secret, nil
 }
 
-// SignIn creates a dashboard session for the operator and returns its
-// secret and expiry. Only the operator token signs in, so a session can't
-// extend itself. It also deletes expired sessions.
+// SignIn creates a dashboard session for the operator or a member and
+// returns its secret and expiry. Only the operator token or a member token
+// signs in, never a session, so a session can't extend itself. The session
+// remembers the token that created it, so ending that token ends it. It also
+// deletes expired sessions.
 func (a *Access) SignIn(ctx context.Context, who domain.Principal) (secret string, expires time.Time, err error) {
-	if err := requireOperatorPrincipal(who); err != nil {
-		return "", time.Time{}, err
+	if (who.Kind != domain.PrincipalOperator && who.Kind != domain.PrincipalMember) || who.Session != "" {
+		return "", time.Time{}, &domain.ForbiddenError{}
 	}
 	session, secret, err := a.newToken(domain.TokenSession)
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	session.ExpiresAt = session.CreatedAt.Add(domain.SessionLifetime)
+	session.Parent = who.Token
 	err = a.store.Update(ctx, func(tx Tx) error {
-		if err := requireOperatorToken(ctx, tx, who); err != nil {
+		credential, err := tx.Token(ctx, who.Token)
+		if err != nil {
 			return err
+		}
+		if credential.Kind != domain.TokenOperator && credential.Kind != domain.TokenMember {
+			return &domain.ForbiddenError{}
 		}
 		if err := tx.DeleteSessions(ctx, session.CreatedAt); err != nil {
 			return err
@@ -367,6 +449,15 @@ func (a *Access) SignInWithLink(ctx context.Context, link string) (secret string
 		case !l.Usable(now):
 			return domain.ErrUnauthenticated
 		}
+		tokens, err := tx.Tokens(ctx)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(tokens, func(t domain.Token) bool { return t.Kind == domain.TokenOperator && t.Active(now) })
+		if i < 0 {
+			return domain.ErrUnauthenticated
+		}
+		session.Parent = tokens[i].ID
 		l.UsedAt = now
 		if err := tx.PutSignInLink(ctx, l); err != nil {
 			return err
@@ -408,12 +499,12 @@ func requireOperatorToken(ctx context.Context, tx ReadTx, who domain.Principal) 
 // SignOut revokes the session the principal authenticated with. For any
 // other credential it changes nothing.
 func (a *Access) SignOut(ctx context.Context, who domain.Principal) error {
-	if who.Token == "" {
+	if who.Session == "" {
 		return nil
 	}
 	now := a.now()
 	return a.store.Update(ctx, func(tx Tx) error {
-		t, err := tx.Token(ctx, who.Token)
+		t, err := tx.Token(ctx, who.Session)
 		if err != nil {
 			return err
 		}

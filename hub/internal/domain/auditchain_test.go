@@ -92,7 +92,7 @@ func TestSealAuditEntryRefuses(t *testing.T) {
 		"apps with a space":       func(e *domain.AuditEntry) { e.Apps = []domain.AppID{"crm invoicer"} },
 		"apps unsorted":           func(e *domain.AuditEntry) { e.Apps = []domain.AppID{"shop", "crm"} },
 		"apps repeated":           func(e *domain.AuditEntry) { e.Apps = []domain.AppID{"crm", "crm"} },
-		"unknown actor":           func(e *domain.AuditEntry) { e.Actor = "member" },
+		"unknown actor":           func(e *domain.AuditEntry) { e.Actor = "robot" },
 		"hub with a token":        func(e *domain.AuditEntry) { e.Actor = domain.AuditByHub },
 		"operator without token":  func(e *domain.AuditEntry) { e.Token = "" },
 		"operator with an app":    func(e *domain.AuditEntry) { e.App = "shop" },

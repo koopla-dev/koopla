@@ -64,7 +64,8 @@ func (a *api) auditStats(w http.ResponseWriter, r *http.Request, who domain.Prin
 	writeJSON(w, http.StatusOK, auditStatsBody{
 		Since: timestamp(s.Since), Total: s.Total(),
 		ByActor: auditCounts{
-			Operator: s.ByActor[domain.AuditByOperator], App: s.ByActor[domain.AuditByApp], Hub: s.ByActor[domain.AuditByHub],
+			Operator: s.ByActor[domain.AuditByOperator], Member: s.ByActor[domain.AuditByMember],
+			App: s.ByActor[domain.AuditByApp], Hub: s.ByActor[domain.AuditByHub],
 		},
 	})
 }
@@ -91,8 +92,10 @@ func (a *api) verifyAudit(w http.ResponseWriter, r *http.Request, who domain.Pri
 }
 
 // auditCSVHeader is the export's header row: one column per hashed field,
-// and kind (ADR-0019 §7).
-var auditCSVHeader = []string{"seq", "id", "at", "actor", "token", "app", "apps", "action", "kind", "detail", "prev", "hash"}
+// kind (ADR-0019 §7), and last the email of the member behind a member entry
+// (ADR-0037 §7), so an export names people and every row's hash can still be
+// recomputed from its own cells.
+var auditCSVHeader = []string{"seq", "id", "at", "actor", "token", "app", "apps", "action", "kind", "detail", "prev", "hash", "member"}
 
 // exportAudit answers GET /api/v1/audit/export: every matching entry,
 // oldest first, as RFC 4180 CSV, streamed. Each cell but kind holds exactly
@@ -155,9 +158,13 @@ func (a *api) exportAudit(w http.ResponseWriter, r *http.Request, who domain.Pri
 
 // auditCSVRow is an entry's cells, in auditCSVHeader's order.
 func auditCSVRow(e domain.AuditEntry) []string {
+	var member string
+	if e.Member != nil {
+		member = e.Member.Email
+	}
 	return []string{
 		strconv.FormatInt(e.Seq, 10), string(e.ID), domain.FormatAuditTime(e.At), string(e.Actor), string(e.Token),
-		string(e.App), joinApps(e.Apps), string(e.Action), e.Action.Kind(), string(e.Detail), e.Prev, e.Hash,
+		string(e.App), joinApps(e.Apps), string(e.Action), e.Action.Kind(), string(e.Detail), e.Prev, e.Hash, member,
 	}
 }
 
@@ -211,6 +218,15 @@ type auditEntryBody struct {
 	Detail json.RawMessage `json:"detail"`
 	Prev   string          `json:"prev"`
 	Hash   string          `json:"hash"`
+	// Member names the person behind a member entry, as the store reads
+	// them: it is not hashed.
+	Member *auditMemberBody `json:"member"`
+}
+
+type auditMemberBody struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
 }
 
 // auditEntry is AuditEntry. Its detail is the stored object as it is, or
@@ -236,6 +252,9 @@ func auditEntry(e domain.AuditEntry) auditEntryBody {
 	if detail := e.ReadableDetail(); detail != nil {
 		out.Detail = detail
 	}
+	if e.Member != nil {
+		out.Member = &auditMemberBody{ID: string(e.Member.ID), Name: e.Member.Name, Email: e.Member.Email}
+	}
 	return out
 }
 
@@ -253,6 +272,7 @@ type auditStatsBody struct {
 
 type auditCounts struct {
 	Operator int `json:"operator"`
+	Member   int `json:"member"`
 	App      int `json:"app"`
 	Hub      int `json:"hub"`
 }

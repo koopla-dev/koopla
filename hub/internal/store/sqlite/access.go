@@ -14,7 +14,7 @@ import (
 // Tokens and pairing codes (ADR-0007 §10, migrations/0002_access.sql).
 
 //nolint:gosec // G101: a list of column names, not a credential
-const tokenColumns = `id, hash, kind, app, scopes, prefix, created_at, expires_at, last_used_at, revoked_at`
+const tokenColumns = `id, hash, kind, app, scopes, prefix, created_at, expires_at, last_used_at, revoked_at, member, parent`
 
 // codeQuery reads codes with the app their token paired.
 const codeQuery = `SELECT c.id, c.hash, c.scopes, c.created_at, c.expires_at, c.used_at, c.token, t.app
@@ -91,14 +91,15 @@ func (r readTx) PairingCodeByHash(ctx context.Context, hash string) (domain.Pair
 
 func (w writeTx) PutToken(ctx context.Context, t domain.Token) error {
 	_, err := w.tx.ExecContext(ctx,
-		`INSERT INTO tokens (`+tokenColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO tokens (`+tokenColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET
 		   hash = excluded.hash, kind = excluded.kind, app = excluded.app,
 		   scopes = excluded.scopes, prefix = excluded.prefix, created_at = excluded.created_at,
 		   expires_at = excluded.expires_at, last_used_at = excluded.last_used_at,
-		   revoked_at = excluded.revoked_at`,
+		   revoked_at = excluded.revoked_at, member = excluded.member, parent = excluded.parent`,
 		string(t.ID), t.Hash, string(t.Kind), nullString(string(t.App)), joinScopes(t.Scopes), t.Prefix,
-		t.CreatedAt.UnixMilli(), nullMillis(t.ExpiresAt), nullMillis(t.LastUsedAt), nullMillis(t.RevokedAt))
+		t.CreatedAt.UnixMilli(), nullMillis(t.ExpiresAt), nullMillis(t.LastUsedAt), nullMillis(t.RevokedAt),
+		nullString(string(t.Member)), nullString(string(t.Parent)))
 	if err != nil {
 		return fmt.Errorf("sqlite: put token %s: %w", t.ID, err)
 	}
@@ -139,11 +140,11 @@ func (w writeTx) DeleteSessions(ctx context.Context, expiredBefore time.Time) er
 func scanToken(s scanner) (domain.Token, error) {
 	var (
 		id, hash, kind, scopes, prefix string
-		app                            sql.NullString
+		app, member, parent            sql.NullString
 		createdAt                      int64
 		expiresAt, lastUsedAt, revoked sql.NullInt64
 	)
-	if err := s.Scan(&id, &hash, &kind, &app, &scopes, &prefix, &createdAt, &expiresAt, &lastUsedAt, &revoked); err != nil {
+	if err := s.Scan(&id, &hash, &kind, &app, &scopes, &prefix, &createdAt, &expiresAt, &lastUsedAt, &revoked, &member, &parent); err != nil {
 		return domain.Token{}, err
 	}
 	return domain.Token{
@@ -157,6 +158,8 @@ func scanToken(s scanner) (domain.Token, error) {
 		ExpiresAt:  fromNullMillis(expiresAt),
 		LastUsedAt: fromNullMillis(lastUsedAt),
 		RevokedAt:  fromNullMillis(revoked),
+		Member:     domain.MemberID(member.String),
+		Parent:     domain.TokenID(parent.String),
 	}, nil
 }
 

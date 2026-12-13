@@ -1,0 +1,10 @@
+410 Gone
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/invite-expired",
+  "title": "The invite has expired",
+  "status": 410,
+  "detail": "An invite works for 7 days. Ask the owner who invited you for a new one.",
+  "code": "invite_expired"
+}
