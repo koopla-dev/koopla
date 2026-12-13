@@ -62,6 +62,8 @@ type Calls struct {
 	// hooks reports an OAuth grant's access token a server refused
 	// (ADR-0034 §9).
 	hooks Hooks
+	// retention is how long records are kept.
+	retention func() time.Duration
 }
 
 // NewCalls returns Calls on store, sending through one caller per transport
@@ -84,8 +86,14 @@ func NewCalls(store Store, feed *Feed, callers map[domain.TransportKind]Caller, 
 		contracts: newContracts(),
 		key:       key,
 		hooks:     hooks,
+		retention: func() time.Duration { return domain.CallRetention },
 	}
 }
+
+// SetRetention makes Calls keep call records for as long as keep says,
+// asked on every write, in place of domain.CallRetention. cmd passes
+// Settings.Retention before the hub serves (ADR-0037 §5).
+func (c *Calls) SetRetention(keep func() time.Duration) { c.retention = keep }
 
 // Call sends one attempt of a call and records it.
 //
@@ -369,7 +377,7 @@ func (c *Calls) record(ctx context.Context, rec domain.CallRecord, to domain.Tra
 		if err := tx.AddCallRecord(ctx, rec); err != nil {
 			return err
 		}
-		if err := tx.DeleteCallRecords(ctx, now.Add(-domain.CallRetention), pruneLimit); err != nil {
+		if err := tx.DeleteCallRecords(ctx, now.Add(-c.retention()), pruneLimit); err != nil {
 			return err
 		}
 		if rec.Outcome.Attempted() {

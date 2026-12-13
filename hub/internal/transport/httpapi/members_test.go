@@ -369,6 +369,7 @@ var routeSamples = map[string]struct{ path, body string }{
 	"POST /api/v1/tokens":                       {body: `{"kind":"ci","app":"notes"}`},
 	"PUT /api/v1/tokens/{id}/server-credential": {body: `{"bearer":"abc"}`},
 	"POST /api/v1/invites":                      {body: `{"email":"someone@acme.io"}`},
+	"PUT /api/v1/settings":                      {body: `{"eventRetentionDays":30}`},
 	"PUT /api/v1/members/{id}/role":             {body: `{"role":"viewer"}`},
 }
 

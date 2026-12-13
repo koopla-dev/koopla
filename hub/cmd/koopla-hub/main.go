@@ -484,7 +484,16 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 			r.Trigger(token)
 		}
 	}
+	// The hub's name and retention are settings an owner changes, which the
+	// writes below read on every call (ADR-0037 §5).
+	settings, err := core.NewSettings(ctx, store, feed, now, rand.Reader, core.SettingsDefaults{
+		Name: cfg.name, PublicURL: cfg.redirectURI.PublicURL(), SingleUser: cfg.home != "",
+	})
+	if err != nil {
+		return err
+	}
 	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log, cfg.sealingKey, core.Hooks{Unauthorized: unauthorized})
+	calls.SetRetention(settings.Retention)
 	dispatcher = core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
@@ -547,12 +556,14 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		refreshingGrants.Wait()
 	}()
 
+	events := core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed)
+	events.SetRetention(settings.Retention)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
 		Registry:  core.NewRegistry(store, feed, now, rand.Reader, hooks),
 		Access:    access,
 		Contracts: core.NewContracts(store),
-		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed),
+		Events:    events,
 		Rules:     core.NewRules(store, feed, now, rand.Reader, hooks),
 		Drafts:    core.NewDrafts(store, feed, now),
 		Traffic:   core.NewTraffic(store, now),
@@ -562,12 +573,12 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		MCP:       mcpApps,
 		Consents:  core.NewConsents(mcpApps, reach.oauth, cfg.redirectURI, cfg.name),
 		Members: core.NewMembers(store, feed, now, rand.Reader, nil, cfg.redirectURI.PublicURL(),
-			cfg.home != "", func() string { return cfg.name }),
+			cfg.home != "", settings.Name),
+		Settings: settings,
 		Sessions: sessions,
 		Sockets:  sockets,
 		Feed:     feed,
 		Monitor:  monitor,
-		Name:     cfg.name,
 		Version:  version,
 		Log:      log,
 		Now:      now,

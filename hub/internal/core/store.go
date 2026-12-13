@@ -69,6 +69,9 @@ type ReadTx interface {
 	// OpenInvites returns the invites that were neither used nor revoked,
 	// expired ones included, newest first.
 	OpenInvites(ctx context.Context) ([]domain.Invite, error)
+	// HubSettings returns the hub's settings: the defaults while no owner
+	// has changed one (ADR-0037 §5).
+	HubSettings(ctx context.Context) (domain.HubSettings, error)
 	// AppTokens returns one app's tokens, revoked ones included, in any
 	// order.
 	AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error)
@@ -253,6 +256,8 @@ type Tx interface {
 	PutMember(ctx context.Context, m domain.Member) error
 	// PutInvite inserts the invite or replaces the one with its id.
 	PutInvite(ctx context.Context, i domain.Invite) error
+	// PutHubSettings stores the hub's settings.
+	PutHubSettings(ctx context.Context, s domain.HubSettings) error
 	// PutSignInLink inserts the sign-in link or replaces the one with its
 	// hash.
 	PutSignInLink(ctx context.Context, l domain.SignInLink) error

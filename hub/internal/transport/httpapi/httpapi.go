@@ -84,8 +84,11 @@ type Config struct {
 	Feed *core.Feed
 	// Monitor holds the hub's health.
 	Monitor *core.Monitor
-	// Name and Version are the hub's, as GET /api/v1/hub reports them.
-	Name, Version string
+	// Settings holds the hub's name, which GET /api/v1/hub and a pairing
+	// report, and the rest of its settings (ADR-0037 §5).
+	Settings *core.Settings
+	// Version is the hub's, as GET /api/v1/hub reports it.
+	Version string
 	// KeepAlive is how often an idle stream sends a comment. Zero means 15
 	// seconds.
 	KeepAlive time.Duration
@@ -96,28 +99,29 @@ type Config struct {
 }
 
 type api struct {
-	registry      *core.Registry
-	access        *core.Access
-	contracts     *core.Contracts
-	events        *core.Events
-	rules         *core.Rules
-	drafts        *core.Drafts
-	traffic       *core.Traffic
-	eventLog      *core.EventLog
-	audit         *core.Audit
-	replays       *core.Replays
-	mcp           *core.MCP
-	consents      *core.Consents
-	members       *core.Members
-	sessions      *core.Sessions
-	sockets       Sockets
-	now           func() time.Time
-	feed          *core.Feed
-	monitor       *core.Monitor
-	name, version string
-	keepAlive     time.Duration
-	reauth        time.Duration
-	log           *slog.Logger
+	registry  *core.Registry
+	access    *core.Access
+	contracts *core.Contracts
+	events    *core.Events
+	rules     *core.Rules
+	drafts    *core.Drafts
+	traffic   *core.Traffic
+	eventLog  *core.EventLog
+	audit     *core.Audit
+	replays   *core.Replays
+	mcp       *core.MCP
+	consents  *core.Consents
+	members   *core.Members
+	sessions  *core.Sessions
+	sockets   Sockets
+	now       func() time.Time
+	feed      *core.Feed
+	monitor   *core.Monitor
+	settings  *core.Settings
+	version   string
+	keepAlive time.Duration
+	reauth    time.Duration
+	log       *slog.Logger
 }
 
 // New returns the API's handler. Mount it at "/api/": it answers every path
@@ -147,7 +151,7 @@ func New(cfg Config) http.Handler {
 		now:       cfg.Now,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
-		name:      cfg.Name,
+		settings:  cfg.Settings,
 		version:   cfg.Version,
 		keepAlive: cmp.Or(cfg.KeepAlive, defaultKeepAlive),
 		reauth:    cmp.Or(cfg.Reauthenticate, defaultReauthenticate),
@@ -233,7 +237,7 @@ func (a *api) checkManifest(w http.ResponseWriter, r *http.Request, who domain.P
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, contractCheck(check, a.name))
+	writeJSON(w, http.StatusOK, contractCheck(check, a.settings.Name()))
 }
 
 func (a *api) heartbeat(w http.ResponseWriter, r *http.Request, who domain.Principal) {
@@ -550,7 +554,7 @@ func (a *api) hubBody(ctx context.Context, who domain.Principal) (hubBody, error
 		m := memberOf(member)
 		you = youBody{Kind: "member", Role: string(member.Role), Member: &m}
 	}
-	return hub(a.name, a.version, health, you), nil
+	return hub(a.settings.Name(), a.version, health, you), nil
 }
 
 // callKeys lists the public keys the hub signs its calls with, for any app

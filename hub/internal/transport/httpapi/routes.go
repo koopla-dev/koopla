@@ -157,6 +157,8 @@ var routeTable = []route{
 	{"PUT /api/v1/members/{id}/role", AccessOwner, authed((*api).setMemberRole)},
 	{"DELETE /api/v1/members/{id}", AccessOwner, authed((*api).removeMember)},
 	{"POST /api/v1/members/{id}/sign-in-reset", AccessOwner, authed((*api).resetSignIn)},
+	{"GET /api/v1/settings", AccessViewer, authed((*api).readSettings)},
+	{"PUT /api/v1/settings", AccessOwner, authed((*api).updateSettings)},
 }
 
 // Routes lists the API's routes, for tests that run every one.

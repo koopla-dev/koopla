@@ -423,7 +423,7 @@ func TestSecretsNeverLogged(t *testing.T) {
 		Access:   access,
 		Feed:     feed,
 		Monitor:  core.NewMonitor(store, feed, c.Now, log),
-		Name:     "hub.local",
+		Settings: testSettings(t),
 		Version:  "0.1.0",
 		Log:      log,
 	}), clock: c, operator: operator}

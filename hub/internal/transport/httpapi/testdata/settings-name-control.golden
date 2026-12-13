@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/settings-invalid",
+  "title": "The settings are invalid",
+  "status": 422,
+  "detail": "The request breaks SettingsRequest in hub-api.schema.json. Nothing was changed.",
+  "code": "settings_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/name",
+      "message": "a hub name has no control characters"
+    }
+  ]
+}

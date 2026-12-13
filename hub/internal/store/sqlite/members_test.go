@@ -124,3 +124,42 @@ func TestMemberAndInviteRoundTrip(t *testing.T) {
 		t.Errorf("a removed member's address, invited again: %v", err)
 	}
 }
+
+func TestHubSettingsRoundTrip(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := open(t, filepath.Join(t.TempDir(), "hub.db"))
+
+	read := func() domain.HubSettings {
+		var got domain.HubSettings
+		err := store.View(ctx, func(tx core.ReadTx) error {
+			var err error
+			got, err = tx.HubSettings(ctx)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := read(); got != domain.DefaultHubSettings() {
+		t.Errorf("settings of a new hub = %+v, want the defaults", got)
+	}
+	for _, want := range []domain.HubSettings{
+		{Name: "acme-hub", EventRetentionDays: 90},
+		{EventRetentionDays: 30},
+	} {
+		if err := store.Update(ctx, func(tx core.Tx) error { return tx.PutHubSettings(ctx, want) }); err != nil {
+			t.Fatal(err)
+		}
+		if got := read(); got != want {
+			t.Errorf("settings = %+v, want %+v", got, want)
+		}
+	}
+	err := store.Update(ctx, func(tx core.Tx) error {
+		return tx.PutHubSettings(ctx, domain.HubSettings{EventRetentionDays: 14})
+	})
+	if err == nil {
+		t.Error("a retention of 14 days was stored: only 7, 30 and 90 are")
+	}
+}

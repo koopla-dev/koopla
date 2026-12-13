@@ -25,6 +25,8 @@ type Events struct {
 	changed   func(domain.EventID)
 	contracts *contracts
 	ruleSets  *ruleSets
+	// retention is how long events are kept.
+	retention func() time.Duration
 }
 
 // NewEvents returns Events on store. now and random are as for NewAccess.
@@ -42,8 +44,14 @@ func NewEvents(store Store, now func() time.Time, random io.Reader, wake func(),
 		changed:   changed,
 		contracts: newContracts(),
 		ruleSets:  &ruleSets{},
+		retention: func() time.Duration { return domain.EventRetention },
 	}
 }
+
+// SetRetention makes Events keep events for as long as keep says, asked on
+// every write, in place of domain.EventRetention. cmd passes
+// Settings.Retention before the hub serves (ADR-0037 §5).
+func (e *Events) SetRetention(keep func() time.Duration) { e.retention = keep }
 
 // EventReceipt is what the hub answers a stored event with.
 type EventReceipt struct {
@@ -212,7 +220,7 @@ func (e *Events) record(ctx context.Context, rec domain.EventRecord, deliveries 
 		if err := tx.AddEvent(ctx, rec, deliveries); err != nil {
 			return err
 		}
-		if err := tx.DeleteEvents(ctx, rec.ReceivedAt.Add(-domain.EventRetention), pruneLimit); err != nil {
+		if err := tx.DeleteEvents(ctx, rec.ReceivedAt.Add(-e.retention()), pruneLimit); err != nil {
 			return err
 		}
 		app, err := tx.App(ctx, rec.App)

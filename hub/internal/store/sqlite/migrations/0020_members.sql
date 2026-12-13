@@ -98,3 +98,11 @@ CREATE TABLE invites (
   used_at    INTEGER,
   revoked_at INTEGER
 ) STRICT;
+
+-- The hub's settings (ADR-0037 §5): one row at most, written the first time
+-- an owner changes one. Without it the hub uses its flag's name and 7 days.
+CREATE TABLE hub_settings (
+  id                   INTEGER PRIMARY KEY CHECK (id = 1),
+  name                 TEXT,                      -- NULL: the flag's name
+  event_retention_days INTEGER NOT NULL DEFAULT 7 CHECK (event_retention_days IN (7, 30, 90))
+) STRICT;

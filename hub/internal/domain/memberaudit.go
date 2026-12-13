@@ -101,3 +101,19 @@ func nonNilTokens(t []TokenID) []TokenID {
 	}
 	return t
 }
+
+// The settings.changed entries of the hub's own settings (ADR-0037 §7).
+const (
+	AuditHubNameSetting   = "hub.name"
+	AuditRetentionSetting = "events.retention"
+)
+
+// NewSettingChangedAuditEntry is the entry of who changing one setting.
+// Before and After are the values as they were and are: a name, or days.
+func NewSettingChangedAuditEntry(id AuditID, at time.Time, who Principal, change SettingChange) (AuditEntry, error) {
+	return newAuditEntry(id, at, who, AuditSettingsChanged, nil, struct {
+		Setting string `json:"setting"`
+		Before  any    `json:"before"`
+		After   any    `json:"after"`
+	}{change.Setting, change.Before, change.After})
+}

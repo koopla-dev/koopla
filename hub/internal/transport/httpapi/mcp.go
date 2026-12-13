@@ -41,7 +41,7 @@ func (a *api) pair(w http.ResponseWriter, r *http.Request) {
 		// The code isn't spent while the sign-in is pending (ADR-0034 §6).
 		writeJSON(w, http.StatusAccepted, pairingPendingBody{Consent: consentBody(*out.Pending)})
 	default:
-		writeJSON(w, http.StatusCreated, pairedResponse(out.Paired, a.name))
+		writeJSON(w, http.StatusCreated, pairedResponse(out.Paired, a.settings.Name()))
 	}
 }
 
