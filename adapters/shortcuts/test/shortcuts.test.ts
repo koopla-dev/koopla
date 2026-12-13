@@ -58,7 +58,7 @@ describe("macShortcuts", () => {
         identifier: id,
         inputPath: "/s/input.json",
         outputPath: "/s/output",
-        outputType: "public.json",
+        outputType: "public.plain-text",
       },
       never,
     );
@@ -74,7 +74,7 @@ describe("macShortcuts", () => {
           "--output-path",
           "/s/output",
           "--output-type",
-          "public.json",
+          "public.plain-text",
         ],
       },
     ]);

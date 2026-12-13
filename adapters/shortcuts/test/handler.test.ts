@@ -5,7 +5,9 @@ import { ConsentStore, type ConsentKey } from "../src/consent.js";
 import { Gate } from "../src/gate.js";
 import { handler, hubGraceMs, isTextSchema } from "../src/handler.js";
 import { Serial } from "../src/serial.js";
+import { macShortcuts, shortcutsBinary } from "../src/shortcuts.js";
 import {
+  fakeExec,
   FakePrompter,
   FakeScratch,
   FakeShortcuts,
@@ -84,6 +86,81 @@ function setup(action: ActionConfig = addTodo): Setup {
       }),
   };
 }
+
+/**
+ * The handler over the real port, with only the process faked: the argv that
+ * `/usr/bin/shortcuts` gets. macOS 27 writes no output file for
+ * `public.utf8-plain-text` or, for a text shortcut, `public.json`
+ * (BORG-540), so a fake port can't catch a wrong type.
+ */
+async function argvOf(
+  action: ActionConfig,
+  wrote: string,
+): Promise<readonly string[]> {
+  const scratch = new FakeScratch();
+  const { exec, calls } = fakeExec((_, args) => {
+    if (args[0] === "list") {
+      return { stdout: `${things.name} (${things.identifier})\n` };
+    }
+    scratch.latest().output = wrote;
+    return {};
+  });
+  const store = new ConsentStore(new Folder(), () => new Date(0));
+  await store.record(key, "allow", "terminal");
+  const handle = handler("add_todo", action, {
+    shortcuts: macShortcuts(exec),
+    gate: new Gate({
+      hub,
+      app: "mac",
+      store,
+      prompter: new FakePrompter(),
+      out: () => undefined,
+    }),
+    scratch,
+    serial: new Serial(),
+    out: () => undefined,
+    width: 8,
+  });
+  await handle(
+    { title: "Buy milk" },
+    {
+      id: "call_1",
+      attempt: 1,
+      rule: "todo-on-order",
+      event: "evt_1",
+      signal: new AbortController().signal,
+    },
+  );
+  const run = calls.find((c) => c.args[0] === "run");
+  expect(run?.file).toBe(shortcutsBinary);
+  return run?.args ?? [];
+}
+
+describe("handler over the real port: the argv of shortcuts run", () => {
+  it.each([
+    ["text", { type: "string" }, "created\n"],
+    ["JSON", { type: "object" }, '{"id":"ord_1"}'],
+  ])(
+    "asks for public.plain-text when the output is %s",
+    async (_, output, wrote) => {
+      expect(
+        await argvOf(
+          { shortcut: things.name, input: { type: "object" }, output },
+          wrote,
+        ),
+      ).toEqual([
+        "run",
+        things.identifier,
+        "--input-path",
+        "/scratch/1/input.json",
+        "--output-path",
+        "/scratch/1/output",
+        "--output-type",
+        "public.plain-text",
+      ]);
+    },
+  );
+});
 
 async function failure(promise: Promise<unknown>): Promise<ActionError> {
   const error = await promise.then(
@@ -203,7 +280,7 @@ describe("handler: running (ADR-0039 §6)", () => {
       identifier: things.identifier,
       inputPath: "/scratch/1/input.json",
       outputPath: "/scratch/1/output",
-      outputType: "public.utf8-plain-text",
+      outputType: "public.plain-text",
     });
     expect(s.scratch.dirs[0]?.removed).toBe(true);
     expect(s.lines).toEqual([
@@ -242,7 +319,7 @@ describe("handler: running (ADR-0039 §6)", () => {
     expect(await s.call()).toBe("a\n");
   });
 
-  it("parses the output as JSON for any other schema, and asks for JSON", async () => {
+  it("parses the output as JSON for any other schema", async () => {
     const json = setup({
       shortcut: "Add to Things",
       output: { type: "object" },
@@ -253,7 +330,9 @@ describe("handler: running (ADR-0039 §6)", () => {
       return Promise.resolve({ kind: "done" });
     };
     expect(await json.call()).toEqual({ id: 7 });
-    expect(json.shortcuts.runs[0]?.request.outputType).toBe("public.json");
+    expect(json.shortcuts.runs[0]?.request.outputType).toBe(
+      "public.plain-text",
+    );
   });
 
   it("answers 502 when JSON is expected and the shortcut wrote something else, or nothing", async () => {
