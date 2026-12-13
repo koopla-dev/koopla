@@ -341,7 +341,7 @@ async function axe(page: Page, label: string): Promise<number> {
 
 /** Pastes a token into the sign-in panel and submits it with Enter. */
 async function signIn(page: Page, token: string): Promise<void> {
-  const field = page.getByLabel("Operator token");
+  const field = page.getByLabel("Token", { exact: true });
   await field.fill(token);
   await field.press("Enter");
 }

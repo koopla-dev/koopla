@@ -822,7 +822,7 @@ describe("failed (spec §3.5)", () => {
     });
     await openPanel(user);
     await saveWith(user);
-    await screen.findByLabelText("Operator token");
+    await screen.findByLabelText("Token");
   });
 });
 

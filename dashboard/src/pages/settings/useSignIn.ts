@@ -10,6 +10,11 @@ import {
 import { consentQuery, queryKeys, startConsent } from "../../api/queries.js";
 import type { Announce } from "../../features/pairing/announce.js";
 import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
+import {
   consentFailure,
   expiredMessage,
   readFailure,
@@ -57,6 +62,7 @@ interface SignIn {
  */
 export function useSignIn({ tokenId, ctx, announce, onGone }: Options): SignIn {
   const queryClient = useQueryClient();
+  const guard = useGuard();
   const [failure, setFailure] = useState<ReactNode>();
   const [done, setDone] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -91,9 +97,14 @@ export function useSignIn({ tokenId, ctx, announce, onGone }: Options): SignIn {
   );
 
   const start = useMutation({
-    mutationFn: startConsent,
+    mutationFn: (id: string) => guard(() => startConsent(id)),
     gcTime: 0,
     onError: (err) => {
+      if (err instanceof Forbidden) {
+        announceForbidden(err, latest.current.announce);
+        setFailure(err.message);
+        return;
+      }
       apply(startFailure(err, latest.current.ctx));
     },
   });

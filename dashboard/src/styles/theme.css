@@ -33,6 +33,12 @@
   --width-ci-app: 280px; /* BORG-482 spec §2.1: the CI token panel's app select */
   --width-bearer-field: 360px; /* credential spec §3.1: the bearer token's input at wide */
 
+  /* Members and Notifications (SettingsMembers.dc.html; design/specs/dashboard-settings.md). */
+  --width-invite-role: 112px; /* spec §3.2: the invite row's role select */
+  --min-width-invite-email: 220px; /* SettingsMembers.dc.html: the invite field; spec §3.2 */
+  --width-matrix-col: 64px; /* spec §4.1: a channel's column in the matrix, three fit at 320px */
+  --animate-fade-in: fade-in var(--duration-300) var(--ease-out) both; /* Settings.dc.html "✓ Saved" fades in over .3s; spec §2.2 */
+
   /* Overview and Apps (BORG-404 spec). */
   --width-app-list: 280px; /* AppsTable.dc.html left column; spec §3 */
   --width-spark: 110px; /* AppsTable.dc.html LAST HOUR; spec §3 */
@@ -184,6 +190,12 @@
       var(--color-accent-default) var(--opacity-14),
       transparent
     );
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 

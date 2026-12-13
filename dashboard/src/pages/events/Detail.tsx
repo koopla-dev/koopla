@@ -33,6 +33,7 @@ import type { Announce } from "../../features/pairing/announce.js";
 import { Icon } from "../../ui/Icon.js";
 import { hoursMinutesSeconds } from "../../ui/time.js";
 import { JsonBox } from "../../ui/JsonBox.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { ReplayArea } from "./ReplayArea.js";
 
 export interface DetailProps {
@@ -287,6 +288,8 @@ function Body({
   onRule: (rule: string) => void;
   announce: Announce;
 }) {
+  // Replaying is for editors and owners (settings spec §6.2).
+  const mayReplay = useCan()("editor");
   // The rules as they are now, and as they were when the event arrived,
   // only for an event with a failed call (spec §12.3).
   const failed = detail.deliveries.some((d) => d.state === "failed");
@@ -345,12 +348,14 @@ function Body({
           ))}
         </ol>
       </div>
-      <ReplayArea
-        detail={detail}
-        change={change}
-        activeRevision={active.data?.revision}
-        announce={announce}
-      />
+      {mayReplay && (
+        <ReplayArea
+          detail={detail}
+          change={change}
+          activeRevision={active.data?.revision}
+          announce={announce}
+        />
+      )}
       <JsonBox
         value={detail.payload}
         label="Payload"

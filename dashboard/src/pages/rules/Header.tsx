@@ -38,6 +38,7 @@ export function Header({
   latest,
   editing,
   hasDraft,
+  mayEdit,
   pause,
   gone,
   editRef,
@@ -59,6 +60,8 @@ export function Header({
   latest: RuleRevision | undefined;
   editing: boolean;
   hasDraft: boolean;
+  /** An editor or owner: Pause, Resume and Edit are not rendered otherwise. */
+  mayEdit: boolean;
   /** Undefined for a rule the hub doesn't run. */
   pause: PauseControl | undefined;
   /** 404 rule_not_found from Pause or Resume. */
@@ -142,7 +145,7 @@ export function Header({
         )}
       </div>
       <div className="flex gap-8">
-        {pause !== undefined && (
+        {mayEdit && pause !== undefined && (
           <button
             ref={pauseRef}
             type="button"
@@ -166,7 +169,7 @@ export function Header({
             )}
           </button>
         )}
-        {!editing && (
+        {mayEdit && !editing && (
           <button ref={editRef} type="button" onClick={onEdit} className={TEXT}>
             <span aria-hidden="true" className="mr-6">
               ✎

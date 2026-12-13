@@ -9,6 +9,8 @@ import {
   useAnnouncer,
   type Announce,
 } from "../../features/pairing/announce.js";
+import { useEditingClosed } from "../../features/roles/useRoleChange.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { useClock } from "../../ui/clock.js";
 import { Icon } from "../../ui/Icon.js";
 import { Log, MAX_EMPTY_READS, type LogState } from "./Log.js";
@@ -89,6 +91,10 @@ export function AuditPage() {
   const hubEmpty = !isFiltered && loaded && entries.length === 0 && !more;
   const now = useClock(60_000);
   const [message, announce] = useAnnouncer();
+  // The webhook's URL is owner-only, even to read (ADR-0037 §4): the card
+  // isn't rendered for anyone else, and asks for nothing.
+  const mayStream = useCan()("owner");
+  useEditingClosed(announce, "owner");
 
   // Open Details, keyed by id, closed when the filters change. An exact id
   // search opens its one entry (spec §2).
@@ -225,7 +231,7 @@ export function AuditPage() {
       <div className="grid grid-cols-1 items-start gap-14 wide:grid-cols-audit">
         <div className="flex flex-col gap-14 wide:sticky wide:top-22 wide:col-start-2 wide:row-start-1">
           <WeekCard />
-          <WebhookCard />
+          {mayStream && <WebhookCard announce={announce} />}
         </div>
         <div className="min-w-0 wide:col-start-1 wide:row-start-1">
           <Log

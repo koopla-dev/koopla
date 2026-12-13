@@ -43,6 +43,8 @@ interface CredentialLineProps {
   now: number;
   /** A panel is open: the buttons are gone until it closes (spec §3, §8.2). */
   open: boolean;
+  /** An editor or owner: a viewer sees the state and no buttons. */
+  mayEdit: boolean;
   onOpen: (panel: PanelKind) => void;
   /**
    * Each panel's button, where focus returns when that panel closes: the
@@ -63,6 +65,7 @@ export function CredentialLine({
   host,
   now,
   open,
+  mayEdit,
   onOpen,
   buttonRef,
 }: CredentialLineProps) {
@@ -85,7 +88,7 @@ export function CredentialLine({
               now={now}
             />
           )}
-          {line.kind === "serving" && !open && (
+          {mayEdit && line.kind === "serving" && !open && (
             <div className="ml-auto flex flex-wrap justify-end gap-8">
               {lineActions(credential).map((action) => (
                 <button

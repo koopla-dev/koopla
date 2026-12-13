@@ -91,6 +91,11 @@ export class FakeLive implements Live {
     this.set({ phase: "connecting", sessionEnded: false });
   });
 
+  /** Signing out on purpose shows sign-in without the ended notice. */
+  readonly endSession: Mock<() => void> = vi.fn(() => {
+    this.set({ phase: "signedOut", sessionEnded: false });
+  });
+
   constructor(status: HubStatus) {
     this.status = status;
   }

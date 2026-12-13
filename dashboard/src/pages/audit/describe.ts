@@ -1,5 +1,6 @@
 import type { AuditEntry, Replay } from "@koopla/spec/types";
 import { whyOf } from "../../features/events/wording.js";
+import { initials as initialsOf } from "../../ui/initials.js";
 import { hoursMinutes } from "../../ui/time.js";
 import { monthDay } from "./time.js";
 
@@ -43,7 +44,7 @@ export type DetailLine =
   | { kind: "replay"; key: "result"; replay: string };
 
 export interface Described {
-  /** "Operator", "Hub" or the app's id. */
+  /** "Operator", a member's name, "Hub" or the app's id. */
   actor: string;
   /** What follows the actor: "deployed 2 rule changes from main@4f2a91c". */
   sentence: Part[];
@@ -109,16 +110,39 @@ const wordFor = (
 ): string | undefined =>
   key !== undefined && Object.hasOwn(table, key) ? table[key] : undefined;
 
+/**
+ * A member's name, or their email when the name is empty, or "A member" when
+ * the hub doesn't know them (spec §3.15).
+ */
+function memberName(entry: AuditEntry): string {
+  const member = entry.member;
+  if (member === null) return "A member";
+  return member.name.trim() === "" ? member.email : member.name;
+}
+
 /** Who made the change (ADR-0019 §11): ids for apps, as Events shows them. */
 export function actorName(entry: AuditEntry): string {
   if (entry.actor === "operator") return "Operator";
+  if (entry.actor === "member") return memberName(entry);
   if (entry.actor === "hub") return "Hub";
   return entry.app ?? "An app";
 }
 
-/** The avatar's letters (spec §2): OP, the app's first letter, or K. */
+/**
+ * The avatar's letters (spec §2, §3.15): OP, the member's initials, the
+ * app's first letter, or K.
+ */
 export function initials(entry: AuditEntry): string {
   if (entry.actor === "operator") return "OP";
+  if (entry.actor === "member") {
+    const member = entry.member;
+    // An email gives its first letter, as a pending invite's avatar does.
+    return initialsOf(
+      member !== null && member.name.trim() === ""
+        ? member.email.charAt(0)
+        : memberName(entry),
+    );
+  }
   if (entry.actor === "hub") return "K";
   return (entry.app ?? "?").charAt(0).toUpperCase();
 }
@@ -469,10 +493,108 @@ const operatorCreated: Describer = (d) => {
 /** A value of an unknown setting or detail, as compact JSON. */
 const json = (v: unknown): string => JSON.stringify(v);
 
+/** The notification channels' names in a sentence (spec §3.16). */
+const CHANNELS: Readonly<Record<string, string>> = {
+  email: "email",
+  slack: "Slack",
+  webhook: "webhook",
+};
+
+/** The kinds of notification, as the Notifications page names them. */
+const KINDS_SENT: Readonly<Record<string, string>> = {
+  contract_broke: "contract breaks",
+  rule_failing: "failing rules",
+};
+
+const kindsText = (kinds: readonly string[]): string =>
+  kinds.length === 0
+    ? "nothing"
+    : kinds.map((k) => wordFor(KINDS_SENT, k) ?? k).join(", ");
+
+/** `hub.name` (spec §3.16): "renamed the hub from hub.local to acme-hub". */
+function hubRenamed(d: Detail): Said {
+  const before = d["before"];
+  const after = d["after"];
+  if (typeof before !== "string" || typeof after !== "string")
+    return { sentence: [t("renamed the hub")], details: [] };
+  return {
+    sentence: [t("renamed the hub from "), id(before), t(" to "), id(after)],
+    details: [line("hub.name", ...change(before, after))],
+  };
+}
+
+/** `events.retention` (spec §3.16): days, "7d → 30d". */
+function retentionChanged(d: Detail): Said {
+  const before = num(d, "before");
+  const after = num(d, "after");
+  if (before === undefined || after === undefined)
+    return { sentence: [t("changed event retention")], details: [] };
+  return {
+    sentence: [
+      t(
+        `changed event retention from ${String(before)} to ${String(after)} days`,
+      ),
+    ],
+    details: [
+      line(
+        "events.retention",
+        ...change(`${String(before)}d`, `${String(after)}d`),
+      ),
+    ],
+  };
+}
+
+/**
+ * `notifications.<channel>` (spec §3.16): one sentence by the first change
+ * that applies, in the order on, off, URL, kinds; Details list every change.
+ */
+function channelChanged(channel: string, before: Detail, after: Detail): Said {
+  const name = wordFor(CHANNELS, channel) ?? channel;
+  const wasOn = before["enabled"] === true;
+  const isOn = after["enabled"] === true;
+  const from = str(before, "origin");
+  const to = str(after, "origin");
+  const sent = kindsText(strings(before, "kinds") ?? []);
+  const sends = kindsText(strings(after, "kinds") ?? []);
+  const urlChannel = channel !== "email";
+  let sentence: Part[];
+  if (!wasOn && isOn)
+    sentence =
+      urlChannel && to !== undefined
+        ? [t(`turned on ${name} notifications to `), id(to)]
+        : [t(`turned on ${name} notifications`)];
+  else if (wasOn && !isOn) sentence = [t(`turned off ${name} notifications`)];
+  else if (urlChannel && from !== to && to !== undefined)
+    sentence = [t(`moved ${name} notifications to `), id(to)];
+  else if (sent !== sends)
+    sentence = [t(`changed what ${name} notifications send`)];
+  else sentence = [t(`changed ${name} notifications`)];
+  const details: DetailLine[] = [];
+  if (wasOn !== isOn)
+    details.push(
+      line(
+        "notifications",
+        ...change(wasOn ? "on" : "off", isOn ? "on" : "off"),
+      ),
+    );
+  if (sent !== sends) details.push(line("sends", ...change(sent, sends)));
+  if (urlChannel && from !== to)
+    details.push(line("endpoint", ...change(from ?? "none", to ?? "none")));
+  return { sentence, details };
+}
+
 const settingsChanged: Describer = (d) => {
   const setting = str(d, "setting");
+  if (setting === "hub.name") return hubRenamed(d);
+  if (setting === "events.retention") return retentionChanged(d);
   const before = object(d, "before");
   const after = object(d, "after");
+  if (setting?.startsWith("notifications.") === true && before && after)
+    return channelChanged(
+      setting.slice("notifications.".length),
+      before,
+      after,
+    );
   if (setting !== "audit.webhook" || !before || !after) {
     const name = setting ?? "a setting";
     return {
@@ -515,6 +637,125 @@ const settingsChanged: Describer = (d) => {
   if (from !== to)
     details.push(line("endpoint", ...change(from ?? "none", to ?? "none")));
   return { sentence, details };
+};
+
+/** "a viewer", "an editor", "an owner": a role with its article. */
+const asRole = (role: string): string =>
+  `${/^[aeiou]/i.test(role) ? "an" : "a"} ${role}`;
+
+const email = (d: Detail): Part[] => {
+  const value = str(d, "email");
+  return value === undefined ? [t("a member")] : [id(value)];
+};
+
+/** One `revoked` line per token id (spec §3.16). */
+const revokedLines = (d: Detail): DetailLine[] =>
+  ids("revoked", strings(d, "revoked") ?? []);
+
+/** The member's, invite's and email's own lines, when the detail has them. */
+function memberLines(d: Detail, keys: readonly string[]): DetailLine[] {
+  return keys.flatMap((key) => {
+    const value = str(d, key);
+    return value === undefined ? [] : [line(key, id(value))];
+  });
+}
+
+const memberInvited: Describer = (d) => {
+  const role = str(d, "role");
+  const expires = str(d, "expiresAt");
+  const details = memberLines(d, ["invite"]);
+  if (role !== undefined) details.push(line("role", t(role)));
+  if (expires !== undefined)
+    details.push(line("expires", t(dayAndTime(expires))));
+  return {
+    sentence: [
+      t("invited "),
+      ...email(d),
+      ...(role === undefined ? [] : [t(` as ${asRole(role)}`)]),
+    ],
+    details,
+  };
+};
+
+const memberInviteRevoked: Describer = (d) => {
+  const replacedBy = str(d, "replacedBy");
+  return {
+    sentence: [
+      t(
+        replacedBy === undefined
+          ? "withdrew the invite for "
+          : "replaced the invite for ",
+      ),
+      ...email(d),
+      ...(replacedBy === undefined ? [] : [t(" with a new one")]),
+    ],
+    details: [
+      ...memberLines(d, ["invite"]),
+      ...(replacedBy === undefined
+        ? []
+        : [line("replaced by", id(replacedBy))]),
+    ],
+  };
+};
+
+const memberJoined: Describer = (d) => {
+  const role = str(d, "role");
+  return {
+    sentence: [t(role === undefined ? "joined" : `joined as ${asRole(role)}`)],
+    details: memberLines(d, ["member", "email", "invite"]),
+  };
+};
+
+const memberSignedInAgain: Describer = (d) => ({
+  sentence: [t("signed in again with a new sign-in link")],
+  details: memberLines(d, ["member", "invite"]),
+});
+
+const memberSignInReset: Describer = (d) => {
+  const revoked = strings(d, "revoked") ?? [];
+  return {
+    sentence: [
+      t("reset the sign-in for "),
+      ...email(d),
+      ...(revoked.length === 0
+        ? []
+        : [t(` and revoked ${plural(revoked.length, "token")}`)]),
+    ],
+    details: [...memberLines(d, ["member", "invite"]), ...revokedLines(d)],
+  };
+};
+
+const memberRoleChanged: Describer = (d) => {
+  const before = str(d, "before");
+  const after = str(d, "after");
+  const known = before !== undefined && after !== undefined;
+  return {
+    sentence: [
+      t("changed "),
+      ...email(d),
+      ...(known ? [t(` from ${before} to ${after}`)] : []),
+    ],
+    details: [
+      ...memberLines(d, ["member"]),
+      ...(known ? [line("role", ...change(before, after))] : []),
+    ],
+  };
+};
+
+const memberRemoved: Describer = (d) => {
+  const role = str(d, "role");
+  return {
+    sentence: [
+      t("removed "),
+      ...email(d),
+      ...(role === undefined ? [] : [t(`, ${asRole(role)}`)]),
+    ],
+    details: [
+      ...memberLines(d, ["member"]),
+      ...(role === undefined ? [] : [line("role", t(role))]),
+      ...revokedLines(d),
+    ],
+  };
 };
 
 /** A replay's actions, most calls first: [["budget.add_row", 3], …]. */
@@ -673,6 +914,13 @@ const DESCRIBERS: Readonly<Record<string, Describer>> = {
   "token.operator_created": operatorCreated,
   "settings.changed": settingsChanged,
   "replay.started": replayStarted,
+  "member.invited": memberInvited,
+  "member.invite_revoked": memberInviteRevoked,
+  "member.joined": memberJoined,
+  "member.signed_in_again": memberSignedInAgain,
+  "member.sign_in_reset": memberSignInReset,
+  "member.role_changed": memberRoleChanged,
+  "member.removed": memberRemoved,
 };
 
 /** The sentence and Details of an entry (spec §3). */
@@ -703,8 +951,25 @@ export function describe(entry: AuditEntry): Described {
     actor: actorName(entry),
     sentence: said.sentence,
     tone: said.danger === true ? "danger" : "default",
-    details: [...said.details, ...shared(entry, said.details)],
+    details: [...by(entry), ...said.details, ...shared(entry, said.details)],
   };
+}
+
+/**
+ * The first line of an entry made by a member (spec §3.15): who, with the
+ * email as the hub has it now, or that the hub doesn't know them.
+ */
+function by(entry: AuditEntry): DetailLine[] {
+  if (entry.actor !== "member") return [];
+  const member = entry.member;
+  if (member === null)
+    return [
+      line(
+        "member",
+        t(entry.token === null ? "unknown" : `unknown (token ${entry.token})`),
+      ),
+    ];
+  return [line("by", id(`${memberName(entry)} · ${member.email}`))];
 }
 
 /**

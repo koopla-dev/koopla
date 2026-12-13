@@ -6,6 +6,7 @@ import {
   useAnnouncer,
   type Announce,
 } from "../../features/pairing/announce.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { ReplayButton } from "./ReplayButton.js";
 import { StatusPill } from "../../features/events/StatusPill.js";
 import {
@@ -349,8 +350,13 @@ function LineItem({
   // While its request is out, Replay stays, even once the stream has
   // moved the call on.
   const [sending, setSending] = useState(false);
+  // Replay is for editors and owners (settings spec §6.2).
+  const mayReplay = useCan()("editor");
   const offer =
-    replay !== undefined && d !== undefined && (sending || replayable(d));
+    mayReplay &&
+    replay !== undefined &&
+    d !== undefined &&
+    (sending || replayable(d));
   // The name comes from the content, so it holds the visible text:
   // "19:03:20, invoicer.invoice.paid to mailer.send_receipt,
   // delivered in 64 ms" (spec §8).

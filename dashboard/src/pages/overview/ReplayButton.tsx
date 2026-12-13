@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { ApiError } from "../../api/errors.js";
 import { startReplay } from "../../api/queries.js";
 import type { Announce } from "../../features/pairing/announce.js";
+import { Forbidden, useGuard } from "../../features/roles/guard.js";
 import { Icon } from "../../ui/Icon.js";
 
 type State =
@@ -38,6 +39,7 @@ export function ReplayButton({
 }) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const describedBy = useId();
+  const guard = useGuard();
   const action = `${delivery.app}.${delivery.action}`;
 
   if (state.kind === "gone") {
@@ -53,10 +55,12 @@ export function ReplayButton({
     setState({ kind: "sending" });
     onSend();
     try {
-      const answer = await startReplay({
-        select: { ids: [delivery.call] },
-        against: "original",
-      });
+      const answer = await guard(() =>
+        startReplay({
+          select: { ids: [delivery.call] },
+          against: "original",
+        }),
+      );
       setState({ kind: "gone", replay: answer.replay.id });
       onDone(true);
       announce(`Replaying ${action}`);
@@ -80,7 +84,11 @@ export function ReplayButton({
               ? error.message
               : "",
       });
-      announce(`Couldn't replay ${action}`);
+      announce(
+        error instanceof Forbidden
+          ? error.message
+          : `Couldn't replay ${action}`,
+      );
     }
   };
 

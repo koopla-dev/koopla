@@ -1,5 +1,4 @@
-import type { AuditActor } from "@koopla/spec/types";
-import type { AuditFilters } from "../../api/queries.js";
+import type { AuditActorFilter, AuditFilters } from "../../api/queries.js";
 
 /** The kinds of change the page knows: the artboard's tags (spec §4). */
 export const KINDS = [
@@ -13,7 +12,21 @@ export const KINDS = [
   "hub",
 ] as const;
 
-const ACTORS: readonly AuditActor[] = ["operator", "app", "hub"];
+/** The People chip: the operator and every member (ADR-0037 §7). */
+export const PEOPLE = "operator,member" satisfies AuditActorFilter;
+
+/**
+ * Each `actor` the URL may say, and the chip it presses. Links from before
+ * members said `operator` for People, so it keeps meaning People.
+ */
+const ACTORS: Readonly<Record<string, AuditActorFilter>> = {
+  [PEOPLE]: PEOPLE,
+  "member,operator": PEOPLE,
+  operator: PEOPLE,
+  member: PEOPLE,
+  app: "app",
+  hub: "hub",
+};
 
 /** An app id, as the manifest schema allows it. */
 const APP_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -24,7 +37,7 @@ const APP_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
  * hand-edited URL never reaches the hub as 400 query_invalid.
  */
 export interface AuditSearch {
-  actor?: AuditActor | undefined;
+  actor?: AuditActorFilter | undefined;
   kind?: string | undefined;
   app?: string | undefined;
   q?: string | undefined;
@@ -44,8 +57,8 @@ export function auditSearch(search: Record<string, unknown>): AuditSearch {
   // route's search over the root's, which still holds what the URL said.
   return {
     actor:
-      actor !== undefined && (ACTORS as readonly string[]).includes(actor)
-        ? (actor as AuditActor)
+      actor !== undefined && Object.hasOwn(ACTORS, actor)
+        ? ACTORS[actor]
         : undefined,
     kind:
       kind !== undefined && (KINDS as readonly string[]).includes(kind)

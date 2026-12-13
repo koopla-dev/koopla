@@ -105,6 +105,14 @@ export async function createSession(operatorToken: string): Promise<void> {
   });
 }
 
+/**
+ * Signs out: ends the session and clears its cookie (ADR-0007 §3). The hub
+ * answers 204.
+ */
+export async function deleteSession(): Promise<void> {
+  await deleteResource("/api/v1/session");
+}
+
 /** fetch for the API: a network failure or a non-2xx answer throws. */
 async function send(path: string, init: RequestInit): Promise<Response> {
   let response: Response;

@@ -551,7 +551,11 @@ export function longAudit(now: number): AuditFixture {
 export function emptyAudit(): AuditFixture {
   return {
     entries: [],
-    stats: { ...STATS, total: 0, byActor: { operator: 0, member: 0, app: 0, hub: 0 } },
+    stats: {
+      ...STATS,
+      total: 0,
+      byActor: { operator: 0, member: 0, app: 0, hub: 0 },
+    },
     webhook: WEBHOOK_OFF,
   };
 }

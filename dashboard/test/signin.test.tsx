@@ -14,8 +14,13 @@ afterEach(() => {
 });
 
 const TOKEN = `kpl_op_${"0123456789abcdef".repeat(4)}`;
+const MEMBER_TOKEN = `kpl_mem_${"0123456789abcdef".repeat(4)}`;
+const HELP =
+  "Your invite showed your token once. On a hub without members, use the operator token koopla-hub printed when it first started.";
+const MALFORMED =
+  "That isn't a sign-in token. Yours starts with kpl_mem_, the operator's with kpl_op_, then 64 letters and digits.";
 
-const input = () => screen.getByLabelText("Operator token");
+const input = () => screen.getByLabelText("Token");
 const signInButton = () => screen.getByRole("button", { name: "Sign in" });
 /** The error line: the banner keeps an empty alert region of its own. */
 const errorLine = () =>
@@ -45,9 +50,7 @@ describe("a fresh browser", () => {
       "Sign in",
     );
     expect(
-      screen.getByText(
-        "Paste the operator token to open this hub's dashboard.",
-      ),
+      screen.getByText("Paste your token to open this hub's dashboard."),
     ).toBeTruthy();
     expect(screen.getByRole("form", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByText("Apps for hub.local.")).toBeNull();
@@ -120,11 +123,9 @@ describe("the panel", () => {
     expect(field.name).toBe("token");
     expect(field.autocomplete).toBe("current-password");
     expect(field.getAttribute("spellcheck")).toBe("false");
-    expect(field.placeholder).toBe("kpl_op_…");
+    expect(field.placeholder).toBe("kpl_mem_…");
     expect(field.getAttribute("aria-describedby")).toBe(
-      screen.getByText(
-        "koopla-hub printed it in its terminal the first time it started.",
-      ).id,
+      screen.getByText(HELP).id,
     );
 
     const show = screen.getByRole("button", { name: "Show token" });
@@ -151,9 +152,9 @@ describe("the panel", () => {
 
   it("says how to get a new token", async () => {
     await renderDashboard({ status: signedOut });
-    const note = screen.getByText(/^Lost it\?/);
+    const note = screen.getByText(/^Lost your token\?/);
     expect(note.textContent).toBe(
-      "Lost it? Run koopla-hub --reset-operator-token on the hub's machine, with the same --db the hub uses. It prints a new token and signs out every browser.",
+      "Lost your token? Ask an owner of this hub for a new sign-in link. Lost the operator token? Run koopla-hub --reset-operator-token on the hub's machine, with the same --db the hub uses.",
     );
     expect(
       [...note.querySelectorAll("code")].map((c) => c.textContent),
@@ -163,20 +164,20 @@ describe("the panel", () => {
 
 describe("errors", () => {
   it.each([
-    ["", "Paste the operator token first."],
-    ["   \n", "Paste the operator token first."],
+    ["", "Paste your token first."],
+    ["   \n", "Paste your token first."],
     [
       `kpl_live_${"a".repeat(64)}`,
-      "That's an app token. Sign in with the operator token, which starts with kpl_op_.",
+      "That's an app token. Sign in with your own token, which starts with kpl_mem_.",
     ],
     [
-      "KPL-7Q4-M2X",
-      "That isn't an operator token. It starts with kpl_op_ followed by 64 letters and digits.",
+      `kpl_inv_${"a".repeat(64)}`,
+      "That's an invite, not a token. Open the invite link to join the hub.",
     ],
-    [
-      `kpl_op_${"A".repeat(64)}`,
-      "That isn't an operator token. It starts with kpl_op_ followed by 64 letters and digits.",
-    ],
+    ["KPL-7Q4-M2X", MALFORMED],
+    [`kpl_op_${"A".repeat(64)}`, MALFORMED],
+    [`kpl_mem_${"0".repeat(63)}`, MALFORMED],
+    [`kpl_mem_${"0".repeat(64)}0`, MALFORMED],
   ])("refuses %j without asking the hub", async (pasted, text) => {
     const user = userEvent.setup();
     const session = vi.fn(() => Promise.resolve(new Response(null)));
@@ -194,7 +195,7 @@ describe("errors", () => {
     [
       "a 401",
       problem(401, "unauthenticated"),
-      "The hub didn't accept this token. If the token was reset, use the new one.",
+      "The hub didn't accept this token. If an owner reset your sign-in, open the new link they sent you.",
     ],
     [
       "a cross-origin 403",
@@ -231,7 +232,7 @@ describe("errors", () => {
     const field = input() as HTMLInputElement;
     expect(field.value).toBe(TOKEN);
     expect(field.getAttribute("aria-invalid")).toBe("true");
-    const help = screen.getByText(/^koopla-hub printed it/);
+    const help = screen.getByText(HELP);
     expect(field.getAttribute("aria-describedby")).toBe(
       `${alert.id} ${help.id}`,
     );
@@ -284,6 +285,28 @@ describe("signing in", () => {
     expect(session).toHaveBeenCalledOnce();
   });
 
+  it("sends a member token as it sends the operator's", async () => {
+    const user = userEvent.setup();
+    const session = vi.fn(() =>
+      Promise.resolve(new Response(null, { status: 204 })),
+    );
+    const { fetch, live } = await renderDashboard({
+      status: signedOut,
+      session,
+    });
+    await user.click(input());
+    await user.paste(MEMBER_TOKEN);
+    await user.click(signInButton());
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    const init = fetch.mock.calls.find(
+      ([url]) => url === "/api/v1/session",
+    )?.[1];
+    expect(new Headers(init?.headers).get("Authorization")).toBe(
+      `Bearer ${MEMBER_TOKEN}`,
+    );
+    expect(live.signedIn).toHaveBeenCalledOnce();
+  });
+
   it("opens the page at the URL and moves focus to its h1", async () => {
     const user = userEvent.setup();
     const { live } = await renderDashboard({
@@ -298,7 +321,7 @@ describe("signing in", () => {
     const h1 = await screen.findByRole("heading", { level: 1, name: "Rules" });
     expect(live.signedIn).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(h1);
-    expect(screen.queryByLabelText("Operator token")).toBeNull();
+    expect(screen.queryByLabelText("Token")).toBeNull();
     expect(card().getAttribute("aria-label")).toBe("Hub, connecting");
     // No "Back online": that is only for a drop.
     expect(screen.queryByText("Back online.")).toBeNull();
@@ -325,7 +348,7 @@ describe("when a session ends", () => {
     const notice = screen.getByText("Signed out of hub.local.");
     expect(
       screen.getByText(
-        /Your session ended or the operator token was reset\. Sign in to pick up where you left off\./,
+        /Your session ended, or your sign-in was reset or removed\. Sign in to pick up where you left off\./,
       ),
     ).toBeTruthy();
     expect(

@@ -997,7 +997,7 @@ describe("the sign-in panel: failed (spec §8.3, phase 4)", () => {
         rendered.live.set({ phase: "signedOut", sessionEnded: true });
     });
     await openSignIn(user);
-    await screen.findByLabelText("Operator token");
+    await screen.findByLabelText("Token");
   });
 });
 

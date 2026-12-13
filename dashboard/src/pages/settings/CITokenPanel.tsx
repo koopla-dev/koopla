@@ -12,6 +12,11 @@ import { ApiError, NetworkError } from "../../api/errors.js";
 import { appsQuery, createCIToken, queryKeys } from "../../api/queries.js";
 import type { Announce } from "../../features/pairing/announce.js";
 import { CopyButton } from "../../features/pairing/CopyButton.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
 import { copyShortcut } from "../../features/pairing/format.js";
 import { useDelayed } from "../../ui/delayed.js";
 import { PRIMARY, SECONDARY } from "./buttons.js";
@@ -49,6 +54,7 @@ export function CITokenPanel({
   onClose,
 }: CITokenPanelProps) {
   const queryClient = useQueryClient();
+  const guard = useGuard();
   const apps = useQuery(appsQuery);
   const appsLate = useDelayed(apps.isPending);
   const ids = (apps.data ?? []).map((a) => a.app).sort();
@@ -70,7 +76,7 @@ export function CITokenPanel({
   const secret = useRef<string>(undefined);
   const create = useMutation({
     mutationFn: async (id: string): Promise<Token> => {
-      const body = await createCIToken(id);
+      const body = await guard(() => createCIToken(id));
       if (typeof body.secret !== "string" || typeof body.token !== "object")
         throw new Error("The hub's answer has no token in it.");
       secret.current = body.secret;
@@ -89,6 +95,11 @@ export function CITokenPanel({
     },
     onError: (err, id) => {
       secret.current = undefined;
+      if (err instanceof Forbidden) {
+        announceForbidden(err, announce);
+        setError(err.message);
+        return;
+      }
       if (err instanceof ApiError && err.status === 401) return;
       if (err instanceof ApiError && err.code === "app_not_found") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.apps });

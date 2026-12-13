@@ -9,6 +9,12 @@ import {
   queryKeys,
   unpinRule,
 } from "../../api/queries.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
+import { useCan } from "../../features/roles/useYou.js";
 import { count } from "../../ui/format.js";
 import {
   ACCENT,
@@ -31,7 +37,7 @@ export interface ResumeControl {
   pending: boolean;
   /** 422 rule_incompatible: the version it still breaks against. */
   incompatible: string | undefined;
-  /** Another failure, in words. */
+  /** Another failure, as the sentence to show. */
   error: string | undefined;
 }
 
@@ -66,6 +72,7 @@ export function PausePanel({
    */
   onPinned: () => void;
 }) {
+  const mayEdit = useCan()("editor");
   const [picking, setPicking] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const contract = state.pauses.filter((p) => p.cause === "contract");
@@ -124,35 +131,37 @@ export function PausePanel({
           )}
           {resume.error !== undefined && (
             <p className="m-0 mt-10 text-12-5 text-status-danger">
-              Couldn't resume the rule. {resume.error}
+              {resume.error}
             </p>
           )}
-          <div className="mt-12 flex flex-wrap gap-8">
-            {p.good !== undefined && (
+          {mayEdit && (
+            <div className="mt-12 flex flex-wrap gap-8">
+              {p.good !== undefined && (
+                <button
+                  ref={toggle}
+                  type="button"
+                  aria-expanded={picking}
+                  onClick={() => {
+                    setPicking((x) => !x);
+                  }}
+                  className={`${ACCENT} h-control rounded-9 px-12 text-13`}
+                >
+                  Pin to v{p.good}…
+                </button>
+              )}
               <button
-                ref={toggle}
                 type="button"
-                aria-expanded={picking}
+                aria-disabled={resume.pending || undefined}
                 onClick={() => {
-                  setPicking((x) => !x);
+                  if (!resume.pending) resume.run();
                 }}
-                className={`${ACCENT} h-control rounded-9 px-12 text-13`}
+                className={`${SECONDARY} h-control px-12`}
               >
-                Pin to v{p.good}…
+                {resume.pending ? "Resuming…" : "Resume rule"}
               </button>
-            )}
-            <button
-              type="button"
-              aria-disabled={resume.pending || undefined}
-              onClick={() => {
-                if (!resume.pending) resume.run();
-              }}
-              className={`${SECONDARY} h-control px-12`}
-            >
-              {resume.pending ? "Resuming…" : "Resume rule"}
-            </button>
-          </div>
-          {picking && p.app !== undefined && (
+            </div>
+          )}
+          {mayEdit && picking && p.app !== undefined && (
             <PinPicker
               rule={rule}
               apps={apps.filter((a, i) => apps.indexOf(a) === i)}
@@ -184,7 +193,7 @@ export function PausePanel({
           {contract.length === 0 && held}
           {contract.length === 0 && resume.error !== undefined && (
             <p className="m-0 mt-8 text-12-5 text-status-danger">
-              Couldn't resume the rule. {resume.error}
+              {resume.error}
             </p>
           )}
         </div>
@@ -297,13 +306,17 @@ function PinPicker({
   );
   const picked = chosen ?? list[0]?.version;
   const message = useRef<HTMLDivElement>(null);
+  const guard = useGuard();
   const queryClient = useQueryClient();
   const pin = useMutation({
-    mutationFn: (v: string) => pinRule(rule, app, v),
+    mutationFn: (v: string) => guard(() => pinRule(rule, app, v)),
     onSuccess: (_, v) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.ruleStates });
       announce(`Pinned to ${app} v${v}`);
       onPinned();
+    },
+    onError: (e) => {
+      announceForbidden(e, announce);
     },
   });
   useEffect(() => {
@@ -427,7 +440,9 @@ function PinPicker({
             )
           ) && (
             <p className="m-0 mt-8 text-12-5 text-status-danger">
-              Couldn't pin the rule. {reason(error)}
+              {error instanceof Forbidden
+                ? error.message
+                : `Couldn't pin the rule. ${reason(error)}`}
             </p>
           )}
       </div>
@@ -475,13 +490,18 @@ export function PinnedPanel({
   useEffect(() => {
     if (confirming !== undefined) cancel.current?.focus();
   }, [confirming]);
+  const mayEdit = useCan()("editor");
+  const guard = useGuard();
   const queryClient = useQueryClient();
   const unpin = useMutation({
-    mutationFn: (app: string) => unpinRule(rule, app),
+    mutationFn: (app: string) => guard(() => unpinRule(rule, app)),
     onSuccess: (_, app) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.ruleStates });
       setConfirming(undefined);
       announce(`Unpinned from ${app}`);
+    },
+    onError: (e) => {
+      announceForbidden(e, announce);
     },
   });
   return (
@@ -499,7 +519,7 @@ export function PinnedPanel({
               </span>
               . {pin.app} is on v{current.get(pin.app) ?? "?"}.
             </p>
-            {confirming !== pin.app && (
+            {mayEdit && confirming !== pin.app && (
               <button
                 type="button"
                 onClick={() => {
@@ -511,7 +531,7 @@ export function PinnedPanel({
               </button>
             )}
           </div>
-          {confirming === pin.app && (
+          {mayEdit && confirming === pin.app && (
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape cancels, as Settings' ConfirmRow does
             <div
               onKeyDown={(e) => {
@@ -547,7 +567,9 @@ export function PinnedPanel({
               </div>
               {unpin.isError && (
                 <p className="m-0 w-full text-12-5 text-status-danger">
-                  Couldn't unpin the rule. {reason(unpin.error)}
+                  {unpin.error instanceof Forbidden
+                    ? unpin.error.message
+                    : `Couldn't unpin the rule. ${reason(unpin.error)}`}
                 </p>
               )}
             </div>

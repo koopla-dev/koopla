@@ -14,6 +14,8 @@ import {
   pairingCodeQuery,
   queryKeys,
 } from "../../api/queries.js";
+import { announceForbidden, Forbidden, useGuard } from "../roles/guard.js";
+import { useCan } from "../roles/useYou.js";
 import { roundDown, useClock } from "../../ui/clock.js";
 import { Icon } from "../../ui/Icon.js";
 import { hoursMinutes } from "../../ui/time.js";
@@ -64,6 +66,7 @@ async function create(): Promise<CreatedCode> {
 }
 
 function createError(err: unknown): string {
+  if (err instanceof Forbidden) return err.message;
   if (err instanceof NetworkError) return "Couldn't reach the hub. Try again.";
   return `Couldn't create a code: ${err instanceof Error ? err.message : String(err)}`;
 }
@@ -82,7 +85,9 @@ export interface PairCardProps {
 
 /**
  * "Pair a new app" (Settings.dc.html; BORG-438 spec §2). Settings, Overview
- * and Apps show this one card (ADR-0012 §6).
+ * and Apps show this one card (ADR-0012 §6). A viewer sees it without
+ * Create pairing code, and its code field as on the board's empty card
+ * (settings spec §6.2).
  */
 export function PairCard({
   announce,
@@ -92,7 +97,11 @@ export function PairCard({
   id,
 }: PairCardProps) {
   const queryClient = useQueryClient();
-  const [shown, setShown] = useShownCode();
+  const guard = useGuard();
+  const mayCreate = useCan()("editor");
+  const [created, setShown] = useShownCode();
+  // A code made before a demotion isn't shown to a viewer.
+  const shown = mayCreate ? created : undefined;
   const status = useQuery({
     ...pairingCodeQuery(shown?.id ?? ""),
     enabled: shown !== undefined,
@@ -114,7 +123,7 @@ export function PairCard({
   const commandText = useRef<HTMLSpanElement>(null);
 
   const mutation = useMutation({
-    mutationFn: create,
+    mutationFn: () => guard(create),
     onSuccess: (body) => {
       const { code, ...withoutCode } = body;
       const received = roundDown(Date.now(), SECOND);
@@ -132,6 +141,7 @@ export function PairCard({
       );
     },
     onError: (err) => {
+      announceForbidden(err, announce);
       setError(createError(err));
     },
   });
@@ -240,15 +250,17 @@ export function PairCard({
               />
             )}
           </CodeBox>
-          <button
-            ref={buttonRef}
-            type="button"
-            onClick={onCreate}
-            aria-disabled={mutation.isPending || undefined}
-            className="focus-ring h-pair-button rounded-9 bg-accent-default text-13 font-semibold text-text-on-accent transition duration-200 hover:brightness-110 aria-disabled:cursor-progress"
-          >
-            {buttonLabel}
-          </button>
+          {mayCreate && (
+            <button
+              ref={buttonRef}
+              type="button"
+              onClick={onCreate}
+              aria-disabled={mutation.isPending || undefined}
+              className="focus-ring h-pair-button rounded-9 bg-accent-default text-13 font-semibold text-text-on-accent transition duration-200 hover:brightness-110 aria-disabled:cursor-progress"
+            >
+              {buttonLabel}
+            </button>
+          )}
           <div
             role="alert"
             className="text-12 text-status-danger empty:sr-only"

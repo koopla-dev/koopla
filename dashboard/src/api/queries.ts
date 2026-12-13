@@ -588,11 +588,17 @@ export const eventStatsQuery = (range: EventRange) =>
   });
 
 /**
+ * What the actor filter takes: one actor, or "operator,member", the People
+ * chip (ADR-0037 §7: `actor` is a comma-separated list).
+ */
+export type AuditActorFilter = AuditActor | "operator,member";
+
+/**
  * The filters of GET /api/v1/audit and its export, combined with AND
  * (ADR-0019 §6). Unset members don't filter.
  */
 export interface AuditFilters {
-  actor?: AuditActor | undefined;
+  actor?: AuditActorFilter | undefined;
   kind?: string | undefined;
   app?: string | undefined;
   q?: string | undefined;

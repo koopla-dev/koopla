@@ -23,6 +23,12 @@ import {
   skipGroups,
   takesWords,
 } from "../../features/events/replay.js";
+import type { Announce } from "../../features/pairing/announce.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
 import { DIALOG_CLOSE_MS, prefersReducedMotion } from "../../ui/motion.js";
 import { WordsOf } from "./Words.js";
 
@@ -31,7 +37,7 @@ type Message =
   | { kind: "nothing" }
   | { kind: "tooLarge" }
   | { kind: "rulesChanged" }
-  | { kind: "error"; title: string };
+  | { kind: "error"; title: string; forbidden: boolean };
 
 const errorTitle = (error: unknown) =>
   error instanceof ApiError
@@ -51,14 +57,17 @@ export function ReplayDialog({
   plan: first,
   onClose,
   onStarted,
+  announce,
 }: {
   select: ReplaySelection;
   /** The plan with the rules as they ran, which opened the dialog. */
   plan: ReplayPlan;
   onClose: () => void;
   onStarted: (started: ReplayStarted, planned: number) => void;
+  announce: Announce;
 }) {
   const queryClient = useQueryClient();
+  const guard = useGuard();
   const ids = { heading: useId(), description: useId(), name: useId() };
   const [against, setAgainst] = useState<ReplayAgainst>("original");
   const [plans, setPlans] = useState<
@@ -108,10 +117,15 @@ export function ReplayDialog({
   const planWith = async (choice: ReplayAgainst) => {
     setPlanning(true);
     try {
-      const next = await replayPlan({ select, against: choice });
+      const next = await guard(() => replayPlan({ select, against: choice }));
       setPlans((p) => ({ ...p, [choice]: next }));
     } catch (error) {
-      setMessage({ kind: "error", title: errorTitle(error) });
+      announceForbidden(error, announce);
+      setMessage({
+        kind: "error",
+        title: errorTitle(error),
+        forbidden: error instanceof Forbidden,
+      });
     } finally {
       setPlanning(false);
     }
@@ -128,7 +142,7 @@ export function ReplayDialog({
     setSending(true);
     setMessage(undefined);
     try {
-      const started = await startReplay({ select, against });
+      const started = await guard(() => startReplay({ select, against }));
       onStarted(started, counts.replayed);
     } catch (error) {
       const code = error instanceof ApiError ? error.problem?.code : undefined;
@@ -139,7 +153,14 @@ export function ReplayDialog({
         setPlans({});
         void queryClient.invalidateQueries({ queryKey: queryKeys.rules });
         await planWith(against);
-      } else setMessage({ kind: "error", title: errorTitle(error) });
+      } else {
+        announceForbidden(error, announce);
+        setMessage({
+          kind: "error",
+          title: errorTitle(error),
+          forbidden: error instanceof Forbidden,
+        });
+      }
     } finally {
       setSending(false);
     }
@@ -355,7 +376,9 @@ function MessageLine({ message }: { message: Message }) {
         </p>
       );
     case "error":
-      return (
+      return message.forbidden ? (
+        <p className="m-0 text-12-5 text-status-danger">{message.title}</p>
+      ) : (
         <p className="m-0 text-12-5 text-status-danger">
           Couldn't start the replay.{" "}
           <span className="text-text-muted">{message.title}</span>

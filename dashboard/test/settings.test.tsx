@@ -49,8 +49,17 @@ describe("the page", () => {
     expect(screen.getByText("hub.local · self-hosted · v0.1.0")).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: "Settings sections" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Pairing and tokens"]);
-    expect(links[0]?.getAttribute("aria-current")).toBe("page");
+    expect(links.map((l) => l.textContent)).toEqual([
+      "General",
+      "Pairing and tokens",
+      "Members",
+      "Notifications",
+    ]);
+    expect(
+      links
+        .map((l) => l.textContent)
+        .filter((_, i) => links[i]?.hasAttribute("aria-current")),
+    ).toEqual(["Pairing and tokens"]);
   });
 });
 
@@ -573,7 +582,7 @@ describe("a 401 from a write", () => {
     hub.createAnswer = problem(401, "unauthenticated", "Sign in again.");
     await openSigningOut();
     await user.click(createButton());
-    await screen.findByLabelText("Operator token");
+    await screen.findByLabelText("Token");
     expect(screen.queryByRole("region", { name: "Pair a new app" })).toBeNull();
   });
 
@@ -586,7 +595,7 @@ describe("a 401 from a write", () => {
       await screen.findByRole("button", { name: /^Revoke token for/ }),
     );
     await user.click(screen.getByRole("button", { name: "Revoke token" }));
-    await screen.findByLabelText("Operator token");
+    await screen.findByLabelText("Token");
     expect(screen.queryByRole("table", { name: "App tokens" })).toBeNull();
   });
 });

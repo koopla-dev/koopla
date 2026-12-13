@@ -6,10 +6,16 @@ import {
   queryKeys,
   saveAuditWebhook,
 } from "../../api/queries.js";
+import { ApiError, problemTitle } from "../../api/errors.js";
 import { count } from "../../features/apps/format.js";
+import type { Announce } from "../../features/pairing/announce.js";
+import {
+  announceForbidden,
+  Forbidden,
+  useGuard,
+} from "../../features/roles/guard.js";
 import { useClock } from "../../ui/clock.js";
 import { hoursMinutes } from "../../ui/time.js";
-import { problemTitle } from "../../api/errors.js";
 import { RetryButton } from "../../ui/LoadStates.js";
 import { shortTime } from "./time.js";
 
@@ -103,14 +109,16 @@ const at = (iso: string, now: number) => {
   return shortTime(ms, now, hoursMinutes(ms));
 };
 
-type Problem = { kind: "invalid" } | { kind: "save"; title: string };
+type Problem =
+  { kind: "invalid" } | { kind: "save"; title: string; forbidden: boolean };
 
 /**
  * Stream to a webhook (Audit.dc.html, spec §6): a switch, the Endpoint
  * field, the status of the stream, and the note on the chain.
  */
-export function WebhookCard() {
+export function WebhookCard({ announce }: { announce: Announce }) {
   const queryClient = useQueryClient();
+  const guard = useGuard();
   const settings = useQuery(auditWebhookQuery);
   const saved = settings.data;
   const now = useClock(60_000);
@@ -125,7 +133,8 @@ export function WebhookCard() {
   const ids = { field: useId(), problem: useId(), note: useId() };
 
   const save = useMutation({
-    mutationFn: (request: AuditWebhookRequest) => saveAuditWebhook(request),
+    mutationFn: (request: AuditWebhookRequest) =>
+      guard(() => saveAuditWebhook(request)),
     onSuccess: (w) => {
       queryClient.setQueryData(queryKeys.auditWebhook, w);
       // The change wrote a settings.changed entry.
@@ -137,7 +146,12 @@ export function WebhookCard() {
       setDraft(undefined);
     },
     onError: (error, request) => {
-      setProblem({ kind: "save", title: problemTitle(error) });
+      announceForbidden(error, announce);
+      setProblem({
+        kind: "save",
+        title: problemTitle(error),
+        forbidden: error instanceof Forbidden,
+      });
       // The switch and the field go back to what is saved. A first URL
       // stays in the field, so it can be fixed.
       if (!firstTime) setDraft(undefined);
@@ -209,9 +223,16 @@ export function WebhookCard() {
     problem?.kind === "invalid"
       ? "Enter a full address that starts with https://."
       : problem?.kind === "save"
-        ? `Couldn't save. ${problem.title}`
+        ? problem.forbidden
+          ? problem.title
+          : `Couldn't save. ${problem.title}`
         : undefined;
   const warn = plainHttp(value);
+
+  // A person who isn't an owner got here before the role was read: the
+  // card goes (settings spec §6.4).
+  if (settings.error instanceof ApiError && settings.error.status === 403)
+    return null;
 
   return (
     <section

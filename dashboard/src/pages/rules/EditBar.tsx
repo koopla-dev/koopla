@@ -1,6 +1,7 @@
 import type { RuleRevision } from "@koopla/spec/types";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { Forbidden } from "../../features/roles/guard.js";
 import { ago } from "../../ui/format.js";
 import type { SaveAnswer } from "./edit.js";
 import { ACCENT, reason, SECONDARY } from "./parts.js";
@@ -113,6 +114,10 @@ export function EditBar({
           Show drafts
         </Link>
       </p>
+    );
+  } else if (answer?.kind === "failed" && answer.error instanceof Forbidden) {
+    left = (
+      <p className="m-0 text-12-5 text-status-danger">{answer.error.message}</p>
     );
   } else if (answer?.kind === "failed") {
     left = (

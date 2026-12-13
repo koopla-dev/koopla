@@ -296,7 +296,7 @@ describe("outside the shell and the sign-in gate (spec §1, §2)", () => {
   it("shows even when signed out", async () => {
     await visit("?outcome=failed&reason=expired", signedOut);
     expect(heading().textContent).toBe("This sign-in has expired");
-    expect(screen.queryByLabelText("Operator token")).toBeNull();
+    expect(screen.queryByLabelText("Token")).toBeNull();
   });
 
   it("leaves focus on the document", async () => {

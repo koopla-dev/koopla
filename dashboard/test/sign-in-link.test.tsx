@@ -177,7 +177,7 @@ describe("a sign-in link", () => {
     open(`/rules?rule=invoice-on-order#sign-in=${LINK}`, requests);
     const form = await screen.findByRole("form", { name: "Sign in" });
     expect(within(form).getByRole("alert").textContent).toBe(signInLinkRefused);
-    const field = screen.getByLabelText("Operator token");
+    const field = screen.getByLabelText("Token");
     expect(field.getAttribute("aria-invalid")).toBe("true");
     expect(window.location.pathname + window.location.search).toBe(
       "/rules?rule=invoice-on-order",
