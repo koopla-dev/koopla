@@ -9,7 +9,11 @@ import { defaultTimeoutMs, type ActionConfig } from "./config.js";
 import type { Gate } from "./gate.js";
 import type { Scratch, ScratchDir } from "./scratch.js";
 import type { Serial } from "./serial.js";
-import type { Shortcut, Shortcuts } from "./shortcuts.js";
+import {
+  shortcutOutputType,
+  type Shortcut,
+  type Shortcuts,
+} from "./shortcuts.js";
 
 /** How long past the action's timeout a failed non-idempotent call waits: the hub gives up first. */
 export const hubGraceMs = 1_000;
@@ -179,7 +183,7 @@ async function invoke(
           ...(dir !== undefined && action.output !== undefined
             ? {
                 outputPath: dir.outputPath,
-                outputType: text ? "public.utf8-plain-text" : "public.json",
+                outputType: shortcutOutputType,
               }
             : {}),
         },

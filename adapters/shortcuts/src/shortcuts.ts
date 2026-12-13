@@ -10,6 +10,14 @@ import type { Exec } from "./exec.js";
 /** The CLI that ships with macOS 12 and later. */
 export const shortcutsBinary = "/usr/bin/shortcuts";
 
+/**
+ * The type every output is asked for, text or JSON. `shortcuts run` writes no
+ * output file for `public.utf8-plain-text`, and none for `public.json` when
+ * the shortcut outputs text (macOS 27.2.1); `public.plain-text` writes text as
+ * it is and a dictionary as JSON.
+ */
+export const shortcutOutputType = "public.plain-text";
+
 /** One shortcut on this Mac. */
 export interface Shortcut {
   readonly name: string;
