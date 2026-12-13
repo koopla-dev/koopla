@@ -1,0 +1,10 @@
+# When the shop takes a payment, the billing API, which knows nothing of
+# Koopla, creates the invoice (ADR-0037 §9). An upstream's body is the
+# input's "body": the rule builds it.
+rule: invoice-in-billing
+on: shop.order.paid
+call: billing.create_invoice
+map:
+  body: '{ "billTo": $.customer.email, "amount": $.total, "currency": $.currency }'
+retry:
+  attempts: 5

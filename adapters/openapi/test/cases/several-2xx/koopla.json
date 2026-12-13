@@ -1,0 +1,37 @@
+{
+  "koopla": "0.1",
+  "app": "demo",
+  "version": "0.1.0",
+  "transport": {
+    "kind": "websocket"
+  },
+  "actions": {
+    "put_job": {
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"],
+        "type": "object"
+      },
+      "output": {
+        "anyOf": [
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+# koopla pair writes the hub's token here, and the billing API's key goes here too.
+.env.local

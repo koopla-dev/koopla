@@ -1,0 +1,12 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "y": {
+      "operation": "nope"
+    },
+    "z": {
+      "operation": "DELETE /x"
+    }
+  }
+}

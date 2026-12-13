@@ -1,0 +1,36 @@
+{
+  "koopla": "0.1",
+  "app": "tasks",
+  "version": "0.1.0",
+  "transport": {
+    "kind": "websocket"
+  },
+  "actions": {
+    "get_task": {
+      "description": "Get a task",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"],
+        "type": "object"
+      },
+      "output": {
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "done"],
+        "type": "object"
+      },
+      "idempotent": true
+    }
+  }
+}

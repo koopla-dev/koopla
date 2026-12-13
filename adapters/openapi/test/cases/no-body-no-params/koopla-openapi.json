@@ -1,0 +1,12 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "health": {
+      "operation": "health"
+    },
+    "health_head": {
+      "operation": "HEAD /health"
+    }
+  }
+}

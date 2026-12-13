@@ -45,3 +45,4 @@ An ADR records one decision about a boundary: the context, the decision, the opt
 | [0034](0034-mcp-oauth-discovery-registration-callback-and-refresh.md)              | MCP servers that need OAuth 2.1: discovery, registration, the hub's callback, sealed grants and the refresher             | Accepted |
 | [0035](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md)        | Linking the daemon to a team hub: shared rules, linked apps, the link credential, loops and dropped links                 | Accepted |
 | [0036](0036-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md)  | `koopla dev`: the dev hub and joining it, the live model, the terminal renderer, rules on save and `.env.local`           | Accepted |
+| [0037](0037-adapters-openapi-first-an-sdk-app-per-upstream.md)                     | Adapters: OpenAPI first, as an SDK app per upstream with a generated `koopla.json`; webhooks and the rest after           | Accepted |

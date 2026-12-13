@@ -9,6 +9,9 @@
       "path": "sdk-js"
     },
     {
+      "path": "adapters/openapi"
+    },
+    {
       "path": "cli"
     },
     {
@@ -28,6 +31,9 @@
     },
     {
       "path": "examples/mailer"
+    },
+    {
+      "path": "examples/billing-adapter"
     },
     {
       "path": "examples/notifier"

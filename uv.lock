@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "koopla",
+    "koopla-examples-billing-api",
     "koopla-examples-invoicer",
     "koopla-scan",
     "koopla-spec",
@@ -641,6 +642,23 @@ dev = [
     { name = "fastapi", specifier = "==0.168.0" },
     { name = "flask", specifier = "==3.1.3" },
     { name = "uvicorn", specifier = "==0.56.0" },
+]
+
+[[package]]
+name = "koopla-examples-billing-api"
+version = "1.0.0"
+source = { editable = "examples/billing-api" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pydantic", extra = ["email"] },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "pydantic", extras = ["email"], specifier = ">=2.9" },
+    { name = "uvicorn", specifier = ">=0.30" },
 ]
 
 [[package]]

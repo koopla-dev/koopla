@@ -1,0 +1,14 @@
+[
+  {
+    "action": "file",
+    "code": "content_unsupported"
+  },
+  {
+    "action": "file",
+    "code": "response_unsupported"
+  },
+  {
+    "action": "upload",
+    "code": "content_unsupported"
+  }
+]

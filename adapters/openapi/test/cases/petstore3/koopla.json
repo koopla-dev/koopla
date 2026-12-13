@@ -1,0 +1,235 @@
+{
+  "koopla": "0.1",
+  "app": "petstore",
+  "version": "0.1.0",
+  "group": "Demo",
+  "transport": {
+    "kind": "websocket"
+  },
+  "actions": {
+    "add_pet": {
+      "description": "Add a new pet to the store.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/schemas/Pet"
+          }
+        },
+        "required": ["body"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/Pet"
+      }
+    },
+    "delete_pet": {
+      "description": "Deletes a pet.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "petId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": ["petId"],
+        "type": "object"
+      },
+      "output": {
+        "type": "null"
+      },
+      "idempotent": true
+    },
+    "find_pets_by_status": {
+      "description": "Finds Pets by status.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "default": "available",
+            "enum": ["available", "pending", "sold"],
+            "type": "string"
+          }
+        },
+        "required": ["status"],
+        "type": "object"
+      },
+      "output": {
+        "items": {
+          "$ref": "#/schemas/Pet"
+        },
+        "type": "array"
+      },
+      "idempotent": true
+    },
+    "find_pets_by_tags": {
+      "description": "Finds Pets by tags.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["tags"],
+        "type": "object"
+      },
+      "output": {
+        "items": {
+          "$ref": "#/schemas/Pet"
+        },
+        "type": "array"
+      },
+      "idempotent": true
+    },
+    "get_pet": {
+      "description": "Find pet by ID.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "petId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": ["petId"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/Pet"
+      },
+      "idempotent": true,
+      "timeoutMs": 5000
+    },
+    "place_order": {
+      "description": "Place an order for a pet.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/schemas/Order"
+          }
+        },
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/Order"
+      }
+    },
+    "update_pet_with_form": {
+      "description": "Updates a pet in the store with form data.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "petId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": ["petId"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/Pet"
+      }
+    }
+  },
+  "schemas": {
+    "Category": {
+      "properties": {
+        "id": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Order": {
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "id": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "petId": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "quantity": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "shipDate": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "description": "Order Status",
+          "enum": ["placed", "approved", "delivered"],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Pet": {
+      "properties": {
+        "category": {
+          "$ref": "#/schemas/Category"
+        },
+        "id": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "photoUrls": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "status": {
+          "description": "pet status in the store",
+          "enum": ["available", "pending", "sold"],
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "$ref": "#/schemas/Tag"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["name", "photoUrls"],
+      "type": "object"
+    },
+    "Tag": {
+      "properties": {
+        "id": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  }
+}

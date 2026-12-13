@@ -7,7 +7,7 @@ required-version = "==0.10.12"
 package = false
 
 [tool.uv.workspace]
-members = ["spec", "sdk-py", "cli/python", "examples/invoicer-py"]
+members = ["spec", "sdk-py", "cli/python", "examples/invoicer-py", "examples/billing-api"]
 
 # The spec's files come with koopla-spec only in a built wheel (ADR-0033 §10).
 [tool.uv.sources]
@@ -89,6 +89,7 @@ mypy_path = [
   "cli/python",
   "cli/python/tests",
   "examples/invoicer-py",
+  "examples/billing-api",
 ]
 explicit_package_bases = true
 strict = true
@@ -118,7 +119,7 @@ xfail_strict = true
 
 # import-linter, the depguard of Python (ADR-0033 §11).
 [tool.importlinter]
-root_packages = ["koopla_spec", "koopla", "koopla_scan", "invoicer"]
+root_packages = ["koopla_spec", "koopla", "koopla_scan", "invoicer", "billing_api"]
 include_external_packages = true
 exclude_type_checking_imports = true
 
@@ -315,4 +316,12 @@ forbidden_modules = [
   "koopla._types",
   "koopla_spec",
 ]
+allow_indirect_imports = true
+
+# The billing API is an app Koopla can't change (ADR-0037 §9): it has no Koopla code.
+[[tool.importlinter.contracts]]
+name = "The billing API imports no Koopla code"
+type = "forbidden"
+source_modules = ["billing_api"]
+forbidden_modules = ["koopla", "koopla_spec"]
 allow_indirect_imports = true

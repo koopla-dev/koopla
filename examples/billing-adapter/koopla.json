@@ -1,0 +1,102 @@
+{
+  "koopla": "0.1",
+  "app": "billing",
+  "version": "0.1.0",
+  "group": "Finance",
+  "transport": {
+    "kind": "websocket"
+  },
+  "actions": {
+    "create_invoice": {
+      "description": "Create an invoice in the billing API",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/schemas/InvoiceCreate"
+          }
+        },
+        "required": ["body"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/Invoice"
+      }
+    },
+    "get_invoice": {
+      "description": "Get an invoice",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          }
+        },
+        "required": ["invoice_id"],
+        "type": "object"
+      },
+      "output": {
+        "$ref": "#/schemas/Invoice"
+      },
+      "idempotent": true,
+      "timeoutMs": 5000
+    }
+  },
+  "schemas": {
+    "Invoice": {
+      "description": "An invoice, as POST /invoices and GET /invoices/{id} return it.",
+      "properties": {
+        "amount": {
+          "title": "Amount",
+          "type": "number"
+        },
+        "billTo": {
+          "title": "Billto",
+          "type": "string"
+        },
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "open",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": ["id", "status", "billTo", "amount", "currency"],
+      "title": "Invoice",
+      "type": "object"
+    },
+    "InvoiceCreate": {
+      "description": "What POST /invoices takes.",
+      "properties": {
+        "amount": {
+          "exclusiveMinimum": 0,
+          "title": "Amount",
+          "type": "number"
+        },
+        "billTo": {
+          "description": "Who pays the invoice",
+          "format": "email",
+          "title": "Billto",
+          "type": "string"
+        },
+        "currency": {
+          "description": "An ISO 4217 code, such as EUR",
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        }
+      },
+      "required": ["billTo", "amount", "currency"],
+      "title": "InvoiceCreate",
+      "type": "object"
+    }
+  }
+}
