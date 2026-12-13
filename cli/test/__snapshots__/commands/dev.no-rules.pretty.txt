@@ -1,0 +1,10 @@
+
+{g}✓{/} Started a hub on localhost:7400  {d}throwaway · nothing is kept after you quit{/}
+{g}✓{/} Paired shop with localhost:7400  {d}3 actions · 2 events · token in .env.local{/}
+{y}!{/} No rules in rules/ yet
+    Add a rule file there and it loads when you save it
+{g}✓{/} Stopped the hub on localhost:7400  {d}0 events in 5.1s{/}
+
+{d}Nothing here is kept · {/}{g}npx koopla rules apply{/}{d} sends your rules to a real hub{/}
+
+[exit 0]

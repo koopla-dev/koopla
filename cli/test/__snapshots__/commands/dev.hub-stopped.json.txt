@@ -1,0 +1,5 @@
+{"type":"started","at":"2026-12-12T14:28:00.000Z","hub":"http://localhost:7400","joined":true,"paired":"shop","rules":1,"warnings":[]}
+{"type":"rules","at":"2026-12-12T14:28:00.000Z","applied":true,"files":["rules/invoice.yaml"],"changed":[],"added":["invoice-on-order"],"removed":[],"problems":[]}
+{"type":"stopped","at":"2026-12-12T14:28:09.000Z","ok":false,"error":{"code":"E-DEV-HUB-STOPPED","message":"The dev hub on localhost:7400 stopped","why":"It was started in ~/invoicer, and that koopla dev quit.","try":[{"label":"start your own","command":"koopla dev"}],"docs":"https://koopla.dev/docs/errors/dev-hub-stopped","hub":"localhost:7400","started_in":"~/invoicer"}}
+
+[exit 1]

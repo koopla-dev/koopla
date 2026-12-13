@@ -914,6 +914,12 @@ export const RULES_FAILED = {
   test: "The dev hub couldn't test the rule",
 } as const;
 
+/** The title of a problem the dev hub answers r or o with. */
+export const VIEW_FAILED = {
+  replay: "The dev hub couldn't replay the calls",
+  signIn: "The dev hub couldn't make a sign-in link",
+} as const;
+
 /** A test step: what it says, and its problems, one per line, red. */
 export interface TestStep {
   readonly said: Said;

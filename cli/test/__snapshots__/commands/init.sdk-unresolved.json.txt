@@ -108,7 +108,8 @@
   "next": [
     "koopla init",
     "docker run -p 127.0.0.1:7400:7400 koopla/hub",
-    "koopla pair"
+    "koopla pair",
+    "koopla dev"
   ]
 }
 

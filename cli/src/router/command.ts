@@ -4,6 +4,7 @@ import type {
   CheckFailure,
   CliError,
   JsonObject,
+  Modes,
   OutputFormat,
   Ui,
 } from "../kit/index.js";
@@ -166,6 +167,64 @@ export type Kill = (pid: number, signal: "SIGTERM" | 0) => boolean;
 /** What koopla runs on: process.platform, such as darwin, linux or win32. */
 export type Platform = string;
 
+/** A terminal's size, in cells. */
+export interface TerminalSize {
+  readonly columns: number;
+  readonly rows: number;
+}
+
+/**
+ * The terminal, for a command that draws its own screen, such as koopla
+ * dev (ADR-0033 §6, §8). main.ts implements it on process.stdin and
+ * process.stdout, and leaves the screen on every exit, uncaught errors and
+ * signals included. Its escape sequences are the kit's.
+ */
+export interface Terminal {
+  /** stdin and stdout are terminals: the full screen needs both. */
+  readonly isTTY: { readonly stdin: boolean; readonly stdout: boolean };
+  /** stdout's size now; 80 × 24 when it isn't a terminal. */
+  size(): TerminalSize;
+  /** Calls fn after each resize. Returns what stops it. */
+  onResize(fn: () => void): () => void;
+  /**
+   * The full screen: raw mode, the alternate screen, the cursor hidden and
+   * no mouse reporting. Keys flow to onKeys until leave().
+   */
+  enter(): void;
+  /** Back to the normal screen, the cursor shown and stdin as it was. */
+  leave(): void;
+  /**
+   * Raw mode without the alternate screen, so a log keeps its keys (q,
+   * Ctrl-C) (ADR-0033 §8); false puts stdin back as it was.
+   */
+  raw(on: boolean): void;
+  /** Calls fn with each read of stdin while raw. Returns what stops it. */
+  onKeys(fn: (bytes: Uint8Array | string) => void): () => void;
+  /** Writes a painted frame to stdout as it is. */
+  write(text: string): void;
+}
+
+/** What a watcher can stop. */
+export interface Watcher {
+  close(): void;
+}
+
+/**
+ * Watches a folder with fs.watch, calling onChange with the changed file's
+ * path relative to it, or null when the OS doesn't say (ADR-0033 §7).
+ */
+export type Watch = (
+  dir: string,
+  options: { readonly recursive: boolean },
+  onChange: (file: string | null) => void,
+) => Watcher;
+
+/**
+ * Opens a URL in the user's browser with the OS's opener, with no shell
+ * (ADR-0033 §9). Resolves once the opener has run; false when it couldn't.
+ */
+export type OpenUrl = (url: string) => Promise<boolean>;
+
 /**
  * Sends an HTTP request: the WHATWG fetch, which main.ts passes. Tests answer
  * by URL. Only hub/'s client calls it (ADR-0016 §1).
@@ -203,6 +262,18 @@ export interface Context<F extends FlagSpecs> {
   readonly spawn: Spawn;
   /** koopla's own process id. */
   readonly pid: number;
+  /** The terminal, for a command that draws its own screen (ADR-0033 §6). */
+  readonly terminal: Terminal;
+  /** Watches a folder for changes (ADR-0033 §7). */
+  readonly watch: Watch;
+  /** Opens a URL in the browser (ADR-0033 §9). */
+  readonly openUrl: OpenUrl;
+  /**
+   * The output modes the kit prints in. Commands print through ui and never
+   * read them; only a command that draws its own screen, such as koopla
+   * dev, decides from them which view runs (ADR-0033 §8).
+   */
+  readonly modes: Modes;
   /**
    * Reads stdin to its end, for a flag that takes a secret from a pipe, such
    * as pair's --bearer-stdin; undefined when stdin is a terminal.
@@ -229,6 +300,12 @@ export interface CommandSpec<F extends FlagSpecs, R extends Result> {
    * with them, and only a command that declares one (ADR-0021 §7).
    */
   readonly formats?: readonly ExtraFormat[];
+  /**
+   * It streams: with --json it writes one record per line with ui.record,
+   * and its last record ends the output, so run() writes no object of its
+   * own, for a result or a failure it returns (ADR-0033 §11).
+   */
+  readonly streams?: boolean;
   run(ctx: Context<F>): Promise<Outcome<R>>;
 }
 
@@ -240,6 +317,7 @@ export interface Command {
   readonly args: readonly ArgSpec[];
   readonly flags: FlagSpecs;
   readonly formats: readonly ExtraFormat[];
+  readonly streams: boolean;
   run(ctx: Context<FlagSpecs>): Promise<Outcome<Result>>;
 }
 
@@ -256,6 +334,7 @@ export function defineCommand<const F extends FlagSpecs, R extends Result>(
     args,
     flags: spec.flags,
     formats: spec.formats ?? [],
+    streams: spec.streams ?? false,
     run: (ctx) => spec.run(ctx as Context<F>),
   };
 }

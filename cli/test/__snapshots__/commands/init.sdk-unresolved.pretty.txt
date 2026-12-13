@@ -31,6 +31,7 @@
 {g}┃{/} {d}1{/}  Run init again     {g}npx koopla init{/}
 {g}┃{/} {d}2{/}  Run a hub          {g}docker run -p 127.0.0.1:7400:7400 koopla/hub{/}
 {g}┃{/} {d}3{/}  Pair this app      {g}npx koopla pair{/}
+{g}┃{/} {d}4{/}  Watch it live      {g}npx koopla dev{/}
 
 {d}Docs koopla.dev/docs/quickstart · add --json for machine-readable output{/}
 

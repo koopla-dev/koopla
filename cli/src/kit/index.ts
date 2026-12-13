@@ -33,7 +33,7 @@ export type {
   Unreachable,
   UnreachableContext,
 } from "./errors.js";
-export { detectModes } from "./mode.js";
+export { detectModes, utf8Locale } from "./mode.js";
 export type { InputStream, Modes, OutputStream, StreamMode } from "./mode.js";
 export { COLUMN_CAP } from "./blocks.js";
 export { cells } from "./render.js";
@@ -63,7 +63,7 @@ export type {
   UiSession,
   Warning,
 } from "./ui.js";
-export { envelope, errorJson, failureJson } from "./envelope.js";
+export { envelope, errorJson, failureJson, warningJson } from "./envelope.js";
 export type { CheckFailure } from "./envelope.js";
 export { runnerOf } from "./runner.js";
 export { readPiped } from "./stdin.js";
@@ -91,3 +91,4 @@ export type { Attributes, PaintOptions } from "./screen/paint.js";
 export { KeyDecoder, ESCAPE_WAIT_MS } from "./screen/keys.js";
 export type { Key, KeyName } from "./screen/keys.js";
 export { FrameClock, FRAME_MS } from "./screen/clock.js";
+export { ENTER_SCREEN, LEAVE_SCREEN } from "./screen/terminal.js";

@@ -214,6 +214,21 @@ export const errorCodes = {
     exit: ExitCode.Failed,
     summary: "The local hub was still running 10 seconds after its stop.",
   },
+  "E-DEV-HUB-START": {
+    exit: ExitCode.Failed,
+    summary:
+      "koopla dev ran koopla-hub, but no hub was ready within 15 seconds, or it exited first.",
+  },
+  "E-DEV-HUB-STOPPED": {
+    exit: ExitCode.Failed,
+    summary:
+      "The dev hub stopped under koopla dev: the koopla dev that started it quit, or the hub failed.",
+  },
+  "E-DEV-ALREADY-RUNNING": {
+    exit: ExitCode.Failed,
+    summary:
+      "Another koopla dev already runs in this folder and holds its .env.local.",
+  },
   "E-INTERNAL": {
     exit: ExitCode.Failed,
     summary: "koopla hit a bug.",
@@ -301,6 +316,14 @@ export const warningCodes = {
   "W-DAEMON-TOKEN-REFUSED": {
     summary:
       "The local hub didn't accept its operator-token file, so koopla pair asks for a pairing code.",
+  },
+  "W-DEV-NO-MANIFEST": {
+    summary:
+      "There is no koopla.json where koopla dev runs, so it paired no app.",
+  },
+  "W-DEV-NO-RULES": {
+    summary:
+      "There is no rule file in rules/ yet, so the dev hub routes nothing until one is saved.",
   },
 } as const satisfies Record<`W-${string}`, { summary: string }>;
 

@@ -1,6 +1,7 @@
 // A fake Host (ADR-0006 §7): captured streams, TTY flags and width per
 // stream, env, scripted answers on stdin, a clock and an abortable
-// signal, and scripted children.
+// signal, scripted children, and a terminal, watchers and a browser
+// opener a test drives (ADR-0033 §6, §7, §9).
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
 import type {
@@ -9,6 +10,9 @@ import type {
   Fetch,
   Sleep,
   SpawnOptions,
+  Terminal,
+  TerminalSize,
+  Watch,
 } from "../../src/router/index.js";
 
 export interface Write {
@@ -58,6 +62,96 @@ export interface FakeOptions {
   ) => Child | Error;
   /** koopla's own pid: 4100 by default. */
   readonly pid?: number;
+  /** The terminal's rows: 24 by default. Its columns are columns'. */
+  readonly rows?: number;
+  /** Whether the opener ran: true by default. */
+  readonly openUrl?: (url: string) => boolean;
+}
+
+/**
+ * A terminal a test drives: its size, resizes and keys. It records what
+ * the command did to it (enter, leave, raw on and off) and every frame
+ * written. Keys typed before anyone listens wait for the first listener.
+ */
+export class FakeTerminal implements Terminal {
+  readonly isTTY: { readonly stdin: boolean; readonly stdout: boolean };
+  /** enter, leave, raw on, raw off, in order. */
+  readonly events: string[] = [];
+  /** Every frame written, in order. */
+  readonly frames: string[] = [];
+  entered = false;
+  rawMode = false;
+  #size: TerminalSize;
+  readonly #resized = new Set<() => void>();
+  readonly #keys = new Set<(bytes: string) => void>();
+  #typed: string[] = [];
+
+  constructor(stdin: boolean, stdout: boolean, size: TerminalSize) {
+    this.isTTY = { stdin, stdout };
+    this.#size = size;
+  }
+
+  size(): TerminalSize {
+    return this.#size;
+  }
+
+  /** The user resizes the window. */
+  resize(columns: number, rows: number): void {
+    this.#size = { columns, rows };
+    for (const fn of this.#resized) fn();
+  }
+
+  /** The user types bytes: one read of stdin. */
+  type(bytes: string): void {
+    if (this.#keys.size === 0) {
+      this.#typed.push(bytes);
+      return;
+    }
+    for (const fn of this.#keys) fn(bytes);
+  }
+
+  onResize(fn: () => void): () => void {
+    this.#resized.add(fn);
+    return () => this.#resized.delete(fn);
+  }
+
+  onKeys(fn: (bytes: Uint8Array | string) => void): () => void {
+    this.#keys.add(fn);
+    const typed = this.#typed;
+    this.#typed = [];
+    for (const bytes of typed) fn(bytes);
+    return () => this.#keys.delete(fn);
+  }
+
+  enter(): void {
+    this.events.push("enter");
+    this.entered = true;
+    this.rawMode = true;
+  }
+
+  leave(): void {
+    this.events.push("leave");
+    this.entered = false;
+    this.rawMode = false;
+  }
+
+  raw(on: boolean): void {
+    this.events.push(on ? "raw on" : "raw off");
+    this.rawMode = on;
+  }
+
+  write(text: string): void {
+    this.frames.push(text);
+  }
+}
+
+/** A folder watched with Host.watch, which a test changes. */
+export interface FakeWatcher {
+  readonly dir: string;
+  readonly recursive: boolean;
+  closed: boolean;
+  /** A file in it changed: its path relative to dir. */
+  change(file: string | null): void;
 }
 
 export interface ChildCall {
@@ -146,6 +240,11 @@ export interface FakeHost extends Host {
   readonly kills: KillCall[];
   /** Every child spawn() started, or tried to. */
   readonly children: ChildCall[];
+  readonly terminal: FakeTerminal;
+  /** Every folder watched, closed ones included. */
+  readonly watchers: FakeWatcher[];
+  /** Every URL opened. */
+  readonly opened: string[];
   text(stream: "stdout" | "stderr"): string;
   abort(reason: "SIGINT" | "SIGTERM"): void;
 }
@@ -185,6 +284,25 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
   const children: ChildCall[] = [];
   const platform = options.platform ?? "linux";
   const controller = new AbortController();
+  const watchers: FakeWatcher[] = [];
+  const opened: string[] = [];
+  const watch: Watch = (dir, { recursive }, onChange) => {
+    const watcher: FakeWatcher = {
+      dir,
+      recursive,
+      closed: false,
+      change: (file) => {
+        if (!watcher.closed) onChange(file);
+      },
+    };
+    watchers.push(watcher);
+    return {
+      close: () => {
+        watcher.closed = true;
+      },
+    };
+  };
+  const stdinTTY = options.piped === undefined && (options.stdinTTY ?? false);
   const stream = (name: Write["stream"], isTTY: boolean) => ({
     isTTY,
     columns: isTTY ? (options.columns ?? 80) : undefined,
@@ -200,11 +318,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     children,
     stdout: stream("stdout", options.stdoutTTY ?? false),
     stderr: stream("stderr", options.stderrTTY ?? false),
-    stdin: new FakeStdin(
-      options.piped === undefined && (options.stdinTTY ?? false),
-      options.answers ?? [],
-      options.piped,
-    ),
+    stdin: new FakeStdin(stdinTTY, options.answers ?? [], options.piped),
     env: options.env ?? {},
     cwd: options.cwd ?? "/work/shop",
     exec: (command, args, { cwd }) => {
@@ -239,6 +353,17 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
         : Promise.resolve(child);
     },
     pid: options.pid ?? 4100,
+    terminal: new FakeTerminal(stdinTTY, options.stdoutTTY ?? false, {
+      columns: options.columns ?? 80,
+      rows: options.rows ?? 24,
+    }),
+    watch,
+    watchers,
+    openUrl: (url) => {
+      opened.push(url);
+      return Promise.resolve(options.openUrl?.(url) ?? true);
+    },
+    opened,
     signal: controller.signal,
     text: (name) =>
       writes

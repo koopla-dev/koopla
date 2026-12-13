@@ -15,13 +15,12 @@ import {
 import {
   closing,
   header,
-  hubShadowed,
   plainHttpWarning,
   publishedDetails,
   replacedAside,
   tokenLine,
-  tokenShadowed,
 } from "./copy.js";
+import { hubShadowed, tokenShadowed } from "../shared/env-shadowed.js";
 import {
   checkHubAndCode,
   codeFor,

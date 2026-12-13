@@ -57,6 +57,12 @@ import {
 } from "../../src/daemon/index.js";
 import { notWrittenFailure } from "../../src/commands/rules/pull-copy.js";
 import {
+  DevAlreadyRunningError,
+  DevHubStartFailedError,
+  DevHubStoppedError,
+} from "../../src/commands/dev/errors.js";
+import { DevHubStartError } from "../../src/devhub/index.js";
+import {
   ReplayFailedError,
   ReplayTooLargeError,
 } from "../../src/commands/replay/errors.js";
@@ -496,6 +502,9 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new PortInUseError("hub", "linux"),
     new DaemonStartFailedError("linux", "/home/ada/.config/koopla/hub.log", []),
     new DaemonStopFailedError("linux", 4242),
+    new DevHubStartFailedError(new DevHubStartError({ kind: "timeout" })),
+    new DevHubStoppedError("localhost:7400", "~/invoicer", null),
+    new DevAlreadyRunningError(4242, ".env.local"),
   ];
 
   /** Codes a command returns only as its check's failure, with its copy. */

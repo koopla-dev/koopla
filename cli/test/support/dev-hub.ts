@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LocalHub } from "@koopla/spec/types";
-import type { Fetch, SpawnOptions } from "../../src/router/index.js";
+import type { Fetch, Sleep, SpawnOptions } from "../../src/router/index.js";
 import { FakeChild, fakeHost, type FakeHost } from "./host.js";
 import { HUB, scriptedHub, type Route } from "./hub.js";
 
@@ -134,22 +134,32 @@ export class DevMachine {
           : { exitCode: 127, output: `${command}: not scripted\n` },
       fetch: this.fetch,
       now: () => this.clock,
-      sleep: (ms, sleepOptions) => {
-        this.slept.push({
-          ms,
-          ignoreSignal: sleepOptions?.ignoreSignal === true,
-        });
-        this.clock += ms;
-        const due = this.#scheduled.filter((s) => s.at <= this.clock);
-        this.#scheduled = this.#scheduled.filter((s) => s.at > this.clock);
-        for (const s of due) s.run();
-        // A real turn of the event loop, so files and a second process move.
-        return new Promise((resolve) => setImmediate(resolve));
-      },
-      kill: (pid, signal) => signal === 0 && this.alive.has(pid),
-      spawn: (command, args, spawnOptions) =>
-        this.spawn(command, args, spawnOptions),
+      sleep: this.sleep,
+      kill: this.kill,
+      spawn: this.spawn,
     });
+  }
+
+  /** Moves the clock by ms, runs what was due, then yields a real turn. */
+  readonly sleep: Sleep = (ms, sleepOptions) => {
+    this.slept.push({
+      ms,
+      ignoreSignal: sleepOptions?.ignoreSignal === true,
+    });
+    this.clock += ms;
+    const due = this.#scheduled.filter((s) => s.at <= this.clock);
+    this.#scheduled = this.#scheduled.filter((s) => s.at > this.clock);
+    for (const s of due) s.run();
+    // A real turn of the event loop, so files and a second process move.
+    return new Promise((resolve) => setImmediate(resolve));
+  };
+
+  readonly kill = (pid: number, signal: "SIGTERM" | 0): boolean =>
+    signal === 0 && this.alive.has(pid);
+
+  /** Whether a dev hub serves port. */
+  serving(port: number): boolean {
+    return this.#ports.has(port);
   }
 
   /** A hub in home that some earlier koopla dev started, as pid. */
@@ -180,11 +190,12 @@ export class DevMachine {
     return routes;
   }
 
-  private spawn(
+  /** Starts the hub binary as the script says. */
+  readonly spawn = (
     command: string,
     args: readonly string[],
     options: SpawnOptions,
-  ): FakeChild {
+  ): FakeChild => {
     const script = this.options.hub ?? { kind: "starts" };
     const child = new FakeChild({
       pid: this.#nextPid++,
@@ -216,7 +227,7 @@ export class DevMachine {
         break;
     }
     return child;
-  }
+  };
 
   /** child serves port from home: its token, hub.json and log. */
   private serve(child: FakeChild, home: string, port: number): void {

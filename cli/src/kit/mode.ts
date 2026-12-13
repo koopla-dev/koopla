@@ -53,7 +53,7 @@ function streamMode(inputs: ModeInputs, stream: StreamInfo): StreamMode {
   const { env } = inputs;
   if (inputs.json) return { kind: "json" };
   if (inputs.noColor || nonEmpty(env["NO_COLOR"])) return { kind: "plain" };
-  const glyphs = utf8(env);
+  const glyphs = utf8Locale(env);
   const forced = nonEmpty(env["FORCE_COLOR"]) && env["FORCE_COLOR"] !== "0";
   const dumb = env["TERM"] === "dumb";
   // Forced colour beats TTY detection, TERM=dumb included (OUTPUT.md §4),
@@ -72,10 +72,13 @@ function streamMode(inputs: ModeInputs, stream: StreamInfo): StreamMode {
 }
 
 /**
- * The POSIX effective locale is the first set of LC_ALL, LC_CTYPE and LANG.
- * Windows Terminal (WT_SESSION) renders UTF-8 whatever the locale says.
+ * Whether glyphs can print: the POSIX effective locale, the first set of
+ * LC_ALL, LC_CTYPE and LANG, is UTF-8. Windows Terminal (WT_SESSION) renders
+ * UTF-8 whatever the locale says. A full screen without colour still asks.
  */
-function utf8(env: Readonly<Record<string, string | undefined>>): boolean {
+export function utf8Locale(
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
   if (nonEmpty(env["WT_SESSION"])) return true;
   const locale = [env["LC_ALL"], env["LC_CTYPE"], env["LANG"]].find(nonEmpty);
   return locale !== undefined && /utf-?8/iu.test(locale);

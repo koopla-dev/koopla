@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error koopla dev is already running here
+      why: Another koopla dev (pid 4242) holds this folder's .env.local.
+      try: quit that one first
+      code: E-DEV-ALREADY-RUNNING  docs: https://koopla.dev/docs/errors/dev-already-running
+
+[exit 1]

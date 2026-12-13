@@ -17,6 +17,6 @@
     {b}https://koopla-hub.internal.platform.acme-corporation.example/eu-west-1/koop{/}
 {b}la/apps/shop{/}
 
-{d}The SDK connects when your app starts, so restart it if it's running.{/}
+{d}The SDK connects when your app starts. Run {/}{g}npx koopla dev{/}{d} to watch traffic.{/}
 
 [exit 0]

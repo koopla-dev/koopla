@@ -3,18 +3,27 @@
 // turns signals into an aborted signal, and sets the exit code.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, watch as watchFolder } from "node:fs";
 import { homedir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { run } from "./cli.js";
 import type { Host } from "./host.js";
-import { ExitCode, type OutputStream } from "./kit/index.js";
+import {
+  ENTER_SCREEN,
+  ExitCode,
+  LEAVE_SCREEN,
+  type OutputStream,
+} from "./kit/index.js";
+import { openerOf } from "./open-url.js";
 import type {
   Child,
   Exec,
   Kill,
+  OpenUrl,
   Spawn,
   SpawnDetached,
+  Terminal,
+  Watch,
 } from "./router/index.js";
 
 function packageVersion(): string {
@@ -144,6 +153,110 @@ const kill: Kill = (pid, signal) => {
   }
 };
 
+/**
+ * The terminal for a full screen (ADR-0033 §6, §8). Raw mode reads stdin
+ * as keys; leaving puts it back and stops reading, so an editor started
+ * after it gets every key.
+ */
+function terminalOf(stdout: OutputStream): {
+  readonly terminal: Terminal;
+  /** Leaves the screen and raw mode, whatever ended the process. */
+  readonly restore: () => void;
+} {
+  const stdin = process.stdin;
+  const listeners = new Set<(bytes: Uint8Array) => void>();
+  const onData = (bytes: Buffer): void => {
+    for (const listener of listeners) listener(bytes);
+  };
+  let raw = false;
+  let entered = false;
+  const setRaw = (on: boolean): void => {
+    if (!stdin.isTTY || on === raw) return;
+    stdin.setRawMode(on);
+    raw = on;
+    if (on) {
+      stdin.on("data", onData);
+      stdin.resume();
+    } else {
+      stdin.off("data", onData);
+      stdin.pause();
+    }
+  };
+  const leave = (): void => {
+    if (entered) process.stdout.write(LEAVE_SCREEN);
+    entered = false;
+    setRaw(false);
+  };
+  const terminal: Terminal = {
+    isTTY: {
+      stdin: stdin.isTTY,
+      stdout: process.stdout.isTTY,
+    },
+    size: () => ({
+      columns: process.stdout.columns || 80,
+      rows: process.stdout.rows || 24,
+    }),
+    onResize(fn) {
+      process.stdout.on("resize", fn);
+      return () => process.stdout.off("resize", fn);
+    },
+    enter() {
+      setRaw(true);
+      if (!entered) stdout.write(ENTER_SCREEN);
+      entered = true;
+    },
+    leave,
+    raw: setRaw,
+    onKeys(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    write: (text) => {
+      stdout.write(text);
+    },
+  };
+  return { terminal, restore: leave };
+}
+
+/** fs.watch; a folder that goes away ends its watcher quietly. */
+const watch: Watch = (dir, { recursive }, onChange) => {
+  const watcher = watchFolder(dir, { recursive }, (_event, file) => {
+    onChange(file);
+  });
+  watcher.on("error", () => undefined);
+  return {
+    close: () => {
+      watcher.close();
+    },
+  };
+};
+
+/** The OS's opener, detached with no shell (ADR-0033 §9). */
+const openUrl: OpenUrl = (url) =>
+  new Promise((resolve) => {
+    const { command, args } = openerOf(process.platform, url);
+    const child = spawn(command, args, {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      shell: false,
+    });
+    child.once("error", () => {
+      resolve(false);
+    });
+    child.once("spawn", () => {
+      child.unref();
+      resolve(true);
+    });
+  });
+
+const stdout = output(process.stdout);
+const screen = terminalOf(stdout);
+// A crash, an exit or a second Ctrl-C never leaves the terminal in raw mode
+// or on the alternate screen; the monitor runs before Node prints the error.
+process.on("exit", screen.restore);
+process.on("uncaughtExceptionMonitor", screen.restore);
+
 const controller = new AbortController();
 const onSignal = (signal: "SIGINT" | "SIGTERM") => () => {
   // A second Ctrl-C exits at once.
@@ -154,7 +267,7 @@ process.on("SIGINT", onSignal("SIGINT"));
 process.on("SIGTERM", onSignal("SIGTERM"));
 
 const host: Host = {
-  stdout: output(process.stdout),
+  stdout,
   stderr: output(process.stderr),
   stdin: process.stdin,
   env: process.env,
@@ -178,6 +291,9 @@ const host: Host = {
   kill,
   spawn: spawnChild,
   pid: process.pid,
+  terminal: screen.terminal,
+  watch,
+  openUrl,
 };
 
 process.exitCode = await run(process.argv.slice(2), packageVersion(), host);

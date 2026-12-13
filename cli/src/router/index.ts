@@ -16,6 +16,7 @@ export type {
   FlagValues,
   Group,
   Kill,
+  OpenUrl,
   Outcome,
   Platform,
   Result,
@@ -23,6 +24,10 @@ export type {
   Spawn,
   SpawnDetached,
   SpawnOptions,
+  Terminal,
+  TerminalSize,
+  Watch,
+  Watcher,
 } from "./command.js";
 export {
   commandDocsUrl,

@@ -45,7 +45,10 @@ export function clockText(time: ClockTime, milliseconds: boolean): string {
 
 /** A fact under a log line: where, and what's wrong there. */
 export interface LogProblem {
-  /** A pointer or a dotted path: "/amount", "add_row.output.amount". */
+  /**
+   * A pointer or a dotted path: "/amount", "add_row.output.amount". Empty
+   * for a problem with no place but its line, such as a YAML syntax error.
+   */
   readonly at: string;
   readonly message: Text;
 }
@@ -101,7 +104,7 @@ function plainLines(line: LogLine, look: Look): string[] {
     paintPieces(leadPiece(line.symbol, look), look) + fields.join("  "),
     ...(line.problems ?? []).map(
       (problem) =>
-        `${" ".repeat(WORD_COLUMN)}problem: ${escapeData(problem.at)}: ${text(problem.message)}`,
+        `${" ".repeat(WORD_COLUMN)}problem: ${problem.at === "" ? "" : `${escapeData(problem.at)}: `}${text(problem.message)}`,
     ),
   ];
 }
@@ -141,7 +144,13 @@ function prettyLines(line: LogLine, look: Look): string[] {
         {
           lead: bullet,
           hang: widthOf(bullet),
-          body: piecesOf([problem.at, ": ", ...itemsOf(problem.message)], look),
+          body: piecesOf(
+            [
+              ...(problem.at === "" ? [] : [problem.at, ": "]),
+              ...itemsOf(problem.message),
+            ],
+            look,
+          ),
         },
         look,
       ),

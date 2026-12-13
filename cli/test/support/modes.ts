@@ -36,6 +36,13 @@ export interface Invocation {
    */
   readonly secret?: string;
   readonly columns?: number;
+  /** The terminal's rows, for a full-screen command (ADR-0033 §6). */
+  readonly rows?: number;
+  /**
+   * A command that streams JSON Lines (ADR-0033 §11): --json writes one
+   * object per line, and its last record even when a signal stops it.
+   */
+  readonly jsonLines?: boolean;
   readonly env?: Readonly<Record<string, string>>;
   /** The clock, read after fetch() is made, so a script can move it. */
   readonly now?: () => number;
@@ -80,6 +87,7 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
     ...(invocation.columns === undefined
       ? {}
       : { columns: invocation.columns }),
+    ...(invocation.rows === undefined ? {} : { rows: invocation.rows }),
     ...(invocation.answers === undefined
       ? {}
       : { answers: invocation.answers }),
@@ -130,6 +138,7 @@ export function render(
   mode: ModeName,
   { exit, host }: Captured,
   columns = 80,
+  jsonLines = false,
 ): string {
   const footer = `[exit ${String(exit)}]\n`;
   if (mode === "pretty") {
@@ -142,6 +151,16 @@ export function render(
   if (mode === "json") {
     const stdout = host.text("stdout");
     expect(host.text("stderr"), "--json leaves stderr silent").toBe("");
+    if (jsonLines) {
+      const lines = stdout.split("\n");
+      expect(lines.pop(), "every record ends with a newline").toBe("");
+      for (const line of lines)
+        expect(
+          () => JSON.parse(line) as unknown,
+          "--json prints one JSON object per line",
+        ).not.toThrow();
+      return `${stdout}\n${footer}`;
+    }
     if (exit === 130 || exit === 143) {
       expect(stdout, "a signal stops the run without writing anything").toBe(
         "",
@@ -175,7 +194,12 @@ export async function snapshot(
 ): Promise<void> {
   for (const mode of modes) {
     const captured = await capture(argv, mode, invocation);
-    const text = render(mode, captured, invocation.columns);
+    const text = render(
+      mode,
+      captured,
+      invocation.columns,
+      invocation.jsonLines,
+    );
     await expect(invocation.shown?.(text) ?? text).toMatchFileSnapshot(
       `../__snapshots__/${name}.${mode}.txt`,
     );

@@ -4,10 +4,13 @@ import type {
   Exec,
   Fetch,
   Kill,
+  OpenUrl,
   Platform,
   Sleep,
   Spawn,
   SpawnDetached,
+  Terminal,
+  Watch,
 } from "./router/index.js";
 
 export interface Host {
@@ -41,4 +44,10 @@ export interface Host {
   readonly spawn: Spawn;
   /** process.pid. */
   readonly pid: number;
+  /** The terminal, for a command that draws its own screen (ADR-0033 §6). */
+  readonly terminal: Terminal;
+  /** fs.watch on a folder (ADR-0033 §7). */
+  readonly watch: Watch;
+  /** The OS's opener: open, xdg-open, or rundll32 on Windows (ADR-0033 §9). */
+  readonly openUrl: OpenUrl;
 }
