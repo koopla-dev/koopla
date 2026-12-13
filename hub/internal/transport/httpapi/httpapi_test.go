@@ -392,6 +392,8 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 		MCP:       mcpApps,
 		Consents:  core.NewConsents(mcpApps, auth, redirect, "hub.local"),
 		Members:   core.NewMembers(store, feed, c.Now, streamRandom(5), nil, testPublicURL, false, func() string { return "hub.local" }),
+		Notifications: core.NewNotifications(store, feed, c.Now, streamRandom(6), testSealingKey, nil, core.EmailSetup{},
+			func() string { return "hub.local" }, testPublicURL, log),
 		Sessions:  core.NewSessions(store, feed, core.Hooks{}, c.Now),
 		Sockets:   sockets,
 		Now:       c.Now,

@@ -117,3 +117,14 @@ func NewSettingChangedAuditEntry(id AuditID, at time.Time, who Principal, change
 		After   any    `json:"after"`
 	}{change.Setting, change.Before, change.After})
 }
+
+// NewChannelChangedAuditEntry is the entry of who setting a notification
+// channel up. It records each side's switch, kinds and the URL's origin,
+// never the URL (ADR-0037 §7).
+func NewChannelChangedAuditEntry(id AuditID, at time.Time, who Principal, channel Channel, before, after ChannelConfig) (AuditEntry, error) {
+	return newAuditEntry(id, at, who, AuditSettingsChanged, nil, struct {
+		Setting string       `json:"setting"`
+		Before  ChannelAudit `json:"before"`
+		After   ChannelAudit `json:"after"`
+	}{AuditChannelSetting(channel), before.Audit(), after.Audit()})
+}

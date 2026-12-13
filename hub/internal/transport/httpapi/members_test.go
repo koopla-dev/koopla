@@ -370,6 +370,7 @@ var routeSamples = map[string]struct{ path, body string }{
 	"PUT /api/v1/tokens/{id}/server-credential": {body: `{"bearer":"abc"}`},
 	"POST /api/v1/invites":                      {body: `{"email":"someone@acme.io"}`},
 	"PUT /api/v1/settings":                      {body: `{"eventRetentionDays":30}`},
+	"PUT /api/v1/notifications/{channel}":       {body: `{"enabled":false,"kinds":[]}`},
 	"PUT /api/v1/members/{id}/role":             {body: `{"role":"viewer"}`},
 }
 
@@ -409,7 +410,7 @@ func TestRoutesByRole(t *testing.T) {
 			continue // they take no role
 		}
 		method, path, _ := strings.Cut(route.Pattern, " ")
-		path = routeParam.ReplaceAllString(strings.ReplaceAll(path, "{revision}", "1"), "notes")
+		path = routeParam.ReplaceAllString(strings.ReplaceAll(strings.ReplaceAll(path, "{revision}", "1"), "{channel}", "slack"), "notes")
 		body := "{}"
 		if sample, ok := routeSamples[route.Pattern]; ok {
 			path, body = cmp.Or(sample.path, path), cmp.Or(sample.body, body)

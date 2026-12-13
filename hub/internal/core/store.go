@@ -72,6 +72,24 @@ type ReadTx interface {
 	// HubSettings returns the hub's settings: the defaults while no owner
 	// has changed one (ADR-0037 §5).
 	HubSettings(ctx context.Context) (domain.HubSettings, error)
+	// NotificationChannels returns the channels an owner has set up, in any
+	// order. A channel never set up is left out (ADR-0037 §6).
+	NotificationChannels(ctx context.Context) ([]domain.ChannelConfig, error)
+	// DueNotifications returns up to limit pending deliveries on channel
+	// that are due at now, oldest notification first.
+	DueNotifications(ctx context.Context, channel domain.Channel, now time.Time, limit int) ([]domain.DueNotification, error)
+	// NextNotificationDue returns when the earliest pending delivery on
+	// channel is due, and the zero time for none.
+	NextNotificationDue(ctx context.Context, channel domain.Channel) (time.Time, error)
+	// LatestDeliveries returns, for each channel that has one, the delivery
+	// of its newest notification.
+	LatestDeliveries(ctx context.Context) (map[domain.Channel]domain.NotifyDelivery, error)
+	// FailedCalls counts the attempts of a rule's calls that started at or
+	// after since and did not end ok or interrupted.
+	FailedCalls(ctx context.Context, rule domain.RuleID, since time.Time) (int, error)
+	// LastRuleNotification returns when the rule's newest notification was
+	// made, and the zero time for none.
+	LastRuleNotification(ctx context.Context, rule domain.RuleID) (time.Time, error)
 	// AppTokens returns one app's tokens, revoked ones included, in any
 	// order.
 	AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error)
@@ -258,6 +276,16 @@ type Tx interface {
 	PutInvite(ctx context.Context, i domain.Invite) error
 	// PutHubSettings stores the hub's settings.
 	PutHubSettings(ctx context.Context, s domain.HubSettings) error
+	// PutNotificationChannel stores a channel's setup.
+	PutNotificationChannel(ctx context.Context, c domain.ChannelConfig) error
+	// AddNotification stores a notification with one pending delivery, due
+	// at its time, on each of channels.
+	AddNotification(ctx context.Context, n domain.Notification, channels []domain.Channel) error
+	// PutNotifyDelivery stores a delivery's new state. It must exist.
+	PutNotifyDelivery(ctx context.Context, d domain.NotifyDelivery) error
+	// DeleteNotifications deletes the notifications made before a time, with
+	// their deliveries.
+	DeleteNotifications(ctx context.Context, before time.Time) error
 	// PutSignInLink inserts the sign-in link or replaces the one with its
 	// hash.
 	PutSignInLink(ctx context.Context, l domain.SignInLink) error

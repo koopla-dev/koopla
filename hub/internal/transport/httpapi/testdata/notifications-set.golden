@@ -1,0 +1,15 @@
+200 OK
+Content-Type: application/json
+
+{
+  "channel": "slack",
+  "enabled": true,
+  "kinds": [
+    "contract_broke",
+    "rule_failing"
+  ],
+  "configured": true,
+  "origin": "https://hooks.slack.com",
+  "state": "live",
+  "lastError": null
+}

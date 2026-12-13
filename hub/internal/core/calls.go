@@ -371,14 +371,31 @@ func failed(callCtx context.Context, err error, rec *domain.CallRecord) error {
 // MCP app, which to says, is also its serving token's use (ADR-0025 §7).
 func (c *Calls) record(ctx context.Context, rec domain.CallRecord, to domain.Transport) error {
 	now := c.now()
-	used := false
+	used, notified := false, false
+	var notification domain.NotificationID
+	if rec.Rule != "" && rec.Outcome.Failed() {
+		var b [domain.EventRandomBytes]byte
+		c.randomMu.Lock()
+		_, err := io.ReadFull(c.random, b[:])
+		c.randomMu.Unlock()
+		if err != nil {
+			return fmt.Errorf("read random bytes: %w", err)
+		}
+		notification = domain.NewNotificationID(now, b)
+	}
 	err := c.store.Update(ctx, func(tx Tx) error {
-		used = false
+		used, notified = false, false
 		if err := tx.AddCallRecord(ctx, rec); err != nil {
 			return err
 		}
 		if err := tx.DeleteCallRecords(ctx, now.Add(-c.retention()), pruneLimit); err != nil {
 			return err
+		}
+		if notification != "" {
+			var err error
+			if notified, err = notifyFailing(ctx, tx, rec, notification, now); err != nil {
+				return err
+			}
 		}
 		if rec.Outcome.Attempted() {
 			var err error
@@ -390,6 +407,9 @@ func (c *Calls) record(ctx context.Context, rec domain.CallRecord, to domain.Tra
 	})
 	if err == nil && used {
 		c.feed.Publish(TopicTokens)
+	}
+	if err == nil && notified {
+		c.feed.Publish(TopicNotifications)
 	}
 	return err
 }
@@ -453,4 +473,23 @@ func (c *contracts) get(m domain.Manifest) (*domain.Contract, error) {
 	c.byDigest[m.Digest] = compiled
 	c.mu.Unlock()
 	return compiled, nil
+}
+
+// notifyFailing stores a rule_failing notification when the attempt just
+// recorded takes its rule above the threshold, and the rule hasn't been
+// reported in the last hour (ADR-0037 §6). It reports whether it did.
+func notifyFailing(ctx context.Context, tx Tx, rec domain.CallRecord, id domain.NotificationID, now time.Time) (bool, error) {
+	rule := domain.RuleID(rec.Rule)
+	failures, err := tx.FailedCalls(ctx, rule, now.Add(-domain.FailingWindow))
+	if err != nil || failures <= domain.FailingThreshold {
+		return false, err
+	}
+	last, err := tx.LastRuleNotification(ctx, rule)
+	if err != nil || !domain.IsFailing(failures, last, now) {
+		return false, err
+	}
+	n := domain.NewRuleFailing(id, now, domain.RuleFailingData{
+		Rule: rule, Failures: failures, App: rec.App, Action: rec.Action, Outcome: rec.Outcome,
+	})
+	return true, recordNotification(ctx, tx, n)
 }

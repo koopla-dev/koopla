@@ -106,3 +106,40 @@ CREATE TABLE hub_settings (
   name                 TEXT,                      -- NULL: the flag's name
   event_retention_days INTEGER NOT NULL DEFAULT 7 CHECK (event_retention_days IN (7, 30, 90))
 ) STRICT;
+
+-- Notifications (ADR-0037 §6): the channels an owner set up, the
+-- notifications the hub made, and the outbox of each one's delivery on each
+-- channel. A notification is written in the Update of the change that
+-- caused it, with one delivery for each channel enabled for its kind then.
+CREATE TABLE notification_channels (
+  channel TEXT    PRIMARY KEY CHECK (channel IN ('email', 'slack', 'webhook')),
+  enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+  kinds   TEXT    NOT NULL,                       -- sorted, space-separated
+  origin  TEXT,                                   -- shown in place of the URL
+  key_id  TEXT,                                   -- ADR-0030 §3
+  sealed  BLOB,                                   -- the sealed URL; NULL for email
+  CHECK ((key_id IS NULL) = (sealed IS NULL))
+) STRICT;
+
+CREATE TABLE notifications (
+  id   TEXT    PRIMARY KEY,                       -- ntf_<ULID>
+  kind TEXT    NOT NULL,
+  at   INTEGER NOT NULL,                          -- Unix milliseconds, UTC, as in 0001
+  rule TEXT,                                      -- rule_failing: for the one-hour quiet period
+  data TEXT    NOT NULL                           -- JSON, as sent
+) STRICT;
+CREATE INDEX notifications_by_rule ON notifications (rule, at) WHERE rule IS NOT NULL;
+CREATE INDEX notifications_by_at ON notifications (at);
+
+CREATE TABLE notification_deliveries (
+  notification TEXT    NOT NULL REFERENCES notifications (id) ON DELETE CASCADE,
+  channel      TEXT    NOT NULL,
+  state        TEXT    NOT NULL CHECK (state IN ('pending', 'sent', 'failed')),
+  attempts     INTEGER NOT NULL,
+  next_at      INTEGER,                           -- pending only
+  last_error   TEXT,
+  sent_at      INTEGER,
+  PRIMARY KEY (notification, channel),
+  CHECK ((state = 'pending') = (next_at IS NOT NULL))
+) STRICT;
+CREATE INDEX notification_deliveries_due ON notification_deliveries (channel, next_at) WHERE state = 'pending';

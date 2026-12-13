@@ -73,6 +73,8 @@ type Config struct {
 	Consents *core.Consents
 	// Members keeps the hub's people and their invites (ADR-0037).
 	Members *core.Members
+	// Notifications keeps the notification channels (ADR-0037 §6).
+	Notifications *core.Notifications
 	// Sessions admits websocket apps' sessions, and Sockets runs them
 	// (ADR-0031 §6). With no Sockets, the socket route answers not_found.
 	Sessions *core.Sessions
@@ -99,29 +101,30 @@ type Config struct {
 }
 
 type api struct {
-	registry  *core.Registry
-	access    *core.Access
-	contracts *core.Contracts
-	events    *core.Events
-	rules     *core.Rules
-	drafts    *core.Drafts
-	traffic   *core.Traffic
-	eventLog  *core.EventLog
-	audit     *core.Audit
-	replays   *core.Replays
-	mcp       *core.MCP
-	consents  *core.Consents
-	members   *core.Members
-	sessions  *core.Sessions
-	sockets   Sockets
-	now       func() time.Time
-	feed      *core.Feed
-	monitor   *core.Monitor
-	settings  *core.Settings
-	version   string
-	keepAlive time.Duration
-	reauth    time.Duration
-	log       *slog.Logger
+	registry      *core.Registry
+	access        *core.Access
+	contracts     *core.Contracts
+	events        *core.Events
+	rules         *core.Rules
+	drafts        *core.Drafts
+	traffic       *core.Traffic
+	eventLog      *core.EventLog
+	audit         *core.Audit
+	replays       *core.Replays
+	mcp           *core.MCP
+	consents      *core.Consents
+	members       *core.Members
+	notifications *core.Notifications
+	sessions      *core.Sessions
+	sockets       Sockets
+	now           func() time.Time
+	feed          *core.Feed
+	monitor       *core.Monitor
+	settings      *core.Settings
+	version       string
+	keepAlive     time.Duration
+	reauth        time.Duration
+	log           *slog.Logger
 }
 
 // New returns the API's handler. Mount it at "/api/": it answers every path
@@ -133,29 +136,30 @@ type api struct {
 // request body.
 func New(cfg Config) http.Handler {
 	a := &api{
-		registry:  cfg.Registry,
-		access:    cfg.Access,
-		contracts: cfg.Contracts,
-		events:    cfg.Events,
-		rules:     cfg.Rules,
-		drafts:    cfg.Drafts,
-		traffic:   cfg.Traffic,
-		eventLog:  cfg.EventLog,
-		audit:     cfg.Audit,
-		replays:   cfg.Replays,
-		mcp:       cfg.MCP,
-		consents:  cfg.Consents,
-		members:   cfg.Members,
-		sessions:  cfg.Sessions,
-		sockets:   cfg.Sockets,
-		now:       cfg.Now,
-		feed:      cfg.Feed,
-		monitor:   cfg.Monitor,
-		settings:  cfg.Settings,
-		version:   cfg.Version,
-		keepAlive: cmp.Or(cfg.KeepAlive, defaultKeepAlive),
-		reauth:    cmp.Or(cfg.Reauthenticate, defaultReauthenticate),
-		log:       cfg.Log,
+		registry:      cfg.Registry,
+		access:        cfg.Access,
+		contracts:     cfg.Contracts,
+		events:        cfg.Events,
+		rules:         cfg.Rules,
+		drafts:        cfg.Drafts,
+		traffic:       cfg.Traffic,
+		eventLog:      cfg.EventLog,
+		audit:         cfg.Audit,
+		replays:       cfg.Replays,
+		mcp:           cfg.MCP,
+		consents:      cfg.Consents,
+		members:       cfg.Members,
+		notifications: cfg.Notifications,
+		sessions:      cfg.Sessions,
+		sockets:       cfg.Sockets,
+		now:           cfg.Now,
+		feed:          cfg.Feed,
+		monitor:       cfg.Monitor,
+		settings:      cfg.Settings,
+		version:       cfg.Version,
+		keepAlive:     cmp.Or(cfg.KeepAlive, defaultKeepAlive),
+		reauth:        cmp.Or(cfg.Reauthenticate, defaultReauthenticate),
+		log:           cfg.Log,
 	}
 	if a.now == nil {
 		a.now = time.Now

@@ -9,9 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -83,24 +81,7 @@ func (s *Sender) Send(ctx context.Context, url string, e domain.AuditEntry) erro
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", s.userAgent)
 
-	resp, err := s.egress.Do(req)
-	switch {
-	case err == nil:
-	case errors.Is(err, domain.ErrURLNotAllowed):
-		return err
-	case ctx.Err() != nil:
-		return errors.Join(ctx.Err(), err)
-	default:
-		return &domain.WebhookError{Code: domain.WebhookUnreachable}
-	}
-	defer func() { _ = resp.Body.Close() }()
-	// The body is read so the connection can be kept, up to a limit, and
-	// dropped. A failure to read it doesn't undo the status.
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, MaxResponseBytes))
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return &domain.WebhookError{Code: domain.WebhookHTTPStatus, HTTPStatus: resp.StatusCode}
-	}
-	return nil
+	return s.do(ctx, req)
 }
 
 // message is AuditWebhookMessage in hub-api.schema.json.

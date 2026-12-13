@@ -1,0 +1,37 @@
+200 OK
+Content-Type: application/json
+
+{
+  "channels": [
+    {
+      "channel": "email",
+      "enabled": false,
+      "kinds": [],
+      "configured": false,
+      "origin": null,
+      "state": "off",
+      "lastError": null
+    },
+    {
+      "channel": "slack",
+      "enabled": true,
+      "kinds": [
+        "contract_broke",
+        "rule_failing"
+      ],
+      "configured": true,
+      "origin": "https://hooks.slack.com",
+      "state": "live",
+      "lastError": null
+    },
+    {
+      "channel": "webhook",
+      "enabled": false,
+      "kinds": [],
+      "configured": false,
+      "origin": null,
+      "state": "off",
+      "lastError": null
+    }
+  ]
+}

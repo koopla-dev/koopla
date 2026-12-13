@@ -35,7 +35,7 @@ func TestRouteTable(t *testing.T) {
 			t.Errorf("%q is not a method and a path", route.Pattern)
 			continue
 		}
-		path = routeParam.ReplaceAllString(strings.ReplaceAll(path, "{revision}", "1"), "x")
+		path = routeParam.ReplaceAllString(strings.ReplaceAll(strings.ReplaceAll(path, "{revision}", "1"), "{channel}", "email"), "x")
 
 		// An unknown route falls through to the catch-all, which answers
 		// not_found. The live stream never ends by itself.

@@ -284,10 +284,10 @@ func (m *Members) deliver(ctx context.Context, who domain.Principal, invite doma
 }
 
 // inviter is how the email names the person who invited: a member by name,
-// the operator as "the hub's operator".
+// the operator as "The operator of <hub>".
 func (m *Members) inviter(ctx context.Context, who domain.Principal) string {
 	if who.Kind != domain.PrincipalMember {
-		return "the hub's operator"
+		return "The operator of " + m.hubName()
 	}
 	var name string
 	err := m.store.View(ctx, func(tx ReadTx) error {

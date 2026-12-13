@@ -81,7 +81,7 @@ func TestInviteEmailsTheLinkWhenItCan(t *testing.T) {
 		t.Fatalf("emails sent = %+v to %v, want one to mira", h.mailer.sent, h.mailer.to)
 	}
 	mail := h.mailer.sent[0]
-	if mail.Hub != "acme-hub" || mail.Link != created.Link || mail.Role != domain.RoleEditor || mail.InvitedBy != "the hub's operator" || mail.Reset {
+	if mail.Hub != "acme-hub" || mail.Link != created.Link || mail.Role != domain.RoleEditor || mail.InvitedBy != "The operator of acme-hub" || mail.Reset {
 		t.Errorf("the email = %+v", mail)
 	}
 

@@ -51,6 +51,8 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 	"github.com/koopla-dev/koopla/hub/internal/transport/mcp"
 	"github.com/koopla-dev/koopla/hub/internal/transport/oauth"
+	"github.com/koopla-dev/koopla/hub/internal/transport/slack"
+	"github.com/koopla-dev/koopla/hub/internal/transport/smtp"
 	"github.com/koopla-dev/koopla/hub/internal/transport/webhook"
 	"github.com/koopla-dev/koopla/hub/internal/transport/websocket"
 )
@@ -84,6 +86,9 @@ type config struct {
 	redirectURI domain.RedirectURI
 	// home is --home's folder, or "" without it.
 	home home
+	// smtp is the SMTP server of the hub's environment, for invites and the
+	// email channel (ADR-0037 §6); its URL is empty without one.
+	smtp smtp.Options
 }
 
 // startup is what serve does that differs with --home (ADR-0032 §2).
@@ -100,6 +105,14 @@ func main() {
 	stop()
 	os.Exit(code)
 }
+
+// The environment names the SMTP server the hub sends email through. Its
+// password is a secret of the environment, so it isn't a flag, which ps
+// shows (ADR-0037 §6).
+const (
+	smtpURLEnv  = "KOOPLA_SMTP_URL"
+	smtpFromEnv = "KOOPLA_SMTP_FROM"
+)
 
 // nameEnv sets the hub's name when --name doesn't. The image sets it, so a
 // hub in Docker isn't named after its container's ID (ADR-0029 §5).
@@ -189,6 +202,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		return 2
 	}
 	cfg.redirectURI = redirect
+	cfg.smtp = smtp.Options{URL: getenv(smtpURLEnv), From: getenv(smtpFromEnv)}
+	if _, err := smtp.New(cfg.smtp); err != nil {
+		// A mail setup the hub can't use is a bad value, as a bad flag is.
+		log.Error("koopla-hub can't start with this SMTP setup", "error", err)
+		return 2
+	}
 	if *mcpConfig != "" {
 		servers, err := mcp.ReadConfig(*mcpConfig)
 		if err != nil {
@@ -359,6 +378,10 @@ type outbound struct {
 	mcp     *mcp.Adapter
 	audit   core.AuditSender
 	oauth   *oauth.Servers
+	// slack and notifier send a Slack channel's and a webhook channel's
+	// notifications (ADR-0037 §6), through the same egress client.
+	slack    *slack.Sender
+	notifier *webhook.Notifier
 }
 
 // newOutbound builds what the hub reaches out with. The MCP adapter runs
@@ -375,9 +398,11 @@ func newOutbound(cfg config, key domain.CallKey, log *slog.Logger, onChange func
 			domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
 			domain.TransportMCP:  adapter,
 		},
-		mcp:   adapter,
-		audit: webhook.New(webhook.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
-		oauth: oauth.New(oauth.Options{Version: version, Egress: out}),
+		mcp:      adapter,
+		audit:    webhook.New(webhook.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
+		oauth:    oauth.New(oauth.Options{Version: version, Egress: out}),
+		slack:    slack.New(slack.Options{Version: version, Egress: out}),
+		notifier: webhook.NewNotifier(webhook.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
 	}, nil
 }
 
@@ -486,8 +511,13 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 	}
 	// The hub's name and retention are settings an owner changes, which the
 	// writes below read on every call (ADR-0037 §5).
+	mailer, err := smtp.New(cfg.smtp)
+	if err != nil {
+		return err
+	}
 	settings, err := core.NewSettings(ctx, store, feed, now, rand.Reader, core.SettingsDefaults{
 		Name: cfg.name, PublicURL: cfg.redirectURI.PublicURL(), SingleUser: cfg.home != "",
+		Email: core.EmailSetup{Configured: mailer.Configured(), From: mailer.From()},
 	})
 	if err != nil {
 		return err
@@ -556,6 +586,23 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		refreshingGrants.Wait()
 	}()
 
+	senders := map[domain.Channel]core.NotificationSender{
+		domain.ChannelSlack: reach.slack, domain.ChannelWebhook: reach.notifier,
+	}
+	if mailer.Configured() {
+		senders[domain.ChannelEmail] = mailer
+	}
+	notifications := core.NewNotifications(store, feed, now, rand.Reader, cfg.sealingKey, senders,
+		core.EmailSetup{Configured: mailer.Configured(), From: mailer.From()}, settings.Name, cfg.redirectURI.PublicURL(), log)
+	// The worker sends what the changes above stored, and reads the store, so
+	// it stops before the store closes.
+	notifyCtx, stopNotifications := context.WithCancel(ctx)
+	var notifying sync.WaitGroup
+	notifying.Go(func() { notifications.Run(notifyCtx) })
+	defer func() {
+		stopNotifications()
+		notifying.Wait()
+	}()
 	events := core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed)
 	events.SetRetention(settings.Retention)
 	mux := http.NewServeMux()
@@ -572,16 +619,17 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		Replays:   core.NewReplays(store, now, rand.Reader, feed, dispatcher.Notify, activity.Changed),
 		MCP:       mcpApps,
 		Consents:  core.NewConsents(mcpApps, reach.oauth, cfg.redirectURI, cfg.name),
-		Members: core.NewMembers(store, feed, now, rand.Reader, nil, cfg.redirectURI.PublicURL(),
+		Members: core.NewMembers(store, feed, now, rand.Reader, mailer, cfg.redirectURI.PublicURL(),
 			cfg.home != "", settings.Name),
-		Settings: settings,
-		Sessions: sessions,
-		Sockets:  sockets,
-		Feed:     feed,
-		Monitor:  monitor,
-		Version:  version,
-		Log:      log,
-		Now:      now,
+		Notifications: notifications,
+		Settings:      settings,
+		Sessions:      sessions,
+		Sockets:       sockets,
+		Feed:          feed,
+		Monitor:       monitor,
+		Version:       version,
+		Log:           log,
+		Now:           now,
 	}))
 	mux.Handle("/", dashboard.New(dashboard.Files()))
 

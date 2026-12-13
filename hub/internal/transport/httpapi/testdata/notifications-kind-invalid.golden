@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/notifications-invalid",
+  "title": "The notification settings are invalid",
+  "status": 422,
+  "detail": "The request breaks NotificationChannelRequest in hub-api.schema.json. Nothing was changed.",
+  "code": "notifications_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/kinds/0",
+      "message": "value must be one of 'contract_broke', 'rule_failing'"
+    }
+  ]
+}

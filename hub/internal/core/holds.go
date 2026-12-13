@@ -83,6 +83,18 @@ func newAuditIDs(now time.Time, read func([]byte) error) (*auditIDs, error) {
 // function.
 func (p *auditIDs) reset() { p.n = 0 }
 
+// notification makes the id of a notification made at the same time, from
+// the same seed, as the entries' ids.
+func (p *auditIDs) notification() domain.NotificationID {
+	p.n++
+	h := sha256.New()
+	h.Write(p.seed[:])
+	_ = binary.Write(h, binary.BigEndian, p.n)
+	var b [domain.EventRandomBytes]byte
+	copy(b[:], h.Sum(nil))
+	return domain.NewNotificationID(p.now, b)
+}
+
 func (p *auditIDs) next() domain.AuditID {
 	p.n++
 	h := sha256.New()
@@ -102,6 +114,9 @@ type held struct {
 	changed bool
 	// released reports whether a resume released deliveries: wake.
 	released bool
+	// notified reports whether a notification was stored: TopicNotifications
+	// wakes the worker that sends it.
+	notified bool
 }
 
 // notify publishes what h changed, after the commit.
@@ -112,6 +127,9 @@ func (h held) notify(feed *Feed, hooks Hooks) {
 	hooks.changed(h.events)
 	if h.released {
 		hooks.wake()
+	}
+	if h.notified {
+		feed.Publish(TopicNotifications)
 	}
 }
 
@@ -373,7 +391,7 @@ func (h publishHolds) run(ctx context.Context, tx Tx, p published, ids *auditIDs
 		return publishResult{}, err
 	}
 	if moved {
-		if err := h.hold(ctx, tx, w, p, after, using, ids); err != nil {
+		if err := h.hold(ctx, tx, w, p, after, report, using, ids); err != nil {
 			return publishResult{}, err
 		}
 	}
@@ -391,7 +409,7 @@ func (h publishHolds) run(ctx context.Context, tx Tx, p published, ids *auditIDs
 // it newly paused, one rule.resumed naming every rule it resumed, and one
 // rule.unpinned per pin it ended.
 func (h publishHolds) hold(ctx context.Context, tx Tx, w *holdWriter, p published, after *domain.Contract,
-	using []domain.Rule, ids *auditIDs,
+	report domain.CompatReport, using []domain.Rule, ids *auditIDs,
 ) error {
 	version := func(v domain.Version) (*domain.Contract, error) {
 		m, err := tx.Manifest(ctx, p.next.App, v.String())
@@ -458,6 +476,19 @@ func (h publishHolds) hold(ctx context.Context, tx Tx, w *holdWriter, p publishe
 		if err := appendAudit(ctx, tx, e); err != nil {
 			return err
 		}
+	}
+	if len(paused) > 0 {
+		// The same publish breaks the rules and pauses them, so one
+		// notification says both (ADR-0037 §6).
+		previous := p.prev.Version.String()
+		broke := domain.NewContractBroke(ids.notification(), p.now, domain.ContractBrokeData{
+			App: p.next.App, Version: p.next.Version.String(), Previous: &previous, Paused: paused,
+			Findings: domain.BreakingFindings(report),
+		})
+		if err := recordNotification(ctx, tx, broke); err != nil {
+			return err
+		}
+		w.notified = true
 	}
 	return nil
 }

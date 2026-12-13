@@ -1,0 +1,14 @@
+200 OK
+Content-Type: application/json
+
+{
+  "channel": "webhook",
+  "enabled": true,
+  "kinds": [
+    "rule_failing"
+  ],
+  "configured": true,
+  "origin": "http://127.0.0.1:9000",
+  "state": "live",
+  "lastError": null
+}
