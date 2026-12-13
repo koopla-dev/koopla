@@ -18,7 +18,7 @@ import {
   type Piece,
 } from "./render.js";
 import { ESC, type Color } from "./style.js";
-import { marks } from "./symbols.js";
+import { hiddenCounts, marks } from "./symbols.js";
 import { itemsOf, type Text } from "./text.js";
 import { HIDE_CURSOR, SHOW_CURSOR } from "./spinner.js";
 
@@ -376,16 +376,6 @@ function hiddenLine(
   below: number,
   look: Look,
 ): string | undefined {
-  const parts = look.glyphs
-    ? [
-        above > 0 ? `${marks.above.glyph} ${String(above)} more` : "",
-        below > 0 ? `${marks.below.glyph} ${String(below)} more` : "",
-      ]
-    : [
-        above > 0 ? `${String(above)} more ${marks.above.word}` : "",
-        below > 0 ? `${String(below)} more ${marks.below.word}` : "",
-      ];
-  const kept = parts.filter((part) => part !== "");
-  if (kept.length === 0) return undefined;
-  return kept.join(look.glyphs ? marks.separator.glyph : marks.separator.word);
+  const line = hiddenCounts(above, below, look.glyphs);
+  return line === "" ? undefined : line;
 }

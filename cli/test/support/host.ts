@@ -1,9 +1,20 @@
 // A fake Host (ADR-0006 §7): captured streams, TTY flags and width per
 // stream, env, scripted answers on stdin, a clock and an abortable
-// signal.
+// signal, scripted children, and a terminal, watchers and a browser
+// opener a test drives (ADR-0036 §6, §7, §9).
 import { PassThrough } from "node:stream";
 import type { Host } from "../../src/host.js";
-import type { ExecOptions, ExecResult, Fetch } from "../../src/router/index.js";
+import type {
+  Child,
+  ExecOptions,
+  ExecResult,
+  Fetch,
+  Sleep,
+  SpawnOptions,
+  Terminal,
+  TerminalSize,
+  Watch,
+} from "../../src/router/index.js";
 
 export interface Write {
   readonly stream: "stdout" | "stderr";
@@ -33,7 +44,7 @@ export interface FakeOptions {
   /** The clock, in milliseconds: 0 for ever by default. */
   readonly now?: () => number;
   /** Waits on the clock: at once by default. A test moves its clock here. */
-  readonly sleep?: (ms: number) => Promise<void>;
+  readonly sleep?: Sleep;
   /** Whether the browser opener starts: it does by default. */
   readonly opens?: boolean;
   /** The OS: linux by default. */
@@ -46,6 +57,168 @@ export interface FakeOptions {
   readonly spawnDetached?: (command: string, args: readonly string[]) => number;
   /** Whether a pid is alive, or a signal reached it: none is by default. */
   readonly kill?: (pid: number, signal: "SIGTERM" | 0) => boolean;
+  /**
+   * Starts a child: a FakeChild the test scripts, or an error it can't
+   * start with. By default a child with pid 5151 that exits 0 when its
+   * stdin closes.
+   */
+  readonly spawn?: (
+    command: string,
+    args: readonly string[],
+    options: SpawnOptions,
+  ) => Child | Error;
+  /** koopla's own pid: 4100 by default. */
+  readonly pid?: number;
+  /** The terminal's rows: 24 by default. Its columns are columns'. */
+  readonly rows?: number;
+}
+
+/**
+ * A terminal a test drives: its size, resizes and keys. It records what
+ * the command did to it (enter, leave, raw on and off) and every frame
+ * written. Keys typed before anyone listens wait for the first listener.
+ */
+export class FakeTerminal implements Terminal {
+  readonly isTTY: { readonly stdin: boolean; readonly stdout: boolean };
+  /** enter, leave, raw on, raw off, in order. */
+  readonly events: string[] = [];
+  /** Every frame written, in order. */
+  readonly frames: string[] = [];
+  entered = false;
+  rawMode = false;
+  #size: TerminalSize;
+  readonly #resized = new Set<() => void>();
+  readonly #keys = new Set<(bytes: string) => void>();
+  #typed: string[] = [];
+
+  constructor(stdin: boolean, stdout: boolean, size: TerminalSize) {
+    this.isTTY = { stdin, stdout };
+    this.#size = size;
+  }
+
+  size(): TerminalSize {
+    return this.#size;
+  }
+
+  /** The user resizes the window. */
+  resize(columns: number, rows: number): void {
+    this.#size = { columns, rows };
+    for (const fn of this.#resized) fn();
+  }
+
+  /** The user types bytes: one read of stdin. */
+  type(bytes: string): void {
+    if (this.#keys.size === 0) {
+      this.#typed.push(bytes);
+      return;
+    }
+    for (const fn of this.#keys) fn(bytes);
+  }
+
+  onResize(fn: () => void): () => void {
+    this.#resized.add(fn);
+    return () => this.#resized.delete(fn);
+  }
+
+  onKeys(fn: (bytes: Uint8Array | string) => void): () => void {
+    this.#keys.add(fn);
+    const typed = this.#typed;
+    this.#typed = [];
+    for (const bytes of typed) fn(bytes);
+    return () => this.#keys.delete(fn);
+  }
+
+  enter(): void {
+    this.events.push("enter");
+    this.entered = true;
+    this.rawMode = true;
+  }
+
+  leave(): void {
+    this.events.push("leave");
+    this.entered = false;
+    this.rawMode = false;
+  }
+
+  raw(on: boolean): void {
+    this.events.push(on ? "raw on" : "raw off");
+    this.rawMode = on;
+  }
+
+  write(text: string): void {
+    this.frames.push(text);
+  }
+}
+
+/** A folder watched with Host.watch, which a test changes. */
+export interface FakeWatcher {
+  readonly dir: string;
+  readonly recursive: boolean;
+  closed: boolean;
+  /** A file in it changed: its path relative to dir. */
+  change(file: string | null): void;
+}
+
+export interface ChildCall {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly options: SpawnOptions;
+}
+
+export interface FakeChildOptions {
+  readonly pid?: number;
+  /** What closing its stdin does: exit 0 (the default), or nothing. */
+  readonly onStdinClosed?: "exit" | "ignore";
+}
+
+/**
+ * A child a test scripts: it runs until the test calls exit(), its stdin
+ * closes (unless told to ignore that) or it is killed, which exits null.
+ */
+export class FakeChild implements Child {
+  readonly pid: number;
+  readonly exited: Promise<number | null>;
+  stdinClosed = false;
+  killed = false;
+  /** Its exit code once it has exited; undefined while it runs. */
+  exitCode: number | null | undefined = undefined;
+  readonly #onStdinClosed: "exit" | "ignore";
+  #exit: (code: number | null) => void = () => undefined;
+  readonly #listeners: ((code: number | null) => void)[] = [];
+
+  constructor(options: FakeChildOptions = {}) {
+    this.pid = options.pid ?? 5151;
+    this.#onStdinClosed = options.onStdinClosed ?? "exit";
+    this.exited = new Promise((resolve) => {
+      this.#exit = resolve;
+    });
+  }
+
+  get running(): boolean {
+    return this.exitCode === undefined;
+  }
+
+  /** Runs listener when the child exits, before exited resolves. */
+  onExit(listener: (code: number | null) => void): void {
+    this.#listeners.push(listener);
+  }
+
+  exit(code: number | null): void {
+    if (!this.running) return;
+    this.exitCode = code;
+    for (const listener of this.#listeners) listener(code);
+    this.#exit(code);
+  }
+
+  closeStdin(): void {
+    this.stdinClosed = true;
+    if (this.#onStdinClosed === "exit") this.exit(0);
+  }
+
+  kill(): void {
+    this.killed = true;
+    this.exit(null);
+  }
 }
 
 export interface SpawnCall {
@@ -73,6 +246,11 @@ export interface FakeHost extends Host {
   readonly spawns: SpawnCall[];
   /** Every signal sent, not the alive tests. */
   readonly kills: KillCall[];
+  /** Every child spawn() started, or tried to. */
+  readonly children: ChildCall[];
+  readonly terminal: FakeTerminal;
+  /** Every folder watched, closed ones included. */
+  readonly watchers: FakeWatcher[];
   text(stream: "stdout" | "stderr"): string;
   abort(reason: "SIGINT" | "SIGTERM"): void;
 }
@@ -110,8 +288,27 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
   const opened: string[] = [];
   const spawns: SpawnCall[] = [];
   const kills: KillCall[] = [];
+  const children: ChildCall[] = [];
   const platform = options.platform ?? "linux";
   const controller = new AbortController();
+  const watchers: FakeWatcher[] = [];
+  const watch: Watch = (dir, { recursive }, onChange) => {
+    const watcher: FakeWatcher = {
+      dir,
+      recursive,
+      closed: false,
+      change: (file) => {
+        if (!watcher.closed) onChange(file);
+      },
+    };
+    watchers.push(watcher);
+    return {
+      close: () => {
+        watcher.closed = true;
+      },
+    };
+  };
+  const stdinTTY = options.piped === undefined && (options.stdinTTY ?? false);
   const stream = (name: Write["stream"], isTTY: boolean) => ({
     isTTY,
     columns: isTTY ? (options.columns ?? 80) : undefined,
@@ -125,13 +322,10 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
     opened,
     spawns,
     kills,
+    children,
     stdout: stream("stdout", options.stdoutTTY ?? false),
     stderr: stream("stderr", options.stderrTTY ?? false),
-    stdin: new FakeStdin(
-      options.piped === undefined && (options.stdinTTY ?? false),
-      options.answers ?? [],
-      options.piped,
-    ),
+    stdin: new FakeStdin(stdinTTY, options.answers ?? [], options.piped),
     env: options.env ?? {},
     cwd: options.cwd ?? "/work/shop",
     exec: (command, args, execOptions) => {
@@ -169,6 +363,21 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       if (signal !== 0) kills.push({ pid, signal });
       return options.kill?.(pid, signal) ?? false;
     },
+    spawn: (command, args, spawnOptions) => {
+      children.push({ command, args, options: spawnOptions });
+      const child =
+        options.spawn?.(command, args, spawnOptions) ?? new FakeChild();
+      return child instanceof Error
+        ? Promise.reject(child)
+        : Promise.resolve(child);
+    },
+    pid: options.pid ?? 4100,
+    terminal: new FakeTerminal(stdinTTY, options.stdoutTTY ?? false, {
+      columns: options.columns ?? 80,
+      rows: options.rows ?? 24,
+    }),
+    watch,
+    watchers,
     signal: controller.signal,
     text: (name) =>
       writes

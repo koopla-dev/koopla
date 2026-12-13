@@ -42,7 +42,7 @@ func TestRunRefusesBadPublicURL(t *testing.T) {
 	} {
 		db := filepath.Join(t.TempDir(), "hub.db")
 		var stderr bytes.Buffer
-		code := run(t.Context(), []string{"--db", db, "--listen", "127.0.0.1:0", "--public-url", publicURL}, noEnv, io.Discard, &stderr)
+		code := run(t.Context(), []string{"--db", db, "--listen", "127.0.0.1:0", "--public-url", publicURL}, noEnv, nil, io.Discard, &stderr)
 		if code != 2 || !strings.Contains(stderr.String(), "--public-url") {
 			t.Errorf("--public-url %s = %d, want 2 naming the flag; stderr:\n%s", publicURL, code, stderr.String())
 		}
@@ -78,7 +78,7 @@ func TestHomeServesTheCallback(t *testing.T) {
 
 	fresh := filepath.Join(t.TempDir(), "home")
 	var stderr bytes.Buffer
-	code := run(t.Context(), []string{"--home", fresh, "--listen", "127.0.0.1:0", "--public-url", "http://hub.example"}, noEnv, io.Discard, &stderr)
+	code := run(t.Context(), []string{"--home", fresh, "--listen", "127.0.0.1:0", "--public-url", "http://hub.example"}, noEnv, nil, io.Discard, &stderr)
 	if code != 2 || !strings.Contains(stderr.String(), "--public-url") {
 		t.Errorf("--home with a bad --public-url = %d, want 2 naming the flag; stderr:\n%s", code, stderr.String())
 	}

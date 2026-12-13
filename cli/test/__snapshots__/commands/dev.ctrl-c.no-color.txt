@@ -1,0 +1,11 @@
+--- stdout
+ok    Started a hub on localhost:7400  throwaway, nothing is kept after you quit
+ok    Paired shop with localhost:7400  3 actions, 2 events, token in .env.local
+ok    Loaded 1 rule from rules/  watching for changes
+ok    Stopped the hub on localhost:7400  3 events in 5.1s
+
+Nothing here is kept, npx koopla rules apply sends your rules to a real hub
+--- stderr
+(nothing)
+
+[exit 130]

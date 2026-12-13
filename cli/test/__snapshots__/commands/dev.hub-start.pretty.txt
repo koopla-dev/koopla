@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}Couldn't start a hub{/}
+    {d}couldn't open the database: disk full{/}
+
+    {w}Try{/}
+    {d}·{/} run it again: {g}npx koopla dev{/}
+
+  {d}E-DEV-HUB-START · koopla.dev/docs/errors/dev-hub-start{/}
+
+[exit 1]

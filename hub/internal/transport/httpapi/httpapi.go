@@ -10,9 +10,10 @@
 // preview rules, keep drafts of them and read one rule's revisions
 // (ADR-0026), read, verify and export the audit log and set its webhook
 // (ADR-0019), pair MCP servers and sync MCP apps' tools (ADR-0025 §8), sign
-// the hub in to MCP servers' authorization servers (ADR-0034 §11), and
+// the hub in to MCP servers' authorization servers (ADR-0034 §11),
 // admit websocket apps' sessions, which transport/websocket then runs
-// (ADR-0031 §6).
+// (ADR-0031 §6), and create the one-time links that sign the dashboard in
+// (ADR-0036 §9).
 //
 // Bodies are JSON with camelCase members, described by hub-api.schema.json
 // in spec/. Errors are RFC 9457 problem details with a stable "code".
@@ -164,6 +165,9 @@ func New(cfg Config) http.Handler {
 	mux.HandleFunc("POST /api/v1/pairings", a.pair)
 	mux.HandleFunc("POST /api/v1/links", a.link)
 	mux.HandleFunc("GET /api/v1/oauth/callback", a.oauthCallback)
+	// Not public, though it authenticates on its own: it takes the operator
+	// token, or a sign-in link, which only this route redeems (ADR-0036 §9).
+	mux.HandleFunc("POST /api/v1/session", a.signIn)
 
 	mux.Handle("GET /api/v1/hub", a.authenticated(a.hub))
 	mux.Handle("GET /api/v1/call-keys", a.authenticated(a.callKeys))
@@ -218,9 +222,9 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /api/v1/tokens", a.authenticated(a.createToken))
 	mux.Handle("DELETE /api/v1/tokens/{id}", a.authenticated(a.revokeToken))
 	mux.Handle("PUT /api/v1/tokens/{id}/server-credential", a.authenticated(a.setServerCredential))
+	mux.Handle("POST /api/v1/sign-in-links", a.authenticated(a.createSignInLink))
 	mux.Handle("POST /api/v1/tokens/{id}/consents", a.authenticated(a.startConsent))
 	mux.Handle("GET /api/v1/consents/{id}", a.authenticated(a.readConsent))
-	mux.Handle("POST /api/v1/session", a.authenticated(a.signIn))
 	mux.Handle("DELETE /api/v1/session", a.authenticated(a.signOut))
 	mux.Handle("/api/", a.authenticated(a.notFound))
 
@@ -533,12 +537,33 @@ func (a *api) revokeToken(w http.ResponseWriter, r *http.Request, who domain.Pri
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *api) signIn(w http.ResponseWriter, r *http.Request, who domain.Principal) {
-	secret, _, err := a.access.SignIn(r.Context(), who)
-	if err != nil {
-		a.fail(w, r, err)
+// signIn creates a dashboard session and sets its cookie. A sign-in link in
+// Authorization: Bearer is redeemed for it; any other credential is
+// authenticated, and must be the operator token (ADR-0007 §9, ADR-0036 §9).
+// A link in the cookie is never redeemed.
+func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
+	secret, fromCookie := credential(r)
+	if !fromCookie && domain.IsSignInLink(secret) {
+		session, _, err := a.access.SignInWithLink(r.Context(), secret)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		setSessionCookie(w, r, session)
 		return
 	}
+	a.authenticated(func(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+		session, _, err := a.access.SignIn(r.Context(), who)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		setSessionCookie(w, r, session)
+	}).ServeHTTP(w, r)
+}
+
+// setSessionCookie answers 204 with the session's cookie.
+func setSessionCookie(w http.ResponseWriter, r *http.Request, secret string) {
 	//nolint:gosec // G124: Secure is set when the request came over TLS; the hub serves plain HTTP on loopback by default (ADR-0007 §3)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
@@ -552,6 +577,16 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request, who domain.Principa
 		Secure: r.TLS != nil,
 	})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// createSignInLink answers 201 with a new SignInLink (ADR-0036 §9).
+func (a *api) createSignInLink(w http.ResponseWriter, r *http.Request, who domain.Principal) {
+	secret, expires, err := a.access.CreateSignInLink(r.Context(), who)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, signInLinkBody{Secret: secret, ExpiresAt: timestamp(expires)})
 }
 
 func (a *api) signOut(w http.ResponseWriter, r *http.Request, who domain.Principal) {

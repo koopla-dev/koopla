@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}koopla dev is already running here{/}
+    {d}Another koopla dev (pid 4242) holds this folder's .env.local.{/}
+
+    {w}Try{/}
+    {d}·{/} quit that one first
+
+  {d}E-DEV-ALREADY-RUNNING · koopla.dev/docs/errors/dev-already-running{/}
+
+[exit 1]

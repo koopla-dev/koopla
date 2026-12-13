@@ -1,0 +1,5 @@
+{"type":"started","at":"2026-12-12T14:28:00.000Z","hub":"http://localhost:7400","joined":false,"paired":"shop","rules":1,"warnings":[]}
+{"type":"rules","at":"2026-12-12T14:28:00.000Z","applied":true,"files":["rules/invoice.yaml"],"changed":[],"added":["invoice-on-order"],"removed":[],"problems":[]}
+{"type":"stopped","at":"2026-12-12T14:28:05.100Z","ok":true,"events":1204,"failed":41,"duration_ms":5100,"warnings":[],"next":["koopla rules apply"]}
+
+[exit 0]

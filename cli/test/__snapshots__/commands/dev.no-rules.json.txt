@@ -1,0 +1,4 @@
+{"type":"started","at":"2026-12-12T14:28:00.000Z","hub":"http://localhost:7400","joined":false,"paired":"shop","rules":0,"warnings":[{"code":"W-DEV-NO-RULES","message":"No rules in rules/ yet. Add a rule file there and it loads when you save it"}]}
+{"type":"stopped","at":"2026-12-12T14:28:05.100Z","ok":true,"events":0,"failed":0,"duration_ms":5100,"warnings":[{"code":"W-DEV-NO-RULES","message":"No rules in rules/ yet. Add a rule file there and it loads when you save it"}],"next":["koopla rules apply"]}
+
+[exit 0]

@@ -1,0 +1,12 @@
+--- stdout
+ok    Joined the dev hub on localhost:7400  started in ~/invoicer, it stops when that one quits
+ok    Paired shop with localhost:7400  3 actions, 2 events, token in .env.local
+ok    Loaded 1 rule from rules/  watching for changes
+--- stderr
+
+error The dev hub on localhost:7400 stopped
+      why: It was started in ~/invoicer, and that koopla dev quit.
+      try: start your own: npx koopla dev
+      code: E-DEV-HUB-STOPPED  docs: https://koopla.dev/docs/errors/dev-hub-stopped
+
+[exit 1]

@@ -34,9 +34,9 @@ import {
   runningSteps,
   STARTED,
   STARTING,
-  versionSkew,
   wasVersion,
 } from "./copy.js";
+import { versionSkew } from "../shared/version-skew.js";
 import { DaemonStartFailedError, PortInUseError } from "./errors.js";
 import {
   aliveState,

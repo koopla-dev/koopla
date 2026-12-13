@@ -28,6 +28,7 @@ import {
   rootHelp,
   route,
   type Command,
+  type Failure,
   type Outcome,
   type Result,
 } from "./router/index.js";
@@ -101,11 +102,17 @@ export async function run(
       uid: host.uid,
       spawnDetached: host.spawnDetached,
       kill: host.kill,
+      spawn: host.spawn,
+      pid: host.pid,
+      terminal: host.terminal,
+      watch: host.watch,
+      openBrowser: host.openBrowser,
+      modes,
       readStdin: () => readPiped(host.stdin, host.signal),
       yes: globals.yes,
     });
     if (host.signal.aborted) return cancelled(signalOf(host.signal));
-    return finish(host, modes, session, outcome);
+    return finish(host, modes, session, outcome, routed.command.streams);
   } catch (error) {
     return fail(host, modes, session, error, args);
   } finally {
@@ -113,14 +120,21 @@ export async function run(
   }
 }
 
+/**
+ * Prints the outcome: the JSON object, or a failure's error block. A
+ * command that streams wrote its own last record (ADR-0036 §11), so --json
+ * then adds nothing.
+ */
 function finish(
   host: Host,
   modes: Modes,
   session: UiSession,
   outcome: Outcome<Result>,
+  streams = false,
 ): ExitCode {
   const failure = outcome.kind === "failed" ? outcome.failure : undefined;
   if (modes.stdout.kind === "json") {
+    if (streams) return exitOf(failure);
     write(
       host,
       session,
@@ -136,6 +150,10 @@ function finish(
   } else if (failure !== undefined) {
     session.failed(failure);
   }
+  return exitOf(failure);
+}
+
+function exitOf(failure: Failure | undefined): ExitCode {
   return failure === undefined ? ExitCode.Ok : errorCodes[failure.code].exit;
 }
 

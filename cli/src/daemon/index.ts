@@ -35,6 +35,7 @@ export {
 } from "./errors.js";
 export {
   HOME_VARIABLE,
+  homeIn,
   homeOf,
   isDaemonPlatform,
   pathOf,

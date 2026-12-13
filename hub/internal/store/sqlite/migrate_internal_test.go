@@ -805,7 +805,7 @@ func TestMigrateKeepsBearerCredentials(t *testing.T) {
 }
 
 // TestMigrateToLinks: a database created by 0018 keeps every token, code,
-// server credential and audit row through 0019, byte for byte, and then
+// server credential and audit row through 0020, byte for byte, and then
 // takes link tokens, link codes, the link actor and Idempotency-Keys
 // (ADR-0035 §11).
 func TestMigrateToLinks(t *testing.T) {
@@ -886,14 +886,14 @@ func TestMigrateToLinks(t *testing.T) {
 		}
 	}()
 	if diff := cmp.Diff(before, dump(store.reader)); diff != "" {
-		t.Errorf("rows after 0019 (-before +after):\n%s", diff)
+		t.Errorf("rows after 0020 (-before +after):\n%s", diff)
 	}
 	rows, err := store.reader.QueryContext(ctx, "PRAGMA foreign_key_check")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if rows.Next() {
-		t.Error("foreign_key_check reports a violation after 0019")
+		t.Error("foreign_key_check reports a violation after 0020")
 	}
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
@@ -904,7 +904,7 @@ func TestMigrateToLinks(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !strings.Contains(schema, `REFERENCES "tokens"`) && !strings.Contains(schema, "REFERENCES tokens") {
-			t.Errorf("%s after 0019 = %s, want its token to reference tokens", table, schema)
+			t.Errorf("%s after 0020 = %s, want its token to reference tokens", table, schema)
 		}
 	}
 	err = store.Update(ctx, func(tx core.Tx) error {
@@ -925,6 +925,6 @@ func TestMigrateToLinks(t *testing.T) {
 		})
 	})
 	if err != nil {
-		t.Fatalf("a link after 0019: %v", err)
+		t.Fatalf("a link after 0020: %v", err)
 	}
 }

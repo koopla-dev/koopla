@@ -48,6 +48,13 @@ export interface Invocation {
   /** Whether the browser opener starts: it does by default. */
   readonly opens?: boolean;
   readonly columns?: number;
+  /** The terminal's rows, for a full-screen command (ADR-0036 §6). */
+  readonly rows?: number;
+  /**
+   * A command that streams JSON Lines (ADR-0036 §11): --json writes one
+   * object per line, and its last record even when a signal stops it.
+   */
+  readonly jsonLines?: boolean;
   readonly env?: Readonly<Record<string, string>>;
   /** The clock, read after fetch() is made, so a script can move it. */
   readonly now?: () => number;
@@ -61,6 +68,10 @@ export interface Invocation {
   readonly spawnDetached?: FakeOptions["spawnDetached"];
   /** A fresh kill for each mode, as fetch. */
   readonly kill?: () => NonNullable<FakeOptions["kill"]>;
+  /** A fresh spawn for each mode, as fetch: the children it starts (ADR-0036 §2). */
+  readonly spawn?: () => NonNullable<FakeOptions["spawn"]>;
+  /** koopla's own pid. */
+  readonly pid?: number;
   /** Runs before each mode's run, such as to set a machine up again. */
   readonly before?: () => void;
   /** What a snapshot shows of the output, such as a temporary path made fixed. */
@@ -88,6 +99,7 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
     ...(invocation.columns === undefined
       ? {}
       : { columns: invocation.columns }),
+    ...(invocation.rows === undefined ? {} : { rows: invocation.rows }),
     ...(invocation.answers === undefined
       ? {}
       : { answers: invocation.answers }),
@@ -108,6 +120,8 @@ export function hostFor(mode: ModeName, invocation: Invocation = {}): FakeHost {
       ? {}
       : { spawnDetached: invocation.spawnDetached }),
     ...(invocation.kill === undefined ? {} : { kill: invocation.kill() }),
+    ...(invocation.spawn === undefined ? {} : { spawn: invocation.spawn() }),
+    ...(invocation.pid === undefined ? {} : { pid: invocation.pid }),
   };
   return fakeHost(options);
 }
@@ -144,6 +158,7 @@ export function render(
   mode: ModeName,
   { exit, host }: Captured,
   columns = 80,
+  jsonLines = false,
   jsonStderr = false,
 ): string {
   const footer = `[exit ${String(exit)}]\n`;
@@ -157,6 +172,17 @@ export function render(
   if (mode === "json") {
     const stdout = host.text("stdout");
     const stderr = host.text("stderr");
+    if (jsonLines) {
+      expect(stderr, "--json leaves stderr silent").toBe("");
+      const lines = stdout.split("\n");
+      expect(lines.pop(), "every record ends with a newline").toBe("");
+      for (const line of lines)
+        expect(
+          () => JSON.parse(line) as unknown,
+          "--json prints one JSON object per line",
+        ).not.toThrow();
+      return `${stdout}\n${footer}`;
+    }
     if (jsonStderr)
       expect(stderr, "--json writes at most one line on stderr").toMatch(
         /^(?:[^\n]*\n)?$/u,
@@ -201,6 +227,7 @@ export async function snapshot(
       mode,
       captured,
       invocation.columns,
+      invocation.jsonLines,
       invocation.jsonStderr,
     );
     await expect(invocation.shown?.(text) ?? text).toMatchFileSnapshot(

@@ -4,6 +4,7 @@ import type {
   CheckFailure,
   CliError,
   JsonObject,
+  Modes,
   OutputFormat,
   Ui,
 } from "../kit/index.js";
@@ -117,6 +118,53 @@ export type SpawnDetached = (
   args: readonly string[],
 ) => Promise<number>;
 
+/** How a child started with Spawn is wired to koopla (ADR-0036 §2). */
+export interface SpawnOptions {
+  readonly cwd: string;
+  /**
+   * In its own process group on Unix, so Ctrl-C at the terminal reaches only
+   * koopla, which stops it in order. Windows has no groups: it is hidden.
+   */
+  readonly detached: boolean;
+  /**
+   * "stdin": stdin is a pipe koopla never writes to, which closeStdin ends,
+   * and stdout and stderr are ignored: the dev hub, which stops when its
+   * stdin ends. "inherit": the terminal's three, as an editor needs.
+   */
+  readonly stdio: "stdin" | "inherit";
+}
+
+/** A child koopla started and waits for, unlike SpawnDetached's. */
+export interface Child {
+  readonly pid: number;
+  /** Ends the child's stdin: --stop-with-stdin's graceful stop. */
+  closeStdin(): void;
+  /** Its exit code once it has exited; null when a signal ended it. */
+  readonly exited: Promise<number | null>;
+  /** Ends it at once (SIGKILL on Unix). */
+  kill(): void;
+}
+
+/**
+ * Starts a child with no shell, so a path with spaces needs no quoting.
+ * Resolves once it has started; rejects when it can't start.
+ */
+export type Spawn = (
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions,
+) => Promise<Child>;
+
+/**
+ * Waits ms milliseconds. The run's signal ends the wait early, unless
+ * ignoreSignal: a stop that must still wait after Ctrl-C, such as the dev
+ * hub's (ADR-0036 §2).
+ */
+export type Sleep = (
+  ms: number,
+  options?: { readonly ignoreSignal?: boolean },
+) => Promise<void>;
+
 /**
  * Sends a signal to a process: 0 only tests that it is alive. False when
  * there is no such process.
@@ -125,6 +173,58 @@ export type Kill = (pid: number, signal: "SIGTERM" | 0) => boolean;
 
 /** What koopla runs on: process.platform, such as darwin, linux or win32. */
 export type Platform = string;
+
+/** A terminal's size, in cells. */
+export interface TerminalSize {
+  readonly columns: number;
+  readonly rows: number;
+}
+
+/**
+ * The terminal, for a command that draws its own screen, such as koopla
+ * dev (ADR-0036 §6, §8). main.ts implements it on process.stdin and
+ * process.stdout, and leaves the screen on every exit, uncaught errors and
+ * signals included. Its escape sequences are the kit's.
+ */
+export interface Terminal {
+  /** stdin and stdout are terminals: the full screen needs both. */
+  readonly isTTY: { readonly stdin: boolean; readonly stdout: boolean };
+  /** stdout's size now; 80 × 24 when it isn't a terminal. */
+  size(): TerminalSize;
+  /** Calls fn after each resize. Returns what stops it. */
+  onResize(fn: () => void): () => void;
+  /**
+   * The full screen: raw mode, the alternate screen, the cursor hidden and
+   * no mouse reporting. Keys flow to onKeys until leave().
+   */
+  enter(): void;
+  /** Back to the normal screen, the cursor shown and stdin as it was. */
+  leave(): void;
+  /**
+   * Raw mode without the alternate screen, so a log keeps its keys (q,
+   * Ctrl-C) (ADR-0036 §8); false puts stdin back as it was.
+   */
+  raw(on: boolean): void;
+  /** Calls fn with each read of stdin while raw. Returns what stops it. */
+  onKeys(fn: (bytes: Uint8Array | string) => void): () => void;
+  /** Writes a painted frame to stdout as it is. */
+  write(text: string): void;
+}
+
+/** What a watcher can stop. */
+export interface Watcher {
+  close(): void;
+}
+
+/**
+ * Watches a folder with fs.watch, calling onChange with the changed file's
+ * path relative to it, or null when the OS doesn't say (ADR-0036 §7).
+ */
+export type Watch = (
+  dir: string,
+  options: { readonly recursive: boolean },
+  onChange: (file: string | null) => void,
+) => Watcher;
 
 /**
  * Sends an HTTP request: the WHATWG fetch, which main.ts passes. Tests answer
@@ -142,7 +242,7 @@ export interface Context<F extends FlagSpecs> {
   /** Aborted on Ctrl-C or SIGTERM. */
   readonly signal: AbortSignal;
   /** Waits ms milliseconds on the host's clock. Tests move a fake one. */
-  readonly sleep: (ms: number) => Promise<void>;
+  readonly sleep: Sleep;
   /** koopla's own version, as the header prints it. */
   readonly version: string;
   /** Runs a program, such as the package manager. */
@@ -159,6 +259,26 @@ export interface Context<F extends FlagSpecs> {
   readonly spawnDetached: SpawnDetached;
   /** Signals a process, or tests that it is alive. */
   readonly kill: Kill;
+  /** Starts a child koopla waits for: the dev hub, an editor (ADR-0036 §2). */
+  readonly spawn: Spawn;
+  /** koopla's own process id. */
+  readonly pid: number;
+  /** The terminal, for a command that draws its own screen (ADR-0036 §6). */
+  readonly terminal: Terminal;
+  /** Watches a folder for changes (ADR-0036 §7). */
+  readonly watch: Watch;
+  /**
+   * Opens an http or https address in the browser, with no output: false
+   * when it didn't start. A command that draws its own screen uses it; the
+   * others print through ui.browse (ADR-0034 §12, ADR-0036 §9).
+   */
+  readonly openBrowser: (url: string) => Promise<boolean>;
+  /**
+   * The output modes the kit prints in. Commands print through ui and never
+   * read them; only a command that draws its own screen, such as koopla
+   * dev, decides from them which view runs (ADR-0036 §8).
+   */
+  readonly modes: Modes;
   /**
    * Reads stdin to its end, for a flag that takes a secret from a pipe, such
    * as pair's --bearer-stdin; undefined when stdin is a terminal.
@@ -185,6 +305,12 @@ export interface CommandSpec<F extends FlagSpecs, R extends Result> {
    * with them, and only a command that declares one (ADR-0021 §7).
    */
   readonly formats?: readonly ExtraFormat[];
+  /**
+   * It streams: with --json it writes one record per line with ui.record,
+   * and its last record ends the output, so run() writes no object of its
+   * own, for a result or a failure it returns (ADR-0036 §11).
+   */
+  readonly streams?: boolean;
   run(ctx: Context<F>): Promise<Outcome<R>>;
 }
 
@@ -196,6 +322,7 @@ export interface Command {
   readonly args: readonly ArgSpec[];
   readonly flags: FlagSpecs;
   readonly formats: readonly ExtraFormat[];
+  readonly streams: boolean;
   run(ctx: Context<FlagSpecs>): Promise<Outcome<Result>>;
 }
 
@@ -212,6 +339,7 @@ export function defineCommand<const F extends FlagSpecs, R extends Result>(
     args,
     flags: spec.flags,
     formats: spec.formats ?? [],
+    streams: spec.streams ?? false,
     run: (ctx) => spec.run(ctx as Context<F>),
   };
 }

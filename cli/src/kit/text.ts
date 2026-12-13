@@ -28,7 +28,11 @@ export type SymbolName =
   | "next"
   | "added"
   | "changed"
-  | "removed";
+  | "removed"
+  // koopla dev only (spec cli-dev §12.1)
+  | "waiting"
+  | "paused"
+  | "none";
 
 export interface Span {
   readonly role: Role | "symbol";

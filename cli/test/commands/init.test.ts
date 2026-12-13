@@ -426,6 +426,7 @@ describe("koopla init: nothing found, or SDK calls it can't read (spec cli-init 
       "koopla init",
       "docker run -p 127.0.0.1:7400:7400 koopla/hub",
       "koopla pair",
+      "koopla dev",
     ]);
   });
 

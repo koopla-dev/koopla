@@ -2787,6 +2787,21 @@
         }
       }
     },
+    "SignInLink": {
+      "description": "The 201 of POST /api/v1/sign-in-links, which only the operator token may send: a one-time secret that signs the dashboard in. It works once, until expiresAt, 60 seconds after it was created, and only to create a session: POST /api/v1/session with Authorization: Bearer <secret> answers 204 with the session cookie, as the operator token does, and a used, expired or unknown link answers 401 unauthenticated. Every other route refuses it. The secret is shown only here.",
+      "type": "object",
+      "required": ["secret", "expiresAt"],
+      "additionalProperties": false,
+      "properties": {
+        "secret": {
+          "type": "string",
+          "pattern": "^kpl_link_[0-9a-f]{64}$"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
     "Traffic": {
       "description": "GET /api/v1/traffic: the calls of every app and of the whole hub, computed from the call log at at. Every window ends at at.",
       "type": "object",

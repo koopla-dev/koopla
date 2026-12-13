@@ -1,0 +1,11 @@
+--- stdout
+ok    Joined the dev hub on localhost:7400  started in ~/invoicer, it stops when that one quits
+ok    Paired shop with localhost:7400  3 actions, 2 events, token in .env.local
+ok    Loaded 1 rule from rules/  watching for changes
+ok    Left the dev hub on localhost:7400  it keeps running for ~/invoicer
+
+Nothing here is kept, npx koopla rules apply sends your rules to a real hub
+--- stderr
+(nothing)
+
+[exit 0]

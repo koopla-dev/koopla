@@ -68,6 +68,9 @@ Every credential is a bearer secret. Only one request needs no credential: the p
 - **Prefix shown in lists.** The hub also stores the kind prefix plus the first 4 hex characters (`kpl_live_3f9a`) for the token list, as the Settings artboard shows. That reveals 16 of the 256 bits.
 - **Ids.** Tokens have ids `tok_` + 16 hex characters, and codes `pc_` + 16 hex characters. The API names tokens and codes by id, never by secret or hash.
 - **Where a secret appears.** Only in the response that creates it, the `Authorization` header, the session cookie, and the body of the pairing exchange. Never in a URL, a log line, a problem's `detail` or a list.
+
+> [ADR-0036 §9](0036-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md#9-o-a-one-time-sign-in-link): one exception. A sign-in link's secret (`kpl_link_`, 60 seconds, one use, only to create a session) rides in a URL's fragment, which the dashboard removes before it signs in.
+
 - **An MCP server's bearer token** ([ADR-0030 §3](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#3-sealing-the-hubs-sealing-key)) is a third party's secret the hub must present, so it is sealed rather than hashed. It appears only in the pairing's `mcp.bearer`, the body of `PUT /api/v1/tokens/{id}/server-credential`, and the `Authorization` header the hub sends that server.
 - **An MCP server's OAuth grant** ([ADR-0034 §8](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#8-the-sealed-grant-and-the-schema)) is sealed the same way. The authorization code and the state appear only in the query of the hub's OAuth callback, which the hub never logs.
 

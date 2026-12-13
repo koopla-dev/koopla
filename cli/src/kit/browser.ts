@@ -58,3 +58,18 @@ export async function openBrowser(
     return false;
   }
 }
+
+/**
+ * Whether a browser can open here: not over SSH (SSH_CONNECTION or
+ * SSH_TTY), and on Linux not without a display (DISPLAY or
+ * WAYLAND_DISPLAY). koopla dev then shows the URL instead (spec cli-dev §9).
+ */
+export function canOpenBrowser(
+  platform: string,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  const set = (name: string): boolean => (env[name] ?? "") !== "";
+  if (set("SSH_CONNECTION") || set("SSH_TTY")) return false;
+  if (platform === "linux") return set("DISPLAY") || set("WAYLAND_DISPLAY");
+  return true;
+}

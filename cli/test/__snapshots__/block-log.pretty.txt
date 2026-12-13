@@ -1,0 +1,24 @@
+
+{g}✓{/} Started a hub on localhost:7400  {d}throwaway · nothing is kept after you quit{/}
+{g}✓{/} Paired shop with localhost:7400  {d}3 actions · 2 events · token in .env.local{/}
+{g}✓{/} Loaded 14 rules from rules/  {d}watching for changes{/}
+{g}●{/} {d}14:28:01{/}  budget connected  {d}v3.1.0 · desktop{/}
+{g}✓{/} {d}14:28:03{/}  shop.order.paid → invoicer.create_invoice  {d}delivered in 41 ms{/}
+↻ {d}14:28:04{/}  notes.entry.saved → crm.upsert_contact  unreachable{d} · {/}retry 2 of 5 at 14:28:34
+{r}✕{/} {d}14:28:05{/}  invoicer.invoice.created → budget.add_row  output breaks contract v3.1.0{d} …{/}
+    {d}·{/} /amount: must be a number
+{d}–{/} {d}14:28:06{/}  stock.level.low  {d}no rule listens for it{/}
+{r}✕{/} {d}14:28:07{/}  shop.order.paid  breaks shop's contract v2.4.1{d} · {/}not routed
+    {d}·{/} /total: must be a number
+{g}✓{/} {d}14:28:09{/}  shop.order.paid → invoicer.create_invoice  {d}delivered in 38 ms · attempt 3 of 5 …{/}
+{d}○{/} {d}14:29:00{/}  budget went offline  {d}its calls wait until it's back{/}
+{g}●{/} {d}14:29:40{/}  budget is back online  {d}3 held calls going out{/}
+{r}✕{/} {d}14:29:41{/}  budget v3.1.0 breaks 2 rules  paused invoice-to-budget
+    {d}·{/} add_row.output.amount: number → string
+    {d}·{/} add_row.output.currency: removed
+{g}✓{/} {d}14:30:00{/}  Applied rules/invoice-to-budget.yaml  {d}1 rule changed{/}
+{r}✕{/} {d}14:30:05{/}  rules/invoice-to-budget.yaml didn't load  line 12
+    {d}·{/} /map/amount: $.total isn't in shop.order.paid
+{g}✓{/} Stopped the hub on localhost:7400  {d}1204 events in 12m 4s · 41 failed{/}
+
+[exit 0]

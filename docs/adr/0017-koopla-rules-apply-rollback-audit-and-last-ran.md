@@ -85,6 +85,8 @@ Nothing is asked. The artboard goes straight from the command to "Reading rule f
 - **One parser for both formats:** the [`yaml`](https://eemeli.org/yaml/) package, which reads JSON too, with `version: "1.2"`, the core schema and unique keys. YAML 1.2 matters: in YAML 1.1, a rule's `on:` key is the boolean `true`. A test pins that `on: shop.order.paid` reads as the key `"on"`. `yaml` is loaded inside `run`.
 - **`source`** is the file's path relative to the git root, with `/` separators, such as `rules/invoice-on-order.yaml`. Outside git, it's relative to the current folder. Running from a subfolder then sends the same sources, so no rule shows as `changed` just because of where the command ran.
 
+> [ADR-0036 §7](0036-koopla-dev-dev-hub-live-model-terminal-renderer-and-rules-on-save.md#7-rules-the-folder-applied-on-save-merged-by-folder): under `koopla dev`, `source` is the file's absolute path, so several sessions can share one dev hub, each replacing only the rules from its own folder.
+
 **Checking.** Each document is checked with `@koopla/spec/validate`'s rule checker before any request. The hub then checks the set (ids unique, every mapping against the live contracts), and its `422 rules_invalid` problems point into the request, such as `/rules/3/rule/map/billTo`.
 
 - `rules/locate.ts` (now `cli/src/locate.ts`, shared with `koopla test`, ADR-0021 §4) maps every problem, the CLI's and the hub's, to its file, line and column: the index picks the file, and the rest of the pointer finds the node through `yaml`'s source ranges. A pointer to something missing, such as a required key, lands on its closest parent.

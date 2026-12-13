@@ -5,8 +5,14 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { planEnvFile } from "../../src/commands/pair/env-file.js";
 import { parseEnvFile } from "../../src/env-file.js";
-import { unwritable, writeAtomic } from "../../src/commands/pair/files.js";
-import { askGit, planGitignore } from "../../src/commands/pair/gitignore.js";
+import {
+  unwritable,
+  writeAtomic,
+} from "../../src/commands/shared/pairing-files.js";
+import {
+  askGit,
+  planGitignore,
+} from "../../src/commands/shared/pairing-gitignore.js";
 import type { Exec } from "../../src/router/index.js";
 import { cleanApps, read, tempDir, write } from "../support/apps.js";
 import { OLD_SECRET, SECRET } from "../support/hub.js";

@@ -43,7 +43,7 @@ const typescriptOnlyTypes = {
   message:
     "Only cli/src/manifest/program.ts loads typescript; take it from the Scan (ADR-0014 §3).",
 };
-const outputGlyphs = "[\\u001b✓✕↻●○┃◉◯]";
+const outputGlyphs = "[\\u001b✓✕↻●○┃◉◯◌❚]";
 const printThroughKit = {
   message:
     "Escape sequences and status glyphs belong to the kit: use ctx.ui's blocks and t.symbol() (ADR-0006 §8).",
@@ -187,6 +187,25 @@ export default defineConfig(
         },
       ],
       "no-restricted-syntax": "off",
+    },
+  },
+  {
+    // kit/screen is inside the kit: its parent folder is kit/ (ADR-0036 §6).
+    files: ["cli/src/kit/screen/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [conformanceRunner, ...processModules],
+          patterns: [
+            {
+              group: ["../../*"],
+              message:
+                "The kit knows nothing about commands or the hub: it imports only from kit/ (ADR-0006 §1).",
+            },
+          ],
+        },
+      ],
     },
   },
 

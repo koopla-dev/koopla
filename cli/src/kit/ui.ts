@@ -51,6 +51,7 @@ import {
   type Choice,
   type Terminal,
 } from "./prompt.js";
+import { logLines, type LogLine } from "./log.js";
 import { escapeData, lookOf, paintPieces, type Look } from "./render.js";
 import { Spinner } from "./spinner.js";
 import { itemsOf, t, type Span, type SymbolName, type Text } from "./text.js";
@@ -287,6 +288,18 @@ export interface Ui<FlagName extends string = string> {
       readonly wide?: boolean;
     },
   ): void;
+  /**
+   * One line of a streaming command's log, such as a delivery in koopla
+   * dev's (spec cli-dev §13): spec §13.1's format in plain mode, §13.2's in
+   * pretty mode, nothing in --json, which writes a record() instead.
+   */
+  logLine(line: LogLine): void;
+  /**
+   * One JSON Lines record of a streaming command: JSON.stringify and a
+   * newline on stdout in --json, nothing otherwise. Each call is one line,
+   * and the last one ends the output (ADR-0036 §11).
+   */
+  record(value: object): void;
   /**
    * Something at a file and line, such as a breaking change in koopla.json.
    * Collected, and written only in the github format (ADR-0021 §7).
@@ -587,6 +600,13 @@ export function createUi<F extends string>(options: UiOptions): UiSession<F> {
       nextSteps = steps;
       if (out.look && steps.length > 0 && nextOptions.said !== true)
         out.print(nextLines(steps, out.look, nextOptions.wide === true), true);
+    },
+    logLine(line) {
+      if (out.look) out.print(logLines(line, out.look));
+    },
+    record(value) {
+      if (modes.stdout.kind === "json")
+        options.stdout.write(`${JSON.stringify(value)}\n`);
     },
     annotate(annotation) {
       github?.annotations.push(annotation);

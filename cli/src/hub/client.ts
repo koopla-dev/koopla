@@ -3,12 +3,18 @@
 // HubUnreachableError. Nothing is retried.
 import type {
   App,
+  AppCheck,
   AppList,
   AuditVerification,
   ContractCheck,
   EventDetail,
+  EventPage,
+  EventQuery,
+  EventStats,
+  EventStatsQuery,
   Hub,
   LinkList,
+  ManifestDetail,
   ManifestPairingRequest,
   McpPairingRequest,
   McpSync,
@@ -23,8 +29,12 @@ import type {
   ReplayStarted,
   RuleDrafts,
   RulePlan,
+  RulePreview,
+  RulePreviewRequest1,
   RuleSet,
   RuleSetRequest,
+  RuleStates,
+  SignInLink,
   Upstream,
   UpstreamRequest,
   UpstreamUnlinked,
@@ -53,6 +63,7 @@ import {
   rulesError,
   TokenRefusedError,
 } from "./errors.js";
+import { StreamDecoder, type StreamEvent } from "./stream.js";
 
 /** The timeouts of ADR-0016 §3, in milliseconds. */
 export const TIMEOUTS = {
@@ -77,7 +88,24 @@ export const TIMEOUTS = {
    * turn, and an unlink sends waiting events for up to 30 s (ADR-0035 §7).
    */
   link: 45_000,
+  /** GET /api/v1/stream's headers: the body then runs until it ends. */
+  stream: 5000,
 } as const;
+
+/** The operator's reads that answer 200 with one definition. */
+type ReadDef =
+  | "Hub"
+  | "RuleSet"
+  | "RuleDrafts"
+  | "AuditVerification"
+  | "App"
+  | "AppList"
+  | "AppCheck"
+  | "ManifestDetail"
+  | "EventDetail"
+  | "EventPage"
+  | "EventStats"
+  | "RuleStates";
 
 export interface ClientOptions {
   readonly fetch: Fetch;
@@ -655,6 +683,213 @@ export class HubClient {
     )) as App;
   }
 
+  /** GET /api/v1/apps/{app}/check: its current version against the one before. */
+  async appCheck(app: string, options: RequestOptions): Promise<AppCheck> {
+    return (await this.operatorGet(
+      `/api/v1/apps/${encodeURIComponent(app)}/check`,
+      "AppCheck",
+      options,
+      false,
+      "The hub couldn't check the app",
+    )) as AppCheck;
+  }
+
+  /** GET /api/v1/apps/{app}/manifests/{version}: one version, with its document. */
+  async manifest(
+    app: string,
+    version: string,
+    options: RequestOptions,
+  ): Promise<ManifestDetail> {
+    return (await this.operatorGet(
+      `/api/v1/apps/${encodeURIComponent(app)}/manifests/${encodeURIComponent(version)}`,
+      "ManifestDetail",
+      options,
+      false,
+      "The hub couldn't read the manifest",
+    )) as ManifestDetail;
+  }
+
+  /**
+   * GET /api/v1/events: a page of events, newest first, such as the newest
+   * 200 after a gap, or the newest a rule listens for ({ on, limit: 1 }).
+   */
+  async events(query: EventQuery, options: RequestOptions): Promise<EventPage> {
+    return (await this.operatorGet(
+      `/api/v1/events${queryOf(query)}`,
+      "EventPage",
+      options,
+      false,
+      "The hub couldn't list its events",
+    )) as EventPage;
+  }
+
+  /** GET /api/v1/event-stats: how many events, and of those failed, in range. */
+  async eventStats(
+    query: EventStatsQuery,
+    options: RequestOptions,
+  ): Promise<EventStats> {
+    return (await this.operatorGet(
+      `/api/v1/event-stats${queryOf(query)}`,
+      "EventStats",
+      options,
+      false,
+      "The hub couldn't count its events",
+    )) as EventStats;
+  }
+
+  /** GET /api/v1/rules/state: whether each active rule runs, and why not. */
+  async ruleStates(options: RequestOptions): Promise<RuleStates> {
+    return (await this.operatorGet(
+      "/api/v1/rules/state",
+      "RuleStates",
+      options,
+    )) as RuleStates;
+  }
+
+  /**
+   * POST /api/v1/rules/preview: the hub's check of one rule and its map on
+   * an event, sending nothing (ADR-0026 §4). Fails as rules() does.
+   */
+  async previewRule(
+    request: RulePreviewRequest1,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<RulePreview> {
+    return (await this.created(
+      "/api/v1/rules/preview",
+      200,
+      "RulePreview",
+      request,
+      options,
+    )) as RulePreview;
+  }
+
+  /**
+   * POST /api/v1/sign-in-links: a secret that signs a browser in to the
+   * dashboard once, within 60 seconds (ADR-0036 §9). Never printed.
+   */
+  async signInLink(
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<SignInLink> {
+    return (await this.created(
+      "/api/v1/sign-in-links",
+      201,
+      "SignInLink",
+      {},
+      options,
+    )) as SignInLink;
+  }
+
+  /**
+   * GET /api/v1/stream: the live stream, as messages until the hub ends it
+   * or signal aborts, when the iteration simply ends (ADR-0036 §5). Only
+   * waiting for the headers has a timeout. Fails as the operator's reads
+   * do, and with HubUnreachableError when the body breaks off.
+   */
+  async stream(
+    signal: AbortSignal,
+    options: RequestOptions,
+  ): Promise<AsyncIterable<StreamEvent>> {
+    const connected = new AbortController();
+    const headers = AbortSignal.timeout(options.timeout);
+    const onTimeout = (): void => {
+      connected.abort(headers.reason);
+    };
+    headers.addEventListener("abort", onTimeout, { once: true });
+    const ended = AbortSignal.any([
+      this.options.signal,
+      signal,
+      connected.signal,
+    ]);
+    let response: Response;
+    try {
+      response = await this.options.fetch(`${this.hub}/api/v1/stream`, {
+        method: "GET",
+        headers: {
+          accept: "text/event-stream",
+          ...(this.options.token === undefined
+            ? {}
+            : { authorization: `Bearer ${this.options.token}` }),
+        },
+        redirect: "manual",
+        signal: ended,
+      });
+    } catch (error) {
+      throw this.failure(error, options);
+    } finally {
+      headers.removeEventListener("abort", onTimeout);
+    }
+    this.refuseRedirect(response);
+    if (response.status !== 200 || response.body === null) {
+      const body = await this.read(response, options);
+      if (problemOf(body)?.code === "unauthenticated")
+        throw new TokenRefusedError(this.hub);
+      throw this.problemError(response, body, "The hub refused its stream");
+    }
+    return this.messages(response.body, ended, options);
+  }
+
+  private async *messages(
+    body: ReadableStream<Uint8Array>,
+    ended: AbortSignal,
+    options: RequestOptions,
+  ): AsyncGenerator<StreamEvent> {
+    const reader = body.getReader();
+    const decoder = new StreamDecoder();
+    // A pending read ends at once, whatever the fetch does with the signal.
+    const cancel = (): void => {
+      void reader.cancel().catch(() => undefined);
+    };
+    ended.addEventListener("abort", cancel, { once: true });
+    try {
+      for (;;) {
+        let read: Awaited<ReturnType<typeof reader.read>>;
+        try {
+          read = await reader.read();
+        } catch (error) {
+          if (ended.aborted && !this.options.signal.aborted) return;
+          throw this.failure(error, options);
+        }
+        if (this.options.signal.aborted)
+          throw this.failure(this.options.signal.reason, options);
+        if (read.done || ended.aborted) return;
+        yield* decoder.push(read.value);
+      }
+    } finally {
+      ended.removeEventListener("abort", cancel);
+      reader.releaseLock();
+    }
+  }
+
+  /** A POST whose success is status with one definition, failing as rules() does. */
+  private async created(
+    path: string,
+    status: 200 | 201,
+    def: "RulePreview" | "SignInLink",
+    request: object,
+    options: RequestOptions & { readonly failed: string },
+  ): Promise<unknown> {
+    const response = await this.send(
+      path,
+      { method: "POST", body: JSON.stringify(request) },
+      options,
+    );
+    this.refuseRedirect(response);
+    const body = await this.read(response, options);
+    if (response.status === status) {
+      if (checkHubAPI(def, body).length > 0)
+        throw new HubError(
+          options.failed,
+          {
+            code: "response_invalid",
+            detail: "Its answer isn't one koopla can read.",
+          },
+          this.options.command,
+        );
+      return body;
+    }
+    throw this.problemError(response, body, options.failed);
+  }
+
   /**
    * POST /api/v1/replays/plan: what a replay would take (ADR-0024 §9). Fails
    * with ReplayRefusedError or TokenRefusedError for the problems a command
@@ -754,14 +989,7 @@ export class HubClient {
 
   private async operatorGet(
     path: string,
-    def:
-      | "Hub"
-      | "RuleSet"
-      | "RuleDrafts"
-      | "AuditVerification"
-      | "App"
-      | "AppList"
-      | "EventDetail",
+    def: ReadDef,
     options: RequestOptions,
     first = false,
     failed = "The hub couldn't read its rules",
@@ -881,6 +1109,15 @@ export class HubClient {
       { cause: error },
     );
   }
+}
+
+/** A query as URL parameters, leaving out what isn't set: "?limit=200". */
+function queryOf(query: object): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query))
+    if (value !== undefined) params.set(name, String(value));
+  const text = params.toString();
+  return text === "" ? "" : `?${text}`;
 }
 
 /** Where a 3xx points, resolved against the hub. */

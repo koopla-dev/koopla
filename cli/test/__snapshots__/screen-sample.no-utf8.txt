@@ -1,0 +1,9 @@
+{Kw} koopla dev {/}{Gw} | localhost:7400 live online          14:28:04 {/}
+ {g}+= {/}{gw}[1] Apps{/}{g} ===========+{/} {d}+- [2] Live events -------------+{/}
+ {g}|{/} {g}live{/} shop            {g}|{/} {d}|{/} {g}ok{/} {d}14:28:03{/} shop.order.pai... {d}|{/}
+ {g}|{/}{G} off budget           {/}{g}|{/} {d}|{/} {d}none{/} {d}14:28:06{/} stock.level.low {d}|{/}
+ {g}|{/} {d}wait{/} 漢字 app        {g}|{/} {d}|{/} {d}pause{/} {y}paused{/}                  {d}|{/}
+ {g}|{/}                      {g}|{/} {d}|{/}                               {d}|{/}
+ {g}|{/} {d}↓ 12 more{/}            {g}|{/} {d}|{/}                               {d}|{/}
+ {g}+======================+{/} {d}+-------------------------------+{/}
+ {v} 1 {/}{w} apps  {/}{v} ? {/} help  {v} q {/} quit

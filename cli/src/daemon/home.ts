@@ -73,6 +73,15 @@ export function homeOf(
       }
     }
   })();
+  return homeIn(platform, dir);
+}
+
+/**
+ * The files a hub started with --home dir keeps there, such as a dev hub's
+ * session folder (ADR-0036 §2).
+ */
+export function homeIn(platform: DaemonPlatform, dir: string): Home {
+  const path = pathOf(platform);
   return {
     dir,
     db: path.join(dir, "hub.db"),

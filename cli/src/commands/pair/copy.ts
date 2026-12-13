@@ -17,7 +17,7 @@ import {
   type Candidate,
 } from "../../hub/index.js";
 import type { EnvPlan, Replaced } from "./env-file.js";
-import type { GitignorePlan } from "./gitignore.js";
+import type { GitignorePlan } from "../shared/pairing-gitignore.js";
 
 export const CODE_SAMPLE = "KPL-7Q4-M2X";
 
@@ -200,39 +200,6 @@ export function replacedAside(replaced: Replaced): Text | undefined {
     case "other":
       return "The old KOOPLA_TOKEN wasn't an app token, so there's nothing to revoke.";
   }
-}
-
-/** W-ENV-SHADOWED for KOOPLA_TOKEN (§4.1). */
-export function tokenShadowed(file: string): Warning {
-  return {
-    code: "W-ENV-SHADOWED",
-    message: [
-      t.subject("KOOPLA_TOKEN"),
-      ` is also set in the environment, and wins over ${file}`,
-    ],
-    fix: [
-      "The app will use that one, not the new token. Run ",
-      t.command("unset KOOPLA_TOKEN"),
-    ],
-    details: { variable: "KOOPLA_TOKEN" },
-  };
-}
-
-/** W-ENV-SHADOWED for a KOOPLA_HUB that points at another hub (§4.1). */
-export function hubShadowed(value: string, hub: string): Warning {
-  return {
-    code: "W-ENV-SHADOWED",
-    message: [
-      t.subject("KOOPLA_HUB"),
-      " in the environment points at ",
-      t.link(value),
-    ],
-    fix: [
-      `The app will connect there, not to ${shortAddress(hub)}. Run `,
-      t.command("unset KOOPLA_HUB"),
-    ],
-    details: { variable: "KOOPLA_HUB", value },
-  };
 }
 
 /** The closing hint (§1): the board's line once koopla dev exists. */

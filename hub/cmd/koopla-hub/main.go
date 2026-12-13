@@ -12,7 +12,8 @@
 // operator token, the key that signs calls and the key that seals MCP
 // servers' credentials on the first start (ADR-0030 §3), and
 // serves the HTTP API under /api/ and the dashboard at / until SIGINT or
-// SIGTERM.
+// SIGTERM, or, with --stop-with-stdin, until its standard input ends
+// (ADR-0036 §2).
 //
 // With --reset-operator-token it replaces the operator token instead, and
 // exits (ADR-0007 §3).
@@ -96,7 +97,7 @@ type startup struct {
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
+	code := run(ctx, os.Args[1:], os.Getenv, os.Stdin, os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
 }
@@ -106,8 +107,9 @@ func main() {
 const nameEnv = "KOOPLA_HUB_NAME"
 
 // run parses args, with getenv for the defaults the environment sets, serves
-// until ctx is done, and returns the process exit code.
-func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+// until ctx is done, and returns the process exit code. stdin is read only
+// with --stop-with-stdin, which stops the hub when it ends.
+func run(ctx context.Context, args []string, getenv func(string) string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("koopla-hub", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print the version and exit")
@@ -129,6 +131,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		"the address browsers reach the hub at, such as https://hub.example.com behind a reverse proxy; MCP servers' sign-ins send the browser back there (default http://127.0.0.1 with the port of --listen)")
 	homeDir := flags.String("home", "",
 		"run for one user, as the local daemon: keep the database, the operator token, hub.json, a lock and the log in this folder, and serve loopback only")
+	stopWithStdin := flags.Bool("stop-with-stdin", false,
+		"stop, as on SIGTERM, when standard input ends; a parent process keeps it open as a pipe, so the hub never outlives it")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -195,6 +199,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 			return 2
 		}
 		cfg.mcpServers = servers
+	}
+	if *stopWithStdin {
+		var stop context.CancelFunc
+		ctx, stop = untilEOF(ctx, stdin, log)
+		defer stop()
 	}
 	if cfg.home != "" {
 		return serveHome(ctx, log, stderr, cfg)
@@ -288,6 +297,26 @@ func serveHome(ctx context.Context, log *slog.Logger, stderr io.Writer, cfg conf
 		return 1
 	}
 	return 0
+}
+
+// untilEOF returns a context that is done when ctx is, or when r ends: at
+// end of file, or on a read error, such as a closed pipe. The hub then
+// stops as it does on SIGTERM. Whatever r holds is read and dropped
+// (ADR-0036 §2).
+func untilEOF(ctx context.Context, r io.Reader, log *slog.Logger) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	go func() {
+		_, err := io.Copy(io.Discard, r)
+		switch {
+		case ctx.Err() != nil:
+		case err != nil:
+			log.Info("koopla-hub stopping: standard input failed", "error", err)
+		default:
+			log.Info("koopla-hub stopping: standard input ended")
+		}
+		cancel()
+	}()
+	return ctx, cancel
 }
 
 // redirectURI is the redirect URI of publicURL, or of the default public

@@ -1,0 +1,14 @@
+
+{g}✓{/} Joined the dev hub on localhost:7400  {d}started in ~/invoicer · it stops when that one quits{/}
+{g}✓{/} Paired shop with localhost:7400  {d}3 actions · 2 events · token in .env.local{/}
+{g}✓{/} Loaded 1 rule from rules/  {d}watching for changes{/}
+
+  {r}✕{/} {w}The dev hub on localhost:7400 stopped{/}
+    {d}It was started in ~/invoicer, and that koopla dev quit.{/}
+
+    {w}Try{/}
+    {d}·{/} start your own: {g}npx koopla dev{/}
+
+  {d}E-DEV-HUB-STOPPED · koopla.dev/docs/errors/dev-hub-stopped{/}
+
+[exit 1]

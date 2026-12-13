@@ -1,10 +1,7 @@
 // .env.local: planning the change pair makes (ADR-0016 §5). Planning is
-// pure; files.ts writes, and src/env-file.ts reads.
+// pure; commands/shared/pairing.ts writes, and src/env-file.ts reads.
 import type { EnvFile } from "../../env-file.js";
 import { DEFAULT_HUB } from "../../hub/index.js";
-
-/** A new .env.local is readable by its owner only. */
-export const ENV_FILE_MODE = 0o600;
 
 export type Variable = "KOOPLA_TOKEN" | "KOOPLA_HUB";
 

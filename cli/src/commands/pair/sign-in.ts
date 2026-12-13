@@ -19,7 +19,7 @@ import {
 } from "../../hub/index.js";
 import { CancelledError } from "../../kit/index.js";
 import type { Context } from "../../router/index.js";
-import { exchangeOptions } from "./connect.js";
+import { exchangeOptions } from "../shared/pairing.js";
 import type { Flags } from "./flags.js";
 import {
   BROWSE_LEAD,

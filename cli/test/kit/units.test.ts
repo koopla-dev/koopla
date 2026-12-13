@@ -27,6 +27,7 @@ import {
   InstallFailedError,
   NoPackageJsonError,
 } from "../../src/commands/init/errors.js";
+import { RulesIncompatibleError } from "../../src/commands/pair/errors.js";
 import {
   PythonAppError,
   PythonEnvError,
@@ -35,8 +36,7 @@ import {
   EnvFileTrackedError,
   FileUnwritableError,
   ManifestMissingError,
-  RulesIncompatibleError,
-} from "../../src/commands/pair/errors.js";
+} from "../../src/commands/shared/pairing-errors.js";
 import {
   ContractsChangedError,
   NothingToRollBackError,
@@ -71,6 +71,12 @@ import {
   PlatformUnsupportedError,
 } from "../../src/daemon/index.js";
 import { notWrittenFailure } from "../../src/commands/rules/pull-copy.js";
+import {
+  DevAlreadyRunningError,
+  DevHubStartFailedError,
+  DevHubStoppedError,
+} from "../../src/commands/dev/errors.js";
+import { DevHubStartError } from "../../src/devhub/index.js";
 import {
   ReplayFailedError,
   ReplayTooLargeError,
@@ -577,6 +583,9 @@ describe("the code catalogue (ADR-0006 §5)", () => {
     new LinkAppUnknownError("notse", ["notes"]),
     new LinkAppIdTooLongError("x".repeat(43), undefined),
     new LinkNotFoundError("adda", "hub.team.dev", ["ada"]),
+    new DevHubStartFailedError(new DevHubStartError({ kind: "timeout" })),
+    new DevHubStoppedError("localhost:7400", "~/invoicer", null),
+    new DevAlreadyRunningError(4242, ".env.local"),
   ];
 
   /** Codes a command returns only as its check's failure, with its copy. */

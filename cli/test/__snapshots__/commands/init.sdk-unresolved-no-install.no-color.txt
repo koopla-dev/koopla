@@ -22,6 +22,7 @@ next  1  Add the SDK        pnpm add @koopla/sdk
 next  2  Run init again     npx koopla init
 next  3  Run a hub          docker run -p 127.0.0.1:7400:7400 koopla/hub
 next  4  Pair this app      npx koopla pair
+next  5  Watch it live      npx koopla dev
 
 Docs koopla.dev/docs/quickstart, add --json for machine-readable output
 --- stderr
