@@ -12,7 +12,7 @@ Watch this app's traffic in the full-screen view:
 $ npx koopla dev
 ```
 
-Print a log instead, for a screen reader, a split pane or a recording. With `NO_COLOR=1` it uses words instead of glyphs:
+Print a log instead, for a screen reader ([With a screen reader](/docs/koopla-dev/#with-a-screen-reader)), a split pane or a recording. With `NO_COLOR=1` it uses words instead of glyphs:
 
 ```console
 $ NO_COLOR=1 npx koopla dev --log
@@ -48,29 +48,9 @@ Nothing here is kept · npx koopla rules apply sends your rules to a real hub
 - **A hub that can't start** is [`E-DEV-HUB-START`](/docs/errors/dev-hub-start/), and **one that stops under the view** is [`E-DEV-HUB-STOPPED`](/docs/errors/dev-hub-stopped/).
 - **Another `koopla dev` in this folder** is [`E-DEV-ALREADY-RUNNING`](/docs/errors/dev-already-running/).
 
-### Views
+### Views and keys
 
-The full screen runs when stdin and stdout are terminals, `TERM` isn't `dumb` and the terminal is at least 100 × 24. Otherwise, or with `--log`, it prints a log, one line per delivery, event or change. A terminal made smaller than 100 × 24 switches to the log, and back once it is big enough again. `--json` wins over `--log`.
-
-### Keys
-
-| Key              | Does                                                        |
-| ---------------- | ----------------------------------------------------------- |
-| `1` `2` `3`      | Focus Apps, Live events, Rules                              |
-| Tab, Shift-Tab   | Next pane, previous pane                                    |
-| `↑` `↓`, `k` `j` | Move the selection, or scroll a detail                      |
-| `g` `G`          | Top, bottom                                                 |
-| Enter, Esc       | Open the app, event or rule; go back one step               |
-| `/`              | Filter Live events                                          |
-| `p`              | Pause or resume Live events                                 |
-| `r`              | Replay the failed calls of what's selected                  |
-| `o`              | Open what's selected in the dashboard, signed in            |
-| `t`              | Test the selected rule                                      |
-| `e`              | Edit the rule's file in `$VISUAL` or `$EDITOR`, at its line |
-| `?`              | Help                                                        |
-| `q` `q`, Ctrl-C  | Quit                                                        |
-
-The log takes only `q` `q` and Ctrl-C.
+The full screen runs when stdin and stdout are terminals, `TERM` isn't `dumb` and the terminal is at least 100 × 24. Otherwise, or with `--log`, it prints a log, one line per delivery, event or change. `--json` wins over `--log`. [Develop with koopla dev](/docs/koopla-dev/) explains the views, lists every key, and shows the log for a screen reader.
 
 ### Exit codes
 
@@ -92,6 +72,7 @@ With `--json`, stdout is JSON Lines: one object per line, each with `type` and `
 
 ## See also
 
+- [Develop with koopla dev](/docs/koopla-dev/), the guide: two apps on one hub, `.env.local`, rules on save, the views and the keys.
 - [Rules](/docs/rules/) for rule files.
 - [`koopla rules apply`](/docs/cli/rules-apply/) sends your rules to a real hub.
 - [`koopla replay`](/docs/cli/replay/) for replays on any hub.

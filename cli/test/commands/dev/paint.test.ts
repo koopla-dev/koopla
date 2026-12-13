@@ -31,6 +31,24 @@ interface Scheduled {
   readonly msg: MsgBody | "key";
 }
 
+describe("the screen loop's slots (ADR-0033 §6)", () => {
+  it("paints a key at once after a due paint that changed nothing on screen", () => {
+    const run = world();
+    const loop = new ScreenLoop(LOOK, SIZE);
+    loop.changed(T0);
+    expect(loop.paint(run.state, T0)).not.toBe("");
+    // Marked, but the same cells: nothing is written, and no slot is used.
+    loop.changed(T0 + 50);
+    expect(loop.paint(run.state, T0 + 100)).toBe("");
+    run.at(T0 + 101).send({ type: "key", key: key("3"), view: loop.view });
+    run.take();
+    expect(loop.changed(T0 + 101)).toBe(T0 + 101);
+    expect(loop.paint(run.state, T0 + 101)).not.toBe("");
+    // The next change waits for the slot after that write.
+    expect(loop.changed(T0 + 102)).toBe(T0 + 201);
+  });
+});
+
 describe("painting at 50 events a second (ADR-0033 §13)", () => {
   it("paints at most 10 times a second and every key within 100 ms", () => {
     const start = T0 + 5000;
@@ -64,7 +82,8 @@ describe("painting at 50 events a second (ADR-0033 §13)", () => {
         const out = loop.paint(run.state, now);
         painting += performance.now() - began;
         if (out === null) continue;
-        paints.push(now);
+        // A due paint that changed no cell writes nothing: not a frame.
+        if (out !== "") paints.push(now);
         latencies.push(...pending.map((at) => now - at));
         pending = [];
       }
@@ -94,9 +113,14 @@ describe("painting at 50 events a second (ADR-0033 §13)", () => {
       most = Math.max(most, i - j + 1);
     }
     expect(most).toBeLessThanOrEqual(10);
-    // Four activity messages, a tick and three keys a second: a paint for
-    // nearly every change, never two within 100 ms.
-    expect(paints.length).toBeGreaterThan(400);
+    for (let p = 1; p < paints.length; p++)
+      expect((paints[p] ?? 0) - (paints[p - 1] ?? 0)).toBeGreaterThanOrEqual(
+        FRAME_MS,
+      );
+    // Four activity messages, a tick and three keys a second, some of which
+    // change no cell (a key at the top of a list): a frame for most of them,
+    // never two within 100 ms (above).
+    expect(paints.length).toBeGreaterThan(300);
 
     // Every key painted within 100 ms.
     expect(latencies).toHaveLength(180);

@@ -714,6 +714,21 @@ describe("the frame clock (ADR-0033 §6)", () => {
     expect(clock.mark(400)).toBe(400);
   });
 
+  it("keeps the slot free after a due paint that wrote nothing", () => {
+    const clock = new FrameClock();
+    clock.mark(0);
+    clock.painted(0);
+    expect(clock.mark(50)).toBe(100);
+    expect(clock.due(100)).toBe(true);
+    // The tick came due, but the screen showed the same cells.
+    clock.unchanged();
+    expect(clock.dirty).toBe(false);
+    // A key just after: the last write was at 0, so it paints at once.
+    expect(clock.mark(101)).toBe(101);
+    clock.painted(101);
+    expect(clock.mark(102)).toBe(201);
+  });
+
   it("at 50 events a second, never paints twice within 100 ms and shows every key within 100 ms", () => {
     const clock = new FrameClock();
     const events = Array.from({ length: 3000 }, (_, i) => i * 20);

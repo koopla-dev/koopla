@@ -58,7 +58,9 @@ export class ScreenLoop {
     const out = paintScreen(this.#last, frame.grid, { color: this.look.color });
     this.#last = frame.grid;
     this.#view = frame.view;
-    this.#clock.painted(now);
+    // A paint that writes nothing doesn't take the slot (FrameClock.unchanged).
+    if (out === "") this.#clock.unchanged();
+    else this.#clock.painted(now);
     return out;
   }
 

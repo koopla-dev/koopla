@@ -14,7 +14,7 @@ GO_TEST_FLAGS := -race -shuffle=on
 CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 
 .DEFAULT_GOAL := all
-.PHONY: all install pnpm-version build build-spec build-sdk build-cli test conformance e2e readme-demo site lighthouse dist smoke draft-notes lint lint-go lint-ts lint-sh fmt check clean
+.PHONY: all install pnpm-version build build-spec build-sdk build-cli test conformance e2e dev-load readme-demo site lighthouse dist smoke draft-notes lint lint-go lint-ts lint-sh fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node and pnpm.
 all: install build test conformance
@@ -70,7 +70,7 @@ conformance: build-spec
 	go test $(GO_TEST_FLAGS) -v $(CONFORMANCE_PKGS)
 	pnpm -r --if-present conformance
 
-## e2e: the quickstart, MCP apps and a desktop app end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031).
+## e2e: the quickstart, MCP apps, a desktop app and koopla dev end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031, ADR-0033).
 # The hub is built without the dashboard: the test uses only /api/.
 e2e: build-cli
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
@@ -79,6 +79,13 @@ e2e: build-cli
 	pnpm --filter @koopla-examples/notifier build
 	pnpm --filter @koopla-examples/notifier exec install-electron
 	pnpm --filter @koopla/e2e e2e
+
+## dev-load: koopla dev full screen at 160x44 under script(1) at 50 events a second for 60 s: frames, key latency and a screenshot in e2e/.out/ (ADR-0033 §13).
+# Not part of CI: it needs script(1) and takes over a minute. OUT=<dir> writes elsewhere.
+dev-load: build-cli
+	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
+	pnpm --filter @koopla-examples/shop build
+	node --experimental-transform-types --no-warnings e2e/scripts/dev-load.ts $(if $(OUT),--out $(OUT))
 
 ## readme-demo: capture the README's demo from a real run, then redraw its SVGs (design/specs/readme.md §4.3).
 # Not part of CI: it writes .github/readme/. design's tests check the result.

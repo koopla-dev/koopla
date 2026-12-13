@@ -98,6 +98,24 @@ export class Child {
     return lines.map((line) => `[${this.name}] ${line}`).join("\n");
   }
 
+  /** Its pid, which a koopla dev pointer file names. */
+  get pid(): number | undefined {
+    return this.proc.pid;
+  }
+
+  /**
+   * SIGINT to the process alone, as Ctrl-C at a terminal sends it, and its
+   * exit code once it has exited, or null when a signal ended it.
+   */
+  async interrupt(): Promise<number | null> {
+    if (this.exited === undefined) {
+      const exit = once(this.proc, "exit");
+      this.proc.kill("SIGINT");
+      await exit;
+    }
+    return this.proc.exitCode;
+  }
+
   /** SIGTERM to the process group, then SIGKILL after 5 s. */
   async stop(): Promise<void> {
     if (this.exited !== undefined || this.proc.pid === undefined) return;
