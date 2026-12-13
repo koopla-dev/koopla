@@ -1,0 +1,27 @@
+200 OK
+Content-Type: application/json
+
+{
+  "state": "reconnecting",
+  "since": "2026-12-06T15:20:15.091Z",
+  "hub": "https://hub.team.dev",
+  "link": "ada",
+  "apps": [
+    {
+      "app": "notes",
+      "as": "ada-notes",
+      "online": false,
+      "session": false
+    }
+  ],
+  "outbox": {
+    "waiting": 0,
+    "failed": 0
+  },
+  "reason": null,
+  "error": {
+    "code": "unreachable",
+    "detail": "Can't reach hub.team.dev: no such host"
+  },
+  "retryAt": "2026-12-06T15:20:16.091Z"
+}

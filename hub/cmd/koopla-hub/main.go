@@ -47,6 +47,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/httpapi"
 	"github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc"
 	"github.com/koopla-dev/koopla/hub/internal/transport/mcp"
+	upstreamclient "github.com/koopla-dev/koopla/hub/internal/transport/upstream"
 	"github.com/koopla-dev/koopla/hub/internal/transport/webhook"
 	"github.com/koopla-dev/koopla/hub/internal/transport/websocket"
 )
@@ -297,6 +298,7 @@ func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 // the WebSocket caller for "websocket" apps, which dial in. The
 // JSON-RPC caller and the webhook sign with the hub's call key.
 type outbound struct {
+	egress  *egress.Client
 	callers map[domain.TransportKind]core.Caller
 	mcp     *mcp.Adapter
 	audit   core.AuditSender
@@ -312,6 +314,7 @@ func newOutbound(cfg config, key domain.CallKey, log *slog.Logger, onChange func
 		return outbound{}, err
 	}
 	return outbound{
+		egress: out,
 		callers: map[domain.TransportKind]core.Caller{
 			domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
 			domain.TransportMCP:  adapter,
@@ -416,6 +419,27 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 	reach.callers[domain.TransportWebSocket] = sockets
 
 	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log, cfg.sealingKey)
+
+	// With --home, the hub may link to a team hub (ADR-0035 §8). Its
+	// sessions there stay open while the dispatcher drains, so the calls
+	// it relays are answered; then they close with 1000, before the
+	// websocket apps' sessions and the store (ADR-0035 §7).
+	var upstream *core.Upstream
+	forward := func() {}
+	if cfg.home != "" {
+		upstream = core.NewUpstream(core.UpstreamOptions{
+			Store: store, Calls: calls, Feed: feed, Key: cfg.sealingKey, Now: now, Random: rand.Reader, Log: log,
+			Client: upstreamclient.New(upstreamclient.Options{Egress: reach.egress, Version: version, Log: log}),
+		})
+		forward = upstream.Notify
+		upstreamCtx, stopUpstream := context.WithCancel(context.WithoutCancel(ctx))
+		var linking sync.WaitGroup
+		linking.Go(func() { upstream.Run(upstreamCtx) })
+		defer func() {
+			stopUpstream()
+			linking.Wait()
+		}()
+	}
 	dispatcher = core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
@@ -464,7 +488,7 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		Registry:  core.NewRegistry(store, feed, now, rand.Reader, hooks),
 		Access:    access,
 		Contracts: core.NewContracts(store),
-		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed, nil),
+		Events:    core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed, forward),
 		Rules:     core.NewRules(store, feed, now, rand.Reader, hooks),
 		Drafts:    core.NewDrafts(store, feed, now),
 		Traffic:   core.NewTraffic(store, now),
@@ -474,6 +498,7 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		MCP:       mcpApps,
 		Sessions:  sessions,
 		Sockets:   sockets,
+		Upstream:  upstream,
 		Feed:      feed,
 		Monitor:   monitor,
 		Name:      cfg.name,

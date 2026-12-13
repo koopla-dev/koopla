@@ -109,12 +109,15 @@ linters:
           files:
             - $all
             - "!**/hub/internal/transport/websocket/**"
+            # A local hub opens its linked apps' sessions on the team hub as
+            # an app does (ADR-0035 §5).
+            - "!**/hub/internal/transport/upstream/**"
             - "!**/hub/internal/conformance/**"
             - "!**/hub/cmd/koopla-hub/*_test.go"
           list-mode: lax
           deny:
             - pkg: github.com/coder/websocket
-              desc: only hub/internal/transport/websocket speaks WebSocket (ADR-0031 §6)
+              desc: only hub/internal/transport/websocket and transport/upstream speak WebSocket (ADR-0031 §6, ADR-0035 §5)
         # Only the SQLite store adapter uses the SQLite driver (ADR-0005 §1).
         sqlite-driver:
           files:
@@ -163,6 +166,8 @@ linters:
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/websocket
               desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/upstream
+              desc: adapters never import each other
         transport-httpapi:
           files:
             - "**/hub/internal/transport/httpapi/**"
@@ -178,6 +183,8 @@ linters:
               desc: the API serves; only the transports that reach out use egress (ADR-0019 §8)
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/websocket
               desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/upstream
+              desc: adapters never import each other
         transport-webhook:
           files:
             - "**/hub/internal/transport/webhook/**"
@@ -190,6 +197,8 @@ linters:
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/mcp
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/websocket
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/upstream
               desc: adapters never import each other
         transport-mcp:
           files:
@@ -205,6 +214,8 @@ linters:
             - pkg: github.com/koopla-dev/koopla/spec/mcptools
               desc: reach mcptools through domain's MCP aliases, which core uses too (ADR-0025 §1)
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/websocket
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/upstream
               desc: adapters never import each other
         transport-egress:
           files:
@@ -223,6 +234,25 @@ linters:
               desc: egress implements no port; it imports only domain (ADR-0019 §8)
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/websocket
               desc: egress imports no other transport (ADR-0019 §8)
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/upstream
+              desc: egress imports no other transport (ADR-0019 §8)
+        # The team hub's client reaches out through egress and reads calls
+        # through callmsg, and imports no other transport (ADR-0035 §5).
+        transport-upstream:
+          files:
+            - "**/hub/internal/transport/upstream/**"
+          list-mode: lax
+          deny:
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/jsonrpc
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/httpapi
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/webhook
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/mcp
+              desc: adapters never import each other
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/websocket
+              desc: adapters never import each other
         # The WebSocket adapter speaks the protocol through callmsg, which it
         # shares with jsonrpc, and imports no other transport (ADR-0031 §6).
         transport-websocket:
@@ -240,6 +270,8 @@ linters:
               desc: adapters never import each other
             - pkg: github.com/koopla-dev/koopla/hub/internal/transport/egress
               desc: the app dials the hub; the hub reaches out to nothing here
+            - pkg: github.com/koopla-dev/koopla/hub/internal/transport/upstream
+              desc: adapters never import each other
         # callmsg is the call messages both call transports share: it imports
         # only domain and spec/validate (ADR-0031 §6).
         transport-callmsg:

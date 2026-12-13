@@ -190,6 +190,10 @@ func TestRunServes(t *testing.T) {
 	if _, _, body := h.fetch(t, "/api/v1/hub", h.token); !strings.Contains(body, `"name":"hub.test"`) || !strings.Contains(body, `"status":"ok"`) {
 		t.Errorf("GET /api/v1/hub: %s, want the --name and a healthy store", body)
 	}
+	// Only a hub with --home links to a team hub (ADR-0035 §8).
+	if code := h.request(t, http.MethodGet, "/api/v1/upstream", h.token, ""); code != http.StatusNotFound {
+		t.Errorf("GET /api/v1/upstream without --home: %d, want 404", code)
+	}
 
 	// Shutdown must not wait for an open stream.
 	stream := h.open(t, "/api/v1/stream", h.token)

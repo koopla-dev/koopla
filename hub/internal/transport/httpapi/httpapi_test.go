@@ -312,6 +312,13 @@ func newEnv(t *testing.T) *env {
 // reads.
 func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	t.Helper()
+	return buildEnv(t, wrap, nil)
+}
+
+// buildEnv is newEnvWith, with link, if set, making the hub's Upstream
+// from its store, calls and clock, as cmd does with --home.
+func buildEnv(t *testing.T, wrap func(core.Store) core.Store, link func(core.Store, *core.Calls, *core.Feed, func() time.Time) *core.Upstream) *env {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "hub.db")
 	store, err := sqlite.Open(t.Context(), path)
 	if err != nil {
@@ -341,7 +348,13 @@ func newEnvWith(t *testing.T, wrap func(core.Store) core.Store) *env {
 	activity := core.NewActivity(store, feed, log)
 	servers := newFakeServers("mailer-local")
 	sockets := &fakeSockets{}
+	var upstream *core.Upstream
+	if link != nil {
+		calls := core.NewCalls(store, feed, map[domain.TransportKind]core.Caller{}, c.Now, &counterRandom{}, log, testSealingKey)
+		upstream = link(store, calls, feed, c.Now)
+	}
 	handler := httpapi.New(httpapi.Config{
+		Upstream:  upstream,
 		Registry:  core.NewRegistry(store, feed, c.Now, streamRandom(1), core.Hooks{}),
 		Access:    access,
 		Contracts: core.NewContracts(store),

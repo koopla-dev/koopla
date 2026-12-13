@@ -48,6 +48,10 @@ func TestHomeFirstStart(t *testing.T) {
 	if code := h.request(t, http.MethodGet, "/api/v1/apps", h.token, ""); code != http.StatusOK {
 		t.Errorf("GET /api/v1/apps with the file's token: %d, want 200", code)
 	}
+	// With --home, the hub may link to a team hub (ADR-0035 §8).
+	if status, _, body := h.fetch(t, "/api/v1/upstream", h.token); status != http.StatusOK || !strings.Contains(body, `"state":"unlinked"`) {
+		t.Errorf("GET /api/v1/upstream with --home: %d %s, want 200 unlinked", status, body)
+	}
 
 	body := []byte(readFile(t, filepath.Join(dir, "hub.json")))
 	if err := validate.HubAPI("LocalHub", body); err != nil {

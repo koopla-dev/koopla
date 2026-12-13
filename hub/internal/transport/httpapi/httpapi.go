@@ -66,6 +66,9 @@ type Config struct {
 	Replays   *core.Replays
 	// MCP pairs MCP servers and syncs MCP apps (ADR-0025 §8).
 	MCP *core.MCP
+	// Upstream is the hub's link to a team hub, only with --home (ADR-0035
+	// §8). With none, /api/v1/upstream answers not_found.
+	Upstream *core.Upstream
 	// Sessions admits websocket apps' sessions, and Sockets runs them
 	// (ADR-0031 §6). With no Sockets, the socket route answers not_found.
 	Sessions *core.Sessions
@@ -102,6 +105,7 @@ type api struct {
 	mcp           *core.MCP
 	sessions      *core.Sessions
 	sockets       Sockets
+	upstream      *core.Upstream
 	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
@@ -133,6 +137,7 @@ func New(cfg Config) http.Handler {
 		mcp:       cfg.MCP,
 		sessions:  cfg.Sessions,
 		sockets:   cfg.Sockets,
+		upstream:  cfg.Upstream,
 		now:       cfg.Now,
 		feed:      cfg.Feed,
 		monitor:   cfg.Monitor,
@@ -196,6 +201,9 @@ func New(cfg Config) http.Handler {
 	mux.Handle("PUT /api/v1/audit/webhook", a.authenticated(a.setAuditWebhook))
 	mux.Handle("POST /api/v1/pairing-codes", a.authenticated(a.createPairingCode))
 	mux.Handle("GET /api/v1/pairing-codes/{id}", a.authenticated(a.pairingCode))
+	mux.Handle("GET /api/v1/upstream", a.authenticated(a.upstreamState))
+	mux.Handle("PUT /api/v1/upstream", a.authenticated(a.setUpstream))
+	mux.Handle("DELETE /api/v1/upstream", a.authenticated(a.unlink))
 	mux.Handle("GET /api/v1/links", a.authenticated(a.links))
 	mux.Handle("DELETE /api/v1/links/{name}", a.authenticated(a.revokeLink))
 	mux.Handle("GET /api/v1/tokens", a.authenticated(a.tokens))

@@ -1,0 +1,10 @@
+409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/upstream-exists",
+  "title": "This hub is linked to another team hub",
+  "status": 409,
+  "detail": "This hub is linked to https://hub.team.dev, and links to one team hub at a time. Unlink first.",
+  "code": "upstream_exists"
+}

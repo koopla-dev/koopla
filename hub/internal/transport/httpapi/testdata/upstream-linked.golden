@@ -1,0 +1,24 @@
+200 OK
+Content-Type: application/json
+
+{
+  "state": "linked",
+  "since": "2026-12-06T15:21:15.091Z",
+  "hub": "https://hub.team.dev",
+  "link": "ada",
+  "apps": [
+    {
+      "app": "notes",
+      "as": "ada-notes",
+      "online": false,
+      "session": false
+    }
+  ],
+  "outbox": {
+    "waiting": 0,
+    "failed": 0
+  },
+  "reason": null,
+  "error": null,
+  "retryAt": null
+}

@@ -1,0 +1,14 @@
+200 OK
+Content-Type: application/json
+
+{
+  "hub": "https://hub.team.dev",
+  "link": "ada",
+  "apps": [
+    "ada-notes"
+  ],
+  "sent": 0,
+  "dropped": 0,
+  "forced": false,
+  "revoked": true
+}

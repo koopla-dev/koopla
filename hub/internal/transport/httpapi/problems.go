@@ -75,6 +75,9 @@ func problemFor(err error) (p problem, known bool) {
 	if p, ok := linkProblem(err); ok {
 		return p, true
 	}
+	if p, ok := upstreamProblem(err); ok {
+		return p, true
+	}
 	if p, ok := accessProblem(err); ok {
 		return p, true
 	}
@@ -126,7 +129,7 @@ func problemFor(err error) (p problem, known bool) {
 	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
 		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
 		errors.Is(err, domain.ErrReplayNotJSON), errors.Is(err, domain.ErrPairingRequestNotJSON),
-		errors.Is(err, domain.ErrServerCredentialRequestNotJSON):
+		errors.Is(err, domain.ErrServerCredentialRequestNotJSON), errors.Is(err, domain.ErrUpstreamRequestNotJSON):
 		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",

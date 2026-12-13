@@ -110,6 +110,42 @@ func (e *InvalidUpstreamRequestError) Error() string {
 	return "upstream request " + (&validate.InvalidError{Problems: e.Problems}).Error()
 }
 
+// ErrUpstreamRequestNotJSON is returned for a PUT /api/v1/upstream body
+// that is not JSON. Errors that match it also match validate.ErrNotJSON.
+var ErrUpstreamRequestNotJSON = errors.New("the upstream request is not JSON")
+
+// ParseUpstreamRequest checks the body of PUT /api/v1/upstream against
+// UpstreamRequest, and returns it with its apps sorted. It fails with an
+// *InvalidUpstreamRequestError, or an error matching
+// ErrUpstreamRequestNotJSON.
+func ParseUpstreamRequest(doc []byte) (UpstreamRequest, error) {
+	if err := validate.HubAPI("UpstreamRequest", doc); err != nil {
+		var invalid *validate.InvalidError
+		switch {
+		case errors.As(err, &invalid):
+			return UpstreamRequest{}, &InvalidUpstreamRequestError{Problems: invalid.Problems}
+		case errors.Is(err, validate.ErrNotJSON):
+			return UpstreamRequest{}, fmt.Errorf("%w: %w", ErrUpstreamRequestNotJSON, err)
+		default:
+			return UpstreamRequest{}, fmt.Errorf("check the upstream request: %w", err)
+		}
+	}
+	var d struct {
+		Hub  string   `json:"hub"`
+		Code string   `json:"code"`
+		Apps []string `json:"apps"`
+	}
+	if err := json.Unmarshal(doc, &d); err != nil {
+		return UpstreamRequest{}, fmt.Errorf("decode the upstream request: %w", err)
+	}
+	req := UpstreamRequest{Hub: d.Hub, Code: d.Code, Apps: make([]AppID, len(d.Apps))}
+	for i, app := range d.Apps {
+		req.Apps[i] = AppID(app)
+	}
+	slices.Sort(req.Apps)
+	return req, nil
+}
+
 // InvalidUpstreamHub is the *InvalidUpstreamRequestError of a team hub's
 // address that isn't one, with message at /hub.
 func InvalidUpstreamHub(message string) *InvalidUpstreamRequestError {
@@ -282,6 +318,17 @@ type Unlinked struct {
 // hub's call with when it didn't deliver it to its app: the action didn't
 // run (ADR-0035 §5). It is the local hub's, as an app's, not a spec code.
 const RelayNotDelivered = -32001
+
+// RefusedNotShared is the reason a local hub gives the team hub for a call
+// to an app it no longer shares. It is only ever in a relay's answer, never
+// in a call record: the local hub doesn't make the call.
+const RefusedNotShared RefusalReason = "not_shared"
+
+// Message is the event as its app published it, the body a local hub
+// forwards to the team hub: {"event", "payload"}, the payload as recorded.
+func (r EventRecord) Message() ([]byte, error) {
+	return json.Marshal(map[string]any{"event": r.Event, "payload": json.RawMessage(r.Payload)})
+}
 
 // RelayAnswer is the frame a local hub sends back on the team hub's session
 // for a call it relayed to its app, from the record of the local call
