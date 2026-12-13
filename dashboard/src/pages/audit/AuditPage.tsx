@@ -91,7 +91,7 @@ export function AuditPage() {
   const hubEmpty = !isFiltered && loaded && entries.length === 0 && !more;
   const now = useClock(60_000);
   const [message, announce] = useAnnouncer();
-  // The webhook's URL is owner-only, even to read (ADR-0037 §4): the card
+  // The webhook's URL is owner-only, even to read (ADR-0038 §4): the card
   // isn't rendered for anyone else, and asks for nothing.
   const mayStream = useCan()("owner");
   useEditingClosed(announce, "owner");

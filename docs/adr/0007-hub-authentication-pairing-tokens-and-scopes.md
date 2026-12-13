@@ -45,9 +45,11 @@ A request acts for one **principal**. There are three kinds:
 | app       | an app token                                                                                      | exchanging a pairing code (§4)                                                                                                                 | what its scopes allow, and only for its own app (§5) |
 | CI        | a CI token                                                                                        | the operator creates one for an app ([ADR-0021 §3](0021-koopla-test-the-check-endpoint-ci-tokens-and-output.md#3-who-may-check-and-ci-tokens)) | check its own app's contracts, and nothing else      |
 
-> [ADR-0037 §2](0037-members-roles-settings-notifications-and-audit.md#2-people-the-operator-and-members): a fourth principal, `member`, signs in with a `kpl_mem_` member token and may do what its role (owner, editor or viewer) allows. The operator acts as an owner.
+> [ADR-0038 §2](0038-members-roles-settings-notifications-and-audit.md#2-people-the-operator-and-members): a fourth principal, `member`, signs in with a `kpl_mem_` member token and may do what its role (owner, editor or viewer) allows. The operator acts as an owner.
 
 Every credential is a bearer secret. Only one request needs no credential: the pairing exchange, where the code in the body is the credential.
+
+> [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token): a fourth principal, `link`, is a local daemon linked to this hub. It acts only for the apps named `<link>-<app>`, with `actions:serve`, `contracts:publish` and `events:publish`, and its token comes from exchanging a link code at `POST /api/v1/links`.
 
 ### 2. Formats and storage
 
@@ -74,6 +76,8 @@ Every credential is a bearer secret. Only one request needs no credential: the p
 - **An MCP server's bearer token** ([ADR-0030 §3](0030-mcp-server-credentials-bearer-tokens-sealed-storage-and-revocation.md#3-sealing-the-hubs-sealing-key)) is a third party's secret the hub must present, so it is sealed rather than hashed. It appears only in the pairing's `mcp.bearer`, the body of `PUT /api/v1/tokens/{id}/server-credential`, and the `Authorization` header the hub sends that server.
 - **An MCP server's OAuth grant** ([ADR-0034 §8](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#8-the-sealed-grant-and-the-schema)) is sealed the same way. The authorization code and the state appear only in the query of the hub's OAuth callback, which the hub never logs.
 
+> [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token): a link token is `kpl_hub_` and 64 lowercase hex characters, hashed like the others. A daemon seals the one it holds under its sealing key. A link code is a pairing code that names a link instead of granting scopes.
+
 ### 3. The operator
 
 **Bootstrap.** When `koopla-hub` starts and the store has no active operator token, `core` creates one. `cmd` then prints it once to stderr with `fmt`, not through `slog`, before it listens:
@@ -96,7 +100,7 @@ Lost it? Run: koopla-hub --db koopla-hub.db --reset-operator-token
 
 There is exactly one active operator token. Members (BORG-427) bring per-person sign-in and their own ADR.
 
-> [ADR-0037 §2](0037-members-roles-settings-notifications-and-audit.md#2-people-the-operator-and-members): members sign in with their own `kpl_mem_` tokens, and `POST /api/v1/session` accepts one. A session records the token that created it (`parent`), so revoking that token or removing the member ends it.
+> [ADR-0038 §2](0038-members-roles-settings-notifications-and-audit.md#2-people-the-operator-and-members): members sign in with their own `kpl_mem_` tokens, and `POST /api/v1/session` accepts one. A session records the token that created it (`parent`), so revoking that token or removing the member ends it.
 
 **Dashboard sessions.** The dashboard should not keep the operator token in JavaScript. It renders strings that apps supply, such as manifest descriptions and event payloads, so a single XSS bug would leak the hub's master credential. Instead:
 
@@ -236,7 +240,7 @@ A scope names one thing an app may do. The token's app is the resource: a token 
 - **Storage.** Scopes are sorted and deduplicated. They are a JSON array in the API and space-separated text in the database.
 - **Changing a token's scopes.** A token keeps its scopes for life. To change them, create a code with the new scopes, pair again and revoke the old token.
 - **Heartbeats** need a token for that app and no particular scope, because every app has presence.
-- **The operator** passes every check. [ADR-0037 §4](0037-members-roles-settings-notifications-and-audit.md#4-roles-and-the-one-check): `RequireOperator` becomes `RequireRole(viewer | editor | owner)`, and the operator passes every role.
+- **The operator** passes every check. [ADR-0038 §4](0038-members-roles-settings-notifications-and-audit.md#4-roles-and-the-one-check): `RequireOperator` becomes `RequireRole(viewer | editor | owner)`, and the operator passes every role.
 
 > [ADR-0031](0031-websocket-transport-sessions-offline-hold-and-sdk.md) §3: `actions:serve` also lets an app's own token open its WebSocket session, `GET /api/v1/apps/{app}/socket`. The operator token never opens one, which keeps the dashboard's cookie from opening a session from another site.
 
@@ -255,7 +259,8 @@ flowchart LR
   - The transport never looks at scopes.
   - Its public routes are listed in one place: in P1 that is only `POST /api/v1/pairings`. Adding a public route means updating this ADR.
   - [ADR-0034 §5](0034-mcp-oauth-discovery-registration-callback-and-refresh.md#5-consents) adds the second: `GET /api/v1/oauth/callback`, where a single-use `state` is the credential.
-  - [ADR-0037 §3](0037-members-roles-settings-notifications-and-audit.md#3-invites-accepting-and-sign-in-resets) adds `POST /api/v1/invites/accept`, where the `kpl_inv_` invite secret is the credential.
+  - [ADR-0038 §3](0038-members-roles-settings-notifications-and-audit.md#3-invites-accepting-and-sign-in-resets) adds `POST /api/v1/invites/accept`, where the `kpl_inv_` invite secret is the credential.
+  - [ADR-0035 §4](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#4-the-link-credential-a-new-principal-with-its-own-token) adds the third, `POST /api/v1/links`, where a link code is the credential, as a pairing code is here.
 - **`core` authorises.** Every use case takes `who domain.Principal` as the argument after `ctx` and checks it before doing anything else, using pure `domain` functions: `who.Allows(scope)` and `who.ActsFor(app)`. The registry's methods become `Publish(ctx, who, doc)`, `Heartbeat(ctx, who, app)`, `Apps(ctx, who)` and so on.
   - `Publish` checks `contracts:publish` before it parses.
   - After parsing, it checks the app and the scopes for declared actions and events. That way an app without the scope can't use the hub as a free validator.
@@ -264,6 +269,8 @@ flowchart LR
   - The JSON-RPC transport (BORG-395) and the WebSocket transport (P4) reuse the checks instead of copying a route table.
   - A use case can't be called without a principal, so a missing check is a compile error rather than a review finding.
 - **The `Principal` type.** `domain.Principal` holds `Kind` (`PrincipalOperator` or `PrincipalApp`), `App`, `Scopes` and `Token` (the credential's id, for `lastUsedAt` and P2's audit log). The zero value allows nothing.
+
+> [ADR-0035 §10](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#10-the-spec-and-the-api): `POST /api/v1/links`, which exchanges a link code, is the second public route.
 
 ### 7. Revocation
 

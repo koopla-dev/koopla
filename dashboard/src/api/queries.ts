@@ -101,7 +101,7 @@ export const queryKeys = {
     ["rules", "preview", definition, against, onVersion, callVersion] as const,
   ruleDrafts: ["rule-drafts"] satisfies [Topic],
   tokens: ["tokens"] satisfies [Topic],
-  /** Members and their pending invites (ADR-0037 §8). */
+  /** Members and their pending invites (ADR-0038 §8). */
   members: ["members"] satisfies [Topic],
   settings: ["settings"] satisfies [Topic],
   notifications: ["notifications"] satisfies [Topic],
@@ -157,7 +157,7 @@ export const membersQuery = queryOptions({
     getJSON<MemberList>("/api/v1/members", signal),
 });
 
-/** The hub's name, retention, public URL and mail setup (ADR-0037 §5). */
+/** The hub's name, retention, public URL and mail setup (ADR-0038 §5). */
 export const settingsQuery = queryOptions({
   queryKey: queryKeys.settings,
   queryFn: ({ signal }): Promise<Settings> =>
@@ -224,7 +224,7 @@ export function resetMemberSignIn(id: string): Promise<InviteCreated> {
 
 /**
  * Accepts an invite: the invite's secret is the bearer token, and the
- * answer holds the member token, shown once (ADR-0037 §3). It uses no
+ * answer holds the member token, shown once (ADR-0038 §3). It uses no
  * cookie and no cache: the secret is never kept.
  */
 export function acceptInvite(
@@ -589,7 +589,7 @@ export const eventStatsQuery = (range: EventRange) =>
 
 /**
  * What the actor filter takes: one actor, or "operator,member", the People
- * chip (ADR-0037 §7: `actor` is a comma-separated list).
+ * chip (ADR-0038 §7: `actor` is a comma-separated list).
  */
 export type AuditActorFilter = AuditActor | "operator,member";
 

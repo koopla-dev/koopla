@@ -128,7 +128,7 @@ func TestDetailThatIsNotAnObject(t *testing.T) {
 }
 
 // TestMemberEntryNamesTheMember: an entry made by a member carries who they
-// are in data.member, which the hash doesn't cover (ADR-0037 §7).
+// are in data.member, which the hash doesn't cover (ADR-0038 §7).
 func TestMemberEntryNamesTheMember(t *testing.T) {
 	t.Parallel()
 	r := newReceiver(t, http.StatusOK)

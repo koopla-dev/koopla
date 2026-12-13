@@ -1,6 +1,9 @@
-// koopla daemon status: whether the local hub runs, and whether it starts
-// at login (ADR-0032 §6). It changes nothing, and exits 0 either way.
+// koopla daemon status: whether the local hub runs, whether it starts at
+// login (ADR-0032 §6), and while it runs, its link to a team hub (ADR-0035
+// §9, spec cli-link §3). It changes nothing, and exits 0 either way.
 import { stat } from "node:fs/promises";
+import type { Upstream } from "@koopla/spec/types";
+import type { JsonObject } from "../../kit/index.js";
 import {
   defineCommand,
   done,
@@ -20,6 +23,7 @@ import {
 } from "./copy.js";
 import { DAEMON_URL, look, machineOf } from "./machine.js";
 import { daemonResult, type DaemonResult } from "./result.js";
+import { linkJson, linkOf, localHubOf, showLink } from "./upstream.js";
 
 export const status = defineCommand({
   path: ["daemon", "status"],
@@ -29,9 +33,11 @@ export const status = defineCommand({
   run: (ctx) => showStatus(ctx),
 });
 
+const COMMAND = { name: "daemon status", argv: ["daemon", "status"] };
+
 async function showStatus(
   ctx: Context<Record<string, never>>,
-): Promise<Outcome<DaemonResult>> {
+): Promise<Outcome<DaemonResult & { readonly link: JsonObject | null }>> {
   const { ui } = ctx;
   const machine = await machineOf(ctx);
   const now = await look(ctx, machine);
@@ -54,10 +60,24 @@ async function showStatus(
       token: machine.home.operatorToken,
     }),
   );
+  const link = running === undefined ? undefined : await linkNow(ctx);
+  if (link !== undefined) {
+    ui.blank();
+    showLink(ui, link, ctx.now());
+  }
   ui.next(running === undefined ? [START_STEP] : runningSteps(DAEMON_URL));
-  return done(
-    daemonResult(machine, { change: null, running, installed, binary }),
-  );
+  return done({
+    ...daemonResult(machine, { change: null, running, installed, binary }),
+    link: link === undefined ? null : linkJson(link),
+  });
+}
+
+/** The link, when the local hub has its routes and answers for it. */
+async function linkNow(
+  ctx: Context<Record<string, never>>,
+): Promise<Upstream | undefined> {
+  const local = await localHubOf(ctx, COMMAND).catch(() => undefined);
+  return local === undefined ? undefined : linkOf(local);
 }
 
 async function exists(file: string): Promise<boolean> {

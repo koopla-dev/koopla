@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "hub": "https://hub.team.dev",
+  "link": "cy",
+  "revoked": false,
+  "apps": [],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

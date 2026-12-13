@@ -66,6 +66,7 @@ func (a *api) auditStats(w http.ResponseWriter, r *http.Request, who domain.Prin
 		ByActor: auditCounts{
 			Operator: s.ByActor[domain.AuditByOperator], Member: s.ByActor[domain.AuditByMember],
 			App: s.ByActor[domain.AuditByApp], Hub: s.ByActor[domain.AuditByHub],
+			Link: s.ByActor[domain.AuditByLink],
 		},
 	})
 }
@@ -93,7 +94,7 @@ func (a *api) verifyAudit(w http.ResponseWriter, r *http.Request, who domain.Pri
 
 // auditCSVHeader is the export's header row: one column per hashed field,
 // kind (ADR-0019 §7), and last the email of the member behind a member entry
-// (ADR-0037 §7), so an export names people and every row's hash can still be
+// (ADR-0038 §7), so an export names people and every row's hash can still be
 // recomputed from its own cells.
 var auditCSVHeader = []string{"seq", "id", "at", "actor", "token", "app", "apps", "action", "kind", "detail", "prev", "hash", "member"}
 
@@ -275,6 +276,7 @@ type auditCounts struct {
 	Member   int `json:"member"`
 	App      int `json:"app"`
 	Hub      int `json:"hub"`
+	Link     int `json:"link"`
 }
 
 type auditVerificationBody struct {

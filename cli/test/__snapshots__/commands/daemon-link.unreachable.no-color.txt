@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error The local hub can't reach https://hub.team.dev
+      why: hub.team.dev isn't answering: connection refused. The code isn't spent.
+      try: check the address, then run: koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X --app notes --app budget-sync
+      code: E-LINK-UNREACHABLE  docs: https://koopla.dev/docs/errors/link-unreachable
+
+[exit 1]

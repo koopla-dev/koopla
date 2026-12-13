@@ -4,9 +4,9 @@ The Audit artboard (`source/Audit.dc.html`, `artboards/dashboard/audit-log.png`)
 
 Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`. Sizes that aren't tokens go in `dashboard/src/styles/theme.css`, each naming this spec or its artboard. Everything else follows the BORG-403 shell spec, the BORG-404 Overview and Apps spec and [`dashboard-events.md`](dashboard-events.md): the Retry style, the 300 ms loading delay, the focus ring, the polite announcer, app ids instead of display names, and tabular numerals.
 
-**Contract:** ADR-0019, and ADR-0037 §7 for members. An entry has `seq`, `id`, `at`, `actor` (`operator`, `member`, `app` or `hub`), `token`, `app`, `apps`, `action` (`<kind>.<verb>`), `kind`, `detail`, `prev` and `hash` (§2, §6).
+**Contract:** ADR-0019, and ADR-0038 §7 for members. An entry has `seq`, `id`, `at`, `actor` (`operator`, `member`, `app`, `hub`, or `link` from ADR-0035 §12), `token`, `app`, `apps`, `action` (`<kind>.<verb>`), `kind`, `detail`, `prev` and `hash` (§2, §6).
 
-**Sample data on the board:** the invite, the retention change, the lost contact and the upgrade are actions later issues write (BORG-427). BORG-411 writes the eight actions in §3.1 to §3.8, BORG-408 adds the paused rules and pins (§3.11 to §3.13), and BORG-410 adds `replay.started` (§3.14). The others show through the fallback sentence (§3.9) until their issue adds wording here.
+**Sample data on the board:** the invite, the retention change, the lost contact and the upgrade are actions later issues write (BORG-427). BORG-411 writes the eight actions in §3.1 to §3.8, BORG-408 adds the paused rules and pins (§3.11 to §3.13), BORG-410 adds `replay.started` (§3.14), and BORG-524 adds the `link` actor and its two actions (§3.15, §3.16). The others show through the fallback sentence (§3.9) until their issue adds wording here.
 
 ---
 
@@ -44,16 +44,16 @@ Top to bottom, as on the board:
 
 As on the board, one row per entry: padding `12 0` inside the card's `0 16`, a 1px `border.divider` top edge, gap `14`, `align-items: flex-start`.
 
-| Part                | Style                                                                                                                                                                                                                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Time**            | "11:21", local 24-hour time, mono 12px `text.subtle`, 40px wide, `padding-top: 6px`. A `<time>` with the full `at` in `datetime`, and "Dec 7, 2026, 11:21:40" in `title`                                                                                                                      |
-| **Avatar**          | 28px, `aria-hidden`. Operator: a circle, `border.control` fill, "OP" in `text.primary`. App: radius `7`, `accent.default` at `opacity.22`, the app id's first letter in upper case in `accent.fg`. Hub: radius `7`, `bg.control`, "K" in `text.muted`. 11px, weight 600                       |
-| **Sentence**        | 13.5px, line height 1.5, `text.secondary`. The actor first, in `text.primary` weight 500, then the sentence from §3. `overflow-wrap: anywhere`, so a 63-character id breaks instead of pushing the row wider                                                                                  |
-| **Tag** (the kind)  | mono 11px, padding `2 7`, radius `5`, 1px `border.tag`, `text.muted`. A **danger** entry (§3) uses `status.danger` text and a `status.danger` at `opacity.55` border, as the board's paused rules and breaking contract do. The tag is a button that filters by kind (§4)                     |
-| **Details**         | a text button after the tag, gap `10`: 12px `text.muted`, "Details" or "Hide details", `aria-expanded` and `aria-controls`. Every entry has one, because every entry has at least its number, id and hash (§3)                                                                                |
-| **The Details box** | `margin-top: 10`, padding `10 12`, radius `9`, `bg.canvas`, 1px `border.row`, mono 12px, line height 1.75. One line per fact: the key in `text.subtle` with `min-width: 110px`, the value in `text.secondary` unless §3 says otherwise, `white-space: pre-wrap` and `overflow-wrap: anywhere` |
+| Part                | Style                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Time**            | "11:21", local 24-hour time, mono 12px `text.subtle`, 40px wide, `padding-top: 6px`. A `<time>` with the full `at` in `datetime`, and "Dec 7, 2026, 11:21:40" in `title`                                                                                                                                                                                                                     |
+| **Avatar**          | 28px, `aria-hidden`. Operator: a circle, `border.control` fill, "OP" in `text.primary`. App: radius `7`, `accent.default` at `opacity.22`, the app id's first letter in upper case in `accent.fg`. Hub: radius `7`, `bg.control`, "K" in `text.muted`. Link: radius `7`, transparent, 1px `border.control`, the link name's first letter in upper case in `text.secondary`. 11px, weight 600 |
+| **Sentence**        | 13.5px, line height 1.5, `text.secondary`. The actor first, in `text.primary` weight 500, then the sentence from §3. `overflow-wrap: anywhere`, so a 63-character id breaks instead of pushing the row wider                                                                                                                                                                                 |
+| **Tag** (the kind)  | mono 11px, padding `2 7`, radius `5`, 1px `border.tag`, `text.muted`. A **danger** entry (§3) uses `status.danger` text and a `status.danger` at `opacity.55` border, as the board's paused rules and breaking contract do. The tag is a button that filters by kind (§4)                                                                                                                    |
+| **Details**         | a text button after the tag, gap `10`: 12px `text.muted`, "Details" or "Hide details", `aria-expanded` and `aria-controls`. Every entry has one, because every entry has at least its number, id and hash (§3)                                                                                                                                                                               |
+| **The Details box** | `margin-top: 10`, padding `10 12`, radius `9`, `bg.canvas`, 1px `border.row`, mono 12px, line height 1.75. One line per fact: the key in `text.subtle` with `min-width: 110px`, the value in `text.secondary` unless §3 says otherwise, `white-space: pre-wrap` and `overflow-wrap: anywhere`                                                                                                |
 
-- **Who** (ADR-0019 §11): the member's name for a member (§3.15), "Operator" for the operator, "Hub" for the hub, and the **app id** for an app. ADR §11 says "its manifest's name", but spec 0.1's manifest has no display name, so the page shows ids as Events and Settings do. An app that has since gone still shows its id.
+- **Who** (ADR-0019 §11): the member's name for a member (§3.18), "Operator" for the operator, "Hub" for the hub, the **app id** for an app, and "Link ada" for a link (ADR-0035 §12): the word "Link", a space, then the link's name in `<bdi>`, all in the actor's style. "Link" stays in front because a link's name looks like an app id. ADR §11 says "its manifest's name", but spec 0.1's manifest has no display name, so the page shows ids as Events and Settings do. An app that has since gone still shows its id.
 - **Opening** Details doesn't move focus. Open entries stay open across refetches and live updates, keyed by `id`. When the entry's own tag or app button sets a filter, its Details stay open and the old list stays on screen, marked `aria-busy`, until the new page arrives, so focus stays on the button. Other filter changes close them.
 - **Exact id search:** when `q` is exactly an entry's `id` and the page has that one entry, its Details start open. That is where `koopla audit verify`'s link lands (§9).
 - No hover background. The board has none, and a row isn't a control.
@@ -132,8 +132,8 @@ As on the board: padding `14 16`, a 1px `border.divider` top edge, 12.5px `text.
 
 ### 3.5 `token.code_created`
 
-- **Sentence:** "**Operator** created a one-time pairing code". The board's "for Scanner" is dropped: a code isn't tied to an app until it's used (ADR-0007 §4).
-- **Details:** `code` the code's id; `scopes` as in §3.4; `expiry` "10 minutes, single use", the minutes from `at` to `expiresAt`.
+- **Sentence:** "**Operator** created a one-time pairing code". When `detail.link` is set (ADR-0035 §4): "**Operator** created a one-time link code for ada". The board's "for Scanner" is dropped: a code isn't tied to an app until it's used (ADR-0007 §4).
+- **Details:** `code` the code's id; `scopes` as in §3.4; `expiry` "10 minutes, single use", the minutes from `at` to `expiresAt`. A link code has `link` "ada" in place of `scopes`, first.
 - The code itself is a secret and is never in an entry.
 
 ### 3.6 `token.revoked`
@@ -274,9 +274,35 @@ Then the lines every entry ends with (§3).
 - The board's "contract still breaking" is sample data. The why comes from the shared words, so the Audit and Events pages say the same thing.
 - `result` describes the calls **now**, not as they were when the replay ended: a call replayed again since counts as `untracked`. The line says "since" for that reason.
 
-### 3.15 People: the `member` actor (BORG-427)
+### 3.15 `link.created` (BORG-524)
 
-[ADR-0037 §7](../../docs/adr/0037-members-roles-settings-notifications-and-audit.md#7-the-audit-log) adds `actor` `member` and `AuditEntry.member` (`{ id, name, email }` or `null`). Every action above can now have a member as its actor; only the name in front of the sentence changes.
+Written when a developer's local hub exchanges a link code ([ADR-0035 §12](../../docs/adr/0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#12-audit)). The actor is the link.
+
+| Case                   | Sentence                                                           |
+| ---------------------- | ------------------------------------------------------------------ |
+| `replaced` is empty    | "**Link ada** linked a local hub"                                  |
+| `replaced` has a token | "**Link ada** linked a local hub, replacing the one linked before" |
+
+- `tone` is `default`. A replacement is routine (a new laptop), and the sentence says it happened.
+- **Details:** `token` the new token's id; `prefix` "kpl_hub_3f9a…", ending in "…" as in §3.6; `code` the link code's id; `replaced` one token id per line. Then the lines every entry ends with. `apps` is empty, so its line is left out.
+
+### 3.16 `link.revoked` (BORG-524)
+
+| Actor           | Sentence                              |
+| --------------- | ------------------------------------- |
+| the operator    | "**Operator** revoked the link ada"   |
+| the link itself | "**Link ada** unlinked its local hub" |
+
+- `tone` is `default`: unlinking is routine, and the operator's revoke names what happened.
+- **Details:** `tokens` one token id per line. Then the lines every entry ends with: `apps` lists the link's apps ("ada-notes ada-budget-sync") as filter buttons, so "what did ada's apps do" is one click.
+
+### 3.17 Linked apps in other entries
+
+A link acting for one of its apps is that app (ADR-0035 §12), so `ada-notes`'s `contract.published` reads "**ada-notes** published its first contract, v0.3.0", with the app avatar. Its `credential` line shows the link's token id, which is how the two connect. No other change.
+
+### 3.18 People: the `member` actor (BORG-427)
+
+[ADR-0038 §7](../../docs/adr/0038-members-roles-settings-notifications-and-audit.md#7-the-audit-log) adds `actor` `member` and `AuditEntry.member` (`{ id, name, email }` or `null`). Every action above can now have a member as its actor; only the name in front of the sentence changes.
 
 - **Who:** the member's `name`, as the board shows "Alex N.". The operator stays "Operator". A member who has since been removed keeps their name: the hub never deletes members.
 - **`member` is `null`** (the lookup failed): "A member", and Details add `member` "unknown (token tok_…)".
@@ -284,7 +310,7 @@ Then the lines every entry ends with (§3).
 - **Details** for any entry by a member start with `by` "Mira K. · mira@acme.io", then the action's own lines. The `credential` line (§3) still shows the member token's id.
 - **Sentences above say "Operator"** in their examples; read them with the actor's name. Nothing else in §3.1 to §3.14 changes.
 
-### 3.16 `member.*` and the new settings (BORG-427)
+### 3.19 `member.*` and the new settings (BORG-427)
 
 The emails here are the `detail`'s, written as stored, in `<bdi>`. Roles are lower-case in sentences, with "a" or "an": "as a viewer", "as an editor", "as an owner".
 
@@ -298,7 +324,7 @@ The emails here are the `detail`'s, written as stored, in `<bdi>`. Roles are low
 | `member.role_changed`    | "**Alex N.** changed mira@acme.io from viewer to editor"                                                                                   | `role` "viewer → editor", the new value in `accent.fg` as §3.8's arrows |
 | `member.removed`         | "**Alex N.** removed mira@acme.io, an editor". `tone` is `default`: removing people is routine, and the sentence says it                   | `member`; `role`; one `revoked` line per token id                       |
 
-**`settings.changed`,** for the settings ADR-0037 adds. §3.8 keeps `audit.webhook`.
+**`settings.changed`,** for the settings ADR-0038 adds. §3.8 keeps `audit.webhook`.
 
 | `setting`                                   | Change        | Sentence                                                                                           |
 | ------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -320,9 +346,10 @@ The emails here are the `detail`'s, written as stored, in `<bdi>`. Roles are low
 
 As on the board: Everyone, People, Apps and Hub in a row with padding `12 16`, gap `6` and a 1px `border.row` bottom edge.
 
-- **One is always pressed.** Each is a button with `aria-pressed`, in a `role="group"` named "Who made the change". Everyone sets no `actor`, People `operator,member` (ADR-0037 §7), Apps `app`, Hub `hub` (ADR-0019 §11).
+- **One is always pressed.** Each is a button with `aria-pressed`, in a `role="group"` named "Who made the change". Everyone sets no `actor`, People `operator,member` (ADR-0038 §7), Apps `app`, Hub `hub` (ADR-0019 §11).
 - **Style:** radius `pill`, padding `5 11`, 12px. Pressed: `text.primary` fill, `bg.canvas` text, transparent border. Not pressed: transparent, 1px `border.tag`, `text.muted`.
-- "People" covers the operator and every member (§3.15).
+- "People" covers the operator and every member (§3.18).
+- **No chip for links** (ADR-0035 §12). Their entries show under Everyone only. The tag "link" filters them by kind.
 
 ### Search
 
@@ -353,7 +380,7 @@ The board shows only the actor chips. `kind` and `app` are set from what an entr
 
 `/audit?actor=app&kind=rule&app=shop&q=4f2a91c`, written with `replace`.
 
-- Values the page doesn't know are dropped when the URL is read: an `actor` outside the three, or a `kind` outside rule, contract, replay, app, token, member, settings and hub. So a hand-edited URL never reaches the hub as `400 query_invalid`.
+- Values the page doesn't know are dropped when the URL is read: an `actor` outside the three, or a `kind` outside rule, contract, replay, app, token, link, member, settings and hub. So a hand-edited URL never reaches the hub as `400 query_invalid`.
 - `app` is checked against the id pattern only. It doesn't need to be an app the hub has now.
 
 **After each filter or search change,** a visually hidden `role="status"` reads "12 changes", or "Showing the newest 50 changes" when `next` isn't `null`, or "No changes match". It speaks only for these changes, never for live updates.
@@ -366,6 +393,7 @@ As on the board: padding `18`, `bg.surface`, 1px `border.default`, radius `16`, 
 - **The total:** "41" at 30px, weight 600, `-0.03em`, then "changes" at 14px `text.subtle`. "1 change", "0 changes".
 - **The bar,** 8px tall, radius `4`, gap `2`, as on the board: People `text.primary`, Apps `accent.default`, Hub `text.hint`. Each segment's width is its share of the total. A part with 0 has no segment. With a total of 0 the bar is one `bg.control` track. The bar is `aria-hidden`: the legend has the numbers.
 - **The legend,** as on the board: three rows, gap `8`, 13px, an 8px swatch with radius `2`, the label in `text.secondary` and the count in mono `text.muted`. All three rows show, 0 included.
+- **Links** (BORG-524) get a fourth part, "Links", only in a week that has link entries: a segment in `border.control` after Hub, and a fourth legend row. With none, the card is the board's three. So the bar and legend always add up to the total, and it never counts links as apps, which the Apps chip wouldn't show.
 - **It is hub-wide.** Filters don't change it. The `audit` topic refreshes it.
 - **Loading:** after 300 ms the number is a 60×30 skeleton bar and the counts are 16px skeleton bars. **Error:** the card keeps its heading and reads "Couldn't load this week's numbers." with Retry.
 
@@ -644,7 +672,7 @@ The `hash` values are full in real output and shortened here, and the sample lea
 
 ## 12. Deviations from the artboard (the PR names these)
 
-1. **"Operator"** for the operator token, with "OP" in the avatar. Members show by name, as the board's "Alex N." and "Mira K." do (§3.15).
+1. **"Operator"** for the operator token, with "OP" in the avatar. Members show by name, as the board's "Alex N." and "Mira K." do (§3.18).
 2. **App ids,** not display names: spec 0.1 has none ("budget", not "Budget").
 3. **The footer** drops "· kept for 90 days": entries are kept for good (ADR-0019 §9). It also says when the end is reached.
 4. **Sentences** follow §3: no "for Scanner" on a pairing code, no "as a desktop app" on a pairing, and rule Details list ids, not each rule's change. A contract pause's reason names the contract, not the board's "breaks add_row" (§3.11).
@@ -668,6 +696,7 @@ The `hash` values are full in real output and shortened here, and the sample lea
   - the webhook: off, the first-time field, live, sending, and failing with each `lastError.code`
   - a 63-character app id, and a `rule.applied` with 40 removed rules
   - a `detail` that can't be read
+  - `link.created` (with and without `replaced`), `link.revoked` by the operator and by the link, and a link code's `token.code_created`
   - `replay.started`: one action, three actions, with the current rules, and `result` loading, delivered, failed again, mixed, running and couldn't load
 - **At 760px:** the side cards above the log.
 - **A keyboard log:** search → the switch → the field → a chip → a tag → Details → an app button → remove the filter chip, with focus noted at each step.

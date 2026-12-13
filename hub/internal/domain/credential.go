@@ -38,8 +38,11 @@ const (
 	TokenCI TokenKind = "ci"
 	// TokenMember is a member's token: a person's own credential, which
 	// signs the dashboard in and works as a bearer token within their role
-	// (ADR-0037 §2).
+	// (ADR-0038 §2).
 	TokenMember TokenKind = "member"
+	// TokenLink is a link's token: a local hub acts with it for the apps
+	// its link's name owns (ADR-0035 §4).
+	TokenLink TokenKind = "link"
 )
 
 // TokenID names a token in the API: "tok_" and 16 hex characters. It is
@@ -56,6 +59,9 @@ type Token struct {
 	// scopes are always CIScopes.
 	App    AppID
 	Scopes []Scope
+	// Link is set for link tokens only. Their scopes are always
+	// LinkScopes, which Principal gives them.
+	Link LinkName
 	// Prefix is the kind's prefix and the secret's first 4 hex characters,
 	// such as "kpl_live_3f9a", shown in lists.
 	Prefix    string
@@ -106,6 +112,8 @@ func (t Token) Principal() Principal {
 		// A member's role is the member's, which Authenticate reads: the
 		// token alone allows nothing.
 		return Principal{}
+	case TokenLink:
+		return Principal{Kind: PrincipalLink, Link: t.Link, Scopes: LinkScopes(), Token: t.ID}
 	default:
 		return Principal{}
 	}
@@ -143,6 +151,8 @@ func secretPrefix(kind TokenKind) string {
 		return "kpl_ci_"
 	case TokenMember:
 		return "kpl_mem_"
+	case TokenLink:
+		return "kpl_hub_"
 	default:
 		return "kpl_"
 	}
@@ -182,14 +192,18 @@ const (
 	PairingCodeExpired PairingCodeStatus = "expired"
 )
 
-// PairingCode is a stored one-time code an app exchanges for a token. The
-// hub keeps only the hash of its normalised text.
+// PairingCode is a stored one-time code an app exchanges for a token, or a
+// local hub for a link (ADR-0035 §4). The hub keeps only the hash of its
+// normalised text.
 type PairingCode struct {
 	ID PairingCodeID
 	// Hash is HashSecret of the 6 normalised characters.
 	Hash string
-	// Scopes are what the token it is exchanged for gets, sorted.
-	Scopes    []Scope
+	// Scopes are what the token it is exchanged for gets, sorted. Empty for
+	// a link code.
+	Scopes []Scope
+	// Link is the link a link code makes, and empty for an app's code.
+	Link      LinkName
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	// UsedAt and Token are set together when the code is exchanged.

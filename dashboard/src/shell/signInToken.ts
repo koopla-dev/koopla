@@ -3,7 +3,7 @@ export type TokenProblem = "empty" | "appToken" | "invite" | "malformed";
 
 /**
  * A member token, `kpl_mem_`, or the operator token, `kpl_op_`, each with 64
- * lowercase hex characters (ADR-0007 §2, ADR-0037 §1).
+ * lowercase hex characters (ADR-0007 §2, ADR-0038 §1).
  */
 const SIGN_IN_TOKEN = /^kpl_(?:mem|op)_[0-9a-f]{64}$/;
 

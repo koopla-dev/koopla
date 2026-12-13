@@ -323,7 +323,7 @@
           ]
         },
         "reason": {
-          "description": "Why the request failed, for three codes. For mcp_unreachable, why the hub couldn't list the MCP server's tools (ADR-0025 §7, ADR-0030 §6): authorization: the server answered 401 or 403 to a request without a credential; authorization_refused: it answered 401 or 403 to the credential the hub sent. For oauth_unavailable, why the hub can't sign in to the server's authorization server (ADR-0034 §4): no_metadata, metadata_invalid, no_pkce, no_registration, registration_refused or unreachable. For consent_failed, the sign-in's own reason (ADR-0034 §5): denied, refused, token_request_failed, tools_unlisted or expired.",
+          "description": "Why the request failed, for four codes. For mcp_unreachable, why the hub couldn't list the MCP server's tools (ADR-0025 §7, ADR-0030 §6): authorization: the server answered 401 or 403 to a request without a credential; authorization_refused: it answered 401 or 403 to the credential the hub sent. For oauth_unavailable, why the hub can't sign in to the server's authorization server (ADR-0034 §4): no_metadata, metadata_invalid, no_pkce, no_registration, registration_refused or unreachable. For consent_failed, the sign-in's own reason (ADR-0034 §5): denied, refused, token_request_failed, tools_unlisted or expired. For pairing_code_invalid, wrong_kind: the code is a link code sent to POST /api/v1/pairings, or an app's code sent to POST /api/v1/links (ADR-0035 §4).",
           "enum": [
             "no_connection",
             "tls",
@@ -345,7 +345,8 @@
             "refused",
             "token_request_failed",
             "tools_unlisted",
-            "expired"
+            "expired",
+            "wrong_kind"
           ]
         },
         "authorizationServer": {
@@ -453,7 +454,7 @@
           }
         },
         "you": {
-          "description": "Who is asking: the operator, which acts as an owner, or a member. The dashboard follows it to show only what the role may do (ADR-0037 §4).",
+          "description": "Who is asking: the operator, which acts as an owner, or a member. The dashboard follows it to show only what the role may do (ADR-0038 §4).",
           "type": "object",
           "required": ["kind", "role", "member"],
           "additionalProperties": false,
@@ -2941,10 +2942,27 @@
       "type": "string",
       "pattern": "^KPL-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{3}-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{3}$"
     },
-    "PairingCode": {
-      "description": "POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token. It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. A used code names the app it paired and the token it created.",
+    "PairingCodeRequest": {
+      "description": "The request of POST /api/v1/pairing-codes (operator). scopes are what an app's token gets, domain.DefaultScopes when left out. link makes a link code for a local hub instead, which grants no scopes (ADR-0035 §4): link with scopes is scope_invalid.",
       "type": "object",
-      "required": ["id", "scopes", "createdAt", "expiresAt", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "link": {
+          "description": "The link's name, checked against LinkName: link_name_invalid otherwise.",
+          "type": "string"
+        }
+      }
+    },
+    "PairingCode": {
+      "description": "POST /api/v1/pairing-codes and GET /api/v1/pairing-codes/{id}: a one-time code an app exchanges for its token, or a link code a local hub exchanges for a link (ADR-0035 §4). It expires 10 minutes after createdAt and works once. code is set only in the response that creates it. An app's code has scopes, and a link code has link instead. A used code names the token it created, and an app's code the app it paired.",
+      "type": "object",
+      "required": ["id", "createdAt", "expiresAt", "status"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -2957,6 +2975,10 @@
         },
         "scopes": {
           "$ref": "#/$defs/Scopes"
+        },
+        "link": {
+          "description": "The link the code makes, for a link code.",
+          "$ref": "#/$defs/LinkName"
         },
         "createdAt": {
           "$ref": "#/$defs/Timestamp"
@@ -2978,31 +3000,67 @@
           "$ref": "#/$defs/Token/properties/id"
         }
       },
-      "if": {
-        "properties": {
-          "status": {
-            "const": "used"
-          }
-        }
-      },
-      "then": {
-        "required": ["usedAt", "app", "tokenId"]
-      },
-      "else": {
-        "not": {
-          "anyOf": [
+      "allOf": [
+        {
+          "oneOf": [
             {
-              "required": ["usedAt"]
+              "required": ["scopes"]
             },
             {
-              "required": ["app"]
-            },
-            {
-              "required": ["tokenId"]
+              "required": ["link"]
             }
           ]
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "used"
+              }
+            }
+          },
+          "then": {
+            "required": ["usedAt", "tokenId"]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": ["usedAt"]
+                },
+                {
+                  "required": ["app"]
+                },
+                {
+                  "required": ["tokenId"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["link"]
+          },
+          "then": {
+            "not": {
+              "required": ["app"]
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "used"
+                }
+              }
+            },
+            "then": {
+              "required": ["app"]
+            }
+          }
         }
-      }
+      ]
     },
     "PairingRequest": {
       "description": "The request of POST /api/v1/pairings: exchanges a pairing code for an app token, and either publishes the app's manifest (ADR-0007 §4) or pairs an MCP server reached over streamable HTTP, whose tools the hub lists and publishes as the app's manifest (ADR-0025 §7). The hub reads code leniently: case, spaces, hyphens and the KPL prefix don't matter.",
@@ -3129,6 +3187,401 @@
       },
       "else": {
         "required": ["secret"]
+      }
+    },
+    "LinkName": {
+      "description": "The name a team hub's operator gives a link, which prefixes its apps' ids there: ada in ada-notes (ADR-0035 §3). Lowercase letters and digits, starting with a letter, with no hyphen, so a linked id splits at its first hyphen.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^[a-z][a-z0-9]*$"
+    },
+    "LinkRequest": {
+      "description": "The request of POST /api/v1/links, which takes no credential: the link code is one (ADR-0035 §4). The hub reads code leniently, as a pairing code's.",
+      "type": "object",
+      "required": ["code"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "LinkCreated": {
+      "description": "The 201 of POST /api/v1/links: the link's token, whose secret is shown only here, and the link. A new code for a name revokes the link's older tokens.",
+      "type": "object",
+      "required": ["secret", "link"],
+      "additionalProperties": false,
+      "properties": {
+        "secret": {
+          "type": "string",
+          "pattern": "^kpl_hub_[0-9a-f]{64}$"
+        },
+        "link": {
+          "$ref": "#/$defs/Link"
+        }
+      }
+    },
+    "Link": {
+      "description": "A link with an active token, as GET /api/v1/links lists it (ADR-0035 §4): its name, its token without the secret, and the apps it published on this hub, each <name>-<app>.",
+      "type": "object",
+      "required": [
+        "name",
+        "tokenId",
+        "prefix",
+        "createdAt",
+        "lastUsedAt",
+        "apps",
+        "connected"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/LinkName"
+        },
+        "tokenId": {
+          "$ref": "#/$defs/Token/properties/id"
+        },
+        "prefix": {
+          "description": "kpl_hub_ and the secret's first 4 hex characters.",
+          "type": "string",
+          "pattern": "^kpl_hub_[0-9a-f]{4}$"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "lastUsedAt": {
+          "description": "When the token last authenticated a request, to the minute; null until it has.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "apps": {
+          "description": "The link's apps on this hub, sorted.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/AuditQuery/properties/app"
+          }
+        },
+        "connected": {
+          "description": "How many of apps have a session open now.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "LinkList": {
+      "description": "GET /api/v1/links (operator): every link with an active token, sorted by name.",
+      "type": "object",
+      "required": ["links"],
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Link"
+          }
+        }
+      }
+    },
+    "UpstreamRequest": {
+      "description": "The request of PUT /api/v1/upstream, on a hub started with --home (ADR-0035 §8). With code, the hub exchanges it with the team hub at hub and links, or gives the same link a new token. Without, it changes which local apps are shared. apps is the whole list of shared apps.",
+      "type": "object",
+      "required": ["hub", "apps"],
+      "additionalProperties": false,
+      "properties": {
+        "hub": {
+          "description": "The team hub's origin: https://, or http:// on a loopback host.",
+          "type": "string",
+          "pattern": "^https?://[^/?#\\s]+$"
+        },
+        "code": {
+          "description": "A link code from the team hub's operator.",
+          "type": "string",
+          "minLength": 1
+        },
+        "apps": {
+          "description": "The local apps to share, each at most 42 characters long.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "Upstream": {
+      "description": "GET, PUT /api/v1/upstream: this hub's link to a team hub (ADR-0035 §8). unlinked has no link: reason is revoked when the team hub refused its credential, and then hub, link and since (when it was revoked) stay set until the next link or unlink. linked: the last request to the team hub succeeded and every shared app online here has its session. reconnecting: linked, but the team hub can't be reached or a session is down; error says why, and retryAt is the next try.",
+      "type": "object",
+      "required": [
+        "state",
+        "since",
+        "hub",
+        "link",
+        "apps",
+        "outbox",
+        "reason",
+        "error",
+        "retryAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": ["unlinked", "linked", "reconnecting"]
+        },
+        "since": {
+          "description": "When the state began; null when never linked.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hub": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UpstreamRequest/properties/hub"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "link": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "apps": {
+          "description": "The shared apps, sorted by app.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UpstreamApp"
+          }
+        },
+        "outbox": {
+          "description": "Shared apps' events still to send to the team hub, and those it refused.",
+          "type": "object",
+          "required": ["waiting", "failed"],
+          "additionalProperties": false,
+          "properties": {
+            "waiting": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "const": "revoked"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UpstreamError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retryAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "unlinked"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "apps": {
+                "maxItems": 0
+              },
+              "error": {
+                "type": "null"
+              },
+              "retryAt": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "since": {
+                "$ref": "#/$defs/Timestamp"
+              },
+              "hub": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "linked"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "type": "null"
+              },
+              "retryAt": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "UpstreamApp": {
+      "description": "A shared app in Upstream: its local id, its name on the team hub, whether it is online on this hub, and whether its session to the team hub is open.",
+      "type": "object",
+      "required": ["app", "as", "online", "session"],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "$ref": "#/$defs/AuditQuery/properties/app"
+        },
+        "as": {
+          "$ref": "#/$defs/AuditQuery/properties/app"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "session": {
+          "type": "boolean"
+        }
+      }
+    },
+    "UpstreamError": {
+      "description": "Why a link is reconnecting. detail is in the words of design/specs/cli-link.md §2.1, naming the team hub by its host; code is for machines.",
+      "type": "object",
+      "required": ["code", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "unreachable: no connection (refused, no such host). certificate: TLS failed. timeout: no answer in 10 seconds. server_error: a 5xx. restarting: the team hub closed the sessions with 1001. session_unanswered: a session missed its pong. refused: the team hub answered another problem, named in detail.",
+          "enum": [
+            "unreachable",
+            "certificate",
+            "timeout",
+            "server_error",
+            "restarting",
+            "session_unanswered",
+            "refused"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "UpstreamUnlinked": {
+      "description": "The 200 of DELETE /api/v1/upstream (ADR-0035 §7): the link that was undone, with the waiting events it sent first, or dropped with force. hub and link are null when there was no link and nothing changed. revoked is true when the team hub revoked the link's token; false with force, or when it had already revoked it.",
+      "type": "object",
+      "required": [
+        "hub",
+        "link",
+        "apps",
+        "sent",
+        "dropped",
+        "forced",
+        "revoked"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "hub": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UpstreamRequest/properties/hub"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "link": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "apps": {
+          "description": "The apps that were shared, by their names on the team hub, sorted.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AuditQuery/properties/app"
+          }
+        },
+        "sent": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dropped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "forced": {
+          "type": "boolean"
+        },
+        "revoked": {
+          "type": "boolean"
+        }
       }
     },
     "PairingPending": {
@@ -3527,8 +3980,8 @@
       }
     },
     "AuditActor": {
-      "description": "Who made a change: the operator (the Audit page's People), a member, an app, or the hub itself.",
-      "enum": ["operator", "member", "app", "hub"]
+      "description": "Who made a change: the operator (the Audit page's People), a member, an app, the hub itself, or a link to a local hub, for its own lifecycle (ADR-0035 §12).",
+      "enum": ["operator", "member", "app", "hub", "link"]
     },
     "AuditHash": {
       "description": "A lowercase hex SHA-256 (README §8, the audit log).",
@@ -3690,7 +4143,7 @@
         "actor": {
           "description": "Entries whose actor is one of these, separated by commas.",
           "type": "string",
-          "pattern": "^(operator|member|app|hub)(,(operator|member|app|hub))*$"
+          "pattern": "^(operator|member|app|hub|link)(,(operator|member|app|hub|link))*$"
         },
         "kind": {
           "description": "Entries whose kind is one of these, separated by commas.",
@@ -3750,7 +4203,7 @@
         },
         "byActor": {
           "type": "object",
-          "required": ["operator", "member", "app", "hub"],
+          "required": ["operator", "member", "app", "hub", "link"],
           "additionalProperties": false,
           "properties": {
             "operator": {
@@ -3766,6 +4219,10 @@
               "minimum": 0
             },
             "hub": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "link": {
               "type": "integer",
               "minimum": 0
             }
@@ -4080,7 +4537,7 @@
       ]
     },
     "Role": {
-      "description": "What a person may do on the hub, lowest first: viewer reads; editor changes how apps work together; owner runs the hub (ADR-0037 §4).",
+      "description": "What a person may do on the hub, lowest first: viewer reads; editor changes how apps work together; owner runs the hub (ADR-0038 §4).",
       "enum": ["viewer", "editor", "owner"]
     },
     "Member": {

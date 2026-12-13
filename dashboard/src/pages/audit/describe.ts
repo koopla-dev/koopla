@@ -44,8 +44,13 @@ export type DetailLine =
   | { kind: "replay"; key: "result"; replay: string };
 
 export interface Described {
-  /** "Operator", a member's name, "Hub" or the app's id. */
+  /** "Operator", a member's name, "Hub", the app's id, or a link's name. */
   actor: string;
+  /**
+   * "Link" for a link, shown before its name, which looks like an app id
+   * (spec §2). The name alone is set in <bdi>.
+   */
+  actorLabel?: "Link";
   /** What follows the actor: "deployed 2 rule changes from main@4f2a91c". */
   sentence: Part[];
   tone: "danger" | "default";
@@ -112,7 +117,7 @@ const wordFor = (
 
 /**
  * A member's name, or their email when the name is empty, or "A member" when
- * the hub doesn't know them (spec §3.15).
+ * the hub doesn't know them (spec §3.18).
  */
 function memberName(entry: AuditEntry): string {
   const member = entry.member;
@@ -120,31 +125,54 @@ function memberName(entry: AuditEntry): string {
   return member.name.trim() === "" ? member.email : member.name;
 }
 
-/** Who made the change (ADR-0019 §11): ids for apps, as Events shows them. */
+/** A link actor's name: detail.link (ADR-0035 §12). */
+const linkName = (entry: AuditEntry): string | undefined =>
+  entry.detail === null ? undefined : str(entry.detail, "link");
+
+/**
+ * Who made the change (ADR-0019 §11): ids for apps, as Events shows them,
+ * a member's name, and a link's name, which follows the word "Link"
+ * (ADR-0035 §12).
+ */
 export function actorName(entry: AuditEntry): string {
-  if (entry.actor === "operator") return "Operator";
-  if (entry.actor === "member") return memberName(entry);
-  if (entry.actor === "hub") return "Hub";
-  return entry.app ?? "An app";
+  switch (entry.actor) {
+    case "operator":
+      return "Operator";
+    case "member":
+      return memberName(entry);
+    case "hub":
+      return "Hub";
+    case "link":
+      return linkName(entry) ?? "A link";
+    case "app":
+      return entry.app ?? "An app";
+  }
 }
 
 /**
- * The avatar's letters (spec §2, §3.15): OP, the member's initials, the
- * app's first letter, or K.
+ * The avatar's letters (spec §2, §3.18): OP, the member's initials, the
+ * app's or link's first letter, or K.
  */
 export function initials(entry: AuditEntry): string {
-  if (entry.actor === "operator") return "OP";
-  if (entry.actor === "member") {
-    const member = entry.member;
-    // An email gives its first letter, as a pending invite's avatar does.
-    return initialsOf(
-      member !== null && member.name.trim() === ""
-        ? member.email.charAt(0)
-        : memberName(entry),
-    );
+  switch (entry.actor) {
+    case "operator":
+      return "OP";
+    case "member": {
+      const member = entry.member;
+      // An email gives its first letter, as a pending invite's avatar does.
+      return initialsOf(
+        member !== null && member.name.trim() === ""
+          ? member.email.charAt(0)
+          : memberName(entry),
+      );
+    }
+    case "hub":
+      return "K";
+    case "link":
+      return (linkName(entry) ?? "?").charAt(0).toUpperCase();
+    case "app":
+      return (entry.app ?? "?").charAt(0).toUpperCase();
   }
-  if (entry.actor === "hub") return "K";
-  return (entry.app ?? "?").charAt(0).toUpperCase();
 }
 
 /** What an action adds before the shared lines. */
@@ -423,9 +451,12 @@ const MINUTE = 60_000;
 
 const codeCreated: Describer = (d, entry) => {
   const details: DetailLine[] = [];
+  const link = str(d, "link");
   const code = str(d, "code");
   const scopes = strings(d, "scopes");
   const expires = str(d, "expiresAt");
+  // A link code names its link in place of scopes, first (ADR-0035 §4).
+  if (link !== undefined) details.push(line("link", id(link)));
   if (code !== undefined) details.push(line("code", id(code)));
   if (scopes !== undefined) details.push(scopeLine(scopes));
   const span =
@@ -438,9 +469,45 @@ const codeCreated: Describer = (d, entry) => {
       ),
     );
   return {
-    sentence: [t("created a one-time pairing code")],
+    sentence:
+      link === undefined
+        ? [t("created a one-time pairing code")]
+        : [t("created a one-time link code for "), id(link)],
     details,
   };
+};
+
+/** link.created (spec §3.15): the link is the actor. */
+const linkCreated: Describer = (d) => {
+  const token = str(d, "token");
+  const prefix = str(d, "prefix");
+  const code = str(d, "code");
+  const replaced = strings(d, "replaced") ?? [];
+  const details: DetailLine[] = [];
+  if (token !== undefined) details.push(line("token", id(token)));
+  if (prefix !== undefined) details.push(line("prefix", id(`${prefix}…`)));
+  if (code !== undefined) details.push(line("code", id(code)));
+  details.push(...ids("replaced", replaced));
+  return {
+    sentence: [
+      t(
+        replaced.length === 0
+          ? "linked a local hub"
+          : "linked a local hub, replacing the one linked before",
+      ),
+    ],
+    details,
+  };
+};
+
+/** link.revoked (spec §3.16): by the operator, or the link unlinking. */
+const linkRevoked: Describer = (d, entry) => {
+  const link = str(d, "link");
+  let sentence: Part[];
+  if (entry.actor === "link") sentence = [t("unlinked its local hub")];
+  else if (link === undefined) sentence = [t("revoked a link")];
+  else sentence = [t("revoked the link "), id(link)];
+  return { sentence, details: ids("tokens", strings(d, "tokens") ?? []) };
 };
 
 const tokenRevoked: Describer = (d, entry) => {
@@ -493,7 +560,7 @@ const operatorCreated: Describer = (d) => {
 /** A value of an unknown setting or detail, as compact JSON. */
 const json = (v: unknown): string => JSON.stringify(v);
 
-/** The notification channels' names in a sentence (spec §3.16). */
+/** The notification channels' names in a sentence (spec §3.19). */
 const CHANNELS: Readonly<Record<string, string>> = {
   email: "email",
   slack: "Slack",
@@ -511,7 +578,7 @@ const kindsText = (kinds: readonly string[]): string =>
     ? "nothing"
     : kinds.map((k) => wordFor(KINDS_SENT, k) ?? k).join(", ");
 
-/** `hub.name` (spec §3.16): "renamed the hub from hub.local to acme-hub". */
+/** `hub.name` (spec §3.19): "renamed the hub from hub.local to acme-hub". */
 function hubRenamed(d: Detail): Said {
   const before = d["before"];
   const after = d["after"];
@@ -523,7 +590,7 @@ function hubRenamed(d: Detail): Said {
   };
 }
 
-/** `events.retention` (spec §3.16): days, "7d → 30d". */
+/** `events.retention` (spec §3.19): days, "7d → 30d". */
 function retentionChanged(d: Detail): Said {
   const before = num(d, "before");
   const after = num(d, "after");
@@ -545,7 +612,7 @@ function retentionChanged(d: Detail): Said {
 }
 
 /**
- * `notifications.<channel>` (spec §3.16): one sentence by the first change
+ * `notifications.<channel>` (spec §3.19): one sentence by the first change
  * that applies, in the order on, off, URL, kinds; Details list every change.
  */
 function channelChanged(channel: string, before: Detail, after: Detail): Said {
@@ -648,7 +715,7 @@ const email = (d: Detail): Part[] => {
   return value === undefined ? [t("a member")] : [id(value)];
 };
 
-/** One `revoked` line per token id (spec §3.16). */
+/** One `revoked` line per token id (spec §3.19). */
 const revokedLines = (d: Detail): DetailLine[] =>
   ids("revoked", strings(d, "revoked") ?? []);
 
@@ -921,6 +988,8 @@ const DESCRIBERS: Readonly<Record<string, Describer>> = {
   "member.sign_in_reset": memberSignInReset,
   "member.role_changed": memberRoleChanged,
   "member.removed": memberRemoved,
+  "link.created": linkCreated,
+  "link.revoked": linkRevoked,
 };
 
 /** The sentence and Details of an entry (spec §3). */
@@ -949,6 +1018,8 @@ export function describe(entry: AuditEntry): Described {
   }
   return {
     actor: actorName(entry),
+    ...(entry.actor === "link" &&
+      linkName(entry) !== undefined && { actorLabel: "Link" as const }),
     sentence: said.sentence,
     tone: said.danger === true ? "danger" : "default",
     details: [...by(entry), ...said.details, ...shared(entry, said.details)],
@@ -956,7 +1027,7 @@ export function describe(entry: AuditEntry): Described {
 }
 
 /**
- * The first line of an entry made by a member (spec §3.15): who, with the
+ * The first line of an entry made by a member (spec §3.18): who, with the
  * email as the hub has it now, or that the hub doesn't know them.
  */
 function by(entry: AuditEntry): DetailLine[] {

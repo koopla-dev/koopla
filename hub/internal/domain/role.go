@@ -2,7 +2,7 @@ package domain
 
 import "fmt"
 
-// Role is what a person may do on the hub: viewer, editor or owner (ADR-0037
+// Role is what a person may do on the hub: viewer, editor or owner (ADR-0038
 // §4). Roles are ordered, and each may do everything the one below it may.
 type Role string
 

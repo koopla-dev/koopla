@@ -8,6 +8,7 @@ Content-Type: application/json
     "operator": 7,
     "member": 0,
     "app": 2,
-    "hub": 1
+    "hub": 1,
+    "link": 0
   }
 }

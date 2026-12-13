@@ -7,7 +7,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The routes and bodies of notification channels (ADR-0037 §6, §8):
+// The routes and bodies of notification channels (ADR-0038 §6, §8):
 // Notifications, NotificationChannel and NotificationChannelRequest in
 // hub-api.schema.json.
 

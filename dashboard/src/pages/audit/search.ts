@@ -7,12 +7,14 @@ export const KINDS = [
   "replay",
   "app",
   "token",
+  "link",
   "member",
   "settings",
   "hub",
 ] as const;
 
-/** The People chip: the operator and every member (ADR-0037 §7). */
+/** The People chip: the operator and every member (ADR-0038 §7). */
+// Links have no chip (ADR-0035 §12).
 export const PEOPLE = "operator,member" satisfies AuditActorFilter;
 
 /**

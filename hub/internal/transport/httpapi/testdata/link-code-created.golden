@@ -1,0 +1,12 @@
+201 Created
+Content-Type: application/json
+Location: /api/v1/pairing-codes/pc_f0a0278e4372459c
+
+{
+  "id": "pc_f0a0278e4372459c",
+  "code": "KPL-3AQ-XZU",
+  "link": "ada",
+  "createdAt": "2026-12-06T15:20:15.091Z",
+  "expiresAt": "2026-12-06T15:30:15.091Z",
+  "status": "active"
+}

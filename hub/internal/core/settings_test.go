@@ -26,7 +26,7 @@ func ptr[T any](v T) *T { return &v }
 
 // TestSettingsUpdate: an owner changes the name and the retention, each
 // change is one audit entry, a request that changes nothing writes none, and
-// the next start finds what was stored (ADR-0037 §5).
+// the next start finds what was stored (ADR-0038 §5).
 func TestSettingsUpdate(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

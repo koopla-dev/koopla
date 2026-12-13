@@ -1,0 +1,25 @@
+{
+  "name": "@koopla-examples/billing-adapter",
+  "version": "1.0.0",
+  "description": "The billing API, which has no Koopla code, as an app in a hub: koopla-openapi serves its calls.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "generate": "koopla-openapi generate",
+    "start": "koopla-openapi run",
+    "test": "vitest run --dir test"
+  },
+  "dependencies": {
+    "@koopla/adapter-openapi": "workspace:*"
+  },
+  "devDependencies": {
+    "@koopla/spec": "workspace:*",
+    "@types/node": "24.19.4",
+    "koopla": "workspace:*",
+    "vitest": "5.1.2"
+  }
+}

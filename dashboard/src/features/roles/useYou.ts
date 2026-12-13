@@ -3,7 +3,7 @@ import { useHubStatus } from "../../live/live.js";
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 
-/** Who is asking, as the hub says in GET /api/v1/hub's `you` (ADR-0037 §8). */
+/** Who is asking, as the hub says in GET /api/v1/hub's `you` (ADR-0038 §8). */
 export interface You {
   /** Nothing is known until the hub's first message arrives. */
   known: boolean;

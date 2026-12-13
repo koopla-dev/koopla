@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}hub.team.dev has no link named adda{/}
+    {d}Did you mean {/}{w}ada{/}{d}?{/}
+
+    {w}Try{/}
+    {d}·{/} see its links: {g}koopla links list{/}
+
+  {d}E-LINK-NOT-FOUND · koopla.dev/docs/errors/link-not-found{/}
+
+[exit 1]

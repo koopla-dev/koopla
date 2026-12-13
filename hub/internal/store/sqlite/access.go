@@ -14,10 +14,10 @@ import (
 // Tokens and pairing codes (ADR-0007 §10, migrations/0002_access.sql).
 
 //nolint:gosec // G101: a list of column names, not a credential
-const tokenColumns = `id, hash, kind, app, scopes, prefix, created_at, expires_at, last_used_at, revoked_at, member, parent`
+const tokenColumns = `id, hash, kind, app, link, scopes, prefix, created_at, expires_at, last_used_at, revoked_at, member, parent`
 
 // codeQuery reads codes with the app their token paired.
-const codeQuery = `SELECT c.id, c.hash, c.scopes, c.created_at, c.expires_at, c.used_at, c.token, t.app
+const codeQuery = `SELECT c.id, c.hash, c.scopes, c.link, c.created_at, c.expires_at, c.used_at, c.token, t.app
 	FROM pairing_codes c LEFT JOIN tokens t ON t.id = c.token`
 
 func (r readTx) Token(ctx context.Context, id domain.TokenID) (domain.Token, error) {
@@ -45,24 +45,7 @@ func (r readTx) TokenByHash(ctx context.Context, hash string) (domain.Token, err
 }
 
 func (r readTx) Tokens(ctx context.Context) ([]domain.Token, error) {
-	rows, err := r.tx.QueryContext(ctx, `SELECT `+tokenColumns+` FROM tokens`)
-	if err != nil {
-		return nil, fmt.Errorf("sqlite: tokens: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	var out []domain.Token
-	for rows.Next() {
-		t, err := scanToken(rows)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: tokens: %w", err)
-		}
-		out = append(out, t)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("sqlite: tokens: %w", err)
-	}
-	return out, nil
+	return r.tokens(ctx, `SELECT `+tokenColumns+` FROM tokens`)
 }
 
 func (r readTx) PairingCode(ctx context.Context, id domain.PairingCodeID) (domain.PairingCode, error) {
@@ -89,15 +72,52 @@ func (r readTx) PairingCodeByHash(ctx context.Context, hash string) (domain.Pair
 	return c, nil
 }
 
+func (r readTx) LinkTokens(ctx context.Context, link domain.LinkName) ([]domain.Token, error) {
+	return r.tokens(ctx, `SELECT `+tokenColumns+` FROM tokens WHERE link = ?`, string(link))
+}
+
+func (r readTx) LinkExists(ctx context.Context, link domain.LinkName) (bool, error) {
+	var exists bool
+	err := r.tx.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM tokens WHERE link = :link) OR EXISTS (SELECT 1 FROM pairing_codes WHERE link = :link)`,
+		sql.Named("link", string(link))).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("sqlite: link %s exists: %w", link, err)
+	}
+	return exists, nil
+}
+
+// tokens reads the tokens a query selects with tokenColumns.
+func (r readTx) tokens(ctx context.Context, query string, args ...any) ([]domain.Token, error) {
+	rows, err := r.tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: tokens: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []domain.Token
+	for rows.Next() {
+		t, err := scanToken(rows)
+		if err != nil {
+			return nil, fmt.Errorf("sqlite: tokens: %w", err)
+		}
+		out = append(out, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("sqlite: tokens: %w", err)
+	}
+	return out, nil
+}
+
 func (w writeTx) PutToken(ctx context.Context, t domain.Token) error {
 	_, err := w.tx.ExecContext(ctx,
-		`INSERT INTO tokens (`+tokenColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO tokens (`+tokenColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET
-		   hash = excluded.hash, kind = excluded.kind, app = excluded.app,
+		   hash = excluded.hash, kind = excluded.kind, app = excluded.app, link = excluded.link,
 		   scopes = excluded.scopes, prefix = excluded.prefix, created_at = excluded.created_at,
 		   expires_at = excluded.expires_at, last_used_at = excluded.last_used_at,
 		   revoked_at = excluded.revoked_at, member = excluded.member, parent = excluded.parent`,
-		string(t.ID), t.Hash, string(t.Kind), nullString(string(t.App)), joinScopes(t.Scopes), t.Prefix,
+		string(t.ID), t.Hash, string(t.Kind), nullString(string(t.App)), nullString(string(t.Link)), joinScopes(t.Scopes), t.Prefix,
 		t.CreatedAt.UnixMilli(), nullMillis(t.ExpiresAt), nullMillis(t.LastUsedAt), nullMillis(t.RevokedAt),
 		nullString(string(t.Member)), nullString(string(t.Parent)))
 	if err != nil {
@@ -108,12 +128,12 @@ func (w writeTx) PutToken(ctx context.Context, t domain.Token) error {
 
 func (w writeTx) PutPairingCode(ctx context.Context, c domain.PairingCode) error {
 	_, err := w.tx.ExecContext(ctx,
-		`INSERT INTO pairing_codes (id, hash, scopes, created_at, expires_at, used_at, token)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO pairing_codes (id, hash, scopes, link, created_at, expires_at, used_at, token)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET
-		   hash = excluded.hash, scopes = excluded.scopes, created_at = excluded.created_at,
+		   hash = excluded.hash, scopes = excluded.scopes, link = excluded.link, created_at = excluded.created_at,
 		   expires_at = excluded.expires_at, used_at = excluded.used_at, token = excluded.token`,
-		string(c.ID), c.Hash, joinScopes(c.Scopes), c.CreatedAt.UnixMilli(), c.ExpiresAt.UnixMilli(),
+		string(c.ID), c.Hash, joinScopes(c.Scopes), nullString(string(c.Link)), c.CreatedAt.UnixMilli(), c.ExpiresAt.UnixMilli(),
 		nullMillis(c.UsedAt), nullString(string(c.Token)))
 	if err != nil {
 		return fmt.Errorf("sqlite: put pairing code %s: %w", c.ID, err)
@@ -140,11 +160,11 @@ func (w writeTx) DeleteSessions(ctx context.Context, expiredBefore time.Time) er
 func scanToken(s scanner) (domain.Token, error) {
 	var (
 		id, hash, kind, scopes, prefix string
-		app, member, parent            sql.NullString
+		app, link, member, parent      sql.NullString
 		createdAt                      int64
 		expiresAt, lastUsedAt, revoked sql.NullInt64
 	)
-	if err := s.Scan(&id, &hash, &kind, &app, &scopes, &prefix, &createdAt, &expiresAt, &lastUsedAt, &revoked, &member, &parent); err != nil {
+	if err := s.Scan(&id, &hash, &kind, &app, &link, &scopes, &prefix, &createdAt, &expiresAt, &lastUsedAt, &revoked, &member, &parent); err != nil {
 		return domain.Token{}, err
 	}
 	return domain.Token{
@@ -152,6 +172,7 @@ func scanToken(s scanner) (domain.Token, error) {
 		Kind:       domain.TokenKind(kind),
 		Hash:       hash,
 		App:        domain.AppID(app.String),
+		Link:       domain.LinkName(link.String),
 		Scopes:     splitScopes(scopes),
 		Prefix:     prefix,
 		CreatedAt:  fromMillis(createdAt),
@@ -168,15 +189,16 @@ func scanPairingCode(s scanner) (domain.PairingCode, error) {
 		id, hash, scopes     string
 		createdAt, expiresAt int64
 		usedAt               sql.NullInt64
-		token, app           sql.NullString
+		link, token, app     sql.NullString
 	)
-	if err := s.Scan(&id, &hash, &scopes, &createdAt, &expiresAt, &usedAt, &token, &app); err != nil {
+	if err := s.Scan(&id, &hash, &scopes, &link, &createdAt, &expiresAt, &usedAt, &token, &app); err != nil {
 		return domain.PairingCode{}, err
 	}
 	return domain.PairingCode{
 		ID:        domain.PairingCodeID(id),
 		Hash:      hash,
 		Scopes:    splitScopes(scopes),
+		Link:      domain.LinkName(link.String),
 		CreatedAt: fromMillis(createdAt),
 		ExpiresAt: fromMillis(expiresAt),
 		UsedAt:    fromNullMillis(usedAt),

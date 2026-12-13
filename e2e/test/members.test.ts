@@ -1,5 +1,5 @@
 // BORG-427's "done when": a viewer cannot change rules, through the API
-// (ADR-0037 §12). The operator invites an editor and a viewer, and both
+// (ADR-0038 §12). The operator invites an editor and a viewer, and both
 // accept as the invite's link does. `koopla rules apply` with the viewer's
 // token is refused and the active revision doesn't move; with the editor's
 // it applies, and the audit entry's actor is that member.

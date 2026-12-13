@@ -37,7 +37,7 @@ const (
 // on for its kind and has what it needs now. It is written in the Update of
 // the change that caused it, so a notification exists exactly when its cause
 // committed. Changing a channel later doesn't send old notifications again
-// (ADR-0037 §6).
+// (ADR-0038 §6).
 func recordNotification(ctx context.Context, tx Tx, n domain.Notification) error {
 	configs, err := tx.NotificationChannels(ctx)
 	if err != nil {
@@ -54,7 +54,7 @@ func recordNotification(ctx context.Context, tx Tx, n domain.Notification) error
 }
 
 // Notifications keeps the channels owners set up, and sends the
-// notifications that the hub's changes make (ADR-0037 §6). It is safe for
+// notifications that the hub's changes make (ADR-0038 §6). It is safe for
 // concurrent use.
 type Notifications struct {
 	store   Store
@@ -221,7 +221,7 @@ func (n *Notifications) SetChannel(ctx context.Context, who domain.Principal, ch
 // slow mail server never holds up the webhook. Each wakes when a
 // notification is stored and when a retry is due, and sends its due
 // deliveries oldest first. A failure is retried after domain.Backoff, and a
-// delivery is given up after 24 hours (ADR-0037 §6). It also deletes
+// delivery is given up after 24 hours (ADR-0038 §6). It also deletes
 // notifications older than 30 days.
 func (n *Notifications) Run(ctx context.Context) {
 	var wg sync.WaitGroup

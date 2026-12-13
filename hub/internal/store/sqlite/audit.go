@@ -18,7 +18,7 @@ import (
 const auditColumns = `seq, id, at, actor, token, app, apps, action, detail, prev, hash`
 
 // auditSelect reads entries with the member behind a member entry, who is
-// found through the token the entry used (ADR-0037 §7).
+// found through the token the entry used (ADR-0038 §7).
 const auditSelect = `SELECT a.seq, a.id, a.at, a.actor, a.token, a.app, a.apps, a.action, a.detail, a.prev, a.hash,
 	m.id, m.name, m.email
 	FROM audit_log a LEFT JOIN tokens t ON t.id = a.token LEFT JOIN members m ON m.id = t.member`

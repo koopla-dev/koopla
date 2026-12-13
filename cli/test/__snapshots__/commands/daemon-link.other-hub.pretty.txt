@@ -1,0 +1,13 @@
+
+  {r}✕{/} {w}The local hub is already linked to {/}{b}https://hub.team.dev{/}
+    {d}It links to one team hub at a time. The code isn't spent.{/}
+
+    {w}Try{/}
+    {d}·{/} unlink it: {g}koopla daemon unlink{/}
+    {d}·{/} then run:
+      {g}koopla daemon link https://hub.other.dev --code KPL-7Q4-M2X --app notes --{/}
+{g}app budget-sync{/}
+
+  {d}E-LINK-OTHER-HUB · koopla.dev/docs/errors/link-other-hub{/}
+
+[exit 1]

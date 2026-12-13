@@ -1,0 +1,14 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "x": {
+      "operation": "x"
+    }
+  },
+  "server": "${DEMO_URL}",
+  "headers": {
+    "Authorization": "Bearer ${DEMO_TOKEN}"
+  },
+  "group": "Finance"
+}

@@ -23,6 +23,7 @@ type Events struct {
 	randomMu  sync.Mutex
 	wake      func()
 	changed   func(domain.EventID)
+	forward   func()
 	contracts *contracts
 	ruleSets  *ruleSets
 	// retention is how long events are kept.
@@ -34,14 +35,21 @@ type Events struct {
 // that makes its unreachable app reachable again (ADR-0013 §5); cmd passes
 // Dispatcher.Notify. It must not block. changed is called with each event
 // Publish records, valid or not, after its commit; cmd passes
-// Activity.Changed (ADR-0015 §7). It must not block either.
-func NewEvents(store Store, now func() time.Time, random io.Reader, wake func(), changed func(domain.EventID)) *Events {
+// Activity.Changed (ADR-0015 §7). It must not block either. forward is
+// called after an event of an app this hub shares with a team hub is stored
+// with its outbox row (ADR-0035 §5); cmd passes Upstream.Notify on a hub
+// with --home, and nil elsewhere.
+func NewEvents(store Store, now func() time.Time, random io.Reader, wake func(), changed func(domain.EventID), forward func()) *Events {
+	if forward == nil {
+		forward = func() {}
+	}
 	return &Events{
 		store:     store,
 		now:       now,
 		random:    random,
 		wake:      wake,
 		changed:   changed,
+		forward:   forward,
 		contracts: newContracts(),
 		ruleSets:  &ruleSets{},
 		retention: func() time.Duration { return domain.EventRetention },
@@ -50,7 +58,7 @@ func NewEvents(store Store, now func() time.Time, random io.Reader, wake func(),
 
 // SetRetention makes Events keep events for as long as keep says, asked on
 // every write, in place of domain.EventRetention. cmd passes
-// Settings.Retention before the hub serves (ADR-0037 §5).
+// Settings.Retention before the hub serves (ADR-0038 §5).
 func (e *Events) SetRetention(keep func() time.Duration) { e.retention = keep }
 
 // EventReceipt is what the hub answers a stored event with.
@@ -87,7 +95,20 @@ type intake struct {
 // A match of a paused rule is recorded as a paused delivery, without
 // running its map: it is mapped when the rule resumes (ADR-0022 §6). The
 // store keeps it paused even when the pause came after this read.
+//
+// A valid event of an app this hub shares with a team hub gets an outbox
+// row in the same Update, and forward is called after the commit
+// (ADR-0035 §5).
 func (e *Events) Publish(ctx context.Context, who domain.Principal, app domain.AppID, doc []byte) (EventReceipt, error) {
+	return e.PublishOnce(ctx, who, app, doc, "")
+}
+
+// PublishOnce is Publish with the publisher's Idempotency-Key, which names
+// one event of app for the event's retention, "" for none (ADR-0035 §6). A
+// message the key already names is not recorded again: PublishOnce answers
+// the first event's receipt, or its *domain.InvalidEventError. Another
+// message with the key fails with a *domain.IdempotencyKeyReusedError.
+func (e *Events) PublishOnce(ctx context.Context, who domain.Principal, app domain.AppID, doc []byte, key string) (EventReceipt, error) {
 	if err := who.Require(domain.ScopeEventsPublish); err != nil {
 		return EventReceipt{}, err
 	}
@@ -105,6 +126,7 @@ func (e *Events) Publish(ctx context.Context, who domain.Principal, app domain.A
 
 	rec := domain.EventRecord{
 		App: app, Event: msg.Event, Version: in.manifest.Version, ReceivedAt: e.now(), Payload: msg.Payload,
+		IdempotencyKey: key,
 	}
 	contract, err := e.contracts.get(in.manifest.Manifest)
 	if err != nil {
@@ -141,13 +163,20 @@ func (e *Events) Publish(ctx context.Context, who domain.Principal, app domain.A
 		}
 	}
 
-	released, err := e.record(ctx, rec, deliveries)
+	out, err := e.record(ctx, rec, msg, deliveries)
 	if err != nil {
 		return EventReceipt{}, err
 	}
-	e.changed(rec.ID)
-	if released || slices.ContainsFunc(deliveries, func(d domain.Delivery) bool { return d.State == domain.DeliveryPending }) {
-		e.wake()
+	if out.repeated != nil {
+		rec = *out.repeated
+	} else {
+		e.changed(rec.ID)
+		if out.released || slices.ContainsFunc(deliveries, func(d domain.Delivery) bool { return d.State == domain.DeliveryPending }) {
+			e.wake()
+		}
+		if out.forwarded {
+			e.forward()
+		}
 	}
 	if rec.Problems != nil {
 		return EventReceipt{}, &domain.InvalidEventError{ID: rec.ID, Problems: rec.Problems}
@@ -211,17 +240,57 @@ func (e *Events) drawIDs(rec *domain.EventRecord, n int) ([]domain.CallID, error
 	return calls, nil
 }
 
+// recorded is what record did.
+type recorded struct {
+	// released reports whether the event made its app reachable again.
+	released bool
+	// forwarded reports whether it added an outbox row.
+	forwarded bool
+	// repeated is the event the Idempotency-Key named, when the message
+	// repeats it: then nothing was stored.
+	repeated *domain.EventRecord
+}
+
 // record stores the event and its deliveries, deletes up to pruneLimit
 // events past retention, and marks the app as seen. It reads the app again,
-// so it never undoes a publish made meanwhile. released reports whether
-// that made the app reachable again.
-func (e *Events) record(ctx context.Context, rec domain.EventRecord, deliveries []domain.Delivery) (released bool, err error) {
-	err = e.store.Update(ctx, func(tx Tx) error {
+// so it never undoes a publish made meanwhile. A valid event of a shared
+// app gets its outbox row (ADR-0035 §5). With an Idempotency-Key, it first
+// looks for the event the key names, in the same Update, so two publishes
+// with one key store one event (ADR-0035 §6).
+func (e *Events) record(ctx context.Context, rec domain.EventRecord, msg domain.EventMessage, deliveries []domain.Delivery) (recorded, error) {
+	var out recorded
+	err := e.store.Update(ctx, func(tx Tx) error {
+		out = recorded{}
+		if rec.IdempotencyKey != "" {
+			first, err := tx.EventByIdempotencyKey(ctx, rec.App, rec.IdempotencyKey)
+			var notFound *domain.EventNotFoundError
+			switch {
+			case err == nil && first.Repeats(msg):
+				out.repeated = &first
+				return nil
+			case err == nil:
+				return &domain.IdempotencyKeyReusedError{App: rec.App, Event: first.ID}
+			case !errors.As(err, &notFound):
+				return err
+			}
+		}
 		if err := tx.AddEvent(ctx, rec, deliveries); err != nil {
 			return err
 		}
 		if err := tx.DeleteEvents(ctx, rec.ReceivedAt.Add(-e.retention()), pruneLimit); err != nil {
 			return err
+		}
+		if rec.Problems == nil {
+			shared, err := tx.Shared(ctx, rec.App)
+			if err != nil {
+				return err
+			}
+			if shared {
+				if err := tx.AddOutboxItem(ctx, rec.ID); err != nil {
+					return err
+				}
+				out.forwarded = true
+			}
 		}
 		app, err := tx.App(ctx, rec.App)
 		if err != nil || !rec.ReceivedAt.After(app.LastSeen) {
@@ -229,10 +298,10 @@ func (e *Events) record(ctx context.Context, rec domain.EventRecord, deliveries 
 		}
 		updated := app
 		updated.LastSeen = rec.ReceivedAt
-		released = app.Unreachable() && !updated.Unreachable()
+		out.released = app.Unreachable() && !updated.Unreachable()
 		return tx.PutApp(ctx, updated)
 	})
-	return released, err
+	return out, err
 }
 
 // ruleSets caches one compiled rule set, the newest revision it has seen,

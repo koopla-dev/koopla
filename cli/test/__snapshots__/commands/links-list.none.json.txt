@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "hub": "https://hub.team.dev",
+  "links": [],
+  "warnings": [],
+  "next": [
+    "koopla links code <name>"
+  ]
+}
+
+[exit 0]

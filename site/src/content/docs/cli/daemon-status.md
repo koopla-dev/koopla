@@ -16,13 +16,15 @@ $ koopla daemon status
 
 When it doesn't run, the first line says `The local hub isn't running`, then whether it starts at the next login (`the next login can't start it` when the entry's binary is gone), and the Next block offers `koopla daemon start`. When the login entry runs a `koopla-hub` that is no longer there, it warns with [`W-DAEMON-BINARY-MISSING`](/docs/errors/daemon-binary-missing/).
 
+While the hub runs, a block after its facts says whether it's linked to a team hub ([`koopla daemon link`](/docs/cli/daemon-link/)): `● Linked to hub.team.dev as ada`, `○ Reconnecting to hub.team.dev`, with why and the next try, or `○ Not linked to a team hub`. A linked hub lists its shared apps and how many events wait to send. When the team hub revoked the link, it warns with [`W-LINK-REVOKED`](/docs/errors/link-revoked/).
+
 ### Exit codes
 
 `koopla daemon status` exits 0 whether or not the hub runs; read `running` from `--json`. It exits 2 for a bad flag or `KOOPLA_HOME`.
 
 ### JSON
 
-With `--json`: `running`, `change` (`null`), `url`, `pid`, `version` and `started_at` (each `null` when it doesn't run), `home`, `log`, `operator_token`, `autostart` and `dashboard`, as in [`koopla daemon start`](/docs/cli/daemon-start/).
+With `--json`: `running`, `change` (`null`), `url`, `pid`, `version` and `started_at` (each `null` when it doesn't run), `home`, `log`, `operator_token`, `autostart`, `dashboard` and `link` (the link to a team hub, `null` when the hub doesn't run or has none to report), as in [`koopla daemon start`](/docs/cli/daemon-start/).
 
 ```json
 {
@@ -43,6 +45,7 @@ With `--json`: `running`, `change` (`null`), `url`, `pid`, `version` and `starte
     "binary": null
   },
   "dashboard": null,
+  "link": null,
   "warnings": [],
   "next": ["koopla daemon start"]
 }

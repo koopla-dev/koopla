@@ -1,0 +1,11 @@
+
+{g}✓{/} Linked to {w}hub.team.dev{/} as {w}ada{/}
+{y}!{/} Not connected yet  {d}hub.team.dev isn't answering: connection refused{/}
+    The local hub keeps trying on its own. {g}koopla daemon status{/} shows when it's
+    connected.
+
+  {w}Shared apps{/}
+    {d}○{/} budget-sync    as {w}ada-budget-sync{/}{d} · closed here, calls held{/}
+    {g}●{/} notes          as {w}ada-notes{/}
+
+[exit 0]

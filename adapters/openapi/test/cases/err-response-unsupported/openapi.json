@@ -1,0 +1,27 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "t",
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "https://api.example.com/v1"
+    }
+  ],
+  "paths": {
+    "/x": {
+      "get": {
+        "operationId": "x",
+        "responses": {
+          "404": {
+            "description": "no"
+          },
+          "default": {
+            "description": "err"
+          }
+        }
+      }
+    }
+  }
+}

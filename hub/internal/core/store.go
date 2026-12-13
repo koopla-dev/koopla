@@ -18,7 +18,7 @@ import (
 //     *domain.EventNotFoundError or *domain.RuleNotFoundError (ADR-0010 §8),
 //     *domain.RevisionNotFoundError (ADR-0017 §4) or
 //     *domain.SignInLinkNotFoundError (ADR-0036 §9), *domain.MemberNotFoundError or
-//     *domain.InviteNotFoundError (ADR-0037 §9). Any other failure is
+//     *domain.InviteNotFoundError (ADR-0038 §9). Any other failure is
 //     the adapter's own error, which callers treat as internal.
 //   - fn must not keep its transaction after it returns.
 type Store interface {
@@ -55,7 +55,7 @@ type ReadTx interface {
 	// SignInLinkByHash looks a sign-in link up by the hash of its secret.
 	SignInLinkByHash(ctx context.Context, hash string) (domain.SignInLink, error)
 	// Member returns a member, removed or not, or a
-	// *domain.MemberNotFoundError (ADR-0037 §2).
+	// *domain.MemberNotFoundError (ADR-0038 §2).
 	Member(ctx context.Context, id domain.MemberID) (domain.Member, error)
 	// MemberByEmail returns the current member with a lower-cased email, or
 	// a *domain.MemberNotFoundError.
@@ -70,10 +70,10 @@ type ReadTx interface {
 	// expired ones included, newest first.
 	OpenInvites(ctx context.Context) ([]domain.Invite, error)
 	// HubSettings returns the hub's settings: the defaults while no owner
-	// has changed one (ADR-0037 §5).
+	// has changed one (ADR-0038 §5).
 	HubSettings(ctx context.Context) (domain.HubSettings, error)
 	// NotificationChannels returns the channels an owner has set up, in any
-	// order. A channel never set up is left out (ADR-0037 §6).
+	// order. A channel never set up is left out (ADR-0038 §6).
 	NotificationChannels(ctx context.Context) ([]domain.ChannelConfig, error)
 	// DueNotifications returns up to limit pending deliveries on channel
 	// that are due at now, oldest notification first.
@@ -91,8 +91,15 @@ type ReadTx interface {
 	// made, and the zero time for none.
 	LastRuleNotification(ctx context.Context, rule domain.RuleID) (time.Time, error)
 	// AppTokens returns one app's tokens, revoked ones included, in any
-	// order.
+	// order. A linked app's are its link's tokens: those whose link is the
+	// app id's first segment (ADR-0035 §11).
 	AppTokens(ctx context.Context, app domain.AppID) ([]domain.Token, error)
+	// LinkTokens returns a link's tokens, revoked ones included, in any
+	// order.
+	LinkTokens(ctx context.Context, link domain.LinkName) ([]domain.Token, error)
+	// LinkExists reports whether the hub knows a link: a token or a
+	// pairing code names it.
+	LinkExists(ctx context.Context, link domain.LinkName) (bool, error)
 	// ServerCredential returns the sealed server credential of a token, or
 	// a *domain.CredentialNotFoundError when it has none (ADR-0030 §4).
 	ServerCredential(ctx context.Context, token domain.TokenID) (domain.SealedCredential, error)
@@ -167,6 +174,10 @@ type ReadTx interface {
 	// Event returns an event with its deliveries, sorted by rule. It
 	// returns a *domain.EventNotFoundError for an event it doesn't have.
 	Event(ctx context.Context, id domain.EventID) (domain.EventRecord, []domain.Delivery, error)
+	// EventByIdempotencyKey returns the app's event with that
+	// Idempotency-Key, without its deliveries, or a
+	// *domain.EventNotFoundError (ADR-0035 §6).
+	EventByIdempotencyKey(ctx context.Context, app domain.AppID, key string) (domain.EventRecord, error)
 
 	// The reads of the Events feed (ADR-0015). They read no bodies, and
 	// share one rule for an event's status that agrees with
@@ -189,6 +200,24 @@ type ReadTx interface {
 	// LatestEventAt returns when the newest event was received, and false
 	// when there are none.
 	LatestEventAt(ctx context.Context) (time.Time, bool, error)
+
+	// The local hub's link to a team hub (ADR-0035 §11), empty on a team
+	// hub.
+	//
+	// Upstream returns the link, and false when there is none.
+	Upstream(ctx context.Context) (domain.UpstreamLink, bool, error)
+	// RevokedUpstream returns the link the team hub revoked, and false when
+	// there is none.
+	RevokedUpstream(ctx context.Context) (domain.RevokedLink, bool, error)
+	// SharedApps returns the shared apps, sorted.
+	SharedApps(ctx context.Context) ([]domain.AppID, error)
+	// Shared reports whether app is shared.
+	Shared(ctx context.Context, app domain.AppID) (bool, error)
+	// WaitingOutbox returns up to limit waiting outbox rows with their
+	// events, oldest event first.
+	WaitingOutbox(ctx context.Context, limit int) ([]domain.OutboxItem, error)
+	// OutboxCounts counts the waiting and the failed outbox rows.
+	OutboxCounts(ctx context.Context) (waiting, failed int, err error)
 
 	// The audit log's reads (ADR-0019 §4). Entries come back as stored.
 	//
@@ -252,6 +281,26 @@ type Tx interface {
 	ClearSessions(ctx context.Context) error
 	// AddManifest stores a new version of an app.
 	AddManifest(ctx context.Context, m domain.ManifestRecord) error
+	// PutUpstream stores the link, in place of any other. DeleteUpstream
+	// deletes it with the shared apps and the whole outbox.
+	PutUpstream(ctx context.Context, u domain.UpstreamLink) error
+	DeleteUpstream(ctx context.Context) error
+	// PutRevokedUpstream remembers the link the team hub revoked, in place
+	// of any other; DeleteRevokedUpstream forgets it.
+	PutRevokedUpstream(ctx context.Context, r domain.RevokedLink) error
+	DeleteRevokedUpstream(ctx context.Context) error
+	// SetSharedApps replaces the shared apps. Each must exist.
+	SetSharedApps(ctx context.Context, apps []domain.AppID) error
+	// AddOutboxItem adds a waiting outbox row for an event; DeleteOutboxItem
+	// deletes its row; FailOutboxItem fails it with a reason.
+	AddOutboxItem(ctx context.Context, event domain.EventID) error
+	DeleteOutboxItem(ctx context.Context, event domain.EventID) error
+	FailOutboxItem(ctx context.Context, event domain.EventID, reason string) error
+	// ExpireOutbox fails, as domain.OutboxExpired, the waiting rows of
+	// events received before receivedBefore, and counts them.
+	ExpireOutbox(ctx context.Context, receivedBefore time.Time) (int, error)
+	// DropWaitingOutbox deletes every waiting row, and counts them.
+	DropWaitingOutbox(ctx context.Context) (int, error)
 	// PutToken inserts the token or replaces it. An app token's app must
 	// exist.
 	PutToken(ctx context.Context, t domain.Token) error

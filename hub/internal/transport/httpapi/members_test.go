@@ -196,7 +196,7 @@ func TestGoldenMembers(t *testing.T) {
 
 // TestInviteLinkNeverReachesTheLog: the link, and so its secret, is in the
 // response of the one request that creates it and nowhere else the hub
-// writes (ADR-0037 §3).
+// writes (ADR-0038 §3).
 func TestInviteLinkNeverReachesTheLog(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -374,7 +374,7 @@ var routeSamples = map[string]struct{ path, body string }{
 	"PUT /api/v1/members/{id}/role":             {body: `{"role":"viewer"}`},
 }
 
-// TestRoutesByRole is the routes test of ADR-0037 §12: every route of the
+// TestRoutesByRole is the routes test of ADR-0038 §12: every route of the
 // table, as every kind of caller, answers 403 exactly when the route's access
 // says that caller may not use it. Only the refusal is checked: what an
 // allowed caller gets depends on the request.
@@ -408,6 +408,9 @@ func TestRoutesByRole(t *testing.T) {
 	for _, route := range httpapi.Routes() {
 		if route.Access == httpapi.AccessPublic || route.Access == httpapi.AccessPersonal {
 			continue // they take no role
+		}
+		if strings.Contains(route.Pattern, "/api/v1/upstream") {
+			continue // only a --home hub serves it: elsewhere it answers not_found
 		}
 		method, path, _ := strings.Cut(route.Pattern, " ")
 		path = routeParam.ReplaceAllString(strings.ReplaceAll(strings.ReplaceAll(path, "{revision}", "1"), "{channel}", "slack"), "notes")

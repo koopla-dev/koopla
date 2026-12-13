@@ -1,4 +1,4 @@
-# ADR-0037: Members and roles: invites, member tokens, one role check in `core`, hub settings, notifications and the audit entries
+# ADR-0038: Members and roles: invites, member tokens, one role check in `core`, hub settings, notifications and the audit entries
 
 - **Status:** Accepted
 - **Date:** 2026-12-13

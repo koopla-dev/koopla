@@ -1,0 +1,8 @@
+--- stdout
+ok    No links on hub.team.dev
+
+next  koopla links code <name>
+--- stderr
+(nothing)
+
+[exit 0]

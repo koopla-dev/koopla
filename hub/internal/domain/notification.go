@@ -11,7 +11,7 @@ import (
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
-// Notifications (ADR-0037 §6): what the hub tells people, on which channel,
+// Notifications (ADR-0038 §6): what the hub tells people, on which channel,
 // and the outbox that carries it.
 
 // NotificationKind is what a notification is about.

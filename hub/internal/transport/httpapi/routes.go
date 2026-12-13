@@ -8,7 +8,7 @@ import (
 
 // Access is who a route lets in. It restates what the use cases behind the
 // route check, so a test can run each route as every kind of caller and fail
-// when the two disagree (ADR-0037 §4). `core` still makes the decision.
+// when the two disagree (ADR-0038 §4). `core` still makes the decision.
 type Access uint8
 
 // The ways a route lets callers in.
@@ -84,20 +84,22 @@ func open(h func(*api, http.ResponseWriter, *http.Request)) func(*api) http.Hand
 }
 
 // routeTable is every route of the API except the catch-all that answers
-// not_found, declared once so a test can run each one (ADR-0037 §4). The
+// not_found, declared once so a test can run each one (ADR-0038 §4). The
 // public and personal routes are listed here and nowhere else: adding one
 // means updating ADR-0007 §6.
 var routeTable = []route{
 	// Public: the pairing code in the body is the credential, and the OAuth
 	// state in the callback's query (ADR-0034 §5).
 	{"POST /api/v1/pairings", AccessPublic, open((*api).pair)},
+	// The link code in the body is the credential (ADR-0035 §4).
+	{"POST /api/v1/links", AccessPublic, open((*api).link)},
 	{"GET /api/v1/oauth/callback", AccessPublic, open((*api).oauthCallback)},
 	// Not public, though it authenticates on its own: it takes the operator
 	// token, or a sign-in link, which only this route redeems (ADR-0036 §9).
 	{"POST /api/v1/session", AccessPersonal, open((*api).signIn)},
 	{"DELETE /api/v1/session", AccessPersonal, authed((*api).signOut)},
 	// The invite's secret in the bearer header is the credential, as a
-	// sign-in link is (ADR-0037 §3).
+	// sign-in link is (ADR-0038 §3).
 	{"POST /api/v1/invites/accept", AccessPublic, open((*api).acceptInvite)},
 
 	{"GET /api/v1/hub", AccessViewer, authed((*api).hub)},
@@ -151,6 +153,11 @@ var routeTable = []route{
 	{"POST /api/v1/sign-in-links", AccessOperator, authed((*api).createSignInLink)},
 	{"POST /api/v1/tokens/{id}/consents", AccessEditor, authed((*api).startConsent)},
 	{"GET /api/v1/consents/{id}", AccessEditor, authed((*api).readConsent)},
+	{"GET /api/v1/upstream", AccessViewer, authed((*api).upstreamState)},
+	{"PUT /api/v1/upstream", AccessOwner, authed((*api).setUpstream)},
+	{"DELETE /api/v1/upstream", AccessOwner, authed((*api).unlink)},
+	{"GET /api/v1/links", AccessViewer, authed((*api).links)},
+	{"DELETE /api/v1/links/{name}", AccessOwner, authed((*api).revokeLink)},
 	{"GET /api/v1/members", AccessViewer, authed((*api).listMembers)},
 	{"POST /api/v1/invites", AccessOwner, authed((*api).createInvite)},
 	{"DELETE /api/v1/invites/{id}", AccessOwner, authed((*api).revokeInvite)},

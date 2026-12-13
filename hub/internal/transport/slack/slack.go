@@ -1,6 +1,6 @@
 // Package slack sends a Slack channel's notifications: one POST of
 // {text, blocks} to an incoming webhook URL, which Mattermost and other
-// compatible services take too (ADR-0037 §6). It implements
+// compatible services take too (ADR-0038 §6). It implements
 // core.NotificationSender, and sends through transport/egress, so it
 // reaches only the URLs calls may reach.
 package slack

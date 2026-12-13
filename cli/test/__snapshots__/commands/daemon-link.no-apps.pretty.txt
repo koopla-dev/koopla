@@ -1,0 +1,10 @@
+
+  {r}✕{/} {w}The local hub has no apps to share{/}
+    {d}Pair an app with it, then link.{/}
+
+    {w}Try{/}
+    {d}·{/} pair it first, from its folder: {g}koopla pair{/}
+
+  {d}E-LINK-APP-UNKNOWN · koopla.dev/docs/errors/link-app-unknown{/}
+
+[exit 1]

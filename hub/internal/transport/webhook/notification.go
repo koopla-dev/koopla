@@ -23,7 +23,7 @@ type notificationMessage struct {
 // Notifier sends a webhook channel's notifications: a Standard Webhooks
 // message {type, timestamp, data}, signed with the call key and the endpoint
 // id koopla:notifications, so it can't pass as a call to an app or as an
-// audit entry (ADR-0037 §6). It implements core.NotificationSender, and
+// audit entry (ADR-0038 §6). It implements core.NotificationSender, and
 // sends through the same egress client as the audit sender.
 type Notifier struct{ s *Sender }
 

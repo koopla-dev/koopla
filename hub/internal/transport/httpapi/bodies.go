@@ -422,8 +422,10 @@ func writeBody(w http.ResponseWriter, status int, contentType string, body any) 
 type pairingCodeBody struct {
 	ID string `json:"id"`
 	// Code is set only in the response that creates the code.
-	Code      string   `json:"code,omitempty"`
-	Scopes    []string `json:"scopes"`
+	Code string `json:"code,omitempty"`
+	// Scopes are an app's code's; a link code has Link instead.
+	Scopes    []string `json:"scopes,omitempty"`
+	Link      string   `json:"link,omitempty"`
 	CreatedAt string   `json:"createdAt"`
 	ExpiresAt string   `json:"expiresAt"`
 	Status    string   `json:"status"` // "active", "used" or "expired"
@@ -617,6 +619,7 @@ func pairingCode(s core.CodeStatus) pairingCodeBody {
 	body := pairingCodeBody{
 		ID:        string(c.ID),
 		Scopes:    scopes(c.Scopes),
+		Link:      string(c.Link),
 		CreatedAt: timestamp(c.CreatedAt),
 		ExpiresAt: timestamp(c.ExpiresAt),
 		Status:    string(s.Status),

@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "change": "linked",
+  "added": [
+    "budget-sync",
+    "notes"
+  ],
+  "removed": [],
+  "link": {
+    "state": "linked",
+    "since": "2026-12-12T09:14:03.000Z",
+    "hub": "https://hub.team.dev",
+    "link": "ada",
+    "apps": [
+      {
+        "app": "budget-sync",
+        "as": "ada-budget-sync",
+        "online": false,
+        "session": false
+      },
+      {
+        "app": "notes",
+        "as": "ada-notes",
+        "online": true,
+        "session": true
+      }
+    ],
+    "outbox": {
+      "waiting": 0,
+      "failed": 0
+    },
+    "reason": null,
+    "error": null,
+    "retry_at": null
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

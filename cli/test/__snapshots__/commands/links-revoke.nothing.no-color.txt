@@ -1,0 +1,6 @@
+--- stdout
+ok    cy isn't linked, nothing to revoke
+--- stderr
+(nothing)
+
+[exit 0]

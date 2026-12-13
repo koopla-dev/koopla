@@ -170,6 +170,8 @@ export function byWhom(actor: AuditActor): string {
       return "the hub";
     case "app":
       return "an app";
+    case "link":
+      return "a link";
   }
 }
 

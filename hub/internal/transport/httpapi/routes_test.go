@@ -15,7 +15,7 @@ import (
 var routeParam = regexp.MustCompile(`\{[a-z]+\}`)
 
 // TestRouteTable: every entry of the route table is a route the handler
-// serves, and none is declared twice. The role test of ADR-0037 §12 runs the
+// serves, and none is declared twice. The role test of ADR-0038 §12 runs the
 // same table, so a route that isn't in it can't be answered at all.
 func TestRouteTable(t *testing.T) {
 	t.Parallel()
@@ -29,6 +29,9 @@ func TestRouteTable(t *testing.T) {
 		seen[route.Pattern] = true
 		if route.Access == 0 {
 			t.Errorf("%s has no access class", route.Pattern)
+		}
+		if strings.Contains(route.Pattern, "/api/v1/upstream") {
+			continue // only a --home hub serves it: elsewhere it answers not_found
 		}
 		method, path, ok := strings.Cut(route.Pattern, " ")
 		if !ok {

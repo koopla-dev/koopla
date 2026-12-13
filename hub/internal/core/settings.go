@@ -10,7 +10,7 @@ import (
 )
 
 // Settings is the hub-wide settings: its name and how long it keeps events
-// (ADR-0037 §5). It loads them once at start and replaces its copy after
+// (ADR-0038 §5). It loads them once at start and replaces its copy after
 // each committed change, so hot paths, such as pruning on every event, read
 // memory and not the store. The hub is the only process that writes them.
 // It is safe for concurrent use.

@@ -89,10 +89,10 @@ type ListedToken struct {
 // request (ADR-0007 §7). A session also asks its parent, the token that
 // signed it in, and a member token its member, so revoking the parent,
 // removing the member and changing their role all take effect on the next
-// request (ADR-0037 §2). It fails with domain.ErrUnauthenticated for a
+// request (ADR-0038 §2). It fails with domain.ErrUnauthenticated for a
 // secret that is unknown, revoked or expired. A sign-in link or an invite
 // is not a token, so each is unknown here: only SignInWithLink and
-// Members.Accept take one (ADR-0036 §9, ADR-0037 §3).
+// Members.Accept take one (ADR-0036 §9, ADR-0038 §3).
 func (a *Access) Authenticate(ctx context.Context, secret string) (domain.Principal, error) {
 	if secret == "" {
 		return domain.Principal{}, domain.ErrUnauthenticated
@@ -172,7 +172,7 @@ func principalOf(ctx context.Context, tx ReadTx, token domain.Token, now time.Ti
 		}
 	case domain.TokenMember:
 		return memberPrincipal(ctx, tx, token)
-	case domain.TokenOperator, domain.TokenApp, domain.TokenCI:
+	case domain.TokenOperator, domain.TokenApp, domain.TokenCI, domain.TokenLink:
 		return token.Principal(), nil
 	default:
 		return domain.Principal{}, domain.ErrUnauthenticated
@@ -475,7 +475,7 @@ func (a *Access) SignInWithLink(ctx context.Context, link string) (secret string
 
 // requireOperatorPrincipal fails with a *ForbiddenError, with nothing set,
 // unless who is the operator. Signing in and sign-in links are the two
-// things that stay the operator's, and not an owner's (ADR-0037 §4).
+// things that stay the operator's, and not an owner's (ADR-0038 §4).
 func requireOperatorPrincipal(who domain.Principal) error {
 	if who.Kind != domain.PrincipalOperator {
 		return &domain.ForbiddenError{}
@@ -541,15 +541,31 @@ func (a *Access) CreatePairingCode(ctx context.Context, who domain.Principal, sc
 		granted = domain.SortScopes(granted)
 	}
 
+	return a.createCode(ctx, who, domain.PairingCode{Scopes: granted}, func(tx Tx) error {
+		for _, s := range granted {
+			if app := s.App(); app != "" {
+				if err := appExists(ctx, tx, app, s); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// createCode stores a new code like template, with its id, hash and times,
+// after check passes in the same Update, and draws another code when its
+// text is taken.
+func (a *Access) createCode(ctx context.Context, who domain.Principal, template domain.PairingCode, check func(Tx) error) (CreatedCode, error) {
 	for {
-		created, err := a.createPairingCode(ctx, who, granted)
+		created, err := a.createPairingCode(ctx, who, template, check)
 		if !errors.Is(err, errCodeTaken) {
 			return created, err
 		}
 	}
 }
 
-func (a *Access) createPairingCode(ctx context.Context, who domain.Principal, scopes []domain.Scope) (CreatedCode, error) {
+func (a *Access) createPairingCode(ctx context.Context, who domain.Principal, template domain.PairingCode, check func(Tx) error) (CreatedCode, error) {
 	var idBytes [domain.IDBytes]byte
 	if err := a.read(idBytes[:]); err != nil {
 		return CreatedCode{}, err
@@ -563,20 +579,13 @@ func (a *Access) createPairingCode(ctx context.Context, who domain.Principal, sc
 	if err != nil {
 		return CreatedCode{}, err
 	}
-	code := domain.PairingCode{
-		ID:        domain.NewPairingCodeID(idBytes),
-		Hash:      domain.HashSecret(text),
-		Scopes:    scopes,
-		CreatedAt: now,
-		ExpiresAt: now.Add(domain.PairingCodeLifetime),
-	}
+	code := template
+	code.ID = domain.NewPairingCodeID(idBytes)
+	code.Hash = domain.HashSecret(text)
+	code.CreatedAt, code.ExpiresAt = now, now.Add(domain.PairingCodeLifetime)
 	err = a.store.Update(ctx, func(tx Tx) error {
-		for _, s := range scopes {
-			if app := s.App(); app != "" {
-				if err := appExists(ctx, tx, app, s); err != nil {
-					return err
-				}
-			}
+		if err := check(tx); err != nil {
+			return err
 		}
 		if err := tx.DeletePairingCodes(ctx, now.Add(-domain.PairingCodeRetention)); err != nil {
 			return err
@@ -661,10 +670,12 @@ func (a *Access) PairingCode(ctx context.Context, who domain.Principal, id domai
 //
 // It fails with domain.ErrPairingCodeInvalid, ErrPairingCodeExpired or
 // ErrPairingCodeUsed, each of which spends one of the hub's attempts, and
-// with a *domain.TooManyAttemptsError once they are used up. It also fails
-// with Publish's errors, and with a *domain.ForbiddenError when the code's
-// scopes don't cover what the manifest declares. None of those spends the
-// code.
+// with a *domain.TooManyAttemptsError once they are used up. A link code is
+// a *domain.WrongCodeKindError, which matches ErrPairingCodeInvalid. It
+// also fails with Publish's errors, with a *domain.AppIDReservedError for
+// an app id a link owns (ADR-0035 §3), and with a *domain.ForbiddenError
+// when the code's scopes don't cover what the manifest declares. None of
+// those spends the code.
 //
 // The publish runs the publish step, as Registry.Publish does: a breaking
 // change pauses the active rules it affects, in the same transaction, and
@@ -710,8 +721,11 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 	)
 	err = a.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
-		c, err := activeCode(ctx, tx, normalized, now)
+		c, err := activeCode(ctx, tx, normalized, now, false)
 		if err != nil {
+			return err
+		}
+		if err := checkNotReserved(ctx, tx, m.App); err != nil {
 			return err
 		}
 		token.Scopes = c.Scopes
@@ -753,15 +767,17 @@ func (a *Access) pair(ctx context.Context, code string, doc []byte) (Paired, err
 }
 
 // activeCode returns the stored code whose normalised text is normalized,
-// when it may pair an app at now. Otherwise it fails with
-// domain.ErrPairingCodeInvalid, ErrPairingCodeUsed or ErrPairingCodeExpired,
-// the failures that spend a pairing attempt (ADR-0007 §4).
-func activeCode(ctx context.Context, tx ReadTx, normalized string, now time.Time) (domain.PairingCode, error) {
-	return activeCodeByHash(ctx, tx, domain.HashSecret(normalized), now)
+// when it may pair an app at now, or link a local hub when link is true.
+// Otherwise it fails with domain.ErrPairingCodeInvalid, ErrPairingCodeUsed
+// or ErrPairingCodeExpired, the failures that spend a pairing attempt
+// (ADR-0007 §4), or with a *domain.WrongCodeKindError, which matches the
+// first and spends one too (ADR-0035 §4).
+func activeCode(ctx context.Context, tx ReadTx, normalized string, now time.Time, link bool) (domain.PairingCode, error) {
+	return activeCodeByHash(ctx, tx, domain.HashSecret(normalized), now, link)
 }
 
 // activeCodeByHash is activeCode for the code whose hash is hash.
-func activeCodeByHash(ctx context.Context, tx ReadTx, hash string, now time.Time) (domain.PairingCode, error) {
+func activeCodeByHash(ctx context.Context, tx ReadTx, hash string, now time.Time, link bool) (domain.PairingCode, error) {
 	c, err := tx.PairingCodeByHash(ctx, hash)
 	var notFound *domain.PairingCodeNotFoundError
 	switch {
@@ -769,6 +785,8 @@ func activeCodeByHash(ctx context.Context, tx ReadTx, hash string, now time.Time
 		return domain.PairingCode{}, domain.ErrPairingCodeInvalid
 	case err != nil:
 		return domain.PairingCode{}, err
+	case (c.Link != "") != link:
+		return domain.PairingCode{}, &domain.WrongCodeKindError{Link: c.Link != ""}
 	}
 	switch c.Status(now) {
 	case domain.PairingCodeUsed:
@@ -780,10 +798,10 @@ func activeCodeByHash(ctx context.Context, tx ReadTx, hash string, now time.Time
 	return c, nil
 }
 
-// spendsAttempt reports whether a pairing that failed with err spends one
-// of the hub's attempts: only a code that is unknown, used or expired does
-// (ADR-0007 §4), and a wait for a sign-in another code started
-// (ADR-0034 §6).
+// spendsAttempt reports whether a pairing or a link that failed with err
+// spends one of the hub's attempts: only a code that is unknown, used,
+// expired or of the other kind does (ADR-0007 §4, ADR-0035 §4), and a wait
+// for a sign-in another code started (ADR-0034 §6).
 func spendsAttempt(err error) bool {
 	return errors.Is(err, domain.ErrPairingCodeInvalid) ||
 		errors.Is(err, domain.ErrPairingCodeExpired) ||

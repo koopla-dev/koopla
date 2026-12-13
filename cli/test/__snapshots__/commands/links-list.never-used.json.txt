@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "hub": "https://hub.team.dev",
+  "links": [
+    {
+      "name": "ada",
+      "token_id": "tok_3f9a3f9a3f9a3f9a",
+      "prefix": "kpl_hub_3f9a",
+      "created_at": "2026-12-12T06:14:03.000Z",
+      "last_used_at": null,
+      "apps": [
+        "ada-budget-sync",
+        "ada-notes"
+      ],
+      "connected": 0
+    }
+  ],
+  "warnings": [],
+  "next": []
+}
+
+[exit 0]

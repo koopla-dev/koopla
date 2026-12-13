@@ -129,6 +129,8 @@ The rules:
 - **An event counts towards presence,** as a publish, a heartbeat and an answered call do (ADR-0005 §2).
 - **Publishing never waits for a call.** The `202` means the event and its deliveries are stored. If an action downstream takes 300 seconds, the publisher's request doesn't wait for it.
 
+> [ADR-0035 §6](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#6-no-loops-events-cross-once-upward): a publish may send `Idempotency-Key`. A repeat with the same key for the same app answers `202` with the first event's receipt and records nothing. On a daemon with a link, a shared app's event also gets an outbox row in the same `Update` ([ADR-0035 §5](0035-team-hub-link-linked-apps-link-credential-and-dropped-links.md#5-events-go-up-calls-come-down)).
+
 ### 3. Rules
 
 A rule wires one event to one action. Rules live in git, one rule per YAML file, conventionally under `rules/`:

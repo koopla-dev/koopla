@@ -18,6 +18,9 @@ import {
   codeCreated,
   contractPublished,
   entry,
+  linkCodeCreated,
+  linkCreated,
+  linkRevoked,
   operatorCreated,
   ruleApplied,
   rulePaused,
@@ -33,7 +36,8 @@ import { BOARD_FINDINGS } from "../e2e/audit-fixtures.js";
 const text = (parts: readonly Part[]) => parts.map((p) => p.text).join("");
 const sentence = (e: AuditEntry) => {
   const d = describe(e);
-  return `${d.actor} ${text(d.sentence)}`;
+  const label = d.actorLabel === undefined ? "" : `${d.actorLabel} `;
+  return `${label}${d.actor} ${text(d.sentence)}`;
 };
 /** Each line as "key value"; apps and hash lines in their own words. */
 const lines = (e: AuditEntry) =>
@@ -401,6 +405,87 @@ it("token.code_created (§3.5) gives the code's minutes", () => {
   ]);
 });
 
+it("token.code_created (§3.5) for a link code names the link, first", () => {
+  expect(sentence(linkCodeCreated())).toBe(
+    "Operator created a one-time link code for ada",
+  );
+  expect(lines(linkCodeCreated()).slice(0, 3)).toEqual([
+    "link ada",
+    "code pc_01kbx8g7q0r5t2v5",
+    "expiry 10 minutes, single use",
+  ]);
+});
+
+group("link.created (§3.15)", () => {
+  it("a first link, with the link as the actor", () => {
+    const d = describe(linkCreated());
+    expect(d.actor).toBe("ada");
+    expect(d.actorLabel).toBe("Link");
+    expect(sentence(linkCreated())).toBe("Link ada linked a local hub");
+    expect(d.tone).toBe("default");
+    expect(lines(linkCreated())).toEqual([
+      "token tok_7d2e4be27a10c9d3",
+      "prefix kpl_hub_3f9a…",
+      "code pc_01kbx8g7q0r5t2v5",
+      `entry #60 · ${linkCreated().id}`,
+      "hash 5e8848a1c0d2…",
+    ]);
+  });
+
+  it("replacing the one linked before, one token per line", () => {
+    const e = linkCreated(62, ["tok_1111111111111111", "tok_2222222222222222"]);
+    expect(sentence(e)).toBe(
+      "Link ada linked a local hub, replacing the one linked before",
+    );
+    expect(lines(e).slice(3, 5)).toEqual([
+      "replaced tok_1111111111111111",
+      "replaced tok_2222222222222222",
+    ]);
+  });
+});
+
+group("link.revoked (§3.16)", () => {
+  it("by the operator", () => {
+    expect(sentence(linkRevoked())).toBe("Operator revoked the link ada");
+    expect(describe(linkRevoked()).actorLabel).toBeUndefined();
+    expect(lines(linkRevoked()).slice(0, 2)).toEqual([
+      "tokens tok_7d2e4be27a10c9d3",
+      "apps ada-budget-sync  ada-notes",
+    ]);
+  });
+
+  it("by the link itself, unlinking", () => {
+    const e = linkRevoked(63, "link");
+    expect(describe(e).actorLabel).toBe("Link");
+    expect(sentence(e)).toBe("Link ada unlinked its local hub");
+    expect(describe(e).tone).toBe("default");
+  });
+
+  it("without a link name", () => {
+    expect(sentence(entry(64, "link.revoked", {}))).toBe(
+      "Operator revoked a link",
+    );
+    const e = entry(65, "link.created", {}, { actor: "link" });
+    expect(describe(e).actorLabel).toBeUndefined();
+    expect(sentence(e)).toBe("A link linked a local hub");
+  });
+});
+
+it("a link's app acting is that app (§3.17)", () => {
+  const e = contractPublished(
+    66,
+    { version: "0.3.0", previous: null },
+    {
+      app: "ada-notes",
+      apps: ["ada-notes"],
+      token: "tok_7d2e4be27a10c9d3",
+    },
+  );
+  expect(sentence(e)).toBe("ada-notes published its first contract, v0.3.0");
+  expect(describe(e).actorLabel).toBeUndefined();
+  expect(lines(e)).toContain("credential tok_7d2e4be27a10c9d3");
+});
+
 group("token.revoked (§3.6)", () => {
   it("names the prefix and its app", () => {
     expect(sentence(tokenRevoked())).toBe(
@@ -755,6 +840,8 @@ group("missing or broken data (§3.10)", () => {
       "rule.resumed",
       "rule.pinned",
       "rule.unpinned",
+      "link.created",
+      "link.revoked",
     ])
       for (const detail of [
         {},
@@ -795,6 +882,12 @@ group("the URL (§4)", () => {
     ).toEqual({ actor: "app", kind: "rule", app: "shop", q: "4f2a91c" });
   });
 
+  it("keeps the link kind, but no link actor: it has no chip", () => {
+    expect(auditSearch({ actor: "link", kind: "link" })).toEqual({
+      kind: "link",
+    });
+  });
+
   it("drops the rest", () => {
     expect(
       auditSearch({ actor: "people", kind: "access", app: "Shop!", q: "" }),
@@ -826,7 +919,7 @@ const byMember = (
     ...patch,
   });
 
-group("a member as the actor (§3.15)", () => {
+group("a member as the actor (§3.18)", () => {
   const applied = byMember(20, "rule.applied", {
     added: ["a"],
     changed: [],
@@ -898,7 +991,7 @@ group("a member as the actor (§3.15)", () => {
   });
 });
 
-group("member.* (§3.16)", () => {
+group("member.* (§3.19)", () => {
   const sentenceOf = (e: AuditEntry) => sentence(e);
   const detailsOf = (e: AuditEntry, n: number) => lines(e).slice(1, 1 + n);
   const JONAS = "jonas@acme.io";
@@ -1072,7 +1165,7 @@ const channel = (
 const settingChanged = (setting: string, before: unknown, after: unknown) =>
   byMember(50, "settings.changed", { setting, before, after });
 
-group("settings.changed, the new settings (§3.16)", () => {
+group("settings.changed, the new settings (§3.19)", () => {
   it("hub.name", () => {
     const e = settingChanged("hub.name", "hub.local", "acme-hub");
     expect(sentence(e)).toBe(

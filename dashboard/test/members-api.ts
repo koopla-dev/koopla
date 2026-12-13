@@ -1,5 +1,5 @@
 // A fake of the hub's members, invites, settings and notifications endpoints
-// (ADR-0037 §8), for the Settings tests. Each test sets its state and reads
+// (ADR-0038 §8), for the Settings tests. Each test sets its state and reads
 // the requests it got.
 import type {
   Invite,

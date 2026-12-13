@@ -58,7 +58,7 @@ func (a *api) stream(w http.ResponseWriter, r *http.Request, who domain.Principa
 				return
 			}
 			// A role changed while the stream is open: tell the client at
-			// once, so it shows what the new role may do (ADR-0037 §11).
+			// once, so it shows what the new role may do (ADR-0038 §11).
 			if now.Role != who.Role || now.Member != who.Member {
 				who = now
 				if !a.sendChanges(r.Context(), w, rc, who, []core.Topic{core.TopicHub}) {

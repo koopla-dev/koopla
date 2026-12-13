@@ -1,0 +1,12 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "x": {
+      "operation": "x"
+    },
+    "y": {
+      "operation": "y"
+    }
+  }
+}

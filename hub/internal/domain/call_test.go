@@ -29,6 +29,12 @@ func TestCanReceiveCalls(t *testing.T) {
 	// A stdio server's grant is the hub's MCP config, which only the adapter
 	// knows: it refuses an app it doesn't run (ADR-0025 §6).
 	stdio := domain.Transport{Kind: domain.TransportMCP}
+	// A linked app is called while its link has an active token
+	// (ADR-0035 §4).
+	socket := domain.Transport{Kind: domain.TransportWebSocket}
+	link := domain.Token{ID: "tok_4", Kind: domain.TokenLink, Link: "ada", CreatedAt: t0}
+	revokedLink := link
+	revokedLink.ID, revokedLink.RevokedAt = "tok_5", t0.Add(time.Minute)
 
 	tests := []struct {
 		name   string
@@ -47,6 +53,9 @@ func TestCanReceiveCalls(t *testing.T) {
 		{"a paired MCP server with a token without actions:serve", paired, []domain.Token{noServe}, false},
 		{"a stdio MCP server with no token", stdio, nil, true},
 		{"a stdio MCP server with a revoked token", stdio, []domain.Token{revoked}, true},
+		{"a linked app whose link has an active token", socket, []domain.Token{link}, true},
+		{"a linked app whose link's tokens are revoked", socket, []domain.Token{revokedLink}, false},
+		{"a linked app with a revoked and an active link token", socket, []domain.Token{revokedLink, link}, true},
 	}
 	for _, tt := range tests {
 		if got := domain.CanReceiveCalls(tt.to, tt.tokens, t0.Add(time.Hour)); got != tt.want {

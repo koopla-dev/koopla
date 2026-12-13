@@ -31,7 +31,8 @@ type problem struct {
 	Problems []problemItem `json:"problems,omitempty"`
 	Rule     string        `json:"rule,omitempty"`
 	// Reason says why mcp_unreachable, oauth_unavailable or
-	// consent_failed.
+	// consent_failed, or that a pairing_code_invalid is of the other kind
+	// (wrong_kind).
 	Reason string `json:"reason,omitempty"`
 	// AuthorizationServer is the issuer the hub can sign in to, for
 	// mcp_unreachable and oauth_unavailable (ADR-0034 §6).
@@ -78,6 +79,13 @@ func writeProblem(w http.ResponseWriter, p problem) {
 // §8). known is false for errors the API has no problem for; they become
 // internal.
 func problemFor(err error) (p problem, known bool) {
+	// Links before access: a code of the wrong kind is also an invalid one.
+	if p, ok := linkProblem(err); ok {
+		return p, true
+	}
+	if p, ok := upstreamProblem(err); ok {
+		return p, true
+	}
 	if p, ok := accessProblem(err); ok {
 		return p, true
 	}
@@ -135,7 +143,7 @@ func problemFor(err error) (p problem, known bool) {
 	case errors.Is(err, domain.ErrNotJSON), errors.Is(err, domain.ErrEventNotJSON), errors.Is(err, domain.ErrRulesNotJSON),
 		errors.Is(err, domain.ErrWebhookNotJSON), errors.Is(err, domain.ErrRequestNotJSON), errors.Is(err, domain.ErrTokenRequestNotJSON),
 		errors.Is(err, domain.ErrReplayNotJSON), errors.Is(err, domain.ErrPairingRequestNotJSON),
-		errors.Is(err, domain.ErrServerCredentialRequestNotJSON):
+		errors.Is(err, domain.ErrServerCredentialRequestNotJSON), errors.Is(err, domain.ErrUpstreamRequestNotJSON):
 		return problemNotJSON(), true
 	case errors.As(err, &conflict):
 		p := newProblem(http.StatusConflict, "version_conflict",

@@ -45,7 +45,7 @@ export async function postEmpty<T>(path: string): Promise<T> {
 
 /**
  * POSTs a JSON body with a secret as the bearer token, for the one route
- * whose credential is in the request: accepting an invite (ADR-0037 §3).
+ * whose credential is in the request: accepting an invite (ADR-0038 §3).
  */
 export async function postWithBearer<T>(
   path: string,

@@ -67,6 +67,9 @@ type Options struct {
 	Sessions Sessions
 	// Now is the clock contact is recorded at. Nil means time.Now.
 	Now func() time.Time
+	// Clock times the sessions: their silence and their recheck. Nil means
+	// the system clock.
+	Clock Clock
 	// Log gets one Info line per session opened or closed, and one Warn
 	// line per frame dropped. Nil means slog.Default.
 	Log *slog.Logger
@@ -86,6 +89,7 @@ type Options struct {
 type Adapter struct {
 	sessions  Sessions
 	now       func() time.Time
+	clock     Clock
 	log       *slog.Logger
 	silence   time.Duration
 	recheck   time.Duration
@@ -105,6 +109,7 @@ func New(opts Options) *Adapter {
 	a := &Adapter{
 		sessions:  opts.Sessions,
 		now:       opts.Now,
+		clock:     opts.Clock,
 		log:       opts.Log,
 		silence:   opts.Silence,
 		recheck:   opts.Recheck,
@@ -114,6 +119,9 @@ func New(opts Options) *Adapter {
 	}
 	if a.now == nil {
 		a.now = time.Now
+	}
+	if a.clock == nil {
+		a.clock = systemClock{}
 	}
 	if a.log == nil {
 		a.log = slog.Default()
@@ -274,7 +282,7 @@ func (a *Adapter) ServeSocket(w http.ResponseWriter, r *http.Request, who domain
 	s := &session{
 		id: id, app: app, who: who, conn: conn,
 		calls: map[domain.CallID]chan []byte{}, done: make(chan struct{}), closed: make(chan struct{}),
-		opened: time.Now(),
+		opened: a.clock.Now(),
 	}
 	s.lastFrame.Store(a.now().UnixMilli())
 	if err := a.open(ctx, s); err != nil {
@@ -380,7 +388,7 @@ func (a *Adapter) run(ctx context.Context, s *session, recheck func(context.Cont
 			return
 		}
 		s.lastFrame.Store(a.now().UnixMilli())
-		s.heard.Store(int64(time.Since(s.opened)))
+		s.heard.Store(int64(a.clock.Now().Sub(s.opened)))
 		a.seen(ctx, s)
 		if typ != websocket.MessageText {
 			s.close(CloseBinary, "send JSON-RPC messages as text frames")
@@ -393,22 +401,22 @@ func (a *Adapter) run(ctx context.Context, s *session, recheck func(context.Cont
 // watch closes the session after Silence without a frame, and when its
 // credential no longer passes, until stop.
 func (a *Adapter) watch(ctx context.Context, s *session, recheck func(context.Context) error, stop <-chan struct{}) {
-	check := time.NewTicker(a.recheck)
+	check := a.clock.NewTicker(a.recheck)
 	defer check.Stop()
-	silence := time.NewTimer(a.silence)
+	silence := a.clock.NewTimer(a.silence)
 	defer silence.Stop()
 	for {
 		select {
 		case <-stop:
 			return
-		case <-silence.C:
-			quiet := time.Since(s.opened) - time.Duration(s.heard.Load())
+		case <-silence.C():
+			quiet := a.clock.Now().Sub(s.opened) - time.Duration(s.heard.Load())
 			if quiet < a.silence {
 				silence.Reset(a.silence - quiet)
 				continue
 			}
 			s.close(CloseSilent, "no frame for "+a.silence.String())
-		case <-check.C:
+		case <-check.C():
 			if err := recheck(ctx); err != nil {
 				code, reason := admissionClose(err)
 				if code == 0 {

@@ -479,7 +479,7 @@ func (h publishHolds) hold(ctx context.Context, tx Tx, w *holdWriter, p publishe
 	}
 	if len(paused) > 0 {
 		// The same publish breaks the rules and pauses them, so one
-		// notification says both (ADR-0037 §6).
+		// notification says both (ADR-0038 §6).
 		previous := p.prev.Version.String()
 		broke := domain.NewContractBroke(ids.notification(), p.now, domain.ContractBrokeData{
 			App: p.next.App, Version: p.next.Version.String(), Previous: &previous, Paused: paused,

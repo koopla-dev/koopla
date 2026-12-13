@@ -1,5 +1,5 @@
 // Role-aware controls on the pages that change things (design/specs/
-// dashboard-settings.md §6, ADR-0037 §4): what a viewer, an editor, an owner
+// dashboard-settings.md §6, ADR-0038 §4): what a viewer, an editor, an owner
 // and the operator see on Overview, Apps, Rules, Events, Contracts, Audit and
 // Settings › Pairing and tokens; the viewer's note; a 403 on one change per
 // page; a role that drops mid-visit; and axe for a viewer's pages.

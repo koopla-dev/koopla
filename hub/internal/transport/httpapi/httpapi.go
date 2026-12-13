@@ -71,10 +71,13 @@ type Config struct {
 	// Consents pairs MCP servers, with or without an OAuth sign-in, and
 	// runs the sign-ins and their callback (ADR-0034 §11).
 	Consents *core.Consents
-	// Members keeps the hub's people and their invites (ADR-0037).
+	// Members keeps the hub's people and their invites (ADR-0038).
 	Members *core.Members
-	// Notifications keeps the notification channels (ADR-0037 §6).
+	// Notifications keeps the notification channels (ADR-0038 §6).
 	Notifications *core.Notifications
+	// Upstream is the hub's link to a team hub, only with --home (ADR-0035
+	// §8). With none, /api/v1/upstream answers not_found.
+	Upstream *core.Upstream
 	// Sessions admits websocket apps' sessions, and Sockets runs them
 	// (ADR-0031 §6). With no Sockets, the socket route answers not_found.
 	Sessions *core.Sessions
@@ -87,7 +90,7 @@ type Config struct {
 	// Monitor holds the hub's health.
 	Monitor *core.Monitor
 	// Settings holds the hub's name, which GET /api/v1/hub and a pairing
-	// report, and the rest of its settings (ADR-0037 §5).
+	// report, and the rest of its settings (ADR-0038 §5).
 	Settings *core.Settings
 	// Version is the hub's, as GET /api/v1/hub reports it.
 	Version string
@@ -117,6 +120,7 @@ type api struct {
 	notifications *core.Notifications
 	sessions      *core.Sessions
 	sockets       Sockets
+	upstream      *core.Upstream
 	now           func() time.Time
 	feed          *core.Feed
 	monitor       *core.Monitor
@@ -152,6 +156,7 @@ func New(cfg Config) http.Handler {
 		notifications: cfg.Notifications,
 		sessions:      cfg.Sessions,
 		sockets:       cfg.Sockets,
+		upstream:      cfg.Upstream,
 		now:           cfg.Now,
 		feed:          cfg.Feed,
 		monitor:       cfg.Monitor,
@@ -262,7 +267,15 @@ func (a *api) publishEvent(w http.ResponseWriter, r *http.Request, who domain.Pr
 	if !ok {
 		return
 	}
-	receipt, err := a.events.Publish(r.Context(), who, domain.AppID(r.PathValue("app")), body)
+	var key string
+	if values := r.Header.Values("Idempotency-Key"); len(values) > 0 {
+		var err error
+		if key, err = domain.ParseIdempotencyKey(strings.Join(values, ",")); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
+	receipt, err := a.events.PublishOnce(r.Context(), who, domain.AppID(r.PathValue("app")), body, key)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -390,11 +403,27 @@ func (a *api) readTraffic(w http.ResponseWriter, r *http.Request, who domain.Pri
 func (a *api) createPairingCode(w http.ResponseWriter, r *http.Request, who domain.Principal) {
 	var req struct {
 		Scopes []string `json:"scopes"`
+		Link   *string  `json:"link"`
 	}
 	if !a.readJSON(w, r, &req) {
 		return
 	}
-	created, err := a.access.CreatePairingCode(r.Context(), who, req.Scopes)
+	var (
+		created core.CreatedCode
+		err     error
+	)
+	switch {
+	case req.Link != nil && req.Scopes != nil:
+		// A link's scopes are fixed (ADR-0035 §4).
+		writeProblem(w, newProblem(http.StatusUnprocessableEntity, "scope_invalid",
+			"The scope is not valid",
+			"A link code grants no scopes: a link may publish its apps' contracts and events and serve their actions, and nothing else. Send link or scopes, not both."))
+		return
+	case req.Link != nil:
+		created, err = a.access.CreateLinkCode(r.Context(), who, *req.Link)
+	default:
+		created, err = a.access.CreatePairingCode(r.Context(), who, req.Scopes)
+	}
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -458,7 +487,7 @@ func (a *api) revokeToken(w http.ResponseWriter, r *http.Request, who domain.Pri
 // signIn creates a dashboard session and sets its cookie. A sign-in link in
 // Authorization: Bearer is redeemed for it; any other credential is
 // authenticated, and must be the operator token or a member token (ADR-0007
-// §9, ADR-0036 §9, ADR-0037 §2).
+// §9, ADR-0036 §9, ADR-0038 §2).
 // A link in the cookie is never redeemed.
 func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 	secret, fromCookie := credential(r)

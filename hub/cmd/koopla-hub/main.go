@@ -53,6 +53,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/transport/oauth"
 	"github.com/koopla-dev/koopla/hub/internal/transport/slack"
 	"github.com/koopla-dev/koopla/hub/internal/transport/smtp"
+	upstreamclient "github.com/koopla-dev/koopla/hub/internal/transport/upstream"
 	"github.com/koopla-dev/koopla/hub/internal/transport/webhook"
 	"github.com/koopla-dev/koopla/hub/internal/transport/websocket"
 )
@@ -87,7 +88,7 @@ type config struct {
 	// home is --home's folder, or "" without it.
 	home home
 	// smtp is the SMTP server of the hub's environment, for invites and the
-	// email channel (ADR-0037 §6); its URL is empty without one.
+	// email channel (ADR-0038 §6); its URL is empty without one.
 	smtp smtp.Options
 }
 
@@ -108,7 +109,7 @@ func main() {
 
 // The environment names the SMTP server the hub sends email through. Its
 // password is a secret of the environment, so it isn't a flag, which ps
-// shows (ADR-0037 §6).
+// shows (ADR-0038 §6).
 const (
 	smtpURLEnv  = "KOOPLA_SMTP_URL"
 	smtpFromEnv = "KOOPLA_SMTP_FROM"
@@ -374,12 +375,13 @@ func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 // JSON-RPC caller and the webhook sign with the hub's call key. MCP
 // servers' authorization servers are reached through it too (ADR-0034 §2).
 type outbound struct {
+	egress  *egress.Client
 	callers map[domain.TransportKind]core.Caller
 	mcp     *mcp.Adapter
 	audit   core.AuditSender
 	oauth   *oauth.Servers
 	// slack and notifier send a Slack channel's and a webhook channel's
-	// notifications (ADR-0037 §6), through the same egress client.
+	// notifications (ADR-0038 §6), through the same egress client.
 	slack    *slack.Sender
 	notifier *webhook.Notifier
 }
@@ -394,6 +396,7 @@ func newOutbound(cfg config, key domain.CallKey, log *slog.Logger, onChange func
 		return outbound{}, err
 	}
 	return outbound{
+		egress: out,
 		callers: map[domain.TransportKind]core.Caller{
 			domain.TransportHTTP: jsonrpc.New(jsonrpc.Options{Version: version, Egress: out, Key: key.Secret, Now: now}),
 			domain.TransportMCP:  adapter,
@@ -510,7 +513,7 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		}
 	}
 	// The hub's name and retention are settings an owner changes, which the
-	// writes below read on every call (ADR-0037 §5).
+	// writes below read on every call (ADR-0038 §5).
 	mailer, err := smtp.New(cfg.smtp)
 	if err != nil {
 		return err
@@ -524,6 +527,27 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 	}
 	calls := core.NewCalls(store, feed, reach.callers, now, rand.Reader, log, cfg.sealingKey, core.Hooks{Unauthorized: unauthorized})
 	calls.SetRetention(settings.Retention)
+
+	// With --home, the hub may link to a team hub (ADR-0035 §8). Its
+	// sessions there stay open while the dispatcher drains, so the calls
+	// it relays are answered; then they close with 1000, before the
+	// websocket apps' sessions and the store (ADR-0035 §7).
+	var upstream *core.Upstream
+	forward := func() {}
+	if cfg.home != "" {
+		upstream = core.NewUpstream(core.UpstreamOptions{
+			Store: store, Calls: calls, Feed: feed, Key: cfg.sealingKey, Now: now, Random: rand.Reader, Log: log,
+			Client: upstreamclient.New(upstreamclient.Options{Egress: reach.egress, Version: version, Log: log}),
+		})
+		forward = upstream.Notify
+		upstreamCtx, stopUpstream := context.WithCancel(context.WithoutCancel(ctx))
+		var linking sync.WaitGroup
+		linking.Go(func() { upstream.Run(upstreamCtx) })
+		defer func() {
+			stopUpstream()
+			linking.Wait()
+		}()
+	}
 	dispatcher = core.NewDispatcher(store, calls, now, rand.Reader, log, core.DefaultWorkers, activity.Changed)
 	dispatchCtx, stopDispatcher := context.WithCancel(ctx)
 	var dispatching sync.WaitGroup
@@ -603,7 +627,7 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		stopNotifications()
 		notifying.Wait()
 	}()
-	events := core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed)
+	events := core.NewEvents(store, now, rand.Reader, dispatcher.Notify, activity.Changed, forward)
 	events.SetRetention(settings.Retention)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", httpapi.New(httpapi.Config{
@@ -625,6 +649,7 @@ func serve(ctx context.Context, log *slog.Logger, cfg config, start startup) (er
 		Settings:      settings,
 		Sessions:      sessions,
 		Sockets:       sockets,
+		Upstream:      upstream,
 		Feed:          feed,
 		Monitor:       monitor,
 		Version:       version,

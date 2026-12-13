@@ -1,0 +1,54 @@
+--- stdout
+live  The local hub is running, koopla-hub 0.1.0, pid 4242
+
+      url     http://localhost:7400
+      login   starts it · LaunchAgent dev.koopla.hub
+      home    /tmp/koopla-test-ada/Library/Application Support/Koopla
+      log     /tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log
+      token   /tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token
+
+live  Linked to hub.team.dev as ada  for 2 hours
+
+      team hub   https://hub.team.dev
+      outbox     nothing waiting to send
+
+Shared apps
+off   app01    as ada-app01, closed here, calls held
+live  app02    as ada-app02
+live  app03    as ada-app03
+off   app04    as ada-app04, closed here, calls held
+live  app05    as ada-app05
+live  app06    as ada-app06
+off   app07    as ada-app07, closed here, calls held
+live  app08    as ada-app08
+live  app09    as ada-app09
+off   app10    as ada-app10, closed here, calls held
+live  app11    as ada-app11
+live  app12    as ada-app12
+off   app13    as ada-app13, closed here, calls held
+live  app14    as ada-app14
+live  app15    as ada-app15
+off   app16    as ada-app16, closed here, calls held
+live  app17    as ada-app17
+live  app18    as ada-app18
+off   app19    as ada-app19, closed here, calls held
+live  app20    as ada-app20
+live  app21    as ada-app21
+off   app22    as ada-app22, closed here, calls held
+live  app23    as ada-app23
+live  app24    as ada-app24
+off   app25    as ada-app25, closed here, calls held
+live  app26    as ada-app26
+live  app27    as ada-app27
+off   app28    as ada-app28, closed here, calls held
+live  app29    as ada-app29
+live  app30    as ada-app30
+off   app31    as ada-app31, closed here, calls held
+live  app32    as ada-app32
+
+next  1  Pair an app                     koopla pair
+next  2  Sign in with the token file     http://localhost:7400
+--- stderr
+(nothing)
+
+[exit 0]

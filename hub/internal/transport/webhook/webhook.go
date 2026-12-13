@@ -109,7 +109,7 @@ type entry struct {
 	Member *entryMember    `json:"member"`
 }
 
-// entryMember is the member behind a member entry (ADR-0037 §7).
+// entryMember is the member behind a member entry (ADR-0038 §7).
 type entryMember struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`

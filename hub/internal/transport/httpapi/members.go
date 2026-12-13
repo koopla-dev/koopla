@@ -10,7 +10,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The routes and bodies of members and invites (ADR-0037 §3, §8):
+// The routes and bodies of members and invites (ADR-0038 §3, §8):
 // MemberList, InviteRequest, InviteCreated, InviteAcceptRequest,
 // InviteAccepted and RoleRequest in hub-api.schema.json.
 
@@ -192,7 +192,7 @@ func (a *api) resetSignIn(w http.ResponseWriter, r *http.Request, who domain.Pri
 	writeJSON(w, http.StatusCreated, inviteCreated(created))
 }
 
-// membersProblem maps the errors of members and invites (ADR-0037 §10).
+// membersProblem maps the errors of members and invites (ADR-0038 §10).
 func membersProblem(err error) (problem, bool) {
 	var (
 		request    *domain.InvalidRequestError

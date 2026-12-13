@@ -11,7 +11,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Notification channels, notifications and their outbox (ADR-0037 §6,
+// Notification channels, notifications and their outbox (ADR-0038 §6,
 // migrations/0020_members.sql).
 
 func (r readTx) NotificationChannels(ctx context.Context) (_ []domain.ChannelConfig, err error) {

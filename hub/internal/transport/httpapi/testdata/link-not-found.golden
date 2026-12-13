@@ -1,0 +1,10 @@
+404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/link-not-found",
+  "title": "Link not found",
+  "status": 404,
+  "detail": "This hub never had a link named \"ada\".",
+  "code": "link_not_found"
+}

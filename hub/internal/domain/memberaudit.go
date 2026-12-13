@@ -2,7 +2,7 @@ package domain
 
 import "time"
 
-// The audit entries of members and invites (ADR-0037 §7). None involves an
+// The audit entries of members and invites (ADR-0038 §7). None involves an
 // app.
 const (
 	AuditMemberInvited       AuditAction = "member.invited"
@@ -102,7 +102,7 @@ func nonNilTokens(t []TokenID) []TokenID {
 	return t
 }
 
-// The settings.changed entries of the hub's own settings (ADR-0037 §7).
+// The settings.changed entries of the hub's own settings (ADR-0038 §7).
 const (
 	AuditHubNameSetting   = "hub.name"
 	AuditRetentionSetting = "events.retention"
@@ -120,7 +120,7 @@ func NewSettingChangedAuditEntry(id AuditID, at time.Time, who Principal, change
 
 // NewChannelChangedAuditEntry is the entry of who setting a notification
 // channel up. It records each side's switch, kinds and the URL's origin,
-// never the URL (ADR-0037 §7).
+// never the URL (ADR-0038 §7).
 func NewChannelChangedAuditEntry(id AuditID, at time.Time, who Principal, channel Channel, before, after ChannelConfig) (AuditEntry, error) {
 	return newAuditEntry(id, at, who, AuditSettingsChanged, nil, struct {
 		Setting string       `json:"setting"`

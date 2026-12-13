@@ -1,0 +1,27 @@
+200 OK
+Content-Type: application/json
+
+{
+  "links": [
+    {
+      "name": "ada",
+      "tokenId": "tok_aae89fc0f03e2959",
+      "prefix": "kpl_hub_6cc1",
+      "createdAt": "2026-12-06T15:20:15.091Z",
+      "lastUsedAt": "2026-12-06T15:20:15.091Z",
+      "apps": [
+        "ada-notes"
+      ],
+      "connected": 0
+    },
+    {
+      "name": "bo",
+      "tokenId": "tok_b0bd73e6922c0d24",
+      "prefix": "kpl_hub_18d8",
+      "createdAt": "2026-12-06T15:20:15.091Z",
+      "lastUsedAt": null,
+      "apps": [],
+      "connected": 0
+    }
+  ]
+}

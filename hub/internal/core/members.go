@@ -14,7 +14,7 @@ import (
 )
 
 // Mailer sends the one email that isn't a notification: an invite
-// (ADR-0037 §6). transport/smtp implements it.
+// (ADR-0038 §6). transport/smtp implements it.
 type Mailer interface {
 	// Configured reports whether the hub has an SMTP server to send through.
 	Configured() bool
@@ -33,7 +33,7 @@ func (noMailer) SendInvite(context.Context, string, domain.InviteMail) error {
 	return domain.ErrEmailNotConfigured
 }
 
-// EmailFailure is why an invite email wasn't sent (ADR-0037 §3).
+// EmailFailure is why an invite email wasn't sent (ADR-0038 §3).
 type EmailFailure string
 
 // The reasons.
@@ -43,7 +43,7 @@ const (
 	EmailUnreachable   EmailFailure = "unreachable"
 )
 
-// Members is the hub's people: its members and their invites (ADR-0037 §2,
+// Members is the hub's people: its members and their invites (ADR-0038 §2,
 // §3). It is safe for concurrent use.
 type Members struct {
 	store      Store
@@ -61,7 +61,7 @@ type Members struct {
 // A nil mailer is one with no SMTP server. publicURL is the address invite
 // links start with, and hubName names the
 // hub in the invite email. singleUser is true for a hub that has no members
-// (ADR-0037 §2).
+// (ADR-0038 §2).
 func NewMembers(store Store, feed *Feed, now func() time.Time, random io.Reader, mailer Mailer, publicURL string, singleUser bool, hubName func() string) *Members {
 	if mailer == nil {
 		mailer = noMailer{}
@@ -261,7 +261,7 @@ func (m *Members) auditIDs(now time.Time, n int) ([]domain.AuditID, error) {
 
 // deliver emails the invite when it can, and says how that went. It runs
 // after the commit, in the request: an invite email is never queued or
-// retried, because a queue would have to keep the secret (ADR-0037 §3).
+// retried, because a queue would have to keep the secret (ADR-0038 §3).
 func (m *Members) deliver(ctx context.Context, who domain.Principal, invite domain.Invite, secret string) CreatedInvite {
 	out := CreatedInvite{Invite: invite, Link: m.publicURL + "/invite#" + secret}
 	if !m.mailer.Configured() {
@@ -346,7 +346,7 @@ func (m *Members) RevokeInvite(ctx context.Context, who domain.Principal, id dom
 
 // ResetSignIn gives a member a new way in: it revokes their tokens, and so
 // their sessions, and creates an invite that signs them in again with a new
-// token (ADR-0037 §3). It fails with a *domain.MemberNotFoundError for
+// token (ADR-0038 §3). It fails with a *domain.MemberNotFoundError for
 // someone who isn't a member.
 func (m *Members) ResetSignIn(ctx context.Context, who domain.Principal, id domain.MemberID) (CreatedInvite, error) {
 	if err := who.RequireRole(domain.RoleOwner); err != nil {
@@ -413,7 +413,7 @@ func currentMember(ctx context.Context, tx ReadTx, id domain.MemberID) (domain.M
 
 // revokeMemberTokens revokes every active token of a member, and returns
 // their ids. Their sessions end with them, since a session follows its
-// parent (ADR-0037 §2).
+// parent (ADR-0038 §2).
 func revokeMemberTokens(ctx context.Context, tx Tx, id domain.MemberID, now time.Time) ([]domain.TokenID, error) {
 	tokens, err := tx.Tokens(ctx)
 	if err != nil {
@@ -686,7 +686,7 @@ func (m *Members) Accept(ctx context.Context, secret, name string) (Accepted, er
 
 // Me returns the member who is asking, or false for anyone else: the
 // operator and apps are no member. It is what GET /api/v1/hub says of the
-// caller in "you" (ADR-0037 §8).
+// caller in "you" (ADR-0038 §8).
 func (m *Members) Me(ctx context.Context, who domain.Principal) (domain.Member, bool, error) {
 	if who.Kind != domain.PrincipalMember {
 		return domain.Member{}, false, nil

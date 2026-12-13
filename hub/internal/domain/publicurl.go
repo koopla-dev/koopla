@@ -72,7 +72,7 @@ func (r RedirectURI) String() string { return r.uri }
 
 // PublicURL returns the public URL the redirect URI was made from: the
 // address browsers reach the hub at, with no trailing slash. The hub builds
-// the links it sends people from it (ADR-0037 §3).
+// the links it sends people from it (ADR-0038 §3).
 func (r RedirectURI) PublicURL() string { return strings.TrimSuffix(r.uri, CallbackPath) }
 
 // Loopback reports whether the redirect URI is a loopback http:// one, for

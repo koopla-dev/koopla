@@ -1,11 +1,13 @@
 // A koopla-hub process on a free port and a throwaway database, and the
 // parts of its API the quickstart uses.
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   App,
   AuditPage,
   Consent,
   EventDetail,
+  EventPage,
   EventReceipt,
   InviteAccepted,
   InviteCreated,
@@ -85,6 +87,40 @@ export class Hub {
     return new Hub(child, url, token ?? "");
   }
 
+  /**
+   * Starts the hub as a local daemon, koopla-hub --home home on a free
+   * loopback port (ADR-0032 §2), and waits until it answers. Its operator
+   * token is the one it keeps in the home's file.
+   */
+  static async startHome(name: string, home: string): Promise<Hub> {
+    const port = await freePort();
+    const url = `http://127.0.0.1:${String(port)}`;
+    const child = Child.start(
+      name,
+      hubBinary,
+      ["--home", home, "--listen", `127.0.0.1:${String(port)}`],
+      { cwd: join(home, ".."), env: childEnv() },
+    );
+    const token = await until(
+      `run the local hub ${name}`,
+      startMs,
+      async () => {
+        const res = await fetch(`${url}/api/v1/hub`);
+        await res.body?.cancel();
+        if (res.status !== 401) {
+          return {
+            done: false,
+            seen: `GET /api/v1/hub: ${String(res.status)}`,
+          };
+        }
+        const file = await readFile(join(home, "operator-token"), "utf8");
+        return { done: true, value: file.trim() };
+      },
+      [child],
+    );
+    return new Hub(child, url, token);
+  }
+
   /** POST /api/v1/pairing-codes {}: what the Settings button sends. */
   async createPairingCode(): Promise<string> {
     const created = await this.api<PairingCode>(
@@ -135,6 +171,11 @@ export class Hub {
       "GET",
       `/api/v1/events/${encodeURIComponent(id)}`,
     );
+  }
+
+  /** GET /api/v1/events?<query>: a page of events, newest first. */
+  events(query = ""): Promise<EventPage> {
+    return this.api<EventPage>("GET", `/api/v1/events${query}`);
   }
 
   /** GET /api/v1/rules/state: each active rule, running or paused. */
@@ -227,6 +268,31 @@ export class Hub {
   /** GET path as the operator, as text, such as the audit export's CSV. */
   async text(path: string): Promise<string> {
     return (await this.raw("GET", path)).text();
+  }
+
+  /**
+   * Sends a request with token, or the operator's, whatever its answer:
+   * for the routes a test expects to refuse it.
+   */
+  request(
+    method: string,
+    path: string,
+    options: {
+      readonly token?: string;
+      readonly body?: unknown;
+      readonly headers?: Readonly<Record<string, string>>;
+    } = {},
+  ): Promise<Response> {
+    const { token = this.operatorToken, body, headers = {} } = options;
+    return fetch(`${this.url}${path}`, {
+      method,
+      headers: {
+        ...(token === "" ? {} : { Authorization: `Bearer ${token}` }),
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...headers,
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
   }
 
   /** Calls the API with the operator token, and fails unless it's a 2xx. */

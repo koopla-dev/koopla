@@ -97,7 +97,7 @@ func kinds(k ...domain.NotificationKind) []domain.NotificationKind { return k }
 
 // TestContractBrokeIsStoredWithTheChange: the publish that pauses a rule
 // stores one notification, with a delivery on each channel enabled for the
-// kind at that moment, and the worker sends it (ADR-0037 §6).
+// kind at that moment, and the worker sends it (ADR-0038 §6).
 func TestContractBrokeIsStoredWithTheChange(t *testing.T) {
 	t.Parallel()
 	h := newNotifyHub(t)

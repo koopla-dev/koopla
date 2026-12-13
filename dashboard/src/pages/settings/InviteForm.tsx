@@ -22,7 +22,7 @@ interface InviteFormProps {
 /**
  * The invite row (SettingsMembers.dc.html; design/specs/dashboard-settings.md
  * §3.2): an email, the role it joins as, and the button. The address is
- * trimmed and lower-cased; the hub decides whether it is valid (ADR-0037 §2).
+ * trimmed and lower-cased; the hub decides whether it is valid (ADR-0038 §2).
  */
 export function InviteForm({ inputRef, announce, onIssued }: InviteFormProps) {
   const queryClient = useQueryClient();

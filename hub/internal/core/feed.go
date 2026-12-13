@@ -34,12 +34,12 @@ const (
 	// events in the last hour (ADR-0015 §6).
 	TopicEventStats Topic = "event-stats"
 	// TopicMembers means a member or an invite was added, changed or
-	// removed (ADR-0037 §8).
+	// removed (ADR-0038 §8).
 	TopicMembers Topic = "members"
-	// TopicSettings means the hub's settings changed (ADR-0037 §8).
+	// TopicSettings means the hub's settings changed (ADR-0038 §8).
 	TopicSettings Topic = "settings"
 	// TopicNotifications means a notification channel changed, or its
-	// deliveries' state did (ADR-0037 §8).
+	// deliveries' state did (ADR-0038 §8).
 	TopicNotifications Topic = "notifications"
 )
 

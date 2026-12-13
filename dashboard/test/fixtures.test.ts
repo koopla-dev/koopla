@@ -19,6 +19,7 @@ import {
   boardAudit,
   emptyAudit,
   LONG_AUDIT_APP,
+  linkAudit,
   longAudit,
   replayAudit,
   webhooks,
@@ -92,6 +93,7 @@ describe.each([
   ["board", boardAudit(NOW), 11],
   ["long data", longAudit(NOW), 3],
   ["replay", replayAudit(NOW), 4],
+  ["link", linkAudit(NOW), 6],
   ["empty", emptyAudit(), 0],
 ])("the %s audit log", (_, fixture, n) => {
   it("has the entries it says, newest first, chained", () => {

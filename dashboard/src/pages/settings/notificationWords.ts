@@ -47,7 +47,7 @@ export interface KindWords {
   said: string;
 }
 
-/** The two kinds, in the order the matrix lists them (ADR-0037 §6). */
+/** The two kinds, in the order the matrix lists them (ADR-0038 §6). */
 export const KINDS: readonly KindWords[] = [
   {
     kind: "contract_broke",

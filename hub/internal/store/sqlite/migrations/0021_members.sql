@@ -1,4 +1,4 @@
--- Members, invites and roles (ADR-0037 §9).
+-- Members, invites and roles (ADR-0038 §9).
 --
 -- tokens, audit_log and replays are rebuilt, since SQLite can't change a
 -- CHECK in place: kind and actor gain 'member', and a token gains its
@@ -30,8 +30,9 @@ DROP TABLE tokens;
 CREATE TABLE tokens (
   id           TEXT    PRIMARY KEY,          -- tok_<16 hex>
   hash         TEXT    NOT NULL UNIQUE,      -- sha256:<hex> of the secret
-  kind         TEXT    NOT NULL CHECK (kind IN ('operator', 'session', 'app', 'ci', 'member')),
+  kind         TEXT    NOT NULL CHECK (kind IN ('operator', 'session', 'app', 'ci', 'link', 'member')),
   app          TEXT    REFERENCES apps (app),
+  link         TEXT,                         -- the link's name, for a link token (0020)
   scopes       TEXT    NOT NULL,             -- sorted, space-separated; empty unless kind is app or ci
   prefix       TEXT    NOT NULL,             -- e.g. kpl_live_3f9a, kpl_mem_55f1
   created_at   INTEGER NOT NULL,             -- Unix milliseconds, UTC, as in 0001
@@ -41,12 +42,14 @@ CREATE TABLE tokens (
   member       TEXT    REFERENCES members (id),  -- member tokens only
   parent       TEXT    REFERENCES tokens (id),   -- sessions only: the token that signed in
   CHECK ((kind IN ('app', 'ci')) = (app IS NOT NULL)),
+  CHECK ((kind = 'link') = (link IS NOT NULL)),
   CHECK ((kind = 'member') = (member IS NOT NULL)),
   CHECK ((kind = 'session') = (parent IS NOT NULL))
 ) STRICT;
-INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at, expires_at, last_used_at, revoked_at)
-  SELECT id, hash, kind, app, scopes, prefix, created_at, expires_at, last_used_at, revoked_at FROM tokens_copy;
+INSERT INTO tokens (id, hash, kind, app, link, scopes, prefix, created_at, expires_at, last_used_at, revoked_at)
+  SELECT id, hash, kind, app, link, scopes, prefix, created_at, expires_at, last_used_at, revoked_at FROM tokens_copy;
 DROP TABLE tokens_copy;
+CREATE INDEX tokens_by_link ON tokens (link) WHERE link IS NOT NULL;
 
 CREATE TEMP TABLE audit_log_copy AS SELECT * FROM audit_log;
 DROP TABLE audit_log;
@@ -54,7 +57,7 @@ CREATE TABLE audit_log (
   seq    INTEGER PRIMARY KEY,                -- the chain's order: 1, 2, 3, … (ADR-0019 §3)
   id     TEXT    NOT NULL UNIQUE,            -- aud_<ULID>
   at     INTEGER NOT NULL,                   -- Unix ms
-  actor  TEXT    NOT NULL CHECK (actor IN ('operator', 'member', 'app', 'hub')),
+  actor  TEXT    NOT NULL CHECK (actor IN ('operator', 'member', 'app', 'hub', 'link')),
   token  TEXT,                               -- the token id it acted with; NULL for the hub
   app    TEXT,                               -- the acting app
   apps   TEXT    NOT NULL,                   -- the apps it involves, sorted, separated by spaces
@@ -99,7 +102,7 @@ CREATE TABLE invites (
   revoked_at INTEGER
 ) STRICT;
 
--- The hub's settings (ADR-0037 §5): one row at most, written the first time
+-- The hub's settings (ADR-0038 §5): one row at most, written the first time
 -- an owner changes one. Without it the hub uses its flag's name and 7 days.
 CREATE TABLE hub_settings (
   id                   INTEGER PRIMARY KEY CHECK (id = 1),
@@ -107,7 +110,7 @@ CREATE TABLE hub_settings (
   event_retention_days INTEGER NOT NULL DEFAULT 7 CHECK (event_retention_days IN (7, 30, 90))
 ) STRICT;
 
--- Notifications (ADR-0037 §6): the channels an owner set up, the
+-- Notifications (ADR-0038 §6): the channels an owner set up, the
 -- notifications the hub made, and the outbox of each one's delivery on each
 -- channel. A notification is written in the Update of the change that
 -- caused it, with one delivery for each channel enabled for its kind then.

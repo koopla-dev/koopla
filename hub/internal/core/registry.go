@@ -84,6 +84,10 @@ type AppContract struct {
 // actions and events:publish if it declares events. Otherwise Publish fails
 // with a *domain.ForbiddenError.
 //
+// A link may publish only its own apps' websocket manifests, and create up
+// to domain.MaxLinkedApps: a *domain.LinkTransportError or a
+// *domain.TooManyLinkedAppsError otherwise (ADR-0035 §3).
+//
 // Republishing a stored version with the same digest changes no record. With
 // a different digest it fails with a *domain.VersionConflictError. An invalid
 // manifest fails with a *domain.InvalidManifestError or domain.ErrNotJSON.
@@ -108,10 +112,15 @@ func (r *Registry) Publish(ctx context.Context, who domain.Principal, doc []byte
 	}
 
 	var step publishStep
+	// A link publishing one of its apps is that app (ADR-0035 §12).
+	acting := who.ActingAs(m.App)
 	err = r.store.Update(ctx, func(tx Tx) error {
 		ids.reset()
+		if err := checkLinkRoom(ctx, tx, who, m.App); err != nil {
+			return err
+		}
 		var err error
-		step, err = publish(ctx, tx, r.holds, m, now, &who, ids)
+		step, err = publish(ctx, tx, r.holds, m, now, &acting, ids)
 		return err
 	})
 	if err != nil {

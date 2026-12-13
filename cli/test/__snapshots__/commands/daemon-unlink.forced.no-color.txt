@@ -1,0 +1,9 @@
+--- stdout
+
+ok    Unlinked from hub.team.dev here  ada, dropped 2 waiting events
+warn  The link still works on hub.team.dev
+      Its token stays valid there until the team hub's operator revokes it. Ask them to run: koopla links revoke ada
+--- stderr
+ask   Unlink from hub.team.dev without telling it? 2 waiting events are dropped (y/N) yes
+
+[exit 0]

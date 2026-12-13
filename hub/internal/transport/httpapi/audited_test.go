@@ -26,7 +26,7 @@ func (e *env) head(t *testing.T) int64 {
 
 // notAChange says why a route that isn't a GET writes no audit entry, or
 // why this test leaves it to another one: it changes nothing, it is traffic
-// (ADR-0019 §2, ADR-0037 §7), or its setup needs a hub of its own.
+// (ADR-0019 §2, ADR-0038 §7), or its setup needs a hub of its own.
 //
 //nolint:gosec // G101: routes and their reasons, not credentials
 var notAChange = map[string]string{
@@ -47,6 +47,10 @@ var notAChange = map[string]string{
 	"PUT /api/v1/tokens/{id}/server-credential": "tested with an MCP app (servercredential_test.go)",
 	"POST /api/v1/apps/{app}/sync":              "tested with an MCP app (mcp_test.go)",
 	"PUT /api/v1/rules":                         "an empty set at revision 0 changes nothing; rule.applied is tested with a rule set (rules_test.go)",
+	"POST /api/v1/links":                        "public: link.created is tested with the link code (link_test.go)",
+	"DELETE /api/v1/links/{name}":               "link.revoked is tested with a link (link_test.go)",
+	"PUT /api/v1/upstream":                      "only a --home hub serves it: tested with its upstream (upstream_test.go)",
+	"DELETE /api/v1/upstream":                   "only a --home hub serves it: tested with its upstream (upstream_test.go)",
 	"POST /api/v1/replays":                      "tested with its failed calls (replays_test.go)",
 	"POST /api/v1/rules/{rule}/pause":           "tested with a rule (rules_test.go)",
 	"POST /api/v1/rules/{rule}/resume":          "tested with a rule (rules_test.go)",
@@ -54,7 +58,7 @@ var notAChange = map[string]string{
 	"DELETE /api/v1/rules/{rule}/pins/{app}":    "tested with a rule (rules_test.go)",
 }
 
-// TestEveryChangeIsAudited is ADR-0037 §7's test: each change the hub's
+// TestEveryChangeIsAudited is ADR-0038 §7's test: each change the hub's
 // routes make, performed as an owner, moves the audit log's head, and a
 // route that isn't a GET is either here or in notAChange with its reason, so
 // a new one can't be left out.

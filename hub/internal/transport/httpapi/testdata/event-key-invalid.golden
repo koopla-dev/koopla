@@ -1,0 +1,10 @@
+400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/idempotency-key-invalid",
+  "title": "The Idempotency-Key is not valid",
+  "status": 400,
+  "detail": "An Idempotency-Key is 1 to 128 visible ASCII characters. The event wasn't recorded.",
+  "code": "idempotency_key_invalid"
+}

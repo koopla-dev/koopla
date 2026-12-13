@@ -80,9 +80,9 @@ hub/
     ├── transport/webhook/   posts audit entries to the operator's webhook: core's AuditSender
     │                        (ADR-0019 §8)
     ├── transport/smtp/      the hub's email through its operator's SMTP server: core's Mailer
-    │                        and the email NotificationSender (ADR-0037 §6)
+    │                        and the email NotificationSender (ADR-0038 §6)
     ├── transport/slack/     a Slack channel's notifications: core's NotificationSender, through
-    │                        egress (ADR-0037 §6)
+    │                        egress (ADR-0038 §6)
     ├── transport/mcp/       MCP servers as apps: core's Caller for mcp apps and its MCPServers
     │                        port, on the official MCP Go SDK (ADR-0025)
     ├── dashboard/           serves the embedded dashboard build (§6)

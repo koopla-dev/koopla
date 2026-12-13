@@ -1,0 +1,17 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/upstream-request-invalid",
+  "title": "The link request is invalid",
+  "status": 422,
+  "detail": "The request breaks UpstreamRequest in hub-api.schema.json, or names what this hub can't share. Nothing was sent to the team hub, so the code isn't spent.",
+  "code": "upstream_request_invalid",
+  "problems": [
+    {
+      "code": "schema",
+      "at": "/apps",
+      "message": "minItems: got 0, want 1"
+    }
+  ]
+}

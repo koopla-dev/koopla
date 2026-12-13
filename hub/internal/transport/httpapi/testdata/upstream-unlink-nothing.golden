@@ -1,0 +1,12 @@
+200 OK
+Content-Type: application/json
+
+{
+  "hub": null,
+  "link": null,
+  "apps": [],
+  "sent": 0,
+  "dropped": 0,
+  "forced": false,
+  "revoked": false
+}

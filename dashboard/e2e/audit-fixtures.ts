@@ -142,7 +142,7 @@ function today(now: number, minutesAgo: number): number {
 const STATS: AuditStats = {
   since: "2026-12-07T00:00:00.000Z",
   total: 41,
-  byActor: { operator: 23, member: 0, app: 11, hub: 7 },
+  byActor: { operator: 23, member: 0, app: 11, hub: 7, link: 0 },
 };
 
 export const WEBHOOK_OFF: AuditWebhook = {
@@ -547,6 +547,80 @@ export function longAudit(now: number): AuditFixture {
   return { entries, stats: STATS, webhook: WEBHOOK_OFF };
 }
 
+/** A link's token on the team hub (ADR-0035 §4). */
+const LINK_TOKEN = "tok_7d2e4be27a10c9d3";
+
+/**
+ * Links to local hubs (spec §3.5, §3.15 to §3.17): a link code, a first
+ * link and its replacement, ada's app publishing through the link, and a
+ * revoke by the link itself and by the operator. Oldest first.
+ */
+export function linkAudit(now: number): AuditFixture {
+  const entries = chain([
+    {
+      at: now - 60 * MIN,
+      actor: "operator",
+      action: "token.code_created",
+      detail: {
+        code: "pc_01kbx8g7q0r5t2v5",
+        link: "ada",
+        expiresAt: new Date(now - 50 * MIN).toISOString(),
+      },
+    },
+    {
+      at: now - 58 * MIN,
+      actor: "link",
+      token: LINK_TOKEN,
+      action: "link.created",
+      detail: {
+        link: "ada",
+        code: "pc_01kbx8g7q0r5t2v5",
+        token: LINK_TOKEN,
+        prefix: "kpl_hub_3f9a",
+        replaced: [],
+      },
+    },
+    {
+      at: now - 57 * MIN,
+      actor: "app",
+      app: "ada-notes",
+      apps: ["ada-notes"],
+      token: LINK_TOKEN,
+      action: "contract.published",
+      detail: { version: "0.3.0", previous: null },
+    },
+    {
+      at: now - 40 * MIN,
+      actor: "link",
+      token: LINK_TOKEN,
+      apps: ["ada-budget-sync", "ada-notes"],
+      action: "link.revoked",
+      detail: { link: "ada", tokens: [LINK_TOKEN] },
+    },
+    {
+      at: now - 20 * MIN,
+      actor: "link",
+      token: "tok_8e3f4be27a10c9d4",
+      action: "link.created",
+      detail: {
+        link: "ada",
+        code: "pc_01kbx8g7q0r5t2v6",
+        token: "tok_8e3f4be27a10c9d4",
+        prefix: "kpl_hub_81c2",
+        replaced: [LINK_TOKEN],
+      },
+    },
+    {
+      at: now - 10 * MIN,
+      actor: "operator",
+      apps: ["ada-budget-sync", "ada-notes"],
+      action: "link.revoked",
+      detail: { link: "ada", tokens: ["tok_8e3f4be27a10c9d4"] },
+    },
+  ]);
+  return { entries, stats: STATS, webhook: WEBHOOK_OFF };
+}
+
 /** A hub with no entries yet. */
 export function emptyAudit(): AuditFixture {
   return {
@@ -554,7 +628,7 @@ export function emptyAudit(): AuditFixture {
     stats: {
       ...STATS,
       total: 0,
-      byActor: { operator: 0, member: 0, app: 0, hub: 0 },
+      byActor: { operator: 0, member: 0, app: 0, hub: 0, link: 0 },
     },
     webhook: WEBHOOK_OFF,
   };

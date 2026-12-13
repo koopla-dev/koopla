@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
-// The hub-wide settings (ADR-0037 §5).
+// The hub-wide settings (ADR-0038 §5).
 
 // MaxHubNameLength is the longest hub name, in characters.
 const MaxHubNameLength = 64

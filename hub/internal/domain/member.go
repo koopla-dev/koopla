@@ -13,7 +13,7 @@ import (
 	"github.com/koopla-dev/koopla/spec/validate"
 )
 
-// Members and invites (ADR-0037 §2, §3).
+// Members and invites (ADR-0038 §2, §3).
 
 // Limits of a member's fields.
 const (
@@ -49,7 +49,7 @@ type Member struct {
 func (m Member) Current() bool { return m.RemovedAt.IsZero() }
 
 // AuditMember is the member behind an audit entry, as the log names them
-// when it is read (ADR-0037 §7).
+// when it is read (ADR-0038 §7).
 type AuditMember struct {
 	ID    MemberID
 	Name  string
@@ -232,7 +232,7 @@ func NewInviteID(random [IDBytes]byte) InviteID {
 }
 
 // Invite is a stored one-time invitation to join the hub, or, when Member is
-// set, to sign in again as that member (ADR-0037 §3). The hub keeps only its
+// set, to sign in again as that member (ADR-0038 §3). The hub keeps only its
 // secret's hash.
 type Invite struct {
 	ID InviteID
@@ -290,7 +290,7 @@ func (i Invite) Usable(now time.Time) error {
 	}
 }
 
-// The ways an invite fails when it is accepted (ADR-0037 §10).
+// The ways an invite fails when it is accepted (ADR-0038 §10).
 var (
 	// ErrInviteInvalid is a secret that is malformed or unknown.
 	ErrInviteInvalid = errors.New("the invite is not valid")
@@ -327,7 +327,7 @@ type MemberExistsError struct{ Email string }
 
 func (e *MemberExistsError) Error() string { return fmt.Sprintf("%s is already a member", e.Email) }
 
-// InviteMail is what the invite email says (ADR-0037 §3).
+// InviteMail is what the invite email says (ADR-0038 §3).
 type InviteMail struct {
 	Hub       string
 	Link      string

@@ -38,7 +38,7 @@ type Errors = Partial<Record<NotificationChannelName, string>>;
  *
  * The requests are plain calls, not mutations: a URL in a mutation's
  * variables would sit in the mutation cache, and the hub never reads one
- * back (ADR-0037 §6).
+ * back (ADR-0038 §6).
  */
 export function NotificationsSection(): ReactNode {
   const queryClient = useQueryClient();

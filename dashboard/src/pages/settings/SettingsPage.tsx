@@ -10,7 +10,7 @@ import { versionText } from "../../ui/version.js";
  * Settings (Settings.dc.html; BORG-438 spec §1; design/specs/
  * dashboard-settings.md §1.1): the header, the sections' sub-nav in the
  * board's order and the current section. Every role sees every item; only a
- * single-user hub has no Members (ADR-0037 §2).
+ * single-user hub has no Members (ADR-0038 §2).
  */
 // The return type is written out: Link's paths come from the router, which
 // imports this page, so inferring it would make the types circular.

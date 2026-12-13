@@ -25,7 +25,7 @@ import {
 } from "./kit/index.js";
 
 export const TOKEN_VARIABLE = "KOOPLA_OPERATOR_TOKEN";
-/** The operator's token, or a member's: both work as the hub's bearer (ADR-0037 §2). */
+/** The operator's token, or a member's: both work as the hub's bearer (ADR-0038 §2). */
 const OPERATOR_TOKEN = /^kpl_(?:op|mem)_[0-9a-f]{64}$/u;
 const APP_TOKEN = "kpl_live_";
 

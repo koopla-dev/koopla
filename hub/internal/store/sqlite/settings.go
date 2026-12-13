@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The hub's settings (ADR-0037 §5, migrations/0020_members.sql).
+// The hub's settings (ADR-0038 §5, migrations/0020_members.sql).
 
 func (r readTx) HubSettings(ctx context.Context) (domain.HubSettings, error) {
 	var (

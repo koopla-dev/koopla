@@ -1,0 +1,12 @@
+
+  {r}✕{/} {w}hub.team.dev can't take links{/}
+    {d}It answers as a Koopla hub, but its koopla-hub is from before links.{/}
+
+    {w}Try{/}
+    {d}·{/} ask its operator to upgrade koopla-hub, then:
+      {g}koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X --app notes --a{/}
+{g}pp budget-sync{/}
+
+  {d}E-LINK-UNSUPPORTED · koopla.dev/docs/errors/link-unsupported{/}
+
+[exit 1]

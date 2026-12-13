@@ -1,0 +1,14 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2019-09/schema",
+  "info": {
+    "title": "t",
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "https://a.example"
+    }
+  ],
+  "paths": {}
+}

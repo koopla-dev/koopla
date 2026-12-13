@@ -1,6 +1,6 @@
 # Dashboard: Settings › General, Members and Notifications, the `/invite` page, and role-aware controls (BORG-427)
 
-The targets are the three Settings artboards: `source/Settings.dc.html` (General), `source/SettingsMembers.dc.html` and `source/SettingsNotifications.dc.html`, drawn in `artboards/dashboard/settings.png`, `settings-members.png` and `settings-notifications.png`. They set the layout, spacing, type and colour. This spec covers what the boards leave open, the list in [ADR-0037 §11](../../docs/adr/0037-members-roles-settings-notifications-and-audit.md#11-the-dashboard):
+The targets are the three Settings artboards: `source/Settings.dc.html` (General), `source/SettingsMembers.dc.html` and `source/SettingsNotifications.dc.html`, drawn in `artboards/dashboard/settings.png`, `settings-members.png` and `settings-notifications.png`. They set the layout, spacing, type and colour. This spec covers what the boards leave open, the list in [ADR-0038 §11](../../docs/adr/0038-members-roles-settings-notifications-and-audit.md#11-the-dashboard):
 
 - the states of every section
 - the invite result, the member row and the notifications matrix
@@ -9,7 +9,7 @@ The targets are the three Settings artboards: `source/Settings.dc.html` (General
 - the copy of the email, Slack and webhook messages
 - the audit sentences, which go in [`dashboard-audit.md`](dashboard-audit.md) §3.15 and §3.16
 
-**Contract:** ADR-0037. Routes in §8, roles in §4, settings in §5, notifications in §6, audit actions in §7 and errors in §10.
+**Contract:** ADR-0038. Routes in §8, roles in §4, settings in §5, notifications in §6, audit actions in §7 and errors in §10.
 
 **Reused, unchanged:** the Settings page frame and sub-nav (BORG-438), `PageHeader`, `CopyButton` and its copy fallback, `ConfirmRow`, the section's polite live region (`announce`), `LoadingRows` and `LoadError`, `focus-ring`, the 300 ms loading delay, the audit webhook's switch and URL field ([`dashboard-audit.md`](dashboard-audit.md) §6), and the primary, secondary and danger-outline buttons from [`dashboard-settings-ci-token.md`](dashboard-settings-ci-token.md). Token names are `tokens.json` paths, used through `@koopla/design/tailwind.css`. **No new design tokens.** The two new sizes below go in `dashboard/src/styles/theme.css`, each naming this spec.
 
@@ -23,7 +23,7 @@ Sample data is made up: the hub `hub.local`, the owner Alex N., the editor Mira 
 
 The board's four items, in its order: **General**, **Pairing and tokens**, **Members**, **Notifications**. Each is a route: `/settings/general`, `/settings/pairing`, `/settings/members` and `/settings/notifications`. `/settings` still redirects to `/settings/pairing`, so links from before this change keep working.
 
-- **Members is left out on a single-user hub** (`settings.singleUser`, ADR-0037 §2). `/settings/members` on such a hub redirects to `/settings/general`.
+- **Members is left out on a single-user hub** (`settings.singleUser`, ADR-0038 §2). `/settings/members` on such a hub redirects to `/settings/general`.
 - **Every role sees all four items.** A viewer can read everything in Settings, so nothing is hidden from the nav. What changes is the controls inside (§6).
 
 ### 1.2 The sidebar footer
@@ -72,11 +72,11 @@ As on the board: the section (1px `border.default`, radius `16`, `bg.surface`, p
 | Field               | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Hub name**        | `type="text"`, `maxlength="64"`, `spellcheck="false"`, `autocomplete="off"`. Trimmed before it is checked. Empty: "Give the hub a name." A control character: "Use letters, digits and punctuation only."                                                                                                                                                                                                                                                                                               |
-| **Public URL**      | **Read-only** (ADR-0037 §5): not an input. The value in mono 13px `text.primary` in a box shaped like the field but with 1px `border.row` and no `bg.canvas`, so it doesn't look editable, with `CopyButton` "Copy public URL". Under it, 12.5px `text.subtle`: "Set with --public-url when the hub starts. Invite links use it." When it is a loopback address (`localhost`, `127.0.0.0/8`, `[::1]`), a second line in `status.warning`: "Invite links point at this machine, so they only work here." |
+| **Public URL**      | **Read-only** (ADR-0038 §5): not an input. The value in mono 13px `text.primary` in a box shaped like the field but with 1px `border.row` and no `bg.canvas`, so it doesn't look editable, with `CopyButton` "Copy public URL". Under it, 12.5px `text.subtle`: "Set with --public-url when the hub starts. Invite links use it." When it is a loopback address (`localhost`, `127.0.0.0/8`, `[::1]`), a second line in `status.warning`: "Invite links point at this machine, so they only work here." |
 | **Keep events for** | the board's native select: 7 days, 30 days, 90 days. Help under it in 12.5px `text.subtle`: "Events and call records older than this are deleted."                                                                                                                                                                                                                                                                                                                                                      |
 | **Lowering it**     | while the chosen value is lower than the saved one, the help line becomes, in `status.warning`: "Events older than 7 days will be deleted when you save. This can't be undone." It isn't a dialog: the person is already pressing Save                                                                                                                                                                                                                                                                  |
 
-- **Not built:** the board's "Default retries" select and the "Pause rules automatically" checkbox (ADR-0037 §5). Leave no gap where they were: the grid has three fields, so Keep events for sits alone in the second row's first column.
+- **Not built:** the board's "Default retries" select and the "Pause rules automatically" checkbox (ADR-0038 §5). Leave no gap where they were: the grid has three fields, so Keep events for sits alone in the second row's first column.
 - **Long names:** a 64-character name fits the field and scrolls inside it. Everywhere the name shows elsewhere (the hub card, page subtitles), those places already truncate.
 
 ### 2.2 Saving
@@ -128,9 +128,9 @@ As on the board: the section with `overflow: hidden`, the header (padding `18 20
 | **Button**   | the board's primary button. Its label follows the select: "Invite as viewer", "Invite as editor", "Invite as owner"                                                                                                                                                                                        |
 | **Wrapping** | `flex-wrap`, gap `8`, the field `min-width: 220px` as on the board. Below 480px the field takes the row and the select and button share the next one                                                                                                                                                       |
 
-The board has only "Invite as viewer". With no role choice, the only way to bring in an editor would be to invite a viewer and promote them after they join, and a pending invite's role can't be changed (ADR-0037 §3). The select keeps the board's default and its button, and is a canvas deviation (§10).
+The board has only "Invite as viewer". With no role choice, the only way to bring in an editor would be to invite a viewer and promote them after they join, and a pending invite's role can't be changed (ADR-0038 §3). The select keeps the board's default and its button, and is a canvas deviation (§10).
 
-- **Checked before sending:** trimmed and lower-cased. Empty: "Enter an email address." No `@`, or more than one: "Enter an email address like name@company.com." Under the row in 12.5px `status.danger`, linked to the field. No other format check: the hub decides (ADR-0037 §2), so IDN addresses such as `jürgen@bücher.de` pass.
+- **Checked before sending:** trimmed and lower-cased. Empty: "Enter an email address." No `@`, or more than one: "Enter an email address like name@company.com." Under the row in 12.5px `status.danger`, linked to the field. No other format check: the hub decides (ADR-0038 §2), so IDN addresses such as `jürgen@bücher.de` pass.
 - **Sending:** the button reads "Inviting…", `aria-disabled`, and the field is `readOnly`.
 - **Enter** in the field invites.
 
@@ -198,7 +198,7 @@ The board's row: padding `12 20`, a 1px `border.divider` top edge, gap `12`, the
 - **First line:** the email, in 14px `text.primary`. An invite has no name yet.
 - **Second line:** "Invited Dec 13 · expires Dec 20" in 12.5px `text.subtle`.
 - **Badge:** "Viewer · invited", as on the board, in `text.muted` with a dashed `border.tag`, so it reads as not yet a member.
-- **Expired while the page is open** (`expiresAt` has passed by the page's clock): the badge reads "Viewer · expired" in `text.subtle`, and the second line "Invite expired Dec 20". The next refetch drops it, since the hub lists pending invites only (ADR-0037 §3). Manage offers Invite again.
+- **Expired while the page is open** (`expiresAt` has passed by the page's clock): the badge reads "Viewer · expired" in `text.subtle`, and the second line "Invite expired Dec 20". The next refetch drops it, since the hub lists pending invites only (ADR-0038 §3). Manage offers Invite again.
 - **A sign-in reset in progress** shows on the member's own row, not as an invite: the second line becomes "mira@acme.io · new sign-in link sent, expires Dec 20".
 
 **Order:** as the API sends it: owners first, then by name; then the invites.
@@ -246,7 +246,7 @@ Opens under its row, as the token table's `ConfirmRow` does: padding `12 20 16 6
 
 ### 4.1 Layout
 
-The board is one list of five switches. ADR-0037 §6 has two kinds and three channels, so the card becomes a channel list and a small matrix. The header, the row style and the switch are the board's.
+The board is one list of five switches. ADR-0038 §6 has two kinds and three channels, so the card becomes a channel list and a small matrix. The header, the row style and the switch are the board's.
 
 ```text
 ┌ Notifications ──────────────────────────────────────────────────────┐
@@ -281,7 +281,7 @@ The board is one list of five switches. ADR-0037 §6 has two kinds and three cha
 | `contract_broke` | A contract breaks    | "An app publishes a contract that breaks a rule. The hub pauses it." |
 | `rule_failing`   | A rule keeps failing | "More than 5 failed calls in 10 minutes", as on the board            |
 
-- **Not built:** the board's "An app goes offline", "Weekly summary" and "Hub updates" rows (ADR-0037 §6).
+- **Not built:** the board's "An app goes offline", "Weekly summary" and "Hub updates" rows (ADR-0038 §6).
 - **Below `wide`,** the matrix keeps its table: three 64px columns fit at 320px beside a wrapping title. Nothing scrolls sideways.
 
 ### 4.2 Each channel's status line
@@ -298,7 +298,7 @@ The board is one list of five switches. ADR-0037 §6 has two kinds and three cha
 | Webhook, any                                      | a second line: "Signed like the audit webhook, with the endpoint id koopla:notifications." The id in mono                                                    |
 
 - **{why}** for `lastError` reuses [`dashboard-audit.md`](dashboard-audit.md) §6's table (`unreachable`, `timeout`, `http_status`, `url_not_allowed`), plus `not_configured` "this hub can't send by this channel any more" and `mail_refused` "the mail server refused it".
-- **The origin** is shown as the API sends it, ending "/…", so it's clear the path was left out. The URL itself is never read back (ADR-0037 §6).
+- **The origin** is shown as the API sends it, ending "/…", so it's clear the path was left out. The URL itself is never read back (ADR-0038 §6).
 - **Colour is never alone:** the dot always has words beside it.
 
 ### 4.3 Turning a channel on, and its URL
@@ -326,7 +326,7 @@ There is no Save button, as on the board. Every switch and checkbox sends `PUT /
 
 ## 5. The `/invite` page
 
-No board draws this. It is the page an invite link opens (ADR-0037 §3). It follows [`dashboard-oauth-result.md`](dashboard-oauth-result.md)'s frame: outside the shell and the sign-in gate, the `Logo` in a `<header>`, one column `--width-sign-in` (480px) wide, centred, padding `120 24 48`, `bg.canvas`, the stored or system theme.
+No board draws this. It is the page an invite link opens (ADR-0038 §3). It follows [`dashboard-oauth-result.md`](dashboard-oauth-result.md)'s frame: outside the shell and the sign-in gate, the `Logo` in a `<header>`, one column `--width-sign-in` (480px) wide, centred, padding `120 24 48`, `bg.canvas`, the stored or system theme.
 
 ### 5.1 What it reads
 
@@ -382,7 +382,7 @@ No board draws this. It is the page an invite link opens (ADR-0037 §3). It foll
 - **Heading:** "You're in, {name}". ✓ in `accent.fg`, `aria-hidden`. The h1 takes focus, so a screen reader reads it.
 - **Role line:** "You're a viewer on this hub." / "an editor" / "an owner", from `member.role`, then "You're signed in to the dashboard in this browser."
 - **The token box:** the CI token panel's secret box, `CopyButton` "Copy token", described by the warning. The live region says "Token copied".
-- **The warning:** 13px `text.secondary`. `KOOPLA_OPERATOR_TOKEN` in mono: the CLI reads that variable for any token (ADR-0037 §1), and the CLI's wording is a follow-up there.
+- **The warning:** 13px `text.secondary`. `KOOPLA_OPERATOR_TOKEN` in mono: the CLI reads that variable for any token (ADR-0038 §1), and the CLI's wording is a follow-up there.
 - **Open the dashboard:** a primary-styled link to `/`. It's a link, not a button, so it can open in a new tab while the token is still on screen.
 - **The token lives only in this page's state.** Esc does nothing. There is no "leave the page?" prompt: a lost token is one reset away, and the warning says it's shown once.
 
@@ -412,7 +412,7 @@ The form stays for errors a retry can fix; the others replace it with a heading 
 
 ## 6. Role-aware controls on every page
 
-`you` comes from `["hub"]` (ADR-0037 §8), and `can(role)` says whether the person has at least that role. The hub checks every change; the dashboard only keeps people from pressing what will fail.
+`you` comes from `["hub"]` (ADR-0038 §8), and `can(role)` says whether the person has at least that role. The hub checks every change; the dashboard only keeps people from pressing what will fail.
 
 ### 6.1 The rule: hide what changes, show what reads
 
@@ -430,7 +430,7 @@ The form stays for errors a retry can fix; the others replace it with a heading 
 | **Rules**                         | no "+ New rule", "✎ Edit rule", "✎ Edit draft", "❚❚ Pause rule", "▶ Resume rule", pin picker or Unpin, and no draft bar's Discard. "Deploy from git" stays: it only explains how rules get to the hub. The Mapping and Test run tabs still show their preview (§6.6) | everything           |
 | **Events**                        | no "↻ Replay now" or "↻ Replay with the current rule", no replay bar or dialog                                                                                                                                                                                       | everything           |
 | **Contracts**                     | nothing to hide: it has no change controls                                                                                                                                                                                                                           | —                    |
-| **Audit log**                     | no "Stream to a webhook" card: its URL is owner-only, even to read (ADR-0037 §4). "This week" stays                                                                                                                                                                  | the same as a viewer |
+| **Audit log**                     | no "Stream to a webhook" card: its URL is owner-only, even to read (ADR-0038 §4). "This week" stays                                                                                                                                                                  | the same as a viewer |
 | **Settings › General**            | the values as text: the name in 14px `text.primary`, the retention as "30 days". No Save row                                                                                                                                                                         | the same as a viewer |
 | **Settings › Pairing and tokens** | no "Create pairing code" (the code field shows "KPL-•••-•••" as on the board), no "Create CI token", no Revoke, no "Set bearer token" or "Sign in with OAuth". The token table and credential lines stay                                                             | everything           |
 | **Settings › Members**            | no invite row (the header is the h2 alone), no Manage                                                                                                                                                                                                                | the same as a viewer |
@@ -469,7 +469,7 @@ A `403 forbidden` means the role changed since the page last looked (the hub's c
 
 The Rules page's Mapping tab (SAMPLE, TYPE) and Test run tab are rule previews (`POST /api/v1/rules/preview`, ADR-0026 §4). They are how anyone reads what a rule does with a real event. A preview stores nothing and calls no app.
 
-ADR-0037 §4 puts previews with the editor's routes, as "dry runs". **This spec asks for `Rules.Preview` to be a viewer route,** listed with the public and personal routes as the one named exception to "every route except `GET` needs an editor". Without it, a viewer's Mapping tab loses SAMPLE and TYPE and Test run has nothing to show, which leaves them a rule's YAML and little else. Rule plans and replay plans stay editor-only: they prepare a change. The build amends ADR-0037 §4's table and its "Dry runs" bullet in the same PR as the role swap (ADR-0037 §13, step 3).
+ADR-0038 §4 puts previews with the editor's routes, as "dry runs". **This spec asks for `Rules.Preview` to be a viewer route,** listed with the public and personal routes as the one named exception to "every route except `GET` needs an editor". Without it, a viewer's Mapping tab loses SAMPLE and TYPE and Test run has nothing to show, which leaves them a rule's YAML and little else. Rule plans and replay plans stay editor-only: they prepare a change. The build amends ADR-0038 §4's table and its "Dry runs" bullet in the same PR as the role swap (ADR-0038 §13, step 3).
 
 ## 7. The sign-in screen's copy
 
@@ -553,7 +553,7 @@ https://hub.acme.internal/events?rule=invoice-to-budget&status=problems
 
 ### 8.3 Webhook
 
-The webhook gets data, not prose: the `NotificationMessage` in `spec/` with `type` `notification.contract_broke` or `notification.rule_failing`. Its `data` carries the fields in ADR-0037 §6, plus `hub` (the name) and `url` (the same link as the email's, or `null`). No copy to write.
+The webhook gets data, not prose: the `NotificationMessage` in `spec/` with `type` `notification.contract_broke` or `notification.rule_failing`. Its `data` carries the fields in ADR-0038 §6, plus `hub` (the name) and `url` (the same link as the email's, or `null`). No copy to write.
 
 ### 8.4 The invite email
 
@@ -591,7 +591,7 @@ Koopla on hub.local
 
 ## 10. Canvas deviations
 
-The build adds these to "Known issues in the canvas" in `design/README.md`, beside ADR-0037 §11's list:
+The build adds these to "Known issues in the canvas" in `design/README.md`, beside ADR-0038 §11's list:
 
 - **General:** "Default retries" and the auto-pause toggle aren't built. Public URL is read-only, with its help line. The retention select warns when lowered.
 - **Members:** a role select beside "Invite as viewer", whose label follows it; the invite result panel; Manage and its row; the pending invite's second line and dashed badge; " · you"; the empty state.
@@ -607,7 +607,7 @@ The build adds these to "Known issues in the canvas" in `design/README.md`, besi
   - each state in §2.2, §3.3, §3.5, §3.6, §4.2 and §5.4, with its copy
   - the invite link and the member token are never in the query cache, storage or a URL
   - the `/invite` fragment is removed before any request
-  - a viewer's Rules page has no New rule, Edit, Pause, Resume, pin or Discard control (ADR-0037 §12)
+  - a viewer's Rules page has no New rule, Edit, Pause, Resume, pin or Discard control (ADR-0038 §12)
   - §6.2's table for each role
   - a `403` reads as §6.4 and refetches `["hub"]`
   - the sign-in copy in §7

@@ -27,7 +27,7 @@ import { useCan } from "../../features/roles/useYou.js";
 import { LoadError, useShownAfterDelay } from "../../ui/LoadStates.js";
 import { OwnerNote } from "./OwnerNote.js";
 
-/** The retention choices (ADR-0037 §5: the artboard's). */
+/** The retention choices (ADR-0038 §5: the artboard's). */
 const RETENTION: readonly EventRetentionDays[] = [7, 30, 90];
 
 /** How long "✓ Saved" and "No changes to save." stay (spec §2.2). */

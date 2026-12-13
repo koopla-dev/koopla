@@ -7,7 +7,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// The routes and bodies of the hub's settings (ADR-0037 §5, §8): Settings
+// The routes and bodies of the hub's settings (ADR-0038 §5, §8): Settings
 // and SettingsRequest in hub-api.schema.json.
 
 type settingsBody struct {

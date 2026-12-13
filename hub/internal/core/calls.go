@@ -92,7 +92,7 @@ func NewCalls(store Store, feed *Feed, callers map[domain.TransportKind]Caller, 
 
 // SetRetention makes Calls keep call records for as long as keep says,
 // asked on every write, in place of domain.CallRetention. cmd passes
-// Settings.Retention before the hub serves (ADR-0037 §5).
+// Settings.Retention before the hub serves (ADR-0038 §5).
 func (c *Calls) SetRetention(keep func() time.Duration) { c.retention = keep }
 
 // Call sends one attempt of a call and records it.
@@ -477,7 +477,7 @@ func (c *contracts) get(m domain.Manifest) (*domain.Contract, error) {
 
 // notifyFailing stores a rule_failing notification when the attempt just
 // recorded takes its rule above the threshold, and the rule hasn't been
-// reported in the last hour (ADR-0037 §6). It reports whether it did.
+// reported in the last hour (ADR-0038 §6). It reports whether it did.
 func notifyFailing(ctx context.Context, tx Tx, rec domain.CallRecord, id domain.NotificationID, now time.Time) (bool, error) {
 	rule := domain.RuleID(rec.Rule)
 	failures, err := tx.FailedCalls(ctx, rule, now.Add(-domain.FailingWindow))

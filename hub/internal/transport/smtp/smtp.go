@@ -1,5 +1,5 @@
 // Package smtp sends the hub's email through the SMTP server its operator
-// set up: an invite, and the email channel's notifications (ADR-0037 §6). It
+// set up: an invite, and the email channel's notifications (ADR-0038 §6). It
 // implements core.Mailer and core.NotificationSender. The server is the
 // self-hoster's own, named in KOOPLA_SMTP_URL, so it adds no infrastructure
 // of ours and is not held to the address rules of transport/egress.

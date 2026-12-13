@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error hub.team.dev can't make a link code for cy
+      why: Apps named cy-… are already on this hub, and no link made them. (link_name_taken)
+      try: run it again: koopla links code cy
+      code: E-HUB-ERROR  docs: https://koopla.dev/docs/errors/hub-error
+
+[exit 1]

@@ -1,0 +1,9 @@
+--- stdout
+(nothing)
+--- stderr
+error hub.team.dev can't take links
+      why: It answers as a Koopla hub, but its koopla-hub is from before links.
+      try: upgrade koopla-hub on it, then: koopla links code cy
+      code: E-LINK-UNSUPPORTED  docs: https://koopla.dev/docs/errors/link-unsupported
+
+[exit 1]

@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "error": {
+    "code": "E-BAD-ARGUMENT",
+    "message": "ada-x isn't a valid link name",
+    "why": "A link name is lower-case letters and digits, starting with a letter, up to 20 characters: ada, bo, ci2.",
+    "try": [
+      {
+        "label": "see its arguments and flags",
+        "command": "koopla links code --help"
+      }
+    ],
+    "docs": "https://koopla.dev/docs/errors/bad-argument",
+    "argument": "ada-x"
+  },
+  "warnings": [],
+  "next": []
+}
+
+[exit 2]

@@ -1,0 +1,9 @@
+
+  {r}✕{/} {w}hub.team.dev has no link named carol{/}
+
+    {w}Try{/}
+    {d}·{/} see its links: {g}koopla links list{/}
+
+  {d}E-LINK-NOT-FOUND · koopla.dev/docs/errors/link-not-found{/}
+
+[exit 1]

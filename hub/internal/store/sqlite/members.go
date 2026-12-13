@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// Members and invites (ADR-0037 §9, migrations/0020_members.sql).
+// Members and invites (ADR-0038 §9, migrations/0020_members.sql).
 
 const (
 	memberColumns = `id, email, name, role, joined_at, removed_at`

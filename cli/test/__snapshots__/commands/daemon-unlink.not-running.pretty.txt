@@ -1,0 +1,11 @@
+
+  {r}✕{/} {w}The local hub isn't running{/}
+    {d}It holds the link, so it has to run to unlink.{/}
+
+    {w}Try{/}
+    {d}·{/} start it: {g}koopla daemon start{/}
+    {d}·{/} then run: {g}koopla daemon unlink{/}
+
+  {d}E-DAEMON-NOT-RUNNING · koopla.dev/docs/errors/daemon-not-running{/}
+
+[exit 1]

@@ -1,0 +1,11 @@
+429 Too Many Requests
+Content-Type: application/problem+json
+Retry-After: 2
+
+{
+  "type": "https://koopla.dev/docs/errors/too-many-attempts",
+  "title": "The team hub refuses links for now",
+  "status": 429,
+  "detail": "hub.team.dev answered: Try again in 2 seconds.",
+  "code": "too_many_attempts"
+}

@@ -1,7 +1,7 @@
 /** An invite's secret as the link carries it: `kpl_inv_` and 64 hex digits. */
 const INVITE_SECRET = /^#(kpl_inv_[0-9a-f]{64})$/;
 
-/** The page an invite link opens (ADR-0037 §3). */
+/** The page an invite link opens (ADR-0038 §3). */
 const INVITE_PATH = "/invite";
 
 /**

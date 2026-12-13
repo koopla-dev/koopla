@@ -62,7 +62,7 @@ var ErrUnauthenticated = errors.New("not authenticated")
 // ForbiddenError reports a principal that may not do what it asked. Scope is
 // the scope that would have allowed it; App is the app the request acts for,
 // which is not the principal's; Role is the least role that would have
-// allowed it (ADR-0037 §10). With none set, the request needs the operator.
+// allowed it (ADR-0038 §10). With none set, the request needs the operator.
 type ForbiddenError struct {
 	Scope Scope
 	App   AppID

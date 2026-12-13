@@ -1,0 +1,18 @@
+--- stdout
+live  The local hub is running, koopla-hub 0.1.0, pid 4242
+
+      url     http://localhost:7400
+      login   starts it · LaunchAgent dev.koopla.hub
+      home    /tmp/koopla-test-ada/Library/Application Support/Koopla
+      log     /tmp/koopla-test-ada/Library/Application Support/Koopla/hub.log
+      token   /tmp/koopla-test-ada/Library/Application Support/Koopla/operator-token
+
+warn  hub.team.dev revoked this link  as ada, 3 hours ago
+      Ask its operator for a new link code, then run koopla daemon link https://hub.team.dev --code <code>
+
+next  1  Pair an app                     koopla pair
+next  2  Sign in with the token file     http://localhost:7400
+--- stderr
+(nothing)
+
+[exit 0]

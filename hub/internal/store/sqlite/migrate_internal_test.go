@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"path/filepath"
@@ -803,7 +804,132 @@ func TestMigrateKeepsBearerCredentials(t *testing.T) {
 	}
 }
 
-// TestMigrateMembers: 0020 rebuilds tokens, audit_log and replays. Every
+// TestMigrateToLinks: a database created by 0018 keeps every token, code,
+// server credential and audit row through 0020, byte for byte, and then
+// takes link tokens, link codes, the link actor and Idempotency-Keys
+// (ADR-0035 §11).
+func TestMigrateToLinks(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "hub.db")
+
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(driverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:18]); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO manifests (app, version, digest, document, published_at) VALUES ('mailer', '1.0.0', 'sha256:00', '{}', 0)`,
+		`INSERT INTO apps (app, current_version, last_seen_at) VALUES ('mailer', '1.0.0', 0)`,
+		`INSERT INTO tokens (id, hash, kind, app, scopes, prefix, created_at, last_used_at) VALUES ('tok_1', 'sha256:01', 'app', 'mailer', 'actions:serve', 'kpl_live_0000', 0, 5)`,
+		`INSERT INTO tokens (id, hash, kind, scopes, prefix, created_at, revoked_at) VALUES ('tok_2', 'sha256:02', 'operator', '', 'kpl_op_0000', 0, 9)`,
+		`INSERT INTO pairing_codes (id, hash, scopes, created_at, expires_at, used_at, token) VALUES ('pc_1', 'sha256:c1', 'actions:serve', 0, 1, 0, 'tok_1')`,
+		`INSERT INTO server_credentials (token, kind, origin, key_id, sealed, set_at) VALUES ('tok_1', 'bearer', 'https://mailer.example', '0123456789abcdef', x'010203', 7)`,
+		`INSERT INTO audit_log (seq, id, at, actor, token, app, apps, action, detail, prev, hash) VALUES
+		   (1, 'aud_1', 0, 'operator', 'tok_2', NULL, '', 'token.code_created', '{"code":"pc_1"}', 'p1', 'h1'),
+		   (2, 'aud_2', 1, 'app', 'tok_1', 'mailer', 'mailer', 'app.paired', '{}', 'h1', 'h2'),
+		   (3, 'aud_3', 2, 'hub', NULL, NULL, '', 'token.operator_created', '{}', 'h2', 'h3')`,
+	} {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dump := func(db interface {
+		QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	},
+	) []string {
+		t.Helper()
+		var out []string
+		for _, q := range []string{
+			`SELECT id || '|' || hash || '|' || kind || '|' || coalesce(app, '') || '|' || scopes || '|' || prefix || '|' ||
+			   created_at || '|' || coalesce(last_used_at, '') || '|' || coalesce(revoked_at, '') FROM tokens ORDER BY id`,
+			`SELECT id || '|' || scopes || '|' || used_at || '|' || token FROM pairing_codes ORDER BY id`,
+			`SELECT token || '|' || origin || '|' || hex(sealed) FROM server_credentials ORDER BY token`,
+			`SELECT seq || '|' || id || '|' || at || '|' || actor || '|' || coalesce(token, '') || '|' || coalesce(app, '') || '|' ||
+			   apps || '|' || action || '|' || detail || '|' || prev || '|' || hash FROM audit_log ORDER BY seq`,
+		} {
+			rows, err := db.QueryContext(ctx, q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for rows.Next() {
+				var s string
+				if err := rows.Scan(&s); err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, s)
+			}
+			if err := rows.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return out
+	}
+	before := dump(db)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if diff := cmp.Diff(before, dump(store.reader)); diff != "" {
+		t.Errorf("rows after 0020 (-before +after):\n%s", diff)
+	}
+	rows, err := store.reader.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows.Next() {
+		t.Error("foreign_key_check reports a violation after 0020")
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"pairing_codes", "server_credentials"} {
+		var schema string
+		if err := store.reader.QueryRowContext(ctx, `SELECT sql FROM sqlite_schema WHERE name = ?`, table).Scan(&schema); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(schema, `REFERENCES "tokens"`) && !strings.Contains(schema, "REFERENCES tokens") {
+			t.Errorf("%s after 0020 = %s, want its token to reference tokens", table, schema)
+		}
+	}
+	err = store.Update(ctx, func(tx core.Tx) error {
+		if err := tx.PutToken(ctx, domain.Token{
+			ID: "tok_3", Kind: domain.TokenLink, Hash: "sha256:03", Link: "ada", Prefix: "kpl_hub_0000", CreatedAt: time.UnixMilli(3),
+		}); err != nil {
+			return err
+		}
+		if err := tx.PutPairingCode(ctx, domain.PairingCode{
+			ID: "pc_2", Hash: "sha256:c2", Link: "ada", CreatedAt: time.UnixMilli(3), ExpiresAt: time.UnixMilli(4),
+			UsedAt: time.UnixMilli(3), Token: "tok_3",
+		}); err != nil {
+			return err
+		}
+		return tx.AddAuditEntry(ctx, domain.AuditEntry{
+			Seq: 4, ID: "aud_4", At: time.UnixMilli(3), Actor: domain.AuditByLink, Token: "tok_3", Apps: []domain.AppID{},
+			Action: domain.AuditLinkCreated, Detail: []byte(`{}`), Prev: "h3", Hash: "h4",
+		})
+	})
+	if err != nil {
+		t.Fatalf("a link after 0020: %v", err)
+	}
+}
+
+// TestMigrateMembers: 0021 rebuilds tokens, audit_log and replays. Every
 // token but the sessions is kept, the audit chain still verifies, and the
 // rows that name a rebuilt table (pairing codes, server credentials and
 // deliveries) still do.
@@ -820,7 +946,7 @@ func TestMigrateMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := migrate(ctx, db, all[:19]); err != nil {
+	if err := migrate(ctx, db, all[:20]); err != nil {
 		t.Fatal(err)
 	}
 

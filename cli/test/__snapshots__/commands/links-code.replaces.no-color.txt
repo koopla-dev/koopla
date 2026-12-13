@@ -1,0 +1,12 @@
+--- stdout
+ok    Made a link code for ada on hub.team.dev  expires in 10 minutes, single use
+
+      code   KPL-7Q4-M2X
+
+  ada is linked now. Using this code replaces that link, and its local hub is unlinked.
+
+next  Run on ada's machine: koopla daemon link https://hub.team.dev --code KPL-7Q4-M2X
+--- stderr
+(nothing)
+
+[exit 0]

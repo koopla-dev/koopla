@@ -1,7 +1,7 @@
 import { useId, useState, type RefObject, type SubmitEvent } from "react";
 import { hasControlCharacter, NAME_PROBLEM, type Result } from "./copy.js";
 
-/** The name field's longest value, as the hub's (ADR-0037 §3). */
+/** The name field's longest value, as the hub's (ADR-0038 §3). */
 const NAME_MAX = 80;
 
 /**

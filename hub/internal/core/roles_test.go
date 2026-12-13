@@ -9,7 +9,7 @@ import (
 	"github.com/koopla-dev/koopla/hub/internal/domain"
 )
 
-// TestUseCasesNeedTheirRole is ADR-0037 §4's table as a test: each use case
+// TestUseCasesNeedTheirRole is ADR-0038 §4's table as a test: each use case
 // refuses a principal whose role is below the use case's minimum with a
 // *ForbiddenError naming that minimum, and lets the minimum role, the roles
 // above it and the operator through to the use case's own checks. An app, a
@@ -61,7 +61,7 @@ func TestUseCasesNeedTheirRole(t *testing.T) {
 		}},
 		{"Rules.States", viewerOf, func(who domain.Principal) error { _, err := h.rules.States(ctx, who); return err }},
 		// A preview stores nothing and calls no app, so a viewer's Mapping
-		// tab can show a sample and its result (ADR-0037 §4).
+		// tab can show a sample and its result (ADR-0038 §4).
 		{"Rules.Preview", viewerOf, func(who domain.Principal) error {
 			_, err := h.rules.Preview(ctx, who, domain.RulePreviewRequest{})
 			return err

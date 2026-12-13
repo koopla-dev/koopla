@@ -16,8 +16,8 @@ CONFORMANCE_PKGS := ./spec/conformance ./hub/internal/conformance
 # The Python workspace (ADR-0033 §11). uv installs the Python that
 # .python-version pins. make test runs each member's tests but the conformance
 # ones, which make conformance runs.
-PY_SRC := spec/python sdk-py cli/python examples/invoicer-py
-PY_TESTS := spec/python/tests sdk-py/tests cli/python/tests examples/invoicer-py/tests
+PY_SRC := spec/python sdk-py cli/python examples/invoicer-py examples/billing-api
+PY_TESTS := spec/python/tests sdk-py/tests cli/python/tests examples/invoicer-py/tests examples/billing-api/tests
 PY_CONFORMANCE := spec/python/tests/test_conformance.py sdk-py/tests/conformance
 # The distributions make build-py builds into build/python/ and smoke-tests.
 PY_DISTS := koopla-spec koopla
@@ -105,10 +105,11 @@ conformance: build-spec
 conformance-py:
 	$(UV_RUN) pytest $(PY_CONFORMANCE)
 
-## e2e: the quickstart, MCP apps, a desktop app and koopla dev end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031, ADR-0036).
+## e2e: the quickstart, MCP apps, a desktop app, koopla dev and the OpenAPI adapter end to end, on real processes: the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031, ADR-0036, ADR-0037).
 # The hub is built without the dashboard: the test uses only /api/.
 e2e: build-cli
 	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
+	pnpm exec tsc -b adapters/openapi
 	pnpm --filter @koopla-examples/shop build
 	pnpm --filter @koopla-examples/mailer build
 	pnpm --filter @koopla-examples/notifier build

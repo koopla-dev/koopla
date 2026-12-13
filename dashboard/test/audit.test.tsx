@@ -11,6 +11,8 @@ import {
   codeCreated,
   contractPublished,
   entry,
+  linkCreated,
+  linkRevoked,
   operatorCreated,
   ruleApplied,
   rulePaused,
@@ -120,6 +122,35 @@ describe("the log (spec §2, §3)", () => {
     expect(
       within(log()).getByText("That's every entry since the log began."),
     ).toBeTruthy();
+    expect(await violations()).toEqual([]);
+  });
+
+  it("names a link 'Link ada', its name in <bdi>, with its own avatar (§2, §3.15)", async () => {
+    hub.entries = [
+      { ...linkRevoked(2, "link"), at: at(10 * MIN) },
+      { ...linkCreated(1), at: at(20 * MIN) },
+    ];
+    await open();
+    const sentence = await screen.findByText(/linked a local hub/);
+    const item = sentence.closest("li");
+    if (!item) throw new Error("no entry");
+    expect(item.textContent).toContain("Link ada linked a local hub");
+    const name = within(item).getByText("ada", { selector: "bdi" });
+    expect(name.parentElement?.textContent).toBe("Link ada");
+    const avatar = item.querySelector('[aria-hidden="true"]');
+    expect(avatar?.textContent).toBe("A");
+    expect(avatar?.className).toContain("border-border-control");
+    const items = within(log()).getAllByRole("listitem");
+    expect(items[0]?.textContent).toContain("Link ada unlinked its local hub");
+    expect(
+      within(log()).getAllByRole("button", { name: "Show only link changes" }),
+    ).toHaveLength(2);
+    const group = screen.getByRole("group", { name: "Who made the change" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Everyone", "People", "Apps", "Hub"]);
     expect(await violations()).toEqual([]);
   });
 
@@ -534,7 +565,7 @@ describe("states (spec §8)", () => {
     hub.stats = {
       ...hub.stats,
       total: 0,
-      byActor: { operator: 0, member: 0, app: 0, hub: 0 },
+      byActor: { operator: 0, member: 0, app: 0, hub: 0, link: 0 },
     };
     await open();
     expect(
@@ -666,7 +697,7 @@ describe("states (spec §8)", () => {
   });
 });
 
-describe("members in the log (spec §3.15, §3.16)", () => {
+describe("members in the log (spec §3.18, §3.19)", () => {
   const MIRA = {
     id: "mem_0123456789abcdef",
     name: "Mira K.",
@@ -788,12 +819,41 @@ describe("this week (spec §5)", () => {
     ).toBe(true);
   });
 
+  it("shows only the board's three parts in a week with no link entries", async () => {
+    board();
+    await open();
+    const card = (await screen.findByRole("heading", { name: "This week" }))
+      .parentElement;
+    if (!card) throw new Error("no card");
+    await within(card).findByText("41");
+    expect(card.textContent).not.toContain("Links");
+    expect(card.querySelectorAll("li")).toHaveLength(3);
+  });
+
+  it("adds a Links part, after Hub, in a week that has link entries", async () => {
+    board();
+    hub.stats = {
+      ...hub.stats,
+      total: 45,
+      byActor: { operator: 23, member: 0, app: 11, hub: 7, link: 4 },
+    };
+    await open();
+    const card = (await screen.findByRole("heading", { name: "This week" }))
+      .parentElement;
+    if (!card) throw new Error("no card");
+    expect(await within(card).findByText("45")).toBeTruthy();
+    expect(card.textContent).toContain("People23Apps11Hub7Links4");
+    const bar = card.querySelector("[aria-hidden='true'].flex");
+    expect(bar?.children).toHaveLength(4);
+    expect(bar?.children[3]?.className).toContain("bg-border-control");
+  });
+
   it("counts the members in People", async () => {
     board();
     hub.stats = {
       ...hub.stats,
       total: 46,
-      byActor: { operator: 23, member: 5, app: 11, hub: 7 },
+      byActor: { operator: 23, member: 5, app: 11, hub: 7, link: 0 },
     };
     await open();
     const card = (await screen.findByRole("heading", { name: "This week" }))
@@ -810,7 +870,7 @@ describe("this week (spec §5)", () => {
     hub.stats = {
       ...hub.stats,
       total: 3,
-      byActor: { operator: 0, member: 3, app: 0, hub: 0 },
+      byActor: { operator: 0, member: 3, app: 0, hub: 0, link: 0 },
     };
     await open();
     const card = (await screen.findByRole("heading", { name: "This week" }))

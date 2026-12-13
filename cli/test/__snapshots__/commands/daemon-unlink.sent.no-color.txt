@@ -1,0 +1,9 @@
+--- stdout
+
+ok    Unlinked from hub.team.dev  ada, sent 3 waiting events, revoked the link
+
+  hub.team.dev holds calls for ada-budget-sync and ada-notes until this local hub links again.
+--- stderr
+ask   Unlink from hub.team.dev? Linking again takes a new link code (y/N) yes
+
+[exit 0]

@@ -1,0 +1,10 @@
+422 Unprocessable Entity
+Content-Type: application/problem+json
+
+{
+  "type": "https://koopla.dev/docs/errors/scope-invalid",
+  "title": "The scope is not valid",
+  "status": 422,
+  "detail": "A link code grants no scopes: a link may publish its apps' contracts and events and serve their actions, and nothing else. Send link or scopes, not both.",
+  "code": "scope_invalid"
+}

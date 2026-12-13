@@ -1,0 +1,12 @@
+{
+  "app": "demo",
+  "openapi": "openapi.json",
+  "actions": {
+    "upload": {
+      "operation": "upload"
+    },
+    "file": {
+      "operation": "file"
+    }
+  }
+}
