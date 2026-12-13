@@ -353,6 +353,7 @@ As on the board: padding `18`, `bg.surface`, 1px `border.default`, radius `16`, 
 - **The total:** "41" at 30px, weight 600, `-0.03em`, then "changes" at 14px `text.subtle`. "1 change", "0 changes".
 - **The bar,** 8px tall, radius `4`, gap `2`, as on the board: People `text.primary`, Apps `accent.default`, Hub `text.hint`. Each segment's width is its share of the total. A part with 0 has no segment. With a total of 0 the bar is one `bg.control` track. The bar is `aria-hidden`: the legend has the numbers.
 - **The legend,** as on the board: three rows, gap `8`, 13px, an 8px swatch with radius `2`, the label in `text.secondary` and the count in mono `text.muted`. All three rows show, 0 included.
+- **Links** (BORG-524) get a fourth part, "Links", only in a week that has link entries: a segment in `border.control` after Hub, and a fourth legend row. With none, the card is the board's three. So the bar and legend always add up to the total, and it never counts links as apps, which the Apps chip wouldn't show.
 - **It is hub-wide.** Filters don't change it. The `audit` topic refreshes it.
 - **Loading:** after 300 ms the number is a 60×30 skeleton bar and the counts are 16px skeleton bars. **Error:** the card keeps its heading and reads "Couldn't load this week's numbers." with Retry.
 

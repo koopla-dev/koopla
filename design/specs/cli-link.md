@@ -78,7 +78,7 @@ The link block goes after the local hub's facts and before the Next block, separ
 
   Shared apps
     ● notes          as ada-notes
-    ○ budget-sync    as ada-budget-sync · closed here, so hub.team.dev holds its calls
+    ○ budget-sync    as ada-budget-sync · closed here, calls held
 
 ┃ Next
 ┃ 1  Pair an app                     koopla pair
@@ -100,11 +100,11 @@ The link block goes after the local hub's facts and before the Next block, separ
 
 - **Shared apps** is a section (OUTPUT.md §9.4): `Shared apps` bold at indent 2, rows at indent 4. Each row: the glyph, the local id in default fg padded to the longest plus 4 (capped at 32), then `as` and the name on the team hub **bold** (it's what shared rules use), then the detail, dim:
 
-  | `online`, `session` | Row                                                                    |
-  | ------------------- | ---------------------------------------------------------------------- |
-  | true, true          | `● notes  as ada-notes`                                                |
-  | true, false         | `○ notes  as ada-notes · reconnecting`                                 |
-  | false, —            | `○ notes  as ada-notes · closed here, so hub.team.dev holds its calls` |
+  | `online`, `session` | Row                                               |
+  | ------------------- | ------------------------------------------------- |
+  | true, true          | `● notes  as ada-notes`                           |
+  | true, false         | `○ notes  as ada-notes · reconnecting`            |
+  | false, —            | `○ notes  as ada-notes · closed here, calls held` |
 
   Sorted by local id. All 32 are listed: it's the list the person shares.
 
@@ -121,7 +121,7 @@ The link block goes after the local hub's facts and before the Next block, separ
 
   Shared apps
     ○ notes          as ada-notes · reconnecting
-    ○ budget-sync    as ada-budget-sync · closed here, so hub.team.dev holds its calls
+    ○ budget-sync    as ada-budget-sync · closed here, calls held
 ```
 
 - **`why`** is `error.detail` (§2.1), in default fg: it's what someone acts on. Left out when `error` is `null`.
@@ -272,7 +272,7 @@ $ koopla daemon link https://hub.team.dev --app notes --app budget-sync
 
   Shared apps
     ● notes          as ada-notes
-    ○ budget-sync    as ada-budget-sync · closed here, so hub.team.dev holds its calls
+    ○ budget-sync    as ada-budget-sync · closed here, calls held
 
   No longer shared: scanner. hub.team.dev holds calls for ada-scanner
   until you share it again.
@@ -588,7 +588,7 @@ Per-command help uses the kit's parts. `daemon link`'s options: `--code <code>  
         outbox    nothing waiting to send
   Shared apps
   live  notes        as ada-notes
-  off   budget-sync  as ada-budget-sync, closed here, so hub.team.dev holds its calls
+  off   budget-sync  as ada-budget-sync, closed here, calls held
   ```
 
 - **Prompts** follow OUTPUT.md §7: keys, `Ctrl-C` exits 130, no time limit. The apps prompt's "at least one" line is text, not only colour.
@@ -603,3 +603,7 @@ Pretty, NO_COLOR and JSON for each (ADR-0035 §13), compared against this spec's
 - `daemon unlink`: unlinked with events sent; nothing to unlink; already revoked; unreachable; `--force` with `W-LINK-FORCED`.
 - `links code` (plain, loopback `--hub`, a name already linked, a bad name), `links list` (two links, one with no apps, none), `links revoke` (revoked, nothing to revoke, not found).
 - The odd data of OUTPUT.md §10: a 63-character name on the team hub, an ANSI-injection app id, width 60 and 200.
+
+## 12. Changes from the build (ADR-0035 §15)
+
+The build moved linked ids from `<link>--<app>` to `<link>-<app>`, link names to letters and digits only, and the longest shared id to 42 characters. This spec's samples follow it. The closed row's detail is `closed here, calls held`: the longer sentence didn't fit 80 columns, and OUTPUT.md §8 then dropped it whole, leaving a bare `· …`.
