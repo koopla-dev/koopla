@@ -235,7 +235,7 @@ adapters/
 
 **`adapters/AGENTS.md`** sets what every later adapter follows: it is an SDK app with a normal manifest, generated into a committed `koopla.json`; it changes nothing in the hub or the spec; it exposes only what its config lists; secrets come only from the environment; and it never imports `hub/`, `dashboard/` or `cli/`.
 
-**Workspace changes** in the same PR: `adapters/*` in `pnpm-workspace.yaml`, the root `tsconfig.json`'s references, `make build`, `make test` and `make e2e`; the packages table in the root `AGENTS.md` (and out of "Not built yet"); `LICENSING.md` without "(later)"; this ADR's row in `README.md`.
+**Workspace changes** in the same PR: `adapters/*` in `pnpm-workspace.yaml`, the root `tsconfig.json`'s references, `make build`, `make test` and `make e2e`; the packages table in the root `AGENTS.md` (and out of "Not built yet"); `LICENSING.md` without "(later)"; this ADR's row in `README.md`. The PR's changelog item uses area `sdk`: the changelog's areas are `hub`, `cli`, `sdk` and `spec` (`site/src/releases/format.ts`), and a new one would add a filter chip to the changelog page, which is a design change for its own issue.
 
 ### 9. Tests, and the end-to-end target
 
