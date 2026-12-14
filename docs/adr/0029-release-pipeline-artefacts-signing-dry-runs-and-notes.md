@@ -90,17 +90,19 @@ The `0.1` tag is the one the artboards' `koopla/hub:0.1` names.
 
 ```mermaid
 flowchart LR
-  prepare --> build --> smoke["smoke (5 runners)"] --> publish
+  version --> build --> smoke["smoke (3 runners)"] --> publish
+  version --> prepare --> publish
   publish -- "publish mode" --> verify
 ```
 
-| Job       | Runs on                       | Does                                                                                                                                                                                                                                                   |
-| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `prepare` | `ubuntu-latest`, full history | Works out the mode and the version. In publish mode it checks that the tag is SemVer and that its commit is on `main`. It then gets the release notes (§11). Publish mode stops here, before anything is built, when the notes are missing or invalid. |
-| `build`   | `ubuntu-latest`               | Runs `make dist` with `KOOPLA_VERSION` set (§4), signs `checksums.txt` (§6), checks that `git status --porcelain` is empty, and uploads `dist/` as one workflow artifact                                                                               |
-| `smoke`   | five clean runners (§8)       | Installs and runs every artefact. The table it prints is the evidence.                                                                                                                                                                                 |
-| `publish` | `ubuntu-latest`               | Publish mode: environment `release`, then `release/publish.sh` (§9). A dry run runs `publish-dry-run` instead: no environment, no secrets, then `release/publish.sh --dry-run`. Two jobs, because a job's permissions can't depend on the mode.        |
-| `verify`  | two clean runners             | Publish mode only: runs `smoke.sh` against what was published (§8)                                                                                                                                                                                     |
+| Job       | Runs on                       | Does                                                                                                                                                                                                                                            |
+| --------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version` | `ubuntu-latest`, full history | Works out the mode and the version. In publish mode it checks that the tag is SemVer and that its commit is on `main`. No setup, so it takes seconds.                                                                                           |
+| `prepare` | `ubuntu-latest`, full history | Gets the release notes (§11), beside `build`. `publish` needs it, so a tag whose notes are missing or invalid builds and smoke-tests but publishes nothing.                                                                                     |
+| `build`   | `ubuntu-latest`               | Runs `make dist` with `KOOPLA_VERSION` set (§4), signs `checksums.txt` (§6), checks that `git status --porcelain` is empty, and uploads `dist/` as one workflow artifact                                                                        |
+| `smoke`   | three clean runners (§8)      | Installs and runs every artefact. The table it prints is the evidence.                                                                                                                                                                          |
+| `publish` | `ubuntu-latest`               | Publish mode: environment `release`, then `release/publish.sh` (§9). A dry run runs `publish-dry-run` instead: no environment, no secrets, then `release/publish.sh --dry-run`. Two jobs, because a job's permissions can't depend on the mode. |
+| `verify`  | two clean runners             | Publish mode only: runs `smoke.sh` against what was published (§8)                                                                                                                                                                              |
 
 - **Permissions:** `contents: read` by default. `prepare` adds `pull-requests: read` for the drafter. `build` adds `id-token: write`. `publish` adds `contents: write`, `packages: write` and `id-token: write`. `publish-dry-run` adds only `id-token: write`.
 - **Concurrency:** one group per ref. A new push cancels the older run on a PR, and a tag run is never cancelled.
@@ -124,7 +126,7 @@ flowchart LR
 | Python distributions      | `pypi/koopla_spec-<pv>-py3-none-any.whl` and `.tar.gz`, `pypi/koopla-<pv>-py3-none-any.whl` and `.tar.gz` (§14)            | `uv build`                                      |
 
 - **Asset names carry no version.** `https://github.com/koopla-dev/koopla/releases/latest/download/<name>` then always works, and `install.sh` needs no API call. The tag carries the version.
-- **The hub binary** is built with `CGO_ENABLED=0`, `-trimpath`, `-ldflags "-s -w -X main.version=<version>"` and the commit's time as the file time, so builds are reproducible. `make dist` runs the dashboard build and embed from `make build` first. It fails when `hub/internal/dashboard/dist/` holds only `.gitkeep`, so no release ships "dashboard not built".
+- **The hub binary** is built with `CGO_ENABLED=0`, `-trimpath`, `-ldflags "-s -w -X main.version=<version>"` and the commit's time as the file time, so builds are reproducible. `make dist` runs `make build-dist` first: every TypeScript package, and the dashboard built and embedded. It doesn't run the rest of `make build`, which nothing in `dist/` uses. It fails when `hub/internal/dashboard/dist/` holds only `.gitkeep`, so no release ships "dashboard not built".
 - **Each archive holds** `koopla-hub` (`koopla-hub.exe` on Windows), the hub's `LICENSE`, and `licenses/` with the licence of every Go module compiled in. `go-licenses save` writes that folder, run through `go run` at a pinned version.
 - **GoReleaser OSS only builds.** It runs `goreleaser release --snapshot --clean --config release/goreleaser.yaml`, with the snapshot version taken from `KOOPLA_VERSION`, in both modes. It never publishes: §9 does, from the same files the smoke test ran.
 - **`make dist` builds the image only when `docker buildx` is available,** and says so when it skips it. The workflow always has it.
@@ -214,11 +216,9 @@ $ curl -fsSL https://koopla.dev/install.sh | sh
 | ------------- | ------------------ | -------------------- | --- | ----- |
 | Linux amd64   | `ubuntu-latest`    | through `install.sh` | ✓   | ✓     |
 | Linux arm64   | `ubuntu-24.04-arm` | through `install.sh` | ✓   | ✓     |
-| macOS amd64   | `macos-15-intel`   | through `install.sh` | ✓   |       |
 | Windows amd64 | `windows-latest`   | the zip              | ✓   |       |
-| Windows arm64 | `windows-11-arm`   | the zip              | ✓   |       |
 
-The runners are GitHub-hosted and free for public repositories. _(Amended after v0.2.0: a macOS arm64 cell on `macos-latest` was dropped. On 2026-12-14 it was cancelled four times out of five after 15 minutes without a runner, holding back every release run. macOS amd64 still covers macOS. `verify`'s macOS arm64 cell was dropped for the same reason.)_ If GitHub renames a label, the engineer uses its successor.
+The runners are GitHub-hosted and free for public repositories. _(Amended after v0.2.0: a macOS arm64 cell on `macos-latest` was dropped. On 2026-12-14 it was cancelled four times out of five after 15 minutes without a runner, holding back every release run. `verify`'s macOS arm64 cell was dropped for the same reason. Then macOS amd64 and Windows arm64 were dropped too, so a release takes under 10 minutes (§15): macOS amd64 waited 5 minutes for a runner and took 3 more to `pip install`, and Windows arm64 was the slowest cell at 3 minutes. Nothing smoke-tests a macOS or Windows arm64 artefact now. They are the same Go cross-compile and the same npm and Python packages that the other cells run.)_ If GitHub renames a label, the engineer uses its successor.
 
 - **Clean:** a smoke job checks out only `release/smoke.sh` (sparse checkout), downloads the `dist` artifact, and never runs `make`, `pnpm` or `go`.
 - **The hub binary:**
@@ -323,10 +323,20 @@ _(Added in BORG-419, after the v0.2.0 release, which shipped neither.)_ ADR-0033
 - **The Python distributions** lose `Private :: Do Not Upload` (ADR-0033 §11). `koopla-scan` and the Python examples keep it.
 - **One version, Python's spelling.** `release/pep440.sh`, which `dist.sh`, `smoke.sh` and `publish.sh` source, turns the version into PEP 440: `0.2.0` stays, `-rc.N`, `-beta.N` and `-alpha.N` become `rcN`, `bN` and `aN`, and any other prerelease becomes `.devN` (`0.0.0-dryrun.57` is `0.0.0.dev57`). `<pv>` above is that spelling. PyPI orders prereleases by it, so it needs no dist-tag: `pip install koopla` skips them.
 - **Building.** `dist.sh` stamps the version into `spec/pyproject.toml` and `sdk-py/pyproject.toml`, pins `koopla`'s dependency to `koopla-spec==<pv>` as `pnpm pack` pins `@koopla/spec`, runs `uv build --no-sources` for each, and puts the files back. `uv build` makes the sdist, then the wheel from the sdist, so a file the sdist leaves out fails the build.
-- **The smoke test's `python` check** makes a virtual environment with uv on Python 3.11, the oldest `koopla` supports, and `pip install`s the two wheels, as the docs' `pip install koopla` would. It checks that `koopla.__version__` and `koopla-spec`'s version are `<pv>`, that the wheel's checker accepts a fixture, and that an app declares an action: what `make build-py` checks, without the repo. It runs on all five runners; Linux amd64 runs it again on `.python-version`'s Python.
+- **The smoke test's `python` check** makes a virtual environment with uv on Python 3.11, the oldest `koopla` supports, and `pip install`s the two wheels, as the docs' `pip install koopla` would. It checks that `koopla.__version__` and `koopla-spec`'s version are `<pv>`, that the wheel's checker accepts a fixture, and that an app declares an action: what `make build-py` checks, without the repo. It runs on all three runners; Linux amd64 runs it again on `.python-version`'s Python.
 - **Trusted publishing, no secret.** `publish.sh` runs `uv publish --trusted-publishing always`, which trades the job's OIDC token for a short-lived PyPI token. Before that, `pypi-attestations sign` (pinned, through `uvx`) signs a PEP 740 attestation for each file with the same identity, and `uv publish` uploads it: PyPI's counterpart of npm provenance. `uv publish` uploads only the attestations named on its command line, so each `<file>.publish.attestation` follows its file there. _(v0.2.1 named only the files, so its PyPI files have no attestations, and PyPI takes them only with an upload.)_ The step needs PyPI to trust `release.yml` in the `release` environment for both projects, which only the owner can set up, so it runs only when the `release` environment's variable `PYPI_TRUSTED_PUBLISHING` is `true`, and is skipped with a warning otherwise, as a missing secret is. Before uploading, it reads `https://pypi.org/pypi/<project>/<pv>/json` and skips a file PyPI already has with the same SHA-256, and stops on one with other contents, because PyPI files can't be replaced.
 - **The dry run** runs `uv publish --dry-run --trusted-publishing never` on the same files, and signs the attestations when the run has an OIDC token, so signing is proven before a tag. Nothing uploads them.
 - **uv in the workflow.** The smoke, publish and verify jobs add `astral-sh/setup-uv`, pinned by SHA as in `.github/actions/setup`, with `pyproject.toml` in their sparse checkout so it reads `required-version`.
+
+### 15. Under 10 minutes
+
+_(Added after v0.2.1, whose run took 18 minutes.)_ Every run of this workflow, a tag's included, finishes in under 10 minutes. v0.2.1's time went to the hub's six cross-compiles (2–3.5 minutes of `build`), a macOS cell that queued for 5 minutes, Windows arm64 (3 minutes) and `prepare` running before `build`.
+
+- **`version` is its own job,** with no setup. `build` and `prepare` both start after it, in parallel.
+- **`make dist` runs `make build-dist`,** not `make build` (§4).
+- **The Go build cache for GoReleaser's targets comes from `main`.** CI's `release-cache` job runs on every push to `main`. It runs `goreleaser build --snapshot` with the same config and saves `~/.cache/go-build` under a key made from `go.mod`, `go.sum` and `goreleaser.yaml`. `build` restores that key with `actions/cache/restore` and never saves. Cold, the six targets take 42 seconds on an M-series Mac and 2–3.5 minutes on a 4-core runner. Warm, they take about a second, plus whatever changed in the hub. Only `main` writes the cache: a tag's run can read caches from the default branch, a PR's run writes only to its own scope, and this workflow never saves one. So the bytes in a release still come from the tagged source and `main`'s own builds. A tag pushed straight after a `go.sum` change, before `release-cache` finishes, builds cold and takes a few minutes more.
+- **Three smoke cells:** Linux amd64, Linux arm64 and Windows amd64 (§8).
+- **Expected times:** `version` under 30 seconds, `build` about 2.5 minutes, the slowest smoke cell about 2 minutes, `publish` about 3 minutes and `verify` about 1 minute.
 
 ## Options considered
 

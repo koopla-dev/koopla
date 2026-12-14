@@ -25,7 +25,7 @@ PY_DISTS := koopla-spec koopla
 UV_RUN := uv run --frozen
 
 .DEFAULT_GOAL := all
-.PHONY: all install pnpm-version uv-version build build-py build-spec build-sdk build-cli test test-py conformance conformance-py e2e dev-load readme-demo site lighthouse dist smoke draft-notes lint lint-go lint-ts lint-py lint-sh fmt check clean
+.PHONY: all install pnpm-version uv-version build build-dashboard build-dist build-py build-spec build-sdk build-cli test test-go test-js test-py conformance conformance-py e2e dev-load readme-demo site lighthouse dist smoke draft-notes lint lint-go lint-ts lint-py lint-sh fmt check clean
 
 ## all: install, build, test and conformance. A fresh clone needs only Go, Node, pnpm and uv.
 all: install build test conformance
@@ -53,17 +53,23 @@ pnpm-version:
 DASHBOARD_EMBED := hub/internal/dashboard/dist
 
 ## build: typecheck and build every package, plus the hub binary in bin/ with the dashboard embedded.
-build:
-	pnpm exec tsc -b
-	pnpm --filter @koopla/dashboard build
+build: build-dist
 	pnpm --filter @koopla/site build
+	go build ./...
+	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
+	$(MAKE) build-py
+
+## build-dashboard: build the dashboard and copy it where the hub embeds it.
+build-dashboard:
+	pnpm --filter @koopla/dashboard build
 	rm -rf $(DASHBOARD_EMBED)
 	cp -R dashboard/dist $(DASHBOARD_EMBED)
 	touch $(DASHBOARD_EMBED)/.gitkeep
-	go build ./...
-	go build -o bin/koopla-hub ./hub/cmd/koopla-hub
-	pnpm --filter @koopla/site build
-	$(MAKE) build-py
+
+## build-dist: what make dist packs: every TypeScript package, and the dashboard in the hub. dist.sh builds the rest.
+build-dist:
+	pnpm exec tsc -b
+	$(MAKE) build-dashboard
 
 ## build-py: build the Python wheels into build/python/, then install them in a fresh environment and check a fixture.
 build-py:
@@ -85,11 +91,16 @@ build-sdk: build-spec
 build-cli: build-sdk
 	pnpm exec tsc -b cli
 
-## test: unit tests for every package, without conformance.
-test: build-spec build-sdk build-cli
+## test: unit tests for every package, without conformance: test-go, test-js and test-py, which CI runs as three jobs.
+test: test-go test-js test-py
+
+## test-go: the Go packages' tests, with the race detector.
+test-go:
 	go test $(GO_TEST_FLAGS) $$(go list ./... | grep -v -e '/spec/conformance$$' -e '/hub/internal/conformance$$')
+
+## test-js: every pnpm package's tests.
+test-js: build-spec build-sdk build-cli
 	pnpm -r test
-	$(MAKE) test-py
 
 ## test-py: the Python members' tests, without conformance.
 test-py:
@@ -149,7 +160,7 @@ lighthouse: site
 	pnpm --filter @koopla/site lighthouse
 
 ## dist: every release artefact in dist/ for KOOPLA_VERSION: hub archives, checksums, install.sh, the image (with docker buildx) and the npm tarballs (ADR-0029 §4).
-dist: build
+dist: build-dist
 	@installed=$$(goreleaser --version 2>/dev/null | awk '/^GitVersion:/ { print $$2 }'); \
 	if [ "$$installed" != "$(GORELEASER_VERSION)" ]; then \
 		echo "make dist needs goreleaser $(GORELEASER_VERSION), found '$${installed:-none}'." >&2; \

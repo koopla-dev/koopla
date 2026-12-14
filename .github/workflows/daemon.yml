@@ -1,7 +1,9 @@
-# The local daemon end to end, on each OS it starts at login on (ADR-0032 §9):
-# e2e/test/daemon.test.ts writes the real login entry (a LaunchAgent, a
-# systemd user unit, the HKCU Run key), pairs two apps with no code, reboots
-# the hub the way the OS does at login and sends a call through it.
+# The local daemon end to end, on Linux and Windows (ADR-0032 §9):
+# e2e/test/daemon.test.ts writes the real login entry (a systemd user unit,
+# the HKCU Run key), pairs two apps with no code, reboots the hub the way the
+# OS does at login and sends a call through it. macOS isn't run: its runners
+# waited past 10 minutes for a machine, so the LaunchAgent is covered only by
+# the CLI's unit tests.
 #
 # Path-filtered like release.yml, so it isn't a required check: QA reads its
 # run on the PR as the evidence.
@@ -35,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
