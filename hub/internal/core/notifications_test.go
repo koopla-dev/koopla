@@ -80,17 +80,11 @@ func (h *notifyHub) set(t *testing.T, channel domain.Channel, req domain.Channel
 	return status
 }
 
-// drain runs the worker until nothing is left to send, the way Run does when
-// woken: it runs, then stops.
+// drain sends what is due on every channel, the way Run does when woken, and
+// returns once it is sent: no sleep, so a slow runner can't cut it short.
 func (h *notifyHub) drain(t *testing.T) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() { h.notifications.Run(ctx); close(done) }()
-	// Run drains each channel once before it waits.
-	time.Sleep(150 * time.Millisecond)
-	cancel()
-	<-done
+	core.DrainNotifications(t.Context(), h.notifications)
 }
 
 func kinds(k ...domain.NotificationKind) []domain.NotificationKind { return k }
