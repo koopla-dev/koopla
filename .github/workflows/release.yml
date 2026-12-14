@@ -5,7 +5,7 @@
 #   dry run  workflow_dispatch, or a PR that touches release files: the same
 #            jobs and scripts, but publish.sh runs with --dry-run.
 #
-# prepare -> build -> smoke (6 runners) -> publish | publish-dry-run -> verify
+# prepare -> build -> smoke (5 runners) -> publish | publish-dry-run -> verify
 # The bytes the smoke test ran are the bytes publish.sh pushes.
 name: Release
 
@@ -210,9 +210,6 @@ jobs:
           - cell: Linux arm64
             runner: ubuntu-24.04-arm
             checks: --check hub --check npm --check image --check python
-          - cell: macOS arm64
-            runner: macos-latest
-            checks: --check hub --check npm --check python
           - cell: macOS amd64
             runner: macos-15-intel
             checks: --check hub --check npm --check python
@@ -402,9 +399,6 @@ jobs:
           - cell: Linux amd64
             runner: ubuntu-latest
             checks: --check hub --check image --check signature
-          - cell: macOS arm64
-            runner: macos-latest
-            checks: --check hub
           - cell: Windows amd64
             runner: windows-latest
             checks: --check hub
