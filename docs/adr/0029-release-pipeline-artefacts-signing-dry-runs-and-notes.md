@@ -65,7 +65,7 @@ It is done when "a test tag produces all artefacts, and each one installs and ru
 ### 2. One version for the whole product
 
 - **Lockstep SemVer.** The hub binaries, the image, `@koopla/spec`, `@koopla/sdk` and `koopla` all carry the same version, and so do the adapters and the Python distributions, which spell it in PEP 440 (§14). The protocol version (`"koopla": "0.1"`) is separate (ADR-0003).
-- **A release is a `vX.Y.Z` or `vX.Y.Z-pre` tag on a commit in `main`.** Pushing it is a human step. Agents never push `v*` tags.
+- **A release is a `vX.Y.Z` or `vX.Y.Z-pre` tag on a commit in `main`.** Pushing it publishes. _(Amended after v0.2.0: this said only a person pushes it. The owner lifted that rule, so an agent may push the tag when asked.)_
 - **Nothing is committed back.** `package.json` files keep `0.0.0` and the hub keeps `dev`. The workflow stamps the version into every artefact at build time.
 - **Prerelease or stable is decided by the hyphen:**
 
@@ -295,7 +295,7 @@ CONTRIBUTING.md and the root `AGENTS.md` require the section. Agents write PR bo
 **The flow:**
 
 1. Whoever prepares the release runs `make draft-notes`, edits the file in a release PR, and gets it reviewed and merged.
-2. The owner pushes the tag.
+2. The owner, or an agent the owner asks, pushes the tag.
 3. `prepare` runs `pnpm --filter @koopla/site release-notes <base> --json`. `<base>` is the version without its prerelease part, so `v0.1.0-rc.1` uses `0.1.0.md`.
 
 **In a dry run,** `prepare` runs the drafter into the throwaway checkout, filling in "Dry run" as the title and the summary. On a pull request it also passes `--pr <number>`, so the draft holds that PR's own `## Changelog` section as if it had merged. It then calls the same `release-notes` command and shows the body in the run summary. That is how the Designer reviews the format on this PR. The drafter checks each item against the rules above, and `release-notes` checks the whole file against ADR-0028's `format.ts`, so a drift between the two fails the dry run. When nothing renders, because no PR has changes yet, a dry run warns and builds the rest; a tag fails.

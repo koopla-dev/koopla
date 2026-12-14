@@ -2,7 +2,7 @@
 
 `@koopla/release`: the release pipeline's scripts. They build every artefact people install, install and run each one on a clean machine, publish those same files, and draft the release notes. [ADR-0029](../docs/adr/0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md) decides all of it; [`.github/workflows/release.yml`](../.github/workflows/release.yml) runs it. AGPL like the rest of the root's tooling, private and never published. It imports no other package: it reads the others as files (`package.json`, `dist/`) and runs them as processes.
 
-**Never push a `v*` tag.** A tag publishes, and only a person pushes one. A PR that touches release files runs the whole workflow as a dry run, which is how you test a change here.
+**A `v*` tag publishes,** and what it publishes can't be taken back. A PR that touches release files runs the whole workflow as a dry run, which is how you test a change here.
 
 **npm waits for the owner.** npm holds every publish of `koopla`, `@koopla/sdk` and `@koopla/spec` until a maintainer approves it on npmjs.com (staged publishing, ADR-0029 §9). A tag's `publish` job goes green once the versions are staged, and the `verify` job's npm check passes only after the owner approves them. `0.1.0-rc.2` is on npm under `next`, and `0.2.0` under `latest`. The adapters, `@koopla/adapter-openapi` and `@koopla/adapter-shortcuts`, ship from the release after 0.2.0 (ADR-0029 §14).
 

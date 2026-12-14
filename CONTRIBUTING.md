@@ -79,4 +79,4 @@ Every `//nolint` and `eslint-disable` comment names a specific rule and gives a 
 
 ## Releases
 
-A release is a `vX.Y.Z` tag on a commit in `main`, and only a person pushes it ([ADR-0029](docs/adr/0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md)). Before the tag, run `make draft-notes VERSION=X.Y.Z`, write the title and the summary in the file it drafts, and merge that in a release PR. The tag then runs `.github/workflows/release.yml`, which builds every artefact, installs each one on Linux, macOS and Windows, and publishes the same files. A PR that touches release files runs the same workflow as a dry run.
+A release is a `vX.Y.Z` tag on a commit in `main` ([ADR-0029](docs/adr/0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md)). Before the tag, run `make draft-notes VERSION=X.Y.Z`, write the title and the summary in the file it drafts, and merge that in a release PR. The tag then runs `.github/workflows/release.yml`, which builds every artefact, installs each one on Linux, macOS and Windows, and publishes the same files. A PR that touches release files runs the same workflow as a dry run.
