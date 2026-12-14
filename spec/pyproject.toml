@@ -12,9 +12,6 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["jsonschema>=4.23,<5", "jsonschema-specifications>=2023.12", "cryptography>=42"]
 classifiers = [
-  # PyPI refuses this classifier, so nothing is published by accident until
-  # the release pipeline turns publishing on (BORG-473, BORG-419).
-  "Private :: Do Not Upload",
   "Programming Language :: Python :: 3",
   "Typing :: Typed",
 ]

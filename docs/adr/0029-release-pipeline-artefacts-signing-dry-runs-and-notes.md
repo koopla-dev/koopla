@@ -64,7 +64,7 @@ It is done when "a test tag produces all artefacts, and each one installs and ru
 
 ### 2. One version for the whole product
 
-- **Lockstep SemVer.** The hub binaries, the image, `@koopla/spec`, `@koopla/sdk` and `koopla` all carry the same version. The protocol version (`"koopla": "0.1"`) is separate (ADR-0003).
+- **Lockstep SemVer.** The hub binaries, the image, `@koopla/spec`, `@koopla/sdk` and `koopla` all carry the same version, and so do the adapters and the Python distributions, which spell it in PEP 440 (§14). The protocol version (`"koopla": "0.1"`) is separate (ADR-0003).
 - **A release is a `vX.Y.Z` or `vX.Y.Z-pre` tag on a commit in `main`.** Pushing it is a human step. Agents never push `v*` tags.
 - **Nothing is committed back.** `package.json` files keep `0.0.0` and the hub keeps `dev`. The workflow stamps the version into every artefact at build time.
 - **Prerelease or stable is decided by the hyphen:**
@@ -120,7 +120,8 @@ flowchart LR
 | Signature                 | `checksums.txt.sigstore.json` (§6)                                                                                         | GoReleaser through cosign, in the workflow only |
 | Installer                 | `install.sh` (§7)                                                                                                          | copied from `release/`                          |
 | Image                     | `hub-image.oci.tar`: one OCI index for `linux/amd64` and `linux/arm64` (§5)                                                | `docker buildx`                                 |
-| npm packages              | `npm/koopla-spec-<v>.tgz`, `npm/koopla-sdk-<v>.tgz`, `npm/koopla-<v>.tgz` (§10)                                            | `pnpm pack`                                     |
+| npm packages              | `npm/koopla-spec-<v>.tgz`, `npm/koopla-sdk-<v>.tgz`, `npm/koopla-<v>.tgz` (§10), and the two adapters' (§14)               | `pnpm pack`                                     |
+| Python distributions      | `pypi/koopla_spec-<pv>-py3-none-any.whl` and `.tar.gz`, `pypi/koopla-<pv>-py3-none-any.whl` and `.tar.gz` (§14)            | `uv build`                                      |
 
 - **Asset names carry no version.** `https://github.com/koopla-dev/koopla/releases/latest/download/<name>` then always works, and `install.sh` needs no API call. The tag carries the version.
 - **The hub binary** is built with `CGO_ENABLED=0`, `-trimpath`, `-ldflags "-s -w -X main.version=<version>"` and the commit's time as the file time, so builds are reproducible. `make dist` runs the dashboard build and embed from `make build` first. It fails when `hub/internal/dashboard/dist/` holds only `.gitkeep`, so no release ships "dashboard not built".
@@ -235,7 +236,8 @@ The runners are GitHub-hosted and free for public repositories. If GitHub rename
   - `docker run --rm <image> --version` must print `koopla-hub <version>`.
   - It runs the image with `-v koopla-smoke:/data -p 127.0.0.1:17401:7400` and makes the same two HTTP checks. That proves the non-root user can write `/data`. The host port isn't 7400, so `make smoke` works next to a hub that already runs.
 - **The signature:** when the run signed `checksums.txt`, Linux amd64 runs `cosign verify-blob` on it, with the identity of this workflow at the run's own ref.
-- **`verify`,** in publish mode only, runs `smoke.sh --from published <version>` on Linux amd64, macOS arm64 and Windows amd64. It installs through the real `https://koopla.dev/install.sh`, pulls the image from GHCR and runs `cosign verify` on it, and runs `npm install koopla@<version>` when npm was published. A failing `verify` undoes nothing. We fix forward with a patch release.
+- **Python and the adapters:** §14.
+- **`verify`,** in publish mode only, runs `smoke.sh --from published <version>` on Linux amd64, macOS arm64 and Windows amd64. It installs through the real `https://koopla.dev/install.sh`, pulls the image from GHCR and runs `cosign verify` on it, runs `npm install koopla@<version>` when npm was published, and `pip install koopla==<pv>` when PyPI was. A failing `verify` undoes nothing. We fix forward with a patch release.
 
 ### 9. Publishing
 
@@ -244,8 +246,9 @@ The runners are GitHub-hosted and free for public repositories. If GitHub rename
 1. **GitHub release, as a draft** for the tag: the six archives, `checksums.txt`, `checksums.txt.sigstore.json` and `install.sh`. Its name is `v<version> · <title>`, and its body comes from `release-notes --json`. It uses `gh` with `GITHUB_TOKEN`.
 2. **GHCR:** `skopeo copy --all` from `hub-image.oci.tar` to `ghcr.io/koopla-dev/hub` with each tag from §2. Then `cosign sign --recursive` on the digest.
 3. **Docker Hub,** when `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are set: the same steps for `docker.io/koopla/hub`.
-4. **npm,** when `NPM_TOKEN` is set: `@koopla/spec`, then `@koopla/sdk`, then `koopla`, each with `npm publish <tgz> --provenance --access public --tag <latest|next>`.
-5. **The GitHub release goes live.** It is marked as a prerelease, or as latest for a stable version.
+4. **npm,** when `NPM_TOKEN` is set: `@koopla/spec`, then `@koopla/sdk`, then `koopla`, then the two adapters (§14), each with `npm publish <tgz> --provenance --access public --tag <latest|next>`.
+5. **PyPI,** when `PYPI_TRUSTED_PUBLISHING` is `true`: `koopla-spec`, then `koopla` (§14).
+6. **The GitHub release goes live.** It is marked as a prerelease, or as latest for a stable version.
 
 - **Re-runs are safe.** Before each step, the script checks whether its target already has the same bytes: the release asset, the image digest, or npm's `dist.integrity`. If so, it skips the step. Re-running a failed tag run then finishes the release instead of failing on "already exists".
 - **A missing secret skips its step with a warning,** not a failure. The run ends green, and its summary lists what wasn't published. Until BORG-473 is done, a tag publishes to GitHub and GHCR only.
@@ -255,7 +258,7 @@ The runners are GitHub-hosted and free for public repositories. If GitHub rename
 
 ### 10. npm packages and the CLI's name
 
-- **Published:** `@koopla/spec`, `@koopla/sdk` and the CLI. `@koopla/design`, `@koopla/dashboard`, `@koopla/e2e`, `@koopla/site`, `@koopla/release` and the examples stay private.
+- **Published:** `@koopla/spec`, `@koopla/sdk` and the CLI, and from 0.2.1 `@koopla/adapter-openapi` and `@koopla/adapter-shortcuts` (§14). `@koopla/design`, `@koopla/dashboard`, `@koopla/e2e`, `@koopla/site`, `@koopla/release` and the examples stay private.
 - **The CLI is published as the unscoped `koopla`.** The workspace package `@koopla/cli` is renamed `koopla`. Every artboard and the docs run `npx koopla init` after `npm install @koopla/sdk`. In a project that doesn't have the CLI installed, npx resolves `koopla` as the unscoped package name, so we must own that name and publish the CLI under it. Otherwise the quickstart either fails or runs whoever registers `koopla` first. Scoped libraries with an unscoped CLI is a common npm pattern (`prisma` and `@prisma/client`). Nothing has been published yet, so the rename costs only the 18 references in the repo. BORG-473 gains the name: the owner's npm token must be able to publish `koopla` as well as `@koopla/*`.
 - **Metadata:** this PR removes `"private": true` from the three packages and adds:
   - `repository` with `directory`, which provenance requires
@@ -313,6 +316,19 @@ CONTRIBUTING.md and the root `AGENTS.md` require the section. Agents write PR bo
 - **Evidence:** a green PR-triggered dry run whose summary shows every artefact, and a smoke table with `koopla-hub <version>`, `koopla` and the SDK import on all six runners, plus the image on both Linux architectures.
 - **It depends on BORG-416:** the notes steps call `@koopla/site`'s `release-notes` (ADR-0028 §5). If BORG-416 hasn't merged when everything else is ready, this branch rebases onto it before QA.
 
+### 14. The Python SDK and the adapters
+
+_(Added in BORG-419, after the v0.2.0 release, which shipped neither.)_ ADR-0033 left publishing `koopla` and `koopla-spec` to PyPI to this pipeline, and ADR-0037 and ADR-0039 built the adapters as publishable packages that nothing packed.
+
+- **The adapters** go through §10 unchanged: `dist.sh` stamps and packs `adapters/openapi` and `adapters/shortcuts` with the other three, and `publish.sh` publishes them after `koopla`, because they depend on `@koopla/sdk` and `@koopla/spec`. They have no `--version`, so the smoke test checks that `npx koopla-openapi --help` and `npx koopla-shortcuts --help` print their usage line, on all six runners. The Shortcuts adapter only runs shortcuts on macOS, but its help works anywhere.
+- **The Python distributions** lose `Private :: Do Not Upload` (ADR-0033 §11). `koopla-scan` and the Python examples keep it.
+- **One version, Python's spelling.** `release/pep440.sh`, which `dist.sh`, `smoke.sh` and `publish.sh` source, turns the version into PEP 440: `0.2.0` stays, `-rc.N`, `-beta.N` and `-alpha.N` become `rcN`, `bN` and `aN`, and any other prerelease becomes `.devN` (`0.0.0-dryrun.57` is `0.0.0.dev57`). `<pv>` above is that spelling. PyPI orders prereleases by it, so it needs no dist-tag: `pip install koopla` skips them.
+- **Building.** `dist.sh` stamps the version into `spec/pyproject.toml` and `sdk-py/pyproject.toml`, pins `koopla`'s dependency to `koopla-spec==<pv>` as `pnpm pack` pins `@koopla/spec`, runs `uv build --no-sources` for each, and puts the files back. `uv build` makes the sdist, then the wheel from the sdist, so a file the sdist leaves out fails the build.
+- **The smoke test's `python` check** makes a virtual environment with uv on Python 3.11, the oldest `koopla` supports, and `pip install`s the two wheels, as the docs' `pip install koopla` would. It checks that `koopla.__version__` and `koopla-spec`'s version are `<pv>`, that the wheel's checker accepts a fixture, and that an app declares an action: what `make build-py` checks, without the repo. It runs on all six runners; Linux amd64 runs it again on `.python-version`'s Python.
+- **Trusted publishing, no secret.** `publish.sh` runs `uv publish --trusted-publishing always`, which trades the job's OIDC token for a short-lived PyPI token. Before that, `pypi-attestations sign` (pinned, through `uvx`) signs a PEP 740 attestation for each file with the same identity, and `uv publish` uploads it: PyPI's counterpart of npm provenance. The step needs PyPI to trust `release.yml` in the `release` environment for both projects, which only the owner can set up, so it runs only when the `release` environment's variable `PYPI_TRUSTED_PUBLISHING` is `true`, and is skipped with a warning otherwise, as a missing secret is. Before uploading, it reads `https://pypi.org/pypi/<project>/<pv>/json` and skips a file PyPI already has with the same SHA-256, and stops on one with other contents, because PyPI files can't be replaced.
+- **The dry run** runs `uv publish --dry-run --trusted-publishing never` on the same files, and signs the attestations when the run has an OIDC token, so signing is proven before a tag. Nothing uploads them.
+- **uv in the workflow.** The smoke, publish and verify jobs add `astral-sh/setup-uv`, pinned by SHA as in `.github/actions/setup`, with `pyproject.toml` in their sparse checkout so it reads `required-version`.
+
 ## Options considered
 
 - **GoReleaser end to end, publishing included.** OSS GoReleaser builds and publishes in one run. Either it publishes before the smoke test, or it rebuilds for the real run, and then the published bytes aren't the tested ones. Skipping on a missing secret is also awkward in its config. Rejected: GoReleaser builds, and §9 publishes.
@@ -331,7 +347,7 @@ CONTRIBUTING.md and the root `AGENTS.md` require the section. Agents write PR bo
 
 ## Consequences
 
-- **For the owner (BORG-473):** the npm token must also publish the unscoped `koopla`. GitHub's container package may start private, in which case the owner makes `ghcr.io/koopla-dev/hub` public once, after the first tag (BORG-419's checklist). Without the Docker Hub secrets, BORG-419 replaces `koopla/hub` with `ghcr.io/koopla-dev/hub` in the docs, the README and the CLI's hints.
+- **For the owner (BORG-473):** the npm token must also publish the unscoped `koopla`, and the two adapters under `@koopla` (§14). For PyPI, the owner adds a trusted publisher (repository `koopla-dev/koopla`, workflow `release.yml`, environment `release`) to the existing project `koopla` and, as a pending publisher, to `koopla-spec`, then sets `PYPI_TRUSTED_PUBLISHING=true` on the `release` environment. GitHub's container package may start private, in which case the owner makes `ghcr.io/koopla-dev/hub` public once, after the first tag (BORG-419's checklist). Without the Docker Hub secrets, BORG-419 replaces `koopla/hub` with `ghcr.io/koopla-dev/hub` in the docs, the README and the CLI's hints.
 - **A tag without secrets is a partial release:** GitHub and GHCR only. The run says so, and a re-run after BORG-473 finishes it.
 - **macOS and Windows binaries carry no Apple or Microsoft signature,** because notarization and Authenticode need paid accounts. `install.sh` downloads with curl, which Gatekeeper doesn't quarantine. A zip downloaded in a browser needs `xattr -d com.apple.quarantine` on macOS, and SmartScreen warns on Windows. The docs say so. Revisit when spending is on the table.
 - **`go install …/koopla-hub@v0.1.0` builds a hub without the dashboard,** because `dist/` isn't committed. The docs don't offer it.

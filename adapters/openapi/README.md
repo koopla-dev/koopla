@@ -30,10 +30,11 @@ In a folder of its own, write `koopla-openapi.json`: the operations to expose, a
 ```
 
 ```sh
-npx koopla-openapi generate     # writes koopla.json: commit it
-npx koopla pair                 # as for any app: saves KOOPLA_TOKEN to .env.local
-npx koopla rules apply rules    # rules in git, as for any app
-npx koopla-openapi run          # joins the hub and serves calls
+npm install @koopla/adapter-openapi  # in that folder: the adapter and its bin
+npx koopla-openapi generate          # writes koopla.json: commit it
+npx koopla pair                      # as for any app: saves KOOPLA_TOKEN to .env.local
+npx koopla rules apply rules         # rules in git, as for any app
+npx koopla-openapi run               # joins the hub and serves calls
 ```
 
 | Field     | Meaning                                                                                                                                            |
