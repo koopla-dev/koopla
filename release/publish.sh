@@ -271,21 +271,28 @@ else
 			fi
 		done
 		[ -n "$uploads" ] || continue
-		# PEP 740 attestations, signed with the job's identity, which uv
-		# publish uploads with each file. A dry run signs only when it has an
-		# OIDC token: PRs from forks get none.
+		# PEP 740 attestations, signed with the job's identity. pypi-attestations
+		# writes <file>.publish.attestation beside each file, and uv publish
+		# uploads an attestation only when it is named on its command line, so
+		# each one goes there after its file. A dry run signs only when it has
+		# an OIDC token: PRs from forks get none. A release always signs.
+		files=$uploads
 		if [ "$dry" = 0 ] || [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
 			# shellcheck disable=SC2086 # one path per word; dist/ paths have no spaces
 			uvx --quiet --from pypi-attestations==0.0.32 pypi-attestations sign $uploads
+			for file in $uploads; do
+				[ -f "$file.publish.attestation" ] || die "pypi-attestations wrote no $file.publish.attestation"
+				files="$files $file.publish.attestation"
+			done
 		else
 			echo "  not signing attestations: this run has no OIDC token"
 		fi
 		if [ "$dry" = 1 ]; then
 			# shellcheck disable=SC2086 # one path per word
-			uv publish --dry-run --trusted-publishing never $uploads
+			uv publish --dry-run --trusted-publishing never $files
 		else
 			# shellcheck disable=SC2086 # one path per word
-			uv publish --trusted-publishing always $uploads
+			uv publish --trusted-publishing always $files
 		fi
 	done
 	rm -f "$dist"/pypi/*.attestation
