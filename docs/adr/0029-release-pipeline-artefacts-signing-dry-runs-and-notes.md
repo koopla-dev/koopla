@@ -100,7 +100,7 @@ flowchart LR
 | `build`   | `ubuntu-latest`               | Runs `make dist` with `KOOPLA_VERSION` set (§4), signs `checksums.txt` (§6), checks that `git status --porcelain` is empty, and uploads `dist/` as one workflow artifact                                                                               |
 | `smoke`   | five clean runners (§8)       | Installs and runs every artefact. The table it prints is the evidence.                                                                                                                                                                                 |
 | `publish` | `ubuntu-latest`               | Publish mode: environment `release`, then `release/publish.sh` (§9). A dry run runs `publish-dry-run` instead: no environment, no secrets, then `release/publish.sh --dry-run`. Two jobs, because a job's permissions can't depend on the mode.        |
-| `verify`  | three clean runners           | Publish mode only: runs `smoke.sh` against what was published (§8)                                                                                                                                                                                     |
+| `verify`  | two clean runners             | Publish mode only: runs `smoke.sh` against what was published (§8)                                                                                                                                                                                     |
 
 - **Permissions:** `contents: read` by default. `prepare` adds `pull-requests: read` for the drafter. `build` adds `id-token: write`. `publish` adds `contents: write`, `packages: write` and `id-token: write`. `publish-dry-run` adds only `id-token: write`.
 - **Concurrency:** one group per ref. A new push cancels the older run on a PR, and a tag run is never cancelled.
@@ -218,7 +218,7 @@ $ curl -fsSL https://koopla.dev/install.sh | sh
 | Windows amd64 | `windows-latest`   | the zip              | ✓   |       |
 | Windows arm64 | `windows-11-arm`   | the zip              | ✓   |       |
 
-The runners are GitHub-hosted and free for public repositories. _(Amended after v0.2.0: a macOS arm64 cell on `macos-latest` was dropped. On 2026-12-14 it was cancelled four times out of five after 15 minutes without a runner, holding back every release run. macOS amd64 still covers macOS, and `verify` still installs the published release on macOS arm64.)_ If GitHub renames a label, the engineer uses its successor.
+The runners are GitHub-hosted and free for public repositories. _(Amended after v0.2.0: a macOS arm64 cell on `macos-latest` was dropped. On 2026-12-14 it was cancelled four times out of five after 15 minutes without a runner, holding back every release run. macOS amd64 still covers macOS. `verify`'s macOS arm64 cell was dropped for the same reason.)_ If GitHub renames a label, the engineer uses its successor.
 
 - **Clean:** a smoke job checks out only `release/smoke.sh` (sparse checkout), downloads the `dist` artifact, and never runs `make`, `pnpm` or `go`.
 - **The hub binary:**
@@ -236,7 +236,7 @@ The runners are GitHub-hosted and free for public repositories. _(Amended after 
   - It runs the image with `-v koopla-smoke:/data -p 127.0.0.1:17401:7400` and makes the same two HTTP checks. That proves the non-root user can write `/data`. The host port isn't 7400, so `make smoke` works next to a hub that already runs.
 - **The signature:** when the run signed `checksums.txt`, Linux amd64 runs `cosign verify-blob` on it, with the identity of this workflow at the run's own ref.
 - **Python and the adapters:** §14.
-- **`verify`,** in publish mode only, runs `smoke.sh --from published <version>` on Linux amd64, macOS arm64 and Windows amd64. It installs through the real `https://koopla.dev/install.sh`, pulls the image from GHCR and runs `cosign verify` on it, runs `npm install koopla@<version>` when npm was published, and `pip install koopla==<pv>` when PyPI was. A failing `verify` undoes nothing. We fix forward with a patch release.
+- **`verify`,** in publish mode only, runs `smoke.sh --from published <version>` on Linux amd64 and Windows amd64. It installs through the real `https://koopla.dev/install.sh`, pulls the image from GHCR and runs `cosign verify` on it, runs `npm install koopla@<version>` when npm was published, and `pip install koopla==<pv>` when PyPI was. A failing `verify` undoes nothing. We fix forward with a patch release.
 
 ### 9. Publishing
 
