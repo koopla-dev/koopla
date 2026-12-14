@@ -34,3 +34,11 @@ func RunMCPWatch(ctx context.Context, w *MCPWatch, tick <-chan time.Time) { w.ru
 // RefresherRound runs one round of r now, and returns how long r would
 // wait before the next.
 func RefresherRound(ctx context.Context, r *Refresher) time.Duration { return r.round(ctx) }
+
+// DrainNotifications sends what is due on every channel now, as each of
+// Run's loops does before it waits, and returns when that is done.
+func DrainNotifications(ctx context.Context, n *Notifications) {
+	for _, channel := range domain.Channels() {
+		n.drain(ctx, channel)
+	}
+}
