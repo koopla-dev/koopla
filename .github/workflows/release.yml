@@ -27,6 +27,9 @@ on:
       - spec/package.json
       - sdk-js/package.json
       - cli/package.json
+      - adapters/*/package.json
+      - spec/pyproject.toml
+      - sdk-py/pyproject.toml
 
 permissions:
   contents: read
@@ -203,23 +206,23 @@ jobs:
         include:
           - cell: Linux amd64
             runner: ubuntu-latest
-            checks: --check hub --check npm --check image --check signature
+            checks: --check hub --check npm --check image --check signature --check python
           - cell: Linux arm64
             runner: ubuntu-24.04-arm
-            checks: --check hub --check npm --check image
+            checks: --check hub --check npm --check image --check python
           - cell: macOS arm64
             runner: macos-latest
-            checks: --check hub --check npm
+            checks: --check hub --check npm --check python
           - cell: macOS amd64
             runner: macos-15-intel
-            checks: --check hub --check npm
+            checks: --check hub --check npm --check python
           - cell: Windows amd64
             runner: windows-latest
-            checks: --check hub --check npm
+            checks: --check hub --check npm --check python
             arch: amd64
           - cell: Windows arm64
             runner: windows-11-arm
-            checks: --check hub --check npm
+            checks: --check hub --check npm --check python
             arch: arm64
     name: smoke (${{ matrix.cell }})
     runs-on: ${{ matrix.runner }}
@@ -231,11 +234,19 @@ jobs:
         with:
           sparse-checkout: |
             release/smoke.sh
+            release/pep440.sh
             .nvmrc
+            .python-version
+            pyproject.toml
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # uv makes the smoke test's Python environments and runs uv publish. It
+      # reads its version from pyproject.toml's required-version.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
@@ -274,6 +285,12 @@ jobs:
           KOOPLA_SMOKE_CELL: Linux amd64, Node 22
         run: sh release/smoke.sh --from dist dist --check sdk
 
+      # The smoke cells use Python 3.11, the oldest koopla supports; this one
+      # uses the Python development and CI pin.
+      - if: matrix.cell == 'Linux amd64'
+        name: Smoke test koopla on the newest Python
+        run: KOOPLA_SMOKE_PYTHON=$(cat .python-version) KOOPLA_SMOKE_CELL="Linux amd64, Python $(cat .python-version)" sh release/smoke.sh --from dist dist --check python
+
   publish:
     needs: [prepare, smoke]
     if: needs.prepare.outputs.mode == 'publish'
@@ -287,16 +304,24 @@ jobs:
       id-token: write
     outputs:
       npm: ${{ steps.publish.outputs.npm }}
+      pypi: ${{ steps.publish.outputs.pypi }}
     steps:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             release/publish.sh
+            release/pep440.sh
             .nvmrc
+            pyproject.toml
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # uv makes the smoke test's Python environments and runs uv publish. It
+      # reads its version from pyproject.toml's required-version.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
@@ -317,10 +342,14 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          # true once PyPI's projects koopla-spec and koopla trust this
+          # workflow in the release environment (ADR-0029 §9).
+          PYPI_TRUSTED_PUBLISHING: ${{ vars.PYPI_TRUSTED_PUBLISHING }}
         run: sh release/publish.sh
 
   # The same script, printing what it would publish. No environment and no
-  # secrets; the OIDC token lets npm check the provenance flags.
+  # secrets; the OIDC token lets npm check the provenance flags and signs the
+  # PyPI attestations, which nothing uploads.
   publish-dry-run:
     needs: [prepare, smoke]
     if: needs.prepare.outputs.mode == 'dry-run'
@@ -334,11 +363,18 @@ jobs:
         with:
           sparse-checkout: |
             release/publish.sh
+            release/pep440.sh
             .nvmrc
+            pyproject.toml
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # uv makes the smoke test's Python environments and runs uv publish. It
+      # reads its version from pyproject.toml's required-version.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
@@ -383,11 +419,19 @@ jobs:
         with:
           sparse-checkout: |
             release/smoke.sh
+            release/pep440.sh
             .nvmrc
+            .python-version
+            pyproject.toml
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # uv makes the smoke test's Python environments and runs uv publish. It
+      # reads its version from pyproject.toml's required-version.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
@@ -396,7 +440,7 @@ jobs:
           KOOPLA_SMOKE_CELL: ${{ matrix.cell }}, published
           KOOPLA_SMOKE_ARCH: ${{ matrix.arch }}
           VERSION: ${{ needs.prepare.outputs.version }}
-          CHECKS: ${{ matrix.checks }}${{ needs.publish.outputs.npm == 'published' && ' --check npm' || '' }}
+          CHECKS: ${{ matrix.checks }}${{ needs.publish.outputs.npm == 'published' && ' --check npm' || '' }}${{ needs.publish.outputs.pypi == 'published' && ' --check python' || '' }}
         run: |
           # shellcheck disable=SC2086 # $CHECKS is several words
           sh release/smoke.sh --from published "$VERSION" $CHECKS

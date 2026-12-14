@@ -3,22 +3,27 @@
 #
 #   smoke.sh --from dist <dir>             what make dist wrote
 #   smoke.sh --from published <version>    what a release published
-#   ... [--check <name>]...                hub, npm, sdk, image, signature
+#   ... [--check <name>]...                hub, npm, sdk, python, image, signature
 #   ... [--skip <name> <reason>]...        don't run that check; the table
 #                                          says it was skipped, and why
 #
-# Without --check it runs hub and npm, plus image when docker runs and
-# signature when <dir> has checksums.txt.sigstore.json and cosign is installed.
+# Without --check it runs hub and npm, plus python when uv is installed, image
+# when docker runs and signature when <dir> has checksums.txt.sigstore.json and
+# cosign is installed.
 # The release workflow names its checks, so a missing tool fails a cell
 # instead of skipping it.
 #
 #   hub        installs koopla-hub (install.sh, or the zip on Windows), checks
 #              --version, starts it and checks / and /api/v1/hub
-#   npm        installs the three packages in a new project, checks
-#              npx koopla --version, imports every JS export and typechecks
-#              a consumer of @koopla/sdk
+#   npm        installs the five packages in a new project, checks
+#              npx koopla --version and each adapter's --help, imports every
+#              JS export and typechecks a consumer of @koopla/sdk
 #   sdk        installs @koopla/spec and @koopla/sdk and imports them: for an
 #              older Node the CLI doesn't support
+#   python     makes a virtual environment with uv on KOOPLA_SMOKE_PYTHON
+#              (default 3.11, the oldest koopla supports), pip installs
+#              koopla-spec and koopla, checks their versions, checks a fixture
+#              with the wheel's checker and declares an app
 #   image      loads this platform's image, checks its size, --version, and
 #              the same HTTP checks with a named volume on /data, and the
 #              hub's name in its log
@@ -27,12 +32,15 @@
 #
 # On Windows, KOOPLA_SMOKE_ARCH (amd64 or arm64) names the zip to test.
 #
-# POSIX sh: it runs under Git Bash on Windows. It never runs make, pnpm or go.
+# POSIX sh: it runs under Git Bash on Windows. It sources pep440.sh beside it. It never runs make, pnpm or go.
 # The results table goes to stdout, and to $GITHUB_STEP_SUMMARY when set.
 set -eu
 
+# shellcheck source=release/pep440.sh
+. "$(dirname "$0")/pep440.sh"
+
 usage() {
-	echo "usage: smoke.sh --from dist <dir> | --from published <version> [--check hub|npm|sdk|image|signature]... [--skip <check> <reason>]..." >&2
+	echo "usage: smoke.sh --from dist <dir> | --from published <version> [--check hub|npm|sdk|python|image|signature]... [--skip <check> <reason>]..." >&2
 	exit 2
 }
 
@@ -47,13 +55,13 @@ while [ $# -gt 0 ]; do
 		;;
 	--check)
 		[ $# -ge 2 ] || usage
-		case $2 in hub | npm | sdk | image | signature) ;; *) usage ;; esac
+		case $2 in hub | npm | sdk | python | image | signature) ;; *) usage ;; esac
 		checks="$checks $2"
 		shift 2
 		;;
 	--skip)
 		[ $# -ge 3 ] && [ -n "$3" ] || usage
-		case $2 in hub | npm | sdk | image | signature) ;; *) usage ;; esac
+		case $2 in hub | npm | sdk | python | image | signature) ;; *) usage ;; esac
 		skips="$skips$2$tab$3
 "
 		shift 3
@@ -80,9 +88,11 @@ published)
 	;;
 *) usage ;;
 esac
+pyversion=$(pep440 "$version")
 
 if [ -z "$checks" ]; then
 	checks='hub npm'
+	if command -v uv >/dev/null 2>&1; then checks="$checks python"; fi
 	if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then checks="$checks image"; fi
 	if [ "$from" = published ] || { [ -f "$dir/checksums.txt.sigstore.json" ] && command -v cosign >/dev/null 2>&1; }; then
 		checks="$checks signature"
@@ -262,15 +272,21 @@ import_exports() {
 check_npm() {
 	new_project npm
 	if [ "$from" = dist ]; then
-		npm install --no-audit --no-fund "$dir"/npm/koopla-spec-"$version".tgz "$dir"/npm/koopla-sdk-"$version".tgz "$dir"/npm/koopla-"$version".tgz >"$work/npm.log" 2>&1
+		npm install --no-audit --no-fund "$dir"/npm/koopla-spec-"$version".tgz "$dir"/npm/koopla-sdk-"$version".tgz "$dir"/npm/koopla-"$version".tgz \
+			"$dir"/npm/koopla-adapter-openapi-"$version".tgz "$dir"/npm/koopla-adapter-shortcuts-"$version".tgz >"$work/npm.log" 2>&1
 	else
-		npm install --no-audit --no-fund "@koopla/spec@$version" "@koopla/sdk@$version" "koopla@$version" >"$work/npm.log" 2>&1
+		npm install --no-audit --no-fund "@koopla/spec@$version" "@koopla/sdk@$version" "koopla@$version" \
+			"@koopla/adapter-openapi@$version" "@koopla/adapter-shortcuts@$version" >"$work/npm.log" 2>&1
 	fi || {
 		record npm fail "npm install failed: $(tail -n 5 "$work/npm.log" | tr '\n' ' ')"
 		return
 	}
 	record npm ok "installed on Node $(node --version)"
 	expect npm "$version" "$(npx --no-install koopla --version 2>&1)" "npx koopla --version"
+	# The adapters have no --version: the first line of their help proves the bin starts.
+	for bin in koopla-openapi koopla-shortcuts; do
+		expect npm "Usage: $bin <command> [options]" "$(npx --no-install "$bin" --help 2>&1 | head -n 1)" "npx $bin --help"
+	done
 	if imported=$(import_exports @koopla/spec @koopla/sdk 2>&1); then
 		record npm ok "imported $imported"
 	else
@@ -306,6 +322,55 @@ check_sdk() {
 		record sdk fail "import failed on Node $(node --version): $imported"
 	fi
 	cd "$work"
+}
+
+check_python() {
+	python_version=${KOOPLA_SMOKE_PYTHON:-3.11}
+	venv=$work/python
+	if ! out=$(uv venv --quiet --no-config --seed --python "$python_version" "$venv" 2>&1); then
+		record python fail "uv couldn't make a Python $python_version environment: $(printf '%s' "$out" | tail -n 2 | tr '\n' ' ')"
+		return
+	fi
+	if [ "$os" = windows ]; then py=$venv/Scripts/python.exe; else py=$venv/bin/python; fi
+	if [ "$from" = dist ]; then
+		# The local koopla-spec wheel meets koopla's koopla-spec==<version>.
+		set -- "$dir/pypi/koopla_spec-$pyversion-py3-none-any.whl" "$dir/pypi/koopla-$pyversion-py3-none-any.whl"
+	else
+		set -- "koopla==$pyversion"
+	fi
+	"$py" -m pip install --quiet --disable-pip-version-check "$@" >"$work/python.log" 2>&1 || {
+		record python fail "pip install failed: $(tail -n 5 "$work/python.log" | tr '\n' ' ')"
+		return
+	}
+	record python ok "pip installed them on Python $("$py" -c 'import platform; print(platform.python_version())')"
+	expect python "$pyversion $pyversion" "$("$py" -c 'import importlib.metadata as m, koopla; print(koopla.__version__, m.version("koopla-spec"))' 2>&1)" "koopla.__version__ and koopla-spec's version"
+	# What make build-py's scripts/python-smoke.py checks, without the repo.
+	cat >"$work/check.py" <<'PY'
+import json
+
+from koopla_spec import fixtures
+from koopla_spec.validate import check_manifest
+
+doc = json.loads((fixtures() / "manifests" / "valid" / "invoicer.json").read_text(encoding="utf-8"))
+check_manifest(doc)
+
+from koopla import Koopla
+
+app = Koopla(name="invoicer", manifest=doc, token="kpl_smoke")
+
+
+@app.action("create_invoice")
+def create_invoice(_params: dict[str, object]) -> dict[str, object]:
+    return {"id": "inv_1", "status": "draft"}
+
+
+app.close()
+PY
+	if out=$("$py" "$work/check.py" 2>&1); then
+		record python ok "the wheel's checker accepts a fixture, and an app declares an action"
+	else
+		record python fail "the check failed: $(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')"
+	fi
 }
 
 check_image() {
@@ -384,6 +449,7 @@ for check in $checks; do
 	hub) check_hub ;;
 	npm) check_npm ;;
 	sdk) check_sdk ;;
+	python) check_python ;;
 	image) check_image ;;
 	signature) check_signature ;;
 	esac

@@ -10,19 +10,28 @@
 #   1. a draft GitHub release for v$KOOPLA_VERSION, with every file
 #   2. the image to ghcr.io/koopla-dev/hub, then cosign sign
 #   3. the same to docker.io/koopla/hub, when DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are set
-#   4. @koopla/spec, @koopla/sdk and koopla to npm with provenance, when NPM_TOKEN is set
-#   5. the GitHub release goes live, as latest or as a prerelease
+#   4. @koopla/spec, @koopla/sdk, koopla and the two adapters to npm with
+#      provenance, when NPM_TOKEN is set
+#   5. koopla-spec and koopla to PyPI through trusted publishing, with
+#      attestations, when PYPI_TRUSTED_PUBLISHING is true
+#   6. the GitHub release goes live, as latest or as a prerelease
 #
 # Each step first checks whether its target already holds the same bytes, and
 # skips if so: re-running a failed tag run finishes the release. A missing
 # secret skips its step with a warning. --dry-run runs every check, prints
-# each command instead of running it, and runs npm publish --dry-run.
+# each command instead of running it, and runs npm publish --dry-run and
+# uv publish --dry-run.
 #
 # Environment: KOOPLA_VERSION (required); KOOPLA_NOTES, the release-notes
 # --json output; GH_TOKEN and GITHUB_ACTOR for GitHub and GHCR;
-# GITHUB_REPOSITORY (default koopla-dev/koopla); the optional secrets above.
+# GITHUB_REPOSITORY (default koopla-dev/koopla); the optional secrets above;
+# PYPI_TRUSTED_PUBLISHING, true once PyPI trusts this workflow for both
+# projects. PyPI needs uv on the PATH. It sources pep440.sh beside it.
 # The run's summary goes to $GITHUB_STEP_SUMMARY when set.
 set -eu
+
+# shellcheck source=release/pep440.sh
+. "$(dirname "$0")/pep440.sh"
 
 dry=0
 case ${1:-} in
@@ -37,6 +46,11 @@ esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 dist=$root/dist
 version=${KOOPLA_VERSION:?KOOPLA_VERSION is the version to publish, without a v}
+pyversion=$(pep440 "$version")
+[ -n "$pyversion" ] || {
+	echo "publish.sh: KOOPLA_VERSION must be SemVer without a v, not '$version'" >&2
+	exit 1
+}
 repo=${GITHUB_REPOSITORY:-koopla-dev/koopla}
 tag=v$version
 identity="^https://github\.com/$(printf '%s' "$repo" | sed 's/\./\\./g')/\.github/workflows/release\.yml@refs/tags/v"
@@ -91,7 +105,15 @@ if [ -f "$dist/checksums.txt.sigstore.json" ]; then
 elif [ "$dry" = 0 ]; then
 	die "dist/checksums.txt.sigstore.json is missing: a release is always signed"
 fi
-for file in $assets hub-image.oci.tar npm/koopla-spec-$version.tgz npm/koopla-sdk-$version.tgz npm/koopla-$version.tgz; do
+# In dependency order: each one's dependencies come before it.
+npm_tarballs="koopla-spec-$version.tgz koopla-sdk-$version.tgz koopla-$version.tgz
+koopla-adapter-openapi-$version.tgz koopla-adapter-shortcuts-$version.tgz"
+pypi_files="koopla_spec-$pyversion-py3-none-any.whl koopla_spec-$pyversion.tar.gz
+koopla-$pyversion-py3-none-any.whl koopla-$pyversion.tar.gz"
+required="$assets hub-image.oci.tar"
+for file in $npm_tarballs; do required="$required npm/$file"; done
+for file in $pypi_files; do required="$required pypi/$file"; done
+for file in $required; do
 	[ -f "$dist/$file" ] || die "dist/$file is missing. Run make dist with KOOPLA_VERSION=$version."
 done
 
@@ -198,7 +220,7 @@ if [ "$npm_dry" != skip ]; then
 	# npm reads the token from the environment, so it is never written out.
 	# shellcheck disable=SC2016 # npm expands ${NPM_TOKEN} itself
 	printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' >"$work/npmrc"
-	for tgz in "koopla-spec-$version.tgz" "koopla-sdk-$version.tgz" "koopla-$version.tgz"; do
+	for tgz in $npm_tarballs; do
 		name=$(tar -xzOf "$dist/npm/$tgz" package/package.json | jq -r .name)
 		local_integrity=sha512-$(openssl dgst -sha512 -binary "$dist/npm/$tgz" | openssl base64 -A)
 		remote_integrity=''
@@ -215,12 +237,64 @@ if [ "$npm_dry" != skip ]; then
 		NPM_CONFIG_USERCONFIG=$work/npmrc npm publish "$dist/npm/$tgz" \
 			--provenance --access public --tag "$npm_tag" $npm_dry
 	done
-	note "npm: @koopla/spec, @koopla/sdk and koopla $version, dist-tag $npm_tag$([ "$dry" = 1 ] && echo ' (npm publish --dry-run)')"
+	note "npm: @koopla/spec, @koopla/sdk, koopla, @koopla/adapter-openapi and @koopla/adapter-shortcuts $version, dist-tag $npm_tag$([ "$dry" = 1 ] && echo ' (npm publish --dry-run)')"
 	# The verify job installs from npm only when npm has the packages.
 	if [ "$dry" = 0 ] && [ -n "${GITHUB_OUTPUT:-}" ]; then echo npm=published >>"$GITHUB_OUTPUT"; fi
 fi
 
-# 5. The release goes live.
+# 5. PyPI, koopla-spec first. Trusted publishing: uv trades the job's OIDC
+# token for a short-lived PyPI token, so there is no secret. PyPI orders
+# prereleases by their PEP 440 version, so it needs no dist-tag.
+echo
+echo "==> PyPI, version $pyversion"
+if [ "$dry" = 0 ] && [ "${PYPI_TRUSTED_PUBLISHING:-}" != true ]; then
+	warn "PyPI: PYPI_TRUSTED_PUBLISHING isn't true"
+else
+	rm -f "$dist"/pypi/*.attestation
+	for project in koopla-spec koopla; do
+		# Wheel and sdist file names spell the project with an underscore.
+		stem=$(printf '%s' "$project" | tr - _)
+		remote=''
+		if [ "$dry" = 0 ]; then
+			remote=$(curl -fsS "https://pypi.org/pypi/$project/$pyversion/json" 2>/dev/null |
+				jq -r '.urls[] | "\(.filename) \(.digests.sha256)"' || true)
+		fi
+		uploads=''
+		for file in "$stem-$pyversion-py3-none-any.whl" "$stem-$pyversion.tar.gz"; do
+			have=$(printf '%s\n' "$remote" | awk -v name="$file" '$1 == name { print $2 }')
+			if [ "$have" = "$(sha256 "$dist/pypi/$file")" ]; then
+				echo "  $file is already on PyPI"
+			elif [ -n "$have" ]; then
+				die "$file is on PyPI with other contents (sha256 $have), and PyPI files can't be replaced"
+			else
+				uploads="$uploads $dist/pypi/$file"
+			fi
+		done
+		[ -n "$uploads" ] || continue
+		# PEP 740 attestations, signed with the job's identity, which uv
+		# publish uploads with each file. A dry run signs only when it has an
+		# OIDC token: PRs from forks get none.
+		if [ "$dry" = 0 ] || [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+			# shellcheck disable=SC2086 # one path per word; dist/ paths have no spaces
+			uvx --quiet --from pypi-attestations==0.0.32 pypi-attestations sign $uploads
+		else
+			echo "  not signing attestations: this run has no OIDC token"
+		fi
+		if [ "$dry" = 1 ]; then
+			# shellcheck disable=SC2086 # one path per word
+			uv publish --dry-run --trusted-publishing never $uploads
+		else
+			# shellcheck disable=SC2086 # one path per word
+			uv publish --trusted-publishing always $uploads
+		fi
+	done
+	rm -f "$dist"/pypi/*.attestation
+	note "PyPI: koopla-spec and koopla $pyversion$([ "$dry" = 1 ] && echo ' (uv publish --dry-run)')"
+	# The verify job installs from PyPI only when PyPI has the packages.
+	if [ "$dry" = 0 ] && [ -n "${GITHUB_OUTPUT:-}" ]; then echo pypi=published >>"$GITHUB_OUTPUT"; fi
+fi
+
+# 6. The release goes live.
 echo
 echo "==> GitHub release $tag goes live"
 if [ "$prerelease" = 1 ]; then

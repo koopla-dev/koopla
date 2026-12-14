@@ -10,9 +10,6 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["koopla-spec", "pydantic>=2.9,<3", "httpx>=0.27,<1", "websockets>=14"]
 classifiers = [
-  # PyPI refuses this classifier, so nothing is published by accident until
-  # the release pipeline turns publishing on (BORG-473, BORG-419).
-  "Private :: Do Not Upload",
   "Framework :: FastAPI",
   "Framework :: Flask",
   "Programming Language :: Python :: 3",

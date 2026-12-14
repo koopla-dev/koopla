@@ -25,7 +25,8 @@
   },
   "files": [
     "config.schema.json",
-    "dist"
+    "dist",
+    "!dist/*.tsbuildinfo"
   ],
   "scripts": {
     "test": "vitest run --dir test"

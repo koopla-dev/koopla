@@ -17,6 +17,7 @@ Adapters bring an app whose code can't change into a hub: a SaaS API, a backend 
 - **It exposes only what its config lists.** The adapter holds the upstream's credentials, so exposing everything by default would hand every rule author every `DELETE`.
 - **Secrets come only from the environment** (or `.env.local`), never from a file in git, and never into `koopla.json`, a log line or an error.
 - **It stops when the upstream's contract moved,** and a person regenerates and bumps the version. It never publishes a new version by itself.
+- **It is published by the release pipeline,** in lockstep with `@koopla/sdk`, never by hand. A new adapter is added to `release/dist.sh`, `publish.sh` and `smoke.sh` in the PR that makes it publishable ([ADR-0029 §14](../docs/adr/0029-release-pipeline-artefacts-signing-dry-runs-and-notes.md#14-the-python-sdk-and-the-adapters)).
 - **It never imports `hub/`, `dashboard/` or `cli/`.** It uses `@koopla/sdk` and `@koopla/spec`, and reaches a hub over the network only.
 - **Its output is plain lines on stderr** with the CLI's glyphs (`✓`, `!`, `✕`) and no colour. It doesn't pull in the CLI's kit.
 

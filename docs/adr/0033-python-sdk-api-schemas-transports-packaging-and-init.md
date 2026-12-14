@@ -300,12 +300,12 @@ spec/
 
 | Member                 | Distribution               | Licence    | Published?                                      |
 | ---------------------- | -------------------------- | ---------- | ----------------------------------------------- |
-| `spec`                 | `koopla-spec`              | Apache-2.0 | after BORG-473 and BORG-419                     |
-| `sdk-py`               | `koopla`                   | MIT        | after BORG-473 and BORG-419                     |
+| `spec`                 | `koopla-spec`              | Apache-2.0 | yes, by the release pipeline (ADR-0029 §14)     |
+| `sdk-py`               | `koopla`                   | MIT        | yes, by the release pipeline (ADR-0029 §14)     |
 | `cli/python`           | `koopla-scan`              | MIT        | never: it ships inside the `koopla` npm package |
 | `examples/invoicer-py` | `koopla-examples-invoicer` | MIT        | never                                           |
 
-- **Every distribution carries the classifier `Private :: Do Not Upload`,** which PyPI refuses, until the release pipeline turns publishing on. That is the Python form of `"private": true` (ADR-0001 §3).
+- **Every distribution carries the classifier `Private :: Do Not Upload`,** which PyPI refuses, until the release pipeline turns publishing on. That is the Python form of `"private": true` (ADR-0001 §3). _(Amended: ADR-0029 §14 turned it on, so `koopla-spec` and `koopla` dropped the classifier. The others keep it.)_
 - **Python 3.11 or later** (`requires-python = ">=3.11"`), as the Docs artboard says. 3.10 reached end of life in October 2026. `.python-version` pins 3.14 for development and CI, and uv installs it, so `make` needs no system Python.
 - **uv** is pinned with `[tool.uv] required-version` in the root `pyproject.toml`, and CI's `astral-sh/setup-uv` (pinned by SHA) reads it. `uv.lock` is committed, and `make install` runs `uv sync --all-packages --frozen`.
 - **Runtime dependencies are ranges,** because `koopla` and `koopla-spec` are libraries: `koopla-spec` needs `jsonschema>=4.23,<5`, `jsonschema-specifications>=2023.12` and `cryptography>=42`; `koopla` needs `koopla-spec`, `pydantic>=2.9,<3`, `httpx>=0.27,<1` and `websockets>=14`. Pydantic's floor is 2.9 because that is the oldest the FastAPI the tests use takes, so it is the oldest the lowest-direct run can test. Dev tools are pinned exactly, in the root `[dependency-groups]`.

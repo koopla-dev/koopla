@@ -35,10 +35,11 @@ In a folder of its own, write `koopla-shortcuts.json`: the shortcuts to expose, 
 ```
 
 ```sh
-npx koopla-shortcuts generate     # writes koopla.json: commit it
-npx koopla pair                   # as for any app: saves KOOPLA_TOKEN to .env.local
-npx koopla rules apply rules      # rules in git, as for any app
-npx koopla-shortcuts run          # joins the hub and serves calls
+npm install @koopla/adapter-shortcuts  # in that folder: the adapter and its bin
+npx koopla-shortcuts generate          # writes koopla.json: commit it
+npx koopla pair                        # as for any app: saves KOOPLA_TOKEN to .env.local
+npx koopla rules apply rules           # rules in git, as for any app
+npx koopla-shortcuts run               # joins the hub and serves calls
 ```
 
 | Field        | Meaning                                                                                                                                                       |
