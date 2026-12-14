@@ -25,13 +25,31 @@ jobs:
           install-only: true
       - run: make lint
 
-  test:
+  # make test, as three jobs so the run takes as long as the slowest: Go's
+  # race-detector run, about 5 minutes.
+  test-go:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: make test
+      - run: make test-go
+
+  test-js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: make test-js
+
+  test-py:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: make test-py
 
   conformance:
     runs-on: ubuntu-latest
@@ -111,10 +129,50 @@ jobs:
           path: site/.lighthouseci/
           retention-days: 14
 
+  # On main only: compiles the hub for GoReleaser's six targets and saves Go's
+  # build cache, which the release workflow's build restores. Cold, those
+  # builds take most of a release's build job (ADR-0029 §4). Caches from main
+  # are the only ones a tag's run can read, and PR runs never write them.
+  release-cache:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: goreleaser-gocache-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum', 'release/goreleaser.yaml') }}
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.5
+          install-only: true
+      # The archives need dist/.stage/licenses, so build only: the cache is
+      # what this job is for.
+      - run: goreleaser build --snapshot --clean --config release/goreleaser.yaml
+        env:
+          KOOPLA_VERSION: 0.0.0-cache
+
   # The one check to require: passes only when every job above passed.
   ci:
     if: always()
-    needs: [lint, test, conformance, build, sdk-node-22, python-3-11, e2e, site]
+    needs:
+      [
+        lint,
+        test-go,
+        test-js,
+        test-py,
+        conformance,
+        build,
+        sdk-node-22,
+        python-3-11,
+        e2e,
+        site,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

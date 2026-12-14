@@ -291,7 +291,7 @@ Tests come first.
 | `cli` commands            | `pretty`, `no-color` and `json` snapshots for `start` (started, unchanged, restarted on a new version, port taken by a hub and by something else, binary missing and invalid, start failed, `W-NO-AUTOSTART`, `W-VERSION-SKEW`), `stop` (stopped, unchanged, failed, a Windows pid that isn't the hub) and `status` (running, stopped and installed, stopped and not installed, binary missing). `pair` on the daemon: no code asked, `--code` wins, a refused file falls back to the prompt. `operatorOf`: the daemon source and its order |
 | `e2e/test/daemon.test.ts` | The "done when", below. It changes the machine's login items, so it runs only with `KOOPLA_E2E_DAEMON=1`, which only CI sets: `make e2e` skips it                                                                                                                                                                                                                                                                                                                                                                                           |
 
-**The "done when": `e2e/test/daemon.test.ts`,** on real processes, on each OS:
+**The "done when": `e2e/test/daemon.test.ts`,** on real processes, on each OS. _(Amended: `daemon.yml` now runs it on Linux and Windows only. Its macOS cell waited past 10 minutes for a runner and held runs past their 10-minute budget (ADR-0029 §15). The LaunchAgent's plist and `launchctl` steps keep their unit tests in `cli/test/daemon/entries.test.ts`.)_
 
 1. `koopla daemon start --bin <the built koopla-hub>`. The entry exists and runs that binary with `--home`.
 2. Pair two fixture apps from `e2e/fixtures/daemon/` with `koopla pair --yes` and no code. Each `.env.local` has `KOOPLA_TOKEN` and no `KOOPLA_HUB`. Apply their rule with `koopla rules apply`, with no `KOOPLA_OPERATOR_TOKEN` anywhere.
@@ -303,7 +303,7 @@ Tests come first.
 5. Publish one event. The receiver's outbox gets the call, attempt 1. `koopla daemon status --json` says `running` with the entry installed.
 6. `koopla daemon stop`. The entry is gone, the process is gone, and port 7400 is free. `afterAll` always runs it.
 
-**`.github/workflows/daemon.yml`** runs that test on `macos-latest`, `ubuntu-latest` and `windows-latest`. It runs on pull requests that touch `cli/src/daemon/**`, `cli/src/commands/daemon/**`, `cli/src/commands/pair/**`, `cli/src/operator.ts`, `cli/src/host.ts`, `cli/src/main.ts`, `hub/cmd/koopla-hub/**`, `e2e/**` or the workflow, on pushes to `main`, and by hand. It builds the hub with `go build` (no dashboard is needed) and the CLI.
+**`.github/workflows/daemon.yml`** runs that test on `ubuntu-latest` and `windows-latest` (macOS was dropped; see above). It runs on pull requests that touch `cli/src/daemon/**`, `cli/src/commands/daemon/**`, `cli/src/commands/pair/**`, `cli/src/operator.ts`, `cli/src/host.ts`, `cli/src/main.ts`, `hub/cmd/koopla-hub/**`, `e2e/**` or the workflow, on pushes to `main`, and by hand. It builds the hub with `go build` (no dashboard is needed) and the CLI.
 
 - On Linux it runs `sudo loginctl enable-linger "$USER"` and sets `XDG_RUNTIME_DIR`, so the runner has a systemd user manager.
 - If a runner can't give a real user manager or `gui` domain, the test runs the entry's own command line as step 3, which the PM's decision allows. It records which path ran in its output, so QA can see it.
@@ -375,6 +375,6 @@ The Designer reviews the snapshots of §6 and `pair`'s daemon hint before QA mer
 - **The hub gains one flag, `--home`, and `golang.org/x/sys` as a direct dependency.** Without `--home` nothing changes.
 - **`hub-api.schema.json` gains `LocalHub`,** a contract between the hub and the CLI.
 - **The CLI's Host gains process and OS access,** still only through `main.ts`.
-- **CI gains `daemon.yml`,** three runners on the PRs that touch the daemon's paths.
+- **CI gains `daemon.yml`,** two runners (three until macOS was dropped) on the PRs that touch the daemon's paths.
 - **ADR-0007 §3, ADR-0016 §2 and §4, ADR-0017 §2 and ADR-0029's options** point here. The help board's Hub group gets `daemon start`, `daemon stop` and `daemon status` in place of `hub start` (Known issues in the canvas).
 - **BORG-524** adds the team-hub link on top, with its own ADR.

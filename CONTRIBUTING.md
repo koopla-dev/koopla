@@ -24,7 +24,7 @@ On Windows, use WSL.
 | `make`             | `install`, `build`, `test` and `conformance`: builds and tests all                                                                                                       |
 | `make install`     | `pnpm install --frozen-lockfile` and `uv sync --all-packages --frozen`                                                                                                   |
 | `make build`       | `tsc -b`, the dashboard and site builds, `go build`, the hub with the dashboard embedded, and the Python wheels                                                          |
-| `make test`        | Unit tests for every package, without conformance                                                                                                                        |
+| `make test`        | Unit tests for every package, without conformance: `make test-go`, `make test-js` and `make test-py`, which CI runs as three jobs                                        |
 | `make conformance` | The conformance suites, which run against `spec/fixtures`                                                                                                                |
 | `make e2e`         | The quickstart, MCP apps, a desktop app and `koopla dev` end to end, on the hub, the CLI and the examples (ADR-0018, ADR-0025, ADR-0031, ADR-0036)                       |
 | `make dev-load`    | Runs `koopla dev` full screen at 160 × 44 under `script(1)` at 50 events a second, and writes its frame rate, key latency and a screenshot to `e2e/.out/`. Not run in CI |
@@ -35,7 +35,7 @@ On Windows, use WSL.
 | `make fmt`         | Rewrites Go, TS and other files in their canonical format                                                                                                                |
 | `make check`       | `lint`, `make`, `e2e` and `lighthouse`: everything CI enforces. Run it before you push.                                                                                  |
 | `make clean`       | Removes build outputs                                                                                                                                                    |
-| `make dist`        | Every release artefact in `dist/`, for `KOOPLA_VERSION` (ADR-0029 §4)                                                                                                    |
+| `make dist`        | Every release artefact in `dist/`, for `KOOPLA_VERSION` (ADR-0029 §4). It runs `make build-dist` (`tsc -b` and the embedded dashboard), not all of `make build`          |
 | `make smoke`       | Installs and runs every artefact in `dist/` on this machine (ADR-0029 §8)                                                                                                |
 | `make draft-notes` | Drafts `site/src/content/releases/<VERSION>.md` from the PRs merged since the last tag (§11)                                                                             |
 

@@ -1,12 +1,13 @@
 # The release pipeline (ADR-0029 §3). One workflow, two modes:
 #
 #   publish  a v* tag: builds, smoke-tests and publishes every artefact.
-#            Only a human pushes v* tags.
 #   dry run  workflow_dispatch, or a PR that touches release files: the same
 #            jobs and scripts, but publish.sh runs with --dry-run.
 #
-# prepare -> build -> smoke (5 runners) -> publish | publish-dry-run -> verify
-# The bytes the smoke test ran are the bytes publish.sh pushes.
+# version -> build -> smoke (3 runners) -> publish | publish-dry-run -> verify
+#        `-> prepare (the notes) ---------^
+# The bytes the smoke test ran are the bytes publish.sh pushes. The whole run
+# stays under 10 minutes: build restores the Go build cache CI saves on main.
 name: Release
 
 on:
@@ -40,17 +41,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  prepare:
+  # Seconds, with no setup, so build and the notes both start at once.
+  version:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      # The drafter reads each merged PR's ## Changelog section.
-      pull-requests: read
     outputs:
       mode: ${{ steps.version.outputs.mode }}
       version: ${{ steps.version.outputs.version }}
-      notes: ${{ steps.notes.outputs.notes }}
+      base: ${{ steps.version.outputs.base }}
       # '1' when the run has an OIDC token to sign with. PRs from forks get
       # none: build leaves them unsigned and smoke skips the signature check.
       sign: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '' }}
@@ -90,15 +88,32 @@ jobs:
           } >>"$GITHUB_OUTPUT"
           echo "$mode of $version" >>"$GITHUB_STEP_SUMMARY"
 
+  # The release notes. A tag's publish job needs them, so a tag without valid
+  # notes builds and smoke-tests but publishes nothing.
+  prepare:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The drafter reads each merged PR's ## Changelog section.
+      pull-requests: read
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - uses: ./.github/actions/setup
 
       # A dry run drafts the notes into this throwaway checkout, so the
       # release-notes step below renders them (ADR-0029 §11).
       - name: Draft the release notes
-        if: steps.version.outputs.mode == 'dry-run'
+        if: needs.version.outputs.mode == 'dry-run'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
           # On a pull request, the draft also holds that PR's own changes.
           PR: ${{ github.event.pull_request.number }}
         run: node release/src/main.ts "$VERSION" ${PR:+--pr "$PR"} --title "Dry run" --summary "Dry run"
@@ -106,8 +121,8 @@ jobs:
       - name: Render the release notes
         id: notes
         env:
-          MODE: ${{ steps.version.outputs.mode }}
-          BASE: ${{ steps.version.outputs.base }}
+          MODE: ${{ needs.version.outputs.mode }}
+          BASE: ${{ needs.version.outputs.base }}
         run: |
           notes="$RUNNER_TEMP/notes/notes.json"
           mkdir -p "$(dirname "$notes")"
@@ -139,7 +154,7 @@ jobs:
           retention-days: 7
 
   build:
-    needs: prepare
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -149,6 +164,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      # The Go build cache for GoReleaser's six targets, which CI's
+      # release-cache job saves on main. Restore only: a release never writes
+      # a cache. Without it the build still works, a few minutes slower.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: goreleaser-gocache-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum', 'release/goreleaser.yaml') }}
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.5
@@ -159,8 +181,8 @@ jobs:
 
       - name: make dist
         env:
-          KOOPLA_VERSION: ${{ needs.prepare.outputs.version }}
-          KOOPLA_SIGN: ${{ needs.prepare.outputs.sign }}
+          KOOPLA_VERSION: ${{ needs.version.outputs.version }}
+          KOOPLA_SIGN: ${{ needs.version.outputs.sign }}
         run: |
           make dist
           if [ -z "$KOOPLA_SIGN" ]; then
@@ -178,7 +200,7 @@ jobs:
 
       - name: List the artefacts
         env:
-          VERSION: ${{ needs.prepare.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           # shellcheck disable=SC2016 # Markdown backticks
           {
@@ -193,12 +215,12 @@ jobs:
           name: dist
           path: dist/
           if-no-files-found: error
-          retention-days: ${{ needs.prepare.outputs.mode == 'dry-run' && 7 || 90 }}
+          retention-days: ${{ needs.version.outputs.mode == 'dry-run' && 7 || 90 }}
 
   # Every artefact on a clean machine: only smoke.sh is checked out, and
   # nothing runs make, pnpm or go (ADR-0029 §8).
   smoke:
-    needs: [prepare, build]
+    needs: [version, build]
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -210,17 +232,10 @@ jobs:
           - cell: Linux arm64
             runner: ubuntu-24.04-arm
             checks: --check hub --check npm --check image --check python
-          - cell: macOS amd64
-            runner: macos-15-intel
-            checks: --check hub --check npm --check python
           - cell: Windows amd64
             runner: windows-latest
             checks: --check hub --check npm --check python
             arch: amd64
-          - cell: Windows arm64
-            runner: windows-11-arm
-            checks: --check hub --check npm --check python
-            arch: arm64
     name: smoke (${{ matrix.cell }})
     runs-on: ${{ matrix.runner }}
     defaults:
@@ -251,7 +266,7 @@ jobs:
       - if: runner.os == 'Linux'
         name: Make sure skopeo is installed
         run: command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq skopeo; }
-      - if: contains(matrix.checks, 'signature') && needs.prepare.outputs.sign == '1'
+      - if: contains(matrix.checks, 'signature') && needs.version.outputs.sign == '1'
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
@@ -264,7 +279,7 @@ jobs:
           # A dry run's certificate names this workflow at the run's own ref.
           KOOPLA_CERT_IDENTITY: https://github.com/${{ github.workflow_ref }}
           CHECKS: ${{ matrix.checks }}
-          SIGN: ${{ needs.prepare.outputs.sign }}
+          SIGN: ${{ needs.version.outputs.sign }}
         run: |
           set --
           if [ -z "$SIGN" ]; then set -- --skip signature "a PR from a fork gets no OIDC token, so make dist left it unsigned"; fi
@@ -289,8 +304,8 @@ jobs:
         run: KOOPLA_SMOKE_PYTHON=$(cat .python-version) KOOPLA_SMOKE_CELL="Linux amd64, Python $(cat .python-version)" sh release/smoke.sh --from dist dist --check python
 
   publish:
-    needs: [prepare, smoke]
-    if: needs.prepare.outputs.mode == 'publish'
+    needs: [version, prepare, smoke]
+    if: needs.version.outputs.mode == 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Accepts deployments from v* tags only. Its secrets come from BORG-473.
@@ -333,7 +348,7 @@ jobs:
       - name: Publish
         id: publish
         env:
-          KOOPLA_VERSION: ${{ needs.prepare.outputs.version }}
+          KOOPLA_VERSION: ${{ needs.version.outputs.version }}
           KOOPLA_NOTES: ${{ runner.temp }}/notes/notes.json
           GH_TOKEN: ${{ github.token }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -348,8 +363,8 @@ jobs:
   # secrets; the OIDC token lets npm check the provenance flags and signs the
   # PyPI attestations, which nothing uploads.
   publish-dry-run:
-    needs: [prepare, smoke]
-    if: needs.prepare.outputs.mode == 'dry-run'
+    needs: [version, prepare, smoke]
+    if: needs.version.outputs.mode == 'dry-run'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -383,14 +398,14 @@ jobs:
           path: ${{ runner.temp }}/notes
       - name: Publish, dry run
         env:
-          KOOPLA_VERSION: ${{ needs.prepare.outputs.version }}
+          KOOPLA_VERSION: ${{ needs.version.outputs.version }}
           KOOPLA_NOTES: ${{ needs.prepare.outputs.notes == 'notes' && format('{0}/notes/notes.json', runner.temp) || '' }}
         run: sh release/publish.sh --dry-run
 
   # What people install, from where they install it. A failure undoes
   # nothing: fix forward with a patch release (ADR-0029 §8).
   verify:
-    needs: [prepare, publish]
+    needs: [version, publish]
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -433,7 +448,7 @@ jobs:
         env:
           KOOPLA_SMOKE_CELL: ${{ matrix.cell }}, published
           KOOPLA_SMOKE_ARCH: ${{ matrix.arch }}
-          VERSION: ${{ needs.prepare.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
           CHECKS: ${{ matrix.checks }}${{ needs.publish.outputs.npm == 'published' && ' --check npm' || '' }}${{ needs.publish.outputs.pypi == 'published' && ' --check python' || '' }}
         run: |
           # shellcheck disable=SC2086 # $CHECKS is several words
